@@ -1,13 +1,13 @@
 id: UC11
 name: Quản lý thành viên
 priority: Must Have
-actors: "Manager; Lễ tân (xem cần quyền lõi `member.view`, sửa hồ sơ cần `member.edit`, khóa hoặc mở khóa cần `member.lock`)"
-summary: Manager xem danh sách Member, lọc theo trạng thái gói và lớp đang học. Manager sửa hồ sơ, khóa hoặc mở khóa tài khoản kèm lý do.
-trigger: Manager cần rà soát thành viên, sửa thông tin sai, hoặc khóa một tài khoản vi phạm.
+actors: "Quản lý; Lễ tân (xem cần quyền lõi `member.view`, sửa hồ sơ cần `member.edit`, khóa hoặc mở khóa cần `member.lock`)"
+summary: Quản lý xem danh sách Học viên, lọc theo trạng thái gói và lớp đang học. Quản lý sửa hồ sơ, khóa hoặc mở khóa tài khoản kèm lý do.
+trigger: Quản lý cần rà soát thành viên, sửa thông tin sai, hoặc khóa một tài khoản vi phạm.
 pre:
-  - Người dùng đã đăng nhập với vai trò Manager, hoặc Lễ tân có quyền tương ứng với thao tác.
+  - Người dùng đã đăng nhập với vai trò Quản lý, hoặc Lễ tân có quyền tương ứng với thao tác.
 post:
-  - "Thành công: thay đổi được lưu và ghi nhật ký. Member bị khóa không đăng nhập được, gói và lớp đã trả giữ nguyên."
+  - "Thành công: thay đổi được lưu và ghi nhật ký. Học viên bị khóa không đăng nhập được, gói và lớp đã trả giữ nguyên."
   - "Thất bại: hồ sơ và trạng thái tài khoản giữ nguyên."
 refs: FR-1.15, FR-1.5, NFR-11, NFR-14
 main:
@@ -51,13 +51,13 @@ exc:
     actor: Khi sửa hồ sơ của thành viên dưới 16 tuổi, người dùng để trống người liên hệ khẩn cấp.
     system: Báo "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp", không lưu. Quay lại bước 4 của luồng cơ bản.
 rules:
-  - Khóa hoặc mở khóa tài khoản Member bắt buộc nhập lý do (FR-1.15).
-  - Member bị khóa không đăng nhập được. Gói và lớp đã trả giữ nguyên (FR-1.15). Khóa thu hồi mọi phiên (NFR-14).
+  - Khóa hoặc mở khóa tài khoản Học viên bắt buộc nhập lý do (FR-1.15).
+  - Học viên bị khóa không đăng nhập được. Gói và lớp đã trả giữ nguyên (FR-1.15). Khóa thu hồi mọi phiên (NFR-14).
   - Chỉ khóa được tài khoản Hoạt động, chỉ mở khóa được tài khoản Đã khóa. Khóa tài khoản có bước xác nhận (NFR-11).
-  - SĐT, mã thành viên và sự đồng ý cho AI không sửa ở đây. SĐT đổi qua UC08, đồng ý cho AI do Member tự đổi ở UC07.
+  - SĐT, mã thành viên và sự đồng ý cho AI không sửa ở đây. SĐT đổi qua UC08, đồng ý cho AI do Học viên tự đổi ở UC07.
   - Lễ tân không thấy và không sửa ghi chú chấn thương (FR-4.8).
   - Lễ tân thiếu quyền `member.edit` hoặc `member.lock` thì nút tương ứng bị ẩn, API trả mã lỗi 403.
-  - Sửa hồ sơ, khóa, mở khóa Member được ghi nhật ký.
+  - Sửa hồ sơ, khóa, mở khóa Học viên được ghi nhật ký.
 data:
   - [Trạng thái gói, Bộ lọc, Không, "Đang hiệu lực, Chờ hiệu lực, Hết hạn hoặc Chưa có gói", Đang hiệu lực]
   - [Lớp đang học, Bộ lọc theo lớp, Không, Một lớp trong danh sách lớp Mở đăng ký hoặc Đang diễn ra, Bơi cơ bản 12 buổi – tối 2-4-6]

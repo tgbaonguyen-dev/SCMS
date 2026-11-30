@@ -6,11 +6,11 @@ Hệ thống có năm tác nhân là người và năm tác nhân là hệ thố
 
 | Tác nhân | Loại | Mô tả |
 |---|---|---|
-| Khách | Người | Người chưa đăng nhập. Xem khóa học, lớp đang mở, gói thành viên, hồ sơ Coach, giờ mở cửa. Đăng ký tài khoản |
-| Member (Học viên) | Người | Người đã có tài khoản. Mua gói, đăng ký hoặc hủy lớp, xem lịch, kế hoạch, kết quả, nhận xét, đánh giá lớp, gửi phiếu hỗ trợ |
-| Coach (Huấn luyện viên) | Người | Dạy lớp được phân công. Điểm danh, lập kế hoạch, ghi kết quả, nhận xét, gửi thông báo, dùng AI gợi ý bài tập. Không tạo lớp, không đụng tới giá |
-| Receptionist (Lễ tân) | Người | Làm việc tại quầy: đăng ký hộ, tra cứu, ghi nhận lượt vào, bán gói, đăng ký lớp hộ, thu tiền, xuất biên nhận, xử lý phiếu hỗ trợ |
-| Center Manager (Quản lý) | Người | Toàn quyền: danh mục, khóa học, lớp, lịch, phòng, nhân sự, phân quyền, cấu hình, báo cáo, nhật ký |
+| Khách | Người | Người chưa đăng nhập. Xem khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Đăng ký tài khoản |
+| Học viên (Member) | Người | Người đã có tài khoản. Mua gói, đăng ký hoặc hủy lớp, xem lịch, kế hoạch, kết quả, nhận xét, đánh giá lớp, gửi phiếu hỗ trợ |
+| Huấn luyện viên (Coach) | Người | Dạy lớp được phân công. Điểm danh, lập kế hoạch, ghi kết quả, nhận xét, gửi thông báo, dùng AI gợi ý bài tập. Không tạo lớp, không đụng tới giá |
+| Lễ tân (Receptionist) | Người | Làm việc tại quầy: đăng ký hộ, tra cứu, ghi nhận lượt vào, bán gói, đăng ký lớp hộ, thu tiền, xuất biên nhận, xử lý phiếu hỗ trợ |
+| Quản lý (Center Manager) | Người | Toàn quyền: danh mục, khóa học, lớp, lịch, phòng, nhân sự, phân quyền, cấu hình, báo cáo, nhật ký |
 | Dịch vụ thanh toán VietQR | Hệ thống | Tạo mã QR, gọi webhook khi khách trả tiền, cho tra cứu giao dịch |
 | Dịch vụ SMS | Hệ thống | Gửi OTP và tin hướng dẫn kích hoạt tài khoản |
 | Dịch vụ Email | Hệ thống | Gửi thông báo cho người có email |
@@ -27,30 +27,30 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-1.1 | Member tự đăng ký bằng **số điện thoại** (định danh duy nhất), xác minh bằng **OTP qua SMS**, rồi đặt mật khẩu |
+| FR-1.1 | Học viên tự đăng ký bằng **số điện thoại** (định danh duy nhất), xác minh bằng **OTP qua SMS**, rồi đặt mật khẩu |
 | FR-1.2 | Lễ tân đăng ký hộ khách bằng SĐT. Hệ thống gửi OTP để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
 | FR-1.3 | Đăng nhập bằng SĐT và mật khẩu. OTP gồm 6 chữ số, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi SĐT. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
 | FR-1.4 | Email là thông tin **tùy chọn**, chỉ dùng để gửi thông báo |
-| FR-1.5 | Member cập nhật hồ sơ: họ tên, ngày sinh, giới tính, email, ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
-| FR-1.6 | Member đồng ý (ô tick) cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý AI. Đổi được trong hồ sơ |
-| FR-1.7 | Manager tạo, khóa, mở khóa tài khoản Coach, Lễ tân, Manager. Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu. Manager đầu tiên được tạo sẵn bằng dữ liệu khởi tạo. Không ai tự khóa được tài khoản của mình, hệ thống luôn còn ít nhất một Manager hoạt động. Không khóa được Coach còn buổi chưa diễn ra: hệ thống liệt kê các buổi đó để Manager đổi Coach (FR-2.20, FR-2.21) trước |
-| FR-1.8 | Manager **phân quyền** cho Coach và Lễ tân: bật hoặc tắt từng quyền trong danh mục (mục {{REF:danh-muc-quyen}}), có quyền lõi, quyền phụ thuộc và khôi phục mặc định |
-| FR-1.9 | Manager quản lý danh mục gói thành viên: tên, giá, thời hạn (số ngày), mô tả, trạng thái đang bán |
-| FR-1.10 | Member hoặc Lễ tân mua gói. Gói bán **theo thời hạn**, trả bằng QR hoặc tiền mặt |
+| FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, email, ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
+| FR-1.6 | Học viên đồng ý (ô tick) cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý AI. Đổi được trong hồ sơ |
+| FR-1.7 | Quản lý tạo, khóa, mở khóa tài khoản Huấn luyện viên, Lễ tân, Quản lý. Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu. Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo. Không ai tự khóa được tài khoản của mình, hệ thống luôn còn ít nhất một Quản lý hoạt động. Không khóa được Huấn luyện viên còn buổi chưa diễn ra: hệ thống liệt kê các buổi đó để Quản lý đổi Huấn luyện viên (FR-2.20, FR-2.21) trước |
+| FR-1.8 | Quản lý **phân quyền** cho Huấn luyện viên và Lễ tân: bật hoặc tắt từng quyền trong danh mục (mục {{REF:danh-muc-quyen}}), có quyền lõi, quyền phụ thuộc và khôi phục mặc định |
+| FR-1.9 | Quản lý tạo và cập nhật danh mục gói thành viên: tên, giá, thời hạn (số ngày), mô tả, trạng thái đang bán |
+| FR-1.10 | Học viên hoặc Lễ tân mua gói. Gói bán **theo thời hạn**, trả bằng QR hoặc tiền mặt |
 | FR-1.11 | Lễ tân tra cứu thành viên theo SĐT hoặc mã thành viên: thông tin, gói hiện tại, ngày hết hạn, các lớp đang học |
-| FR-1.12 | Mỗi Member có tối đa một gói đang hiệu lực. Mua thêm khi còn hạn thì gói mới ở trạng thái "Chờ hiệu lực" và **nối tiếp** ngay sau ngày hết hạn của gói cũ. Tổng thời gian từ hôm nay đến ngày hết hạn cuối cùng không quá **180 ngày** (BR-10). Không tự gia hạn |
-| FR-1.13 | Nhắc gói sắp hết hạn một lần, trước **7 ngày**, qua email và thông báo trong ứng dụng. Không nhắc nếu Member đã có gói nối tiếp |
-| FR-1.14 | **Phiếu hỗ trợ:** Member tạo trong ứng dụng hoặc Lễ tân tạo hộ. Phiếu có tiêu đề, nội dung, loại (Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác). Loại Cơ sở vật chất dùng để **báo hỏng thiết bị** (chọn phòng và thiết bị), Coach và Lễ tân đều tạo được. Lễ tân hoặc Manager xử lý, ghi phản hồi, đổi trạng thái. Member xem phiếu của mình |
-| FR-1.15 | Manager **quản lý thành viên**: xem danh sách (lọc theo trạng thái gói, lớp đang học), sửa hồ sơ, **khóa hoặc mở khóa** tài khoản Member kèm lý do. Lễ tân làm được nếu có quyền `member.edit`, `member.lock`. Member bị khóa không đăng nhập được, gói và lớp đã trả vẫn giữ nguyên |
-| FR-1.16 | **Cộng bù ngày gói:** Manager (hoặc Lễ tân có quyền `membership.adjust`) cộng N ngày vào hạn gói, bắt buộc nhập lý do. Được vượt trần 180 ngày. Ghi nhật ký |
+| FR-1.12 | Mỗi Học viên có tối đa một gói đang hiệu lực. Mua thêm khi còn hạn thì gói mới ở trạng thái "Chờ hiệu lực" và **nối tiếp** ngay sau ngày hết hạn của gói cũ. Tổng thời gian từ hôm nay đến ngày hết hạn cuối cùng không quá **180 ngày** (BR-10). Không tự gia hạn |
+| FR-1.13 | Nhắc gói sắp hết hạn một lần, trước **7 ngày**, qua email và thông báo trong ứng dụng. Không nhắc nếu Học viên đã có gói nối tiếp |
+| FR-1.14 | **Phiếu hỗ trợ:** Học viên tạo trong ứng dụng hoặc Lễ tân tạo hộ. Phiếu có tiêu đề, nội dung, loại (Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác). Loại Cơ sở vật chất dùng để **báo hỏng thiết bị** (chọn phòng và thiết bị), Huấn luyện viên và Lễ tân đều tạo được. Lễ tân hoặc Quản lý xử lý, ghi phản hồi, đổi trạng thái. Học viên xem phiếu của mình |
+| FR-1.15 | Quản lý **quản lý thành viên**: xem danh sách (lọc theo trạng thái gói, lớp đang học), sửa hồ sơ, **khóa hoặc mở khóa** tài khoản Học viên kèm lý do. Lễ tân làm được nếu có quyền `member.edit`, `member.lock`. Học viên bị khóa không đăng nhập được, gói và lớp đã trả vẫn giữ nguyên |
+| FR-1.16 | **Cộng bù ngày gói:** Quản lý (hoặc Lễ tân có quyền `membership.adjust`) cộng N ngày vào hạn gói, bắt buộc nhập lý do. Được vượt trần 180 ngày. Ghi nhật ký |
 | FR-1.17 | **Ghi nhận lượt vào:** trên màn hình tra cứu (FR-1.11), Lễ tân bấm "Ghi nhận lượt vào". Hệ thống lưu thời điểm và người ghi, hiển thị trạng thái gói để Lễ tân tự quyết định. Không chặn, không ghi giờ ra (BR-13) |
-| FR-1.18 | **Đổi số điện thoại:** Member tự đổi bằng mật khẩu hiện tại và OTP gửi tới **số mới**. Mất số cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được SĐT của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới số mới. Số mới phải chưa được dùng. Ghi nhật ký |
-| FR-1.19 | **Hồ sơ Coach công khai:** ảnh, giới thiệu ngắn, số năm kinh nghiệm, chuyên môn, chứng chỉ. Coach tự sửa, Manager sửa được. Hiện điểm đánh giá trung bình (FR-4.12) khi có ít nhất 3 lượt đánh giá |
-| FR-1.20 | **Khách** (chưa đăng nhập) xem được danh sách khóa học, lớp đang mở, gói thành viên, hồ sơ Coach, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập |
+| FR-1.18 | **Đổi số điện thoại:** Học viên tự đổi bằng mật khẩu hiện tại và OTP gửi tới **số mới**. Mất số cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được SĐT của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới số mới. Số mới phải chưa được dùng. Ghi nhật ký |
+| FR-1.19 | **Hồ sơ Huấn luyện viên công khai:** ảnh, giới thiệu ngắn, số năm kinh nghiệm, chuyên môn, chứng chỉ. Huấn luyện viên tự sửa, Quản lý sửa được. Hiện điểm đánh giá trung bình (FR-4.12) khi có ít nhất 3 lượt đánh giá |
+| FR-1.20 | **Khách** (chưa đăng nhập) xem được danh sách khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập |
 | FR-1.21 | **Đổi mật khẩu:** người dùng đã đăng nhập nhập mật khẩu cũ và mật khẩu mới. Đổi xong thì các phiên đăng nhập khác bị thu hồi |
 | FR-1.22 | **Đăng xuất:** thu hồi phiên đăng nhập hiện tại |
-| FR-1.23 | **Chỉ số cơ thể:** lưu lịch sử đo theo ngày. **Mọi chỉ số đều không bắt buộc**, mỗi lần đo cần ít nhất một chỉ số. Nhóm cơ bản: cân nặng, chiều cao. Nhóm thành phần cơ thể (khi đo bằng máy như InBody): % mỡ cơ thể, khối lượng cơ xương, mức mỡ nội tạng, chuyển hóa cơ bản (BMR). Nhóm vòng đo: eo, hông, ngực, bắp tay, đùi. Nhóm sinh hiệu: nhịp tim lúc nghỉ, huyết áp. Kèm phương pháp đo và ghi chú. Hệ thống tự tính BMI (khi có cân nặng và chiều cao) và tỷ lệ eo/hông (khi có cả hai vòng). Member tự nhập; Coach phụ trách nhập được cho học viên lớp mình (quyền `health.record`). Mỗi lần đo ghi người nhập; người nhập sửa hoặc xóa được trong 24 giờ. Lễ tân không nhập. Member xem lịch sử và biểu đồ theo thời gian |
-| FR-1.24 | **Khai báo sức khỏe** (dựa trên bộ câu hỏi PAR-Q+, **không bắt buộc**): trong hồ sơ, Member trả lời Có/Không cho các câu: bệnh tim hoặc huyết áp cao; đau ngực khi nghỉ, sinh hoạt hoặc tập; chóng mặt mất thăng bằng hoặc ngất trong 12 tháng qua; bệnh mạn tính khác (hen suyễn, tiểu đường…); đang dùng thuốc điều trị bệnh mạn tính; vấn đề xương, khớp, cột sống; bác sĩ khuyên chỉ tập khi có giám sát y tế; đang mang thai hoặc mới sinh; phẫu thuật trong 6 tháng gần đây. Kèm ghi chú. Có ít nhất một câu Có thì Coach phụ trách thấy cảnh báo trên danh sách học viên, và Member được khuyến nghị hỏi ý kiến bác sĩ. Hệ thống không chặn đăng ký lớp |
+| FR-1.23 | **Chỉ số cơ thể:** lưu lịch sử đo theo ngày. **Mọi chỉ số đều không bắt buộc**, mỗi lần đo cần ít nhất một chỉ số. Nhóm cơ bản: cân nặng, chiều cao. Nhóm thành phần cơ thể (khi đo bằng máy như InBody): % mỡ cơ thể, khối lượng cơ xương, mức mỡ nội tạng, chuyển hóa cơ bản (BMR). Nhóm vòng đo: eo, hông, ngực, bắp tay, đùi. Nhóm sinh hiệu: nhịp tim lúc nghỉ, huyết áp. Kèm phương pháp đo và ghi chú. Hệ thống tự tính BMI (khi có cân nặng và chiều cao) và tỷ lệ eo/hông (khi có cả hai vòng). Học viên tự nhập; Huấn luyện viên phụ trách nhập được cho học viên lớp mình (quyền `health.record`). Mỗi lần đo ghi người nhập; người nhập sửa hoặc xóa được trong 24 giờ. Lễ tân không nhập. Học viên xem lịch sử và biểu đồ theo thời gian |
+| FR-1.24 | **Khai báo sức khỏe** (dựa trên bộ câu hỏi PAR-Q+, **không bắt buộc**): trong hồ sơ, Học viên trả lời Có/Không cho các câu: bệnh tim hoặc huyết áp cao; đau ngực khi nghỉ, sinh hoạt hoặc tập; chóng mặt mất thăng bằng hoặc ngất trong 12 tháng qua; bệnh mạn tính khác (hen suyễn, tiểu đường…); đang dùng thuốc điều trị bệnh mạn tính; vấn đề xương, khớp, cột sống; bác sĩ khuyên chỉ tập khi có giám sát y tế; đang mang thai hoặc mới sinh; phẫu thuật trong 6 tháng gần đây. Kèm ghi chú. Có ít nhất một câu Có thì Huấn luyện viên phụ trách thấy cảnh báo trên danh sách học viên, và Học viên được khuyến nghị hỏi ý kiến bác sĩ. Hệ thống không chặn đăng ký lớp |
 
 {{BANG:Yêu cầu chức năng Flow 1}}
 
@@ -58,30 +58,30 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-2.1 | Manager quản lý **môn học** (danh mục cố định) |
-| FR-2.2 | Manager quản lý **phòng**: tên, loại, **sức chứa**, diện tích (m²), vị trí, mô tả, ảnh, **danh sách môn phù hợp**, trạng thái `Hoạt động` hoặc `Ngừng sử dụng`. Phòng ngừng sử dụng không chọn được cho lớp hoặc buổi mới |
-| FR-2.3 | Manager tạo **lớp** từ một khóa học: Coach, sĩ số, giá (mặc định lấy giá gợi ý của khóa, có thể bằng 0), ngày bắt đầu, quy tắc lặp (ví dụ thứ 2-4-6, 18:00–19:00), phòng. **Manager chọn phòng.** Hệ thống chỉ hiện các phòng Hoạt động và phù hợp môn (BR-15), kiểm tra sức chứa (BR-14) và xung đột lịch, không tự chọn hay xếp hạng phòng. Chỉ Manager đặt giá |
+| FR-2.1 | Quản lý tạo và cập nhật **môn học** (danh mục cố định) |
+| FR-2.2 | Quản lý tạo và cập nhật **phòng**: tên, loại, **sức chứa**, diện tích (m²), vị trí, mô tả, ảnh, **danh sách môn phù hợp**, trạng thái `Hoạt động` hoặc `Ngừng sử dụng`. Phòng ngừng sử dụng không chọn được cho lớp hoặc buổi mới |
+| FR-2.3 | Quản lý tạo **lớp** từ một khóa học: Huấn luyện viên, sĩ số, giá (mặc định lấy giá gợi ý của khóa, có thể bằng 0), ngày bắt đầu, quy tắc lặp (ví dụ thứ 2-4-6, 18:00–19:00), phòng. **Quản lý chọn phòng.** Hệ thống chỉ hiện các phòng Hoạt động và phù hợp môn (BR-15), kiểm tra sức chứa (BR-14) và xung đột lịch, không tự chọn hay xếp hạng phòng. Chỉ Quản lý đặt giá |
 | FR-2.4 | Hệ thống sinh các **buổi** từ ngày bắt đầu theo quy tắc lặp **cho đến khi đủ số buổi chuẩn** của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm |
-| FR-2.5 | Không cho trùng phòng hoặc trùng Coach theo từng buổi, không cho đặt phòng đang bị chặn |
-| FR-2.6 | Manager đặt **chặn phòng** theo khoảng thời gian với loại Bảo trì, Sự kiện hoặc Khác. Đặt trước bao lâu cũng được |
-| FR-2.7 | Chặn phòng trùng buổi đã có: hệ thống liệt kê các buổi bị ảnh hưởng, Manager đổi phòng, đổi giờ hoặc hủy từng buổi, học viên được thông báo. Buổi đã hủy không tự khôi phục khi sửa hoặc hủy lần chặn phòng |
-| FR-2.8 | Manager khai báo **ngày nghỉ lễ**. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Nếu thêm ngày nghỉ sau khi lịch đã sinh: hệ thống liệt kê các buổi bị ảnh hưởng, Manager chọn hủy, dời sang ngày khác, hoặc **dời xuống cuối khóa** để lớp vẫn đủ số buổi. Thông báo học viên |
-| FR-2.9 | Manager cấu hình **giờ mở cửa** theo thứ trong tuần. Chỉ để thông tin |
-| FR-2.10 | Khách và Member xem danh sách lớp, lọc theo môn, khóa học, cấp độ, ngày. Mỗi lớp hiển thị mục tiêu đầu ra, đề cương, Coach, lịch, giá, số chỗ còn lại và nhãn **"Sắp đầy"** (còn ≤ 20% chỗ) hoặc **"Đã đầy"**. Lớp đã đầy không nhận đăng ký mới |
-| FR-2.11 | Member đăng ký **cả lớp** một lần, tự có tất cả buổi của lớp. Không được trùng giờ với lớp đang có (BR-2) và không có hai lớp cùng môn đang học hoặc sắp học (BR-9) |
-| FR-2.12 | **Member tự hủy** (Lễ tân làm hộ được): hủy đơn chưa thanh toán bất cứ lúc nào. Hủy đăng ký đã thanh toán chỉ được làm **trước khi buổi đầu tiên bắt đầu**, **không hoàn tiền**, có cảnh báo trước khi xác nhận |
-| FR-2.13 | Member xem lịch học cá nhân và thông tin Coach của lớp |
-| FR-2.14 | Manager đổi giờ, đổi phòng hoặc hủy một buổi theo giờ quy định (mục {{REF:gio-quy-dinh}}). Phòng mới phải phù hợp môn và chứa đủ số người đã đăng ký, nếu không thì chặn, trừ khi bật cờ khẩn cấp. Thông báo học viên |
-| FR-2.15 | Manager hủy cả lớp. Mỗi Member đã trả tiền chọn hoàn tiền hoặc chuyển lớp khác (BR-6) |
-| FR-2.16 | Vòng đời lớp: `Nháp → Mở đăng ký → Đang diễn ra → Kết thúc`, và `Đã hủy` từ `Mở đăng ký`. Lớp `Nháp` thì xóa thẳng. Đăng ký đóng khi buổi đầu bắt đầu. Giá chỉ sửa khi còn `Nháp`. Sau khi mở đăng ký chỉ được tăng sĩ số (không vượt sức chứa). Chỗ trống (do tăng sĩ số, đơn hết hạn hoặc Member hủy) mở lại cho bất kỳ ai đăng ký trước. Đơn đang chờ thanh toán khi đăng ký đóng vẫn trả được nếu QR còn hạn |
+| FR-2.5 | Không cho trùng phòng hoặc trùng Huấn luyện viên theo từng buổi, không cho đặt phòng đang bị chặn |
+| FR-2.6 | Quản lý đặt **chặn phòng** theo khoảng thời gian với loại Bảo trì, Sự kiện hoặc Khác. Đặt trước bao lâu cũng được |
+| FR-2.7 | Chặn phòng trùng buổi đã có: hệ thống liệt kê các buổi bị ảnh hưởng, Quản lý đổi phòng, đổi giờ hoặc hủy từng buổi, học viên được thông báo. Buổi đã hủy không tự khôi phục khi sửa hoặc hủy lần chặn phòng |
+| FR-2.8 | Quản lý khai báo **ngày nghỉ lễ**. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Nếu thêm ngày nghỉ sau khi lịch đã sinh: hệ thống liệt kê các buổi bị ảnh hưởng, Quản lý chọn hủy, dời sang ngày khác, hoặc **dời xuống cuối khóa** để lớp vẫn đủ số buổi. Thông báo học viên |
+| FR-2.9 | Quản lý cấu hình **giờ mở cửa** theo thứ trong tuần. Chỉ để thông tin |
+| FR-2.10 | Khách và Học viên xem danh sách lớp, lọc theo môn, khóa học, cấp độ, ngày. Mỗi lớp hiển thị mục tiêu đầu ra, đề cương, Huấn luyện viên, lịch, giá, số chỗ còn lại và nhãn **"Sắp đầy"** (còn ≤ 20% chỗ) hoặc **"Đã đầy"**. Lớp đã đầy không nhận đăng ký mới |
+| FR-2.11 | Học viên đăng ký **cả lớp** một lần, tự có tất cả buổi của lớp. Không được trùng giờ với lớp đang có (BR-2) và không có hai lớp cùng môn đang học hoặc sắp học (BR-9) |
+| FR-2.12 | **Học viên tự hủy** (Lễ tân làm hộ được): hủy đơn chưa thanh toán bất cứ lúc nào. Hủy đăng ký đã thanh toán chỉ được làm **trước khi buổi đầu tiên bắt đầu**, **không hoàn tiền**, có cảnh báo trước khi xác nhận |
+| FR-2.13 | Học viên xem lịch học cá nhân và thông tin Huấn luyện viên của lớp |
+| FR-2.14 | Quản lý đổi giờ, đổi phòng hoặc hủy một buổi theo giờ quy định (mục {{REF:gio-quy-dinh}}). Phòng mới phải phù hợp môn và chứa đủ số người đã đăng ký, nếu không thì chặn, trừ khi bật cờ khẩn cấp. Thông báo học viên |
+| FR-2.15 | Quản lý hủy cả lớp. Mỗi Học viên đã trả tiền chọn hoàn tiền hoặc chuyển lớp khác (BR-6) |
+| FR-2.16 | Vòng đời lớp: `Nháp → Mở đăng ký → Đang diễn ra → Kết thúc`, và `Đã hủy` từ `Mở đăng ký`. Lớp `Nháp` thì xóa thẳng. Đăng ký đóng khi buổi đầu bắt đầu. Giá chỉ sửa khi còn `Nháp`. Sau khi mở đăng ký chỉ được tăng sĩ số (không vượt sức chứa). Chỗ trống (do tăng sĩ số, đơn hết hạn hoặc Học viên hủy) mở lại cho bất kỳ ai đăng ký trước. Đơn đang chờ thanh toán khi đăng ký đóng vẫn trả được nếu QR còn hạn |
 | FR-2.17 | **Nhắc buổi học sắp tới** qua thông báo trong ứng dụng, trước **2 giờ** |
-| FR-2.18 | Manager quản lý **khóa học**: môn, cấp độ (tùy chọn), số buổi chuẩn, sĩ số tối thiểu (tùy chọn), mục tiêu đầu ra, đề cương, giá gợi ý |
+| FR-2.18 | Quản lý tạo và cập nhật **khóa học**: môn, cấp độ (tùy chọn), số buổi chuẩn, sĩ số tối thiểu (tùy chọn), mục tiêu đầu ra, đề cương, giá gợi ý |
 | FR-2.19 | Không sửa được khóa học khi đang có lớp của khóa ở trạng thái `Mở đăng ký` hoặc `Đang diễn ra`. Khóa đã từng có lớp thì không xóa được, chỉ chuyển sang `Ngừng mở` |
-| FR-2.20 | **Đổi Coach của cả lớp:** Manager gán Coach khác cho mọi buổi chưa diễn ra. Kiểm tra trùng lịch Coach, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
-| FR-2.21 | **Dạy thay một buổi:** Manager gán Coach khác cho riêng một buổi. Coach dạy thay điểm danh và ghi kết quả cho buổi đó. Kiểm tra trùng lịch, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
-| FR-2.22 | **Cảnh báo thiếu sĩ số:** nếu khóa có sĩ số tối thiểu và trước buổi đầu 48 giờ lớp chưa đủ người đã thanh toán, hệ thống cảnh báo Manager. Manager tự quyết định hủy hoặc vẫn mở |
-| FR-2.23 | Coach xem **lịch dạy** của mình (gồm buổi dạy thay) và danh sách học viên đã thanh toán của từng lớp |
-| FR-2.24 | **Thiết bị:** Manager quản lý danh mục thiết bị (tên, nhóm, đơn vị) và số lượng theo phòng: số lượng tổng và số đang hỏng. Mọi vai trò xem được thiết bị của phòng. Báo hỏng qua phiếu hỗ trợ (FR-1.14). Hỏng cần sửa lâu thì Manager chặn phòng loại Bảo trì (FR-2.6) |
+| FR-2.20 | **Đổi Huấn luyện viên của cả lớp:** Quản lý gán Huấn luyện viên khác cho mọi buổi chưa diễn ra. Kiểm tra trùng lịch Huấn luyện viên, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
+| FR-2.21 | **Dạy thay một buổi:** Quản lý gán Huấn luyện viên khác cho riêng một buổi. Huấn luyện viên dạy thay điểm danh và ghi kết quả cho buổi đó. Kiểm tra trùng lịch, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
+| FR-2.22 | **Cảnh báo thiếu sĩ số:** nếu khóa có sĩ số tối thiểu và trước buổi đầu 48 giờ lớp chưa đủ người đã thanh toán, hệ thống cảnh báo Quản lý. Quản lý tự quyết định hủy hoặc vẫn mở |
+| FR-2.23 | Huấn luyện viên xem **lịch dạy** của mình (gồm buổi dạy thay) và danh sách học viên đã thanh toán của từng lớp |
+| FR-2.24 | **Thiết bị:** Quản lý tạo và cập nhật danh mục thiết bị (tên, nhóm, đơn vị) và số lượng theo phòng: số lượng tổng và số đang hỏng. Mọi vai trò xem được thiết bị của phòng. Báo hỏng qua phiếu hỗ trợ (FR-1.14). Hỏng cần sửa lâu thì Quản lý chặn phòng loại Bảo trì (FR-2.6) |
 
 {{BANG:Yêu cầu chức năng Flow 2}}
 
@@ -94,13 +94,13 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |
 | FR-3.5 | **Đối soát:** tác vụ định kỳ (5 phút) hỏi lại dịch vụ thanh toán cho các đơn đã quá hạn mà chưa nhận webhook. Dịch vụ báo đã trả thì xử lý như webhook. Nhà cung cấp không có API tra cứu thì chỉ đánh dấu hết hạn |
-| FR-3.6 | **Khoản tiền bất thường.** (a) Tiền về sau khi đơn hết hạn: gói thành viên hoặc lớp còn chỗ thì tự hoàn tất đơn (gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày). (b) Lớp đã hết chỗ, đơn đã bị hủy (Member hủy hay lớp bị hủy), hoặc số tiền nhận không khớp đơn: đơn chuyển **"Cần xử lý"**. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường. (c) Đơn đã thanh toán mà nhận thêm một giao dịch khác (trả trùng): đơn giữ nguyên, giao dịch được đánh dấu **"Trả trùng"** và vào danh sách cần xử lý. Lễ tân hoặc Manager xử lý mỗi mục bằng một trong ba cách: chấp nhận và hoàn tất đơn (khi gói hoặc lớp còn áp dụng được), chuyển sang lớp khác, hoặc hoàn tiền ngoài hệ thống. Ghi kết quả, mã tham chiếu và ghi nhật ký |
-| FR-3.7 | Thanh toán thành công thì hệ thống phát hành **biên nhận thanh toán**. Lễ tân in hoặc xuất PDF, Member xem của mình |
+| FR-3.6 | **Khoản tiền bất thường.** (a) Tiền về sau khi đơn hết hạn: gói thành viên hoặc lớp còn chỗ thì tự hoàn tất đơn (gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày). (b) Lớp đã hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền nhận không khớp đơn: đơn chuyển **"Cần xử lý"**. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường. (c) Đơn đã thanh toán mà nhận thêm một giao dịch khác (trả trùng): đơn giữ nguyên, giao dịch được đánh dấu **"Trả trùng"** và vào danh sách cần xử lý. Lễ tân hoặc Quản lý xử lý mỗi mục bằng một trong ba cách: chấp nhận và hoàn tất đơn (khi gói hoặc lớp còn áp dụng được), chuyển sang lớp khác, hoặc hoàn tiền ngoài hệ thống. Ghi kết quả, mã tham chiếu và ghi nhật ký |
+| FR-3.7 | Thanh toán thành công thì hệ thống phát hành **biên nhận thanh toán**. Lễ tân in hoặc xuất PDF, Học viên xem của mình |
 | FR-3.8 | Biên nhận đã phát hành không sửa, không xóa. Chỉ hủy hoặc điều chỉnh kèm lý do và ghi nhật ký |
 | FR-3.9 | Lớp có giá bằng 0 thì đăng ký thành công ngay, không tạo đơn |
 | FR-3.10 | Hoàn tiền (trung tâm hủy lớp hoặc đơn "Cần xử lý"): chuyển khoản **ngoài hệ thống**, hệ thống ghi nhận "Đã hoàn" kèm mã tham chiếu |
-| FR-3.11 | **Báo cáo** cho Manager, lọc theo khoảng ngày, xuất Excel hoặc PDF: **Thành viên** (mới, gói đang hiệu lực, sắp hết hạn, lượt vào), **Lớp** (tỷ lệ lấp đầy, lớp ít người, buổi chưa ghi kết quả, điểm đánh giá), **Doanh thu** (theo ngày hoặc tháng, theo loại, theo phương thức, tiền mặt theo người thu theo ngày), **Điểm danh** (tỷ lệ có mặt theo lớp). Kèm màn hình tổng quan dạng thẻ số liệu |
-| FR-3.12 | **Nhật ký thao tác** chỉ thêm, chỉ Manager xem (mục {{REF:nhat-ky}}) |
+| FR-3.11 | **Báo cáo** cho Quản lý, lọc theo khoảng ngày, xuất Excel hoặc PDF: **Thành viên** (mới, gói đang hiệu lực, sắp hết hạn, lượt vào), **Lớp** (tỷ lệ lấp đầy, lớp ít người, buổi chưa ghi kết quả, điểm đánh giá), **Doanh thu** (theo ngày hoặc tháng, theo loại, theo phương thức, tiền mặt theo người thu theo ngày), **Điểm danh** (tỷ lệ có mặt theo lớp). Kèm màn hình tổng quan dạng thẻ số liệu |
+| FR-3.12 | **Nhật ký thao tác** chỉ thêm, chỉ Quản lý xem (mục {{REF:nhat-ky}}) |
 
 {{BANG:Yêu cầu chức năng Flow 3}}
 
@@ -108,18 +108,18 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-4.1 | **Điểm danh từng buổi:** Có mặt, Đi trễ, Vắng. Coach (hoặc Coach dạy thay) ghi, Lễ tân ghi hộ được. Chỉ học viên đã thanh toán có trong danh sách. Ghi hoặc sửa từ lúc buổi bắt đầu đến **23:59 ngày diễn ra buổi** (BR-12). Quá hạn thì chỉ Manager sửa, ghi nhật ký |
+| FR-4.1 | **Điểm danh từng buổi:** Có mặt, Đi trễ, Vắng. Huấn luyện viên (hoặc Huấn luyện viên dạy thay) ghi, Lễ tân ghi hộ được. Chỉ học viên đã thanh toán có trong danh sách. Ghi hoặc sửa từ lúc buổi bắt đầu đến **23:59 ngày diễn ra buổi** (BR-12). Quá hạn thì chỉ Quản lý sửa, ghi nhật ký |
 | FR-4.2 | Vắng mặt chỉ được ghi để thống kê, không có hậu quả khác |
-| FR-4.3 | Coach lập **kế hoạch tập** cho từng học viên hoặc cả lớp mình phụ trách, bám theo mục tiêu và đề cương của khóa. Kế hoạch cả lớp được điền sẵn đề cương để Coach sửa. Không cần Manager duyệt |
-| FR-4.4 | Kế hoạch có tiêu đề, nội dung (chia theo buổi hoặc tuần), ngày hiệu lực. Coach sửa được, hệ thống lưu lịch sử phiên bản |
+| FR-4.3 | Huấn luyện viên lập **kế hoạch tập** cho từng học viên hoặc cả lớp mình phụ trách, bám theo mục tiêu và đề cương của khóa. Kế hoạch cả lớp được điền sẵn đề cương để Huấn luyện viên sửa. Không cần Quản lý duyệt |
+| FR-4.4 | Kế hoạch có tiêu đề, nội dung (chia theo buổi hoặc tuần), ngày hiệu lực. Huấn luyện viên sửa được, hệ thống lưu lịch sử phiên bản |
 | FR-4.5 | Kế hoạch cả lớp thì mọi học viên đã thanh toán của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem |
-| FR-4.6 | Coach ghi **kết quả từng buổi** cho từng học viên có mặt: ghi chú, mức hoàn thành (1–5), các chỉ số dạng tên – giá trị – đơn vị (ví dụ "Plank: 90 giây"). Cùng hạn chốt với điểm danh |
-| FR-4.7 | Coach viết **nhận xét tiến độ** tự do cho học viên lớp mình, bất cứ lúc nào |
-| FR-4.8 | Coach xem thông tin cơ bản, mục tiêu, **ghi chú chấn thương**, **khai báo sức khỏe** và **chỉ số cơ thể** của học viên lớp mình (quyền `injury.view`, `health.view`). Coach dạy thay chỉ xem được trong ngày dạy. Lễ tân không xem các thông tin này |
-| FR-4.9 | Coach **gửi thông báo** cho cả lớp hoặc một học viên lớp mình, qua ứng dụng và email. Đánh dấu được là **"Bài tập về nhà"** kèm hạn tùy chọn. Không nộp bài, không chấm điểm. Member đánh dấu "đã xem" |
-| FR-4.10 | Member xem lịch sử điểm danh, kế hoạch, kết quả, nhận xét và tin của Coach gửi cho mình |
-| FR-4.11 | Manager xem (không sửa) điểm danh, kế hoạch, kết quả, nhận xét và tin của Coach ở mọi lớp |
-| FR-4.12 | **Đánh giá lớp:** khi lớp `Kết thúc`, mỗi học viên đã thanh toán được đánh giá một lần: sao cho lớp (1–5), sao cho Coach (1–5), nhận xét tùy chọn. Coach được chấm là Coach phụ trách lúc lớp kết thúc. Mở trong **14 ngày**, nhắc một lần. Manager xem chi tiết, Coach chỉ xem điểm trung bình lớp mình và không biết ai chấm |
+| FR-4.6 | Huấn luyện viên ghi **kết quả từng buổi** cho từng học viên có mặt: ghi chú, mức hoàn thành (1–5), các chỉ số dạng tên – giá trị – đơn vị (ví dụ "Plank: 90 giây"). Cùng hạn chốt với điểm danh |
+| FR-4.7 | Huấn luyện viên viết **nhận xét tiến độ** tự do cho học viên lớp mình, bất cứ lúc nào |
+| FR-4.8 | Huấn luyện viên xem thông tin cơ bản, mục tiêu, **ghi chú chấn thương**, **khai báo sức khỏe** và **chỉ số cơ thể** của học viên lớp mình (quyền `injury.view`, `health.view`). Huấn luyện viên dạy thay chỉ xem được trong ngày dạy. Lễ tân không xem các thông tin này |
+| FR-4.9 | Huấn luyện viên **gửi thông báo** cho cả lớp hoặc một học viên lớp mình, qua ứng dụng và email. Đánh dấu được là **"Bài tập về nhà"** kèm hạn tùy chọn. Không nộp bài, không chấm điểm. Học viên đánh dấu "đã xem" |
+| FR-4.10 | Học viên xem lịch sử điểm danh, kế hoạch, kết quả, nhận xét và tin của Huấn luyện viên gửi cho mình |
+| FR-4.11 | Quản lý xem (không sửa) điểm danh, kế hoạch, kết quả, nhận xét và tin của Huấn luyện viên ở mọi lớp |
+| FR-4.12 | **Đánh giá lớp:** khi lớp `Kết thúc`, mỗi học viên đã thanh toán được đánh giá một lần: sao cho lớp (1–5), sao cho Huấn luyện viên (1–5), nhận xét tùy chọn. Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc. Mở trong **14 ngày**, nhắc một lần. Quản lý xem chi tiết, Huấn luyện viên chỉ xem điểm trung bình lớp mình và không biết ai chấm |
 
 {{BANG:Yêu cầu chức năng Flow 4}}
 
@@ -127,12 +127,12 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-5.1 | Coach chọn một học viên hoặc cả lớp và bấm "Gợi ý bài tập" |
+| FR-5.1 | Huấn luyện viên chọn một học viên hoặc cả lớp và bấm "Gợi ý bài tập" |
 | FR-5.2 | Hệ thống gom ngữ cảnh: **mục tiêu** của học viên, **cấp độ, mục tiêu đầu ra và đề cương** của khóa, **lịch sử tập luyện** (điểm danh, kết quả, nhận xét gần nhất), **chỉ số cơ thể gần nhất** (cân nặng, chiều cao, BMI, % mỡ, khối lượng cơ, vòng eo). Không gửi khai báo sức khỏe và sinh hiệu |
 | FR-5.3 | AI trả về danh sách bài tập có cấu trúc: tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý |
-| FR-5.4 | Coach xem, sửa hoặc bỏ từng bài, rồi lưu vào kế hoạch. **AI không tự lưu** |
+| FR-5.4 | Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi lưu vào kế hoạch. **AI không tự lưu** |
 | FR-5.5 | Gọi AI chạy nền với trạng thái `Đang xử lý → Xong` hoặc `Lỗi`. Mỗi lần gợi ý được lưu để đối chiếu |
-| FR-5.6 | Giới hạn số lần gợi ý của mỗi Coach mỗi ngày |
+| FR-5.6 | Giới hạn số lần gợi ý của mỗi Huấn luyện viên mỗi ngày |
 | FR-5.7 | Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-1.6) |
 | FR-5.8 | Phiên bản hiện tại dùng **bản giả lập** trả kết quả mẫu. Tích hợp LLM thật làm sau |
 
@@ -145,71 +145,71 @@ Mọi use case đều được đặc tả đầy đủ ở mục {{REF:dac-ta-u
 | Mã | Tên use case | Tác nhân chính | Yêu cầu liên quan | Độ ưu tiên |
 |---|---|---|---|---|
 | UC01 | Đăng ký tài khoản | Khách | FR-1.1, FR-1.3 | Must Have |
-| UC02 | Kích hoạt tài khoản do Lễ tân tạo | Member | FR-1.2 | Must Have |
+| UC02 | Kích hoạt tài khoản do Lễ tân tạo | Học viên | FR-1.2 | Must Have |
 | UC03 | Đăng nhập | Mọi người dùng | FR-1.3, FR-1.7 | Must Have |
 | UC04 | Đăng xuất | Mọi người dùng | FR-1.22 | Must Have |
 | UC05 | Quên mật khẩu | Mọi người dùng | FR-1.3 | Must Have |
 | UC06 | Đổi mật khẩu | Mọi người dùng | FR-1.21 | Must Have |
-| UC07 | Cập nhật hồ sơ cá nhân | Member | FR-1.4, FR-1.5, FR-1.6, FR-1.24 | Must Have |
-| UC08 | Đổi số điện thoại | Member, Lễ tân | FR-1.18 | Must Have |
+| UC07 | Cập nhật hồ sơ cá nhân | Học viên | FR-1.4, FR-1.5, FR-1.6, FR-1.24 | Must Have |
+| UC08 | Đổi số điện thoại | Học viên, Lễ tân | FR-1.18 | Must Have |
 | UC09 | Đăng ký tài khoản hộ | Lễ tân | FR-1.2 | Must Have |
-| UC10 | Tra cứu thành viên và ghi nhận lượt vào | Lễ tân, Manager | FR-1.11, FR-1.17 | Must Have |
-| UC11 | Quản lý thành viên | Manager | FR-1.15 | Must Have |
-| UC12 | Quản lý tài khoản nhân sự | Manager | FR-1.7 | Must Have |
-| UC13 | Phân quyền vai trò | Manager | FR-1.8 | Must Have |
-| UC14 | Quản lý danh mục gói thành viên | Manager | FR-1.9 | Must Have |
-| UC15 | Mua gói thành viên | Member, Lễ tân | FR-1.10, FR-1.12 | Must Have |
-| UC16 | Cộng bù ngày gói | Manager, Lễ tân | FR-1.16 | Should Have |
-| UC17 | Gửi và xử lý phiếu hỗ trợ | Member, Coach, Lễ tân, Manager | FR-1.14 | Must Have |
-| UC18 | Quản lý hồ sơ Coach | Coach, Manager | FR-1.19 | Should Have |
-| UC19 | Xem thông tin công khai | Khách, Member | FR-1.20, FR-2.10 | Must Have |
-| UC20 | Quản lý môn học | Manager | FR-2.1 | Must Have |
-| UC21 | Quản lý phòng và thiết bị | Manager | FR-2.2, FR-2.24 | Must Have |
-| UC22 | Quản lý khóa học | Manager | FR-2.18, FR-2.19 | Must Have |
-| UC23 | Tạo lớp và sinh lịch | Manager | FR-2.3, FR-2.4, FR-2.5 | Must Have |
-| UC24 | Mở đăng ký và cập nhật lớp | Manager | FR-2.16 | Must Have |
-| UC25 | Chặn phòng | Manager | FR-2.6, FR-2.7 | Must Have |
-| UC26 | Quản lý ngày nghỉ lễ | Manager | FR-2.8 | Must Have |
-| UC27 | Đăng ký lớp | Member, Lễ tân | FR-2.11, FR-3.1, FR-3.9 | Must Have |
-| UC28 | Hủy đăng ký lớp | Member, Lễ tân | FR-2.12 | Must Have |
-| UC29 | Xem lịch học cá nhân | Member | FR-2.13, FR-2.17 | Must Have |
-| UC30 | Đổi giờ, đổi phòng hoặc hủy buổi | Manager | FR-2.14 | Must Have |
-| UC31 | Đổi Coach và gán dạy thay | Manager | FR-2.20, FR-2.21 | Must Have |
-| UC32 | Hủy cả lớp | Manager | FR-2.15, FR-2.22 | Must Have |
-| UC33 | Chọn phương án khi lớp bị hủy | Member | FR-2.15 | Must Have |
-| UC34 | Xem lịch dạy | Coach | FR-2.23 | Must Have |
-| UC35 | Thanh toán bằng QR | Member, Lễ tân | FR-3.1 đến FR-3.6 | Must Have |
-| UC36 | Thu tiền mặt | Lễ tân, Manager | FR-3.3 | Must Have |
-| UC37 | Xử lý thanh toán cần xử lý và hoàn tiền | Lễ tân, Manager | FR-3.6, FR-3.10 | Must Have |
-| UC38 | Xem và xuất biên nhận | Member, Lễ tân | FR-3.7, FR-3.8 | Must Have |
-| UC39 | Xem báo cáo | Manager | FR-3.11 | Must Have |
-| UC40 | Xem nhật ký thao tác | Manager | FR-3.12 | Must Have |
-| UC41 | Cấu hình hệ thống | Manager | FR-2.9, NFR-6 | Must Have |
-| UC42 | Điểm danh buổi học | Coach, Lễ tân | FR-4.1, FR-4.2 | Should Have |
-| UC43 | Ghi kết quả buổi học | Coach | FR-4.6 | Should Have |
-| UC44 | Lập kế hoạch tập | Coach | FR-4.3, FR-4.4, FR-4.5 | Should Have |
-| UC45 | Viết nhận xét tiến độ | Coach | FR-4.7, FR-4.8 | Should Have |
-| UC46 | Gửi thông báo, bài tập về nhà | Coach | FR-4.9 | Should Have |
-| UC47 | Xem lịch sử tập luyện | Member | FR-4.10 | Should Have |
-| UC48 | Đánh giá lớp | Member | FR-4.12 | Should Have |
-| UC49 | Gợi ý bài tập bằng AI | Coach | FR-5.1 đến FR-5.8 | Could Have |
-| UC50 | Ghi nhận chỉ số cơ thể | Member, Coach | FR-1.23 | Should Have |
+| UC10 | Tra cứu thành viên và ghi nhận lượt vào | Lễ tân, Quản lý | FR-1.11, FR-1.17 | Must Have |
+| UC11 | Quản lý thành viên | Quản lý | FR-1.15 | Must Have |
+| UC12 | Quản lý tài khoản nhân sự | Quản lý | FR-1.7 | Must Have |
+| UC13 | Phân quyền vai trò | Quản lý | FR-1.8 | Must Have |
+| UC14 | Quản lý danh mục gói thành viên | Quản lý | FR-1.9 | Must Have |
+| UC15 | Mua gói thành viên | Học viên, Lễ tân | FR-1.10, FR-1.12 | Must Have |
+| UC16 | Cộng bù ngày gói | Quản lý, Lễ tân | FR-1.16 | Should Have |
+| UC17 | Gửi và xử lý phiếu hỗ trợ | Học viên, Huấn luyện viên, Lễ tân, Quản lý | FR-1.14 | Must Have |
+| UC18 | Quản lý hồ sơ Huấn luyện viên | Huấn luyện viên, Quản lý | FR-1.19 | Should Have |
+| UC19 | Xem thông tin công khai | Khách, Học viên | FR-1.20, FR-2.10 | Must Have |
+| UC20 | Quản lý môn học | Quản lý | FR-2.1 | Must Have |
+| UC21 | Quản lý phòng và thiết bị | Quản lý | FR-2.2, FR-2.24 | Must Have |
+| UC22 | Quản lý khóa học | Quản lý | FR-2.18, FR-2.19 | Must Have |
+| UC23 | Tạo lớp và sinh lịch | Quản lý | FR-2.3, FR-2.4, FR-2.5 | Must Have |
+| UC24 | Mở đăng ký và cập nhật lớp | Quản lý | FR-2.16 | Must Have |
+| UC25 | Chặn phòng | Quản lý | FR-2.6, FR-2.7 | Must Have |
+| UC26 | Quản lý ngày nghỉ lễ | Quản lý | FR-2.8 | Must Have |
+| UC27 | Đăng ký lớp | Học viên, Lễ tân | FR-2.11, FR-3.1, FR-3.9 | Must Have |
+| UC28 | Hủy đăng ký lớp | Học viên, Lễ tân | FR-2.12 | Must Have |
+| UC29 | Xem lịch học cá nhân | Học viên | FR-2.13, FR-2.17 | Must Have |
+| UC30 | Đổi giờ, đổi phòng hoặc hủy buổi | Quản lý | FR-2.14 | Must Have |
+| UC31 | Đổi Huấn luyện viên và gán dạy thay | Quản lý | FR-2.20, FR-2.21 | Must Have |
+| UC32 | Hủy cả lớp | Quản lý | FR-2.15, FR-2.22 | Must Have |
+| UC33 | Chọn phương án khi lớp bị hủy | Học viên | FR-2.15 | Must Have |
+| UC34 | Xem lịch dạy | Huấn luyện viên | FR-2.23 | Must Have |
+| UC35 | Thanh toán bằng QR | Học viên, Lễ tân | FR-3.1 đến FR-3.6 | Must Have |
+| UC36 | Thu tiền mặt | Lễ tân, Quản lý | FR-3.3 | Must Have |
+| UC37 | Xử lý thanh toán cần xử lý và hoàn tiền | Lễ tân, Quản lý | FR-3.6, FR-3.10 | Must Have |
+| UC38 | Xem và xuất biên nhận | Học viên, Lễ tân | FR-3.7, FR-3.8 | Must Have |
+| UC39 | Xem báo cáo | Quản lý | FR-3.11 | Must Have |
+| UC40 | Xem nhật ký thao tác | Quản lý | FR-3.12 | Must Have |
+| UC41 | Cấu hình hệ thống | Quản lý | FR-2.9, NFR-6 | Must Have |
+| UC42 | Điểm danh buổi học | Huấn luyện viên, Lễ tân | FR-4.1, FR-4.2 | Should Have |
+| UC43 | Ghi kết quả buổi học | Huấn luyện viên | FR-4.6 | Should Have |
+| UC44 | Lập kế hoạch tập | Huấn luyện viên | FR-4.3, FR-4.4, FR-4.5 | Should Have |
+| UC45 | Viết nhận xét tiến độ | Huấn luyện viên | FR-4.7, FR-4.8 | Should Have |
+| UC46 | Gửi thông báo, bài tập về nhà | Huấn luyện viên | FR-4.9 | Should Have |
+| UC47 | Xem lịch sử tập luyện | Học viên | FR-4.10 | Should Have |
+| UC48 | Đánh giá lớp | Học viên | FR-4.12 | Should Have |
+| UC49 | Gợi ý bài tập bằng AI | Huấn luyện viên | FR-5.1 đến FR-5.8 | Could Have |
+| UC50 | Ghi nhận chỉ số cơ thể | Học viên, Huấn luyện viên | FR-1.23 | Should Have |
 
 {{BANG:Danh sách use case}}
 
 ## Biểu đồ use case tổng quan {#uc-tong-quan}
 
-> **[Chỗ chèn hình]** Biểu đồ use case tổng quan gồm 5 tác nhân người (Khách, Member, Coach, Lễ tân, Manager), các tác nhân hệ thống (Dịch vụ thanh toán, SMS, Email, AI) và các use case ở mục {{REF:danh-sach-uc}}.
+> **[Chỗ chèn hình]** Biểu đồ use case tổng quan gồm 5 tác nhân người (Khách, Học viên, Huấn luyện viên, Lễ tân, Quản lý), các tác nhân hệ thống (Dịch vụ thanh toán, SMS, Email, AI) và các use case ở mục {{REF:danh-sach-uc}}.
 
 {{HINH:Biểu đồ use case tổng quan}}
 
 ## Biểu đồ use case phân rã {#uc-phan-ra}
 
-### Phân rã use case "Khách" và "Member"
+### Phân rã use case "Khách" và "Học viên"
 
 > **[Chỗ chèn hình]** UC01–UC08, UC15, UC17, UC19, UC27–UC29, UC33, UC35, UC38, UC47, UC48.
 
-{{HINH:Biểu đồ use case Khách và Member}}
+{{HINH:Biểu đồ use case Khách và Học viên}}
 
 ### Phân rã use case "Lễ tân"
 
@@ -217,14 +217,14 @@ Mọi use case đều được đặc tả đầy đủ ở mục {{REF:dac-ta-u
 
 {{HINH:Biểu đồ use case Lễ tân}}
 
-### Phân rã use case "Coach"
+### Phân rã use case "Huấn luyện viên"
 
 > **[Chỗ chèn hình]** UC17, UC18, UC34, UC42–UC46, UC49.
 
-{{HINH:Biểu đồ use case Coach}}
+{{HINH:Biểu đồ use case Huấn luyện viên}}
 
-### Phân rã use case "Manager"
+### Phân rã use case "Quản lý"
 
 > **[Chỗ chèn hình]** UC11–UC14, UC16, UC18, UC20–UC26, UC30–UC32, UC37, UC39–UC41.
 
-{{HINH:Biểu đồ use case Manager}}
+{{HINH:Biểu đồ use case Quản lý}}

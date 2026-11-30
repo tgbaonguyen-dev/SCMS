@@ -34,7 +34,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | Văn bản dài (mô tả, ghi chú, nhận xét) | Tối đa 2.000 ký tự. Đề cương và kế hoạch tập tối đa 10.000 ký tự | |
 | Ảnh | JPG, PNG hoặc WebP, tối đa 5 MB | |
 | Mã thành viên | Hệ thống sinh, dạng `M` + 6 chữ số, không đổi | M000123 |
-| Lý do (khẩn cấp, khóa, cộng bù, hủy) | Bắt buộc khi thao tác yêu cầu lý do, 5–500 ký tự | Coach ốm đột xuất |
+| Lý do (khẩn cấp, khóa, cộng bù, hủy) | Bắt buộc khi thao tác yêu cầu lý do, 5–500 ký tự | Huấn luyện viên ốm đột xuất |
 
 {{BANG:Quy tắc dữ liệu chung}}
 

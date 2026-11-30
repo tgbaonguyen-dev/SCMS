@@ -1,11 +1,11 @@
 id: UC36
 name: Thu tiền mặt
 priority: Must Have
-actors: "Lễ tân (quyền `payment.cash`), Manager"
+actors: "Lễ tân (quyền `payment.cash`), Quản lý"
 summary: Lễ tân nhận tiền mặt tại quầy và ghi nhận thanh toán cho một đơn đang chờ. Hệ thống kích hoạt gói hoặc đăng ký và phát hành biên nhận.
 trigger: Khách muốn trả tiền mặt tại quầy cho đơn Chờ thanh toán tạo ở UC15, UC27, UC33 hoặc UC37.
 pre:
-  - Lễ tân đã đăng nhập và có quyền `payment.cash`, hoặc Manager đã đăng nhập.
+  - Lễ tân đã đăng nhập và có quyền `payment.cash`, hoặc Quản lý đã đăng nhập.
   - Đơn ở trạng thái Chờ thanh toán và còn hạn.
 post:
   - "Thành công: đơn Đã thanh toán, phương thức Tiền mặt, người thu là người thao tác. Gói hoặc đăng ký được kích hoạt, biên nhận được phát hành. Thao tác được ghi nhật ký."
@@ -21,7 +21,7 @@ main:
   - actor: ""
     system: Chuyển đơn sang Đã thanh toán với phương thức Tiền mặt và người thu. Hủy QR của đơn nếu có. Kích hoạt gói hoặc đăng ký, phát hành biên nhận.
   - actor: ""
-    system: Ghi nhật ký thao tác "Thu tiền mặt". Gửi thông báo thanh toán thành công và biên nhận cho Member qua email và ứng dụng. Hiển thị "Đã thu tiền" kèm số biên nhận.
+    system: Ghi nhật ký thao tác "Thu tiền mặt". Gửi thông báo thanh toán thành công và biên nhận cho Học viên qua email và ứng dụng. Hiển thị "Đã thu tiền" kèm số biên nhận.
   - actor: Chọn "In biên nhận" hoặc "Xuất PDF".
     system: Tạo bản in hoặc tệp PDF của biên nhận theo UC38.
 alt:
@@ -29,14 +29,14 @@ alt:
     actor: Sau khi thu tiền, khách không cần biên nhận giấy và Lễ tân chọn "Đóng".
     system: Đóng màn hình. Biên nhận vẫn xem và in lại được ở UC38. Use case kết thúc.
   - from: 1
-    actor: Manager mở đơn của khách và chọn "Thu tiền mặt".
-    system: Không kiểm tra quyền `payment.cash`. Các bước còn lại như luồng cơ bản, người thu là Manager. Quay lại bước 2 của luồng cơ bản.
+    actor: Quản lý mở đơn của khách và chọn "Thu tiền mặt".
+    system: Không kiểm tra quyền `payment.cash`. Các bước còn lại như luồng cơ bản, người thu là Quản lý. Quay lại bước 2 của luồng cơ bản.
   - from: 4
     actor: ""
-    system: Khi đơn đã được thu tiền mặt, tiền QR khách chuyển trước đó cho cùng đơn mới về. Đơn giữ nguyên Đã thanh toán bằng tiền mặt, không phát hành thêm biên nhận. Giao dịch QR được đánh dấu Trả trùng và vào danh sách cần xử lý (UC35, FR-3.6). Thông báo cho Manager và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
+    system: Khi đơn đã được thu tiền mặt, tiền QR khách chuyển trước đó cho cùng đơn mới về. Đơn giữ nguyên Đã thanh toán bằng tiền mặt, không phát hành thêm biên nhận. Giao dịch QR được đánh dấu Trả trùng và vào danh sách cần xử lý (UC35, FR-3.6). Thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
 exc:
   - from: 1
-    actor: Lễ tân hoặc Manager mở một đơn đã Hết hạn, Đã hủy, Cần xử lý hoặc Đã thanh toán để thu tiền mặt.
+    actor: Lễ tân hoặc Quản lý mở một đơn đã Hết hạn, Đã hủy, Cần xử lý hoặc Đã thanh toán để thu tiền mặt.
     system: Báo "Đơn không còn chờ thanh toán" kèm trạng thái hiện tại. Use case kết thúc.
   - from: 2
     actor: Khi thu tiền mặt, Lễ tân nhập số tiền khách đưa nhỏ hơn số phải thu hoặc sai định dạng.

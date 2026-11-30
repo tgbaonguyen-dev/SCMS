@@ -44,7 +44,7 @@ Phạm vi theo các luồng của đề bài:
 - Xóa hoặc ẩn danh hóa dữ liệu cá nhân theo yêu cầu. Tự động lấy ngày nghỉ lễ.
 - Quản lý tài sản đầy đủ (mã từng thiết bị, lịch bảo trì, kho, khấu hao).
 - Tạo vai trò mới, cấp quyền riêng cho từng người.
-- Hệ thống tự chọn, tự xếp hoặc xếp hạng gợi ý phòng cho lớp và buổi học. Manager luôn là người chọn phòng.
+- Hệ thống tự chọn, tự xếp hoặc xếp hạng gợi ý phòng cho lớp và buổi học. Quản lý luôn là người chọn phòng.
 
 ## Từ điển thuật ngữ
 
@@ -59,25 +59,25 @@ Phạm vi theo các luồng của đề bài:
 | Webhook | Lời gọi từ dịch vụ thanh toán tới hệ thống để báo một giao dịch đã xảy ra |
 | RBAC | Phân quyền dựa trên vai trò |
 | Gói thành viên | Quyền vào sử dụng hạ tầng để tự tập, bán theo số ngày |
-| Môn học | Danh mục môn cố định do Manager quản lý (Yoga, Bơi, Boxing…) |
-| Khóa học | Mẫu do Manager soạn: môn, cấp độ, số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý |
+| Môn học | Danh mục môn cố định do Quản lý phụ trách (Yoga, Bơi, Boxing…) |
+| Khóa học | Mẫu do Quản lý soạn: môn, cấp độ, số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý |
 | Cấp độ | Nhãn tùy chọn của khóa học: Cơ bản, Trung cấp, Nâng cao. Chỉ để thông tin |
 | Đề cương | Nội dung chính của khóa học theo buổi hoặc theo tuần |
-| Lớp | Một đợt mở của một khóa học, có Coach, lịch, phòng, sĩ số và giá |
-| Buổi | Một lần diễn ra cụ thể của lớp: ngày, giờ, phòng, Coach |
-| Dạy thay | Một Coach khác dạy một buổi cụ thể thay Coach phụ trách |
+| Lớp | Một đợt mở của một khóa học, có Huấn luyện viên, lịch, phòng, sĩ số và giá |
+| Buổi | Một lần diễn ra cụ thể của lớp: ngày, giờ, phòng, Huấn luyện viên |
+| Dạy thay | Một Huấn luyện viên khác dạy một buổi cụ thể thay Huấn luyện viên phụ trách |
 | Đơn | Yêu cầu thanh toán cho một gói hoặc một đăng ký lớp, có thời hạn |
 | Thanh toán cần xử lý | Đơn mà tiền về sau khi đơn hết hạn và lớp đã hết chỗ |
 | Biên nhận thanh toán | Chứng từ nội bộ xác nhận đã thu tiền. Không phải hóa đơn điện tử |
 | Lượt vào | Ghi nhận một lần hội viên đến trung tâm, do Lễ tân bấm tại quầy |
-| Kế hoạch tập | Nội dung tập luyện do Coach lập cho một học viên hoặc cả lớp |
-| Nhận xét tiến độ | Nhận xét tự do của Coach về học viên, không có thang điểm |
-| Chỉ số cơ thể | Một lần đo các chỉ số tùy chọn của Member (cân nặng, thành phần cơ thể, vòng đo, sinh hiệu), lưu theo ngày để xem tiến bộ |
-| Khai báo sức khỏe | Các câu hỏi sàng lọc sức khỏe trước khi tập (dựa trên PAR-Q+) Member tự trả lời trong hồ sơ, để Coach lưu ý khi dạy |
+| Kế hoạch tập | Nội dung tập luyện do Huấn luyện viên lập cho một học viên hoặc cả lớp |
+| Nhận xét tiến độ | Nhận xét tự do của Huấn luyện viên về học viên, không có thang điểm |
+| Chỉ số cơ thể | Một lần đo các chỉ số tùy chọn của Học viên (cân nặng, thành phần cơ thể, vòng đo, sinh hiệu), lưu theo ngày để xem tiến bộ |
+| Khai báo sức khỏe | Các câu hỏi sàng lọc sức khỏe trước khi tập (dựa trên PAR-Q+) Học viên tự trả lời trong hồ sơ, để Huấn luyện viên lưu ý khi dạy |
 | PAR-Q+ | Physical Activity Readiness Questionnaire for Everyone, bộ câu hỏi sàng lọc sức khỏe trước khi tham gia vận động |
-| Đánh giá lớp | Số sao và nhận xét của học viên cho lớp và Coach sau khi lớp kết thúc |
-| Quyền | Một hành động có mã (ví dụ `payment.cash`) mà Manager bật hoặc tắt cho Coach và Lễ tân |
-| Khẩn cấp | Cờ cho phép Manager vượt giờ quy định, bắt buộc kèm lý do và được ghi nhật ký |
+| Đánh giá lớp | Số sao và nhận xét của học viên cho lớp và Huấn luyện viên sau khi lớp kết thúc |
+| Quyền | Một hành động có mã (ví dụ `payment.cash`) mà Quản lý bật hoặc tắt cho Huấn luyện viên và Lễ tân |
+| Khẩn cấp | Cờ cho phép Quản lý vượt giờ quy định, bắt buộc kèm lý do và được ghi nhật ký |
 | Cấu hình được | Giá trị mặc định đổi được trong hệ thống, không cần sửa mã nguồn (Phụ lục B) |
 
 {{BANG:Từ điển thuật ngữ}}

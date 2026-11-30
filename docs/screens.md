@@ -2,15 +2,15 @@
 
 ✔ = đã có. Modal = hộp thoại mở trên màn hình khác, không phải trang riêng.
 
-## 1. Công khai (Khách và Member)
+## 1. Công khai (Khách và Học viên)
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
 | P01 | Landing ✔ | Giới thiệu, môn nổi bật, gói, giờ mở cửa | UC19 |
 | P02 | Danh sách lớp | Lọc theo môn, khóa, cấp độ, ngày; thẻ lớp có giá, lịch, chỗ còn, nhãn "Sắp đầy"/"Đã đầy" | UC19 |
-| P03 | Chi tiết lớp | Mục tiêu, đề cương, lịch các buổi, Coach, phòng, giá, chỗ còn; nút "Đăng ký" | UC19, UC27 |
+| P03 | Chi tiết lớp | Mục tiêu, đề cương, lịch các buổi, Huấn luyện viên, phòng, giá, chỗ còn; nút "Đăng ký" | UC19, UC27 |
 | P04 | Bảng giá gói thành viên | Các gói đang bán, giá, thời hạn; nút "Mua gói" | UC19, UC15 |
-| P05 | Hồ sơ Coach | Ảnh, giới thiệu, kinh nghiệm, chứng chỉ, điểm đánh giá, lớp đang mở | UC19 |
+| P05 | Hồ sơ Huấn luyện viên | Ảnh, giới thiệu, kinh nghiệm, chứng chỉ, điểm đánh giá, lớp đang mở | UC19 |
 
 ## 2. Tài khoản
 
@@ -23,11 +23,11 @@
 | A05 | Đổi mật khẩu | Mật khẩu cũ, mới; bắt buộc ở lần đăng nhập đầu của nhân sự | UC06 |
 | – | Đăng xuất ✔ | Nút trên thanh menu, không phải màn hình | UC04 |
 
-## 3. Member
+## 3. Học viên
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| M01 | Trang chủ Member | Buổi học sắp tới, gói hiện tại và ngày hết hạn, đơn chờ thanh toán, việc cần làm (đánh giá lớp, chọn phương án lớp bị hủy) | – |
+| M01 | Trang chủ Học viên | Buổi học sắp tới, gói hiện tại và ngày hết hạn, đơn chờ thanh toán, việc cần làm (đánh giá lớp, chọn phương án lớp bị hủy) | – |
 | M02 | Hồ sơ của tôi | Thông tin cá nhân, mục tiêu, ghi chú chấn thương, khai báo sức khỏe (9 câu Có/Không theo PAR-Q+, không bắt buộc), người liên hệ khẩn cấp, ô đồng ý AI | UC07 |
 | M13 | Chỉ số cơ thể | Lần đo gần nhất, BMI, tỷ lệ eo/hông, biểu đồ theo thời gian (chọn chỉ số), lịch sử các lần đo, thêm lần đo (4 nhóm chỉ số, đều không bắt buộc) | UC50 |
 | M03 | Đổi số điện thoại (modal) | Mật khẩu, SĐT mới, OTP | UC08 |
@@ -35,8 +35,8 @@
 | M05 | Xác nhận mua gói | Gói, ngày bắt đầu, ngày hết hạn, giá; chọn thanh toán | UC15 |
 | M06 | Thanh toán QR | Mã QR, số tiền, nội dung chuyển khoản, đồng hồ 15 phút, tự chuyển "Thành công" | UC35 |
 | M07 | Lịch học của tôi | Lịch tuần/tháng các buổi; tab đơn chờ thanh toán; nút "Hủy đăng ký" | UC29, UC28 |
-| M08 | Lớp của tôi (chi tiết) | Tab: điểm danh, kế hoạch tập, kết quả từng buổi, nhận xét, tin và bài tập của Coach | UC47 |
-| M09 | Đánh giá lớp (modal) | Sao cho lớp, sao cho Coach, nhận xét | UC48 |
+| M08 | Lớp của tôi (chi tiết) | Tab: điểm danh, kế hoạch tập, kết quả từng buổi, nhận xét, tin và bài tập của Huấn luyện viên | UC47 |
+| M09 | Đánh giá lớp (modal) | Sao cho lớp, sao cho Huấn luyện viên, nhận xét | UC48 |
 | M10 | Chọn phương án lớp bị hủy | Hoàn tiền hoặc chọn lớp khác, hiển thị chênh lệch | UC33 |
 | M11 | Biên nhận của tôi | Danh sách, xem chi tiết, tải PDF | UC38 |
 | M12 | Phiếu hỗ trợ của tôi | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
@@ -57,7 +57,7 @@
 | R10 | Phiếu hỗ trợ | Hàng đợi phiếu, chi tiết, phản hồi, đổi trạng thái; tạo phiếu hộ | UC17 |
 | R11 | Chốt quỹ trong ngày | Tiền mặt mình thu hôm nay | UC39 |
 
-## 5. Coach
+## 5. Huấn luyện viên
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
@@ -68,33 +68,33 @@
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, yêu cầu thêm, trạng thái xử lý, duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
-| C08 | Hồ sơ Coach của tôi | Ảnh, giới thiệu, kinh nghiệm, chứng chỉ | UC18 |
+| C08 | Hồ sơ Huấn luyện viên của tôi | Ảnh, giới thiệu, kinh nghiệm, chứng chỉ | UC18 |
 | C09 | Báo hỏng thiết bị (modal) | Phòng, thiết bị, mô tả | UC17 |
 
-## 6. Manager
+## 6. Quản lý
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
 | G01 | Tổng quan (dashboard) | Thẻ số liệu: thành viên mới, doanh thu, lấp đầy, việc cần xử lý, cảnh báo thiếu sĩ số | UC39 |
 | G02 | Thành viên | Danh sách, lọc, hồ sơ, sửa, khóa/mở khóa; xem khai báo sức khỏe và chỉ số cơ thể (chỉ xem) | UC11, UC50 |
 | G03 | Nhân sự | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
-| G04 | Phân quyền | Bảng quyền theo nhóm, cột Coach và Lễ tân, khôi phục mặc định | UC13 |
+| G04 | Phân quyền | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Danh mục gói, thêm, sửa, ngừng bán | UC14 |
 | G06 | Môn học | Danh mục môn | UC20 |
 | G07 | Phòng | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn) | UC21, UC25 |
 | G08 | Danh mục thiết bị | Thêm, sửa thiết bị | UC21 |
 | G09 | Khóa học | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý) | UC22 |
 | G10 | Tạo lớp | Form và bản xem trước lịch, báo xung đột | UC23 |
-| G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Coach, hủy lớp, xem đào tạo | UC24, UC31, UC32 |
-| G12 | Lịch trung tâm | Lịch theo phòng hoặc Coach; đổi giờ, đổi phòng, hủy buổi, dạy thay | UC30, UC31 |
+| G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Huấn luyện viên, hủy lớp, xem đào tạo | UC24, UC31, UC32 |
+| G12 | Lịch trung tâm | Lịch theo phòng hoặc Huấn luyện viên; đổi giờ, đổi phòng, hủy buổi, dạy thay | UC30, UC31 |
 | G13 | Chặn phòng | Danh sách, tạo chặn, buổi cần xử lý | UC25 |
 | G14 | Ngày nghỉ lễ | Danh sách, thêm, xử lý buổi bị ảnh hưởng | UC26 |
 | G15 | Báo cáo | 4 tab: Thành viên, Lớp, Doanh thu, Điểm danh; lọc ngày; xuất Excel/PDF | UC39 |
 | G16 | Nhật ký thao tác | Lọc theo thời gian, người, loại, đối tượng | UC40 |
 | G17 | Cấu hình hệ thống | Các nhóm cấu hình, giờ mở cửa | UC41 |
-| G18 | Đánh giá lớp và Coach | Danh sách đánh giá chi tiết | UC48 |
+| G18 | Đánh giá lớp và Huấn luyện viên | Danh sách đánh giá chi tiết | UC48 |
 
-Manager cũng dùng được các màn hình của Lễ tân (R01–R11) và màn hình phiếu hỗ trợ.
+Quản lý cũng dùng được các màn hình của Lễ tân (R01–R11) và màn hình phiếu hỗ trợ.
 
 ## 7. Dùng chung
 

@@ -1,12 +1,12 @@
 id: UC33
 name: Chọn phương án khi lớp bị hủy
 priority: Must Have
-actors: "Member (chính); Lễ tân hoặc Manager (làm hộ); Bộ lập lịch (phụ)"
+actors: "Học viên (chính); Lễ tân hoặc Quản lý (làm hộ); Bộ lập lịch (phụ)"
 summary: Học viên đã trả tiền của lớp bị trung tâm hủy chọn hoàn tiền, hoặc chuyển sang một lớp khác đang Mở đăng ký. Lớp đích giá cao hơn thì trả thêm phần chênh lệch.
-trigger: Member nhận thông báo hủy lớp và chọn "Chọn phương án", Lễ tân hoặc Manager mở đăng ký Chờ chọn trên hồ sơ thành viên, hoặc Manager mở đăng ký Chờ xử lý (quá 7 ngày chưa chọn).
+trigger: Học viên nhận thông báo hủy lớp và chọn "Chọn phương án", Lễ tân hoặc Quản lý mở đăng ký Chờ chọn trên hồ sơ thành viên, hoặc Quản lý mở đăng ký Chờ xử lý (quá 7 ngày chưa chọn).
 pre:
   - Người dùng đã đăng nhập.
-  - Đăng ký ở trạng thái Chờ chọn (UC32), hoặc Chờ xử lý nếu người thực hiện là Manager.
+  - Đăng ký ở trạng thái Chờ chọn (UC32), hoặc Chờ xử lý nếu người thực hiện là Quản lý.
 post:
   - "Thành công: đăng ký chuyển Chờ hoàn tiền để ghi nhận ở UC37, hoặc chuyển Đã chuyển lớp kèm một đăng ký Đã đăng ký ở lớp đích."
   - "Thất bại: đăng ký giữ trạng thái Chờ chọn (hoặc Chờ xử lý). Chỗ giữ ở lớp đích (nếu có) được nhả."
@@ -17,7 +17,7 @@ main:
   - actor: Chọn "Chuyển lớp".
     system: Liệt kê các lớp Mở đăng ký còn chỗ, ưu tiên lớp cùng khóa. Mỗi lớp hiện giá và phần chênh lệch so với số tiền đã trả.
   - actor: Chọn một lớp đích.
-    system: Kiểm tra lớp đích còn chỗ, không trùng giờ (BR-2), không trùng môn (BR-9) với các lớp khác của Member, không tính lớp bị hủy.
+    system: Kiểm tra lớp đích còn chỗ, không trùng giờ (BR-2), không trùng môn (BR-9) với các lớp khác của Học viên, không tính lớp bị hủy.
   - actor: ""
     system: Hiển thị tóm tắt gồm lớp đích, lịch, giá, số tiền đã trả và lưu ý "Không hoàn phần chênh nếu lớp mới rẻ hơn". Kèm nút "Xác nhận chuyển".
   - actor: Chọn "Xác nhận chuyển".
@@ -27,7 +27,7 @@ main:
 alt:
   - from: 2
     actor: Trên màn hình chọn phương án, người dùng chọn "Hoàn tiền" và xác nhận.
-    system: Chuyển đăng ký sang Chờ hoàn tiền. Báo "Trung tâm sẽ liên hệ để hoàn tiền". Lễ tân hoặc Manager chuyển khoản ngoài hệ thống và ghi nhận ở UC37. Nếu Lễ tân làm hộ thì ghi nhật ký. Use case kết thúc.
+    system: Chuyển đăng ký sang Chờ hoàn tiền. Báo "Trung tâm sẽ liên hệ để hoàn tiền". Lễ tân hoặc Quản lý chuyển khoản ngoài hệ thống và ghi nhận ở UC37. Nếu Lễ tân làm hộ thì ghi nhật ký. Use case kết thúc.
   - from: 5
     actor: Người dùng xác nhận chuyển sang một lớp đích có giá cao hơn số tiền đã trả.
     system: Trong một giao dịch, giữ chỗ ở lớp đích, tạo đăng ký Chờ thanh toán và đơn cho phần chênh lệch, hạn 15 phút. Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Chuyển sang UC35 để trả bằng QR.
@@ -38,29 +38,29 @@ alt:
     actor: ""
     system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch được thanh toán. Đăng ký mới chuyển Đã đăng ký, đăng ký cũ chuyển Đã chuyển lớp, phát hành biên nhận, thông báo thanh toán thành công qua email và ứng dụng. Quay lại bước 6 của luồng cơ bản.
   - from: 1
-    actor: Lễ tân hoặc Manager mở đăng ký Chờ chọn trên hồ sơ thành viên và chọn "Chọn phương án" thay khách.
+    actor: Lễ tân hoặc Quản lý mở đăng ký Chờ chọn trên hồ sơ thành viên và chọn "Chọn phương án" thay khách.
     system: Thực hiện như luồng cơ bản hoặc nhánh "Hoàn tiền". Thao tác của Lễ tân được ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: ""
-    system: Khi đăng ký Chờ chọn quá 7 ngày mà Member chưa chọn, Bộ lập lịch chuyển đăng ký sang Chờ xử lý (BR-6). Member không còn tự chọn được. Use case tiếp tục ở nhánh Manager xử lý đăng ký Chờ xử lý.
+    system: Khi đăng ký Chờ chọn quá 7 ngày mà Học viên chưa chọn, Bộ lập lịch chuyển đăng ký sang Chờ xử lý (BR-6). Học viên không còn tự chọn được. Use case tiếp tục ở nhánh Quản lý xử lý đăng ký Chờ xử lý.
   - from: 1
-    actor: Khi đăng ký đã Chờ xử lý, Manager liên hệ khách ngoài hệ thống, mở đăng ký đó trên hồ sơ thành viên và chọn "Chọn phương án".
-    system: Hiển thị như bước 1 kèm nhãn "Chờ xử lý". Manager chọn "Hoàn tiền" thì đăng ký chuyển từ Chờ xử lý sang Chờ hoàn tiền, ghi nhận hoàn tiền ở UC37. Manager chọn "Chuyển lớp" thì làm như bước 2 đến bước 6 (lớp đắt hơn thì có đơn chênh lệch như nhánh trả chênh lệch), khi hoàn tất đăng ký chuyển từ Chờ xử lý sang Đã chuyển lớp. Ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
+    actor: Khi đăng ký đã Chờ xử lý, Quản lý liên hệ khách ngoài hệ thống, mở đăng ký đó trên hồ sơ thành viên và chọn "Chọn phương án".
+    system: Hiển thị như bước 1 kèm nhãn "Chờ xử lý". Quản lý chọn "Hoàn tiền" thì đăng ký chuyển từ Chờ xử lý sang Chờ hoàn tiền, ghi nhận hoàn tiền ở UC37. Quản lý chọn "Chuyển lớp" thì làm như bước 2 đến bước 6 (lớp đắt hơn thì có đơn chênh lệch như nhánh trả chênh lệch), khi hoàn tất đăng ký chuyển từ Chờ xử lý sang Đã chuyển lớp. Ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
 exc:
   - from: 5
     actor: ""
     system: Khi kiểm tra lớp đích hoặc khi giữ chỗ lúc xác nhận chuyển, lớp đích vừa hết chỗ. Báo "Lớp đã đầy, vui lòng chọn lớp khác", không giữ chỗ. Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: ""
-    system: Khi kiểm tra lớp đích, lớp đó trùng giờ (BR-2) hoặc trùng môn (BR-9) với lớp khác của Member. Báo lý do. Quay lại bước 2 của luồng cơ bản.
+    system: Khi kiểm tra lớp đích, lớp đó trùng giờ (BR-2) hoặc trùng môn (BR-9) với lớp khác của Học viên. Báo lý do. Quay lại bước 2 của luồng cơ bản.
   - from: 2
     actor: ""
     system: Khi người dùng chọn "Chuyển lớp", không có lớp Mở đăng ký nào còn chỗ và phù hợp. Báo "Hiện chưa có lớp phù hợp", gợi ý chọn "Hoàn tiền" hoặc quay lại sau trong hạn chọn. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Lễ tân mở một đăng ký Chờ xử lý để chọn phương án thay khách.
-    system: Không hiển thị nút chọn phương án, báo "Đăng ký quá hạn chọn do Manager xử lý". Use case kết thúc.
+    system: Không hiển thị nút chọn phương án, báo "Đăng ký quá hạn chọn do Quản lý xử lý". Use case kết thúc.
   - from: 1
-    actor: Member mở một đăng ký đã quá hạn chọn hoặc đã chọn phương án.
+    actor: Học viên mở một đăng ký đã quá hạn chọn hoặc đã chọn phương án.
     system: Báo "Đăng ký này không còn chờ chọn" kèm trạng thái hiện tại. Use case kết thúc.
   - from: 5
     actor: ""
@@ -77,7 +77,7 @@ rules:
   - Lớp đích giá bằng hoặc thấp hơn thì chuyển miễn phí, không hoàn chênh. Giá cao hơn thì trả thêm chênh lệch qua đơn riêng (BR-6, BR-11).
   - Đơn chênh lệch theo quy tắc đơn thường, hạn 15 phút, không làm mới (BR-4).
   - Hoàn tiền là chuyển khoản ngoài hệ thống. Hệ thống chỉ ghi nhận Đã hoàn kèm mã tham chiếu ở UC37 (FR-3.10).
-  - "Quá 7 ngày chưa chọn thì đăng ký chuyển Chờ xử lý (BR-6). Chỉ Manager xử lý đăng ký Chờ xử lý, bằng một trong hai cách: hoàn tiền (Chờ xử lý → Chờ hoàn tiền, ghi nhận ở UC37) hoặc chuyển lớp (Chờ xử lý → Đã chuyển lớp)."
+  - "Quá 7 ngày chưa chọn thì đăng ký chuyển Chờ xử lý (BR-6). Chỉ Quản lý xử lý đăng ký Chờ xử lý, bằng một trong hai cách: hoàn tiền (Chờ xử lý → Chờ hoàn tiền, ghi nhận ở UC37) hoặc chuyển lớp (Chờ xử lý → Đã chuyển lớp)."
   - Lễ tân làm hộ phương án chuyển lớp cần quyền `enrollment.create`, phương án hoàn tiền cần quyền `enrollment.cancel`. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Thao tác của Lễ tân được ghi nhật ký.
 data:
   - [Phương án, "", Có, Hoàn tiền hoặc Chuyển lớp, Chuyển lớp]

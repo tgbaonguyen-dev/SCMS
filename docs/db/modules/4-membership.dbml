@@ -40,7 +40,7 @@ Table memberships [headercolor: #8E44AD] {
   Indexes {
     (member_id, end_date)
   }
-  Note: 'Gói Member đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.'
+  Note: 'Gói Học viên đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.'
 }
 
 Table membership_adjustments [headercolor: #8E44AD] {
@@ -78,14 +78,14 @@ Note guide_membership {
   
   Các bảng của module (4):
   • membership_plans: Danh mục gói thành viên: giá, thời hạn (1–180 ngày).
-  • memberships: Gói Member đã mua.
+  • memberships: Gói Học viên đã mua.
   • membership_adjustments: Lịch sử cộng bù ngày vào gói, bắt buộc lý do, được vượt trần 180 ngày.
   • check_ins: Lượt vào trung tâm do Lễ tân bấm ghi nhận.
   
   Luồng dữ liệu chính:
-  1. membership_plans là danh mục gói; memberships là gói Member đã mua (nối tiếp nhau theo ngày).
+  1. membership_plans là danh mục gói; memberships là gói Học viên đã mua (nối tiếp nhau theo ngày).
   2. membership_adjustments ghi các lần cộng bù ngày vào một gói.
-  3. check_ins ghi mỗi lần Member đến trung tâm, do Lễ tân bấm.
+  3. check_ins ghi mỗi lần Học viên đến trung tâm, do Lễ tân bấm.
   
   Cách đọc sơ đồ:
   • Bảng có màu là bảng của module này, hiện đủ cột.

@@ -1,15 +1,15 @@
 id: UC08
 name: Đổi số điện thoại
 priority: Must Have
-actors: "Member (chính, tự đổi); Lễ tân (đổi hộ, quyền `member.change_phone`); Dịch vụ SMS (phụ)"
-summary: Đổi số điện thoại đăng nhập của Member sang số mới, xác minh bằng OTP gửi tới số mới.
-trigger: Member chọn "Đổi số điện thoại" trong "Hồ sơ của tôi". Hoặc Lễ tân chọn "Đổi SĐT" trên hồ sơ thành viên khi khách mất số cũ.
+actors: "Học viên (chính, tự đổi); Lễ tân (đổi hộ, quyền `member.change_phone`); Dịch vụ SMS (phụ)"
+summary: Đổi số điện thoại đăng nhập của Học viên sang số mới, xác minh bằng OTP gửi tới số mới.
+trigger: Học viên chọn "Đổi số điện thoại" trong "Hồ sơ của tôi". Hoặc Lễ tân chọn "Đổi SĐT" trên hồ sơ thành viên khi khách mất số cũ.
 pre:
-  - "Member tự đổi: tài khoản ở trạng thái Hoạt động. Lễ tân đổi hộ: tài khoản ở trạng thái Hoạt động hoặc Chưa kích hoạt (sửa SĐT nhập nhầm khi đăng ký hộ)."
-  - Member tự đổi thì đã đăng nhập. Lễ tân đổi hộ thì đã đăng nhập, có quyền `member.change_phone` và đã kiểm tra giấy tờ tùy thân của khách.
+  - "Học viên tự đổi: tài khoản ở trạng thái Hoạt động. Lễ tân đổi hộ: tài khoản ở trạng thái Hoạt động hoặc Chưa kích hoạt (sửa SĐT nhập nhầm khi đăng ký hộ)."
+  - Học viên tự đổi thì đã đăng nhập. Lễ tân đổi hộ thì đã đăng nhập, có quyền `member.change_phone` và đã kiểm tra giấy tờ tùy thân của khách.
   - Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).
 post:
-  - "Thành công: SĐT mới là định danh đăng nhập. Mọi phiên đăng nhập của Member bị thu hồi. Thao tác được ghi nhật ký kèm SĐT cũ và mới."
+  - "Thành công: SĐT mới là định danh đăng nhập. Mọi phiên đăng nhập của Học viên bị thu hồi. Thao tác được ghi nhật ký kèm SĐT cũ và mới."
   - "Thất bại: SĐT cũ giữ nguyên, các phiên không thay đổi."
 refs: FR-1.18, FR-1.3, NFR-14
 main:
@@ -22,7 +22,7 @@ main:
   - actor: Nhập OTP nhận được ở số mới và chọn "Xác nhận".
     system: Kiểm tra OTP đúng và còn hạn.
   - actor: ""
-    system: Kiểm tra lại SĐT mới chưa thuộc tài khoản nào. Cập nhật SĐT, thu hồi mọi phiên của Member, ghi nhật ký. Báo "Đã đổi số điện thoại. Vui lòng đăng nhập lại bằng số mới" và chuyển tới màn hình đăng nhập.
+    system: Kiểm tra lại SĐT mới chưa thuộc tài khoản nào. Cập nhật SĐT, thu hồi mọi phiên của Học viên, ghi nhật ký. Báo "Đã đổi số điện thoại. Vui lòng đăng nhập lại bằng số mới" và chuyển tới màn hình đăng nhập.
 alt:
   - from: 1
     actor: Khách mất số cũ đến quầy. Lễ tân tìm thành viên (UC10), kiểm tra giấy tờ, chọn "Đổi SĐT", nhập SĐT mới và chọn "Gửi mã xác thực".
@@ -35,7 +35,7 @@ alt:
     system: Kiểm tra OTP như bước 4, rồi cập nhật như bước 5. Nhật ký ghi Lễ tân là người thao tác. Lễ tân ở lại hồ sơ thành viên. Use case kết thúc.
 exc:
   - from: 2
-    actor: Khi Member tự đổi, Member nhập sai mật khẩu hiện tại.
+    actor: Khi Học viên tự đổi, Học viên nhập sai mật khẩu hiện tại.
     system: Báo "Mật khẩu hiện tại không đúng", không gửi OTP. Không tính vào bộ đếm tạm khóa đăng nhập (như UC06). Quay lại bước 2 của luồng cơ bản.
   - from: 2
     actor: Khi nhập SĐT mới, người dùng nhập sai định dạng hoặc trùng SĐT hiện tại.
@@ -58,11 +58,11 @@ exc:
 rules:
   - OTP luôn gửi tới số mới, để xác minh người dùng sở hữu số mới (FR-1.18).
   - Số mới phải chưa thuộc tài khoản nào (FR-1.18).
-  - Member tự đổi phải nhập đúng mật khẩu hiện tại. Lễ tân đổi hộ không cần mật khẩu nhưng phải kiểm tra giấy tờ tùy thân trước.
-  - Đổi SĐT thu hồi mọi phiên đăng nhập của Member (NFR-14). Mã thành viên không đổi.
+  - Học viên tự đổi phải nhập đúng mật khẩu hiện tại. Lễ tân đổi hộ không cần mật khẩu nhưng phải kiểm tra giấy tờ tùy thân trước.
+  - Đổi SĐT thu hồi mọi phiên đăng nhập của Học viên (NFR-14). Mã thành viên không đổi.
   - Đổi SĐT được ghi nhật ký kèm người thao tác, SĐT cũ và SĐT mới.
   - OTP theo quy tắc của FR-1.3.
 data:
-  - [Mật khẩu hiện tại, "", Có nếu Member tự đổi, Không rỗng, Matkhau2026]
+  - [Mật khẩu hiện tại, "", Có nếu Học viên tự đổi, Không rỗng, Matkhau2026]
   - [Số điện thoại mới, "", Có, "10 chữ số, bắt đầu bằng 0, khác số hiện tại, chưa được dùng", "0934567890"]
   - [Mã OTP, Gửi qua SMS tới số mới, Có, Đúng 6 chữ số, "731205"]

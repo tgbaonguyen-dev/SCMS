@@ -61,7 +61,7 @@ Table courses [headercolor: #0F9D58] {
   Indexes {
     (sport_id, name) [unique]
   }
-  Note: 'Khóa học: mẫu do Manager soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.'
+  Note: 'Khóa học: mẫu do Quản lý soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.'
 }
 
 Table rooms [headercolor: #0F9D58] {
@@ -128,7 +128,7 @@ Table holiday_closures [headercolor: #0F9D58] {
   end_date date [not null]
   created_by bigint [not null, ref: > users.id]
   created_at timestamptz [not null, default: `now()`]
-  Note: 'Ngày nghỉ lễ do Manager nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.'
+  Note: 'Ngày nghỉ lễ do Quản lý nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.'
 }
 
 Table users [headercolor: #9E9E9E] {
@@ -141,17 +141,17 @@ Note guide_catalog {
   '''
   HƯỚNG DẪN ĐỌC – 2. DANH MỤC: MÔN, KHÓA HỌC, PHÒNG, THIẾT BỊ
   
-  Mục đích: Danh mục do Manager quản lý: môn, khóa học, phòng, thiết bị, lịch chặn phòng và ngày nghỉ.
+  Mục đích: Danh mục do Quản lý phụ trách: môn, khóa học, phòng, thiết bị, lịch chặn phòng và ngày nghỉ.
   
   Các bảng của module (8):
   • sports: Danh mục môn học (Yoga, Bơi, Boxing…).
-  • courses: Khóa học: mẫu do Manager soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý.
+  • courses: Khóa học: mẫu do Quản lý soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý.
   • rooms: Phòng tập: sức chứa, diện tích, vị trí, ảnh.
   • room_sports: Môn phù hợp của từng phòng (nhiều–nhiều).
   • equipment: Danh mục loại thiết bị (tạ, thảm, máy cardio…).
   • room_equipment: Số lượng từng thiết bị trong từng phòng: tổng và đang hỏng.
   • room_closures: Chặn phòng theo khoảng thời gian (bảo trì, sự kiện, khác).
-  • holiday_closures: Ngày nghỉ lễ do Manager nhập tay.
+  • holiday_closures: Ngày nghỉ lễ do Quản lý nhập tay.
   
   Luồng dữ liệu chính:
   1. sports → courses: một môn có nhiều khóa học. Lớp (module 3) được mở từ courses.

@@ -74,7 +74,7 @@ Table enrollments [headercolor: #DB4437] {
     (class_id, member_id) [note: 'Unique một phần: chỉ với PENDING_PAYMENT, ENROLLED']
     member_id
   }
-  Note: 'Đăng ký lớp của Member. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.'
+  Note: 'Đăng ký lớp của Học viên. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.'
 }
 
 Table orders [headercolor: #DB4437] {
@@ -176,14 +176,14 @@ Note guide_billing {
   Mục đích: Đăng ký lớp, đơn thanh toán, giao dịch, biên nhận và hoàn tiền.
   
   Các bảng của module (5):
-  • enrollments: Đăng ký lớp của Member.
+  • enrollments: Đăng ký lớp của Học viên.
   • orders: Đơn thanh toán cho đúng một gói hoặc một đăng ký lớp.
   • payments: Giao dịch thực nhận (VietQR hoặc tiền mặt).
   • invoices: Biên nhận thanh toán (không phải hóa đơn điện tử).
   • refund_records: Ghi nhận hoàn tiền làm ngoài hệ thống, kèm mã giao dịch ngân hàng.
   
   Luồng dữ liệu chính:
-  1. Member đăng ký lớp tạo enrollments; lớp có giá thì tạo orders (hạn 15 phút). Mua gói cũng tạo orders trỏ tới memberships.
+  1. Học viên đăng ký lớp tạo enrollments; lớp có giá thì tạo orders (hạn 15 phút). Mua gói cũng tạo orders trỏ tới memberships.
   2. Tiền về (QR hoặc tiền mặt) ghi vào payments; thanh toán xong phát hành invoices (biên nhận).
   3. Khoản tiền bất thường làm orders chuyển Cần xử lý; hoàn tiền ngoài hệ thống ghi ở refund_records.
   

@@ -108,7 +108,7 @@ ${FILES.map((f, i) => `| \`modules/${f}\` | Sơ đồ chi tiết module ${TITLES
 | Thời điểm | \`timestamptz\`, lưu UTC, hiển thị giờ Việt Nam. Ngày thuần dùng \`date\` |
 | Trạng thái | Lưu dạng chuỗi (\`varchar\`) kèm CHECK. Enum trong DBML để hiển thị và kiểm tra giá trị |
 | Chống ghi đè đồng thời | Cột hệ thống \`xmin\` của PostgreSQL làm RowVersion cho \`classes\`, \`orders\` |
-| Chống trùng lịch | Ràng buộc loại trừ (\`btree_gist\`) trên \`sessions\` theo phòng và theo Coach |
+| Chống trùng lịch | Ràng buộc loại trừ (\`btree_gist\`) trên \`sessions\` theo phòng và theo Huấn luyện viên |
 | Đăng ký trùng | Unique một phần trên \`enrollments(class_id, member_id)\` với trạng thái còn hiệu lực |
 | Idempotent webhook | \`payments.provider_txn_id\` unique |
 | Không sửa, không xóa | \`invoices\` (biên nhận) và \`audit_logs\` (trigger chặn UPDATE, DELETE) |

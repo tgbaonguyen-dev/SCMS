@@ -155,7 +155,7 @@ Table roles {
   id smallint [pk]
   code varchar(20) [not null, unique, note: 'MANAGER, COACH, MEMBER, RECEPTIONIST']
   name varchar(50) [not null]
-  Note: 'Bốn vai trò cố định: Manager, Coach, Member, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.'
+  Note: 'Bốn vai trò cố định: Quản lý, Huấn luyện viên, Học viên, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.'
 }
 
 Table users {
@@ -171,14 +171,14 @@ Table users {
   login_locked_until timestamptz [note: 'Tạm khóa 15 phút sau 5 lần sai']
   lock_reason varchar(500)
   last_login_at timestamptz
-  created_by bigint [ref: > users.id, note: 'Lễ tân đăng ký hộ, Manager tạo nhân sự']
+  created_by bigint [ref: > users.id, note: 'Lễ tân đăng ký hộ, Quản lý tạo nhân sự']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
   Indexes {
     role_id
     status
   }
-  Note: 'Mọi tài khoản (Member và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.'
+  Note: 'Mọi tài khoản (Học viên và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.'
 }
 
 Table member_profiles {
@@ -188,16 +188,16 @@ Table member_profiles {
   gender gender [not null]
   avatar_url varchar(500)
   training_goal text
-  injury_note text [note: 'Chỉ Coach phụ trách và Manager xem']
+  injury_note text [note: 'Chỉ Huấn luyện viên phụ trách và Quản lý xem']
   health_answers jsonb [note: '9 câu khai báo dựa trên PAR-Q+: {heart_or_bp, chest_pain, dizziness, chronic_condition, medication, bone_joint, supervised_only, pregnant, recent_surgery}, mỗi câu true/false/null']
-  has_health_flag boolean [not null, default: false, note: 'Có ít nhất một câu Có, để hiện cảnh báo cho Coach']
+  has_health_flag boolean [not null, default: false, note: 'Có ít nhất một câu Có, để hiện cảnh báo cho Huấn luyện viên']
   health_note text
   health_declared_at timestamptz
   emergency_contact_name varchar(100) [note: 'Bắt buộc nếu dưới 16 tuổi']
   emergency_contact_phone varchar(10)
   ai_consent boolean [not null, default: false]
   ai_consent_at timestamptz
-  Note: 'Hồ sơ riêng của Member, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.'
+  Note: 'Hồ sơ riêng của Học viên, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.'
 }
 
 Table coach_profiles {
@@ -208,7 +208,7 @@ Table coach_profiles {
   specialties varchar(150)
   certifications text[] [note: 'Tối đa 20 dòng']
   updated_at timestamptz [not null, default: `now()`]
-  Note: 'Hồ sơ công khai của Coach, quan hệ 1–1 với users. Hiện trên trang lớp và trang Coach. Dùng ở UC18.'
+  Note: 'Hồ sơ công khai của Huấn luyện viên, quan hệ 1–1 với users. Hiện trên trang lớp và trang Huấn luyện viên. Dùng ở UC18.'
 }
 
 Table permissions {
@@ -231,7 +231,7 @@ Table role_permissions {
   Indexes {
     (role_id, permission_id) [pk]
   }
-  Note: 'Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Coach và Lễ tân. Dùng ở UC13.'
+  Note: 'Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Huấn luyện viên và Lễ tân. Dùng ở UC13.'
 }
 
 Table otp_codes {
@@ -292,7 +292,7 @@ Table courses {
   Indexes {
     (sport_id, name) [unique]
   }
-  Note: 'Khóa học: mẫu do Manager soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.'
+  Note: 'Khóa học: mẫu do Quản lý soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.'
 }
 
 Table rooms {
@@ -360,7 +360,7 @@ Table holiday_closures {
   end_date date [not null]
   created_by bigint [not null, ref: > users.id]
   created_at timestamptz [not null, default: `now()`]
-  Note: 'Ngày nghỉ lễ do Manager nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.'
+  Note: 'Ngày nghỉ lễ do Quản lý nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.'
 }
 
 
@@ -371,7 +371,7 @@ Table classes {
   id bigint [pk, increment]
   course_id bigint [not null, ref: > courses.id]
   name varchar(150) [not null]
-  coach_id bigint [not null, ref: > users.id, note: 'Coach phụ trách']
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên phụ trách']
   room_id bigint [not null, ref: > rooms.id, note: 'Phòng mặc định khi sinh lịch']
   capacity smallint [not null, note: '≤ sức chứa phòng (BR-14)']
   price bigint [not null, note: 'Có thể bằng 0']
@@ -392,7 +392,7 @@ Table classes {
     coach_id
     status
   }
-  Note: 'Lớp: một đợt mở của một khóa học, có Coach phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.'
+  Note: 'Lớp: một đợt mở của một khóa học, có Huấn luyện viên phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.'
 }
 
 Table sessions {
@@ -402,7 +402,7 @@ Table sessions {
   starts_at timestamptz [not null]
   ends_at timestamptz [not null]
   room_id bigint [not null, ref: > rooms.id]
-  coach_id bigint [not null, ref: > users.id, note: 'Coach dạy buổi này (phụ trách hoặc dạy thay)']
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên dạy buổi này (phụ trách hoặc dạy thay)']
   is_substitute boolean [not null, default: false]
   status session_status [not null, default: 'SCHEDULED']
   cancel_reason varchar(500)
@@ -411,7 +411,7 @@ Table sessions {
     (class_id, seq_no) [unique]
     starts_at
   }
-  Note: 'Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Coach thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Coach với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.'
+  Note: 'Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Huấn luyện viên thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Huấn luyện viên với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.'
 }
 
 // ---------------------------------------------------------------------
@@ -440,7 +440,7 @@ Table memberships {
   Indexes {
     (member_id, end_date)
   }
-  Note: 'Gói Member đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.'
+  Note: 'Gói Học viên đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.'
 }
 
 Table membership_adjustments {
@@ -482,7 +482,7 @@ Table enrollments {
     (class_id, member_id) [note: 'Unique một phần: chỉ với PENDING_PAYMENT, ENROLLED']
     member_id
   }
-  Note: 'Đăng ký lớp của Member. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.'
+  Note: 'Đăng ký lớp của Học viên. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.'
 }
 
 Table orders {
@@ -573,7 +573,7 @@ Table attendances {
   Indexes {
     (session_id, member_id) [unique]
   }
-  Note: 'Điểm danh từng buổi: Có mặt, Đi trễ, Vắng. Chốt lúc 23:59 ngày diễn ra buổi, sau đó chỉ Manager sửa (BR-12). Dùng ở UC42.'
+  Note: 'Điểm danh từng buổi: Có mặt, Đi trễ, Vắng. Chốt lúc 23:59 ngày diễn ra buổi, sau đó chỉ Quản lý sửa (BR-12). Dùng ở UC42.'
 }
 
 Table session_results {
@@ -628,11 +628,11 @@ Table progress_notes {
   content text [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz
-  deleted_at timestamptz [note: 'Coach sửa, xóa trong 24 giờ']
+  deleted_at timestamptz [note: 'Huấn luyện viên sửa, xóa trong 24 giờ']
   Indexes {
     (member_id, class_id)
   }
-  Note: 'Nhận xét tiến độ tự do của Coach cho học viên. Sửa, xóa được trong 24 giờ. Dùng ở UC45.'
+  Note: 'Nhận xét tiến độ tự do của Huấn luyện viên cho học viên. Sửa, xóa được trong 24 giờ. Dùng ở UC45.'
 }
 
 Table coach_messages {
@@ -645,7 +645,7 @@ Table coach_messages {
   due_date date
   send_email boolean [not null, default: false]
   sent_at timestamptz [not null, default: `now()`]
-  Note: 'Thông báo hoặc bài tập về nhà Coach gửi cho lớp hoặc một học viên. Gửi rồi không sửa. Dùng ở UC46.'
+  Note: 'Thông báo hoặc bài tập về nhà Huấn luyện viên gửi cho lớp hoặc một học viên. Gửi rồi không sửa. Dùng ở UC46.'
 }
 
 Table coach_message_recipients {
@@ -680,7 +680,7 @@ Table body_measurements {
   bp_systolic smallint [note: 'mmHg']
   bp_diastolic smallint [note: 'mmHg, nhỏ hơn tâm thu']
   note varchar(500)
-  recorded_by bigint [not null, ref: > users.id, note: 'Member hoặc Coach phụ trách']
+  recorded_by bigint [not null, ref: > users.id, note: 'Học viên hoặc Huấn luyện viên phụ trách']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz
   Indexes {
@@ -693,7 +693,7 @@ Table class_reviews {
   id bigint [pk, increment]
   class_id bigint [not null, ref: > classes.id]
   member_id bigint [not null, ref: > users.id]
-  coach_id bigint [not null, ref: > users.id, note: 'Coach phụ trách lúc lớp kết thúc']
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên phụ trách lúc lớp kết thúc']
   class_rating smallint [not null, note: '1–5']
   coach_rating smallint [not null, note: '1–5']
   comment text
@@ -701,7 +701,7 @@ Table class_reviews {
   Indexes {
     (class_id, member_id) [unique]
   }
-  Note: 'Đánh giá lớp và Coach của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày. Coach chỉ xem điểm trung bình. Dùng ở UC48.'
+  Note: 'Đánh giá lớp và Huấn luyện viên của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày. Huấn luyện viên chỉ xem điểm trung bình. Dùng ở UC48.'
 }
 
 // ---------------------------------------------------------------------
@@ -723,7 +723,7 @@ Table ai_recommendations {
   Indexes {
     (coach_id, created_at)
   }
-  Note: 'Mỗi lần Coach yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái. AI không tự lưu vào kế hoạch. Lần lỗi được hoàn lượt. Dùng ở UC49.'
+  Note: 'Mỗi lần Huấn luyện viên yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái. AI không tự lưu vào kế hoạch. Lần lỗi được hoàn lượt. Dùng ở UC49.'
 }
 
 // ---------------------------------------------------------------------
@@ -731,7 +731,7 @@ Table ai_recommendations {
 // ---------------------------------------------------------------------
 Table support_tickets {
   id bigint [pk, increment]
-  owner_id bigint [not null, ref: > users.id, note: 'Người yêu cầu (Member, Coach hoặc Lễ tân)']
+  owner_id bigint [not null, ref: > users.id, note: 'Người yêu cầu (Học viên, Huấn luyện viên hoặc Lễ tân)']
   created_by bigint [not null, ref: > users.id, note: 'Khác owner khi Lễ tân tạo hộ']
   category ticket_category [not null]
   title varchar(150) [not null]
@@ -745,7 +745,7 @@ Table support_tickets {
     (status, created_at)
     owner_id
   }
-  Note: 'Phiếu hỗ trợ: Member tạo, Lễ tân tạo hộ, Coach báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.'
+  Note: 'Phiếu hỗ trợ: Học viên tạo, Lễ tân tạo hộ, Huấn luyện viên báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.'
 }
 
 Table support_ticket_replies {

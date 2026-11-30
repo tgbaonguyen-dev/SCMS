@@ -32,7 +32,7 @@ Table roles [headercolor: #1E69FD] {
   id smallint [pk]
   code varchar(20) [not null, unique, note: 'MANAGER, COACH, MEMBER, RECEPTIONIST']
   name varchar(50) [not null]
-  Note: 'Bốn vai trò cố định: Manager, Coach, Member, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.'
+  Note: 'Bốn vai trò cố định: Quản lý, Huấn luyện viên, Học viên, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.'
 }
 
 Table users [headercolor: #1E69FD] {
@@ -48,14 +48,14 @@ Table users [headercolor: #1E69FD] {
   login_locked_until timestamptz [note: 'Tạm khóa 15 phút sau 5 lần sai']
   lock_reason varchar(500)
   last_login_at timestamptz
-  created_by bigint [ref: > users.id, note: 'Lễ tân đăng ký hộ, Manager tạo nhân sự']
+  created_by bigint [ref: > users.id, note: 'Lễ tân đăng ký hộ, Quản lý tạo nhân sự']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
   Indexes {
     role_id
     status
   }
-  Note: 'Mọi tài khoản (Member và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.'
+  Note: 'Mọi tài khoản (Học viên và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.'
 }
 
 Table member_profiles [headercolor: #1E69FD] {
@@ -65,16 +65,16 @@ Table member_profiles [headercolor: #1E69FD] {
   gender gender [not null]
   avatar_url varchar(500)
   training_goal text
-  injury_note text [note: 'Chỉ Coach phụ trách và Manager xem']
+  injury_note text [note: 'Chỉ Huấn luyện viên phụ trách và Quản lý xem']
   health_answers jsonb [note: '9 câu khai báo dựa trên PAR-Q+: {heart_or_bp, chest_pain, dizziness, chronic_condition, medication, bone_joint, supervised_only, pregnant, recent_surgery}, mỗi câu true/false/null']
-  has_health_flag boolean [not null, default: false, note: 'Có ít nhất một câu Có, để hiện cảnh báo cho Coach']
+  has_health_flag boolean [not null, default: false, note: 'Có ít nhất một câu Có, để hiện cảnh báo cho Huấn luyện viên']
   health_note text
   health_declared_at timestamptz
   emergency_contact_name varchar(100) [note: 'Bắt buộc nếu dưới 16 tuổi']
   emergency_contact_phone varchar(10)
   ai_consent boolean [not null, default: false]
   ai_consent_at timestamptz
-  Note: 'Hồ sơ riêng của Member, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.'
+  Note: 'Hồ sơ riêng của Học viên, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.'
 }
 
 Table coach_profiles [headercolor: #1E69FD] {
@@ -85,7 +85,7 @@ Table coach_profiles [headercolor: #1E69FD] {
   specialties varchar(150)
   certifications text [note: 'Tối đa 20 dòng']
   updated_at timestamptz [not null, default: `now()`]
-  Note: 'Hồ sơ công khai của Coach, quan hệ 1–1 với users. Hiện trên trang lớp và trang Coach. Dùng ở UC18.'
+  Note: 'Hồ sơ công khai của Huấn luyện viên, quan hệ 1–1 với users. Hiện trên trang lớp và trang Huấn luyện viên. Dùng ở UC18.'
 }
 
 Table permissions [headercolor: #1E69FD] {
@@ -108,7 +108,7 @@ Table role_permissions [headercolor: #1E69FD] {
   Indexes {
     (role_id, permission_id) [pk]
   }
-  Note: 'Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Coach và Lễ tân. Dùng ở UC13.'
+  Note: 'Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Huấn luyện viên và Lễ tân. Dùng ở UC13.'
 }
 
 Table otp_codes [headercolor: #1E69FD] {
@@ -148,18 +148,18 @@ Note guide_identity {
   Mục đích: Lưu tài khoản, hồ sơ và quyền. Mọi module khác đều trỏ về bảng users.
   
   Các bảng của module (8):
-  • roles: Bốn vai trò cố định: Manager, Coach, Member, Lễ tân.
-  • users: Mọi tài khoản (Member và nhân sự).
-  • member_profiles: Hồ sơ riêng của Member, quan hệ 1–1 với users.
-  • coach_profiles: Hồ sơ công khai của Coach, quan hệ 1–1 với users.
+  • roles: Bốn vai trò cố định: Quản lý, Huấn luyện viên, Học viên, Lễ tân.
+  • users: Mọi tài khoản (Học viên và nhân sự).
+  • member_profiles: Hồ sơ riêng của Học viên, quan hệ 1–1 với users.
+  • coach_profiles: Hồ sơ công khai của Huấn luyện viên, quan hệ 1–1 với users.
   • permissions: Danh mục 35 quyền cấu hình được (ví dụ payment.cash).
   • role_permissions: Quyền của từng vai trò.
   • otp_codes: Mã OTP gửi qua SMS cho đăng ký, kích hoạt, quên mật khẩu, đổi SĐT.
   • refresh_tokens: Phiên đăng nhập.
   
   Luồng dữ liệu chính:
-  1. users là gốc. Member có thêm member_profiles, Coach có thêm coach_profiles (quan hệ 1–1).
-  2. users.role_id → roles. Quyền của Coach và Lễ tân nằm ở role_permissions (vai trò × quyền).
+  1. users là gốc. Học viên có thêm member_profiles, Huấn luyện viên có thêm coach_profiles (quan hệ 1–1).
+  2. users.role_id → roles. Quyền của Huấn luyện viên và Lễ tân nằm ở role_permissions (vai trò × quyền).
   3. Đăng ký, kích hoạt, quên mật khẩu, đổi SĐT dùng otp_codes. Mỗi lần đăng nhập tạo một refresh_tokens.
   
   Cách đọc sơ đồ:

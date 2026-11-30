@@ -1,11 +1,11 @@
 id: UC32
 name: Hủy cả lớp
 priority: Must Have
-actors: "Manager (chính); Bộ lập lịch (phụ)"
-summary: Manager hủy một lớp chưa khai giảng, ví dụ khi không đủ sĩ số tối thiểu. Hệ thống hủy mọi buổi, đơn chưa trả và mời học viên đã trả chọn phương án.
-trigger: Manager chọn "Hủy lớp" trên một lớp Mở đăng ký, hoặc từ cảnh báo thiếu sĩ số tối thiểu (FR-2.22).
+actors: "Quản lý (chính); Bộ lập lịch (phụ)"
+summary: Quản lý hủy một lớp chưa khai giảng, ví dụ khi không đủ sĩ số tối thiểu. Hệ thống hủy mọi buổi, đơn chưa trả và mời học viên đã trả chọn phương án.
+trigger: Quản lý chọn "Hủy lớp" trên một lớp Mở đăng ký, hoặc từ cảnh báo thiếu sĩ số tối thiểu (FR-2.22).
 pre:
-  - Manager đã đăng nhập.
+  - Quản lý đã đăng nhập.
   - Lớp ở trạng thái Mở đăng ký và buổi đầu chưa bắt đầu.
 post:
   - "Thành công: lớp và mọi buổi chuyển Đã hủy. Đơn chưa trả bị hủy. Mỗi đăng ký đã trả chuyển Chờ chọn (UC33). Thao tác được ghi nhật ký."
@@ -23,50 +23,50 @@ main:
   - actor: ""
     system: Chuyển mỗi đăng ký Đã đăng ký sang Chờ chọn, hạn chọn 7 ngày (UC33).
   - actor: ""
-    system: Thông báo hủy lớp cho học viên và Coach liên quan (Coach phụ trách, Coach dạy thay nếu có) qua email và ứng dụng. Ghi nhật ký kèm lý do.
+    system: Thông báo hủy lớp cho học viên và Huấn luyện viên liên quan (Huấn luyện viên phụ trách, Huấn luyện viên dạy thay nếu có) qua email và ứng dụng. Ghi nhật ký kèm lý do.
 alt:
   - from: 1
-    actor: Manager mở cảnh báo "Lớp chưa đủ sĩ số tối thiểu" trong ứng dụng và chọn "Hủy lớp".
+    actor: Quản lý mở cảnh báo "Lớp chưa đủ sĩ số tối thiểu" trong ứng dụng và chọn "Hủy lớp".
     system: Mở lớp đó. Quay lại bước 1 của luồng cơ bản.
   - from: 1
-    actor: Lớp còn dưới 48 giờ trước buổi đầu, Manager bật cờ "Khẩn cấp" và nhập lý do.
+    actor: Lớp còn dưới 48 giờ trước buổi đầu, Quản lý bật cờ "Khẩn cấp" và nhập lý do.
     system: Cho phép hủy. Nhật ký ghi cờ khẩn cấp và lý do, thông báo được gửi ngay cho học viên. Quay lại bước 2 của luồng cơ bản.
   - from: 5
     actor: ""
     system: Khi hủy lớp, lớp chưa có học viên nào đã thanh toán. Không tạo yêu cầu chọn phương án. Quay lại bước 6 của luồng cơ bản.
 exc:
   - from: 1
-    actor: Manager mở cảnh báo thiếu sĩ số và chọn "Vẫn mở lớp".
+    actor: Quản lý mở cảnh báo thiếu sĩ số và chọn "Vẫn mở lớp".
     system: Đóng cảnh báo, lớp giữ nguyên. Use case kết thúc.
   - from: 1
     actor: ""
-    system: Khi Manager chọn hủy lớp, lớp còn dưới 48 giờ trước buổi đầu và chưa bật cờ khẩn cấp. Báo "Chỉ hủy lớp khi còn ít nhất 48 giờ trước buổi đầu", không cho hủy. Manager bật cờ khẩn cấp hoặc use case kết thúc.
+    system: Khi Quản lý chọn hủy lớp, lớp còn dưới 48 giờ trước buổi đầu và chưa bật cờ khẩn cấp. Báo "Chỉ hủy lớp khi còn ít nhất 48 giờ trước buổi đầu", không cho hủy. Quản lý bật cờ khẩn cấp hoặc use case kết thúc.
   - from: 1
     actor: ""
-    system: Khi Manager chọn hủy lớp, lớp đã khai giảng. Báo "Lớp đã khai giảng, không thể hủy cả lớp" và gợi ý hủy từng buổi (UC30). Use case kết thúc.
+    system: Khi Quản lý chọn hủy lớp, lớp đã khai giảng. Báo "Lớp đã khai giảng, không thể hủy cả lớp" và gợi ý hủy từng buổi (UC30). Use case kết thúc.
   - from: 1
-    actor: Manager mở một lớp Nháp.
+    actor: Quản lý mở một lớp Nháp.
     system: Không hiển thị "Hủy lớp", gợi ý xóa lớp Nháp (UC24). Use case kết thúc.
   - from: 3
-    actor: Khi xác nhận hủy lớp, Manager bỏ trống lý do hoặc nhập dưới 5 ký tự.
+    actor: Khi xác nhận hủy lớp, Quản lý bỏ trống lý do hoặc nhập dưới 5 ký tự.
     system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự". Quay lại bước 3 của luồng cơ bản.
   - from: 3
-    actor: Ở hộp xác nhận hủy lớp, Manager chọn "Quay lại".
+    actor: Ở hộp xác nhận hủy lớp, Quản lý chọn "Quay lại".
     system: Không thay đổi gì. Use case kết thúc.
   - from: 4
     actor: ""
     system: Khi hủy lớp, webhook thanh toán hoặc thao tác thu tiền mặt của một đơn được ghi nhận trước khi giao dịch hủy khóa đơn đó. Đăng ký đó được tính là đã trả và chuyển Chờ chọn ở bước 5. Quay lại bước 5 của luồng cơ bản.
   - from: 4
     actor: ""
-    system: Sau khi lớp bị hủy, tiền chuyển khoản của một đơn đã bị hủy theo lớp mới về (FR-3.6). Đơn chuyển từ Đã hủy sang Cần xử lý. Đăng ký giữ Đã hủy, không chuyển Chờ chọn. Thông báo Manager và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+    system: Sau khi lớp bị hủy, tiền chuyển khoản của một đơn đã bị hủy theo lớp mới về (FR-3.6). Đơn chuyển từ Đã hủy sang Cần xử lý. Đăng ký giữ Đã hủy, không chuyển Chờ chọn. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
 rules:
   - Chỉ hủy cả lớp khi lớp chưa khai giảng và còn ít nhất 48 giờ trước buổi đầu (mục {{REF:gio-quy-dinh}}).
-  - Manager vượt giới hạn 48 giờ khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.
+  - Quản lý vượt giới hạn 48 giờ khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.
   - Lớp đã khai giảng không hủy cả lớp, chỉ hủy hoặc đổi từng buổi (UC30).
-  - Mỗi học viên đã trả chọn hoàn tiền hoặc chuyển lớp khác. Quá 7 ngày chưa chọn thì Manager quyết định (BR-6).
-  - Cảnh báo thiếu sĩ số chỉ để Manager quyết định, hệ thống không tự hủy lớp (FR-2.22).
+  - Mỗi học viên đã trả chọn hoàn tiền hoặc chuyển lớp khác. Quá 7 ngày chưa chọn thì Quản lý quyết định (BR-6).
+  - Cảnh báo thiếu sĩ số chỉ để Quản lý quyết định, hệ thống không tự hủy lớp (FR-2.22).
   - Hủy lớp là thao tác không hoàn tác được, phải có bước xác nhận (NFR-11). Lý do bắt buộc, 5–500 ký tự.
-  - Thông báo hủy lớp gửi học viên và Coach qua email và ứng dụng.
+  - Thông báo hủy lớp gửi học viên và Huấn luyện viên qua email và ứng dụng.
   - Hủy lớp được ghi nhật ký kèm cờ khẩn cấp và lý do.
   - Tiền về cho đơn đã bị hủy theo lớp thì đơn chuyển Cần xử lý, đăng ký giữ Đã hủy (FR-3.6, UC37).
 data:

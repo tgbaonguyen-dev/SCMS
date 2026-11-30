@@ -2,13 +2,13 @@ id: UC09
 name: Đăng ký tài khoản hộ
 priority: Must Have
 actors: "Lễ tân (chính, quyền `member.register`); Dịch vụ SMS (phụ)"
-summary: Lễ tân tạo tài khoản Member cho khách tại quầy. Khách nhận SMS hướng dẫn để tự kích hoạt sau.
+summary: Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách nhận SMS hướng dẫn để tự kích hoạt sau.
 trigger: Khách đến quầy muốn mua gói hoặc đăng ký lớp nhưng chưa có tài khoản. Lễ tân chọn "Thêm thành viên".
 pre:
   - Lễ tân đã đăng nhập và có quyền `member.register`.
   - Khách cung cấp SĐT và thông tin cá nhân.
 post:
-  - "Thành công: tài khoản Member Chưa kích hoạt được tạo, có mã thành viên. Thao tác được ghi nhật ký. Khách nhận SMS hướng dẫn kích hoạt."
+  - "Thành công: tài khoản Học viên Chưa kích hoạt được tạo, có mã thành viên. Thao tác được ghi nhật ký. Khách nhận SMS hướng dẫn kích hoạt."
   - "Thất bại: không có tài khoản nào được tạo."
 refs: FR-1.2, FR-1.5
 main:
@@ -19,7 +19,7 @@ main:
   - actor: ""
     system: Tính tuổi theo ngày sinh. Dưới 16 tuổi thì kiểm tra đã có người liên hệ khẩn cấp. Kiểm tra SĐT chưa thuộc tài khoản nào.
   - actor: ""
-    system: Tạo tài khoản Member Chưa kích hoạt, sinh mã thành viên, lưu hồ sơ, ghi nhật ký.
+    system: Tạo tài khoản Học viên Chưa kích hoạt, sinh mã thành viên, lưu hồ sơ, ghi nhật ký.
   - actor: ""
     system: Gửi SMS hướng dẫn kích hoạt tới SĐT của khách.
   - actor: ""
@@ -43,7 +43,7 @@ exc:
     system: Báo "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp", không lưu. Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: Khi lưu, Lễ tân nhập SĐT đã thuộc một tài khoản.
-    system: Báo "Số điện thoại đã được đăng ký", không tạo tài khoản. Nếu đó là tài khoản Member thì kèm liên kết tới hồ sơ thành viên. Lễ tân sửa SĐT và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.
+    system: Báo "Số điện thoại đã được đăng ký", không tạo tài khoản. Nếu đó là tài khoản Học viên thì kèm liên kết tới hồ sơ thành viên. Lễ tân sửa SĐT và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.
   - from: 5
     actor: ""
     system: Khi gửi SMS hướng dẫn kích hoạt, Dịch vụ SMS báo lỗi. Tài khoản vẫn được tạo, tin hướng dẫn được xếp hàng gửi lại (NFR-18). Tiếp tục bước 6 của luồng cơ bản.
@@ -52,7 +52,7 @@ rules:
   - Tài khoản Chưa kích hoạt không đăng nhập được, nhưng mua gói và đăng ký lớp tại quầy được (FR-1.2).
   - SĐT là định danh duy nhất. Mỗi SĐT chỉ thuộc một tài khoản.
   - Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).
-  - Tin hướng dẫn kích hoạt gửi qua SMS. Tạo tài khoản Member được ghi nhật ký.
+  - Tin hướng dẫn kích hoạt gửi qua SMS. Tạo tài khoản Học viên được ghi nhật ký.
   - Mã thành viên do hệ thống sinh theo dạng M + 6 chữ số, không đổi.
 data:
   - [Họ tên, Họ và tên đầy đủ, Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Nguyễn Thị Lan]

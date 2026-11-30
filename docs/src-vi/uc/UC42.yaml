@@ -1,19 +1,19 @@
 id: UC42
 name: Điểm danh buổi học
 priority: Should Have
-actors: "Coach phụ trách hoặc dạy thay buổi đó (quyền lõi `attendance.own`), Lễ tân (quyền `attendance.on_behalf`), Manager (sửa sau hạn chốt)"
-summary: Coach hoặc Lễ tân ghi trạng thái Có mặt, Đi trễ hoặc Vắng cho từng học viên đã thanh toán của một buổi học, trong thời gian từ lúc buổi bắt đầu đến hạn chốt.
+actors: "Huấn luyện viên phụ trách hoặc dạy thay buổi đó (quyền lõi `attendance.own`), Lễ tân (quyền `attendance.on_behalf`), Quản lý (sửa sau hạn chốt)"
+summary: Huấn luyện viên hoặc Lễ tân ghi trạng thái Có mặt, Đi trễ hoặc Vắng cho từng học viên đã thanh toán của một buổi học, trong thời gian từ lúc buổi bắt đầu đến hạn chốt.
 trigger: Buổi học bắt đầu, người dùng mở buổi học và chọn "Điểm danh".
 pre:
-  - Người dùng đã đăng nhập. Coach phụ trách lớp hoặc được gán dạy thay buổi đó. Lễ tân có quyền `attendance.on_behalf`.
-  - Buổi ở trạng thái Đã lên lịch hoặc Hoàn thành và đã bắt đầu. Coach và Lễ tân chỉ ghi khi chưa qua hạn chốt, Manager sửa được sau hạn chốt.
+  - Người dùng đã đăng nhập. Huấn luyện viên phụ trách lớp hoặc được gán dạy thay buổi đó. Lễ tân có quyền `attendance.on_behalf`.
+  - Buổi ở trạng thái Đã lên lịch hoặc Hoàn thành và đã bắt đầu. Huấn luyện viên và Lễ tân chỉ ghi khi chưa qua hạn chốt, Quản lý sửa được sau hạn chốt.
 post:
   - "Thành công: mỗi học viên đã thanh toán của lớp có trạng thái điểm danh cho buổi đó, kèm người ghi và thời điểm ghi. Sửa sau hạn chốt được ghi nhật ký."
   - "Thất bại: điểm danh của buổi giữ nguyên như trước."
 refs: FR-4.1, FR-4.2, FR-2.21, BR-12, NFR-16
 main:
-  - actor: Mở "Lịch dạy" (Coach) hoặc lịch toàn trung tâm (Lễ tân), chọn buổi học và chọn "Điểm danh".
-    system: Kiểm tra quyền và phạm vi. Coach phải phụ trách lớp hoặc dạy thay buổi đó. Lễ tân phải có quyền `attendance.on_behalf`.
+  - actor: Mở "Lịch dạy" (Huấn luyện viên) hoặc lịch toàn trung tâm (Lễ tân), chọn buổi học và chọn "Điểm danh".
+    system: Kiểm tra quyền và phạm vi. Huấn luyện viên phải phụ trách lớp hoặc dạy thay buổi đó. Lễ tân phải có quyền `attendance.on_behalf`.
   - actor: ""
     system: Kiểm tra buổi chưa bị hủy, đã đến giờ bắt đầu và chưa qua 23:59 ngày diễn ra buổi.
   - actor: ""
@@ -32,14 +32,14 @@ alt:
     actor: Trước hạn chốt, người dùng mở lại một buổi đã điểm danh.
     system: Hiển thị trạng thái đã lưu để sửa. Quay lại bước 4 của luồng cơ bản. Khi lưu, ghi người sửa cuối và thời điểm.
   - from: 2
-    actor: Manager mở một buổi đã qua hạn chốt, sửa trạng thái điểm danh và nhập lý do.
+    actor: Quản lý mở một buổi đã qua hạn chốt, sửa trạng thái điểm danh và nhập lý do.
     system: Cho phép sửa, bắt buộc lý do. Lưu và ghi nhật ký "Sửa điểm danh sau hạn chốt" với giá trị cũ, giá trị mới và lý do. Use case kết thúc.
   - from: 6
-    actor: Sau khi lưu điểm danh, Coach chọn "Ghi kết quả".
+    actor: Sau khi lưu điểm danh, Huấn luyện viên chọn "Ghi kết quả".
     system: Chuyển sang UC43 với buổi đang mở. Use case kết thúc.
 exc:
   - from: 1
-    actor: Coach mở buổi của lớp mình không phụ trách và không dạy thay, hoặc Lễ tân không có quyền `attendance.on_behalf`.
+    actor: Huấn luyện viên mở buổi của lớp mình không phụ trách và không dạy thay, hoặc Lễ tân không có quyền `attendance.on_behalf`.
     system: Nút "Điểm danh" bị ẩn, API trả lỗi 403. Use case kết thúc.
   - from: 2
     actor: ""
@@ -49,17 +49,17 @@ exc:
     system: Khi mở điểm danh, buổi đã bị hủy. Báo "Buổi học đã hủy", không cho điểm danh. Use case kết thúc.
   - from: 2
     actor: ""
-    system: Khi Coach hoặc Lễ tân mở điểm danh, buổi đã qua hạn chốt. Hiển thị điểm danh ở chế độ chỉ xem kèm "Đã quá hạn chốt, liên hệ Manager để sửa". Use case kết thúc.
+    system: Khi Huấn luyện viên hoặc Lễ tân mở điểm danh, buổi đã qua hạn chốt. Hiển thị điểm danh ở chế độ chỉ xem kèm "Đã quá hạn chốt, liên hệ Quản lý để sửa". Use case kết thúc.
   - from: 2
-    actor: Khi sửa điểm danh sau hạn chốt, Manager bỏ trống lý do hoặc nhập dưới 5 ký tự.
-    system: Báo lỗi tại trường lý do, không lưu. Manager nhập lại lý do.
+    actor: Khi sửa điểm danh sau hạn chốt, Quản lý bỏ trống lý do hoặc nhập dưới 5 ký tự.
+    system: Báo lỗi tại trường lý do, không lưu. Quản lý nhập lại lý do.
 rules:
   - Chỉ học viên đã thanh toán (đăng ký Đã đăng ký) có trong danh sách điểm danh (FR-4.1).
-  - Ghi hoặc sửa từ lúc buổi bắt đầu đến 23:59 ngày diễn ra buổi. Sau đó chỉ Manager sửa và phải ghi nhật ký (BR-12).
+  - Ghi hoặc sửa từ lúc buổi bắt đầu đến 23:59 ngày diễn ra buổi. Sau đó chỉ Quản lý sửa và phải ghi nhật ký (BR-12).
   - Bộ lập lịch chốt lúc 00:00 hằng ngày. Học viên chưa đánh dấu của các buổi ngày trước được tính Vắng.
   - Vắng mặt chỉ để thống kê, không có hậu quả khác, không được bù buổi (FR-4.2, BR-5).
-  - Coach dạy thay điểm danh được buổi mình dạy thay (FR-2.21).
+  - Huấn luyện viên dạy thay điểm danh được buổi mình dạy thay (FR-2.21).
   - Kiểm tra quyền và phạm vi thực hiện ở máy chủ (NFR-16).
 data:
   - [Trạng thái điểm danh, Cho từng học viên, Có, "Có mặt, Đi trễ hoặc Vắng", Có mặt]
-  - [Lý do, Khi Manager sửa sau hạn chốt, Có nếu sửa sau hạn chốt, 5–500 ký tự, Coach báo nhầm học viên vắng]
+  - [Lý do, Khi Quản lý sửa sau hạn chốt, Có nếu sửa sau hạn chốt, 5–500 ký tự, Huấn luyện viên báo nhầm học viên vắng]

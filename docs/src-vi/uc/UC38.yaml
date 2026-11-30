@@ -1,9 +1,9 @@
 id: UC38
 name: Xem và xuất biên nhận
 priority: Must Have
-actors: "Member (biên nhận của mình), Lễ tân (quyền `receipt.print`; hủy hoặc điều chỉnh cần `receipt.void`), Manager"
-summary: Người dùng xem, in hoặc xuất PDF biên nhận thanh toán. Lễ tân có quyền hoặc Manager hủy hoặc điều chỉnh biên nhận kèm lý do mà không sửa biên nhận gốc.
-trigger: Member muốn xem lại biên nhận, hoặc Lễ tân cần in biên nhận cho khách sau khi thu tiền, hoặc phát hiện biên nhận cần hủy hay điều chỉnh.
+actors: "Học viên (biên nhận của mình), Lễ tân (quyền `receipt.print`; hủy hoặc điều chỉnh cần `receipt.void`), Quản lý"
+summary: Người dùng xem, in hoặc xuất PDF biên nhận thanh toán. Lễ tân có quyền hoặc Quản lý hủy hoặc điều chỉnh biên nhận kèm lý do mà không sửa biên nhận gốc.
+trigger: Học viên muốn xem lại biên nhận, hoặc Lễ tân cần in biên nhận cho khách sau khi thu tiền, hoặc phát hiện biên nhận cần hủy hay điều chỉnh.
 pre:
   - Người dùng đã đăng nhập. Lễ tân có quyền `receipt.print`, và có thêm `receipt.void` khi hủy hoặc điều chỉnh.
   - Biên nhận đã được phát hành ở UC35 hoặc UC36.
@@ -12,25 +12,25 @@ post:
   - "Thất bại: biên nhận giữ nguyên, không có bản ghi mới nào được tạo."
 refs: FR-3.7, FR-3.8, BR-8, NFR-11
 main:
-  - actor: Mở "Biên nhận" (Member mở "Tài khoản > Biên nhận của tôi").
-    system: Hiển thị danh sách biên nhận mới nhất trước gồm số biên nhận, ngày, thành viên, nội dung, số tiền, phương thức. Member chỉ thấy biên nhận của mình.
+  - actor: Mở "Biên nhận" (Học viên mở "Tài khoản > Biên nhận của tôi").
+    system: Hiển thị danh sách biên nhận mới nhất trước gồm số biên nhận, ngày, thành viên, nội dung, số tiền, phương thức. Học viên chỉ thấy biên nhận của mình.
   - actor: Lọc theo khoảng ngày, SĐT, mã thành viên hoặc số biên nhận, rồi chọn một biên nhận.
     system: Hiển thị đầy đủ nội dung biên nhận và các bản hủy hoặc điều chỉnh liên kết (nếu có).
   - actor: Chọn "In" hoặc "Xuất PDF".
     system: Tạo bản in hoặc tệp PDF khổ A5 có đúng nội dung biên nhận và dòng "Biên nhận nội bộ, không phải hóa đơn điện tử".
 alt:
   - from: 3
-    actor: Trên ứng dụng, Member chọn "Tải PDF" trên biên nhận của mình.
-    system: Tạo tệp PDF như bước 3 để Member lưu về máy. Member không có nút "In" tại quầy. Use case kết thúc.
+    actor: Trên ứng dụng, Học viên chọn "Tải PDF" trên biên nhận của mình.
+    system: Tạo tệp PDF như bước 3 để Học viên lưu về máy. Học viên không có nút "In" tại quầy. Use case kết thúc.
   - from: 2
-    actor: Trên một biên nhận đang xem, Lễ tân có quyền `receipt.void` hoặc Manager chọn "Hủy biên nhận" và nhập lý do.
+    actor: Trên một biên nhận đang xem, Lễ tân có quyền `receipt.void` hoặc Quản lý chọn "Hủy biên nhận" và nhập lý do.
     system: Hỏi xác nhận "Hủy biên nhận không hoàn tác được". Sau khi xác nhận, tạo bản ghi hủy có số riêng, liên kết biên nhận gốc, ghi nhật ký. Biên nhận gốc giữ nguyên nội dung và mang nhãn "Đã có bản hủy". Use case kết thúc.
   - from: 2
-    actor: Trên một biên nhận đang xem, Lễ tân có quyền `receipt.void` hoặc Manager chọn "Điều chỉnh", nhập thông tin điều chỉnh và lý do.
+    actor: Trên một biên nhận đang xem, Lễ tân có quyền `receipt.void` hoặc Quản lý chọn "Điều chỉnh", nhập thông tin điều chỉnh và lý do.
     system: Tạo bản điều chỉnh có số mới, liên kết biên nhận gốc, ghi nhật ký giá trị cũ và mới. Biên nhận gốc giữ nguyên nội dung. Use case kết thúc.
 exc:
   - from: 2
-    actor: Member mở biên nhận không phải của mình (ví dụ qua đường dẫn).
+    actor: Học viên mở biên nhận không phải của mình (ví dụ qua đường dẫn).
     system: API trả lỗi 403, báo "Bạn không có quyền xem biên nhận này". Use case kết thúc.
   - from: 2
     actor: Khi hủy hoặc điều chỉnh biên nhận, người thao tác bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
