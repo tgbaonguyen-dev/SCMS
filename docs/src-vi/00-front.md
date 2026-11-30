@@ -49,7 +49,7 @@
 | 0.4 | 30/11/2026 | | Đối chiếu đề bài: quản lý thành viên, lượt vào, đổi SĐT, dạy thay, biên nhận, hồ sơ Coach |
 | 0.5 | 30/11/2026 | | Thông tin phòng, quản lý thiết bị, các quy tắc về sức chứa, ngày nghỉ, khóa Coach |
 | 0.6 | 30/11/2026 | | Phân quyền theo quyền chi tiết (33 quyền) |
-| 0.7 | 30/11/2026 | | Trình bày lại theo mẫu SRS chuẩn IEEE 830. Thêm tác nhân Khách, đổi mật khẩu, đăng xuất, hồ sơ Member chi tiết, quy tắc dữ liệu chung. Đặc tả đầy đủ 50 use case theo khuôn Basic, Alternative, Exception Flow. Bỏ hàng chờ. Bổ sung quy tắc khoản tiền bất thường (tiền về trễ, lệch tiền, trả trùng). Thêm Phụ lục E giả định thiết kế. Thêm chỉ số cơ thể và khai báo sức khỏe (UC50) |
+| 0.7 | 30/11/2026 | | Trình bày lại theo mẫu SRS chuẩn IEEE 830. Thêm tác nhân Khách, đổi mật khẩu, đăng xuất, hồ sơ Member chi tiết, quy tắc dữ liệu chung. Đặc tả đầy đủ 50 use case theo khuôn Basic, Alternative, Exception Flow. Bỏ hàng chờ. Bổ sung quy tắc khoản tiền bất thường (tiền về trễ, lệch tiền, trả trùng). Thêm Phụ lục E giả định thiết kế. Thêm chỉ số cơ thể và khai báo sức khỏe (UC50). Chốt Manager tự chọn phòng |
 
 <div style="page-break-after: always;"></div>
 

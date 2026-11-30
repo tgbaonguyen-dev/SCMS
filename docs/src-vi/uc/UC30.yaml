@@ -55,6 +55,7 @@ exc:
     actor: Khi hủy buổi hoặc bật cờ khẩn cấp, Manager bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
     system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự". Không lưu, Manager nhập lại.
 rules:
+  - Khi đổi phòng, Manager tự chọn phòng mới. Hệ thống chỉ lọc và kiểm tra, không tự chọn hay gợi ý phòng (FR-2.3).
   - Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục {{REF:gio-quy-dinh}}).
   - Manager vượt giới hạn trên khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.
   - Phòng mới phải phù hợp môn (BR-15) và chứa đủ số người đã đăng ký (BR-14). Không đạt thì chặn, trừ khi bật cờ khẩn cấp (FR-2.14).
