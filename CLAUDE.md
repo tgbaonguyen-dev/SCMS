@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; the frontend is built by someone else, so do not propose frontend stacks. Work with the user in **Vietnamese**.
+SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
 
-Current state: the repo holds only documentation in `docs/` (requirements, ERD, screen list). No application code exists yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
+Current state: the repo holds documentation in `docs/` (requirements, ERD, screen list) and a bare frontend scaffold in `frontend/` (`npm install`, `npm run dev`, `npm run lint`, `npm run build`). No backend code exists yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
 
 ## Git rules (mandatory)
 
