@@ -27,6 +27,10 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
   refs=$((refs + 1))
   [[ "$remote_ref" == refs/heads/* ]] || continue        # tags and other refs
   [[ "$local_sha" =~ ^0+$ ]] && continue                 # branch deletion
+  # Release sync: fast-forwarding dev to the exact commit of origin/main is allowed.
+  if [ "$remote_ref" = refs/heads/dev ] && [ "$local_sha" = "$(git rev-parse -q --verify refs/remotes/origin/main)" ]; then
+    continue
+  fi
   check "${remote_ref#refs/heads/}" || status=1
 done
 
