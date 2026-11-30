@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; the frontend is built by someone else, so do not propose frontend stacks. Work with the user in **Vietnamese**.
+SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
 
-Current state: the repo holds only documentation in `docs/` (requirements, ERD, screen list). No application code exists yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
+Current state: the repo holds documentation in `docs/` (requirements, ERD, screen list) and a bare frontend scaffold in `frontend/` (`npm install`, `npm run dev`, `npm run lint`, `npm run build`). No backend code exists yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
 
 ## Git rules (mandatory)
 
@@ -47,6 +47,11 @@ docs(srs): add body measurement metrics to UC50
 ```
 
 **Pull requests:** title uses the same format as a commit subject. Description in English: summary, related requirement or use case codes, how it was tested. Merge with squash, then delete the branch.
+
+**Local hooks (lefthook):** `lefthook.yml` enforces these rules before code leaves the machine. Install once per clone with `npm install -g lefthook && lefthook install`.
+- `commit-msg`: Conventional Commits format, allowed types and scopes, first line at most 72 characters, ASCII only, no `Co-Authored-By` or "Generated with" lines.
+- `pre-push`: branch name format, no direct push of `main` or `dev`, `docs/build.py vi` passes and generated docs (`SRS-SCMS-VI.md`, `db/modules/`, `db/README.md`) match their sources (needs `cd docs/tools && npm install` once), `dotnet format --verify-no-changes` once a `.sln` exists, `oxlint` and `tsc -b` in `frontend/` when frontend files change (needs `cd frontend && npm install` once).
+- Scripts live in `scripts/hooks/` (bash; on Windows they run under Git Bash). Do not bypass them with `--no-verify`.
 
 ## Documentation pipeline (`docs/`)
 

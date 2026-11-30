@@ -1,0 +1,26 @@
+# Local Git hooks. Install once per clone:
+#   npm install -g lefthook   (or see https://lefthook.dev/installation/)
+#   lefthook install
+# Rules come from the "Git rules" section of CLAUDE.md.
+
+commit-msg:
+  jobs:
+    - name: commit message
+      run: bash scripts/hooks/check-commit-msg.sh {1}
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: branch name
+      run: bash scripts/hooks/check-branch.sh
+      use_stdin: true
+
+    - name: docs build
+      run: bash scripts/hooks/check-docs.sh
+
+    - name: dotnet format
+      run: bash scripts/hooks/check-dotnet.sh
+
+    - name: frontend lint and typecheck
+      glob: "frontend/**"
+      run: bash scripts/hooks/check-frontend.sh
