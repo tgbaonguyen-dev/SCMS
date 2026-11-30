@@ -51,7 +51,7 @@ fix(scheduling): reject sessions that overlap a room closure
 docs(srs): add body measurement metrics to UC50
 ```
 
-**Pull requests:** title uses the same format as a commit subject. Description in English: summary, related requirement or use case codes, how it was tested. Merge with squash, then delete the branch.
+**Pull requests:** title uses the same format as a commit subject. Description in English: summary, related requirement or use case codes, how it was tested. Feature branches merge into `dev` with **Squash and merge**, then the branch is deleted. `dev` merges into `main` with **Create a merge commit** only (the `main` ruleset allows nothing else): squashing `dev` into `main` gives `main` a commit `dev` lacks, and every later `dev` → `main` PR conflicts. Never open a feature PR straight into `main`.
 
 **Local hooks (lefthook):** `lefthook.yml` enforces these rules before code leaves the machine. Install once per clone with `npm install -g lefthook && lefthook install`.
 - `commit-msg`: Conventional Commits format, allowed types and scopes, first line at most 72 characters, ASCII only, no `Co-Authored-By` or "Generated with" lines.
