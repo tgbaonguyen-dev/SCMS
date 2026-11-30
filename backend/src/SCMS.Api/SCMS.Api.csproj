@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SCMS.Business\SCMS.Business.csproj" />
+    <ProjectReference Include="..\SCMS.Domain\SCMS.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

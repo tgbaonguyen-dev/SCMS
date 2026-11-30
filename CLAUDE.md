@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
 
-Current state: the repo holds documentation in `docs/` (requirements, ERD, screen list) and a bare frontend scaffold in `frontend/` (`npm install`, `npm run dev`, `npm run lint`, `npm run build`). No backend code exists yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
+Current state: the repo holds documentation in `docs/` (requirements, ERD, screen list) and a bare frontend scaffold in `frontend/` (`npm install`, `npm run dev`, `npm run lint`, `npm run build`). a backend solution skeleton in `backend/` (`dotnet build backend/SCMS.slnx`, `dotnet test backend/SCMS.slnx`) with no features yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
 
 ## Git rules (mandatory)
 
@@ -50,7 +50,7 @@ docs(srs): add body measurement metrics to UC50
 
 **Local hooks (lefthook):** `lefthook.yml` enforces these rules before code leaves the machine. Install once per clone with `npm install -g lefthook && lefthook install`.
 - `commit-msg`: Conventional Commits format, allowed types and scopes, first line at most 72 characters, ASCII only, no `Co-Authored-By` or "Generated with" lines.
-- `pre-push`: branch name format, no direct push of `main` or `dev`, `docs/build.py vi` passes and generated docs (`SRS-SCMS-VI.md`, `db/modules/`, `db/README.md`) match their sources (needs `cd docs/tools && npm install` once), `dotnet format --verify-no-changes` once a `.sln` exists, `oxlint` and `tsc -b` in `frontend/` when frontend files change (needs `cd frontend && npm install` once).
+- `pre-push`: branch name format, no direct push of `main` or `dev`, `docs/build.py vi` passes and generated docs (`SRS-SCMS-VI.md`, `db/modules/`, `db/README.md`) match their sources (needs `cd docs/tools && npm install` once), `dotnet format backend/SCMS.slnx --verify-no-changes`, `oxlint` and `tsc -b` in `frontend/` when frontend files change (needs `cd frontend && npm install` once).
 - Scripts live in `scripts/hooks/` (bash; on Windows they run under Git Bash). Do not bypass them with `--no-verify`.
 
 ## Documentation pipeline (`docs/`)
@@ -90,12 +90,14 @@ node tools/gen_db_readme.js    # db/README.md: dbdiagram how-to + data dictionar
 
 Module files only include outgoing foreign keys; referenced tables from other modules appear as grey stubs. Every table carries a `Note` description, which the generators reuse. `scms.generated.sql` is a raw export and lacks the exclusion constraints, CHECKs and triggers described in table notes.
 
-## Planned backend (not yet created)
+## Backend (`backend/`)
+
+Layout: `SCMS.slnx`, `global.json` (SDK 10.0.4xx), `Directory.Build.props` (net10.0, nullable, warnings as errors, `latest-recommended` analyzers), `.editorconfig`, `src/SCMS.Api`, `src/SCMS.Business`, `src/SCMS.Data`, `src/SCMS.Domain`, `tests/SCMS.Tests`. References: Api → Business, Domain; Business → Data, Domain; Data → Domain. `/health` endpoint with a WebApplicationFactory smoke test.
 
 Agreed direction, recorded in `docs/HANDOFF.md` §6:
 
 - 3-layer `Api → Business → Data` plus a shared `Domain` project; shared code goes in a `Common` folder of an existing project (no Contracts/BuildingBlocks projects). Business is foldered by domain (Identity, Membership, Scheduling, Payments, Training, Support, AI, Reporting, Notifications, Audit).
-- ASP.NET Core 8, EF Core + Npgsql, PostgreSQL, Hangfire (PostgreSQL storage), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
+- ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL, Hangfire (PostgreSQL storage), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
 - External services behind interfaces with fake implementations: `IPaymentGateway` (VietQR webhook), `ISmsSender`, `IEmailSender`, `IAiClient` (mock only).
 - Authorization: `[RequirePermission("code")]` via a custom `IAuthorizationPolicyProvider`, permissions read from `role_permissions` and cached; scope rules ("own class", "own data") enforced in services.
 - Integrity is enforced in the database: `xmin` as RowVersion on `classes` and `orders`, `btree_gist` exclusion constraints on `sessions` (room and coach overlap), partial unique index on `enrollments`, unique `payments.provider_txn_id` for idempotent webhooks, append-only `audit_logs` and `invoices`.
