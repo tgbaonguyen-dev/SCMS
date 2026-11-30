@@ -4,13 +4,18 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)/docs"
 py=$(command -v python3 || command -v python)
 
-"$py" build.py vi >/dev/null || { echo "pre-push: docs/build.py vi failed (see output above)" >&2; exit 1; }
-if [ -d tools/node_modules ]; then
-  node tools/split_dbml.js >/dev/null
-  node tools/gen_db_readme.js >/dev/null
-else
-  echo "pre-push: skipped ERD check, run 'cd docs/tools && npm install' once" >&2
+if ! out=$("$py" build.py vi 2>&1); then
+  echo "$out" >&2
+  echo "pre-push: docs/build.py vi failed" >&2
+  exit 1
 fi
+
+if [ ! -d tools/node_modules ]; then
+  echo "pre-push: ERD generators need their dependencies; run 'cd docs/tools && npm install' once" >&2
+  exit 1
+fi
+node tools/split_dbml.js >/dev/null
+node tools/gen_db_readme.js >/dev/null
 
 stale=$(git status --porcelain -- SRS-SCMS-VI.md db/modules db/README.md)
 if [ -n "$stale" ]; then

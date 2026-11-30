@@ -13,6 +13,7 @@ pre-push:
   jobs:
     - name: branch name
       run: bash scripts/hooks/check-branch.sh
+      use_stdin: true
 
     - name: docs build
       run: bash scripts/hooks/check-docs.sh
