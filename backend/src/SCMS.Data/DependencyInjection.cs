@@ -7,17 +7,19 @@ namespace SCMS.Data;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers the database context, the unit of work and repositories.</summary>
+    /// <summary>Registers the database and repositories.</summary>
     public static IServiceCollection AddData(this IServiceCollection services, IConfiguration configuration)
     {
-        // The connection string is read when the context is first created,
-        // so the app can start (e.g. /health, tests) without a database.
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(
-            configuration.GetConnectionString("Default")
-                ?? throw new InvalidOperationException("Connection string 'Default' is not configured.")));
+        string? connectionString = configuration.GetConnectionString("Default");
 
-        // Same scoped instance as AppDbContext: one save per request.
-        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+        // IUnitOfWork is the same AppDbContext object, so all repositories
+        // in one request share it and SaveChangesAsync saves everything at once.
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>());
+
+        // Register repositories here, for example:
+        // services.AddScoped<IRoomRepository, RoomRepository>();
 
         return services;
     }

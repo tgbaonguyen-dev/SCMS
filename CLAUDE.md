@@ -92,9 +92,11 @@ Module files only include outgoing foreign keys; referenced tables from other mo
 
 ## Backend (`backend/`)
 
-Layout: `SCMS.slnx`, `global.json` (SDK 10.0.4xx), `Directory.Build.props` (net10.0, nullable, warnings as errors, `latest-recommended` analyzers), `.editorconfig`, `src/SCMS.Api`, `src/SCMS.Business`, `src/SCMS.Data`, `src/SCMS.Domain`, `tests/SCMS.Tests`. References: Api → Business, Domain; Business → Data, Domain; Data → Domain. `/health` endpoint with a WebApplicationFactory smoke test.
+Layout: `SCMS.slnx`, `global.json` (SDK 10.0.4xx), `Directory.Build.props` (net10.0, nullable, implicit usings; default analyzers, warnings do not fail the build), `.editorconfig`, `src/SCMS.Api`, `src/SCMS.Business`, `src/SCMS.Data`, `src/SCMS.Domain`, `tests/SCMS.Tests`. References: Api → Business, Domain; Business → Data, Domain; Data → Domain. `/health` endpoint with a WebApplicationFactory smoke test.
 
 Code conventions (Controller → Service → Repository):
+
+- The team is new to C#: prefer plain, explicit code (classic constructors, named variables, short comments on non-obvious lines) over clever syntax, and keep the analyzer level low enough that warnings teach rather than block.
 
 - `SCMS.Api/Controllers/<Module>/`: HTTP only. Check permissions, call one service method, map the result. No EF, no business rules.
 - `SCMS.Business/Services/<Module>/`: all business rules, validation (FluentValidation) and DTOs. A service method is one use case and ends with exactly one `await _unitOfWork.SaveChangesAsync()`.

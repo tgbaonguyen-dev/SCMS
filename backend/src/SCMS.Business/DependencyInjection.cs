@@ -6,10 +6,13 @@ namespace SCMS.Business;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers business services and everything they depend on in the data layer.</summary>
+    /// <summary>Registers services and the data layer they use.</summary>
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddData(configuration);
+
+        // Register services here, for example:
+        // services.AddScoped<IRoomService, RoomService>();
 
         return services;
     }

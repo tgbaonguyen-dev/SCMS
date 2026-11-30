@@ -3,12 +3,23 @@ using SCMS.Data.Common;
 
 namespace SCMS.Data;
 
-/// <summary>EF Core context for the SCMS PostgreSQL database; also the unit of work.</summary>
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IUnitOfWork
+/// <summary>
+/// Connects to the PostgreSQL database.
+/// It is also our Unit of Work: SaveChangesAsync saves every change in one transaction.
+/// </summary>
+public class AppDbContext : DbContext, IUnitOfWork
 {
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    // Add one DbSet per table here, for example:
+    // public DbSet<Room> Rooms { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        ArgumentNullException.ThrowIfNull(modelBuilder);
+        // Loads every IEntityTypeConfiguration class in this project.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 }
