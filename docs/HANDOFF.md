@@ -2,13 +2,24 @@
 
 Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong AGENTS.md). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
+Cập nhật: 01/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong).
 
 ---
 
 ## 1. Bối cảnh
 
-- **Dự án:** Hệ thống Quản lý Trung tâm Thể thao. Đồ án môn học.
+- **Dự án:** Hệ thống Quản lý Trung tâm Thể thao. Đồ án môn học SWP391, thời gian làm **3 tuần**. Tên sản phẩm: **Kinetra** (Kinetic + Central, "trung tâm của vận động"); tên đồ án: SCMS.
+- **Nhóm 4 người:**
+
+  | Người | Mảng | Phụ trách |
+  |---|---|---|
+  | Nguyễn Trần Gia Bảo (SE183271), **người dùng** | Backend | Figma (sáng và tối, đã xong), database, nghiệp vụ chính: khóa học, phòng, lớp, sinh lịch, đăng ký lớp, gói thành viên |
+  | Nguyễn Huỳnh Đạt | Backend | Đăng nhập JWT, OTP, phân quyền, nhật ký; toàn bộ thanh toán (VietQR, webhook, tiền mặt, biên nhận PDF), báo cáo |
+  | Trương Đặng Thảo My | Frontend | Trang giới thiệu, đăng ký, đăng nhập, OTP; cổng học viên |
+  | Lê Quang Hải | Frontend | Quầy lễ tân, cổng huấn luyện viên, cổng quản lý |
+
+  Flow 4–5 ai xong phần chính trước thì nhận. Người dùng **không** làm Auth và thanh toán.
+- **Figma:** file "Sports Center Web — Hyperfit Aesthetic" (key `FziBGmOrq3YtS5V4p2qse0`), trang 01 Design System có bộ nhận diện (logo Ki, pattern 4×4, 5 biến thể màu theo vai trò), các trang 02–08 là màn hình theo vai trò.
 - **Người dùng phụ trách Backend (.NET).** Frontend do người khác làm, nằm ở `frontend/`: React + TypeScript, Vite, Tailwind CSS v4, oxlint. Không đề xuất stack FE khác.
 - **Ngôn ngữ làm việc:** tiếng Việt.
 - **Quy ước bắt buộc (CLAUDE.md của người dùng):** mỗi câu trả lời cuối kết thúc bằng hai dòng `[Model: …]` và `[Skill Used: …]`, chỉ liệt kê skill thực sự đã gọi.
@@ -40,8 +51,10 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 | Trang bìa SRS, cột "Người viết" của UC | Để trống cho người dùng tự điền |
 | Phụ lục E (179+ giả định thiết kế) | **Chờ người dùng duyệt** |
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `build.py en`, `uc_render.py` có nhãn EN) |
-| C4 (C1, C2, C3) | Chưa vẽ lại theo mô hình mới |
+| C4 (C1–C4) và lưu đồ Flow 1–3 | **Đã vẽ** trong phụ lục bộ slide thuyết trình (mục 9), chưa đưa vào SRS. Còn lỗi phải sửa, xem mục 9 |
 | `schema.sql` đầy đủ | Chưa làm. Mới có bản nháp tự sinh |
+| Tên tác nhân | **Đã thống nhất tiếng Việt** trong SRS (PR #18): Khách, Học viên, Lễ tân, Huấn luyện viên, Quản lý. Bảng tác nhân giữ tên gốc tiếng Anh trong ngoặc. Code giữ tên tiếng Anh (`MemberProfile`, `coach_id`) |
+| Repo và Git | **Xong**: nhánh `dev`/`main`, ruleset, lefthook, README hướng dẫn, mẫu PR (mục 6b) |
 | Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), `AppDbContext` làm Unit of Work, PostgreSQL chạy bằng `docker compose up -d`, chưa có entity và tính năng |
 | Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
@@ -122,15 +135,36 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 - Điểm kỹ thuật: RowVersion bằng `xmin` cho `classes` và `orders`; ràng buộc loại trừ `btree_gist` trên `sessions`; unique một phần trên `enrollments`; `payments.provider_txn_id` unique; `invoices` và `audit_logs` không sửa, không xóa.
 - Nhà cung cấp chưa chọn: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); SMS (đề xuất eSMS có Sandbox, SpeedSMS dự phòng); LLM.
 
+## 6b. Repo, Git và công cụ (đã dựng)
+
+- **Nhánh:** làm trên nhánh `<type>/<mô-tả>` tách từ `dev`, PR vào `dev` bằng **Squash and merge**. Phát hành: PR `dev` → `main` bằng **Create a merge commit**, rồi admin chạy `git fetch && git push origin origin/main:dev` để hai nhánh bằng nhau. Nhánh mặc định là `dev`, tự xóa nhánh sau khi merge, tiêu đề commit lấy theo tiêu đề PR.
+- **Ruleset GitHub:** `protect-main` (PR bắt buộc, chỉ merge commit, cấm force-push và xóa), `protect-dev` (PR bắt buộc, admin được bỏ qua), `protect-dev-history` (cấm force-push và xóa, không ai bỏ qua). Không cần review.
+- **lefthook** (`lefthook.yml`, `scripts/hooks/`): kiểm tra commit message, tên nhánh, `build.py vi` và file sinh, `dotnet format`, oxlint + `tsc -b` cho frontend. lefthook 2 bỏ qua pre-push khi không có file đổi, nên `HEAD:main` chỉ bị ruleset chặn.
+- **Quy tắc cho agent:** `AGENTS.md` ở gốc, `backend/`, `frontend/`; mỗi `CLAUDE.md` chỉ chứa `@AGENTS.md`.
+- **Khác:** `.gitattributes` ép LF, `.github/pull_request_template.md`, `compose.yaml` (PostgreSQL 17, `/health/ready` kiểm tra DB), `appsettings.Local.json` riêng từng máy (git-ignored). Đã gỡ CodeRabbit và tránh Copilot review vì tự tạo PR kèm co-author.
+
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
 1. Người dùng duyệt **Phụ lục E** (giả định). Dòng nào bị bác thì sửa YAML của UC tương ứng và `_NOTES-A.md`.
 2. Viết **`db/schema.sql` đầy đủ**: CHECK cho enum và khoảng giá trị, ràng buộc loại trừ trên `sessions`, unique một phần trên `enrollments`, CHECK đúng một khóa ngoại trên `orders`, trigger chặn sửa `audit_logs` và `invoices`, dữ liệu khởi tạo (roles, permissions, role_permissions, system_settings, Quản lý đầu tiên).
-3. Vẽ lại **C4** (C1, C2, C3) theo mô hình mới. Skill: `archify` hoặc `diagram-design` (chọn một).
+3. Sửa slide thuyết trình theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **SRS tiếng Anh:** tạo `src-en/` (dịch các file .md và YAML), chạy `build.py en` và `build_docx.js en`.
-5. Dựng solution .NET, làm theo thứ tự: nền (Identity, phân quyền, audit) → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Skill: `entity-framework-core`.
+5. Code .NET theo phân công: người dùng làm entity, migration và nghiệp vụ Flow 2 + gói thành viên; Đạt làm Identity, phân quyền, audit, thanh toán. Thứ tự chung: nền → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Skill: `entity-framework-core`. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 
 ## 8. File cũ ngoài thư mục
 
 - `/home/camellya/HANDOFF.md` và `/home/camellya/SRS-Sports-Center.md` (v0.6), `/home/camellya/SRS-Sports-Center.v0.1.md`: bản cũ, chỉ để đối chiếu. Nguồn chuẩn bây giờ là `docs/` trong repo này. Thư mục `/home/camellya/SRS-SCMS/` là bản sao trước khi đưa vào repo.
 - Bản Claude Docs viết dở (2 mục đầu) trên claude.ai đã bỏ, có thể xóa.
+
+## 9. Bộ slide thuyết trình (01/12/2026)
+
+- **Link:** https://claude.ai/artifact/SEKeGPjrU3jx2dY33nqhEq (Slides artifact, riêng tư). Nguồn làm việc: thư mục scratchpad của phiên trước, không nằm trong repo; muốn sửa thì `read` artifact rồi publish lại. Phụ lục C1–C4 và Flow 1–3 sinh bằng script Python ở scratchpad (`gen/dg.py`), có thể mất khi dọn máy.
+- **22 slide:** 15 slide trình bày (khoảng 12–13 phút, có ghi chú lời nói) và 7 slide phụ lục (C4 mức 1–4, lưu đồ swimlane Flow 1–3). Giao diện nền đen, cam `#FF7A1A`, font Chakra Petch + Be Vietnam Pro, theo Figma.
+- Người dùng đã **bác**: card dày đặc, vật thể giả giao diện (điện thoại, biên nhận), pattern Ki làm nền. Giữ phong cách gọn, chữ trang trọng như tiêu đề "Phạm vi dự án".
+- **Còn phải sửa** (người dùng tự sửa trên slide, đã có câu chữ đề xuất trong hội thoại):
+  - Tên vai trò trên slide và sơ đồ còn Member, Coach, Manager, "Hội viên" → đổi sang Học viên, Huấn luyện viên, Quản lý.
+  - Tiêu đề: "Tác nhân hệ thống", "Tài liệu đặc tả", "Chức năng hệ thống", "Thực trạng", "Luồng nghiệp vụ chính", "Quy trình làm việc", "Phân công công việc"; phụ lục "Sơ đồ ngữ cảnh hệ thống", "Sơ đồ container", "Sơ đồ thành phần API", "Sơ đồ lớp thanh toán", "Luồng đăng ký và mua gói", "Luồng mở lớp và đăng ký lớp", "Luồng thanh toán".
+  - Slide tài liệu: ghi "bản nháp 0.7, đang chờ góp ý"; ô "170 mã yêu cầu" đếm trùng 50 UC, nên đổi thành 120 (80 FR, 25 NFR, 15 BR).
+  - Slide rủi ro: đề xuất thay bằng "Tiêu chí hoàn thành".
+  - Lưu đồ: Flow 1 thêm "Đặt mật khẩu"; Flow 3 đổi "Ghi danh" thành "Kích hoạt gói hoặc ghi danh"; Flow 3 "Hợp lệ?" ghi rõ tiền về trễ còn chỗ vẫn tự hoàn tất (FR-3.6).
+  - Slide 12–13 (kế hoạch, chia việc) phải khớp phân công ở mục 1; điền MSSV còn thiếu; dán logo vào 18 ô ở slide công nghệ.
