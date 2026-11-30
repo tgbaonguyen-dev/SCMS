@@ -42,7 +42,7 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `build.py en`, `uc_render.py` có nhãn EN) |
 | C4 (C1, C2, C3) | Chưa vẽ lại theo mô hình mới |
 | `schema.sql` đầy đủ | Chưa làm. Mới có bản nháp tự sinh |
-| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), chưa có tính năng |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), `AppDbContext` làm Unit of Work, PostgreSQL chạy bằng `docker compose up -d`, chưa có entity và tính năng |
 | Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu

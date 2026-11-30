@@ -8,13 +8,17 @@ Rules for `backend/`. The root `AGENTS.md` (Git rules, hooks, docs) also applies
 cd backend
 dotnet build SCMS.slnx
 dotnet test SCMS.slnx
-dotnet run --project src/SCMS.Api        # http://localhost:5012, /health
+dotnet run --project src/SCMS.Api        # http://localhost:5012
 dotnet format SCMS.slnx                  # the pre-push hook runs --verify-no-changes
 ```
 
+Database for development: `docker compose up -d` at the repo root starts PostgreSQL 17 (`compose.yaml`, user/password/database `scms`, port 5432, named volume `postgres-data`). `docker compose down -v` deletes the data.
+
+Health endpoints: `/health` only says the process is up (no database call, used by tests); `/health/ready` also opens a database connection and returns 503 when PostgreSQL is unreachable.
+
 ## Layout
 
-`SCMS.slnx`, `global.json` (SDK 10.0.4xx), `Directory.Build.props` (net10.0, nullable, implicit usings; default analyzers, warnings do not fail the build), `.editorconfig`, `src/SCMS.Api`, `src/SCMS.Business`, `src/SCMS.Data`, `src/SCMS.Domain`, `tests/SCMS.Tests`. References: Api → Business, Domain; Business → Data, Domain; Data → Domain. `/health` endpoint with a WebApplicationFactory smoke test.
+`SCMS.slnx`, `global.json` (SDK 10.0.4xx), `Directory.Build.props` (net10.0, nullable, implicit usings; default analyzers, warnings do not fail the build), `.editorconfig`, `src/SCMS.Api`, `src/SCMS.Business`, `src/SCMS.Data`, `src/SCMS.Domain`, `tests/SCMS.Tests`. References: Api → Business, Domain; Business → Data, Domain; Data → Domain. `/health` is covered by a WebApplicationFactory smoke test.
 
 ## Code conventions (Controller → Service → Repository)
 

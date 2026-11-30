@@ -22,6 +22,76 @@ node tools/build_docx.js vi                           # xuất Word
 node tools/split_dbml.js && node tools/gen_db_readme.js   # sau khi sửa db/scms.dbml
 ```
 
-## Công nghệ (backend)
+## Bắt đầu (thành viên mới)
 
-ASP.NET Core 8 Web API, EF Core + Npgsql, PostgreSQL, Hangfire, JWT, Docker Compose. Frontend do nhóm khác thực hiện.
+### 1. Cài công cụ
+
+| Công cụ | Phiên bản | Dùng cho |
+|---|---|---|
+| Git | mới nhất | Windows: dùng Git for Windows, hook chạy qua Git Bash |
+| .NET SDK | 10.0.4xx (xem `backend/global.json`) | Backend |
+| Node.js | 22 trở lên | Frontend, công cụ sinh tài liệu, lefthook |
+| Python | 3.10 trở lên | Ghép SRS (`docs/build.py`) |
+| Docker Desktop | mới nhất | PostgreSQL cho môi trường dev |
+
+### 2. Clone và cài hook
+
+```bash
+git clone https://github.com/tgbaonguyen-dev/SCMS.git
+cd SCMS
+npm install -g lefthook
+lefthook install
+```
+
+Hook kiểm tra commit message, tên nhánh, tài liệu, format C# và lint frontend trước khi push. Đừng bỏ qua bằng `--no-verify`.
+
+### 3. Cài thư viện
+
+```bash
+cd docs/tools && npm install && cd ../..     # công cụ sinh tài liệu (hook cần)
+cd frontend && npm install && cd ..
+dotnet restore backend/SCMS.slnx
+```
+
+### 4. Cấu hình riêng trên máy (không commit)
+
+```bash
+cp backend/src/SCMS.Api/appsettings.Local.example.json backend/src/SCMS.Api/appsettings.Local.json
+cp frontend/.env.example frontend/.env.local
+```
+
+Chỉ sửa hai file này khi máy bạn cần giá trị khác (mật khẩu, API key). Giá trị mặc định đã khớp với Docker Compose.
+
+### 5. Chạy
+
+```bash
+docker compose up -d                          # PostgreSQL ở localhost:5432
+dotnet run --project backend/src/SCMS.Api     # API ở http://localhost:5012
+cd frontend && npm run dev                    # giao diện ở http://localhost:5173
+```
+
+Kiểm tra: http://localhost:5012/health trả về `Healthy`; http://localhost:5012/health/ready trả về `Healthy` khi kết nối được database.
+
+## Quy trình làm việc
+
+1. `git checkout dev && git pull`
+2. Tạo nhánh: `git checkout -b feat/<module>-<mo-ta>` (ví dụ `feat/identity-otp-login`)
+3. Commit theo Conventional Commits, toàn bộ bằng tiếng Anh: `feat(identity): add otp login`
+4. Push và mở PR vào `dev`, merge bằng **Squash and merge**
+5. Khi phát hành: PR `dev` → `main`, merge bằng **Create a merge commit**
+
+Chi tiết quy tắc: [AGENTS.md](AGENTS.md) (dùng chung cho người và các AI agent), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md).
+
+## Cấu trúc thư mục
+
+```
+backend/     ASP.NET Core 10: SCMS.Api → SCMS.Business → SCMS.Data, SCMS.Domain, tests
+frontend/    React + TypeScript, Vite, Tailwind CSS
+docs/        SRS, ERD, danh sách màn hình, bàn giao
+scripts/     script hook của lefthook
+```
+
+## Công nghệ
+
+- **Backend:** ASP.NET Core 10 Web API, EF Core + Npgsql, PostgreSQL, Hangfire, JWT, FluentValidation, Serilog, xUnit, Docker Compose.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, oxlint.
