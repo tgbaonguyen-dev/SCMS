@@ -1,0 +1,36 @@
+# Store every text file with LF line endings, whatever the OS.
+# Without this, Git on Windows may check scripts out with CRLF and the
+# bash hooks fail with "\r: command not found".
+* text=auto eol=lf
+
+# Must stay LF even if someone overrides core.autocrlf
+*.sh   text eol=lf
+lefthook.yml text eol=lf
+
+# Windows-only scripts keep CRLF
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary files: never touch line endings, never diff as text
+*.docx binary
+*.xlsx binary
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.zip  binary
+
+# Generated files: collapse in GitHub diffs
+docs/SRS-SCMS-VI.md   linguist-generated=true
+docs/SRS-SCMS-VI.docx linguist-generated=true
+docs/db/modules/**    linguist-generated=true
+docs/db/README.md     linguist-generated=true
+docs/db/scms.generated.sql linguist-generated=true
+**/package-lock.json  linguist-generated=true -diff
