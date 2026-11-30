@@ -2,6 +2,10 @@ using SCMS.Business;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Personal settings for this machine (git-ignored). Values here override
+// appsettings.json and appsettings.Development.json.
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
 builder.Services.AddBusiness(builder.Configuration);
 
 builder.Services.AddControllers();
