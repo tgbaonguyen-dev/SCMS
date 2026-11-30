@@ -115,7 +115,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 ## 6. Kiến trúc và tech stack BE (đã thống nhất hướng chung)
 
-- 3-layer `Api → Business → Data` + project `Domain`. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo nghiệp vụ.
+- 3-layer `Api → Business → Data` + project `Domain`. Mẫu Controller → Service → Repository: repository riêng theo nghiệp vụ (không dùng `IRepository<T>` chung), repository không gọi `SaveChanges`, service gọi `IUnitOfWork.SaveChangesAsync()` đúng một lần cuối mỗi nghiệp vụ. `AppDbContext` chính là Unit of Work. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo nghiệp vụ.
 - ASP.NET Core 10 (đổi từ 8 vì .NET 8 hết hỗ trợ tháng 11/2026), EF Core + Npgsql, PostgreSQL, Hangfire (storage PostgreSQL), JWT + refresh token, FluentValidation, Mapperly hoặc AutoMapper, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
 - Tích hợp ngoài qua interface: `IPaymentGateway`, `ISmsSender`, `IEmailSender`, `IAiClient`, đều có bản giả lập.
 - Phân quyền bằng `[RequirePermission("payment.cash")]` + `IAuthorizationPolicyProvider` tùy biến, bảng `role_permissions` đọc từ DB và cache.

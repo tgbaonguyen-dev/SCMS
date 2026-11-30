@@ -1,4 +1,8 @@
+using SCMS.Business;
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddBusiness(builder.Configuration);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
