@@ -21,6 +21,8 @@ check() {
 }
 
 refs=0
+# Manual runs ("lefthook run pre-push") have a terminal on stdin; do not wait on it.
+[ -t 0 ] && exec </dev/null
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   refs=$((refs + 1))
   [[ "$remote_ref" == refs/heads/* ]] || continue        # tags and other refs
