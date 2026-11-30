@@ -1,0 +1,23 @@
+# Local development services. Start with: docker compose up -d
+# Values match backend/src/SCMS.Api/appsettings.Development.json.
+services:
+  postgres:
+    image: postgres:17
+    container_name: scms-postgres
+    environment:
+      POSTGRES_DB: scms
+      POSTGRES_USER: scms
+      POSTGRES_PASSWORD: scms
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scms -d scms"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
