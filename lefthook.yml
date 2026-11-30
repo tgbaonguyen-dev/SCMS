@@ -20,3 +20,7 @@ pre-push:
 
     - name: dotnet format
       run: bash scripts/hooks/check-dotnet.sh
+
+    - name: frontend lint and typecheck
+      glob: "frontend/**"
+      run: bash scripts/hooks/check-frontend.sh
