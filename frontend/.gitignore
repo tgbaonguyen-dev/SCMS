@@ -12,6 +12,19 @@ dist
 dist-ssr
 *.local
 
+# Environment files: commit only .env.example
+.env
+.env.*
+!.env.example
+
+# Build and tool caches
+*.tsbuildinfo
+.vite/
+.eslintcache
+coverage/
+playwright-report/
+test-results/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

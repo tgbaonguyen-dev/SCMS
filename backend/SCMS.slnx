@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SCMS.Api/SCMS.Api.csproj" />
+    <Project Path="src/SCMS.Business/SCMS.Business.csproj" />
+    <Project Path="src/SCMS.Data/SCMS.Data.csproj" />
+    <Project Path="src/SCMS.Domain/SCMS.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SCMS.Tests/SCMS.Tests.csproj" />
+  </Folder>
+</Solution>

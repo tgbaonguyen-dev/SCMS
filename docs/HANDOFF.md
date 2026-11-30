@@ -1,6 +1,6 @@
 # HANDOFF – Sports Center Management System (SCMS)
 
-Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong CLAUDE.md). Code .NET sẽ nằm ở thư mục gốc của repo.
+Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong AGENTS.md). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
 Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 
@@ -42,7 +42,7 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `build.py en`, `uc_render.py` có nhãn EN) |
 | C4 (C1, C2, C3) | Chưa vẽ lại theo mô hình mới |
 | `schema.sql` đầy đủ | Chưa làm. Mới có bản nháp tự sinh |
-| Code .NET | Chưa bắt đầu |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), chưa có tính năng |
 | Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
@@ -115,8 +115,8 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 ## 6. Kiến trúc và tech stack BE (đã thống nhất hướng chung)
 
-- 3-layer `Api → Business → Data` + project `Domain`. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo nghiệp vụ.
-- ASP.NET Core 8, EF Core + Npgsql, PostgreSQL, Hangfire (storage PostgreSQL), JWT + refresh token, FluentValidation, Mapperly hoặc AutoMapper, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
+- 3-layer `Api → Business → Data` + project `Domain`. Mẫu Controller → Service → Repository: repository riêng theo nghiệp vụ (không dùng `IRepository<T>` chung), repository không gọi `SaveChanges`, service gọi `IUnitOfWork.SaveChangesAsync()` đúng một lần cuối mỗi nghiệp vụ. `AppDbContext` chính là Unit of Work. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo nghiệp vụ.
+- ASP.NET Core 10 (đổi từ 8 vì .NET 8 hết hỗ trợ tháng 11/2026), EF Core + Npgsql, PostgreSQL, Hangfire (storage PostgreSQL), JWT + refresh token, FluentValidation, Mapperly hoặc AutoMapper, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
 - Tích hợp ngoài qua interface: `IPaymentGateway`, `ISmsSender`, `IEmailSender`, `IAiClient`, đều có bản giả lập.
 - Phân quyền bằng `[RequirePermission("payment.cash")]` + `IAuthorizationPolicyProvider` tùy biến, bảng `role_permissions` đọc từ DB và cache.
 - Điểm kỹ thuật: RowVersion bằng `xmin` cho `classes` và `orders`; ràng buộc loại trừ `btree_gist` trên `sessions`; unique một phần trên `enrollments`; `payments.provider_txn_id` unique; `invoices` và `audit_logs` không sửa, không xóa.

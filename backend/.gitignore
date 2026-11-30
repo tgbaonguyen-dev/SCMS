@@ -1,0 +1,39 @@
+# .NET build output
+bin/
+obj/
+publish/
+out/
+artifacts/
+*.nupkg
+
+# Visual Studio, Rider, VS Code C#
+.vs/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+_ReSharper*/
+.idea/
+
+# Tests and coverage
+TestResults/
+coverage/
+coverage*.json
+coverage*.xml
+*.coverage
+*.trx
+
+# Personal config: put your own connection strings and keys here, not in
+# appsettings.Development.json. See appsettings.Local.example.json.
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.local.json
+appsettings.*.local.json
+secrets.json
+
+# Local data written by the app
+*.db
+*.db-shm
+*.db-wal
+uploads/
+logs/
