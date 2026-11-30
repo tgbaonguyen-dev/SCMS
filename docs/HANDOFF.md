@@ -9,7 +9,7 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 ## 1. Bối cảnh
 
 - **Dự án:** Hệ thống Quản lý Trung tâm Thể thao. Đồ án môn học.
-- **Người dùng phụ trách Backend (.NET).** Frontend do người khác làm, **không đề xuất tech stack FE**.
+- **Người dùng phụ trách Backend (.NET).** Frontend do người khác làm, nằm ở `frontend/`: React + TypeScript, Vite, Tailwind CSS v4, oxlint. Không đề xuất stack FE khác.
 - **Ngôn ngữ làm việc:** tiếng Việt.
 - **Quy ước bắt buộc (CLAUDE.md của người dùng):** mỗi câu trả lời cuối kết thúc bằng hai dòng `[Model: …]` và `[Skill Used: …]`, chỉ liệt kê skill thực sự đã gọi.
 - **Đề bài:** 4 vai trò Center Manager, Coach, Member, Receptionist. Flow 1–3 bắt buộc, Flow 4–6 tùy chọn. Đề bài gốc người dùng đã dán trong hội thoại, tóm tắt ở Phụ lục A của SRS (ma trận truy vết 32 dòng).
@@ -43,6 +43,7 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 | C4 (C1, C2, C3) | Chưa vẽ lại theo mô hình mới |
 | `schema.sql` đầy đủ | Chưa làm. Mới có bản nháp tự sinh |
 | Code .NET | Chưa bắt đầu |
+| Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
