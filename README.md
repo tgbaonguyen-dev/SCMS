@@ -79,6 +79,11 @@ Kiểm tra: http://localhost:5012/health trả về `Healthy`; http://localhost:
 3. Commit theo Conventional Commits, toàn bộ bằng tiếng Anh: `feat(identity): add otp login`
 4. Push và mở PR vào `dev`, merge bằng **Squash and merge**
 5. Khi phát hành: PR `dev` → `main`, merge bằng **Create a merge commit**
+6. Sau khi merge bản phát hành, admin kéo `dev` lên bằng `main` (chỉ tiến lên, không viết lại lịch sử):
+
+   ```bash
+   git fetch && git push origin origin/main:dev
+   ```
 
 Chi tiết quy tắc: [AGENTS.md](AGENTS.md) (dùng chung cho người và các AI agent), [backend/AGENTS.md](backend/AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md).
 
