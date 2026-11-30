@@ -48,6 +48,11 @@ docs(srs): add body measurement metrics to UC50
 
 **Pull requests:** title uses the same format as a commit subject. Description in English: summary, related requirement or use case codes, how it was tested. Merge with squash, then delete the branch.
 
+**Local hooks (lefthook):** `lefthook.yml` enforces these rules before code leaves the machine. Install once per clone with `npm install -g lefthook && lefthook install`.
+- `commit-msg`: Conventional Commits format, allowed types and scopes, first line at most 72 characters, ASCII only, no `Co-Authored-By` or "Generated with" lines.
+- `pre-push`: branch name format, no direct push of `main` or `dev`, `docs/build.py vi` passes and generated docs (`SRS-SCMS-VI.md`, `db/modules/`, `db/README.md`) match their sources, `dotnet format --verify-no-changes` once a `.sln` exists.
+- Scripts live in `scripts/hooks/` (bash; on Windows they run under Git Bash). Do not bypass them with `--no-verify`.
+
 ## Documentation pipeline (`docs/`)
 
 The SRS is generated, never edited directly. Sources → build → outputs:
