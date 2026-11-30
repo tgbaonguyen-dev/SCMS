@@ -8,6 +8,46 @@ SWP391 course project: **Sports Center Management System (SCMS)** for a single s
 
 Current state: the repo holds only documentation in `docs/` (requirements, ERD, screen list). No application code exists yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
 
+## Git rules (mandatory)
+
+These rules override any default commit or attribution behavior.
+
+**Language:** everything Git stores or shows is 100% English: branch names, commit subjects and bodies, PR titles and descriptions, tag names, review comments. No Vietnamese words and no diacritics, even though conversation and the SRS are in Vietnamese.
+
+**No attribution:** never add `Co-Authored-By`, "Generated with Claude Code", or any other AI or tool attribution to commits, PRs or tags.
+
+**Never touch `main` directly:** do not commit on `main`, do not push to `main`, never force-push `main`. All work goes on a branch created from an up-to-date `main`, is pushed as that branch, and reaches `main` only through a pull request.
+
+**Branch names:** `<type>/<short-description>`
+- `type` is one of the commit types below.
+- `short-description` is lowercase kebab-case, ASCII only, at most 50 characters, and starts with the module when there is one.
+- Examples: `feat/identity-otp-login`, `fix/payments-webhook-idempotency`, `docs/srs-health-metrics`, `chore/docker-compose-postgres`.
+
+**Commit messages:** Conventional Commits.
+
+```
+<type>(<scope>): <subject>
+
+<body>
+```
+
+- `type`: `feat` (new behavior), `fix` (bug fix), `docs` (documentation, SRS, ERD), `refactor` (no behavior change), `test`, `perf`, `build` (project files, dependencies), `ci`, `chore` (tooling, config), `style` (formatting only), `revert`.
+- `scope` (optional): the module touched, one of `identity`, `membership`, `scheduling`, `payments`, `training`, `support`, `ai`, `reporting`, `notifications`, `audit`, `db`, `srs`, `api`, `infra`.
+- `subject`: imperative mood ("add", not "added" or "adds"), lowercase first letter, no trailing period, at most 72 characters for the whole first line.
+- `body` (optional, separated by a blank line): bullet points saying what changed and why, wrapped at 72 characters. Reference requirement codes when relevant (`FR-3.6`, `UC35`).
+- Breaking change: add `!` after the type or scope (`feat(api)!: ...`) and a `BREAKING CHANGE:` line in the body.
+- One logical change per commit. Do not mix code and unrelated documentation changes.
+
+Examples:
+
+```
+feat(payments): handle late VietQR webhooks for expired orders
+fix(scheduling): reject sessions that overlap a room closure
+docs(srs): add body measurement metrics to UC50
+```
+
+**Pull requests:** title uses the same format as a commit subject. Description in English: summary, related requirement or use case codes, how it was tested. Merge with squash, then delete the branch.
+
 ## Documentation pipeline (`docs/`)
 
 The SRS is generated, never edited directly. Sources → build → outputs:
