@@ -1,32 +1,72 @@
-# Node (công cụ sinh tài liệu)
-node_modules/
+# Root ignore rules shared by every folder.
+# backend/.gitignore and frontend/.gitignore add stack-specific rules.
 
-# Python
+# ---- Secrets and machine-specific config (never commit) ----
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+!*.example.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+id_rsa*
+secrets.json
+credentials.json
+service-account*.json
+
+# ---- AI coding agents: personal settings, sessions, caches ----
+# Shared instructions (AGENTS.md, CLAUDE.md, .claude/skills, .agent/rules) stay tracked.
+# Claude Code
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+# OpenAI Codex
+.codex/
+# Google Antigravity / Gemini
+.antigravity/
+.gemini/
+GEMINI.local.md
+# Cursor, Windsurf, Aider, Continue, Copilot local state
+.cursor/mcp.json
+.windsurf/
+.aider*
+.continue/
+.copilot/
+# MCP config with personal tokens
+.mcp.local.json
+
+# ---- Docs tooling (docs/tools) ----
+node_modules/
 __pycache__/
 *.pyc
 .venv/
+venv/
+.preview/
 
-# .NET
-bin/
-obj/
-*.user
-*.suo
-.vs/
-TestResults/
-
-# IDE, hệ điều hành
+# ---- Editors and IDEs ----
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
 *.swp
+*.swo
+*~
+.fleet/
+
+# ---- OS files ----
 .DS_Store
 Thumbs.db
-
-# Bí mật và cấu hình máy
-.env
-.env.*
-appsettings.*.local.json
-*.pfx
-
-# Tạm
-.preview/
+desktop.ini
 ~$*
+
+# ---- Logs, temp, local data ----
+*.log
+logs/
+tmp/
+.temp/
+.docker-data/
