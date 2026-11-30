@@ -1,0 +1,70 @@
+id: UC30
+name: Đổi giờ, đổi phòng hoặc hủy buổi
+priority: Must Have
+actors: Manager
+summary: Manager đổi ngày giờ, đổi phòng hoặc hủy một buổi cụ thể của lớp, theo giờ quy định 12 giờ hoặc với cờ khẩn cấp. Học viên và Coach được thông báo.
+trigger: Manager chọn một buổi trên lịch và chọn thao tác, hoặc xử lý buổi bị ảnh hưởng từ chặn phòng (UC25) hay ngày nghỉ (UC26).
+pre:
+  - Manager đã đăng nhập.
+  - Buổi ở trạng thái Đã lên lịch và chưa bắt đầu.
+post:
+  - "Thành công: buổi được cập nhật ngày giờ hoặc phòng, hoặc chuyển Đã hủy. Học viên đã đăng ký và Coach được thông báo. Thao tác được ghi nhật ký."
+  - "Thất bại: buổi giữ nguyên."
+refs: "FR-2.14, FR-2.5, FR-2.7, FR-2.8, BR-14, BR-15, mục {{REF:gio-quy-dinh}}"
+main:
+  - actor: Mở lịch, chọn một buổi và chọn "Đổi giờ/phòng".
+    system: Kiểm tra còn ít nhất 12 giờ trước khi buổi bắt đầu. Hiển thị biểu mẫu với ngày, giờ, phòng hiện tại và số học viên đã đăng ký.
+  - actor: Nhập ngày, giờ mới hoặc chọn phòng mới, rồi chọn "Kiểm tra".
+    system: Kiểm tra trùng phòng, trùng Coach, phòng bị chặn, phòng phù hợp môn và sức chứa đủ cho số người đã đăng ký.
+  - actor: ""
+    system: Không có vấn đề. Hiển thị so sánh trước và sau, số học viên sẽ được thông báo, cùng nút "Xác nhận".
+  - actor: Chọn "Xác nhận".
+    system: Lưu thay đổi, ghi nhật ký giá trị cũ và mới.
+  - actor: ""
+    system: Gửi thông báo đổi buổi cho học viên đã đăng ký và Coach của buổi qua email và ứng dụng. Báo "Đã cập nhật buổi học".
+alt:
+  - from: 1
+    actor: Trên buổi đã chọn, Manager chọn "Hủy buổi", nhập lý do và xác nhận.
+    system: Kiểm tra giờ quy định 12 giờ như bước 1. Buổi chuyển Đã hủy, hệ thống không tự thêm buổi bù. Ghi nhật ký kèm lý do, thông báo học viên đã đăng ký và Coach của buổi qua email và ứng dụng. Use case kết thúc.
+  - from: 1
+    actor: Buổi còn dưới 12 giờ trước khi bắt đầu, Manager bật cờ "Khẩn cấp" và nhập lý do.
+    system: Cho phép đổi giờ, đổi phòng hoặc hủy buổi. Nhật ký ghi cờ khẩn cấp và lý do, thông báo được gửi ngay cho học viên. Quay lại bước 2 của luồng cơ bản, hoặc hủy buổi như nhánh "Hủy buổi".
+  - from: 2
+    actor: Khi kiểm tra, phòng mới không phù hợp môn hoặc nhỏ hơn số người đã đăng ký, Manager bật cờ "Khẩn cấp" và nhập lý do.
+    system: Cho phép lưu dù vi phạm BR-14 hoặc BR-15. Nhật ký ghi cờ khẩn cấp và lý do. Quay lại bước 3 của luồng cơ bản.
+  - from: 1
+    actor: Manager mở buổi từ danh sách "Buổi cần xử lý" của chặn phòng (UC25) hoặc ngày nghỉ (UC26).
+    system: Thực hiện đổi giờ, đổi phòng như luồng cơ bản hoặc hủy buổi như nhánh "Hủy buổi". Xong thì bỏ buổi khỏi danh sách và quay lại danh sách đó. Use case kết thúc.
+exc:
+  - from: 1
+    actor: ""
+    system: Khi Manager chọn đổi hoặc hủy, buổi bắt đầu sau chưa đầy 12 giờ và chưa bật cờ khẩn cấp. Báo "Buổi bắt đầu sau chưa đầy 12 giờ. Bật Khẩn cấp để tiếp tục", không cho sửa. Manager bật cờ khẩn cấp hoặc use case kết thúc.
+  - from: 1
+    actor: Manager chọn một buổi đã bắt đầu, đã Hoàn thành hoặc Đã hủy.
+    system: Không hiển thị thao tác đổi hoặc hủy. Use case kết thúc.
+  - from: 2
+    actor: Khi đổi giờ, Manager nhập giờ kết thúc không sau giờ bắt đầu, thời lượng ngoài 30–240 phút, hoặc thời điểm mới đã qua.
+    system: Báo lỗi tại trường đó. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra thời điểm hoặc phòng mới, hệ thống phát hiện trùng phòng, trùng Coach hoặc phòng bị chặn. Báo lý do cụ thể. Cờ khẩn cấp không vượt được lỗi này. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra phòng mới, phòng không phù hợp môn hoặc nhỏ hơn số người đã đăng ký mà chưa bật cờ khẩn cấp. Báo lý do, không cho lưu. Quay lại bước 2 của luồng cơ bản.
+  - from: 1
+    actor: Khi hủy buổi hoặc bật cờ khẩn cấp, Manager bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
+    system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự". Không lưu, Manager nhập lại.
+rules:
+  - Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục {{REF:gio-quy-dinh}}).
+  - Manager vượt giới hạn trên khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.
+  - Phòng mới phải phù hợp môn (BR-15) và chứa đủ số người đã đăng ký (BR-14). Không đạt thì chặn, trừ khi bật cờ khẩn cấp (FR-2.14).
+  - Không cho trùng phòng, trùng Coach, không đặt vào phòng đang bị chặn, kể cả khi bật cờ khẩn cấp (FR-2.5).
+  - Hủy buổi không tự sinh buổi bù và không phát sinh hoàn tiền (BR-5).
+  - Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Coach liên quan qua email và ứng dụng.
+  - Hủy buổi, đổi giờ, đổi phòng được ghi nhật ký kèm cờ khẩn cấp và lý do.
+data:
+  - [Ngày mới, "", Có nếu đổi giờ, "dd/mm/yyyy, không ở quá khứ", 10/12/2026]
+  - [Giờ bắt đầu và giờ kết thúc mới, "", Có nếu đổi giờ, "Kết thúc sau bắt đầu, thời lượng 30–240 phút", "19:00–20:00"]
+  - [Phòng mới, "", Có nếu đổi phòng, Phòng Hoạt động, Hồ bơi 2]
+  - [Cờ khẩn cấp, Vượt giờ quy định hoặc ràng buộc phòng, Không, Bật hoặc tắt, Tắt]
+  - [Lý do, "", Có nếu hủy buổi hoặc bật cờ khẩn cấp, 5–500 ký tự, Coach ốm đột xuất]

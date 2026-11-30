@@ -1,0 +1,110 @@
+// Tổng quan các module và quan hệ giữa chúng. Sinh tự động, không sửa tay.
+
+Project SCMS_overview {
+  database_type: 'PostgreSQL'
+  Note: 'Mỗi khối là một module, liệt kê các bảng của module'
+}
+
+Table identity [headercolor: #1E69FD, note: '1. Tài khoản và phân quyền'] {
+  id int [pk]
+  roles table
+  users table
+  member_profiles table
+  coach_profiles table
+  permissions table
+  role_permissions table
+  otp_codes table
+  refresh_tokens table
+}
+
+Table catalog [headercolor: #0F9D58, note: '2. Danh mục: môn, khóa học, phòng, thiết bị'] {
+  id int [pk]
+  sports table
+  courses table
+  rooms table
+  room_sports table
+  equipment table
+  room_equipment table
+  room_closures table
+  holiday_closures table
+}
+
+Table scheduling [headercolor: #F4B400, note: '3. Lớp và lịch'] {
+  id int [pk]
+  classes table
+  sessions table
+}
+
+Table membership [headercolor: #8E44AD, note: '4. Gói thành viên và lượt vào'] {
+  id int [pk]
+  membership_plans table
+  memberships table
+  membership_adjustments table
+  check_ins table
+}
+
+Table billing [headercolor: #DB4437, note: '5. Đăng ký lớp và thanh toán'] {
+  id int [pk]
+  enrollments table
+  orders table
+  payments table
+  invoices table
+  refund_records table
+}
+
+Table training [headercolor: #00ACC1, note: '6. Đào tạo và AI'] {
+  id int [pk]
+  attendances table
+  session_results table
+  training_plans table
+  training_plan_versions table
+  progress_notes table
+  coach_messages table
+  coach_message_recipients table
+  class_reviews table
+  body_measurements table
+  ai_recommendations table
+}
+
+Table support_system [headercolor: #6D6E71, note: '7. Hỗ trợ và hệ thống'] {
+  id int [pk]
+  support_tickets table
+  support_ticket_replies table
+  notifications table
+  notification_deliveries table
+  audit_logs table
+  system_settings table
+}
+
+Ref: catalog.id > identity.id
+
+Ref: scheduling.id > catalog.id
+
+Ref: scheduling.id > identity.id
+
+Ref: membership.id > identity.id
+
+Ref: billing.id > scheduling.id
+
+Ref: billing.id > identity.id
+
+Ref: billing.id > membership.id
+
+Ref: training.id > scheduling.id
+
+Ref: training.id > identity.id
+
+Ref: support_system.id > identity.id
+
+Ref: support_system.id > catalog.id
+
+Note guide_overview {
+  '''
+  HƯỚNG DẪN ĐỌC – TỔNG QUAN 7 MODULE
+  
+  • Mỗi khối là một module, KHÔNG phải bảng thật. Các dòng trong khối là tên các bảng của module đó; chữ table và dòng id chỉ để đủ cú pháp.
+  • Mũi tên A → B: có ít nhất một bảng của A có khóa ngoại trỏ sang bảng của B, tức là A phụ thuộc B.
+  • identity là nền: mọi module trỏ về bảng users. Nên đọc sơ đồ chi tiết theo thứ tự 1 → 7.
+  • Chi tiết từng module ở các file 1-identity.dbml … 7-support_system.dbml.
+  '''
+}

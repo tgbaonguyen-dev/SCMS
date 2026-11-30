@@ -1,0 +1,58 @@
+id: UC03
+name: Đăng nhập
+priority: Must Have
+actors: Member, Coach, Lễ tân, Manager
+summary: Người dùng xác thực bằng số điện thoại và mật khẩu để dùng các chức năng theo vai trò và quyền.
+trigger: Người dùng chọn "Đăng nhập", hoặc bị yêu cầu đăng nhập khi chọn một chức năng cần tài khoản.
+pre:
+  - Người dùng chưa đăng nhập trên thiết bị đang dùng.
+  - Tài khoản đã tồn tại.
+post:
+  - "Thành công: người dùng có phiên đăng nhập và thấy trang chủ với các chức năng theo vai trò và quyền."
+  - "Thất bại: không có phiên nào được tạo. Bộ đếm sai mật khẩu có thể tăng, SĐT có thể bị tạm khóa đăng nhập."
+refs: FR-1.3, FR-1.7, NFR-10, NFR-14, NFR-15
+main:
+  - actor: Chọn "Đăng nhập".
+    system: Hiển thị biểu mẫu Số điện thoại, Mật khẩu, nút "Đăng nhập" và các liên kết "Quên mật khẩu", "Kích hoạt tài khoản", "Đăng ký".
+  - actor: Nhập SĐT, mật khẩu và chọn "Đăng nhập".
+    system: Kiểm tra các trường bắt buộc và định dạng SĐT.
+  - actor: ""
+    system: Kiểm tra SĐT không đang bị tạm khóa đăng nhập, SĐT và mật khẩu khớp, tài khoản ở trạng thái Hoạt động.
+  - actor: ""
+    system: Đặt lại bộ đếm sai mật khẩu, tạo phiên đăng nhập, nạp vai trò và quyền. Hiển thị trang chủ theo vai trò, menu chỉ gồm chức năng được phép.
+alt:
+  - from: 1
+    actor: Khách đang xem thông tin công khai (UC19) chọn "Đăng ký lớp" hoặc "Mua gói" và được chuyển tới đăng nhập.
+    system: Hiển thị biểu mẫu đăng nhập và ghi nhớ trang khách đang xem. Tiếp tục bước 2 của luồng cơ bản. Đăng nhập thành công thì quay lại trang đó thay vì trang chủ.
+  - from: 4
+    actor: ""
+    system: Khi tạo phiên, hệ thống thấy tài khoản nhân sự đang dùng mật khẩu tạm. Hệ thống chuyển tới màn hình đổi mật khẩu (UC06), chưa cho vào trang chủ. Đổi xong thì hiển thị trang chủ theo vai trò. Use case kết thúc.
+exc:
+  - from: 2
+    actor: Khi nhập thông tin đăng nhập, người dùng bỏ trống trường hoặc nhập SĐT sai định dạng.
+    system: Báo lỗi tại trường đó, không gửi yêu cầu. Quay lại bước 2 của luồng cơ bản.
+  - from: 3
+    actor: Khi đăng nhập, người dùng nhập sai SĐT hoặc mật khẩu (chưa tới lần sai thứ 5 liên tiếp).
+    system: Báo "Số điện thoại hoặc mật khẩu không đúng", không nói rõ sai trường nào. Tăng bộ đếm sai của SĐT. Quay lại bước 2 của luồng cơ bản.
+  - from: 3
+    actor: Khi đăng nhập, người dùng nhập sai mật khẩu lần thứ 5 liên tiếp.
+    system: Tạm khóa đăng nhập của SĐT đó 15 phút, ghi nhật ký. Báo "Bạn đã nhập sai quá số lần cho phép. Vui lòng thử lại sau 15 phút". Use case kết thúc.
+  - from: 3
+    actor: Người dùng đăng nhập bằng SĐT đang bị tạm khóa đăng nhập.
+    system: Báo "Tài khoản tạm khóa đăng nhập, vui lòng thử lại sau N phút", không kiểm tra mật khẩu. Use case kết thúc.
+  - from: 3
+    actor: Người dùng đăng nhập bằng SĐT thuộc tài khoản Chưa kích hoạt.
+    system: Báo "Tài khoản chưa được kích hoạt" kèm liên kết "Kích hoạt tài khoản" (UC02). Use case kết thúc.
+  - from: 3
+    actor: Người dùng nhập đúng SĐT và mật khẩu của tài khoản Đã khóa.
+    system: Báo "Tài khoản đã bị khóa, vui lòng liên hệ trung tâm". Use case kết thúc.
+rules:
+  - Đăng nhập bằng SĐT và mật khẩu (FR-1.3).
+  - Sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút (FR-1.3). Giá trị cấu hình được (Phụ lục B). Đăng nhập thành công thì bộ đếm về 0.
+  - Thông báo sai thông tin không cho biết SĐT có tồn tại hay không.
+  - Tài khoản nhân sự có mật khẩu tạm phải đổi mật khẩu ở lần đăng nhập đầu (FR-1.7).
+  - Phiên đăng nhập có thời hạn và thu hồi được (NFR-14). Chức năng không có quyền thì không hiển thị (NFR-10).
+  - Tạm khóa đăng nhập do sai mật khẩu được ghi nhật ký.
+data:
+  - [Số điện thoại, Định danh đăng nhập, Có, "10 chữ số, bắt đầu bằng 0", "0912345678"]
+  - [Mật khẩu, "", Có, Không rỗng, Matkhau2026]

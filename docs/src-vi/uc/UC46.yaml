@@ -1,0 +1,64 @@
+id: UC46
+name: Gửi thông báo, bài tập về nhà
+priority: Should Have
+actors: "Coach (quyền `message.send`; gửi kèm email cần `message.email`) (chính); Dịch vụ Email (phụ)"
+summary: Coach gửi tin cho cả lớp hoặc một học viên lớp mình, có thể đánh dấu là bài tập về nhà kèm hạn. Coach theo dõi số học viên đã xem.
+trigger: Coach cần nhắc việc, dặn dò hoặc giao bài tập về nhà cho học viên.
+pre:
+  - Coach đã đăng nhập, có quyền `message.send` và phụ trách lớp.
+  - Lớp có ít nhất một học viên đã thanh toán.
+post:
+  - "Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng và qua email nếu Coach chọn. Coach thấy số người đã xem."
+  - "Thất bại: không có tin nào được gửi."
+refs: FR-4.9, NFR-18
+main:
+  - actor: Mở lớp và chọn "Gửi thông báo".
+    system: Hiển thị biểu mẫu Người nhận (cả lớp hoặc một học viên), Tiêu đề, Nội dung. Kèm ô "Bài tập về nhà", Hạn và ô "Gửi kèm email". Ô email chỉ hiện khi Coach có quyền `message.email`.
+  - actor: Chọn người nhận, nhập tiêu đề và nội dung, đánh dấu "Bài tập về nhà" và chọn hạn nếu cần, rồi chọn "Gửi".
+    system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào. Hỏi xác nhận "Tin đã gửi không sửa được. Gửi tới N học viên?".
+  - actor: Chọn "Xác nhận".
+    system: Lưu tin và danh sách người nhận là học viên đã thanh toán của lớp, hoặc học viên được chọn.
+  - actor: ""
+    system: Gửi thông báo trong ứng dụng cho từng người nhận. Nếu Coach chọn gửi kèm email, xếp email vào hàng đợi cho người nhận có email. Báo "Đã gửi tới N học viên".
+  - actor: Mở "Tin đã gửi" của lớp.
+    system: Hiển thị các tin đã gửi gồm tiêu đề, người nhận, nhãn "Bài tập về nhà", hạn, thời điểm gửi. Mỗi tin có số người đã xem trên tổng số người nhận.
+alt:
+  - from: 4
+    actor: ""
+    system: Khi gửi tin kèm email, một người nhận không có email. Chỉ gửi thông báo trong ứng dụng cho người đó. Quay lại bước 5 của luồng cơ bản.
+  - from: 4
+    actor: ""
+    system: Khi gửi tin kèm email, Dịch vụ Email lỗi. Email được giữ trong hàng đợi và gửi lại, tin trong ứng dụng vẫn được gửi bình thường (NFR-18). Quay lại bước 5 của luồng cơ bản.
+  - from: 5
+    actor: Sau khi tin được gửi, Member mở tin và chọn "Đã xem" (UC47).
+    system: Lưu trạng thái đã xem của Member đó. Số người đã xem của tin tăng lên. Use case kết thúc.
+exc:
+  - from: 2
+    actor: Khi soạn tin, Coach bỏ trống tiêu đề hoặc nội dung, hoặc nhập quá độ dài cho phép.
+    system: Báo lỗi tại trường đó, không gửi. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: Khi đánh dấu bài tập về nhà, Coach chọn hạn trước ngày hôm nay.
+    system: Báo "Hạn bài tập không được ở quá khứ" tại trường hạn, không gửi. Quay lại bước 2 của luồng cơ bản.
+  - from: 1
+    actor: ""
+    system: Khi Coach mở "Gửi thông báo", lớp chưa có học viên nào đã thanh toán. Báo "Lớp chưa có học viên để gửi", khóa nút "Gửi". Use case kết thúc.
+  - from: 1
+    actor: Coach mở lớp mình không phụ trách, hoặc Coach thiếu quyền `message.send`.
+    system: Nút "Gửi thông báo" bị ẩn, API trả lỗi 403. Use case kết thúc.
+  - from: 3
+    actor: Ở hộp xác nhận gửi tin, Coach chọn "Quay lại".
+    system: Không gửi, giữ nội dung đang soạn. Quay lại bước 2 của luồng cơ bản.
+rules:
+  - Coach chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.
+  - Tin có thể đánh dấu "Bài tập về nhà" kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).
+  - Tin đã gửi không sửa được.
+  - Gửi kèm email cần quyền `message.email`. Người không có email chỉ nhận thông báo trong ứng dụng.
+  - Lỗi gửi email không làm hỏng việc gửi tin, email được xếp hàng và gửi lại (NFR-18).
+data:
+  - [Người nhận, "", Có, Cả lớp hoặc Một học viên, Cả lớp]
+  - [Học viên, "", Có nếu người nhận là một học viên, Học viên đã thanh toán của lớp, Nguyễn Thị Lan (M000123)]
+  - [Tiêu đề, "", Có, 1–150 ký tự, Bài tập tuần 2]
+  - [Nội dung, "", Có, 1–2.000 ký tự, Tập thở 10 phút mỗi ngày trước khi ngủ]
+  - [Bài tập về nhà, "", Không, Có hoặc Không, Có]
+  - [Hạn, Chỉ khi là bài tập về nhà, Không, "dd/mm/yyyy, không trước hôm nay", 07/12/2026]
+  - [Gửi kèm email, Chỉ hiện khi có quyền `message.email`, Không, Có hoặc Không, Có]

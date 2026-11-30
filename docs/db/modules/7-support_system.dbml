@@ -1,0 +1,170 @@
+// 7. Hỗ trợ và hệ thống
+
+// Sinh tự động từ db/scms.dbml bằng tools/split_dbml.js. Sửa ở file gốc rồi chạy lại.
+
+// Bảng màu xám là bảng của module khác, chỉ giữ khóa chính và tên.
+
+Project SCMS_support_system {
+  database_type: 'PostgreSQL'
+  Note: '7. Hỗ trợ và hệ thống'
+}
+
+Enum ticket_category {
+  PAYMENT
+  CLASS
+  ACCOUNT
+  FACILITY [note: 'Cơ sở vật chất']
+  OTHER
+}
+
+Enum ticket_status {
+  NEW [note: 'Mới']
+  IN_PROGRESS [note: 'Đang xử lý']
+  DONE [note: 'Đã xong']
+}
+
+Enum delivery_channel {
+  SMS
+  EMAIL
+}
+
+Enum delivery_status {
+  QUEUED
+  SENT
+  FAILED
+}
+
+Table support_tickets [headercolor: #6D6E71] {
+  id bigint [pk, increment]
+  owner_id bigint [not null, ref: > users.id, note: 'Người yêu cầu (Member, Coach hoặc Lễ tân)']
+  created_by bigint [not null, ref: > users.id, note: 'Khác owner khi Lễ tân tạo hộ']
+  category ticket_category [not null]
+  title varchar(150) [not null]
+  content text [not null]
+  room_id bigint [ref: > rooms.id, note: 'Bắt buộc với FACILITY']
+  equipment_id bigint [ref: > equipment.id]
+  status ticket_status [not null, default: 'NEW']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (status, created_at)
+    owner_id
+  }
+  Note: 'Phiếu hỗ trợ: Member tạo, Lễ tân tạo hộ, Coach báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.'
+}
+
+Table support_ticket_replies [headercolor: #6D6E71] {
+  id bigint [pk, increment]
+  ticket_id bigint [not null, ref: > support_tickets.id]
+  author_id bigint [not null, ref: > users.id]
+  content text [not null]
+  status_after ticket_status
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Phản hồi trên phiếu hỗ trợ, kèm trạng thái sau phản hồi.'
+}
+
+Table notifications [headercolor: #6D6E71] {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  event_type varchar(50) [not null]
+  title varchar(150) [not null]
+  content text [not null]
+  link varchar(500)
+  read_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (user_id, read_at)
+  }
+  Note: 'Thông báo trong ứng dụng của từng người dùng.'
+}
+
+Table notification_deliveries [headercolor: #6D6E71] {
+  id bigint [pk, increment]
+  notification_id bigint [ref: > notifications.id]
+  channel delivery_channel [not null]
+  recipient varchar(254) [not null, note: 'SĐT hoặc email']
+  status delivery_status [not null, default: 'QUEUED']
+  attempts smallint [not null, default: 0]
+  last_error varchar(500)
+  sent_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (status, created_at)
+  }
+  Note: 'Hàng đợi gửi SMS và email, có thử lại khi lỗi (NFR-18). OTP và tin kích hoạt cũng đi qua bảng này.'
+}
+
+Table audit_logs [headercolor: #6D6E71] {
+  id bigint [pk, increment]
+  actor_id bigint [ref: > users.id, note: 'Null khi do hệ thống']
+  action varchar(50) [not null]
+  entity_type varchar(50) [not null]
+  entity_id bigint
+  old_values jsonb
+  new_values jsonb
+  reason varchar(500)
+  is_emergency boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (entity_type, entity_id)
+    (actor_id, created_at)
+    created_at
+  }
+  Note: 'Nhật ký thao tác quan trọng: ai, làm gì, lúc nào, giá trị cũ và mới, lý do. Chỉ thêm, trigger chặn UPDATE và DELETE (NFR-3). Dùng ở UC40.'
+}
+
+Table system_settings [headercolor: #6D6E71] {
+  key varchar(100) [pk]
+  value varchar(500) [not null]
+  value_type varchar(20) [not null, note: 'int, minutes, time…']
+  description varchar(300)
+  updated_by bigint [ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Các giá trị cấu hình ở Phụ lục B (thời hạn đơn, giờ quy định, trần 180 ngày…). Giờ mở cửa lưu ở khóa opening_hours dạng JSON. Dùng ở UC41.'
+}
+
+Table equipment [headercolor: #9E9E9E] {
+  id bigint [pk]
+  name varchar(150)
+  Note: 'Thuộc module 2. Danh mục: môn, khóa học, phòng, thiết bị'
+}
+
+Table rooms [headercolor: #9E9E9E] {
+  id bigint [pk]
+  name varchar(150)
+  Note: 'Thuộc module 2. Danh mục: môn, khóa học, phòng, thiết bị'
+}
+
+Table users [headercolor: #9E9E9E] {
+  id bigint [pk]
+  full_name varchar(100)
+  Note: 'Thuộc module 1. Tài khoản và phân quyền'
+}
+
+Note guide_support_system {
+  '''
+  HƯỚNG DẪN ĐỌC – 7. HỖ TRỢ VÀ HỆ THỐNG
+  
+  Mục đích: Phiếu hỗ trợ, thông báo, nhật ký và cấu hình dùng chung.
+  
+  Các bảng của module (6):
+  • support_tickets: Phiếu hỗ trợ: Member tạo, Lễ tân tạo hộ, Coach báo hỏng thiết bị.
+  • support_ticket_replies: Phản hồi trên phiếu hỗ trợ, kèm trạng thái sau phản hồi.
+  • notifications: Thông báo trong ứng dụng của từng người dùng.
+  • notification_deliveries: Hàng đợi gửi SMS và email, có thử lại khi lỗi (NFR-18).
+  • audit_logs: Nhật ký thao tác quan trọng: ai, làm gì, lúc nào, giá trị cũ và mới, lý do.
+  • system_settings: Các giá trị cấu hình ở Phụ lục B (thời hạn đơn, giờ quy định, trần 180 ngày…).
+  
+  Luồng dữ liệu chính:
+  1. support_tickets có nhiều support_ticket_replies; phiếu báo hỏng trỏ tới phòng và thiết bị.
+  2. notifications là thông báo trong ứng dụng; notification_deliveries là hàng đợi gửi SMS, email.
+  3. audit_logs chỉ được thêm, không sửa, không xóa. system_settings lưu các giá trị cấu hình.
+  
+  Cách đọc sơ đồ:
+  • Bảng có màu là bảng của module này, hiện đủ cột.
+  • Bảng màu xám (users, rooms, equipment) thuộc module khác, chỉ giữ khóa chính và tên để thấy đường nối.
+  • Đường nối: đầu có dấu * là phía nhiều, đầu có số 1 là phía một. Mỗi đường đi từ cột khóa ngoại tới khóa chính.
+  • Rê chuột vào tên bảng để xem mô tả bảng, vào tên cột để xem ghi chú của cột.
+  '''
+}
+

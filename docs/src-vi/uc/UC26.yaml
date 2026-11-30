@@ -1,0 +1,73 @@
+id: UC26
+name: Quản lý ngày nghỉ lễ
+priority: Must Have
+actors: Manager
+summary: Manager thêm, sửa, xóa ngày nghỉ (một ngày hoặc một khoảng ngày) kèm tên. Lịch sinh sau đó bỏ qua ngày nghỉ. Buổi đã sinh rơi vào ngày nghỉ được Manager xử lý từng buổi.
+trigger: Đầu năm Manager nhập lịch nghỉ lễ, hoặc trung tâm quyết định nghỉ thêm một ngày.
+pre:
+  - Manager đã đăng nhập.
+post:
+  - "Thành công: ngày nghỉ được lưu. Mọi lịch sinh sau đó bỏ qua ngày nghỉ. Buổi đã sinh bị ảnh hưởng được hủy hoặc dời, học viên và Coach được thông báo. Thao tác được ghi nhật ký."
+  - "Thất bại: danh sách ngày nghỉ và lịch các buổi giữ nguyên."
+refs: "FR-2.8, FR-2.4, FR-2.5, mục {{REF:gio-quy-dinh}}"
+main:
+  - actor: Mở "Danh mục > Ngày nghỉ".
+    system: Hiển thị danh sách ngày nghỉ theo năm gồm tên, từ ngày, đến ngày, cùng nút "Thêm ngày nghỉ".
+  - actor: Chọn "Thêm ngày nghỉ".
+    system: Hiển thị biểu mẫu Tên, Từ ngày, Đến ngày. Đến ngày để trống nghĩa là nghỉ một ngày.
+  - actor: Nhập thông tin và chọn "Lưu".
+    system: Kiểm tra dữ liệu, rồi tìm các buổi Đã lên lịch rơi vào ngày nghỉ.
+  - actor: ""
+    system: Không có buổi bị ảnh hưởng. Lưu ngày nghỉ, ghi nhật ký, cập nhật danh sách và báo "Đã thêm ngày nghỉ".
+alt:
+  - from: 4
+    actor: ""
+    system: Khi lưu ngày nghỉ mới, hệ thống tìm thấy buổi Đã lên lịch rơi vào ngày nghỉ. Lưu ngày nghỉ, ghi nhật ký và hiển thị danh sách "Buổi cần xử lý" theo từng lớp, gồm ngày giờ, phòng, Coach, số học viên. Danh sách được giữ cho đến khi Manager xử lý hết từng buổi bằng một trong ba phương án hủy buổi, dời sang ngày khác, dời xuống cuối khóa. Use case kết thúc khi danh sách trống.
+  - from: 4
+    actor: Trong danh sách "Buổi cần xử lý", Manager chọn một buổi và chọn "Hủy buổi".
+    system: Kiểm tra giờ quy định 12 giờ. Lý do hủy điền sẵn tên ngày nghỉ. Sau xác nhận, buổi chuyển Đã hủy, ghi nhật ký, thông báo học viên đã đăng ký và Coach liên quan qua email và ứng dụng. Bỏ buổi khỏi danh sách "Buổi cần xử lý".
+  - from: 4
+    actor: Trong danh sách "Buổi cần xử lý", Manager chọn một buổi, chọn "Dời sang ngày khác", nhập ngày giờ mới và xác nhận.
+    system: Kiểm tra giờ quy định 12 giờ, rồi kiểm tra như UC30 bước 2 và ngày mới không rơi vào ngày nghỉ. Hợp lệ thì lưu, ghi nhật ký, thông báo học viên và Coach liên quan qua email và ứng dụng. Bỏ buổi khỏi danh sách "Buổi cần xử lý".
+  - from: 4
+    actor: Trong danh sách "Buổi cần xử lý", Manager chọn một buổi và chọn "Dời xuống cuối khóa".
+    system: Kiểm tra giờ quy định 12 giờ. Dời buổi sang ngày lặp kế tiếp sau buổi cuối của lớp, cùng giờ, cùng phòng, bỏ qua ngày nghỉ. Kiểm tra trùng phòng, trùng Coach, phòng bị chặn. Hợp lệ thì lưu, cập nhật ngày kết thúc lớp, ghi nhật ký, thông báo học viên và Coach liên quan qua email và ứng dụng. Bỏ buổi khỏi danh sách "Buổi cần xử lý".
+  - from: 1
+    actor: Trên danh sách ngày nghỉ, Manager chọn một ngày nghỉ, chọn "Sửa", đổi tên hoặc khoảng ngày rồi chọn "Lưu".
+    system: Kiểm tra như bước 3 của luồng cơ bản. Lưu và ghi nhật ký giá trị cũ, giá trị mới. Buổi mới bị ảnh hưởng được đưa vào danh sách "Buổi cần xử lý" như khi thêm ngày nghỉ. Buổi đã hủy hoặc đã dời trước đó không tự khôi phục. Use case kết thúc.
+  - from: 1
+    actor: Trên danh sách ngày nghỉ, Manager chọn một ngày nghỉ và chọn "Xóa".
+    system: Hỏi xác nhận, rồi xóa và ghi nhật ký. Lịch sinh sau đó không bỏ qua ngày này nữa. Buổi đã hủy hoặc đã dời không tự khôi phục. Use case kết thúc.
+exc:
+  - from: 3
+    actor: Khi thêm hoặc sửa ngày nghỉ, Manager bỏ trống tên hoặc Từ ngày, hoặc nhập Đến ngày trước Từ ngày.
+    system: Báo lỗi ngay tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi thêm hoặc sửa ngày nghỉ, Manager nhập khoảng ngày giao với một ngày nghỉ đã khai báo.
+    system: Báo "Khoảng ngày trùng với ngày nghỉ đã có", không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 4
+    actor: Khi xử lý buổi cần xử lý, Manager chọn hủy hoặc dời một buổi còn dưới 12 giờ trước khi bắt đầu mà chưa bật cờ khẩn cấp.
+    system: Chặn thao tác và yêu cầu bật cờ khẩn cấp. Manager bật cờ và nhập lý do thì được tiếp tục, nhật ký ghi cờ khẩn cấp và lý do, học viên được thông báo ngay. Không bật cờ thì buổi vẫn nằm trong danh sách "Buổi cần xử lý".
+  - from: 4
+    actor: ""
+    system: Khi dời một buổi sang ngày khác hoặc xuống cuối khóa, thời điểm mới bị trùng phòng, trùng Coach, phòng bị chặn hoặc rơi vào ngày nghỉ. Báo lý do xung đột, không lưu. Manager chọn thời điểm khác hoặc phương án khác cho buổi đó.
+  - from: 4
+    actor: Khi bật cờ khẩn cấp, Manager bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
+    system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự", không lưu. Manager nhập lại lý do.
+rules:
+  - Ngày nghỉ do Manager nhập tay, gồm một ngày hoặc một khoảng ngày (FR-2.8).
+  - Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch (FR-2.4).
+  - Thêm ngày nghỉ sau khi lịch đã sinh thì Manager chọn hủy, dời sang ngày khác, hoặc dời xuống cuối khóa cho từng buổi bị ảnh hưởng (FR-2.8).
+  - Dời xuống cuối khóa giữ cho lớp đủ số buổi chuẩn. Buổi mới đặt theo quy tắc lặp của lớp.
+  - Hủy hoặc đổi giờ từng buổi áp giờ quy định 12 giờ và ngoại lệ khẩn cấp (mục {{REF:gio-quy-dinh}}). Hệ thống không tự thêm buổi bù khi Manager chọn hủy.
+  - Buổi mới hoặc buổi dời không được trùng phòng, trùng Coach, phòng bị chặn (FR-2.5).
+  - Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Coach liên quan qua email và ứng dụng.
+  - Thêm, sửa, xóa ngày nghỉ, hủy buổi, dời buổi đều được ghi nhật ký (mục {{REF:nhat-ky}}).
+data:
+  - [Tên ngày nghỉ, "", Có, 1–150 ký tự, Tết Dương lịch]
+  - [Từ ngày, "", Có, dd/mm/yyyy, 01/01/2027]
+  - [Đến ngày, Bỏ trống nếu nghỉ một ngày, Không, "dd/mm/yyyy, không trước Từ ngày", 01/01/2027]
+  - [Phương án xử lý, Cho từng buổi bị ảnh hưởng, Có nếu có buổi bị ảnh hưởng, "Hủy buổi, Dời sang ngày khác hoặc Dời xuống cuối khóa", Dời xuống cuối khóa]
+  - [Ngày giờ mới, "", Có nếu chọn Dời sang ngày khác, "Sau thời điểm hiện tại, thời lượng giữ nguyên", "03/01/2027 18:00"]
+  - [Cờ khẩn cấp, Vượt giờ quy định 12 giờ, Không, Bật hoặc tắt, Tắt]
+  - [Lý do, "", Có nếu bật cờ khẩn cấp, 5–500 ký tự, Nghỉ lễ đột xuất theo thông báo]

@@ -1,0 +1,75 @@
+id: UC41
+name: Cấu hình hệ thống
+priority: Must Have
+actors: Manager
+summary: Manager xem và sửa các giá trị cấu hình ở Phụ lục B, gồm giờ mở cửa theo thứ trong tuần, mà không cần sửa mã nguồn.
+trigger: Trung tâm muốn đổi một thông số vận hành, ví dụ thời hạn đơn, giờ quy định hoặc giờ mở cửa.
+pre:
+  - Manager đã đăng nhập.
+post:
+  - "Thành công: giá trị mới được lưu và áp dụng cho các thao tác sau thời điểm lưu. Nhật ký ghi giá trị cũ và mới."
+  - "Thất bại: cấu hình giữ nguyên giá trị cũ."
+refs: FR-2.9, NFR-6, FR-1.3, FR-1.13, FR-2.10, FR-2.17, FR-2.22, FR-3.5, FR-4.12, FR-1.19, FR-5.6, BR-4, BR-6, BR-10, BR-12
+main:
+  - actor: Mở "Hệ thống > Cấu hình".
+    system:
+      - Hiển thị cấu hình theo nhóm. Mỗi dòng gồm tên, giá trị hiện tại, giá trị mặc định, đơn vị, người sửa và thời điểm sửa cuối.
+      - "Tài khoản: thời hạn OTP, số lần nhập sai OTP, thời gian chờ gửi lại OTP, số lần sai mật khẩu và thời gian tạm khóa."
+      - "Gói: trần tổng thời hạn gói còn lại khi mua, số ngày nhắc gói sắp hết hạn."
+      - "Thanh toán: thời hạn đơn, chu kỳ đối soát."
+      - "Lớp: ngưỡng nhãn Sắp đầy, thời gian nhắc buổi học, thời gian cảnh báo thiếu sĩ số, hạn chọn phương án khi lớp bị hủy."
+      - "Giờ quy định: hủy cả lớp trước buổi đầu, hủy hoặc đổi giờ, đổi phòng một buổi trước khi bắt đầu."
+      - "Đào tạo: giờ chốt điểm danh và kết quả, thời gian mở đánh giá lớp, số lượt đánh giá tối thiểu để hiện điểm Coach."
+      - "AI: số lần gợi ý tối đa mỗi Coach mỗi ngày."
+      - "Trung tâm: giờ mở cửa theo thứ trong tuần."
+  - actor: Chọn "Sửa" trên một nhóm.
+    system: Chuyển các giá trị của nhóm sang ô nhập, mỗi ô ghi rõ đơn vị và khoảng giá trị hợp lệ.
+  - actor: Nhập giá trị mới và chọn "Lưu".
+    system: Kiểm tra từng giá trị theo bảng dữ liệu đầu vào. Hiển thị hộp xác nhận liệt kê giá trị cũ và mới, kèm lưu ý "Giá trị mới không áp ngược cho đơn, gói, lớp đã tạo".
+  - actor: Chọn "Xác nhận".
+    system: Lưu giá trị mới, áp dụng ngay cho thao tác sau thời điểm lưu. Ghi nhật ký "Đổi giá trị cấu hình" với giá trị cũ và mới của từng mục. Báo "Đã lưu cấu hình".
+alt:
+  - from: 2
+    actor: Manager chọn "Sửa" ở nhóm Trung tâm để đổi giờ mở cửa.
+    system: Hiển thị 7 dòng từ Thứ Hai đến Chủ nhật, mỗi dòng có Giờ mở, Giờ đóng và ô "Nghỉ". Quay lại bước 3 của luồng cơ bản. Sau khi lưu, giờ mới hiển thị ngay trên trang thông tin công khai (UC19).
+  - from: 3
+    actor: Khi đang sửa cấu hình, Manager chọn "Hủy" thay vì "Lưu", hoặc chọn "Quay lại" ở hộp xác nhận.
+    system: Bỏ các giá trị vừa nhập, giữ nguyên cấu hình. Quay lại bước 1 của luồng cơ bản.
+exc:
+  - from: 3
+    actor: Khi sửa cấu hình, Manager nhập giá trị ngoài khoảng hợp lệ, không phải số, hoặc bỏ trống.
+    system: Báo lỗi tại ô đó kèm khoảng hợp lệ, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi sửa giờ mở cửa, Manager nhập giờ đóng không sau giờ mở ở một ngày không nghỉ.
+    system: Báo "Giờ đóng phải sau giờ mở" tại dòng đó, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 4
+    actor: ""
+    system: Khi Manager xác nhận lưu, một Manager khác vừa lưu cùng nhóm cấu hình. Báo "Cấu hình đã được người khác thay đổi, vui lòng tải lại", không lưu. Quay lại bước 1 của luồng cơ bản.
+rules:
+  - Các giá trị ở Phụ lục B đổi được trong hệ thống mà không cần sửa mã nguồn (NFR-6).
+  - Giá trị mới chỉ áp dụng cho thao tác sau thời điểm lưu. Đơn, OTP, gói, lớp, buổi đã tạo giữ giá trị lúc tạo.
+  - Mọi lần đổi giá trị cấu hình đều được ghi nhật ký giá trị cũ và mới.
+  - Giờ mở cửa chỉ để thông tin, không chặn thao tác nào (FR-2.9).
+  - Chỉ Manager cấu hình hệ thống. Quyền này không cấp được cho Coach hay Lễ tân.
+data:
+  - [Thời hạn OTP, "Mặc định 5 phút (FR-1.3)", Có, Số nguyên 1–30 phút, "5"]
+  - [Số lần nhập sai OTP tối đa, "Mặc định 5 (FR-1.3)", Có, Số nguyên 1–10, "5"]
+  - [Thời gian chờ gửi lại OTP, "Mặc định 60 giây (FR-1.3)", Có, Số nguyên 30–600 giây, "60"]
+  - [Số lần sai mật khẩu trước khi tạm khóa, "Mặc định 5 (FR-1.3)", Có, Số nguyên 3–10, "5"]
+  - [Thời gian tạm khóa đăng nhập, "Mặc định 15 phút (FR-1.3)", Có, Số nguyên 1–1.440 phút, "15"]
+  - [Trần tổng thời hạn gói còn lại khi mua, "Mặc định 180 ngày (BR-10)", Có, Số nguyên 30–730 ngày, "180"]
+  - [Nhắc gói sắp hết hạn trước, "Mặc định 7 ngày (FR-1.13)", Có, Số nguyên 1–30 ngày, "7"]
+  - [Thời hạn đơn, "Mặc định 15 phút (BR-4)", Có, Số nguyên 5–60 phút, "15"]
+  - [Chu kỳ đối soát, "Mặc định 5 phút (FR-3.5)", Có, Số nguyên 1–60 phút, "5"]
+  - [Ngưỡng nhãn Sắp đầy, "Mặc định còn ≤ 20% chỗ (FR-2.10)", Có, Số nguyên 1–50 %, "20"]
+  - [Nhắc buổi học trước, "Mặc định 2 giờ (FR-2.17)", Có, Số nguyên 1–24 giờ, "2"]
+  - [Cảnh báo thiếu sĩ số trước buổi đầu, "Mặc định 48 giờ (FR-2.22)", Có, Số nguyên 1–168 giờ, "48"]
+  - [Hạn chọn phương án khi lớp bị hủy, "Mặc định 7 ngày (BR-6)", Có, Số nguyên 1–30 ngày, "7"]
+  - [Hủy cả lớp trước buổi đầu, Mặc định 48 giờ, Có, Số nguyên 0–168 giờ, "48"]
+  - [Hủy hoặc đổi một buổi trước khi bắt đầu, Mặc định 12 giờ, Có, Số nguyên 0–72 giờ, "12"]
+  - [Giờ chốt điểm danh và kết quả, "Mặc định 23:59 ngày diễn ra buổi (BR-12)", Có, "Giờ trong ngày diễn ra buổi, dạng HH:mm", "23:59"]
+  - [Thời gian mở đánh giá lớp, "Mặc định 14 ngày (FR-4.12)", Có, Số nguyên 1–60 ngày, "14"]
+  - [Số lượt đánh giá tối thiểu để hiện điểm Coach, "Mặc định 3 (FR-1.19)", Có, Số nguyên 1–20, "3"]
+  - [Số lần gợi ý AI tối đa mỗi Coach mỗi ngày, "Mặc định 20 (FR-5.6)", Có, Số nguyên 1–100, "20"]
+  - [Giờ mở và giờ đóng theo thứ, "Do Manager nhập (FR-2.9)", Có nếu ngày đó không nghỉ, "HH:mm, giờ đóng sau giờ mở", "06:00 – 21:00"]
+  - [Nghỉ, Đánh dấu ngày trong tuần không mở cửa, Không, Có hoặc Không, Không]

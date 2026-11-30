@@ -1,0 +1,92 @@
+id: UC35
+name: Thanh toán bằng QR
+priority: Must Have
+actors: "Member, Lễ tân (quyền `payment.qr`) (chính); Dịch vụ thanh toán VietQR, Bộ lập lịch (phụ)"
+summary: Khách trả đơn bằng cách quét mã VietQR. Hệ thống tự cập nhật đơn khi nhận webhook hoặc khi đối soát, không cần Lễ tân xác nhận.
+trigger: Hệ thống vừa tạo đơn ở UC15, UC27, UC33 hoặc UC37 (chênh lệch khi chuyển lớp), và khách chọn trả bằng QR trên ứng dụng hoặc tại quầy.
+pre:
+  - Đơn ở trạng thái Chờ thanh toán và còn hạn.
+  - Người thao tác đã đăng nhập. Lễ tân có quyền `payment.qr`.
+post:
+  - "Thành công: đơn Đã thanh toán, gói hoặc đăng ký lớp được kích hoạt, biên nhận được phát hành, Member nhận thông báo qua email và ứng dụng."
+  - "Thất bại: đơn chuyển Hết hạn, QR bị hủy ở phía dịch vụ thanh toán, chỗ trong lớp được nhả. Hoặc đơn chuyển Cần xử lý (số tiền không khớp, tiền về trễ khi lớp hết chỗ, tiền về khi đơn đã bị hủy) để xử lý ở UC37, đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường."
+  - "Trả trùng: đơn đã thanh toán giữ nguyên, giao dịch nhận thêm được đánh dấu Trả trùng để xử lý ở UC37."
+refs: FR-3.1, FR-3.2, FR-3.3, FR-3.4, FR-3.5, FR-3.6, FR-3.7, BR-3, BR-4, BR-11, NFR-2, NFR-12, NFR-15, NFR-20
+main:
+  - actor: Chọn "Thanh toán bằng QR" trên đơn vừa tạo.
+    system: Kiểm tra đơn còn Chờ thanh toán và còn hạn. Gọi Dịch vụ thanh toán tạo QR với số tiền, mã đơn và hạn bằng hạn của đơn.
+  - actor: ""
+    system: Hiển thị mã QR, số tiền, nội dung chuyển khoản (mã đơn), tên tài khoản nhận và đồng hồ đếm ngược tới hạn đơn. Không có nút làm mới.
+  - actor: Khách quét QR bằng ứng dụng ngân hàng và chuyển khoản đúng số tiền.
+    system: Màn hình giữ trạng thái "Đang chờ thanh toán" và tự cập nhật khi có kết quả, không cần tải lại trang.
+  - actor: ""
+    system: Dịch vụ thanh toán gọi webhook báo giao dịch thành công, kèm mã giao dịch, mã đơn, số tiền, thời điểm và chữ ký.
+  - actor: ""
+    system: Kiểm tra chữ ký webhook hợp lệ. Kiểm tra mã giao dịch chưa được ghi nhận. Kiểm tra số tiền khớp đơn và đơn đang Chờ thanh toán.
+  - actor: ""
+    system: Lưu giao dịch và chuyển đơn sang Đã thanh toán trong cùng một giao dịch dữ liệu. Kích hoạt gói hoặc chuyển đăng ký lớp sang Đã đăng ký. Phát hành biên nhận (UC38) và trả kết quả thành công cho Dịch vụ thanh toán.
+  - actor: ""
+    system: Màn hình tự chuyển sang "Thanh toán thành công" kèm số biên nhận. Gửi thông báo thanh toán thành công và biên nhận cho Member qua email và ứng dụng.
+alt:
+  - from: 1
+    actor: Tại quầy, Lễ tân chọn "Tạo QR" trên đơn của khách.
+    system: Xử lý như bước 1 và hiển thị QR trên màn hình quầy để khách quét. Quay lại bước 2 của luồng cơ bản.
+  - from: 3
+    actor: Khi QR còn hạn, khách đổi ý và trả tiền mặt tại quầy.
+    system: Chuyển sang UC36. Khi Lễ tân ghi nhận tiền mặt, hệ thống hủy QR của đơn ở phía dịch vụ thanh toán. Nếu khách đã chuyển khoản trước đó và tiền QR vẫn về, giao dịch được xử lý như trả trùng (FR-3.6). Use case kết thúc.
+  - from: 4
+    actor: ""
+    system: Khi khách đã chuyển khoản nhưng webhook bị lỡ, Bộ lập lịch chạy đối soát mỗi 5 phút, hỏi lại Dịch vụ thanh toán cho đơn quá hạn chưa nhận webhook. Dịch vụ báo đã trả thì kiểm tra như bước 5 (trừ chữ ký). Đơn còn Chờ thanh toán và số tiền khớp thì quay lại bước 6 của luồng cơ bản. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ. Đơn đã Đã thanh toán bằng giao dịch khác thì xử lý như trả trùng. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook, mã giao dịch đã được ghi nhận trước đó. Trả kết quả thành công cho Dịch vụ thanh toán, không xử lý lại, không phát hành thêm biên nhận. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook hoặc kết quả đối soát, đơn mua gói đã Hết hạn và số tiền khớp đơn (FR-3.6). Đơn chuyển từ Hết hạn sang Đã thanh toán. Gói chuyển từ Đã hủy sang Đang hiệu lực hoặc Chờ hiệu lực, ngày bắt đầu và ngày hết hạn tính lại theo chuỗi gói của Member lúc nhận tiền, không kiểm tra lại trần 180 ngày. Phát hành biên nhận (UC38). Quay lại bước 7 của luồng cơ bản.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook hoặc kết quả đối soát, đơn lớp đã Hết hạn, số tiền khớp đơn và lớp vẫn còn chỗ (FR-3.6). Giữ một chỗ, đơn chuyển từ Hết hạn sang Đã thanh toán, đăng ký chuyển từ Hết hạn sang Đã đăng ký. Phát hành biên nhận (UC38). Quay lại bước 7 của luồng cơ bản.
+exc:
+  - from: 1
+    actor: ""
+    system: Khi tạo QR, Dịch vụ thanh toán lỗi hoặc không phản hồi. Báo "Không tạo được mã QR, vui lòng thử lại". Đơn vẫn Chờ thanh toán đến hết hạn. Người dùng thực hiện lại bước 1 của luồng cơ bản hoặc trả tiền mặt (UC36).
+  - from: 1
+    actor: Người dùng chọn thanh toán một đơn đã Hết hạn, Đã hủy, Cần xử lý hoặc Đã thanh toán.
+    system: Báo "Đơn không còn chờ thanh toán" kèm trạng thái hiện tại. Use case kết thúc.
+  - from: 3
+    actor: ""
+    system: Khi chờ thanh toán, đơn hết hạn mà chưa nhận webhook. Bộ lập lịch chuyển đơn sang Hết hạn, hủy QR ở phía dịch vụ thanh toán. Đăng ký lớp chuyển Hết hạn, nhả chỗ (BR-3, BR-7). Gói gắn với đơn chuyển Đã hủy. Màn hình báo "Đơn đã hết hạn". Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook, chữ ký không hợp lệ. Bỏ qua lời gọi, không thay đổi đơn, ghi log cảnh báo kỹ thuật. Đơn chờ webhook hợp lệ hoặc đối soát. Quay lại bước 4 của luồng cơ bản.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook hoặc kết quả đối soát, số tiền nhận được không khớp số tiền của đơn, dù đơn còn Chờ thanh toán hay đã Hết hạn. Lưu giao dịch, đơn chuyển Cần xử lý, không kích hoạt gói hay đăng ký. Đăng ký lớp kèm theo vẫn chuyển Hết hạn khi tới hạn đơn, nhả chỗ như bình thường. Gói gắn với đơn chuyển Đã hủy. Thông báo cho Manager và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook hoặc kết quả đối soát, đơn lớp đã Hết hạn mà lớp đã hết chỗ, hoặc đơn đã Đã hủy do Member hủy (UC28) hay lớp bị hủy (UC32). Lưu giao dịch, đơn chuyển Cần xử lý. Đăng ký giữ Hết hạn hoặc Đã hủy, gói giữ Đã hủy, không giữ thêm chỗ. Thông báo cho Manager và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi nhận webhook hoặc kết quả đối soát, đơn đã Đã thanh toán bằng một giao dịch khác, ví dụ Lễ tân đã thu tiền mặt (UC36) rồi tiền QR khách chuyển trước đó vẫn về. Đơn, gói và đăng ký giữ nguyên, không phát hành thêm biên nhận. Lưu giao dịch, đánh dấu Trả trùng và đưa vào danh sách cần xử lý. Thông báo cho Manager và Lễ tân qua ứng dụng. Trả kết quả thành công cho Dịch vụ thanh toán. Xử lý tiếp ở UC37. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi webhook tới đúng lúc Member hủy đơn (UC28) hoặc Lễ tân xác nhận thu tiền mặt (UC36), hệ thống khóa đơn và giữ thao tác ghi trước. Webhook ghi trước thì đơn Đã thanh toán, thao tác hủy hoặc thu tiền mặt bị từ chối. Hủy ghi trước thì khoản tiền xử lý như tiền về khi đơn đã hủy (đơn chuyển Cần xử lý). Thu tiền mặt ghi trước thì khoản tiền QR xử lý như trả trùng (giao dịch Trả trùng). Use case kết thúc.
+rules:
+  - Đơn hết hạn sau 15 phút, không làm mới. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).
+  - Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).
+  - Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).
+  - Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).
+  - Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).
+  - Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).
+  - Lớp hết chỗ, đơn đã bị hủy (Member hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).
+  - Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).
+  - Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).
+  - Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).
+  - Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).
+data:
+  - [Mã đơn, Do hệ thống sinh, Có, "DH + 8 chữ số, là nội dung chuyển khoản", DH00001234]
+  - [Số tiền, Số tiền phải trả của đơn, Có, "Theo quy tắc Tiền, lớn hơn 0", 1.200.000 ₫]
+  - [Mã giao dịch, Webhook gửi về, Có, "Do Dịch vụ thanh toán cấp, duy nhất", FT26334A1B2C]
+  - [Số tiền nhận, Webhook gửi về, Có, Số nguyên VND, 1.200.000 ₫]
+  - [Thời điểm giao dịch, Webhook gửi về, Có, "Thời điểm hợp lệ, lưu dạng UTC", 30/11/2026 18:05]
+  - [Chữ ký, Webhook gửi về, Có, Khớp với khóa bí mật của nhà cung cấp, ""]

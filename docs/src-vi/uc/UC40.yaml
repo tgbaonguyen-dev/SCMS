@@ -1,0 +1,49 @@
+id: UC40
+name: Xem nhật ký thao tác
+priority: Must Have
+actors: Manager
+summary: Manager tra cứu nhật ký các thao tác quan trọng, lọc theo thời gian, người thao tác, loại thao tác và đối tượng, xem chi tiết giá trị cũ và mới.
+trigger: Manager cần kiểm tra ai đã làm gì, khi nào, ví dụ khi có khiếu nại về thanh toán hoặc thay đổi lịch.
+pre:
+  - Manager đã đăng nhập.
+post:
+  - "Thành công: Manager xem được các bản ghi nhật ký phù hợp bộ lọc. Dữ liệu không thay đổi."
+  - "Thất bại: không có bản ghi nào được hiển thị. Nhật ký giữ nguyên."
+refs: FR-3.12, NFR-3, NFR-16
+main:
+  - actor: Mở "Hệ thống > Nhật ký thao tác".
+    system: Hiển thị nhật ký 7 ngày gần nhất, mới nhất trước, 50 dòng mỗi trang. Mỗi dòng gồm thời điểm, người thao tác và vai trò, loại thao tác, đối tượng, tóm tắt.
+  - actor: Đặt bộ lọc khoảng thời gian, người thao tác, nhóm và loại thao tác, loại và mã đối tượng, rồi chọn "Lọc".
+    system: Kiểm tra bộ lọc hợp lệ. Hiển thị các bản ghi phù hợp và tổng số bản ghi.
+  - actor: Chọn một dòng nhật ký.
+    system: Hiển thị chi tiết gồm người thao tác, thời điểm, loại thao tác, đối tượng. Giá trị cũ và mới hiển thị theo từng trường, kèm lý do và cờ khẩn cấp (nếu có).
+alt:
+  - from: 2
+    actor: Trên màn hình nhật ký đang lọc, Manager chọn "Xóa bộ lọc".
+    system: Trở về danh sách mặc định 7 ngày gần nhất. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: Trên danh sách nhật ký, Manager chuyển trang hoặc đổi chiều sắp xếp theo thời điểm.
+    system: Hiển thị trang tương ứng, giữ nguyên bộ lọc. Quay lại bước 3 của luồng cơ bản.
+exc:
+  - from: 2
+    actor: Khi lọc nhật ký, Manager nhập thời điểm bắt đầu sau thời điểm kết thúc.
+    system: Báo lỗi tại trường thời gian, không lọc. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: ""
+    system: Khi lọc nhật ký, không có bản ghi nào phù hợp. Báo "Không có thao tác nào phù hợp bộ lọc". Quay lại bước 2 của luồng cơ bản.
+  - from: 1
+    actor: Người dùng không phải Manager tìm cách mở nhật ký thao tác.
+    system: Mục nhật ký không hiển thị, API trả lỗi 403. Use case kết thúc.
+rules:
+  - Chỉ Manager xem nhật ký (FR-3.12). Quyền này không cấp được cho Coach hay Lễ tân.
+  - Nhật ký chỉ được thêm, không sửa, không xóa. Màn hình không có nút sửa hay xóa (NFR-3).
+  - Mỗi bản ghi gồm người thao tác, thời điểm, loại thao tác, đối tượng, giá trị cũ, giá trị mới, lý do (nếu có).
+  - Thao tác được ghi theo bảng phạm vi nhật ký thao tác. Bảng có năm nhóm thao tác là tài khoản, phân quyền và cấu hình, danh mục và lịch lớp, thanh toán, đào tạo (mục {{REF:nhat-ky}}).
+  - Thời điểm hiển thị theo giờ Việt Nam, lưu ở dạng UTC.
+data:
+  - [Từ thời điểm, "", Không, "dd/mm/yyyy HH:mm", 01/11/2026 00:00]
+  - [Đến thời điểm, "", Không, "dd/mm/yyyy HH:mm, không trước Từ thời điểm", 30/11/2026 23:59]
+  - [Người thao tác, "Chọn theo tên, SĐT", Không, Tài khoản có trong hệ thống, Lê Thị Hoa]
+  - [Loại thao tác, "", Không, Thuộc danh sách loại thao tác được ghi, Thu tiền mặt]
+  - [Loại đối tượng, "", Không, "Tài khoản, Gói, Lớp, Buổi, Đơn, Biên nhận, Cấu hình…", Đơn]
+  - [Mã đối tượng, "", Không, Tối đa 50 ký tự, DH00001234]

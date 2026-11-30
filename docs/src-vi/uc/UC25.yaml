@@ -1,0 +1,64 @@
+id: UC25
+name: Chặn phòng
+priority: Must Have
+actors: Manager
+summary: Manager đặt, sửa hoặc hủy chặn một phòng trong một khoảng thời gian với loại Bảo trì, Sự kiện hoặc Khác. Buổi đã có bị trùng được liệt kê để Manager xử lý từng buổi.
+trigger: Phòng cần bảo trì, sửa thiết bị hỏng lâu, dùng cho sự kiện, hoặc không dùng được vì lý do khác.
+pre:
+  - Manager đã đăng nhập.
+  - Phòng tồn tại (UC21).
+post:
+  - "Thành công: lần chặn ở trạng thái Có hiệu lực (hoặc Đã hủy nếu Manager hủy chặn). Không lớp hay buổi mới nào được xếp vào phòng trong khoảng chặn. Buổi bị trùng nằm trong danh sách Buổi cần xử lý. Thao tác được ghi nhật ký."
+  - "Thất bại: không có lần chặn nào được lưu. Lịch phòng giữ nguyên."
+refs: "FR-2.6, FR-2.7, FR-2.5, mục {{REF:gio-quy-dinh}}"
+main:
+  - actor: Mở "Danh mục > Phòng", chọn một phòng và mở thẻ "Lịch chặn".
+    system: Hiển thị các lần chặn của phòng gồm thời gian từ, đến, loại, ghi chú, trạng thái, cùng nút "Thêm lần chặn".
+  - actor: Chọn "Thêm lần chặn".
+    system: Hiển thị biểu mẫu Từ, Đến, Loại, Ghi chú.
+  - actor: Nhập thông tin và chọn "Lưu".
+    system: Kiểm tra dữ liệu, rồi tìm các buổi Đã lên lịch của phòng có thời gian giao với khoảng chặn.
+  - actor: ""
+    system: Không có buổi bị trùng. Lưu lần chặn ở trạng thái Có hiệu lực, ghi nhật ký và báo "Đã chặn phòng".
+alt:
+  - from: 1
+    actor: Ở thẻ "Lịch chặn", Manager chọn một lần chặn Có hiệu lực, chọn "Sửa", đổi thời gian, loại hoặc ghi chú rồi chọn "Lưu".
+    system: Kiểm tra và tìm buổi trùng như bước 3. Buổi mới bị trùng được liệt kê và xử lý như khi thêm lần chặn. Lưu thay đổi và ghi nhật ký giá trị cũ và mới. Buổi đã hủy do lần chặn cũ không tự khôi phục. Use case kết thúc.
+  - from: 1
+    actor: Ở thẻ "Lịch chặn", Manager chọn một lần chặn Có hiệu lực và chọn "Hủy chặn".
+    system: Hỏi xác nhận. Sau khi xác nhận, lần chặn chuyển Đã hủy, ghi nhật ký. Phòng xếp lại được trong khoảng đó. Buổi đã hủy do lần chặn này không tự khôi phục, hệ thống báo "Các buổi đã hủy không được khôi phục". Use case kết thúc.
+  - from: 4
+    actor: ""
+    system: Khi kiểm tra, có buổi Đã lên lịch của phòng trùng khoảng chặn. Hệ thống hiển thị danh sách buổi gồm lớp, ngày giờ, Coach, số học viên đã đăng ký, cùng nút "Xác nhận chặn" và "Quay lại". Manager chọn "Xác nhận chặn" thì hệ thống lưu lần chặn Có hiệu lực, ghi nhật ký và giữ danh sách "Buổi cần xử lý" trên trang lần chặn cho đến khi mọi buổi trùng được đổi hoặc hủy. Use case kết thúc.
+  - from: 4
+    actor: Với từng buổi trong danh sách "Buổi cần xử lý", Manager chọn "Đổi phòng", "Đổi giờ" hoặc "Hủy buổi".
+    system: Chuyển sang UC30 với buổi đã chọn, áp giờ quy định 12 giờ và cờ khẩn cấp. Học viên và Coach được thông báo theo UC30. Buổi của lớp Nháp được sửa qua UC24. Xong thì quay lại danh sách. Use case kết thúc khi danh sách trống.
+exc:
+  - from: 3
+    actor: Khi nhập thông tin chặn, Manager bỏ trống trường bắt buộc hoặc nhập thời điểm Đến không sau thời điểm Từ.
+    system: Báo lỗi ngay tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi nhập thông tin chặn, Manager nhập thời điểm Đến đã qua.
+    system: Báo "Khoảng chặn phải kết thúc sau thời điểm hiện tại", không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 4
+    actor: Khi xem danh sách buổi bị trùng, Manager chọn "Quay lại" thay vì "Xác nhận chặn".
+    system: Không lưu lần chặn. Quay lại bước 3 của luồng cơ bản với dữ liệu đã nhập.
+  - from: 4
+    actor: Khi xử lý buổi cần xử lý, Manager chọn đổi hoặc hủy một buổi còn dưới 12 giờ trước khi bắt đầu.
+    system: UC30 chặn thao tác, trừ khi Manager bật cờ khẩn cấp và nhập lý do. Buổi vẫn nằm trong danh sách "Buổi cần xử lý".
+  - from: 1
+    actor: Khi được hỏi xác nhận hủy chặn, Manager chọn "Hủy".
+    system: Đóng hộp xác nhận. Lần chặn giữ nguyên. Use case kết thúc.
+rules:
+  - Loại chặn là Bảo trì, Sự kiện hoặc Khác. Đặt trước bao lâu cũng được (FR-2.6).
+  - Trong khoảng chặn, không xếp được lớp hay buổi mới vào phòng (FR-2.5).
+  - Chặn trùng buổi đã có thì hệ thống liệt kê các buổi, Manager đổi phòng, đổi giờ hoặc hủy từng buổi theo UC30 (FR-2.7).
+  - Bản thân việc đặt chặn không bị giới hạn giờ. Việc xử lý từng buổi bị trùng áp giờ quy định của UC30 (mục {{REF:gio-quy-dinh}}).
+  - Buổi đã hủy không tự khôi phục khi sửa hoặc hủy lần chặn (FR-2.7).
+  - Vòng đời lần chặn là Có hiệu lực → Đã hủy.
+  - Đặt, sửa và hủy chặn phòng được ghi nhật ký.
+data:
+  - [Từ, Thời điểm bắt đầu chặn, Có, "dd/mm/yyyy hh:mm", "05/12/2026 06:00"]
+  - [Đến, Thời điểm kết thúc chặn, Có, "dd/mm/yyyy hh:mm, sau Từ và sau thời điểm hiện tại", "07/12/2026 22:00"]
+  - [Loại, "", Có, "Bảo trì, Sự kiện hoặc Khác", Bảo trì]
+  - [Ghi chú, Lý do hoặc nội dung chặn, Không, Tối đa 2.000 ký tự, Thay hệ thống lọc nước]

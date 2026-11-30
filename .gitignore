@@ -1,0 +1,32 @@
+# Node (công cụ sinh tài liệu)
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+
+# IDE, hệ điều hành
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Bí mật và cấu hình máy
+.env
+.env.*
+appsettings.*.local.json
+*.pfx
+
+# Tạm
+.preview/
+~$*

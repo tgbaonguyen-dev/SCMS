@@ -1,0 +1,48 @@
+id: UC10
+name: Tra cứu thành viên và ghi nhận lượt vào
+priority: Must Have
+actors: "Lễ tân (quyền lõi `member.view`; ghi lượt vào cần `checkin.create`); Manager"
+summary: Lễ tân tìm thành viên để xem tình trạng gói và lớp, rồi ghi nhận lượt vào khi thành viên đến trung tâm.
+trigger: Thành viên đến quầy, hoặc Lễ tân cần xem thông tin một thành viên.
+pre:
+  - Lễ tân hoặc Manager đã đăng nhập.
+post:
+  - "Thành công: người dùng thấy hồ sơ thành viên. Nếu chọn ghi lượt vào thì một lượt vào được lưu kèm thời điểm và người ghi."
+  - "Thất bại: không có lượt vào nào được lưu."
+refs: FR-1.11, FR-1.17, BR-13
+main:
+  - actor: Mở "Thành viên > Tra cứu", nhập SĐT, mã thành viên hoặc họ tên (ít nhất 3 ký tự).
+    system: Tìm theo SĐT, mã thành viên hoặc họ tên, không phân biệt hoa thường. Hiển thị tối đa 20 kết quả gồm họ tên, mã, SĐT, trạng thái tài khoản và trạng thái gói.
+  - actor: Chọn một thành viên.
+    system: Hiển thị họ tên, ảnh, mã thành viên, trạng thái tài khoản, gói hiện tại và ngày hết hạn, gói nối tiếp. Kèm các lớp đang học, lượt vào gần nhất và nút "Ghi nhận lượt vào".
+  - actor: Chọn "Ghi nhận lượt vào".
+    system: Kiểm tra thành viên chưa có lượt vào trong 30 phút gần nhất.
+  - actor: ""
+    system: Lưu lượt vào gồm thời điểm và người ghi. Cập nhật mục lượt vào gần nhất và báo "Đã ghi nhận lượt vào".
+alt:
+  - from: 1
+    actor: ""
+    system: Khi tìm kiếm, có hơn 20 kết quả. Hệ thống hiển thị 20 dòng đầu kèm nhắc "Có nhiều kết quả, vui lòng nhập cụ thể hơn". Lễ tân chọn một dòng và tiếp tục bước 2 của luồng cơ bản, hoặc nhập lại từ khóa ở bước 1.
+  - from: 2
+    actor: ""
+    system: Khi hiển thị hồ sơ, gói của thành viên đã hết hạn hoặc thành viên chưa có gói. Hệ thống hiển thị cảnh báo nổi bật kèm nút "Bán gói" (UC15). Lễ tân vẫn ghi được lượt vào. Tiếp tục bước 3 của luồng cơ bản.
+  - from: 2
+    actor: Sau khi xem hồ sơ, Lễ tân chỉ cần thông tin và không chọn "Ghi nhận lượt vào".
+    system: Không lưu gì. Use case kết thúc.
+  - from: 3
+    actor: ""
+    system: Khi ghi lượt vào, thành viên đã có lượt vào trong 30 phút gần nhất. Hệ thống hỏi "Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?". Lễ tân chọn "Ghi thêm" thì tiếp tục bước 4 của luồng cơ bản. Chọn "Hủy" thì không ghi và use case kết thúc.
+exc:
+  - from: 1
+    actor: Khi tra cứu, Lễ tân nhập từ khóa ít hơn 3 ký tự.
+    system: Báo "Vui lòng nhập ít nhất 3 ký tự", không tìm. Quay lại bước 1 của luồng cơ bản.
+  - from: 1
+    actor: ""
+    system: Khi tìm kiếm, không có thành viên nào khớp từ khóa. Hệ thống báo "Không tìm thấy thành viên" và gợi ý "Thêm thành viên" (UC09) nếu Lễ tân có quyền `member.register`. Lễ tân nhập lại từ khóa ở bước 1 của luồng cơ bản, hoặc use case kết thúc.
+rules:
+  - Tra cứu theo SĐT, mã thành viên hoặc họ tên (FR-1.11).
+  - Lượt vào chỉ để ghi nhận và thống kê, không chặn ai, không ảnh hưởng gói, không ghi giờ ra (FR-1.17, BR-13).
+  - Lễ tân không có quyền `checkin.create` thì không thấy nút "Ghi nhận lượt vào", API trả mã lỗi 403.
+  - Màn hình của Lễ tân không hiển thị ghi chú chấn thương (FR-4.8).
+data:
+  - [Từ khóa tìm kiếm, "SĐT, mã thành viên hoặc họ tên", Có, "Ít nhất 3 ký tự, tối đa 100 ký tự", M000123]

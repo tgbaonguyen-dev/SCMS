@@ -1,0 +1,100 @@
+id: UC21
+name: Quản lý phòng và thiết bị
+priority: Must Have
+actors: Manager
+summary: Manager thêm, sửa, ngừng sử dụng phòng, khai báo môn phù hợp của phòng, quản lý danh mục thiết bị và số lượng thiết bị của từng phòng.
+trigger: Trung tâm có phòng mới, đổi công năng hoặc sức chứa của phòng, mua thêm thiết bị, hoặc cần cập nhật số thiết bị đang hỏng.
+pre:
+  - Manager đã đăng nhập.
+  - Có ít nhất một môn ở trạng thái Đang sử dụng (UC20).
+post:
+  - "Thành công: phòng, danh mục thiết bị hoặc thiết bị của phòng được cập nhật và ghi nhật ký. Mọi vai trò đã đăng nhập thấy dữ liệu mới."
+  - "Thất bại: dữ liệu phòng và thiết bị giữ nguyên."
+refs: FR-2.2, FR-2.24, BR-14, BR-15
+main:
+  - actor: Mở "Danh mục > Phòng".
+    system: Hiển thị danh sách phòng gồm tên, loại, sức chứa, vị trí, môn phù hợp, trạng thái. Kèm ô tìm kiếm, nút "Thêm phòng" và thẻ "Danh mục thiết bị".
+  - actor: Chọn "Thêm phòng".
+    system: Hiển thị biểu mẫu Tên phòng, Loại phòng, Sức chứa, Diện tích, Vị trí, Mô tả, Ảnh và danh sách chọn Môn phù hợp. Danh sách chỉ gồm môn Đang sử dụng.
+  - actor: Nhập thông tin, chọn ít nhất một môn phù hợp và chọn "Lưu".
+    system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào và kiểm tra tên phòng chưa tồn tại.
+  - actor: ""
+    system: Lưu phòng ở trạng thái Hoạt động, ghi nhật ký, báo "Đã thêm phòng" và mở trang chi tiết phòng. Mục "Thiết bị của phòng" đang trống, có nút "Thêm thiết bị".
+  - actor: Chọn "Thêm thiết bị", chọn một thiết bị trong danh mục, nhập Số lượng tổng và Số đang hỏng, rồi chọn "Lưu".
+    system: Kiểm tra số lượng hợp lệ, số đang hỏng không vượt số lượng tổng và thiết bị chưa có trong phòng.
+  - actor: ""
+    system: Lưu dòng thiết bị của phòng, ghi nhật ký, cập nhật mục "Thiết bị của phòng" và báo "Đã cập nhật thiết bị".
+alt:
+  - from: 1
+    actor: Khi xem danh sách phòng, Manager mở thẻ "Danh mục thiết bị", chọn "Thêm thiết bị", nhập Tên thiết bị, Nhóm, Đơn vị rồi chọn "Lưu".
+    system: Kiểm tra dữ liệu và tên thiết bị chưa tồn tại. Lưu vào danh mục, ghi nhật ký và báo "Đã thêm thiết bị vào danh mục". Use case kết thúc.
+  - from: 1
+    actor: Trong thẻ "Danh mục thiết bị", Manager chọn một thiết bị, chọn "Sửa", đổi thông tin rồi chọn "Lưu".
+    system: Kiểm tra như khi thêm, lưu thay đổi và ghi nhật ký giá trị cũ và mới. Mọi phòng đang có thiết bị này hiển thị theo thông tin mới. Use case kết thúc.
+  - from: 2
+    actor: Khi xem danh sách phòng, Manager chọn một phòng, chọn "Sửa", đổi thông tin rồi chọn "Lưu".
+    system: Kiểm tra như bước 3. Nếu sức chứa giảm, kiểm tra thêm sức chứa mới không nhỏ hơn sĩ số của lớp và số người đã đăng ký của mọi buổi sắp tới trong phòng. Hợp lệ thì lưu thay đổi và ghi nhật ký giá trị cũ và mới. Use case kết thúc.
+  - from: 2
+    actor: Khi sửa phòng, Manager bỏ một môn khỏi danh sách môn phù hợp.
+    system: Lưu thay đổi và ghi nhật ký. Các lớp và buổi đã xếp vào phòng với môn đó giữ nguyên. Môn đó chỉ không chọn được phòng này cho lớp hoặc buổi mới. Use case kết thúc.
+  - from: 2
+    actor: Khi xem danh sách phòng, Manager chọn một phòng Hoạt động và chọn "Ngừng sử dụng".
+    system: Hỏi xác nhận. Sau khi xác nhận, phòng chuyển Ngừng sử dụng, ghi nhật ký. Phòng không chọn được cho lớp hoặc buổi mới. Các buổi đã xếp trong phòng giữ nguyên. Use case kết thúc.
+  - from: 2
+    actor: Khi xem danh sách phòng, Manager chọn một phòng Ngừng sử dụng và chọn "Sử dụng lại".
+    system: Phòng chuyển Hoạt động, ghi nhật ký. Phòng chọn lại được cho lớp, buổi mới. Use case kết thúc.
+  - from: 5
+    actor: Ở trang chi tiết phòng, Manager chọn một dòng thiết bị đã có, sửa Số lượng tổng hoặc Số đang hỏng rồi chọn "Lưu".
+    system: Kiểm tra như bước 5, lưu và ghi nhật ký giá trị cũ và mới. Nếu hỏng cần sửa lâu, Manager chặn phòng loại Bảo trì theo UC25. Use case kết thúc.
+  - from: 5
+    actor: Ở trang chi tiết phòng, Manager chọn một dòng thiết bị và chọn "Bỏ khỏi phòng".
+    system: Hỏi xác nhận. Sau khi xác nhận, xóa dòng thiết bị khỏi phòng và ghi nhật ký. Thiết bị vẫn còn trong danh mục. Use case kết thúc.
+exc:
+  - from: 1
+    actor: Khi thêm hoặc sửa thiết bị trong danh mục, Manager nhập tên trùng với thiết bị đã có.
+    system: Báo "Tên thiết bị đã tồn tại", không lưu. Manager nhập lại tên.
+  - from: 2
+    actor: Khi được hỏi xác nhận ngừng sử dụng phòng hoặc bỏ thiết bị khỏi phòng, Manager chọn "Hủy".
+    system: Đóng hộp xác nhận. Dữ liệu giữ nguyên. Use case kết thúc.
+  - from: 3
+    actor: Khi thêm hoặc sửa phòng, Manager bỏ trống trường bắt buộc, nhập sai định dạng hoặc không chọn môn phù hợp nào.
+    system: Báo lỗi ngay tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi thêm hoặc sửa phòng, Manager nhập tên phòng trùng với một phòng đã có (không phân biệt hoa thường).
+    system: Báo "Tên phòng đã tồn tại", không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi thêm hoặc sửa phòng, Manager nhập sức chứa ngoài khoảng 1–500 hoặc không phải số nguyên.
+    system: Báo "Sức chứa phải là số nguyên từ 1 đến 500", không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi sửa phòng, Manager nhập sức chứa nhỏ hơn sĩ số của một lớp hoặc số người đã đăng ký của một buổi sắp tới trong phòng.
+    system: Báo "Sức chứa nhỏ hơn sĩ số lớp hoặc số người đã đăng ký" và liệt kê các lớp, buổi đó. Không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 5
+    actor: Khi thêm hoặc sửa thiết bị của phòng, Manager nhập Số đang hỏng lớn hơn Số lượng tổng, hoặc nhập số âm.
+    system: Báo "Số đang hỏng không được vượt số lượng tổng", không lưu. Quay lại bước 5 của luồng cơ bản.
+  - from: 5
+    actor: Khi thêm thiết bị vào phòng, Manager chọn một thiết bị đã có trong phòng.
+    system: Báo "Thiết bị đã có trong phòng, vui lòng sửa dòng hiện có". Không lưu. Quay lại bước 5 của luồng cơ bản.
+rules:
+  - Sức chứa là số nguyên từ 1 đến 500.
+  - Không giảm sức chứa xuống dưới sĩ số của lớp hoặc số người đã đăng ký của bất kỳ buổi sắp tới nào trong phòng (BR-14).
+  - Phòng Ngừng sử dụng không chọn được cho lớp hoặc buổi mới. Buổi đã xếp trước đó không bị ảnh hưởng (FR-2.2).
+  - Lớp chỉ được xếp vào phòng có môn phù hợp (BR-15). Bỏ một môn khỏi danh sách môn phù hợp thì các lớp đã xếp vẫn giữ nguyên.
+  - Số đang hỏng không vượt số lượng tổng của thiết bị trong phòng (FR-2.24).
+  - Chỉ Manager sửa phòng và thiết bị. Mọi vai trò đã đăng nhập xem được thiết bị của phòng (FR-2.24).
+  - Báo hỏng thiết bị đi qua phiếu hỗ trợ loại Cơ sở vật chất (UC17). Hỏng cần sửa lâu thì Manager chặn phòng loại Bảo trì (UC25).
+  - Phòng không bị xóa, chỉ chuyển Ngừng sử dụng, theo vòng đời Hoạt động ⇄ Ngừng sử dụng.
+  - Mọi thao tác thêm, sửa, ngừng sử dụng, sử dụng lại phòng, thêm hoặc sửa thiết bị trong danh mục, thêm, sửa hoặc bỏ thiết bị khỏi phòng đều được ghi nhật ký (mục {{REF:nhat-ky}}).
+data:
+  - [Tên phòng, "", Có, "1–150 ký tự, duy nhất, không phân biệt hoa thường", Hồ bơi 1]
+  - [Loại phòng, Phân loại để lọc và hiển thị, Có, 1–150 ký tự, Hồ bơi trong nhà]
+  - [Sức chứa, Số người tối đa trong một buổi, Có, "Số nguyên 1–500", "30"]
+  - [Diện tích, Đơn vị m², Không, "Số dương, tối đa 2 chữ số thập phân, không quá 100.000", "312,5"]
+  - [Vị trí, Tầng hoặc khu trong trung tâm, Không, 1–150 ký tự, Tầng 1 khu B]
+  - [Mô tả, Giới thiệu phòng, Không, Tối đa 2.000 ký tự, Hồ 25 m có 6 làn]
+  - [Ảnh, Ảnh phòng, Không, "JPG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh, tối đa 10 ảnh", ""]
+  - [Môn phù hợp, Các môn được xếp lớp vào phòng, Có, Ít nhất một môn Đang sử dụng, Bơi]
+  - [Tên thiết bị, Tên trong danh mục thiết bị, Có, "1–150 ký tự, duy nhất trong danh mục", Phao tập bơi]
+  - [Nhóm thiết bị, "", Có, 1–150 ký tự, Dụng cụ bơi]
+  - [Đơn vị, "", Có, 1–50 ký tự, cái]
+  - [Số lượng tổng, Số thiết bị trong phòng, Có, "Số nguyên 1–9.999", "40"]
+  - [Số đang hỏng, "", Có, "Số nguyên từ 0 đến Số lượng tổng", "3"]

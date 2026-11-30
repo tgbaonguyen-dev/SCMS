@@ -1,0 +1,231 @@
+// 6. Đào tạo và AI
+
+// Sinh tự động từ db/scms.dbml bằng tools/split_dbml.js. Sửa ở file gốc rồi chạy lại.
+
+// Bảng màu xám là bảng của module khác, chỉ giữ khóa chính và tên.
+
+Project SCMS_training {
+  database_type: 'PostgreSQL'
+  Note: '6. Đào tạo và AI'
+}
+
+Enum attendance_status {
+  PRESENT [note: 'Có mặt']
+  LATE [note: 'Đi trễ']
+  ABSENT [note: 'Vắng']
+}
+
+Enum ai_status {
+  PROCESSING [note: 'Đang xử lý']
+  DONE [note: 'Xong']
+  FAILED [note: 'Lỗi']
+}
+
+Table attendances [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  session_id bigint [not null, ref: > sessions.id]
+  member_id bigint [not null, ref: > users.id]
+  status attendance_status [not null]
+  recorded_by bigint [not null, ref: > users.id]
+  recorded_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (session_id, member_id) [unique]
+  }
+  Note: 'Điểm danh từng buổi: Có mặt, Đi trễ, Vắng. Chốt lúc 23:59 ngày diễn ra buổi, sau đó chỉ Manager sửa (BR-12). Dùng ở UC42.'
+}
+
+Table session_results [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  session_id bigint [not null, ref: > sessions.id]
+  member_id bigint [not null, ref: > users.id]
+  completion_level smallint [not null, note: '1–5']
+  note text
+  metrics jsonb [note: 'Tối đa 10 chỉ số dạng [{name, value, unit}], ví dụ Plank 90 giây']
+  recorded_by bigint [not null, ref: > users.id]
+  recorded_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (session_id, member_id) [unique]
+  }
+  Note: 'Kết quả buổi học của từng học viên có mặt: mức hoàn thành 1–5, ghi chú, các chỉ số (jsonb). Cùng hạn chốt với điểm danh. Dùng ở UC43.'
+}
+
+Table training_plans [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [ref: > users.id, note: 'Null = kế hoạch cả lớp']
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (class_id, member_id)
+  }
+  Note: 'Kế hoạch tập của lớp (member_id null) hoặc của một học viên. Nội dung nằm ở bảng phiên bản. Dùng ở UC44.'
+}
+
+Table training_plan_versions [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  plan_id bigint [not null, ref: > training_plans.id]
+  version_no int [not null]
+  title varchar(150) [not null]
+  content text [not null]
+  effective_from date [not null]
+  effective_to date [not null]
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (plan_id, version_no) [unique]
+  }
+  Note: 'Các phiên bản của kế hoạch tập. Mỗi lần sửa tạo phiên bản mới, giữ phiên bản cũ.'
+}
+
+Table progress_notes [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [not null, ref: > users.id]
+  coach_id bigint [not null, ref: > users.id]
+  content text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  deleted_at timestamptz [note: 'Coach sửa, xóa trong 24 giờ']
+  Indexes {
+    (member_id, class_id)
+  }
+  Note: 'Nhận xét tiến độ tự do của Coach cho học viên. Sửa, xóa được trong 24 giờ. Dùng ở UC45.'
+}
+
+Table coach_messages [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  coach_id bigint [not null, ref: > users.id]
+  title varchar(150) [not null]
+  content text [not null]
+  is_homework boolean [not null, default: false]
+  due_date date
+  send_email boolean [not null, default: false]
+  sent_at timestamptz [not null, default: `now()`]
+  Note: 'Thông báo hoặc bài tập về nhà Coach gửi cho lớp hoặc một học viên. Gửi rồi không sửa. Dùng ở UC46.'
+}
+
+Table coach_message_recipients [headercolor: #00ACC1] {
+  message_id bigint [not null, ref: > coach_messages.id]
+  member_id bigint [not null, ref: > users.id]
+  seen_at timestamptz
+  Indexes {
+    (message_id, member_id) [pk]
+  }
+  Note: 'Người nhận của từng tin và thời điểm đã xem.'
+}
+
+Table class_reviews [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [not null, ref: > users.id]
+  coach_id bigint [not null, ref: > users.id, note: 'Coach phụ trách lúc lớp kết thúc']
+  class_rating smallint [not null, note: '1–5']
+  coach_rating smallint [not null, note: '1–5']
+  comment text
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (class_id, member_id) [unique]
+  }
+  Note: 'Đánh giá lớp và Coach của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày. Coach chỉ xem điểm trung bình. Dùng ở UC48.'
+}
+
+Table body_measurements [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  member_id bigint [not null, ref: > users.id]
+  measured_on date [not null]
+  method varchar(20) [note: 'SCALE, BODY_COMPOSITION (InBody…), TAPE, OTHER']
+  weight_kg numeric(4,1) [note: '20–300']
+  height_cm numeric(4,1) [note: '100–250']
+  bmi numeric(4,1) [note: 'Hệ thống tính khi có cân nặng và chiều cao']
+  body_fat_pct numeric(3,1) [note: '3–70']
+  skeletal_muscle_kg numeric(4,1) [note: '5–100']
+  visceral_fat_level smallint [note: '1–30, theo thang của máy đo']
+  bmr_kcal smallint [note: '500–5000']
+  waist_cm numeric(4,1)
+  hip_cm numeric(4,1)
+  waist_hip_ratio numeric(3,2) [note: 'Hệ thống tính khi có eo và hông']
+  chest_cm numeric(4,1)
+  arm_cm numeric(4,1)
+  thigh_cm numeric(4,1)
+  resting_hr smallint [note: '30–220 lần/phút']
+  bp_systolic smallint [note: 'mmHg']
+  bp_diastolic smallint [note: 'mmHg, nhỏ hơn tâm thu']
+  note varchar(500)
+  recorded_by bigint [not null, ref: > users.id, note: 'Member hoặc Coach phụ trách']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  Indexes {
+    (member_id, measured_on)
+  }
+  Note: 'Lịch sử chỉ số cơ thể theo ngày: cơ bản, thành phần cơ thể, vòng đo, sinh hiệu. Mọi chỉ số không bắt buộc, cần ít nhất một. BMI và tỷ lệ eo/hông do hệ thống tính. Người nhập sửa, xóa trong 24 giờ. Dùng ở UC50.'
+}
+
+Table ai_recommendations [headercolor: #00ACC1] {
+  id bigint [pk, increment]
+  coach_id bigint [not null, ref: > users.id]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [ref: > users.id, note: 'Null = cả lớp']
+  request_note varchar(500)
+  context_snapshot jsonb [not null, note: 'Ngữ cảnh đã ẩn danh']
+  status ai_status [not null, default: 'PROCESSING']
+  result jsonb [note: 'Danh sách bài tập']
+  error_message varchar(500)
+  counts_toward_limit boolean [not null, default: true, note: 'Lần lỗi được hoàn lượt']
+  created_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+  Indexes {
+    (coach_id, created_at)
+  }
+  Note: 'Mỗi lần Coach yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái. AI không tự lưu vào kế hoạch. Lần lỗi được hoàn lượt. Dùng ở UC49.'
+}
+
+Table classes [headercolor: #9E9E9E] {
+  id bigint [pk]
+  name varchar(150)
+  Note: 'Thuộc module 3. Lớp và lịch'
+}
+
+Table sessions [headercolor: #9E9E9E] {
+  id bigint [pk]
+  Note: 'Thuộc module 3. Lớp và lịch'
+}
+
+Table users [headercolor: #9E9E9E] {
+  id bigint [pk]
+  full_name varchar(100)
+  Note: 'Thuộc module 1. Tài khoản và phân quyền'
+}
+
+Note guide_training {
+  '''
+  HƯỚNG DẪN ĐỌC – 6. ĐÀO TẠO VÀ AI
+  
+  Mục đích: Hoạt động đào tạo trong từng lớp và chỉ số sức khỏe của Member.
+  
+  Các bảng của module (10):
+  • attendances: Điểm danh từng buổi: Có mặt, Đi trễ, Vắng.
+  • session_results: Kết quả buổi học của từng học viên có mặt: mức hoàn thành 1–5, ghi chú, các chỉ số (jsonb).
+  • training_plans: Kế hoạch tập của lớp (member_id null) hoặc của một học viên.
+  • training_plan_versions: Các phiên bản của kế hoạch tập.
+  • progress_notes: Nhận xét tiến độ tự do của Coach cho học viên.
+  • coach_messages: Thông báo hoặc bài tập về nhà Coach gửi cho lớp hoặc một học viên.
+  • coach_message_recipients: Người nhận của từng tin và thời điểm đã xem.
+  • class_reviews: Đánh giá lớp và Coach của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày.
+  • body_measurements: Lịch sử chỉ số cơ thể theo ngày: cơ bản, thành phần cơ thể, vòng đo, sinh hiệu.
+  • ai_recommendations: Mỗi lần Coach yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái.
+  
+  Luồng dữ liệu chính:
+  1. Mỗi buổi (sessions): attendances (điểm danh) và session_results (kết quả) cho từng học viên.
+  2. training_plans thuộc lớp hoặc một học viên; nội dung ở training_plan_versions.
+  3. progress_notes, coach_messages (+ người nhận), class_reviews, ai_recommendations đều gắn với một lớp.
+  4. body_measurements là lịch sử chỉ số cơ thể của Member, không phụ thuộc lớp.
+  
+  Cách đọc sơ đồ:
+  • Bảng có màu là bảng của module này, hiện đủ cột.
+  • Bảng màu xám (sessions, users, classes) thuộc module khác, chỉ giữ khóa chính và tên để thấy đường nối.
+  • Đường nối: đầu có dấu * là phía nhiều, đầu có số 1 là phía một. Mỗi đường đi từ cột khóa ngoại tới khóa chính.
+  • Rê chuột vào tên bảng để xem mô tả bảng, vào tên cột để xem ghi chú của cột.
+  '''
+}
+
