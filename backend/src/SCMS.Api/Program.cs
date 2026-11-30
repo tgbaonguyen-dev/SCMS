@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using SCMS.Business;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,7 +24,11 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+// /health: the API process is running (does not touch the database).
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false });
+
+// /health/ready: the API can also reach the database.
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 
 app.Run();
 

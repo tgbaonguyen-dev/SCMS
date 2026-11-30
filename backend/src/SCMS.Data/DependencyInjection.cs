@@ -18,6 +18,9 @@ public static class DependencyInjection
         // in one request share it and SaveChangesAsync saves everything at once.
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>());
 
+        // Health check used by /health/ready: can we open a connection to the database?
+        services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "database", tags: new[] { "ready" });
+
         // Register repositories here, for example:
         // services.AddScoped<IRoomRepository, RoomRepository>();
 
