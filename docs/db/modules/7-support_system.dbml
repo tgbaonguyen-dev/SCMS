@@ -36,7 +36,7 @@ Enum delivery_status {
 
 Table support_tickets [headercolor: #6D6E71] {
   id bigint [pk, increment]
-  owner_id bigint [not null, ref: > users.id, note: 'Người yêu cầu (Member, Coach hoặc Lễ tân)']
+  owner_id bigint [not null, ref: > users.id, note: 'Người yêu cầu (Học viên, Huấn luyện viên hoặc Lễ tân)']
   created_by bigint [not null, ref: > users.id, note: 'Khác owner khi Lễ tân tạo hộ']
   category ticket_category [not null]
   title varchar(150) [not null]
@@ -50,7 +50,7 @@ Table support_tickets [headercolor: #6D6E71] {
     (status, created_at)
     owner_id
   }
-  Note: 'Phiếu hỗ trợ: Member tạo, Lễ tân tạo hộ, Coach báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.'
+  Note: 'Phiếu hỗ trợ: Học viên tạo, Lễ tân tạo hộ, Huấn luyện viên báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.'
 }
 
 Table support_ticket_replies [headercolor: #6D6E71] {
@@ -148,7 +148,7 @@ Note guide_support_system {
   Mục đích: Phiếu hỗ trợ, thông báo, nhật ký và cấu hình dùng chung.
   
   Các bảng của module (6):
-  • support_tickets: Phiếu hỗ trợ: Member tạo, Lễ tân tạo hộ, Coach báo hỏng thiết bị.
+  • support_tickets: Phiếu hỗ trợ: Học viên tạo, Lễ tân tạo hộ, Huấn luyện viên báo hỏng thiết bị.
   • support_ticket_replies: Phản hồi trên phiếu hỗ trợ, kèm trạng thái sau phản hồi.
   • notifications: Thông báo trong ứng dụng của từng người dùng.
   • notification_deliveries: Hàng đợi gửi SMS và email, có thử lại khi lỗi (NFR-18).

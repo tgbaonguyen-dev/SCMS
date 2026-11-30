@@ -1,7 +1,7 @@
 id: UC03
 name: Đăng nhập
 priority: Must Have
-actors: Member, Coach, Lễ tân, Manager
+actors: Học viên, Huấn luyện viên, Lễ tân, Quản lý
 summary: Người dùng xác thực bằng số điện thoại và mật khẩu để dùng các chức năng theo vai trò và quyền.
 trigger: Người dùng chọn "Đăng nhập", hoặc bị yêu cầu đăng nhập khi chọn một chức năng cần tài khoản.
 pre:

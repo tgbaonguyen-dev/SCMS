@@ -1,9 +1,9 @@
 id: UC17
 name: Gửi và xử lý phiếu hỗ trợ
 priority: Must Have
-actors: "Member (tạo phiếu); Coach (chỉ tạo phiếu Cơ sở vật chất, quyền `ticket.facility`); Lễ tân (tạo hộ, xử lý phiếu cần `ticket.handle`, báo hỏng cần `ticket.facility`); Manager (xử lý)"
-summary: Người dùng tạo phiếu hỗ trợ gồm tiêu đề, nội dung, loại. Lễ tân hoặc Manager ghi phản hồi và đổi trạng thái đến khi xong.
-trigger: Member cần hỗ trợ về thanh toán, lớp học, tài khoản. Hoặc Coach, Lễ tân phát hiện thiết bị hỏng.
+actors: "Học viên (tạo phiếu); Huấn luyện viên (chỉ tạo phiếu Cơ sở vật chất, quyền `ticket.facility`); Lễ tân (tạo hộ, xử lý phiếu cần `ticket.handle`, báo hỏng cần `ticket.facility`); Quản lý (xử lý)"
+summary: Người dùng tạo phiếu hỗ trợ gồm tiêu đề, nội dung, loại. Lễ tân hoặc Quản lý ghi phản hồi và đổi trạng thái đến khi xong.
+trigger: Học viên cần hỗ trợ về thanh toán, lớp học, tài khoản. Hoặc Huấn luyện viên, Lễ tân phát hiện thiết bị hỏng.
 pre:
   - Người dùng đã đăng nhập và có quyền tương ứng với thao tác.
 post:
@@ -17,7 +17,7 @@ main:
     system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.
   - actor: ""
     system: Lưu phiếu ở trạng thái Mới kèm người tạo và thời điểm. Báo "Đã gửi phiếu hỗ trợ". Phiếu hiện trong "Phiếu của tôi" và hàng đợi xử lý.
-  - actor: Lễ tân hoặc Manager mở "Hỗ trợ > Phiếu cần xử lý" và chọn một phiếu.
+  - actor: Lễ tân hoặc Quản lý mở "Hỗ trợ > Phiếu cần xử lý" và chọn một phiếu.
     system: Hiển thị danh sách lọc theo loại và trạng thái. Hiển thị chi tiết phiếu, người tạo và lịch sử phản hồi.
   - actor: Nhập phản hồi, chọn trạng thái Đang xử lý và chọn "Lưu".
     system: Lưu phản hồi, đổi trạng thái, gửi thông báo trong ứng dụng cho người tạo.
@@ -26,9 +26,9 @@ main:
 alt:
   - from: 1
     actor: Khách nhờ Lễ tân tạo phiếu tại quầy. Lễ tân tìm thành viên (UC10), chọn "Tạo phiếu hộ" và nhập phiếu cho khách.
-    system: Xử lý như bước 2 và 3. Phiếu gắn với Member đó, Member xem được trong "Phiếu của tôi". Tiếp tục bước 4 của luồng cơ bản.
+    system: Xử lý như bước 2 và 3. Phiếu gắn với Học viên đó, Học viên xem được trong "Phiếu của tôi". Tiếp tục bước 4 của luồng cơ bản.
   - from: 1
-    actor: Coach phát hiện thiết bị hỏng và chọn "Tạo phiếu".
+    actor: Huấn luyện viên phát hiện thiết bị hỏng và chọn "Tạo phiếu".
     system: Chỉ cho chọn loại Cơ sở vật chất. Tiếp tục bước 2 của luồng cơ bản.
   - from: 1
     actor: Người tạo muốn trao đổi tiếp về vấn đề của một phiếu đã ở trạng thái Đã xong.
@@ -37,8 +37,8 @@ alt:
     actor: Khi xử lý phiếu, người xử lý nhập thêm phản hồi mà không đổi trạng thái.
     system: Lưu phản hồi, gửi thông báo trong ứng dụng cho người tạo. Trạng thái giữ nguyên. Quay lại bước 5 của luồng cơ bản.
   - from: 6
-    actor: Khi xử lý phiếu Cơ sở vật chất, Manager thấy thiết bị cần sửa lâu. Manager cập nhật số đang hỏng (UC21) hoặc chặn phòng loại Bảo trì (UC25).
-    system: Lưu thay đổi ở use case tương ứng. Manager quay lại phiếu. Tiếp tục bước 6 của luồng cơ bản.
+    actor: Khi xử lý phiếu Cơ sở vật chất, Quản lý thấy thiết bị cần sửa lâu. Quản lý cập nhật số đang hỏng (UC21) hoặc chặn phòng loại Bảo trì (UC25).
+    system: Lưu thay đổi ở use case tương ứng. Quản lý quay lại phiếu. Tiếp tục bước 6 của luồng cơ bản.
 exc:
   - from: 2
     actor: Khi tạo phiếu, người dùng bỏ trống trường bắt buộc hoặc nhập quá độ dài cho phép.
@@ -55,8 +55,8 @@ exc:
 rules:
   - Loại phiếu gồm Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác (FR-1.14).
   - Loại Cơ sở vật chất dùng để báo hỏng thiết bị, bắt buộc chọn phòng và thiết bị (FR-1.14, FR-2.24).
-  - Coach chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Manager xử lý phiếu.
-  - Member chỉ xem phiếu của mình.
+  - Huấn luyện viên chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Quản lý xử lý phiếu.
+  - Học viên chỉ xem phiếu của mình.
   - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong. Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
   - Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.
 data:

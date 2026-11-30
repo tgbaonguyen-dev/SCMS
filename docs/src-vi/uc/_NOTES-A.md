@@ -16,14 +16,14 @@
 - UC06, UC08: Nhập sai mật khẩu hiện tại khi đổi mật khẩu hoặc đổi SĐT chỉ báo lỗi, không tính vào bộ đếm tạm khóa đăng nhập.
 - UC06: Nhân sự đang dùng mật khẩu tạm được chọn "Đăng xuất" thay vì đổi. Lần đăng nhập sau vẫn bị yêu cầu đổi.
 - UC06: Đổi mật khẩu không ghi nhật ký.
-- UC07: Member tự sửa hồ sơ không ghi nhật ký. Dòng "Sửa hồ sơ Member" trong bảng Nhật ký thao tác chỉ áp khi Manager hoặc Lễ tân sửa (UC11).
-- UC07: Member dưới 16 tuổi thiếu người liên hệ khẩn cấp khi mua gói (UC15) hoặc đăng ký lớp (UC27) được chuyển tới UC07 kèm lời nhắc.
+- UC07: Học viên tự sửa hồ sơ không ghi nhật ký. Dòng "Sửa hồ sơ Học viên" trong bảng Nhật ký thao tác chỉ áp khi Quản lý hoặc Lễ tân sửa (UC11).
+- UC07: Học viên dưới 16 tuổi thiếu người liên hệ khẩn cấp khi mua gói (UC15) hoặc đăng ký lớp (UC27) được chuyển tới UC07 kèm lời nhắc.
 - UC07, UC09, UC11: Thông báo lỗi dùng chung: "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp".
 - UC08: Hệ thống không lưu thông tin giấy tờ tùy thân. Lễ tân kiểm tra giấy tờ ngoài hệ thống.
 - UC08: SĐT mới phải khác SĐT hiện tại.
-- UC08: Member tự đổi SĐT thì mọi phiên bị thu hồi và phải đăng nhập lại bằng số mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên.
+- UC08: Học viên tự đổi SĐT thì mọi phiên bị thu hồi và phải đăng nhập lại bằng số mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên.
 - UC09: Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn SĐT nếu từ khóa là SĐT.
-- UC09: SĐT trùng tài khoản Member thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
+- UC09: SĐT trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
 - UC09: SMS hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, tin được xếp hàng gửi lại.
 - UC10: Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự.
 - UC10: Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn.
@@ -36,7 +36,7 @@
 - UC12: Mở khóa nhân sự không bắt buộc lý do. Sửa thông tin nhân sự không ghi nhật ký.
 - UC12: Đặt lại mật khẩu nhân sự có bước xác nhận và thu hồi mọi phiên của người đó.
 - UC12: Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua SMS hay email.
-- UC12: "Coach còn buổi chưa diễn ra" gồm cả buổi Coach được gán dạy thay.
+- UC12: "Huấn luyện viên còn buổi chưa diễn ra" gồm cả buổi Huấn luyện viên được gán dạy thay.
 - UC13: Lưu khi không có thay đổi thì báo "Không có thay đổi để lưu".
 - UC13: Quyền mới áp cho cả người đang đăng nhập, tính từ yêu cầu kế tiếp.
 - UC14: Tên gói là duy nhất, không phân biệt hoa thường.
@@ -44,19 +44,19 @@
 - UC14: Trạng thái gói trong danh mục là "Đang bán" và "Ngừng bán".
 - UC15: Giá đơn lấy theo giá gói tại thời điểm tạo đơn.
 - UC15: Gói vừa chuyển Ngừng bán trong lúc mua thì báo "Gói không còn được bán", không tạo đơn.
-- UC15: Mỗi Member chỉ có một đơn mua gói Chờ thanh toán tại một thời điểm, để hai đơn không cùng nối tiếp một ngày hết hạn rồi vượt trần 180 ngày.
-- UC15: Lễ tân bán hộ cho Member dưới 16 tuổi thiếu người liên hệ khẩn cấp thì bổ sung ở UC11 (cần quyền `member.edit`) hoặc nhờ khách tự bổ sung ở UC07.
+- UC15: Mỗi Học viên chỉ có một đơn mua gói Chờ thanh toán tại một thời điểm, để hai đơn không cùng nối tiếp một ngày hết hạn rồi vượt trần 180 ngày.
+- UC15: Lễ tân bán hộ cho Học viên dưới 16 tuổi thiếu người liên hệ khẩn cấp thì bổ sung ở UC11 (cần quyền `member.edit`) hoặc nhờ khách tự bổ sung ở UC07.
 - UC15, UC27, UC35: Số tiền nhận không khớp đơn thì đơn chuyển Cần xử lý ngay. Đăng ký lớp kèm theo vẫn giữ chỗ tới hạn đơn ban đầu rồi chuyển Hết hạn và nhả chỗ. Gói gắn với đơn chuyển Đã hủy như khi đơn bị hủy.
 - UC16: "Gói hiện tại hoặc gói nối tiếp cuối cùng" được hiểu là cộng vào gói cuối cùng trong chuỗi, để các gói không chồng lấn.
 - UC16: Số ngày cộng bù mỗi lần từ 1 đến 90. Có bước xem trước ngày hết hạn mới và xác nhận trước khi lưu.
 - UC17: Lễ tân tạo phiếu hộ dùng quyền `ticket.handle`, vì danh mục quyền không có quyền riêng cho việc tạo hộ.
 - UC17: Trạng thái phiếu đi một chiều, phải qua Đang xử lý trước khi Đã xong. Mỗi lần đổi trạng thái phải kèm phản hồi.
 - UC17: Nội dung phiếu và phản hồi dài 1–2.000 ký tự. Phiếu không có ảnh đính kèm.
-- UC17: Coach xem được phiếu do mình tạo để nhận phản hồi.
+- UC17: Huấn luyện viên xem được phiếu do mình tạo để nhận phản hồi.
 - UC18: Chứng chỉ là danh sách tối đa 20 dòng văn bản ngắn. Chuyên môn là văn bản ngắn, không liên kết danh mục môn.
 - UC18: Số năm kinh nghiệm là số nguyên 0–60.
-- UC18: Hồ sơ Coach công khai không hiển thị SĐT và email.
-- UC18: Manager sửa hồ sơ Coach không ghi nhật ký.
+- UC18: Hồ sơ Huấn luyện viên công khai không hiển thị SĐT và email.
+- UC18: Quản lý sửa hồ sơ Huấn luyện viên không ghi nhật ký.
 - UC19: "Lớp đang mở" là lớp ở trạng thái Mở đăng ký. Chỉ hiển thị khóa học Hoạt động và gói Đang bán.
 - UC19: Bộ lọc ngày lọc theo ngày bắt đầu của lớp.
 - UC19: Lớp đã đầy hiển thị nhãn "Đã đầy" thay cho nút "Đăng ký lớp". Không có cách đăng ký lớp đã đầy.
@@ -70,55 +70,55 @@
 - UC21: Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng.
 - UC21: Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng".
 - UC21: Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục.
-- UC21: Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Manager tự đổi phòng qua UC30 nếu cần.
+- UC21: Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần.
 - UC22: Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình.
 - UC22: Mở lại khóa Ngừng mở không cần kiểm tra trạng thái môn.
 - UC23: Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu.
 - UC23: Bản xem trước đánh dấu "Đã bỏ qua ngày nghỉ" cho các ngày bị bỏ qua.
 - UC23, UC30: Thời lượng một buổi từ 30 đến 240 phút.
-- UC24: Khi mở đăng ký, hệ thống kiểm tra lại xung đột và buổi đầu chưa bắt đầu. Không đạt thì không mở, Manager sửa lớp Nháp.
+- UC24: Khi mở đăng ký, hệ thống kiểm tra lại xung đột và buổi đầu chưa bắt đầu. Không đạt thì không mở, Quản lý sửa lớp Nháp.
 - UC25: Thời điểm "Đến" của lần chặn phải sau thời điểm hiện tại.
 - UC25: Lần chặn trùng buổi đã có thì hệ thống liệt kê các buổi và yêu cầu "Xác nhận chặn". Sau xác nhận, lần chặn được lưu và danh sách "Buổi cần xử lý" được giữ cho đến khi xử lý hết.
 - UC25: Cho phép hai lần chặn chồng nhau trên cùng một phòng.
 - UC25: Buổi bị trùng thuộc lớp Nháp được sửa qua UC24 thay vì UC30.
 - UC26: Khoảng ngày nghỉ mới không được giao với ngày nghỉ đã có.
-- UC26: Ngày nghỉ được lưu trước, rồi danh sách "Buổi cần xử lý" hiện ra để Manager xử lý từng buổi như ở UC25.
+- UC26: Ngày nghỉ được lưu trước, rồi danh sách "Buổi cần xử lý" hiện ra để Quản lý xử lý từng buổi như ở UC25.
 - UC26: Hủy buổi do ngày nghỉ thì lý do được điền sẵn bằng tên ngày nghỉ.
 - UC26: Hủy hoặc dời buổi do ngày nghỉ vẫn áp giờ quy định 12 giờ và cờ khẩn cấp như UC30.
 - UC26: "Dời xuống cuối khóa" đặt buổi vào ngày lặp kế tiếp sau buổi cuối, cùng giờ, cùng phòng, bỏ qua ngày nghỉ, rồi cập nhật ngày kết thúc lớp.
 - UC26: Sửa hoặc xóa ngày nghỉ không khôi phục buổi đã hủy hoặc đã dời.
 - UC26, UC30: Dời buổi khi xử lý ngày nghỉ phải tránh ngày nghỉ. Đổi giờ buổi thông thường ở UC30 không kiểm tra ngày nghỉ.
-- UC27: "Lớp đang có" (BR-2) và "đang học hoặc sắp học" (BR-9) được hiểu là lớp Mở đăng ký hoặc Đang diễn ra mà Member có đăng ký Chờ thanh toán hoặc Đã đăng ký.
+- UC27: "Lớp đang có" (BR-2) và "đang học hoặc sắp học" (BR-9) được hiểu là lớp Mở đăng ký hoặc Đang diễn ra mà Học viên có đăng ký Chờ thanh toán hoặc Đã đăng ký.
 - UC27: Kiểm tra người dưới 16 tuổi có người liên hệ khẩn cấp nằm ở bước kiểm tra điều kiện, trước khi giữ chỗ.
-- UC27: Member đóng màn hình thanh toán rồi mở lại đơn trong hạn thì thấy lại QR cũ và thời gian còn lại.
+- UC27: Học viên đóng màn hình thanh toán rồi mở lại đơn trong hạn thì thấy lại QR cũ và thời gian còn lại.
 - UC28: Đăng ký Chờ chọn (lớp bị trung tâm hủy) không hủy ở UC28 mà chuyển sang UC33.
-- UC28: Hủy đăng ký đã trả không gửi thông báo cho Member, màn hình chỉ báo "Đã hủy đăng ký".
+- UC28: Hủy đăng ký đã trả không gửi thông báo cho Học viên, màn hình chỉ báo "Đã hủy đăng ký".
 - UC28, UC35, UC36: Webhook, thao tác hủy đơn và thao tác thu tiền mặt cùng khóa đơn, thao tác ghi trước được giữ. Hủy ghi trước thì tiền về sau được xử lý như tiền về cho đơn đã hủy (đơn chuyển Cần xử lý).
 - UC29: Lịch chỉ hiện buổi của lớp Đã đăng ký. Đơn chờ thanh toán nằm ở thẻ riêng. Đăng ký Chờ chọn có nút "Chọn phương án".
 - UC29: Mở liên kết tới buổi của lớp không đăng ký thì báo không có quyền.
 - UC30: Thời điểm mới của buổi phải sau thời điểm hiện tại.
-- UC30: Cờ khẩn cấp vượt được giới hạn 12 giờ, phòng không phù hợp môn và phòng thiếu sức chứa. Cờ không vượt được trùng phòng, trùng Coach và phòng bị chặn.
-- UC31: Khi đổi Coach cả lớp, buổi đã gán dạy thay giữ Coach dạy thay.
-- UC31: Buổi đã gán dạy thay có thao tác "Đổi Coach dạy thay" và "Trả về Coach phụ trách".
-- UC31: Lớp Nháp đổi Coach bằng cách sửa lớp (UC24).
+- UC30: Cờ khẩn cấp vượt được giới hạn 12 giờ, phòng không phù hợp môn và phòng thiếu sức chứa. Cờ không vượt được trùng phòng, trùng Huấn luyện viên và phòng bị chặn.
+- UC31: Khi đổi Huấn luyện viên cả lớp, buổi đã gán dạy thay giữ Huấn luyện viên dạy thay.
+- UC31: Buổi đã gán dạy thay có thao tác "Đổi Huấn luyện viên dạy thay" và "Trả về Huấn luyện viên phụ trách".
+- UC31: Lớp Nháp đổi Huấn luyện viên bằng cách sửa lớp (UC24).
 - UC32: Webhook hoặc thu tiền mặt được ghi nhận trước khi thao tác hủy lớp khóa đơn thì đăng ký đó tính là đã trả và chuyển Chờ chọn.
-- UC32: Từ cảnh báo thiếu sĩ số, Manager có nút "Vẫn mở lớp" để đóng cảnh báo.
+- UC32: Từ cảnh báo thiếu sĩ số, Quản lý có nút "Vẫn mở lớp" để đóng cảnh báo.
 - UC32: Lớp Nháp không có nút "Hủy lớp", hệ thống gợi ý xóa lớp ở UC24.
 - UC33: Danh sách lớp đích gồm mọi lớp Mở đăng ký còn chỗ, ưu tiên lớp cùng khóa.
-- UC33: Lớp đích giá cao hơn thì đăng ký cũ giữ Chờ chọn tới khi đơn chênh lệch được trả. Đơn chênh lệch hết hạn thì nhả chỗ ở lớp đích, Member chọn lại trong hạn 7 ngày.
+- UC33: Lớp đích giá cao hơn thì đăng ký cũ giữ Chờ chọn tới khi đơn chênh lệch được trả. Đơn chênh lệch hết hạn thì nhả chỗ ở lớp đích, Học viên chọn lại trong hạn 7 ngày.
 - UC33: Tiền chênh lệch về sau khi đơn chênh lệch hết hạn thì hoàn tất chuyển lớp nếu số tiền khớp, lớp đích còn chỗ và đăng ký cũ còn Chờ chọn hoặc Chờ xử lý. Ngược lại đơn chuyển Cần xử lý.
 - UC33: Lễ tân làm hộ cần `enrollment.create` cho phương án chuyển lớp và `enrollment.cancel` cho phương án hoàn tiền. Trả chênh lệch tại quầy cần thêm `payment.qr` hoặc `payment.cash`.
-- UC33: Hệ thống không thu số tài khoản ngân hàng của Member. Lễ tân hoặc Manager liên hệ khách ngoài hệ thống để hoàn tiền rồi ghi nhận ở UC37.
-- UC33: Sau khi chọn phương án, Member không đổi lại được.
-- UC33: Chỉ Manager xử lý đăng ký Chờ xử lý, mở từ hồ sơ thành viên. Lễ tân không xử lý được. Không có thông báo riêng khi đăng ký chuyển Chờ xử lý.
-- UC33: Member tự chọn phương án không ghi nhật ký. Manager xử lý đăng ký Chờ xử lý thì có ghi nhật ký.
+- UC33: Hệ thống không thu số tài khoản ngân hàng của Học viên. Lễ tân hoặc Quản lý liên hệ khách ngoài hệ thống để hoàn tiền rồi ghi nhận ở UC37.
+- UC33: Sau khi chọn phương án, Học viên không đổi lại được.
+- UC33: Chỉ Quản lý xử lý đăng ký Chờ xử lý, mở từ hồ sơ thành viên. Lễ tân không xử lý được. Không có thông báo riêng khi đăng ký chuyển Chờ xử lý.
+- UC33: Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký.
 - UC34: Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email.
 - UC34: Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác.
 - UC35: Mã đơn có dạng "DH" + 8 chữ số và được dùng làm nội dung chuyển khoản.
 - UC35: Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm.
 - UC35: Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ.
 - UC35: Webhook sai chữ ký chỉ ghi log kỹ thuật, không ghi nhật ký thao tác.
-- UC35, UC36: Giao dịch Trả trùng được thông báo cho Manager và Lễ tân qua ứng dụng như sự kiện "Có đơn Cần xử lý".
+- UC35, UC36: Giao dịch Trả trùng được thông báo cho Quản lý và Lễ tân qua ứng dụng như sự kiện "Có đơn Cần xử lý".
 - UC35, UC37: Giao dịch đến cho đơn không còn ở trạng thái Chờ thanh toán, Hết hạn hay Đã hủy (ví dụ đơn đang Cần xử lý hoặc Đã xử lý) cũng được đánh dấu Trả trùng và xử lý ở UC37.
 - UC36: Ghi chú khi thu tiền mặt tối đa 150 ký tự.
 - UC37: Hoàn tiền cho một mục cần xử lý cần quyền `refund.record`. Lễ tân chỉ có `payment.resolve` thì chỉ chọn được "Chấp nhận và hoàn tất" hoặc "Chuyển lớp".
@@ -129,47 +129,47 @@
 - UC37: Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi.
 - UC37: Số tiền hoàn lớn hơn 0, không vượt số tiền đã nhận, mặc định bằng số tiền đã nhận. Có thêm trường Ngày chuyển khoản, không được ở tương lai.
 - UC37: Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số.
-- UC37: Ghi nhận hoàn tiền không gửi thông báo cho Member. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công.
+- UC37: Ghi nhận hoàn tiền không gửi thông báo cho Học viên. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công.
 - UC38: Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng.
 - UC38: Bản in và PDF biên nhận dùng khổ A5.
 - UC38: Điều chỉnh biên nhận chỉ đổi thông tin hiển thị (họ tên người nộp, diễn giải nội dung). Số tiền và phương thức không điều chỉnh.
 - UC38: Hủy biên nhận không tự đổi trạng thái đơn, gói hay đăng ký. Biên nhận gốc mang nhãn "Đã có bản hủy".
-- UC38: Member chỉ có "Tải PDF", không có "In".
+- UC38: Học viên chỉ có "Tải PDF", không có "In".
 - UC39: Các thẻ số liệu trên màn hình tổng quan là đề xuất, SRS chỉ yêu cầu "dạng thẻ số liệu".
 - UC39: Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày.
 - UC39: Doanh thu tính theo ngày thanh toán. Khoản hoàn trừ vào ngày ghi nhận hoàn.
 - UC39: Tỷ lệ lấp đầy = số người đã thanh toán / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt.
 - UC39: "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê.
-- UC39: Coach có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp.
+- UC39: Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp.
 - UC39: Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất.
 - UC39, UC40: Xem báo cáo và xem nhật ký không được ghi nhật ký.
 - UC40: Danh sách nhật ký mặc định hiện 7 ngày gần nhất, 50 dòng mỗi trang, mới nhất trước.
 - UC41: Khoảng giá trị hợp lệ của từng cấu hình là đề xuất. SRS chỉ có giá trị mặc định (Phụ lục B).
-- UC41: Cấu hình được sửa theo từng nhóm, có hộp xác nhận giá trị cũ và mới. Hai Manager sửa cùng nhóm thì người lưu sau bị từ chối và phải tải lại.
+- UC41: Cấu hình được sửa theo từng nhóm, có hộp xác nhận giá trị cũ và mới. Hai Quản lý sửa cùng nhóm thì người lưu sau bị từ chối và phải tải lại.
 - UC41: Giờ mở cửa nhập theo 7 dòng từ Thứ Hai đến Chủ nhật, mỗi dòng có Giờ mở, Giờ đóng và ô "Nghỉ". Mỗi ngày chỉ có một khung giờ.
 - UC41: Giờ chốt điểm danh cấu hình dạng HH:mm trong ngày diễn ra buổi. Tác vụ "Chốt điểm danh" (mặc định 00:00) phải chạy theo giá trị này.
-- UC42: Coach mở buổi từ "Lịch dạy", Lễ tân mở từ lịch toàn trung tâm. Danh sách điểm danh có ảnh và mã thành viên.
+- UC42: Huấn luyện viên mở buổi từ "Lịch dạy", Lễ tân mở từ lịch toàn trung tâm. Danh sách điểm danh có ảnh và mã thành viên.
 - UC42: Lưu nhiều lần trước hạn chốt thì hệ thống giữ người ghi cuối và thời điểm ghi cuối cho từng học viên.
-- UC43: Coach lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo.
-- UC43: Manager sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh.
+- UC43: Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo.
+- UC43: Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh.
 - UC43: Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi.
 - UC44: Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Không có chức năng xóa kế hoạch.
 - UC44: Bài tập AI đã duyệt được chèn vào cuối nội dung kế hoạch đang soạn.
 - UC44: Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem.
 - UC45: "Thông tin cơ bản" của học viên gồm họ tên, mã thành viên, giới tính, năm sinh.
 - UC45: Sửa nhận xét trong 24 giờ không gửi thêm thông báo. Xóa nhận xét không ghi nhật ký.
-- UC45: Chỉ Coach phụ trách lớp viết nhận xét. Coach dạy thay không viết.
+- UC45: Chỉ Huấn luyện viên phụ trách lớp viết nhận xét. Huấn luyện viên dạy thay không viết.
 - UC46: Tin có hộp xác nhận trước khi gửi vì tin đã gửi không sửa được.
 - UC46: Hạn bài tập về nhà không được trước hôm nay.
-- UC47: Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Member có đăng ký đã thanh toán.
+- UC47: Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký đã thanh toán.
 - UC47: Buổi chưa điểm danh hiển thị "Chưa điểm danh". Buổi bị hủy có nhãn "Đã hủy".
 - UC48: Lời mời đánh giá gửi một lần qua ứng dụng khi lớp kết thúc. Đây là lần "nhắc một lần" trong FR-4.12, không nhắc thêm.
-- UC48: Member chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày.
+- UC48: Học viên chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày.
 - UC49: Lượt gợi ý được tính khi tạo lần gợi ý Đang xử lý. Lần Lỗi được hoàn lượt. Lượt đặt lại lúc 00:00 giờ Việt Nam.
 - UC49: Thời gian chờ Dịch vụ AI tối đa 60 giây. Kết quả sai cấu trúc được xử lý như lỗi.
 - UC49: Mức độ bài tập gồm Dễ, Trung bình, Khó. Yêu cầu thêm tối đa 500 ký tự.
 - UC49: Học viên được chọn chưa đồng ý dùng dữ liệu cho AI, hoặc cả lớp không ai đồng ý, thì không tạo lần gợi ý và không trừ lượt.
-- UC49: Có màn hình "Lịch sử gợi ý" để Coach mở lại các lần gợi ý trước.
+- UC49: Có màn hình "Lịch sử gợi ý" để Huấn luyện viên mở lại các lần gợi ý trước.
 - UC50: Khoảng hợp lệ của từng chỉ số theo bảng dữ liệu của UC50 (ví dụ cân nặng 20–300 kg, mức mỡ nội tạng 1–30). BMI làm tròn 1 chữ số, tỷ lệ eo/hông làm tròn 2 chữ số thập phân.
 - UC50: Chiều cao điền sẵn theo lần đo trước. Ngày đo mặc định là hôm nay, không được ở tương lai.
 - UC07: Khai báo sức khỏe gồm 9 câu Có/Không, rút gọn từ PAR-Q+ và thêm câu mang thai, phẫu thuật gần đây. Không phải bản PAR-Q+ chính thức, không thay cho tư vấn y tế.

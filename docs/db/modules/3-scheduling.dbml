@@ -27,7 +27,7 @@ Table classes [headercolor: #F4B400] {
   id bigint [pk, increment]
   course_id bigint [not null, ref: > courses.id]
   name varchar(150) [not null]
-  coach_id bigint [not null, ref: > users.id, note: 'Coach phụ trách']
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên phụ trách']
   room_id bigint [not null, ref: > rooms.id, note: 'Phòng mặc định khi sinh lịch']
   capacity smallint [not null, note: '≤ sức chứa phòng (BR-14)']
   price bigint [not null, note: 'Có thể bằng 0']
@@ -48,7 +48,7 @@ Table classes [headercolor: #F4B400] {
     coach_id
     status
   }
-  Note: 'Lớp: một đợt mở của một khóa học, có Coach phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.'
+  Note: 'Lớp: một đợt mở của một khóa học, có Huấn luyện viên phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.'
 }
 
 Table sessions [headercolor: #F4B400] {
@@ -58,7 +58,7 @@ Table sessions [headercolor: #F4B400] {
   starts_at timestamptz [not null]
   ends_at timestamptz [not null]
   room_id bigint [not null, ref: > rooms.id]
-  coach_id bigint [not null, ref: > users.id, note: 'Coach dạy buổi này (phụ trách hoặc dạy thay)']
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên dạy buổi này (phụ trách hoặc dạy thay)']
   is_substitute boolean [not null, default: false]
   status session_status [not null, default: 'SCHEDULED']
   cancel_reason varchar(500)
@@ -67,7 +67,7 @@ Table sessions [headercolor: #F4B400] {
     (class_id, seq_no) [unique]
     starts_at
   }
-  Note: 'Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Coach thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Coach với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.'
+  Note: 'Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Huấn luyện viên thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Huấn luyện viên với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.'
 }
 
 Table courses [headercolor: #9E9E9E] {
@@ -95,13 +95,13 @@ Note guide_scheduling {
   Mục đích: Lớp và các buổi học cụ thể.
   
   Các bảng của module (2):
-  • classes: Lớp: một đợt mở của một khóa học, có Coach phụ trách, phòng, sĩ số, giá, quy tắc lặp.
+  • classes: Lớp: một đợt mở của một khóa học, có Huấn luyện viên phụ trách, phòng, sĩ số, giá, quy tắc lặp.
   • sessions: Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn.
   
   Luồng dữ liệu chính:
-  1. classes mở từ courses, có Coach phụ trách, phòng, sĩ số, giá và quy tắc lặp.
+  1. classes mở từ courses, có Huấn luyện viên phụ trách, phòng, sĩ số, giá và quy tắc lặp.
   2. Hệ thống sinh sessions cho đến khi đủ số buổi chuẩn, bỏ qua ngày nghỉ.
-  3. sessions.coach_id và sessions.room_id là Coach và phòng thực của buổi; cơ sở dữ liệu chặn trùng lịch trên hai cột này.
+  3. sessions.coach_id và sessions.room_id là Huấn luyện viên và phòng thực của buổi; cơ sở dữ liệu chặn trùng lịch trên hai cột này.
   
   Cách đọc sơ đồ:
   • Bảng có màu là bảng của module này, hiện đủ cột.

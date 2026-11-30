@@ -1,52 +1,52 @@
 id: UC34
 name: Xem lịch dạy
 priority: Must Have
-actors: Coach
-summary: Coach xem các buổi mình dạy theo tuần hoặc tháng, gồm cả buổi dạy thay, và danh sách học viên đã thanh toán của từng lớp. Coach có quyền phù hợp xem thêm lịch toàn trung tâm.
-trigger: Coach mở "Lịch dạy", hoặc chạm vào thông báo đổi buổi, đổi Coach, dạy thay.
+actors: Huấn luyện viên
+summary: Huấn luyện viên xem các buổi mình dạy theo tuần hoặc tháng, gồm cả buổi dạy thay, và danh sách học viên đã thanh toán của từng lớp. Huấn luyện viên có quyền phù hợp xem thêm lịch toàn trung tâm.
+trigger: Huấn luyện viên mở "Lịch dạy", hoặc chạm vào thông báo đổi buổi, đổi Huấn luyện viên, dạy thay.
 pre:
-  - Coach đã đăng nhập.
+  - Huấn luyện viên đã đăng nhập.
 post:
-  - "Thành công: Coach thấy lịch dạy và danh sách học viên được phép xem. Không có dữ liệu nào thay đổi."
+  - "Thành công: Huấn luyện viên thấy lịch dạy và danh sách học viên được phép xem. Không có dữ liệu nào thay đổi."
   - "Thất bại: không có dữ liệu nào thay đổi."
 refs: FR-2.23, FR-2.21, FR-4.8, NFR-1
 main:
   - actor: Mở "Lịch dạy".
-    system: Hiển thị lịch tuần hiện tại gồm các buổi Coach phụ trách và buổi được gán dạy thay. Mỗi buổi có ngày, giờ, lớp, phòng, số học viên, trạng thái.
+    system: Hiển thị lịch tuần hiện tại gồm các buổi Huấn luyện viên phụ trách và buổi được gán dạy thay. Mỗi buổi có ngày, giờ, lớp, phòng, số học viên, trạng thái.
   - actor: Chọn chế độ "Tuần" hoặc "Tháng", hoặc chuyển sang tuần, tháng khác.
     system: Hiển thị các buổi trong khoảng đã chọn. Buổi dạy thay có nhãn "Dạy thay", buổi đã hủy có nhãn "Đã hủy".
   - actor: Chọn một buổi.
     system: Hiển thị chi tiết buổi gồm lớp, khóa học, phòng, thiết bị của phòng và các nút "Điểm danh" (UC42), "Ghi kết quả" (UC43) khi đang trong hạn.
   - actor: Chọn "Danh sách học viên".
-    system: Hiển thị học viên có đăng ký Đã đăng ký của lớp, gồm họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Ghi chú chấn thương hiển thị khi Coach có quyền `injury.view`.
+    system: Hiển thị học viên có đăng ký Đã đăng ký của lớp, gồm họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Ghi chú chấn thương hiển thị khi Huấn luyện viên có quyền `injury.view`.
 alt:
   - from: 1
-    actor: Trên màn hình "Lịch dạy", Coach có quyền `schedule.view_all` chọn "Lịch toàn trung tâm".
-    system: Hiển thị lịch mọi lớp, lọc được theo phòng, Coach, môn. Chỉ xem lịch, không xem danh sách học viên của lớp khác. Quay lại bước 2 của luồng cơ bản.
+    actor: Trên màn hình "Lịch dạy", Huấn luyện viên có quyền `schedule.view_all` chọn "Lịch toàn trung tâm".
+    system: Hiển thị lịch mọi lớp, lọc được theo phòng, Huấn luyện viên, môn. Chỉ xem lịch, không xem danh sách học viên của lớp khác. Quay lại bước 2 của luồng cơ bản.
   - from: 4
-    actor: Coach mở danh sách học viên từ một buổi mình được gán dạy thay.
-    system: Hiển thị học viên Đã đăng ký của lớp có buổi đó. Ghi chú chấn thương chỉ hiển thị trong ngày dạy, nếu Coach có quyền `injury.view`. Use case kết thúc.
+    actor: Huấn luyện viên mở danh sách học viên từ một buổi mình được gán dạy thay.
+    system: Hiển thị học viên Đã đăng ký của lớp có buổi đó. Ghi chú chấn thương chỉ hiển thị trong ngày dạy, nếu Huấn luyện viên có quyền `injury.view`. Use case kết thúc.
   - from: 1
-    actor: Coach chạm vào thông báo đổi buổi, đổi Coach hoặc dạy thay.
+    actor: Huấn luyện viên chạm vào thông báo đổi buổi, đổi Huấn luyện viên hoặc dạy thay.
     system: Mở thẳng chi tiết buổi liên quan. Quay lại bước 3 của luồng cơ bản.
 exc:
   - from: 2
     actor: ""
-    system: Khi Coach xem lịch theo tuần hoặc tháng, khoảng đang xem không có buổi dạy nào. Hiển thị "Bạn chưa có buổi dạy nào trong khoảng này". Quay lại bước 2 của luồng cơ bản.
+    system: Khi Huấn luyện viên xem lịch theo tuần hoặc tháng, khoảng đang xem không có buổi dạy nào. Hiển thị "Bạn chưa có buổi dạy nào trong khoảng này". Quay lại bước 2 của luồng cơ bản.
   - from: 3
-    actor: Coach mở liên kết tới buổi hoặc lớp không do mình phụ trách hay dạy thay.
+    actor: Huấn luyện viên mở liên kết tới buổi hoặc lớp không do mình phụ trách hay dạy thay.
     system: Báo "Bạn không có quyền xem lớp này" (lỗi 403). Quay lại bước 1 của luồng cơ bản.
   - from: 1
-    actor: Coach không có quyền `schedule.view_all` tìm cách mở lịch toàn trung tâm.
+    actor: Huấn luyện viên không có quyền `schedule.view_all` tìm cách mở lịch toàn trung tâm.
     system: Không hiển thị "Lịch toàn trung tâm". Gọi trực tiếp API thì nhận lỗi 403. Quay lại bước 1 của luồng cơ bản.
 rules:
-  - Coach luôn xem được lịch dạy của mình, gồm buổi dạy thay, và danh sách học viên lớp mình (FR-2.23).
+  - Huấn luyện viên luôn xem được lịch dạy của mình, gồm buổi dạy thay, và danh sách học viên lớp mình (FR-2.23).
   - Danh sách chỉ gồm học viên đã thanh toán. Đăng ký Chờ thanh toán không hiển thị.
-  - Coach dạy thay chỉ thao tác trên buổi được gán (FR-2.21).
+  - Huấn luyện viên dạy thay chỉ thao tác trên buổi được gán (FR-2.21).
   - Có quyền `schedule.view_all` thì xem thêm lịch toàn trung tâm. Quyền này không cho xem danh sách học viên lớp khác.
-  - Ghi chú chấn thương chỉ hiện với quyền `injury.view`, cho Coach phụ trách, và cho Coach dạy thay trong ngày dạy (FR-4.8, NFR-21).
+  - Ghi chú chấn thương chỉ hiện với quyền `injury.view`, cho Huấn luyện viên phụ trách, và cho Huấn luyện viên dạy thay trong ngày dạy (FR-4.8, NFR-21).
   - Mọi kiểm tra phạm vi được thực hiện ở máy chủ (NFR-16).
 data:
   - [Chế độ xem, "", Có, Tuần hoặc Tháng, Tuần]
   - [Khoảng thời gian, Tuần hoặc tháng đang xem, Có, Mặc định là tuần hoặc tháng hiện tại, 30/11/2026–06/12/2026]
-  - [Bộ lọc lịch toàn trung tâm, "Phòng, Coach, môn", Không, Chỉ dùng khi có quyền `schedule.view_all`, Hồ bơi 1]
+  - [Bộ lọc lịch toàn trung tâm, "Phòng, Huấn luyện viên, môn", Không, Chỉ dùng khi có quyền `schedule.view_all`, Hồ bơi 1]

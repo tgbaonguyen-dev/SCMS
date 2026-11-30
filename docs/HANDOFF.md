@@ -12,7 +12,7 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 - **Người dùng phụ trách Backend (.NET).** Frontend do người khác làm, nằm ở `frontend/`: React + TypeScript, Vite, Tailwind CSS v4, oxlint. Không đề xuất stack FE khác.
 - **Ngôn ngữ làm việc:** tiếng Việt.
 - **Quy ước bắt buộc (CLAUDE.md của người dùng):** mỗi câu trả lời cuối kết thúc bằng hai dòng `[Model: …]` và `[Skill Used: …]`, chỉ liệt kê skill thực sự đã gọi.
-- **Đề bài:** 4 vai trò Center Manager, Coach, Member, Receptionist. Flow 1–3 bắt buộc, Flow 4–6 tùy chọn. Đề bài gốc người dùng đã dán trong hội thoại, tóm tắt ở Phụ lục A của SRS (ma trận truy vết 32 dòng).
+- **Đề bài:** 4 vai trò Center Manager (Quản lý), Coach (Huấn luyện viên), Member (Học viên), Receptionist (Lễ tân). Flow 1–3 bắt buộc, Flow 4–6 tùy chọn. Đề bài gốc người dùng đã dán trong hội thoại, tóm tắt ở Phụ lục A của SRS (ma trận truy vết 32 dòng).
 - **Template SRS của trường:** `~/Downloads/SRS.pdf` (chuẩn IEEE 830, có trang bìa, mục lục, use case, biểu đồ hoạt động, đặc tả UC dạng bảng).
 
 ## 2. Cách người dùng làm việc
@@ -101,16 +101,16 @@ node tools/split_dbml.js && node tools/gen_db_readme.js        # sau khi sửa d
 Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 - **Một trung tâm.** Không có: nhiều chi nhánh, PT 1-1, Flow 6, LLM thật, ví, hóa đơn điện tử, **hàng chờ** (đã bỏ), lộ trình và trình độ từng người, tự lấy ngày lễ, xóa dữ liệu theo yêu cầu, quản lý tài sản đầy đủ, đặt lớp theo từng buổi, tập thử.
-- **Tài khoản:** SĐT là định danh, OTP qua SMS. Có tác nhân Khách (chưa đăng nhập). Lễ tân đăng ký hộ, khách tự kích hoạt. Đăng nhập sai 5 lần thì tạm khóa 15 phút. Manager tạo nhân sự, không ai tự khóa mình. Không khóa được Coach còn buổi chưa dạy.
-- **Phân quyền:** quyền chi tiết theo vai trò, **35 quyền**. Manager có toàn quyền và bị khóa. Quyền của Member cố định. Manager bật tắt quyền cho Coach và Lễ tân. Có quyền lõi luôn bật, quyền phụ thuộc, khôi phục mặc định.
+- **Tài khoản:** SĐT là định danh, OTP qua SMS. Có tác nhân Khách (chưa đăng nhập). Lễ tân đăng ký hộ, khách tự kích hoạt. Đăng nhập sai 5 lần thì tạm khóa 15 phút. Quản lý tạo nhân sự, không ai tự khóa mình. Không khóa được Huấn luyện viên còn buổi chưa dạy.
+- **Phân quyền:** quyền chi tiết theo vai trò, **35 quyền**. Quản lý có toàn quyền và bị khóa. Quyền của Học viên cố định. Quản lý bật tắt quyền cho Huấn luyện viên và Lễ tân. Có quyền lõi luôn bật, quyền phụ thuộc, khôi phục mặc định.
 - **Gói thành viên:** theo thời hạn, mua nối tiếp, tổng thời hạn còn lại khi mua ≤ 180 ngày. Có cộng bù ngày (được vượt trần). Lượt vào chỉ ghi nhận, không chặn.
-- **Khóa học → Lớp → Buổi:** Manager soạn khóa (đề cương, số buổi chuẩn, sĩ số tối thiểu, giá gợi ý). Lớp mở từ khóa, sinh buổi đủ số buổi chuẩn, bỏ ngày nghỉ. Chống trùng phòng và trùng Coach ở cơ sở dữ liệu. Sĩ số không vượt sức chứa, phòng phải phù hợp môn. Có dạy thay, đổi Coach, cảnh báo thiếu sĩ số. **Manager tự chọn phòng** khi tạo lớp và khi đổi phòng; hệ thống chỉ lọc phòng hợp lệ và kiểm tra xung đột, không tự xếp hay gợi ý phòng (chốt Q65).
-- **Đăng ký lớp:** theo cả khóa. Lớp đầy thì hiện "Đã đầy", không có hàng chờ. Cùng môn chỉ một lớp mỗi lúc, không trùng giờ. Member hủy được trước buổi đầu, không hoàn tiền.
+- **Khóa học → Lớp → Buổi:** Quản lý soạn khóa (đề cương, số buổi chuẩn, sĩ số tối thiểu, giá gợi ý). Lớp mở từ khóa, sinh buổi đủ số buổi chuẩn, bỏ ngày nghỉ. Chống trùng phòng và trùng Huấn luyện viên ở cơ sở dữ liệu. Sĩ số không vượt sức chứa, phòng phải phù hợp môn. Có dạy thay, đổi Huấn luyện viên, cảnh báo thiếu sĩ số. **Quản lý tự chọn phòng** khi tạo lớp và khi đổi phòng; hệ thống chỉ lọc phòng hợp lệ và kiểm tra xung đột, không tự xếp hay gợi ý phòng (chốt Q65).
+- **Đăng ký lớp:** theo cả khóa. Lớp đầy thì hiện "Đã đầy", không có hàng chờ. Cùng môn chỉ một lớp mỗi lúc, không trùng giờ. Học viên hủy được trước buổi đầu, không hoàn tiền.
 - **Thanh toán:** VietQR qua webhook và tiền mặt. Đơn hạn 15 phút, không làm mới. Khoản tiền bất thường (FR-3.6): tiền về trễ thì tự hoàn tất nếu còn chỗ; lớp hết chỗ, đơn đã hủy hoặc lệch tiền thì chuyển "Cần xử lý"; trả trùng thì đánh dấu. Nhân viên xử lý bằng chấp nhận, chuyển lớp hoặc hoàn tiền ngoài hệ thống. Gọi là **biên nhận thanh toán**, không phải hóa đơn.
 - **Không hoàn tiền** khi lỗi do khách. Chỉ hoàn khi trung tâm hủy lớp hoặc khi đơn ở trạng thái Cần xử lý.
-- **Đào tạo:** điểm danh và kết quả chốt lúc 23:59 ngày học. Kế hoạch tập có phiên bản. Nhận xét tự do. Coach gửi thông báo, bài tập về nhà. Học viên đánh giá lớp và Coach sau khi kết thúc. Manager xem được mọi hoạt động đào tạo.
-- **Sức khỏe (mới):** chỉ số cơ thể theo ngày (4 nhóm, 15 chỉ số, đều không bắt buộc) và khai báo sức khỏe 9 câu dựa trên PAR-Q+. Chỉ Member, Coach phụ trách, Manager xem; Lễ tân không xem. AI chỉ dùng chỉ số cơ thể, không dùng khai báo và sinh hiệu.
-- **AI:** chỉ bản giả lập. Coach duyệt rồi mới lưu. Dữ liệu ẩn danh, cần Member đồng ý. 20 lượt mỗi Coach mỗi ngày.
+- **Đào tạo:** điểm danh và kết quả chốt lúc 23:59 ngày học. Kế hoạch tập có phiên bản. Nhận xét tự do. Huấn luyện viên gửi thông báo, bài tập về nhà. Học viên đánh giá lớp và Huấn luyện viên sau khi kết thúc. Quản lý xem được mọi hoạt động đào tạo.
+- **Sức khỏe (mới):** chỉ số cơ thể theo ngày (4 nhóm, 15 chỉ số, đều không bắt buộc) và khai báo sức khỏe 9 câu dựa trên PAR-Q+. Chỉ Học viên, Huấn luyện viên phụ trách, Quản lý xem; Lễ tân không xem. AI chỉ dùng chỉ số cơ thể, không dùng khai báo và sinh hiệu.
+- **AI:** chỉ bản giả lập. Huấn luyện viên duyệt rồi mới lưu. Dữ liệu ẩn danh, cần Học viên đồng ý. 20 lượt mỗi Huấn luyện viên mỗi ngày.
 - **Phòng và thiết bị:** phòng có ảnh, môn phù hợp, trạng thái. Thiết bị theo phòng (tổng, đang hỏng), báo hỏng qua phiếu hỗ trợ.
 
 ## 6. Kiến trúc và tech stack BE (đã thống nhất hướng chung)
@@ -125,7 +125,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
 1. Người dùng duyệt **Phụ lục E** (giả định). Dòng nào bị bác thì sửa YAML của UC tương ứng và `_NOTES-A.md`.
-2. Viết **`db/schema.sql` đầy đủ**: CHECK cho enum và khoảng giá trị, ràng buộc loại trừ trên `sessions`, unique một phần trên `enrollments`, CHECK đúng một khóa ngoại trên `orders`, trigger chặn sửa `audit_logs` và `invoices`, dữ liệu khởi tạo (roles, permissions, role_permissions, system_settings, Manager đầu tiên).
+2. Viết **`db/schema.sql` đầy đủ**: CHECK cho enum và khoảng giá trị, ràng buộc loại trừ trên `sessions`, unique một phần trên `enrollments`, CHECK đúng một khóa ngoại trên `orders`, trigger chặn sửa `audit_logs` và `invoices`, dữ liệu khởi tạo (roles, permissions, role_permissions, system_settings, Quản lý đầu tiên).
 3. Vẽ lại **C4** (C1, C2, C3) theo mô hình mới. Skill: `archify` hoặc `diagram-design` (chọn một).
 4. **SRS tiếng Anh:** tạo `src-en/` (dịch các file .md và YAML), chạy `build.py en` và `build_docx.js en`.
 5. Dựng solution .NET, làm theo thứ tự: nền (Identity, phân quyền, audit) → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Skill: `entity-framework-core`.

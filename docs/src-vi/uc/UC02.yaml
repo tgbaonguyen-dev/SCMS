@@ -1,12 +1,12 @@
 id: UC02
 name: Kích hoạt tài khoản do Lễ tân tạo
 priority: Must Have
-actors: "Member có tài khoản Chưa kích hoạt (chính); Dịch vụ SMS (phụ)"
+actors: "Học viên có tài khoản Chưa kích hoạt (chính); Dịch vụ SMS (phụ)"
 summary: Khách đã được Lễ tân đăng ký hộ tự xác minh số điện thoại bằng OTP và đặt mật khẩu để dùng ứng dụng.
 trigger: Khách chọn "Kích hoạt tài khoản" sau khi nhận SMS hướng dẫn. Hoặc khách được chuyển từ UC01 khi nhập SĐT do Lễ tân đã đăng ký.
 pre:
   - Khách chưa đăng nhập.
-  - Có tài khoản Member ở trạng thái Chưa kích hoạt gắn với SĐT của khách (tạo ở UC09).
+  - Có tài khoản Học viên ở trạng thái Chưa kích hoạt gắn với SĐT của khách (tạo ở UC09).
   - Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).
 post:
   - "Thành công: tài khoản chuyển Hoạt động, khách đã đăng nhập. Mã thành viên, gói, lớp và đơn đã có trước đó giữ nguyên."

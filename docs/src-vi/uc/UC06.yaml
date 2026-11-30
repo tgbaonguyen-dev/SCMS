@@ -1,7 +1,7 @@
 id: UC06
 name: Đổi mật khẩu
 priority: Must Have
-actors: Member, Coach, Lễ tân, Manager
+actors: Học viên, Huấn luyện viên, Lễ tân, Quản lý
 summary: Người dùng đã đăng nhập đổi mật khẩu bằng cách nhập mật khẩu hiện tại và mật khẩu mới. Nhân sự dùng mật khẩu tạm bắt buộc đổi ở lần đăng nhập đầu.
 trigger: Người dùng chọn "Đổi mật khẩu" trong menu tài khoản, hoặc nhân sự bị chuyển tới sau khi đăng nhập bằng mật khẩu tạm (UC03).
 pre:

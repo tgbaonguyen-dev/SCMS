@@ -1,11 +1,11 @@
 id: UC10
 name: Tra cứu thành viên và ghi nhận lượt vào
 priority: Must Have
-actors: "Lễ tân (quyền lõi `member.view`; ghi lượt vào cần `checkin.create`); Manager"
+actors: "Lễ tân (quyền lõi `member.view`; ghi lượt vào cần `checkin.create`); Quản lý"
 summary: Lễ tân tìm thành viên để xem tình trạng gói và lớp, rồi ghi nhận lượt vào khi thành viên đến trung tâm.
 trigger: Thành viên đến quầy, hoặc Lễ tân cần xem thông tin một thành viên.
 pre:
-  - Lễ tân hoặc Manager đã đăng nhập.
+  - Lễ tân hoặc Quản lý đã đăng nhập.
 post:
   - "Thành công: người dùng thấy hồ sơ thành viên. Nếu chọn ghi lượt vào thì một lượt vào được lưu kèm thời điểm và người ghi."
   - "Thất bại: không có lượt vào nào được lưu."

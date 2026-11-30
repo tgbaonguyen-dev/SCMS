@@ -1,7 +1,7 @@
 id: UC05
 name: Quên mật khẩu
 priority: Must Have
-actors: "Member, Coach, Lễ tân, Manager (chính); Dịch vụ SMS (phụ)"
+actors: "Học viên, Huấn luyện viên, Lễ tân, Quản lý (chính); Dịch vụ SMS (phụ)"
 summary: Người dùng quên mật khẩu đặt lại mật khẩu mới bằng OTP gửi tới số điện thoại đã đăng ký.
 trigger: Người dùng chọn "Quên mật khẩu" ở màn hình đăng nhập.
 pre:

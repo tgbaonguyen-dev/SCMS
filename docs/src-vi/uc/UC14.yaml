@@ -1,11 +1,11 @@
 id: UC14
 name: Quản lý danh mục gói thành viên
 priority: Must Have
-actors: Manager
-summary: Manager thêm, sửa, ngừng bán, bán lại hoặc xóa gói thành viên trong danh mục, gồm tên, giá, thời hạn và mô tả.
+actors: Quản lý
+summary: Quản lý thêm, sửa, ngừng bán, bán lại hoặc xóa gói thành viên trong danh mục, gồm tên, giá, thời hạn và mô tả.
 trigger: Trung tâm ra gói mới, đổi giá, hoặc thôi bán một gói.
 pre:
-  - Manager đã đăng nhập.
+  - Quản lý đã đăng nhập.
 post:
   - "Thành công: danh mục gói được cập nhật. Mọi thao tác thêm, sửa, ngừng bán, bán lại, xóa gói đều được ghi nhật ký."
   - "Thất bại: danh mục giữ nguyên."
@@ -21,38 +21,38 @@ main:
     system: Lưu gói ở trạng thái Đang bán, ghi nhật ký, cập nhật danh sách và báo "Đã thêm gói thành viên".
 alt:
   - from: 2
-    actor: Khi xem danh sách, Manager chọn một gói, chọn "Sửa", đổi thông tin rồi chọn "Lưu".
-    system: Kiểm tra như bước 3, lưu và ghi nhật ký giá trị cũ và mới. Đơn và gói của Member đã tạo giữ nguyên giá và thời hạn cũ. Use case kết thúc.
+    actor: Khi xem danh sách, Quản lý chọn một gói, chọn "Sửa", đổi thông tin rồi chọn "Lưu".
+    system: Kiểm tra như bước 3, lưu và ghi nhật ký giá trị cũ và mới. Đơn và gói của Học viên đã tạo giữ nguyên giá và thời hạn cũ. Use case kết thúc.
   - from: 2
-    actor: Khi xem danh sách, Manager chọn một gói Đang bán và chọn "Ngừng bán".
-    system: Hỏi xác nhận. Sau khi xác nhận, gói chuyển Ngừng bán, ghi nhật ký. Gói không còn hiển thị ở UC15 và UC19. Gói Member đã mua không bị ảnh hưởng. Use case kết thúc.
+    actor: Khi xem danh sách, Quản lý chọn một gói Đang bán và chọn "Ngừng bán".
+    system: Hỏi xác nhận. Sau khi xác nhận, gói chuyển Ngừng bán, ghi nhật ký. Gói không còn hiển thị ở UC15 và UC19. Gói Học viên đã mua không bị ảnh hưởng. Use case kết thúc.
   - from: 2
-    actor: Khi xem danh sách, Manager chọn một gói Ngừng bán và chọn "Bán lại".
+    actor: Khi xem danh sách, Quản lý chọn một gói Ngừng bán và chọn "Bán lại".
     system: Gói chuyển Đang bán, ghi nhật ký. Use case kết thúc.
   - from: 2
-    actor: Khi xem danh sách, Manager chọn một gói chưa từng bán và chọn "Xóa".
+    actor: Khi xem danh sách, Quản lý chọn một gói chưa từng bán và chọn "Xóa".
     system: Hỏi xác nhận. Sau khi xác nhận, xóa gói, ghi nhật ký và báo "Đã xóa gói thành viên". Use case kết thúc.
 exc:
   - from: 2
-    actor: Khi xem danh sách, Manager chọn "Xóa" một gói đã từng bán.
+    actor: Khi xem danh sách, Quản lý chọn "Xóa" một gói đã từng bán.
     system: Báo "Gói đã từng được bán, không thể xóa" và gợi ý "Ngừng bán". Danh mục giữ nguyên. Use case kết thúc.
   - from: 2
-    actor: Khi được hỏi xác nhận ngừng bán hoặc xóa gói, Manager chọn "Hủy".
+    actor: Khi được hỏi xác nhận ngừng bán hoặc xóa gói, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận. Danh mục giữ nguyên. Use case kết thúc.
   - from: 3
-    actor: Khi thêm hoặc sửa gói, Manager bỏ trống trường bắt buộc hoặc nhập sai định dạng.
+    actor: Khi thêm hoặc sửa gói, Quản lý bỏ trống trường bắt buộc hoặc nhập sai định dạng.
     system: Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
   - from: 3
-    actor: Khi thêm hoặc sửa gói, Manager nhập thời hạn ngoài khoảng 1–180 ngày.
+    actor: Khi thêm hoặc sửa gói, Quản lý nhập thời hạn ngoài khoảng 1–180 ngày.
     system: Báo "Thời hạn phải từ 1 đến 180 ngày", không lưu. Quay lại bước 3 của luồng cơ bản.
   - from: 3
-    actor: Khi thêm hoặc sửa gói, Manager nhập tên trùng với một gói đã có (không phân biệt hoa thường).
+    actor: Khi thêm hoặc sửa gói, Quản lý nhập tên trùng với một gói đã có (không phân biệt hoa thường).
     system: Báo "Tên gói đã tồn tại", không lưu. Quay lại bước 3 của luồng cơ bản.
 rules:
   - Gói bán theo thời hạn, từ 1 đến 180 ngày (FR-1.9, BR-10).
   - Đổi giá hoặc thời hạn không ảnh hưởng đơn và gói đã tạo.
   - Gói đã từng bán thì không xóa, chỉ ngừng bán.
-  - Chỉ gói Đang bán hiển thị cho Khách, Member và Lễ tân khi mua gói.
+  - Chỉ gói Đang bán hiển thị cho Khách, Học viên và Lễ tân khi mua gói.
   - Thêm, sửa, ngừng bán, bán lại và xóa gói đều được ghi nhật ký (mục {{REF:nhat-ky}}).
 data:
   - [Tên gói, "", Có, "1–150 ký tự, duy nhất", Gói 3 tháng]

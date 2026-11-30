@@ -1,7 +1,7 @@
 id: UC04
 name: Đăng xuất
 priority: Must Have
-actors: Member, Coach, Lễ tân, Manager
+actors: Học viên, Huấn luyện viên, Lễ tân, Quản lý
 summary: Người dùng kết thúc phiên đăng nhập trên thiết bị đang dùng.
 trigger: Người dùng chọn "Đăng xuất" trong menu tài khoản.
 pre:

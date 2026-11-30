@@ -56,7 +56,7 @@ Tổng cộng **43 bảng**, **87 quan hệ**, **24 enum**, chia **7 module**.
 | Thời điểm | `timestamptz`, lưu UTC, hiển thị giờ Việt Nam. Ngày thuần dùng `date` |
 | Trạng thái | Lưu dạng chuỗi (`varchar`) kèm CHECK. Enum trong DBML để hiển thị và kiểm tra giá trị |
 | Chống ghi đè đồng thời | Cột hệ thống `xmin` của PostgreSQL làm RowVersion cho `classes`, `orders` |
-| Chống trùng lịch | Ràng buộc loại trừ (`btree_gist`) trên `sessions` theo phòng và theo Coach |
+| Chống trùng lịch | Ràng buộc loại trừ (`btree_gist`) trên `sessions` theo phòng và theo Huấn luyện viên |
 | Đăng ký trùng | Unique một phần trên `enrollments(class_id, member_id)` với trạng thái còn hiệu lực |
 | Idempotent webhook | `payments.provider_txn_id` unique |
 | Không sửa, không xóa | `invoices` (biên nhận) và `audit_logs` (trigger chặn UPDATE, DELETE) |
@@ -80,7 +80,7 @@ Tổng cộng **43 bảng**, **87 quan hệ**, **24 enum**, chia **7 module**.
 
 #### `roles`
 
-Bốn vai trò cố định: Manager, Coach, Member, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.
+Bốn vai trò cố định: Quản lý, Huấn luyện viên, Học viên, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -92,7 +92,7 @@ Bốn vai trò cố định: Manager, Coach, Member, Lễ tân. Dữ liệu kh�
 
 #### `users`
 
-Mọi tài khoản (Member và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.
+Mọi tài khoản (Học viên và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -108,7 +108,7 @@ Mọi tài khoản (Member và nhân sự). Đăng nhập bằng SĐT + mật kh
 | `login_locked_until` | timestamptz |  |  | Tạm khóa 15 phút sau 5 lần sai |
 | `lock_reason` | varchar(500) |  |  |  |
 | `last_login_at` | timestamptz |  |  |  |
-| `created_by` | bigint | FK → `users.id` |  | Lễ tân đăng ký hộ, Manager tạo nhân sự |
+| `created_by` | bigint | FK → `users.id` |  | Lễ tân đăng ký hộ, Quản lý tạo nhân sự |
 | `created_at` | timestamptz |  | Có | Mặc định now().  |
 | `updated_at` | timestamptz |  | Có | Mặc định now().  |
 
@@ -116,7 +116,7 @@ Chỉ mục: `(role_id)`; `(status)`.
 
 #### `member_profiles`
 
-Hồ sơ riêng của Member, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.
+Hồ sơ riêng của Học viên, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -126,9 +126,9 @@ Hồ sơ riêng của Member, quan hệ 1–1 với users. Gồm mã thành viê
 | `gender` | gender |  | Có |  |
 | `avatar_url` | varchar(500) |  |  |  |
 | `training_goal` | text |  |  |  |
-| `injury_note` | text |  |  | Chỉ Coach phụ trách và Manager xem |
+| `injury_note` | text |  |  | Chỉ Huấn luyện viên phụ trách và Quản lý xem |
 | `health_answers` | jsonb |  |  | 9 câu khai báo dựa trên PAR-Q+: {heart_or_bp, chest_pain, dizziness, chronic_condition, medication, bone_joint, supervised_only, pregnant, recent_surgery}, mỗi câu true/false/null |
-| `has_health_flag` | boolean |  | Có | Mặc định false. Có ít nhất một câu Có, để hiện cảnh báo cho Coach |
+| `has_health_flag` | boolean |  | Có | Mặc định false. Có ít nhất một câu Có, để hiện cảnh báo cho Huấn luyện viên |
 | `health_note` | text |  |  |  |
 | `health_declared_at` | timestamptz |  |  |  |
 | `emergency_contact_name` | varchar(100) |  |  | Bắt buộc nếu dưới 16 tuổi |
@@ -140,7 +140,7 @@ Hồ sơ riêng của Member, quan hệ 1–1 với users. Gồm mã thành viê
 
 #### `coach_profiles`
 
-Hồ sơ công khai của Coach, quan hệ 1–1 với users. Hiện trên trang lớp và trang Coach. Dùng ở UC18.
+Hồ sơ công khai của Huấn luyện viên, quan hệ 1–1 với users. Hiện trên trang lớp và trang Huấn luyện viên. Dùng ở UC18.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -170,7 +170,7 @@ Danh mục 35 quyền cấu hình được (ví dụ payment.cash). parent_id l�
 
 #### `role_permissions`
 
-Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Coach và Lễ tân. Dùng ở UC13.
+Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Huấn luyện viên và Lễ tân. Dùng ở UC13.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -236,7 +236,7 @@ Danh mục môn học (Yoga, Bơi, Boxing…). Môn đã có khóa học thì ch
 
 #### `courses`
 
-Khóa học: mẫu do Manager soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.
+Khóa học: mẫu do Quản lý soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -330,7 +330,7 @@ Chỉ mục: `(room_id, starts_at)`.
 
 #### `holiday_closures`
 
-Ngày nghỉ lễ do Manager nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.
+Ngày nghỉ lễ do Quản lý nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -347,14 +347,14 @@ Ngày nghỉ lễ do Manager nhập tay. Buổi rơi vào ngày nghỉ bị bỏ
 
 #### `classes`
 
-Lớp: một đợt mở của một khóa học, có Coach phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.
+Lớp: một đợt mở của một khóa học, có Huấn luyện viên phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
 | `id` | bigint | PK | Có | Tự tăng. |
 | `course_id` | bigint | FK → `courses.id` | Có |  |
 | `name` | varchar(150) |  | Có |  |
-| `coach_id` | bigint | FK → `users.id` | Có | Coach phụ trách |
+| `coach_id` | bigint | FK → `users.id` | Có | Huấn luyện viên phụ trách |
 | `room_id` | bigint | FK → `rooms.id` | Có | Phòng mặc định khi sinh lịch |
 | `capacity` | smallint |  | Có | ≤ sức chứa phòng (BR-14) |
 | `price` | bigint |  | Có | Có thể bằng 0 |
@@ -375,7 +375,7 @@ Chỉ mục: `(course_id)`; `(coach_id)`; `(status)`.
 
 #### `sessions`
 
-Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Coach thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Coach với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.
+Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Huấn luyện viên thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Huấn luyện viên với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -385,7 +385,7 @@ Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. c
 | `starts_at` | timestamptz |  | Có |  |
 | `ends_at` | timestamptz |  | Có |  |
 | `room_id` | bigint | FK → `rooms.id` | Có |  |
-| `coach_id` | bigint | FK → `users.id` | Có | Coach dạy buổi này (phụ trách hoặc dạy thay) |
+| `coach_id` | bigint | FK → `users.id` | Có | Huấn luyện viên dạy buổi này (phụ trách hoặc dạy thay) |
 | `is_substitute` | boolean |  | Có | Mặc định false.  |
 | `status` | session_status |  | Có | Mặc định SCHEDULED.  |
 | `cancel_reason` | varchar(500) |  |  |  |
@@ -412,7 +412,7 @@ Danh mục gói thành viên: giá, thời hạn (1–180 ngày). Gói đã bán
 
 #### `memberships`
 
-Gói Member đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.
+Gói Học viên đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -460,7 +460,7 @@ Chỉ mục: `(member_id, checked_in_at)`.
 
 #### `enrollments`
 
-Đăng ký lớp của Member. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.
+Đăng ký lớp của Học viên. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -568,7 +568,7 @@ Ghi nhận hoàn tiền làm ngoài hệ thống, kèm mã giao dịch ngân hà
 
 #### `attendances`
 
-Điểm danh từng buổi: Có mặt, Đi trễ, Vắng. Chốt lúc 23:59 ngày diễn ra buổi, sau đó chỉ Manager sửa (BR-12). Dùng ở UC42.
+Điểm danh từng buổi: Có mặt, Đi trễ, Vắng. Chốt lúc 23:59 ngày diễn ra buổi, sau đó chỉ Quản lý sửa (BR-12). Dùng ở UC42.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -632,7 +632,7 @@ Chỉ mục: `(plan_id, version_no)` unique.
 
 #### `progress_notes`
 
-Nhận xét tiến độ tự do của Coach cho học viên. Sửa, xóa được trong 24 giờ. Dùng ở UC45.
+Nhận xét tiến độ tự do của Huấn luyện viên cho học viên. Sửa, xóa được trong 24 giờ. Dùng ở UC45.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -643,13 +643,13 @@ Nhận xét tiến độ tự do của Coach cho học viên. Sửa, xóa đư�
 | `content` | text |  | Có |  |
 | `created_at` | timestamptz |  | Có | Mặc định now().  |
 | `updated_at` | timestamptz |  |  |  |
-| `deleted_at` | timestamptz |  |  | Coach sửa, xóa trong 24 giờ |
+| `deleted_at` | timestamptz |  |  | Huấn luyện viên sửa, xóa trong 24 giờ |
 
 Chỉ mục: `(member_id, class_id)`.
 
 #### `coach_messages`
 
-Thông báo hoặc bài tập về nhà Coach gửi cho lớp hoặc một học viên. Gửi rồi không sửa. Dùng ở UC46.
+Thông báo hoặc bài tập về nhà Huấn luyện viên gửi cho lớp hoặc một học viên. Gửi rồi không sửa. Dùng ở UC46.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -679,14 +679,14 @@ Người nhận của từng tin và thời điểm đã xem.
 
 #### `class_reviews`
 
-Đánh giá lớp và Coach của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày. Coach chỉ xem điểm trung bình. Dùng ở UC48.
+Đánh giá lớp và Huấn luyện viên của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày. Huấn luyện viên chỉ xem điểm trung bình. Dùng ở UC48.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
 | `id` | bigint | PK | Có | Tự tăng. |
 | `class_id` | bigint | FK → `classes.id` | Có |  |
 | `member_id` | bigint | FK → `users.id` | Có |  |
-| `coach_id` | bigint | FK → `users.id` | Có | Coach phụ trách lúc lớp kết thúc |
+| `coach_id` | bigint | FK → `users.id` | Có | Huấn luyện viên phụ trách lúc lớp kết thúc |
 | `class_rating` | smallint |  | Có | 1–5 |
 | `coach_rating` | smallint |  | Có | 1–5 |
 | `comment` | text |  |  |  |
@@ -721,7 +721,7 @@ Lịch sử chỉ số cơ thể theo ngày: cơ bản, thành phần cơ thể,
 | `bp_systolic` | smallint |  |  | mmHg |
 | `bp_diastolic` | smallint |  |  | mmHg, nhỏ hơn tâm thu |
 | `note` | varchar(500) |  |  |  |
-| `recorded_by` | bigint | FK → `users.id` | Có | Member hoặc Coach phụ trách |
+| `recorded_by` | bigint | FK → `users.id` | Có | Học viên hoặc Huấn luyện viên phụ trách |
 | `created_at` | timestamptz |  | Có | Mặc định now().  |
 | `updated_at` | timestamptz |  |  |  |
 
@@ -729,7 +729,7 @@ Chỉ mục: `(member_id, measured_on)`.
 
 #### `ai_recommendations`
 
-Mỗi lần Coach yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái. AI không tự lưu vào kế hoạch. Lần lỗi được hoàn lượt. Dùng ở UC49.
+Mỗi lần Huấn luyện viên yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái. AI không tự lưu vào kế hoạch. Lần lỗi được hoàn lượt. Dùng ở UC49.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
@@ -752,12 +752,12 @@ Chỉ mục: `(coach_id, created_at)`.
 
 #### `support_tickets`
 
-Phiếu hỗ trợ: Member tạo, Lễ tân tạo hộ, Coach báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.
+Phiếu hỗ trợ: Học viên tạo, Lễ tân tạo hộ, Huấn luyện viên báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
 | `id` | bigint | PK | Có | Tự tăng. |
-| `owner_id` | bigint | FK → `users.id` | Có | Người yêu cầu (Member, Coach hoặc Lễ tân) |
+| `owner_id` | bigint | FK → `users.id` | Có | Người yêu cầu (Học viên, Huấn luyện viên hoặc Lễ tân) |
 | `created_by` | bigint | FK → `users.id` | Có | Khác owner khi Lễ tân tạo hộ |
 | `category` | ticket_category |  | Có |  |
 | `title` | varchar(150) |  | Có |  |

@@ -1,11 +1,11 @@
 id: UC07
 name: Cập nhật hồ sơ cá nhân
 priority: Must Have
-actors: Member
-summary: Member xem và sửa thông tin cá nhân, mục tiêu tập luyện, ghi chú chấn thương, khai báo sức khỏe, người liên hệ khẩn cấp. Member cũng bật hoặc tắt đồng ý dùng dữ liệu cho AI.
-trigger: Member mở "Hồ sơ của tôi". Hoặc Member được chuyển tới sau khi kích hoạt (UC02), hay khi thiếu người liên hệ khẩn cấp lúc mua gói, đăng ký lớp.
+actors: Học viên
+summary: Học viên xem và sửa thông tin cá nhân, mục tiêu tập luyện, ghi chú chấn thương, khai báo sức khỏe, người liên hệ khẩn cấp. Học viên cũng bật hoặc tắt đồng ý dùng dữ liệu cho AI.
+trigger: Học viên mở "Hồ sơ của tôi". Hoặc Học viên được chuyển tới sau khi kích hoạt (UC02), hay khi thiếu người liên hệ khẩn cấp lúc mua gói, đăng ký lớp.
 pre:
-  - Member đã đăng nhập.
+  - Học viên đã đăng nhập.
 post:
   - "Thành công: hồ sơ được cập nhật. Thay đổi về đồng ý cho AI có hiệu lực từ thời điểm lưu."
   - "Thất bại: hồ sơ giữ nguyên giá trị trước khi sửa."
@@ -21,34 +21,34 @@ main:
     system: Lưu hồ sơ và báo "Đã cập nhật hồ sơ".
 alt:
   - from: 1
-    actor: Khi xem hồ sơ, Member chọn "Đổi số điện thoại".
+    actor: Khi xem hồ sơ, Học viên chọn "Đổi số điện thoại".
     system: Chuyển sang UC08. Use case kết thúc.
   - from: 1
-    actor: Member được chuyển tới từ UC15 hoặc UC27 vì dưới 16 tuổi mà thiếu người liên hệ khẩn cấp.
+    actor: Học viên được chuyển tới từ UC15 hoặc UC27 vì dưới 16 tuổi mà thiếu người liên hệ khẩn cấp.
     system: Hiển thị hồ sơ, đánh dấu hai trường người liên hệ khẩn cấp và nhắc "Vui lòng bổ sung người liên hệ khẩn cấp". Tiếp tục bước 2 của luồng cơ bản.
   - from: 2
-    actor: Khi sửa hồ sơ, Member đánh dấu ô "Đồng ý dùng dữ liệu tập luyện cho gợi ý AI" và chọn "Lưu".
-    system: Lưu như bước 4. Từ thời điểm này, dữ liệu tập luyện đã ẩn danh của Member được dùng cho gợi ý AI. Use case kết thúc.
+    actor: Khi sửa hồ sơ, Học viên đánh dấu ô "Đồng ý dùng dữ liệu tập luyện cho gợi ý AI" và chọn "Lưu".
+    system: Lưu như bước 4. Từ thời điểm này, dữ liệu tập luyện đã ẩn danh của Học viên được dùng cho gợi ý AI. Use case kết thúc.
   - from: 2
-    actor: Khi sửa hồ sơ, Member bỏ đánh dấu ô đồng ý cho AI và chọn "Lưu".
-    system: Lưu như bước 4. Từ thời điểm này, dữ liệu của Member không được dùng cho gợi ý AI. Các gợi ý cũ vẫn lưu để đối chiếu. Use case kết thúc.
+    actor: Khi sửa hồ sơ, Học viên bỏ đánh dấu ô đồng ý cho AI và chọn "Lưu".
+    system: Lưu như bước 4. Từ thời điểm này, dữ liệu của Học viên không được dùng cho gợi ý AI. Các gợi ý cũ vẫn lưu để đối chiếu. Use case kết thúc.
 exc:
   - from: 2
-    actor: Khi sửa hồ sơ, Member bỏ trống trường bắt buộc hoặc nhập sai định dạng.
+    actor: Khi sửa hồ sơ, Học viên bỏ trống trường bắt buộc hoặc nhập sai định dạng.
     system: Báo lỗi tại trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.
   - from: 2
-    actor: Khi sửa hồ sơ, Member tải ảnh đại diện sai định dạng hoặc lớn hơn 5 MB.
+    actor: Khi sửa hồ sơ, Học viên tải ảnh đại diện sai định dạng hoặc lớn hơn 5 MB.
     system: Báo "Ảnh phải là JPG, PNG hoặc WebP, tối đa 5 MB", giữ ảnh cũ. Quay lại bước 2 của luồng cơ bản.
   - from: 3
-    actor: Khi lưu hồ sơ, Member dưới 16 tuổi để trống người liên hệ khẩn cấp.
+    actor: Khi lưu hồ sơ, Học viên dưới 16 tuổi để trống người liên hệ khẩn cấp.
     system: Báo "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp" tại hai trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.
 rules:
   - SĐT và mã thành viên không sửa ở use case này. Đổi SĐT dùng UC08.
   - Email là tùy chọn, chỉ dùng để gửi thông báo (FR-1.4).
   - Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).
-  - Mặc định không đồng ý cho AI. Chỉ dữ liệu đã ẩn danh của Member đồng ý mới được dùng cho AI (FR-1.6, FR-5.7, NFR-4).
-  - Ghi chú chấn thương và khai báo sức khỏe chỉ Coach phụ trách, Coach dạy thay trong ngày dạy và Manager xem được. Lễ tân không xem được (FR-4.8, NFR-21).
-  - Khai báo sức khỏe không bắt buộc. Có ít nhất một câu Có thì Coach phụ trách thấy cảnh báo trên danh sách học viên, Member thấy lời khuyên hỏi ý kiến bác sĩ. Không chặn đăng ký lớp (FR-1.24).
+  - Mặc định không đồng ý cho AI. Chỉ dữ liệu đã ẩn danh của Học viên đồng ý mới được dùng cho AI (FR-1.6, FR-5.7, NFR-4).
+  - Ghi chú chấn thương và khai báo sức khỏe chỉ Huấn luyện viên phụ trách, Huấn luyện viên dạy thay trong ngày dạy và Quản lý xem được. Lễ tân không xem được (FR-4.8, NFR-21).
+  - Khai báo sức khỏe không bắt buộc. Có ít nhất một câu Có thì Huấn luyện viên phụ trách thấy cảnh báo trên danh sách học viên, Học viên thấy lời khuyên hỏi ý kiến bác sĩ. Không chặn đăng ký lớp (FR-1.24).
   - Khai báo sức khỏe không được gửi cho AI (FR-5.7). Chỉ số cơ thể được ghi ở UC50.
 data:
   - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Nguyễn Thị Lan]
@@ -57,7 +57,7 @@ data:
   - [Email, Chỉ để nhận thông báo, Không, "Đúng định dạng email, tối đa 254 ký tự", lan.nguyen@example.com]
   - [Ảnh đại diện, "", Không, "JPG, PNG hoặc WebP, tối đa 5 MB", ""]
   - [Mục tiêu tập luyện, Văn bản tự do, Không, Tối đa 2.000 ký tự, Giảm 5 kg trong 3 tháng]
-  - [Ghi chú chấn thương, Coach phụ trách xem được (FR-4.8), Không, Tối đa 2.000 ký tự, Đau gối phải khi chạy]
+  - [Ghi chú chấn thương, Huấn luyện viên phụ trách xem được (FR-4.8), Không, Tối đa 2.000 ký tự, Đau gối phải khi chạy]
   - [Khai báo sức khỏe, "9 câu Có/Không dựa trên PAR-Q+ (FR-1.24)", Không, Mỗi câu Có hoặc Không hoặc để trống, "Bệnh tim hoặc huyết áp cao: Có"]
   - [Ghi chú sức khỏe, Mô tả thêm khi có câu trả lời Có, Không, Tối đa 2.000 ký tự, Đang dùng thuốc huyết áp]
   - [Tên người liên hệ khẩn cấp, "", Có nếu dưới 16 tuổi, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Trần Văn Hùng]
