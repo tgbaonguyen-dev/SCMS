@@ -44,6 +44,7 @@ Phạm vi theo các luồng của đề bài:
 - Xóa hoặc ẩn danh hóa dữ liệu cá nhân theo yêu cầu. Tự động lấy ngày nghỉ lễ.
 - Quản lý tài sản đầy đủ (mã từng thiết bị, lịch bảo trì, kho, khấu hao).
 - Tạo vai trò mới, cấp quyền riêng cho từng người.
+- Hệ thống tự chọn, tự xếp hoặc xếp hạng gợi ý phòng cho lớp và buổi học. Manager luôn là người chọn phòng.
 
 ## Từ điển thuật ngữ
 

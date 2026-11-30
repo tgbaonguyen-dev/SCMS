@@ -60,7 +60,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 |---|---|
 | FR-2.1 | Manager quản lý **môn học** (danh mục cố định) |
 | FR-2.2 | Manager quản lý **phòng**: tên, loại, **sức chứa**, diện tích (m²), vị trí, mô tả, ảnh, **danh sách môn phù hợp**, trạng thái `Hoạt động` hoặc `Ngừng sử dụng`. Phòng ngừng sử dụng không chọn được cho lớp hoặc buổi mới |
-| FR-2.3 | Manager tạo **lớp** từ một khóa học: Coach, sĩ số, giá (mặc định lấy giá gợi ý của khóa, có thể bằng 0), ngày bắt đầu, quy tắc lặp (ví dụ thứ 2-4-6, 18:00–19:00), phòng. Chỉ chọn được phòng phù hợp môn (BR-15), sĩ số không vượt sức chứa phòng (BR-14). Chỉ Manager đặt giá |
+| FR-2.3 | Manager tạo **lớp** từ một khóa học: Coach, sĩ số, giá (mặc định lấy giá gợi ý của khóa, có thể bằng 0), ngày bắt đầu, quy tắc lặp (ví dụ thứ 2-4-6, 18:00–19:00), phòng. **Manager chọn phòng.** Hệ thống chỉ hiện các phòng Hoạt động và phù hợp môn (BR-15), kiểm tra sức chứa (BR-14) và xung đột lịch, không tự chọn hay xếp hạng phòng. Chỉ Manager đặt giá |
 | FR-2.4 | Hệ thống sinh các **buổi** từ ngày bắt đầu theo quy tắc lặp **cho đến khi đủ số buổi chuẩn** của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm |
 | FR-2.5 | Không cho trùng phòng hoặc trùng Coach theo từng buổi, không cho đặt phòng đang bị chặn |
 | FR-2.6 | Manager đặt **chặn phòng** theo khoảng thời gian với loại Bảo trì, Sự kiện hoặc Khác. Đặt trước bao lâu cũng được |

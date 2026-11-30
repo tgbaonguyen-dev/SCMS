@@ -60,6 +60,7 @@ exc:
     actor: ""
     system: Khi lưu lớp, một buổi vừa bị xung đột do một thay đổi khác được lưu trước. Hệ thống báo "Lịch vừa thay đổi, vui lòng kiểm tra lại", không lưu lớp. Quay lại bước 4 của luồng cơ bản.
 rules:
+  - Manager là người chọn phòng. Hệ thống chỉ lọc phòng Hoạt động, phù hợp môn và kiểm tra sức chứa, xung đột; không tự chọn hay xếp hạng gợi ý phòng (FR-2.3).
   - Chỉ chọn được phòng Hoạt động có môn phù hợp với môn của khóa (BR-15).
   - Sĩ số không vượt sức chứa phòng, kể cả phòng đổi riêng cho một buổi (BR-14).
   - Hệ thống sinh buổi cho đến khi đủ số buổi chuẩn của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm (FR-2.4).

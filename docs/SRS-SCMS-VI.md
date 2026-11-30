@@ -49,7 +49,7 @@
 | 0.4 | 30/11/2026 | | Đối chiếu đề bài: quản lý thành viên, lượt vào, đổi SĐT, dạy thay, biên nhận, hồ sơ Coach |
 | 0.5 | 30/11/2026 | | Thông tin phòng, quản lý thiết bị, các quy tắc về sức chứa, ngày nghỉ, khóa Coach |
 | 0.6 | 30/11/2026 | | Phân quyền theo quyền chi tiết (33 quyền) |
-| 0.7 | 30/11/2026 | | Trình bày lại theo mẫu SRS chuẩn IEEE 830. Thêm tác nhân Khách, đổi mật khẩu, đăng xuất, hồ sơ Member chi tiết, quy tắc dữ liệu chung. Đặc tả đầy đủ 50 use case theo khuôn Basic, Alternative, Exception Flow. Bỏ hàng chờ. Bổ sung quy tắc khoản tiền bất thường (tiền về trễ, lệch tiền, trả trùng). Thêm Phụ lục E giả định thiết kế. Thêm chỉ số cơ thể và khai báo sức khỏe (UC50) |
+| 0.7 | 30/11/2026 | | Trình bày lại theo mẫu SRS chuẩn IEEE 830. Thêm tác nhân Khách, đổi mật khẩu, đăng xuất, hồ sơ Member chi tiết, quy tắc dữ liệu chung. Đặc tả đầy đủ 50 use case theo khuôn Basic, Alternative, Exception Flow. Bỏ hàng chờ. Bổ sung quy tắc khoản tiền bất thường (tiền về trễ, lệch tiền, trả trùng). Thêm Phụ lục E giả định thiết kế. Thêm chỉ số cơ thể và khai báo sức khỏe (UC50). Chốt Manager tự chọn phòng |
 
 <div style="page-break-after: always;"></div>
 
@@ -368,6 +368,7 @@ Phạm vi theo các luồng của đề bài:
 - Xóa hoặc ẩn danh hóa dữ liệu cá nhân theo yêu cầu. Tự động lấy ngày nghỉ lễ.
 - Quản lý tài sản đầy đủ (mã từng thiết bị, lịch bảo trì, kho, khấu hao).
 - Tạo vai trò mới, cấp quyền riêng cho từng người.
+- Hệ thống tự chọn, tự xếp hoặc xếp hạng gợi ý phòng cho lớp và buổi học. Manager luôn là người chọn phòng.
 
 <a id="sec-1-3"></a>
 
@@ -533,7 +534,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 |---|---|
 | FR-2.1 | Manager quản lý **môn học** (danh mục cố định) |
 | FR-2.2 | Manager quản lý **phòng**: tên, loại, **sức chứa**, diện tích (m²), vị trí, mô tả, ảnh, **danh sách môn phù hợp**, trạng thái `Hoạt động` hoặc `Ngừng sử dụng`. Phòng ngừng sử dụng không chọn được cho lớp hoặc buổi mới |
-| FR-2.3 | Manager tạo **lớp** từ một khóa học: Coach, sĩ số, giá (mặc định lấy giá gợi ý của khóa, có thể bằng 0), ngày bắt đầu, quy tắc lặp (ví dụ thứ 2-4-6, 18:00–19:00), phòng. Chỉ chọn được phòng phù hợp môn (BR-15), sĩ số không vượt sức chứa phòng (BR-14). Chỉ Manager đặt giá |
+| FR-2.3 | Manager tạo **lớp** từ một khóa học: Coach, sĩ số, giá (mặc định lấy giá gợi ý của khóa, có thể bằng 0), ngày bắt đầu, quy tắc lặp (ví dụ thứ 2-4-6, 18:00–19:00), phòng. **Manager chọn phòng.** Hệ thống chỉ hiện các phòng Hoạt động và phù hợp môn (BR-15), kiểm tra sức chứa (BR-14) và xung đột lịch, không tự chọn hay xếp hạng phòng. Chỉ Manager đặt giá |
 | FR-2.4 | Hệ thống sinh các **buổi** từ ngày bắt đầu theo quy tắc lặp **cho đến khi đủ số buổi chuẩn** của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm |
 | FR-2.5 | Không cho trùng phòng hoặc trùng Coach theo từng buổi, không cho đặt phòng đang bị chặn |
 | FR-2.6 | Manager đặt **chặn phòng** theo khoảng thời gian với loại Bảo trì, Sự kiện hoặc Khác. Đặt trước bao lâu cũng được |
@@ -2314,13 +2315,14 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi kiểm tra lịch, có buổi bị trùng phòng, trùng Coach hoặc rơi vào phòng bị chặn. Hệ thống đánh dấu từng buổi kèm lý do và khóa nút &quot;Lưu&quot;. Manager đổi giờ, phòng riêng buổi đó, hoặc đổi thông tin và xem trước lại. Quay lại bước 5 của luồng cơ bản khi hết xung đột.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Khi lưu lớp, một buổi vừa bị xung đột do một thay đổi khác được lưu trước. Hệ thống báo &quot;Lịch vừa thay đổi, vui lòng kiểm tra lại&quot;, không lưu lớp. Quay lại bước 4 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Chỉ chọn được phòng Hoạt động có môn phù hợp với môn của khóa (BR-15).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Sĩ số không vượt sức chứa phòng, kể cả phòng đổi riêng cho một buổi (BR-14).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Hệ thống sinh buổi cho đến khi đủ số buổi chuẩn của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm (FR-2.4).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Không cho trùng phòng, trùng Coach theo từng buổi, không đặt vào phòng đang bị chặn (FR-2.5). Ràng buộc được kiểm tra cả ở mức cơ sở dữ liệu (NFR-2).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Chỉ Manager đặt giá lớp. Giá mặc định lấy giá gợi ý của khóa, có thể bằng 0 (FR-2.3).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Lớp mới luôn ở trạng thái Nháp, chưa hiển thị cho Khách và Member cho đến khi mở đăng ký (UC24).</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Tạo lớp được ghi nhật ký.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Manager là người chọn phòng. Hệ thống chỉ lọc phòng Hoạt động, phù hợp môn và kiểm tra sức chứa, xung đột; không tự chọn hay xếp hạng gợi ý phòng (FR-2.3).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Chỉ chọn được phòng Hoạt động có môn phù hợp với môn của khóa (BR-15).</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Sĩ số không vượt sức chứa phòng, kể cả phòng đổi riêng cho một buổi (BR-14).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Hệ thống sinh buổi cho đến khi đủ số buổi chuẩn của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm (FR-2.4).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Không cho trùng phòng, trùng Coach theo từng buổi, không đặt vào phòng đang bị chặn (FR-2.5). Ràng buộc được kiểm tra cả ở mức cơ sở dữ liệu (NFR-2).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Chỉ Manager đặt giá lớp. Giá mặc định lấy giá gợi ý của khóa, có thể bằng 0 (FR-2.3).</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Lớp mới luôn ở trạng thái Nháp, chưa hiển thị cho Khách và Member cho đến khi mở đăng ký (UC24).</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Tạo lớp được ghi nhật ký.</td></tr>
 </table>
 
 <a id="table-2-52"></a>
@@ -2762,13 +2764,14 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi kiểm tra thời điểm hoặc phòng mới, hệ thống phát hiện trùng phòng, trùng Coach hoặc phòng bị chặn. Báo lý do cụ thể. Cờ khẩn cấp không vượt được lỗi này. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Khi kiểm tra phòng mới, phòng không phù hợp môn hoặc nhỏ hơn số người đã đăng ký mà chưa bật cờ khẩn cấp. Báo lý do, không cho lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục <a href="#gio-quy-dinh">2.7.2</a>).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Manager vượt giới hạn trên khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Phòng mới phải phù hợp môn (BR-15) và chứa đủ số người đã đăng ký (BR-14). Không đạt thì chặn, trừ khi bật cờ khẩn cấp (FR-2.14).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Không cho trùng phòng, trùng Coach, không đặt vào phòng đang bị chặn, kể cả khi bật cờ khẩn cấp (FR-2.5).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Hủy buổi không tự sinh buổi bù và không phát sinh hoàn tiền (BR-5).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Coach liên quan qua email và ứng dụng.</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Hủy buổi, đổi giờ, đổi phòng được ghi nhật ký kèm cờ khẩn cấp và lý do.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Khi đổi phòng, Manager tự chọn phòng mới. Hệ thống chỉ lọc và kiểm tra, không tự chọn hay gợi ý phòng (FR-2.3).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục <a href="#gio-quy-dinh">2.7.2</a>).</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Manager vượt giới hạn trên khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Phòng mới phải phù hợp môn (BR-15) và chứa đủ số người đã đăng ký (BR-14). Không đạt thì chặn, trừ khi bật cờ khẩn cấp (FR-2.14).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Không cho trùng phòng, trùng Coach, không đặt vào phòng đang bị chặn, kể cả khi bật cờ khẩn cấp (FR-2.5).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Hủy buổi không tự sinh buổi bù và không phát sinh hoàn tiền (BR-5).</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Coach liên quan qua email và ứng dụng.</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Hủy buổi, đổi giờ, đổi phòng được ghi nhật ký kèm cờ khẩn cấp và lý do.</td></tr>
 </table>
 
 <a id="table-2-66"></a>
