@@ -84,7 +84,7 @@ Table coach_profiles [headercolor: #1E69FD] {
   bio text
   years_experience smallint [note: '0–60']
   specialties text
-  certifications text [note: 'Tối đa 20 dòng']
+  certifications text[] [note: 'Tối đa 20 dòng']
   updated_at timestamptz [not null, default: `now()`]
   Note: 'Hồ sơ công khai của Huấn luyện viên, quan hệ 1–1 với users. Hiện trên trang lớp và trang Huấn luyện viên. Dùng ở UC18.'
 }

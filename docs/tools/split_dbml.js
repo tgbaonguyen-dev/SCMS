@@ -120,10 +120,10 @@ function stub(name) {
   return `Table ${name} [headercolor: #9E9E9E] {\n${lines.join("\n")}\n${compositePk.join("\n")}${compositePk.length ? "\n" : ""}  Note: 'Thuộc module ${TITLES[groupOf[name]]}'\n}`;
 }
 
-// Bỏ ref nội dòng tới bảng không có trong file.
+// Bỏ ref nội dòng tới bảng không có trong file (giữ nguyên [] của kiểu mảng như text[], smallint[]).
 function pruneRefs(block, present) {
   return block.replace(/,?\s*ref: [<>-] (\w+)\.\w+/g, (m, t) => (present.has(t) ? m : ""))
-    .replace(/\[\s*,\s*/g, "[").replace(/\[\s*\]/g, "");
+    .replace(/\[\s*,\s*/g, "[").replace(/\s+\[\s*\]/g, "");
 }
 
 
