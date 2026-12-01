@@ -10,7 +10,7 @@ const {
 } = d;
 
 const LANG = process.argv[2] || "vi";
-const ROOT = path.join(__dirname, "..");
+const ROOT = path.join(__dirname, "..", "requirements");
 const SRC = path.join(ROOT, `SRS-SCMS-${LANG.toUpperCase()}.md`);
 const OUT = path.join(ROOT, `SRS-SCMS-${LANG.toUpperCase()}.docx`);
 const T = {

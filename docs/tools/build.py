@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Ghép các file nguồn SRS, đánh số đề mục, hình, bảng, sinh mục lục và kiểm tra tham chiếu.
 
-Cách dùng:  python3 build.py vi   (hoặc: en)
+Cách dùng:  python3 tools/build.py vi   (hoặc: en)
 """
 import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent / "requirements"
 LANG = sys.argv[1] if len(sys.argv) > 1 else "vi"
 SRC = ROOT / f"src-{LANG}"
 OUT = ROOT / f"SRS-SCMS-{LANG.upper()}.md"

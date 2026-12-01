@@ -1,11 +1,15 @@
-// Tách db/scms.dbml thành một file DBML cho mỗi nhóm bảng (module) và một file tổng quan.
+// Tách db/<version>/scms.dbml thành một file DBML cho mỗi nhóm bảng (module) và một file tổng quan.
 // Bảng của module khác có quan hệ tới được thêm dạng rút gọn (màu xám): khóa chính + cột tên.
-// Cách dùng: node tools/split_dbml.js
+// Cách dùng: node tools/split_dbml.js [version]   (mặc định lấy thư mục v* mới nhất trong docs/db/)
 const fs = require("fs");
 const path = require("path");
 const { Parser } = require("@dbml/core");
 
-const DB = path.join(__dirname, "..", "db");
+const DB_ROOT = path.join(__dirname, "..", "db");
+const versions = fs.readdirSync(DB_ROOT).filter((d) => /^v\d/.test(d) && fs.statSync(path.join(DB_ROOT, d)).isDirectory()).sort();
+const VERSION = process.argv[2] || versions[versions.length - 1];
+if (!VERSION) throw new Error("Không tìm thấy thư mục phiên bản DB (v*) trong docs/db/");
+const DB = path.join(DB_ROOT, VERSION);
 const SRC = fs.readFileSync(path.join(DB, "scms.dbml"), "utf8");
 const OUT = path.join(DB, "modules");
 fs.mkdirSync(OUT, { recursive: true });
@@ -76,7 +80,7 @@ const GUIDE = {
     purpose: "Phiếu hỗ trợ, thông báo, nhật ký và cấu hình dùng chung.",
     flow: [
       "support_tickets có nhiều support_ticket_replies; phiếu báo hỏng trỏ tới phòng và thiết bị.",
-      "notifications là thông báo trong ứng dụng; notification_deliveries là hàng đợi gửi SMS, email.",
+      "notifications là thông báo trong ứng dụng; gửi SMS và email (kèm retry) chạy qua Hangfire.",
       "audit_logs chỉ được thêm, không sửa, không xóa. system_settings lưu các giá trị cấu hình.",
     ],
   },
