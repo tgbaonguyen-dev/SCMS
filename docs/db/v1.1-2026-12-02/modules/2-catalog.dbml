@@ -76,7 +76,7 @@ Table rooms [headercolor: #0F9D58] {
   area_m2 numeric(8,2)
   location text
   description text
-  image_urls text [note: 'Tối đa 10 ảnh']
+  image_urls text[] [note: 'Tối đa 10 ảnh']
   status active_status [not null, default: 'ACTIVE']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
@@ -137,7 +137,7 @@ Table holiday_closures [headercolor: #0F9D58] {
   created_by int [not null, ref: > users.id]
   created_at timestamptz [not null, default: `now()`]
   deleted_at timestamptz [note: 'Xóa mềm ngày nghỉ (UC26)']
-  Note: 'Ngày nghỉ lễ do Quản lý nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Ràng buộc loại trừ btree_gist trên daterange(start_date, end_date, ) WHERE deleted_at IS NULL chống giao nhau. Dùng ở UC26.'
+  Note: 'Ngày nghỉ lễ do Quản lý nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Ràng buộc loại trừ btree_gist trên daterange(start_date, end_date,) WHERE deleted_at IS NULL chống giao nhau. Dùng ở UC26.'
 }
 
 Table users [headercolor: #9E9E9E] {
