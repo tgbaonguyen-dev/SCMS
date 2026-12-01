@@ -34,14 +34,14 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 |---|---|
 | Nghiệp vụ | **Đã chốt** toàn bộ, kể cả phân quyền |
 | SRS tiếng Việt v0.7 | **Xong**, theo template trường, 50 use case đặc tả đầy đủ, xuất được Word |
-| ERD | **Xong**, 43 bảng, DBML cho dbdiagram.io, tách 7 module, có từ điển dữ liệu |
-| Danh sách màn hình | **Xong**, 55 màn hình |
+| ERD | **Xong v1.1** (`docs/db/v1.1-2026-12-02/`, 42 bảng, bỏ `notification_deliveries`, sao lưu `v1.0-2026-11-30/`, có `CHANGELOG.md`) |
+| Danh sách màn hình | **Xong**, 55 màn hình (`docs/requirements/screens.md`) |
 | Biểu đồ (use case, hoạt động, trạng thái) | **Chưa vẽ**. 14 chỗ trống trong SRS, người dùng tự vẽ |
 | Trang bìa SRS, cột "Người viết" của UC | Để trống cho người dùng tự điền |
-| Phụ lục E (179+ giả định thiết kế) | **Chờ người dùng duyệt** |
-| SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `build.py en`, `uc_render.py` có nhãn EN) |
-| C4 (C1, C2, C3) | Chưa vẽ lại theo mô hình mới |
-| `schema.sql` đầy đủ | Chưa làm. Mới có bản nháp tự sinh |
+| Phụ lục E (179+ giả định thiết kế) | **Tạm hoãn duyệt dần** khi code tới từng UC (đã chốt UC04 có hộp xác nhận đăng xuất) |
+| SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `tools/build.py en`, `uc_render.py` có nhãn EN) |
+| C4 (C1, C2, C3) | **Đã vẽ** |
+| Thiết kế & Quyết định | Đã có `docs/design/DESIGN.md`; ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
 | Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), `AppDbContext` làm Unit of Work, PostgreSQL chạy bằng `docker compose up -d`, chưa có entity và tính năng |
 | Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
