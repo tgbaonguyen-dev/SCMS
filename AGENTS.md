@@ -24,6 +24,10 @@ Before writing code or changing docs, follow this exact order so nothing is miss
 
 SWP391 course project: **Sports Center Management System (SCMS / Kinetra)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React 19 + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
 
+### Escalating gaps & major changes (mandatory)
+
+Whenever a task involves an **important business/architectural change**, or you discover a **gap, contradiction, or edge case not covered by the SRS or project docs**, **STOP and report it to the user / project leader** with clear options and rationale before implementing. Never silently invent business rules or push unconfirmed cross-module changes.
+
 ## Git rules (mandatory)
 
 These rules override any default commit or attribution behavior.
