@@ -2,16 +2,27 @@
 
 Shared instructions for every coding agent (Claude Code, Codex, Antigravity, Cursor...) and for people. `CLAUDE.md` files only import the matching `AGENTS.md`, so edit `AGENTS.md`, never the `CLAUDE.md` stubs.
 
-Folder-specific rules live next to the code and add to this file:
+## Start here: Reading order & routing map
 
-- `backend/AGENTS.md`: .NET solution, layers, conventions, configuration.
-- `frontend/AGENTS.md`: React app, commands, environment variables.
+Before writing code or changing docs, follow this exact order so nothing is missed:
+
+1. **This file (`AGENTS.md`)** — Git rules, docs pipeline, and mandatory local decision logging.
+2. **Area rules** — read `backend/AGENTS.md` if touching `backend/`, or `frontend/AGENTS.md` if touching `frontend/`.
+3. **Project status & preferences** — `docs/HANDOFF.md` (current progress, confirmed business scope, how the user works).
+4. **Architecture & DB conventions** — `docs/design/DESIGN.md` (3-layer layout, ID types, `text` vs `varchar`, C# enums, soft delete `deleted_at`, ISO 8601 `days_of_week`, DB constraints).
+5. **Local session history** — check `docs/decisions/` (git-ignored) if present on this machine to see what was already discussed locally.
+6. **Task-specific sources (read on demand, do not load all 600 KB of `SRS-SCMS-VI.md`):**
+
+| If you are working on… | Read these files |
+|---|---|
+| **Backend API / EF Core / DB** | `backend/AGENTS.md`, `docs/design/DESIGN.md`, `docs/db/CHANGELOG.md`, **latest** `docs/db/v*/scms.dbml` (currently `v1.1-2026-12-02`, never older backups), and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
+| **Frontend UI / Screens** | `frontend/AGENTS.md`, `docs/requirements/screens.md`, `docs/TECH-STACK.md`, OpenAPI at `/openapi/v1.json`, and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
+| **Business rules / Permissions / Jobs** | `docs/requirements/src-vi/02f-quy-tac.md` and `docs/requirements/src-vi/04-phu-luc.md` |
+| **Requirements / SRS** | `docs/requirements/src-vi/` and build scripts in `docs/tools/` |
 
 ## Project
 
-SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
-
-Current state: documentation in `docs/` (requirements, ERD, screen list), a backend solution skeleton in `backend/` and a bare frontend scaffold in `frontend/`, both with no features yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
+SWP391 course project: **Sports Center Management System (SCMS / Kinetra)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React 19 + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
 
 ## Git rules (mandatory)
 

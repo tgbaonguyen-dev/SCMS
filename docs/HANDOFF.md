@@ -2,7 +2,7 @@
 
 Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong AGENTS.md). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
+Cập nhật: 02/12/2026. Phiên bản SRS: 0.7. Phiên bản DB: `v1.1-2026-12-02`.
 
 ---
 
@@ -49,43 +49,44 @@ Cập nhật: 30/11/2026. Phiên bản SRS: 0.7.
 
 ```
 docs/
-├── HANDOFF.md                 ← file này
-├── SRS-SCMS-VI.md             ← SRS bản ghép (SINH TỰ ĐỘNG, không sửa tay)
-├── SRS-SCMS-VI.docx           ← SRS dạng Word (SINH TỰ ĐỘNG)
-├── build.py                   ← ghép SRS: đánh số đề mục, bảng, hình; mục lục; kiểm tra mọi mã FR/BR/NFR/UC
-├── uc_render.py               ← sinh bảng HTML đặc tả UC từ YAML (khuôn đã chốt)
-├── src-vi/                    ← NGUỒN SRS, sửa ở đây
-│   ├── 00-front.md            bìa, lịch sử phiên bản, token mục lục
-│   ├── 01-gioi-thieu.md       chương 1 (mục đích, phạm vi, thuật ngữ, tài liệu tham khảo)
-│   ├── 02a-chuc-nang.md       tác nhân, FR theo Flow, danh sách UC, chỗ trống biểu đồ UC
-│   ├── 02b-quy-trinh.md       8 quy trình nghiệp vụ
-│   ├── 02c-dac-ta-uc.md       quy ước đặc tả, quy tắc dữ liệu chung, token {{UCSPECS}}
-│   ├── 02f-quy-tac.md         BR, giờ quy định, phân quyền (35 quyền), vòng đời, thông báo, nhật ký, tác vụ tự động
-│   ├── 03-phi-chuc-nang.md    NFR-1 đến NFR-25
-│   ├── 04-phu-luc.md          Phụ lục A–E
-│   └── uc/
-│       ├── UC01.yaml … UC50.yaml   đặc tả từng use case
-│       └── _NOTES-A.md             giả định thiết kế → tự đưa vào Phụ lục E
+├── HANDOFF.md                       ← file này (trạng thái & cách làm việc)
+├── TECH-STACK.md                    ← hướng dẫn công nghệ cho cả nhóm
+├── decisions/<agent>/               ← [GIT-IGNORED] log thảo luận/quyết định cục bộ theo từng agent
+├── design/
+│   ├── DESIGN.md                    ← quyết định kiến trúc & quy ước DB đã chốt
+│   └── diagrams/                    ← biểu đồ C4, ERD xuất PNG, biểu đồ hoạt động/trạng thái
+├── requirements/
+│   ├── SRS-SCMS-VI.md               ← SRS bản ghép (SINH TỰ ĐỘNG, không sửa tay)
+│   ├── SRS-SCMS-VI.docx             ← SRS dạng Word (SINH TỰ ĐỘNG)
+│   ├── screens.md                   ← danh sách 55 màn hình theo vai trò
+│   └── src-vi/                      ← NGUỒN SRS, sửa ở đây
+│       ├── 00-front.md … 04-phu-luc.md
+│       └── uc/
+│           ├── UC01.yaml … UC50.yaml
+│           └── _NOTES-A.md          ← giả định thiết kế → tự đưa vào Phụ lục E
 ├── db/
-│   ├── scms.dbml              ← ERD GỐC, sửa ở đây
-│   ├── modules/0-overview.dbml, 1-identity … 7-support_system.dbml   (SINH TỰ ĐỘNG)
-│   ├── README.md              hướng dẫn dbdiagram + từ điển dữ liệu (SINH TỰ ĐỘNG)
-│   └── scms.generated.sql     bản nháp DDL (SINH TỰ ĐỘNG)
-├── screens.md                 danh sách 55 màn hình theo vai trò
-├── tools/
-│   ├── build_docx.js          Markdown đã ghép → Word (A4, Times New Roman 13, mục lục là trường Word)
-│   ├── split_dbml.js          tách ERD theo module + khung hướng dẫn đọc
-│   ├── gen_db_readme.js       sinh db/README.md
-│   └── package.json           docx, mammoth, @dbml/core (cài bằng: cd docs/tools && npm install)
+│   ├── CHANGELOG.md                 ← lịch sử thay đổi các phiên bản DB kèm lý do
+│   ├── v1.0-2026-11-30/             ← bản sao lưu gốc (43 bảng, không chỉnh sửa)
+│   └── v1.1-2026-12-02/             ← BẢN HIỆN HÀNH (42 bảng, 7 module)
+│       ├── scms.dbml                ← ERD GỐC, sửa ở đây
+│       ├── modules/0-overview.dbml, 1-identity … 7-support_system.dbml   (SINH TỰ ĐỘNG)
+│       └── README.md                ← hướng dẫn dbdiagram + từ điển dữ liệu (SINH TỰ ĐỘNG)
+└── tools/
+    ├── build.py                     ← ghép SRS, đánh số, kiểm tra mọi mã FR/BR/NFR/UC
+    ├── uc_render.py                 ← sinh bảng HTML đặc tả UC từ YAML (khuôn đã chốt)
+    ├── build_docx.js                ← Markdown đã ghép → Word (A4, Times New Roman 13)
+    ├── split_dbml.js                ← tách ERD theo module (mặc định lấy thư mục v* mới nhất)
+    ├── gen_db_readme.js             ← sinh db/<version>/README.md
+    └── package.json                 ← docx, mammoth, @dbml/core (cài bằng: cd docs/tools && npm install)
 ```
 
 ### Lệnh thường dùng
 
 ```bash
 cd docs
-python3 build.py vi                      # ghép SRS, phải báo "Không có lỗi tham chiếu"
-node tools/build_docx.js vi && zip -d SRS-SCMS-VI.docx '*/'    # xuất Word
-node tools/split_dbml.js && node tools/gen_db_readme.js        # sau khi sửa db/scms.dbml
+python3 tools/build.py vi                                        # ghép SRS, phải báo "Không có lỗi tham chiếu"
+node tools/build_docx.js vi && zip -d requirements/SRS-SCMS-VI.docx '*/'  # xuất Word
+node tools/split_dbml.js && node tools/gen_db_readme.js          # sau khi sửa db/<latest>/scms.dbml
 ```
 
 ### Lưu ý kỹ thuật
@@ -113,22 +114,21 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 - **AI:** chỉ bản giả lập. Huấn luyện viên duyệt rồi mới lưu. Dữ liệu ẩn danh, cần Học viên đồng ý. 20 lượt mỗi Huấn luyện viên mỗi ngày.
 - **Phòng và thiết bị:** phòng có ảnh, môn phù hợp, trạng thái. Thiết bị theo phòng (tổng, đang hỏng), báo hỏng qua phiếu hỗ trợ.
 
-## 6. Kiến trúc và tech stack BE (đã thống nhất hướng chung)
+## 6. Kiến trúc và tech stack BE (đã chốt chi tiết ở `docs/design/DESIGN.md`)
 
-- 3-layer `Api → Business → Data` + project `Domain`. Mẫu Controller → Service → Repository: repository riêng theo nghiệp vụ (không dùng `IRepository<T>` chung), repository không gọi `SaveChanges`, service gọi `IUnitOfWork.SaveChangesAsync()` đúng một lần cuối mỗi nghiệp vụ. `AppDbContext` chính là Unit of Work. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo nghiệp vụ.
-- ASP.NET Core 10 (đổi từ 8 vì .NET 8 hết hỗ trợ tháng 11/2026), EF Core + Npgsql, PostgreSQL, Hangfire (storage PostgreSQL), JWT + refresh token, FluentValidation, Mapperly hoặc AutoMapper, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
+- 3-layer `Api → Business → Data` + project `Domain`. Mẫu Controller → Service → Repository: repository riêng theo nghiệp vụ (không dùng `IRepository<T>` chung), repository không gọi `SaveChanges`, service gọi `IUnitOfWork.SaveChangesAsync()` đúng một lần cuối mỗi nghiệp vụ. `AppDbContext` chính là Unit of Work. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo 10 nghiệp vụ.
+- ASP.NET Core 10, EF Core + Npgsql (Code-First), PostgreSQL 17, Hangfire (storage PostgreSQL, kiêm hàng đợi retry SMS/Email nên đã bỏ bảng `notification_deliveries`), JWT + refresh token, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
 - Tích hợp ngoài qua interface: `IPaymentGateway`, `ISmsSender`, `IEmailSender`, `IAiClient`, đều có bản giả lập.
 - Phân quyền bằng `[RequirePermission("payment.cash")]` + `IAuthorizationPolicyProvider` tùy biến, bảng `role_permissions` đọc từ DB và cache.
-- Điểm kỹ thuật: RowVersion bằng `xmin` cho `classes` và `orders`; ràng buộc loại trừ `btree_gist` trên `sessions`; unique một phần trên `enrollments`; `payments.provider_txn_id` unique; `invoices` và `audit_logs` không sửa, không xóa.
+- Quy ước DB `v1.1-2026-12-02`: ID phân tầng (`smallint` cho `roles`/`permissions`, `int` cho 35 bảng nghiệp vụ, `bigint` cho 5 bảng log/tần suất cao); văn bản tự do lưu `text` + validate độ dài bằng FluentValidation; enum lưu `varchar(30)` quản lý ở C# (không native enum); xóa mềm `deleted_at`; `days_of_week` theo ISO 8601 (`1=T2..7=CN`); RowVersion bằng `xmin` cho `classes`, `orders`, `payments`, `system_settings`; `btree_gist` trên `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) và `holiday_closures`; unique `LOWER(TRIM(name))` kèm `WHERE deleted_at IS NULL`; partial unique trên `enrollments`, `orders`, `invoices`; `payments.provider_txn_id` unique; trigger chặn sửa/xóa `invoices` và `audit_logs`.
 - Nhà cung cấp chưa chọn: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); SMS (đề xuất eSMS có Sandbox, SpeedSMS dự phòng); LLM.
 
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
-1. Người dùng duyệt **Phụ lục E** (giả định). Dòng nào bị bác thì sửa YAML của UC tương ứng và `_NOTES-A.md`.
-2. Viết **`db/schema.sql` đầy đủ**: CHECK cho enum và khoảng giá trị, ràng buộc loại trừ trên `sessions`, unique một phần trên `enrollments`, CHECK đúng một khóa ngoại trên `orders`, trigger chặn sửa `audit_logs` và `invoices`, dữ liệu khởi tạo (roles, permissions, role_permissions, system_settings, Quản lý đầu tiên).
-3. Vẽ lại **C4** (C1, C2, C3) theo mô hình mới. Skill: `archify` hoặc `diagram-design` (chọn một).
-4. **SRS tiếng Anh:** tạo `src-en/` (dịch các file .md và YAML), chạy `build.py en` và `build_docx.js en`.
-5. Dựng solution .NET, làm theo thứ tự: nền (Identity, phân quyền, audit) → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Skill: `entity-framework-core`.
+1. **Dựng EF Core Code-First theo DB `v1.1-2026-12-02`** (Entities `SCMS.Domain` + Fluent API Configurations `SCMS.Data` + Initial Migration đầy đủ `btree_gist`, partial/functional unique, trigger, seed data roles/35 permissions/system_settings/Quản lý đầu tiên). Skill: `entity-framework-core`.
+2. **Code Backend theo thứ tự:** Nền tảng (Identity, OTP, JWT, phân quyền, audit) → Flow 1 → 2 → 3 → 4 → 5 (giả lập).
+3. **Duyệt dần Phụ lục E** khi code tới từng UC (đã chốt trước: UC04 Đăng xuất có hộp xác nhận).
+4. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.
 
 ## 8. File cũ ngoài thư mục
 

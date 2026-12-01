@@ -31,13 +31,19 @@ Health endpoints: `/health` only says the process is up (no database call, used 
 
 ## Agreed direction
 
-Recorded in `docs/HANDOFF.md` §6:
+Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.1-2026-12-02/scms.dbml` (always use the latest `docs/db/v*/` folder):
 
 - 3-layer `Api → Business → Data` plus a shared `Domain` project; shared code goes in a `Common` folder of an existing project (no Contracts/BuildingBlocks projects). Business is foldered by domain (Identity, Membership, Scheduling, Payments, Training, Support, AI, Reporting, Notifications, Audit).
-- ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL, Hangfire (PostgreSQL storage), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
+- ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL 17, Hangfire (PostgreSQL storage, also handles SMS/Email retry queue), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
 - External services behind interfaces with fake implementations: `IPaymentGateway` (VietQR webhook), `ISmsSender`, `IEmailSender`, `IAiClient` (mock only).
 - Authorization: `[RequirePermission("code")]` via a custom `IAuthorizationPolicyProvider`, permissions read from `role_permissions` and cached; scope rules ("own class", "own data") enforced in services.
-- Integrity is enforced in the database: `xmin` as RowVersion on `classes` and `orders`, `btree_gist` exclusion constraints on `sessions` (room and coach overlap), partial unique index on `enrollments`, unique `payments.provider_txn_id` for idempotent webhooks, append-only `audit_logs` and `invoices`.
+- Schema & EF Core conventions (Code-First):
+  - Primary keys: `smallint` (`roles`, `permissions`), `int` (35 business tables), `bigint` (5 high-volume/log tables: `otp_codes`, `refresh_tokens`, `check_ins`, `notifications`, `audit_logs`).
+  - Free-form text uses PostgreSQL `text` with length rules enforced in Backend via FluentValidation; fixed `varchar(n)` is only for structured codes (`phone`, `member_code`, `order_code`, `receipt_no`, `code`, `key`…).
+  - Enums are stored as `varchar(30)` via `.HasConversion<string>()` (no PostgreSQL native `ENUM`, no rigid DB enum CHECK) and managed in `SCMS.Domain/Enums/`.
+  - Soft delete (`deleted_at timestamptz` + EF Global Query Filter + partial unique `WHERE deleted_at IS NULL`) on user-deletable tables; never hard-delete.
+  - `classes.days_of_week` uses ISO 8601 (`1 = Monday … 7 = Sunday`, distinct from `.NET System.DayOfWeek`).
+- Integrity is enforced in the database: `xmin` as RowVersion on `classes`, `orders`, `payments`, and `system_settings`; `btree_gist` exclusion constraints on `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) and `holiday_closures`; case-insensitive unique indexes `LOWER(TRIM(name))`; partial unique indexes on `enrollments`, `orders`, and `invoices`; unique `payments.provider_txn_id` for idempotent webhooks; append-only `audit_logs` and `invoices` via triggers.
 - Build order: foundation (identity, permissions, audit) → Flow 1 → 2 → 3 → 4 → 5.
 
 ## Configuration
