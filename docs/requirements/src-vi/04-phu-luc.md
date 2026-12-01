@@ -69,7 +69,7 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 
 # Phụ lục C – Dữ liệu chính {.appendix #phu-luc-c}
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở file `db/scms.dbml`, mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.1-2026-12-02/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
@@ -88,7 +88,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 | | `CoachMessage`, `CoachMessageRecipient`, `ClassReview` | Tin của Huấn luyện viên và người nhận, đánh giá lớp |
 | AI | `AIRecommendation` | Lần gợi ý, ngữ cảnh đã ẩn danh, kết quả, trạng thái |
 | Hỗ trợ | `SupportTicket`, `SupportTicketReply` | Phiếu hỗ trợ và phản hồi |
-| Hệ thống | `Notification`, `NotificationDelivery`, `AuditLog`, `SystemSetting` | Thông báo trong ứng dụng, hàng đợi gửi SMS và email, nhật ký, cấu hình |
+| Hệ thống | `Notification`, `AuditLog`, `SystemSetting` | Thông báo trong ứng dụng, nhật ký, cấu hình (gửi SMS và email kèm thử lại chạy qua Hangfire) |
 
 {{BANG:Danh sách thực thể chính}}
 
