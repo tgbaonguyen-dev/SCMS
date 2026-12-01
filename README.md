@@ -25,7 +25,7 @@ scripts/      Git hook scripts (lefthook)
 
 ## Tech stack
 
-- **Backend:** ASP.NET Core 10, EF Core + Npgsql (Code-First), PostgreSQL 17, Hangfire, JWT + refresh tokens, FluentValidation, Serilog, OpenAPI, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose.
+- **Backend:** ASP.NET Core 10, EF Core + Npgsql (DB-First), PostgreSQL 17, Hangfire, JWT + refresh tokens, FluentValidation, Serilog, OpenAPI, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, oxlint.
 
 ## Quick start

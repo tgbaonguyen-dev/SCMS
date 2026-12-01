@@ -63,7 +63,7 @@ Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.1-20
 - ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL 17, Hangfire (PostgreSQL storage, also handles SMS/Email retry queue), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
 - External services behind interfaces with fake implementations: `IPaymentGateway` (VietQR webhook), `ISmsSender`, `IEmailSender`, `IAiClient` (mock only).
 - Authorization: `[RequirePermission("code")]` via a custom `IAuthorizationPolicyProvider`, permissions read from `role_permissions` and cached; scope rules ("own class", "own data") enforced in services.
-- Schema & EF Core conventions (Code-First):
+- Schema & EF Core conventions (**Database-First**: `docs/db/<latest>/schema.sql` → PostgreSQL 17 → `dotnet ef dbcontext scaffold`):
   - Primary keys: `smallint` (`roles`, `permissions`), `int` (35 business tables), `bigint` (5 high-volume/log tables: `otp_codes`, `refresh_tokens`, `check_ins`, `notifications`, `audit_logs`).
   - Free-form text uses PostgreSQL `text` with length rules enforced in Backend via FluentValidation; fixed `varchar(n)` is only for structured codes (`phone`, `member_code`, `order_code`, `receipt_no`, `code`, `key`…).
   - Enums are stored as `varchar(30)` via `.HasConversion<string>()` (no PostgreSQL native `ENUM`, no rigid DB enum CHECK) and managed in `SCMS.Domain/Enums/`.
