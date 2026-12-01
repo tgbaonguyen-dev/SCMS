@@ -358,7 +358,7 @@ Không ghi mật khẩu, OTP hay token vào log.
 
 ## 4. Cơ sở dữ liệu: PostgreSQL 17 · Đã cài (qua Docker)
 
-**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 43 bảng (xem `docs/db/scms.dbml` và `docs/db/README.md`).
+**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.1-2026-12-02/scms.dbml` và `docs/db/v1.1-2026-12-02/README.md`).
 
 **Chạy:**
 

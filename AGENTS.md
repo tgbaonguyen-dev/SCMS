@@ -2,16 +2,31 @@
 
 Shared instructions for every coding agent (Claude Code, Codex, Antigravity, Cursor...) and for people. `CLAUDE.md` files only import the matching `AGENTS.md`, so edit `AGENTS.md`, never the `CLAUDE.md` stubs.
 
-Folder-specific rules live next to the code and add to this file:
+## Start here: Reading order & routing map
 
-- `backend/AGENTS.md`: .NET solution, layers, conventions, configuration.
-- `frontend/AGENTS.md`: React app, commands, environment variables.
+Before writing code or changing docs, follow this exact order so nothing is missed:
+
+1. **This file (`AGENTS.md`)** — Git rules, docs pipeline, and mandatory local decision logging.
+2. **Area rules** — read `backend/AGENTS.md` if touching `backend/`, or `frontend/AGENTS.md` if touching `frontend/`.
+3. **Project status & preferences** — `docs/HANDOFF.md` (current progress, confirmed business scope, how the user works).
+4. **Architecture & DB conventions** — `docs/design/DESIGN.md` (3-layer layout, ID types, `text` vs `varchar`, C# enums, soft delete `deleted_at`, ISO 8601 `days_of_week`, DB constraints).
+5. **Local session history** — check `docs/decisions/` (git-ignored) if present on this machine to see what was already discussed locally.
+6. **Task-specific sources (read on demand, do not load all 600 KB of `SRS-SCMS-VI.md`):**
+
+| If you are working on… | Read these files |
+|---|---|
+| **Backend API / EF Core / DB** | `backend/AGENTS.md`, `docs/design/DESIGN.md`, `docs/db/CHANGELOG.md`, **latest** `docs/db/v*/scms.dbml` (currently `v1.1-2026-12-02`, never older backups), and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
+| **Frontend UI / Screens** | `frontend/AGENTS.md`, `docs/requirements/screens.md`, `docs/TECH-STACK.md`, OpenAPI at `/openapi/v1.json`, and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
+| **Business rules / Permissions / Jobs** | `docs/requirements/src-vi/02f-quy-tac.md` and `docs/requirements/src-vi/04-phu-luc.md` |
+| **Requirements / SRS** | `docs/requirements/src-vi/` and build scripts in `docs/tools/` |
 
 ## Project
 
-SWP391 course project: **Sports Center Management System (SCMS)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
+SWP391 course project: **Sports Center Management System (SCMS / Kinetra)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React 19 + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
 
-Current state: documentation in `docs/` (requirements, ERD, screen list), a backend solution skeleton in `backend/` and a bare frontend scaffold in `frontend/`, both with no features yet. Read `docs/HANDOFF.md` first: it records project status, every confirmed business decision, the user's working preferences, and the planned next steps.
+### Escalating gaps & major changes (mandatory)
+
+Whenever a task involves an **important business/architectural change**, or you discover a **gap, contradiction, or edge case not covered by the SRS or project docs**, **STOP and report it to the user / project leader** with clear options and rationale before implementing. Never silently invent business rules or push unconfirmed cross-module changes.
 
 ## Git rules (mandatory)
 
@@ -55,49 +70,79 @@ docs(srs): add body measurement metrics to UC50
 
 **Local hooks (lefthook):** `lefthook.yml` enforces these rules before code leaves the machine. Install once per clone with `npm install -g lefthook && lefthook install`.
 - `commit-msg`: Conventional Commits format, allowed types and scopes, first line at most 72 characters, ASCII only, no `Co-Authored-By` or "Generated with" lines.
-- `pre-push`: branch name format, no direct push of `main` or `dev`, `docs/build.py vi` passes and generated docs (`SRS-SCMS-VI.md`, `db/modules/`, `db/README.md`) match their sources (needs `cd docs/tools && npm install` once), `dotnet format backend/SCMS.slnx --verify-no-changes`, `oxlint` and `tsc -b` in `frontend/` when frontend files change (needs `cd frontend && npm install` once).
+- `pre-push`: branch name format, no direct push of `main` or `dev`, `docs/tools/build.py vi` passes and generated docs (`requirements/SRS-SCMS-VI.md`, latest `db/v*/modules/`, `db/v*/README.md`) match their sources (needs `cd docs/tools && npm install` once), `dotnet format backend/SCMS.slnx --verify-no-changes`, `oxlint` and `tsc -b` in `frontend/` when frontend files change (needs `cd frontend && npm install` once).
 - lefthook 2 skips pre-push jobs when it sees no changed files, so `git push origin HEAD:main` is stopped only by the GitHub ruleset.
 - Scripts live in `scripts/hooks/` (bash; on Windows they run under Git Bash). Do not bypass them with `--no-verify`.
 
-## Documentation pipeline (`docs/`)
+### Before pushing / opening a PR (mandatory)
+
+Every contributor and coding agent MUST verify and update all affected documentation before pushing a branch or opening a PR:
+
+1. **`docs/HANDOFF.md`** — update the status table and next steps whenever a milestone, module, or workflow step is completed or changes.
+2. **`docs/design/DESIGN.md`** — update whenever architecture, tech stack, API conventions, or DB conventions change.
+3. **`docs/db/`** — if the database schema changes, never edit archived version folders: create a new `docs/db/v<major>.<minor>-YYYY-MM-DD/` folder, document what changed and why in `docs/db/CHANGELOG.md`, and run `node tools/split_dbml.js && node tools/gen_db_readme.js`.
+4. **`docs/requirements/`** — if SRS chapters, UC YAMLs, or `_NOTES-A.md` change, run `python3 tools/build.py vi` (must report `"Không có lỗi tham chiếu."`) and commit the rebuilt `docs/requirements/SRS-SCMS-VI.md`.
+5. **`docs/decisions/<agent>/`** *(git-ignored, never push)* — coding agents must record a summary of substantive discussions and confirmed decisions from the session.
+6. **Code & formatting checks:**
+   - Backend changes: `dotnet build backend/SCMS.slnx`, `dotnet test backend/SCMS.slnx`, and `dotnet format backend/SCMS.slnx --verify-no-changes`.
+   - Frontend changes: `cd frontend && npm run lint && npm run build`.
+7. **Secrets & clean tree:** confirm no `.env.local`, `appsettings.Local.json`, tokens, or `docs/decisions/` files are staged.
+
+## Documentation layout & pipeline (`docs/`)
+
+`docs/` is organized by purpose:
+- `docs/HANDOFF.md`, `docs/TECH-STACK.md`: project handoff & team tech stack guide.
+- `docs/requirements/`: SRS sources (`src-vi/`), generated SRS (`SRS-SCMS-VI.md`, `SRS-SCMS-VI.docx`), and `screens.md`.
+- `docs/db/`: `CHANGELOG.md` + versioned database folders `v<major>.<minor>-YYYY-MM-DD/` (each containing `scms.dbml`, `modules/`, `README.md`). Never edit old archived versions; create a new version folder when making schema revisions and record the rationale in `CHANGELOG.md`.
+- `docs/design/`: `DESIGN.md` (architecture & technical decisions) and `diagrams/` (C4, ERD exports, etc.).
+- `docs/tools/`: all build/generator scripts (`build.py`, `uc_render.py`, `build_docx.js`, `split_dbml.js`, `gen_db_readme.js`, `package.json`).
+- `docs/decisions/<agent>/` (**git-ignored, never pushed**): local agent discussion and decision logs.
+
+### Agent decision logs (`docs/decisions/` — mandatory)
+
+Every coding agent working in this repository MUST save a summary of substantive discussions, technical reviews, and confirmed decisions under `docs/decisions/<agent>/` (for example `docs/decisions/antigravity/`, `docs/decisions/claude/`, `docs/decisions/codex/`, `docs/decisions/cursor/`) using the filename format `YYYY-MM-DD-<short-topic>.md`.
+- Keep `docs/decisions/` git-ignored — never force-add or push it.
+- Check existing files in `docs/decisions/` when starting a follow-up session to know what was already discussed and decided locally.
+
+### SRS pipeline (`docs/requirements/` & `docs/tools/`)
 
 The SRS is generated, never edited directly. Sources → build → outputs:
 
-- `docs/src-vi/*.md`: chapters, concatenated in filename order. `02c-dac-ta-uc.md` contains the `{{UCSPECS}}` token.
-- `docs/src-vi/uc/UCnn.yaml`: one file per use case (UC01–UC50). `uc_render.py` turns each into one HTML table (info → Basic Flow → Alternative Flow → Exception Flow → Business Rules) plus a separate input-data table.
-- `docs/src-vi/uc/_NOTES-A.md`: design assumptions, auto-inserted as Appendix E.
-- `docs/build.py` → `docs/SRS-SCMS-VI.md`: auto-numbers headings, tables (`{{BANG:caption}}`) and figures (`{{HINH:caption}}`), resolves `{{REF:anchor}}` against heading ids (`## Title {#anchor}`), builds TOC and lists, and **fails if any FR/BR/NFR/UC code is referenced but not defined**, or a listed UC has no spec.
-- `docs/tools/build_docx.js` → `docs/SRS-SCMS-VI.docx`: converts the built Markdown (including the HTML UC tables with merged cells) to an A4 Word file whose TOC and table/figure lists are Word fields.
+- `docs/requirements/src-vi/*.md`: chapters, concatenated in filename order. `02c-dac-ta-uc.md` contains the `{{UCSPECS}}` token.
+- `docs/requirements/src-vi/uc/UCnn.yaml`: one file per use case (UC01–UC50). `docs/tools/uc_render.py` turns each into one HTML table (info → Basic Flow → Alternative Flow → Exception Flow → Business Rules) plus a separate input-data table.
+- `docs/requirements/src-vi/uc/_NOTES-A.md`: design assumptions, auto-inserted as Appendix E.
+- `docs/tools/build.py` → `docs/requirements/SRS-SCMS-VI.md`: auto-numbers headings, tables (`{{BANG:caption}}`) and figures (`{{HINH:caption}}`), resolves `{{REF:anchor}}` against heading ids (`## Title {#anchor}`), builds TOC and lists, and **fails if any FR/BR/NFR/UC code is referenced but not defined**, or a listed UC has no spec.
+- `docs/tools/build_docx.js` → `docs/requirements/SRS-SCMS-VI.docx`: converts the built Markdown (including the HTML UC tables with merged cells) to an A4 Word file whose TOC and table/figure lists are Word fields.
 
 ```bash
 cd docs
-python3 build.py vi                     # must end with "Không có lỗi tham chiếu."
-cd tools && npm install && cd ..        # first time only (docx, mammoth, @dbml/core)
-node tools/build_docx.js vi && zip -d SRS-SCMS-VI.docx '*/'
+python3 tools/build.py vi                                         # must end with "Không có lỗi tham chiếu."
+cd tools && npm install && cd ..                                  # first time only (docx, mammoth, @dbml/core)
+node tools/build_docx.js vi && zip -d requirements/SRS-SCMS-VI.docx '*/'
 ```
 
-`build.py en` and `build_docx.js en` are wired for an English edition (`docs/src-en/`), which does not exist yet.
+`tools/build.py en` and `tools/build_docx.js en` are wired for an English edition (`docs/requirements/src-en/`), which does not exist yet.
 
 ### Rules for editing requirements
 
 - Requirement codes are cross-referenced everywhere (`FR-x.y`, `BR-n`, `NFR-n`, `UCnn`, permission codes like `payment.cash`). Never hand-write section, table or figure numbers; use the tokens.
 - Use case YAML: the layout was settled with the user after several rejected variants. Alternative and exception rows display as 1, 2, 3 **without** the branch step; each row's `actor` must be a self-contained sentence ("Khi …, …"), system-only rows use `actor: ""` and start `system` with "Khi …", and each branch ends with "Quay lại bước N của luồng cơ bản" or "Use case kết thúc". `from` must point at a real basic-flow step (used for ordering and validation only). `data` rows have exactly 5 cells; quote strings containing `:`, commas inside `[...]`, a leading `%`, or pure digits; empty cells are `""`.
-- When a decision changes scope, update all affected places together: FR table (`02a`), BR/permissions/lifecycle/notifications/audit/jobs (`02f`), NFR (`03`), appendices (`04`), the UC YAMLs, `_NOTES-A.md`, the ERD and `docs/screens.md`.
+- When a decision changes scope, update all affected places together: FR table (`02a`), BR/permissions/lifecycle/notifications/audit/jobs (`02f`), NFR (`03`), appendices (`04`), the UC YAMLs, `_NOTES-A.md`, the latest ERD in `docs/db/` and `docs/requirements/screens.md`.
 
 ## ERD (`docs/db/`)
 
-`docs/db/scms.dbml` is the single source (43 tables, 7 `TableGroup` modules, PostgreSQL). Everything else in `docs/db/` is generated:
+`docs/db/<latest-version>/scms.dbml` is the single source (currently `v1.1-2026-12-02`: 42 tables, 7 `TableGroup` modules, PostgreSQL; previous backup kept in `v1.0-2026-11-30/`). Everything else inside a version folder is generated:
 
 ```bash
 cd docs
-node tools/split_dbml.js       # db/modules/0-overview.dbml + one file per module, with reading-guide sticky notes
-node tools/gen_db_readme.js    # db/README.md: dbdiagram how-to + data dictionary
+node tools/split_dbml.js       # defaults to latest v* folder; generates modules/0-overview.dbml + per-module files
+node tools/gen_db_readme.js    # defaults to latest v* folder; generates README.md (dbdiagram how-to + data dictionary)
 ```
 
-Module files only include outgoing foreign keys; referenced tables from other modules appear as grey stubs. Every table carries a `Note` description, which the generators reuse. `scms.generated.sql` is a raw export and lacks the exclusion constraints, CHECKs and triggers described in table notes.
+Module files only include outgoing foreign keys; referenced tables from other modules appear as grey stubs. Every table carries a `Note` description, which the generators reuse. See `docs/db/CHANGELOG.md` for version history and `docs/design/DESIGN.md` for schema conventions.
 
 ## Secrets and ignored files
 
 - Never commit secrets, tokens or personal connection strings. The root `.gitignore` blocks `.env*`, `*.local*`, keys and certificates; `backend/.gitignore` and `frontend/.gitignore` add stack rules.
 - Commit templates instead: `backend/src/SCMS.Api/appsettings.Local.example.json`, `frontend/.env.example`.
-- Agent personal state is ignored (`.claude/settings.local.json`, `CLAUDE.local.md`, `.codex/`, `.gemini/`, `.antigravity/`, `.mcp.local.json`). Shared agent instructions (`AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.agent/rules/`) are tracked.
+- Agent personal state and local decision logs are ignored (`.claude/settings.local.json`, `CLAUDE.local.md`, `.codex/`, `.gemini/`, `.antigravity/`, `.mcp.local.json`, `docs/decisions/`). Shared agent instructions (`AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.agent/rules/`) are tracked.

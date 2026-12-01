@@ -24,6 +24,9 @@ The pre-push hook runs `oxlint` and `tsc -b` when files under `frontend/` change
 - Only variables prefixed `VITE_` reach the browser, and everything in the browser is public. Never put secrets in any `.env` file here.
 - `VITE_API_BASE_URL`: backend URL, `http://localhost:5012` by default.
 
-## API contract
+## API contract & docs
 
-The backend exposes OpenAPI at `/openapi/v1.json` in Development. Use it as the source of truth for request and response shapes instead of guessing.
+- The backend exposes OpenAPI at `/openapi/v1.json` in Development. Use it as the source of truth for request and response shapes instead of guessing.
+- Screen inventory: `docs/requirements/screens.md` (55 screens).
+- Detailed UI flows and field rules: `docs/requirements/src-vi/uc/UCnn.yaml`.
+- Stack primer: `docs/TECH-STACK.md`.

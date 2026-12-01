@@ -38,6 +38,8 @@ GEMINI.local.md
 .copilot/
 # MCP config with personal tokens
 .mcp.local.json
+# Agent discussion & decision logs (local only, never push)
+docs/decisions/
 
 # ---- Docs tooling (docs/tools) ----
 node_modules/
