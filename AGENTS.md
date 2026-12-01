@@ -70,6 +70,20 @@ docs(srs): add body measurement metrics to UC50
 - lefthook 2 skips pre-push jobs when it sees no changed files, so `git push origin HEAD:main` is stopped only by the GitHub ruleset.
 - Scripts live in `scripts/hooks/` (bash; on Windows they run under Git Bash). Do not bypass them with `--no-verify`.
 
+### Before pushing / opening a PR (mandatory)
+
+Every contributor and coding agent MUST verify and update all affected documentation before pushing a branch or opening a PR:
+
+1. **`docs/HANDOFF.md`** — update the status table and next steps whenever a milestone, module, or workflow step is completed or changes.
+2. **`docs/design/DESIGN.md`** — update whenever architecture, tech stack, API conventions, or DB conventions change.
+3. **`docs/db/`** — if the database schema changes, never edit archived version folders: create a new `docs/db/v<major>.<minor>-YYYY-MM-DD/` folder, document what changed and why in `docs/db/CHANGELOG.md`, and run `node tools/split_dbml.js && node tools/gen_db_readme.js`.
+4. **`docs/requirements/`** — if SRS chapters, UC YAMLs, or `_NOTES-A.md` change, run `python3 tools/build.py vi` (must report `"Không có lỗi tham chiếu."`) and commit the rebuilt `docs/requirements/SRS-SCMS-VI.md`.
+5. **`docs/decisions/<agent>/`** *(git-ignored, never push)* — coding agents must record a summary of substantive discussions and confirmed decisions from the session.
+6. **Code & formatting checks:**
+   - Backend changes: `dotnet build backend/SCMS.slnx`, `dotnet test backend/SCMS.slnx`, and `dotnet format backend/SCMS.slnx --verify-no-changes`.
+   - Frontend changes: `cd frontend && npm run lint && npm run build`.
+7. **Secrets & clean tree:** confirm no `.env.local`, `appsettings.Local.json`, tokens, or `docs/decisions/` files are staged.
+
 ## Documentation layout & pipeline (`docs/`)
 
 `docs/` is organized by purpose:
