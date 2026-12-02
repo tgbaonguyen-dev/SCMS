@@ -67,8 +67,15 @@ Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.1-20
   - Primary keys: `smallint` (`roles`, `permissions`), `int` (35 business tables), `bigint` (5 high-volume/log tables: `otp_codes`, `refresh_tokens`, `check_ins`, `notifications`, `audit_logs`).
   - Free-form text uses PostgreSQL `text` with length rules enforced in Backend via FluentValidation; fixed `varchar(n)` is only for structured codes (`phone`, `member_code`, `order_code`, `receipt_no`, `code`, `key`…).
   - Enums are stored as `varchar(30)` via `.HasConversion<string>()` (no PostgreSQL native `ENUM`, no rigid DB enum CHECK) and managed in `SCMS.Domain/Enums/`.
-  - Soft delete (`deleted_at timestamptz` + EF Global Query Filter + partial unique `WHERE deleted_at IS NULL`) on user-deletable tables; never hard-delete.
+  - Soft delete (`deleted_at timestamptz` + partial unique `WHERE deleted_at IS NULL`) on user-deletable tables; never hard-delete. EF Global Query Filters (`DeletedAt == null`) are applied **only** to leaf tables (`HolidayClosure`, `ProgressNote`, `BodyMeasurement`); parent catalog tables (`Sport`, `Course`, `MembershipPlan`, `Class`) filter `DeletedAt == null` explicitly in catalog queries so historical JOINs (`Memberships`, `Enrollments`, `Sessions`) are never silently dropped.
   - `classes.days_of_week` uses ISO 8601 (`1 = Monday … 7 = Sunday`, distinct from `.NET System.DayOfWeek`).
+  - **Custom `AppDbContext.cs` rules (preserve if re-scaffolding with `--force`):** all hand-written `AppDbContext` code is kept in the single `SCMS.Data/AppDbContext.cs` file (no `.Custom.cs` partial file). If anyone re-runs `dotnet ef dbcontext scaffold --force`, restore these 6 items (guarded by `SCMS.Tests/AppDbContextModelTests.cs`):
+    1. `AppDbContext : DbContext, IUnitOfWork` (with `using SCMS.Data.Common;`).
+    2. `User` → `Membership` (`member_id`) and `User` → `Order` (`member_id`) must be **1:N** (`WithMany` + `ICollection<...>` in `User.cs`), because EF scaffolder misreads their partial unique indexes as 1:1 (`WithOne`).
+    3. `xmin` optimistic concurrency (`Property<uint>("xmin").IsRowVersion()`) on `Class`, `Order`, `Payment`, `SystemSetting`.
+    4. Leaf-only Global Query Filters (`DeletedAt == null`) on `HolidayClosure`, `ProgressNote`, `BodyMeasurement`.
+    5. `SaveChangesAsync` override that auto-updates `UpdatedAt = DateTime.UtcNow` on `EntityState.Modified` entities.
+    6. Keep the 41 entity files organized in the 7 module folders under `SCMS.Domain/Entities/<Module>/` (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`) with shared `namespace SCMS.Domain.Entities;`.
 - Integrity is enforced in the database: `xmin` as RowVersion on `classes`, `orders`, `payments`, and `system_settings`; `btree_gist` exclusion constraints on `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) and `holiday_closures`; case-insensitive unique indexes `LOWER(TRIM(name))`; partial unique indexes on `enrollments`, `orders`, and `invoices`; unique `payments.provider_txn_id` for idempotent webhooks; append-only `audit_logs` and `invoices` via triggers.
 - Build order: foundation (identity, permissions, audit) → Flow 1 → 2 → 3 → 4 → 5.
 
