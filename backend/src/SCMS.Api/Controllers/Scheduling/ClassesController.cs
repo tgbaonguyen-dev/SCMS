@@ -88,6 +88,28 @@ public class ClassesController : ControllerBase
     }
 
     // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
+    [HttpPost("{id:int}/change-coach")]
+    public async Task<ActionResult<ClassDetailDto>> ChangeCoach(
+        int id,
+        [FromBody] ChangeClassCoachRequest request,
+        CancellationToken ct)
+    {
+        ClassDetailDto updated = await _classService.ChangeCoachAsync(id, request, ct);
+        return Ok(updated);
+    }
+
+    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
+    [HttpPost("{id:int}/cancel")]
+    public async Task<ActionResult<ClassDetailDto>> Cancel(
+        int id,
+        [FromBody] CancelClassRequest request,
+        CancellationToken ct)
+    {
+        ClassDetailDto cancelled = await _classService.CancelAsync(id, request, ct);
+        return Ok(cancelled);
+    }
+
+    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

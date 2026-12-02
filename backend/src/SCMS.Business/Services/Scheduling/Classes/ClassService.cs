@@ -26,6 +26,8 @@ public class ClassService : IClassService
     private readonly IValidator<PreviewScheduleRequest> _previewValidator;
     private readonly IValidator<CreateClassRequest> _createValidator;
     private readonly IValidator<UpdateClassRequest> _updateValidator;
+    private readonly IValidator<ChangeClassCoachRequest> _changeCoachValidator;
+    private readonly IValidator<CancelClassRequest> _cancelClassValidator;
     private readonly ILogger<ClassService> _logger;
 
     public ClassService(
@@ -39,6 +41,8 @@ public class ClassService : IClassService
         IValidator<PreviewScheduleRequest> previewValidator,
         IValidator<CreateClassRequest> createValidator,
         IValidator<UpdateClassRequest> updateValidator,
+        IValidator<ChangeClassCoachRequest> changeCoachValidator,
+        IValidator<CancelClassRequest> cancelClassValidator,
         ILogger<ClassService> logger)
     {
         _classRepository = classRepository;
@@ -51,6 +55,8 @@ public class ClassService : IClassService
         _previewValidator = previewValidator;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _changeCoachValidator = changeCoachValidator;
+        _cancelClassValidator = cancelClassValidator;
         _logger = logger;
     }
 
@@ -368,6 +374,177 @@ public class ClassService : IClassService
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Opened class {ClassId} ({ClassName}), activated {Count} sessions", cls.Id, cls.Name, draftSessions.Count);
+
+        Class? detail = await _classRepository.GetByIdDetailAsync(cls.Id, ct);
+        return ClassDetailDto.From(detail ?? cls, includeHealthInfo: true);
+    }
+
+    public async Task<ClassDetailDto> ChangeCoachAsync(
+        int id,
+        ChangeClassCoachRequest request,
+        CancellationToken ct = default)
+    {
+        await ValidationHelper.ValidateAndThrowAsync(_changeCoachValidator, request, ct);
+
+        Class? cls = await _classRepository.GetByIdForUpdateAsync(id, ct);
+        if (cls == null)
+        {
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
+        }
+
+        if (cls.Status == ClassStatuses.Finished || cls.Status == ClassStatuses.Cancelled)
+        {
+            throw new BusinessException("Không thể đổi huấn luyện viên cho lớp đã kết thúc hoặc đã hủy.");
+        }
+
+        User? newCoach = await _classRepository.GetActiveCoachAsync(request.NewCoachId, ct);
+        if (newCoach == null)
+        {
+            throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {request.NewCoachId}.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        List<Session> futureSessions = cls.Sessions
+            .Where(s =>
+                (s.Status == SessionStatuses.Scheduled || s.Status == SessionStatuses.Draft) &&
+                s.StartsAt > now &&
+                !s.IsSubstitute)
+            .OrderBy(s => s.StartsAt)
+            .ToList();
+
+        if (futureSessions.Count > 0)
+        {
+            IReadOnlyList<Session> busy = await _classRepository.GetOccupiedSessionsInRangeAsync(
+                roomId: null,
+                coachId: newCoach.Id,
+                futureSessions[0].StartsAt,
+                futureSessions[^1].EndsAt,
+                excludeClassId: cls.Id,
+                ct);
+
+            foreach (Session future in futureSessions)
+            {
+                if (busy.Any(b => future.StartsAt < b.EndsAt && future.EndsAt > b.StartsAt))
+                {
+                    throw new ConflictException(
+                        $"HLV '{newCoach.FullName}' bị trùng lịch ở buổi #{future.SeqNo} ({future.StartsAt:yyyy-MM-dd HH:mm} UTC).");
+                }
+            }
+        }
+
+        int oldCoachId = cls.CoachId;
+        cls.CoachId = newCoach.Id;
+        foreach (Session future in futureSessions)
+        {
+            future.CoachId = newCoach.Id;
+        }
+
+        var recipients = cls.Enrollments
+            .Where(e => e.Status == EnrollmentStatuses.Enrolled)
+            .Select(e => e.MemberId)
+            .Append(oldCoachId)
+            .Append(newCoach.Id)
+            .Distinct();
+
+        _classRepository.AddNotifications(recipients.Select(uid => new Notification
+        {
+            UserId = uid,
+            EventType = "CLASS_COACH_CHANGED",
+            Title = $"Lớp {cls.Name} thay đổi huấn luyện viên",
+            Content = $"HLV mới: {newCoach.FullName}. Lý do: {request.Reason.Trim()}",
+            Link = $"/classes/{cls.Id}",
+            CreatedAt = now
+        }));
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Changed coach of class {ClassId} from {OldCoachId} to {NewCoachId}", id, oldCoachId, newCoach.Id);
+
+        Class? detail = await _classRepository.GetByIdDetailAsync(cls.Id, ct);
+        return ClassDetailDto.From(detail ?? cls, includeHealthInfo: true);
+    }
+
+    public async Task<ClassDetailDto> CancelAsync(
+        int id,
+        CancelClassRequest request,
+        CancellationToken ct = default)
+    {
+        await ValidationHelper.ValidateAndThrowAsync(_cancelClassValidator, request, ct);
+
+        Class? cls = await _classRepository.GetByIdForUpdateAsync(id, ct);
+        if (cls == null)
+        {
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
+        }
+
+        if (cls.Status != ClassStatuses.Open && !(request.IsEmergency && cls.Status == ClassStatuses.Ongoing))
+        {
+            throw new BusinessException("Chỉ có thể hủy lớp đang ở trạng thái Mở đăng ký (OPEN).");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        int minHours = await _classRepository.GetSettingIntAsync("policy.cancel_class_min_hours", 48, ct);
+        DateTime? firstSessionStart = cls.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .OrderBy(s => s.StartsAt)
+            .Select(s => (DateTime?)s.StartsAt)
+            .FirstOrDefault();
+
+        if (!request.IsEmergency && firstSessionStart.HasValue && firstSessionStart.Value < now.AddHours(minHours))
+        {
+            throw new BusinessException(
+                $"Chỉ được hủy lớp trước buổi đầu ít nhất {minHours} giờ (hoặc bật chế độ khẩn cấp).");
+        }
+
+        int choiceDays = await _classRepository.GetSettingIntAsync("class.cancel_choice_deadline_days", 7, ct);
+
+        cls.Status = ClassStatuses.Cancelled;
+        cls.CancelReason = request.Reason.Trim();
+        cls.IsEmergency = request.IsEmergency;
+        cls.CancelledAt = now;
+
+        foreach (Session session in cls.Sessions)
+        {
+            if (session.Status == SessionStatuses.Scheduled || session.Status == SessionStatuses.Draft)
+            {
+                session.Status = SessionStatuses.Cancelled;
+                session.CancelReason = cls.CancelReason;
+                session.IsEmergency = request.IsEmergency;
+            }
+        }
+
+        var notifiedUserIds = new HashSet<int> { cls.CoachId };
+
+        // BR-6: paid enrollments move to AWAITING_CHOICE with a 7-day window to pick REFUND or TRANSFER.
+        foreach (Enrollment enrollment in cls.Enrollments)
+        {
+            if (enrollment.Status == EnrollmentStatuses.Enrolled)
+            {
+                enrollment.Status = EnrollmentStatuses.AwaitingChoice;
+                enrollment.ChoiceDeadline = now.AddDays(choiceDays);
+                notifiedUserIds.Add(enrollment.MemberId);
+            }
+            else if (enrollment.Status == EnrollmentStatuses.PendingPayment)
+            {
+                enrollment.Status = EnrollmentStatuses.Cancelled;
+                enrollment.CancelledAt = now;
+                notifiedUserIds.Add(enrollment.MemberId);
+            }
+        }
+
+        _classRepository.AddNotifications(notifiedUserIds.Select(uid => new Notification
+        {
+            UserId = uid,
+            EventType = "CLASS_CANCELLED",
+            Title = $"Lớp {cls.Name} đã bị hủy",
+            Content = $"Lý do: {cls.CancelReason}. Học viên đã thanh toán vui lòng chọn chuyển lớp hoặc hoàn tiền trong {choiceDays} ngày.",
+            Link = $"/classes/{cls.Id}",
+            CreatedAt = now
+        }));
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Cancelled class {ClassId} ({ClassName})", cls.Id, cls.Name);
 
         Class? detail = await _classRepository.GetByIdDetailAsync(cls.Id, ct);
         return ClassDetailDto.From(detail ?? cls, includeHealthInfo: true);

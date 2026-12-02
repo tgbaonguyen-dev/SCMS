@@ -37,6 +37,7 @@ public static class DependencyInjection
 
         // Scheduling repositories
         services.AddScoped<IClassRepository, ClassRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
 
         return services;
     }

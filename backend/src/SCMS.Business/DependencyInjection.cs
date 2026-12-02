@@ -9,6 +9,7 @@ using SCMS.Business.Services.Catalog.Sports;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Business.Services.Scheduling.Classes;
+using SCMS.Business.Services.Scheduling.Sessions;
 using SCMS.Data;
 namespace SCMS.Business;
 
@@ -33,6 +34,7 @@ public static class DependencyInjection
 
         // Scheduling services
         services.AddScoped<IClassService, ClassService>();
+        services.AddScoped<ISessionService, SessionService>();
 
         return services;
     }

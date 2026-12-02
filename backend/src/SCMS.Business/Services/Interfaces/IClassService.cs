@@ -32,5 +32,9 @@ public interface IClassService
 
     Task<ClassDetailDto> OpenAsync(int id, CancellationToken ct = default);
 
+    Task<ClassDetailDto> ChangeCoachAsync(int id, ChangeClassCoachRequest request, CancellationToken ct = default);
+
+    Task<ClassDetailDto> CancelAsync(int id, CancelClassRequest request, CancellationToken ct = default);
+
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
