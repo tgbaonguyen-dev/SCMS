@@ -101,8 +101,17 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 
 // One-time CLI helpers for Gemini File Search (100% C#):
+//   dotnet run --project backend/src/SCMS.Api -- --manage-knowledge
 //   dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
 //   dotnet run --project backend/src/SCMS.Api -- --list-knowledge
+if (args.Contains("--manage-knowledge"))
+{
+    string manifestPath = ResolveKnowledgeManifestPath(args);
+    var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();
+    await syncService.RunInteractiveManagerAsync(manifestPath, Console.ReadLine, Console.WriteLine);
+    return;
+}
+
 if (args.Contains("--list-knowledge"))
 {
     var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();

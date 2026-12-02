@@ -336,6 +336,61 @@ public class GeminiAiClientTests
         Assert.Equal("RATE_LIMIT_EXCEEDED", ex.Code);
     }
 
+    [Fact]
+    public async Task GeminiKnowledgeSyncServiceListsAndDeletesDocumentsAndStores()
+    {
+        var calls = new List<string>();
+        var handler = new FakeHttpMessageHandler(req =>
+        {
+            calls.Add($"{req.Method} {req.RequestUri}");
+            string url = req.RequestUri!.ToString();
+
+            if (req.Method == HttpMethod.Get && url.EndsWith("/fileSearchStores"))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"fileSearchStores\":[{\"name\":\"fileSearchStores/s1\",\"displayName\":\"Kinetra\"}]}",
+                        Encoding.UTF8,
+                        "application/json")
+                });
+            }
+
+            if (req.Method == HttpMethod.Get && url.Contains("/documents"))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"documents\":[{\"name\":\"fileSearchStores/s1/documents/d1\",\"displayName\":\"Yoga\",\"state\":\"STATE_ACTIVE\",\"customMetadata\":[{\"key\":\"sport\",\"stringValue\":\"YOGA\"}]}]}",
+                        Encoding.UTF8,
+                        "application/json")
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json")
+            });
+        });
+
+        var sync = new GeminiKnowledgeSyncService(new GeminiOptions { ApiKey = "test-key" }, new HttpClient(handler));
+
+        var stores = await sync.ListStoresAsync();
+        Assert.Single(stores);
+        Assert.Equal("fileSearchStores/s1", stores[0].Name);
+
+        var docs = await sync.ListStoreDocumentsAsync("fileSearchStores/s1");
+        Assert.Single(docs);
+        Assert.Equal("fileSearchStores/s1/documents/d1", docs[0].Name);
+        Assert.Equal("YOGA", docs[0].SportCode);
+
+        await sync.DeleteDocumentAsync("fileSearchStores/s1/documents/d1");
+        await sync.DeleteStoreAsync("fileSearchStores/s1");
+
+        Assert.Contains(calls, c => c.StartsWith("DELETE ") && c.Contains("documents/d1?force=true"));
+        Assert.Contains(calls, c => c.StartsWith("DELETE ") && c.Contains("fileSearchStores/s1?force=true"));
+    }
+
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, Task<HttpResponseMessage>> _responder;

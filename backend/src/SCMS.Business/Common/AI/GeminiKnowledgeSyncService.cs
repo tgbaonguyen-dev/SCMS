@@ -125,29 +125,18 @@ public class GeminiKnowledgeSyncService
     {
         EnsureApiKey();
 
-        using var storesReq = new HttpRequestMessage(HttpMethod.Get, $"{_apiBase}/fileSearchStores");
-        storesReq.Headers.Add("x-goog-api-key", _options.ApiKey);
-
-        using HttpResponseMessage storesResp = await _httpClient.SendAsync(storesReq, ct);
-        string storesText = await storesResp.Content.ReadAsStringAsync(ct);
-        EnsureSuccess(storesResp, storesText, "Lấy danh sách File Search Store");
-
-        using JsonDocument doc = JsonDocument.Parse(storesText);
-        if (!doc.RootElement.TryGetProperty("fileSearchStores", out JsonElement stores)
-            || stores.ValueKind != JsonValueKind.Array
-            || stores.GetArrayLength() == 0)
+        IReadOnlyList<KnowledgeStoreInfo> stores = await ListStoresAsync(ct);
+        if (stores.Count == 0)
         {
             writeLine("Chưa có File Search Store nào trên API key này.");
             return;
         }
 
-        foreach (JsonElement store in stores.EnumerateArray())
+        foreach (KnowledgeStoreInfo store in stores)
         {
-            string name = store.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? "" : "";
-            string display = store.TryGetProperty("displayName", out JsonElement d) ? d.GetString() ?? "" : "";
-            writeLine($"Store: {name} ({display})");
+            writeLine($"Store: {store.Name} ({store.DisplayName})");
 
-            IReadOnlyList<KnowledgeDocumentStatus> docs = await ListStoreDocumentsAsync(name, ct);
+            IReadOnlyList<KnowledgeDocumentStatus> docs = await ListStoreDocumentsAsync(store.Name, ct);
             if (docs.Count == 0)
             {
                 writeLine("  (chưa có tài liệu nào)");
@@ -162,7 +151,318 @@ public class GeminiKnowledgeSyncService
         }
     }
 
-    private async Task<IReadOnlyList<KnowledgeDocumentStatus>> ListStoreDocumentsAsync(string storeName, CancellationToken ct)
+    public async Task<IReadOnlyList<KnowledgeStoreInfo>> ListStoresAsync(CancellationToken ct = default)
+    {
+        EnsureApiKey();
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"{_apiBase}/fileSearchStores");
+        req.Headers.Add("x-goog-api-key", _options.ApiKey);
+
+        using HttpResponseMessage resp = await _httpClient.SendAsync(req, ct);
+        string text = await resp.Content.ReadAsStringAsync(ct);
+        EnsureSuccess(resp, text, "Lấy danh sách File Search Store");
+
+        var list = new List<KnowledgeStoreInfo>();
+        using JsonDocument doc = JsonDocument.Parse(text);
+        if (!doc.RootElement.TryGetProperty("fileSearchStores", out JsonElement stores)
+            || stores.ValueKind != JsonValueKind.Array)
+        {
+            return list;
+        }
+
+        foreach (JsonElement store in stores.EnumerateArray())
+        {
+            string name = store.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? "" : "";
+            string display = store.TryGetProperty("displayName", out JsonElement d) ? d.GetString() ?? "" : "";
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                list.Add(new KnowledgeStoreInfo(name, display));
+            }
+        }
+
+        return list;
+    }
+
+    public async Task DeleteDocumentAsync(string documentName, CancellationToken ct = default)
+    {
+        EnsureApiKey();
+
+        using var req = new HttpRequestMessage(HttpMethod.Delete, $"{_apiBase}/{documentName}?force=true");
+        req.Headers.Add("x-goog-api-key", _options.ApiKey);
+
+        using HttpResponseMessage resp = await _httpClient.SendAsync(req, ct);
+        string text = await resp.Content.ReadAsStringAsync(ct);
+        EnsureSuccess(resp, text, $"Xóa tài liệu {documentName}");
+    }
+
+    public async Task DeleteStoreAsync(string storeName, CancellationToken ct = default)
+    {
+        EnsureApiKey();
+
+        using var req = new HttpRequestMessage(HttpMethod.Delete, $"{_apiBase}/{storeName}?force=true");
+        req.Headers.Add("x-goog-api-key", _options.ApiKey);
+
+        using HttpResponseMessage resp = await _httpClient.SendAsync(req, ct);
+        string text = await resp.Content.ReadAsStringAsync(ct);
+        EnsureSuccess(resp, text, $"Xóa Store {storeName}");
+    }
+
+    public async Task RunInteractiveManagerAsync(
+        string manifestPath,
+        Func<string?> readLine,
+        Action<string> writeLine,
+        CancellationToken ct = default)
+    {
+        EnsureApiKey();
+
+        while (true)
+        {
+            writeLine(string.Empty);
+            writeLine("========== QUẢN LÝ GEMINI FILE SEARCH ==========");
+            writeLine($"Store đang cấu hình: {(string.IsNullOrWhiteSpace(_options.FileSearchStoreName) ? "(chưa gắn)" : _options.FileSearchStoreName)}");
+            writeLine("1. Xem toàn bộ Store và danh sách tài liệu");
+            writeLine("2. Đồng bộ (nạp thêm) các PDF mới từ manifest.json");
+            writeLine("3. Cập nhật (ghi đè) 1 giáo trình từ manifest.json");
+            writeLine("4. Xóa 1 tài liệu trong Store");
+            writeLine("5. Xóa 1 Store (hoặc dọn sạch TẤT CẢ Store)");
+            writeLine("0. Thoát");
+            writeLine("Chọn chức năng (0-5): ");
+
+            string? choice = readLine()?.Trim();
+            if (string.IsNullOrEmpty(choice) || choice == "0")
+            {
+                writeLine("Đã thoát trình quản lý File Search.");
+                return;
+            }
+
+            try
+            {
+                switch (choice)
+                {
+                    case "1":
+                        await PrintKnowledgeSummaryAsync(writeLine, ct);
+                        break;
+                    case "2":
+                        string storeName = await SyncFromManifestAsync(manifestPath, writeLine, ct);
+                        writeLine($"Lưu vào User Secrets: dotnet user-secrets set \"Gemini:FileSearchStoreName\" \"{storeName}\" --project backend/src/SCMS.Api");
+                        break;
+                    case "3":
+                        await HandleReplaceDocumentAsync(manifestPath, readLine, writeLine, ct);
+                        break;
+                    case "4":
+                        await HandleDeleteDocumentAsync(readLine, writeLine, ct);
+                        break;
+                    case "5":
+                        await HandleDeleteStoreAsync(readLine, writeLine, ct);
+                        break;
+                    default:
+                        writeLine("Lựa chọn không hợp lệ, vui lòng nhập số từ 0 đến 5.");
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                writeLine($"[LỖI] {ex.Message}");
+            }
+        }
+    }
+
+    private async Task HandleReplaceDocumentAsync(
+        string manifestPath,
+        Func<string?> readLine,
+        Action<string> writeLine,
+        CancellationToken ct)
+    {
+        string? storeName = await PickStoreAsync(readLine, writeLine, ct);
+        if (storeName == null)
+        {
+            return;
+        }
+
+        string fullPath = Path.GetFullPath(manifestPath);
+        string folder = Path.GetDirectoryName(fullPath)!;
+        KnowledgeManifest? manifest = JsonSerializer.Deserialize<KnowledgeManifest>(
+            await File.ReadAllTextAsync(fullPath, ct), _jsonOptions);
+        if (manifest?.Documents == null || manifest.Documents.Count == 0)
+        {
+            writeLine("manifest.json trống.");
+            return;
+        }
+
+        writeLine("Chọn giáo trình cần cập nhật (ghi đè bản cũ trên Store):");
+        for (int i = 0; i < manifest.Documents.Count; i++)
+        {
+            KnowledgeDocumentEntry d = manifest.Documents[i];
+            writeLine($"  {i + 1}. {d.Title} ({d.File}, sport={d.SportCode})");
+        }
+
+        writeLine("Nhập số thứ tự (0 để hủy): ");
+        if (!int.TryParse(readLine()?.Trim(), out int idx) || idx < 1 || idx > manifest.Documents.Count)
+        {
+            return;
+        }
+
+        KnowledgeDocumentEntry selected = manifest.Documents[idx - 1];
+        string pdfPath = Path.Combine(folder, selected.File);
+        if (!File.Exists(pdfPath))
+        {
+            writeLine($"Không tìm thấy file PDF: {pdfPath}");
+            return;
+        }
+
+        // Delete existing matching document(s) first, because File Search documents are immutable.
+        IReadOnlyList<KnowledgeDocumentStatus> existing = await ListStoreDocumentsAsync(storeName, ct);
+        foreach (KnowledgeDocumentStatus doc in existing)
+        {
+            if (string.Equals(doc.DisplayName.Trim(), selected.Title.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                writeLine($"Đang xóa bản cũ: {doc.Name}...");
+                await DeleteDocumentAsync(doc.Name, ct);
+            }
+        }
+
+        writeLine($"Đang tải lên bản mới: {selected.File}...");
+        string uploaded = await UploadPdfToFilesApiAsync(pdfPath, selected.Title, writeLine, ct);
+        string op = await ImportFileToStoreAsync(storeName, uploaded, selected, ct);
+        bool done = await WaitForOperationAsync(op, writeLine, ct);
+        writeLine(done ? $"[OK] Đã cập nhật xong: {selected.Title}" : $"[BG] Google đang index ngầm bản mới: {selected.Title}");
+    }
+
+    private async Task HandleDeleteDocumentAsync(
+        Func<string?> readLine,
+        Action<string> writeLine,
+        CancellationToken ct)
+    {
+        string? storeName = await PickStoreAsync(readLine, writeLine, ct);
+        if (storeName == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<KnowledgeDocumentStatus> docs = await ListStoreDocumentsAsync(storeName, ct);
+        if (docs.Count == 0)
+        {
+            writeLine("Store này chưa có tài liệu nào.");
+            return;
+        }
+
+        writeLine("Danh sách tài liệu trong Store:");
+        for (int i = 0; i < docs.Count; i++)
+        {
+            writeLine($"  {i + 1}. [{docs[i].State}] {docs[i].DisplayName} (sport={docs[i].SportCode})");
+        }
+
+        writeLine("Nhập số thứ tự tài liệu muốn xóa (0 để hủy): ");
+        if (!int.TryParse(readLine()?.Trim(), out int idx) || idx < 1 || idx > docs.Count)
+        {
+            return;
+        }
+
+        KnowledgeDocumentStatus target = docs[idx - 1];
+        writeLine($"Xác nhận xóa '{target.DisplayName}'? Gõ 'yes' để xóa: ");
+        if (!string.Equals(readLine()?.Trim(), "yes", StringComparison.OrdinalIgnoreCase))
+        {
+            writeLine("Đã hủy.");
+            return;
+        }
+
+        await DeleteDocumentAsync(target.Name, ct);
+        writeLine($"[OK] Đã xóa tài liệu: {target.DisplayName}");
+    }
+
+    private async Task HandleDeleteStoreAsync(
+        Func<string?> readLine,
+        Action<string> writeLine,
+        CancellationToken ct)
+    {
+        IReadOnlyList<KnowledgeStoreInfo> stores = await ListStoresAsync(ct);
+        if (stores.Count == 0)
+        {
+            writeLine("Không có Store nào để xóa.");
+            return;
+        }
+
+        writeLine("Danh sách Store hiện có:");
+        for (int i = 0; i < stores.Count; i++)
+        {
+            writeLine($"  {i + 1}. {stores[i].Name} ({stores[i].DisplayName})");
+        }
+
+        writeLine("  ALL. Dọn sạch TẤT CẢ các Store ở trên");
+        writeLine("Nhập số thứ tự Store hoặc 'ALL' (0 để hủy): ");
+        string? input = readLine()?.Trim();
+        if (string.IsNullOrEmpty(input) || input == "0")
+        {
+            return;
+        }
+
+        if (string.Equals(input, "ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            writeLine($"CẢNH BÁO: Sẽ xóa sạch toàn bộ {stores.Count} Store! Gõ 'yes' để xác nhận: ");
+            if (!string.Equals(readLine()?.Trim(), "yes", StringComparison.OrdinalIgnoreCase))
+            {
+                writeLine("Đã hủy.");
+                return;
+            }
+
+            foreach (KnowledgeStoreInfo s in stores)
+            {
+                writeLine($"Đang xóa {s.Name}...");
+                await DeleteStoreAsync(s.Name, ct);
+            }
+
+            writeLine("[OK] Đã dọn sạch toàn bộ File Search Store.");
+            return;
+        }
+
+        if (int.TryParse(input, out int idx) && idx >= 1 && idx <= stores.Count)
+        {
+            KnowledgeStoreInfo target = stores[idx - 1];
+            writeLine($"Xác nhận xóa Store '{target.Name}' và mọi tài liệu bên trong? Gõ 'yes' để xóa: ");
+            if (!string.Equals(readLine()?.Trim(), "yes", StringComparison.OrdinalIgnoreCase))
+            {
+                writeLine("Đã hủy.");
+                return;
+            }
+
+            await DeleteStoreAsync(target.Name, ct);
+            writeLine($"[OK] Đã xóa Store: {target.Name}");
+        }
+    }
+
+    private async Task<string?> PickStoreAsync(
+        Func<string?> readLine,
+        Action<string> writeLine,
+        CancellationToken ct)
+    {
+        IReadOnlyList<KnowledgeStoreInfo> stores = await ListStoresAsync(ct);
+        if (stores.Count == 0)
+        {
+            writeLine("Chưa có Store nào.");
+            return null;
+        }
+
+        if (stores.Count == 1)
+        {
+            return stores[0].Name;
+        }
+
+        writeLine("Chọn Store:");
+        for (int i = 0; i < stores.Count; i++)
+        {
+            writeLine($"  {i + 1}. {stores[i].Name} ({stores[i].DisplayName})");
+        }
+
+        writeLine("Nhập số thứ tự Store (0 để hủy): ");
+        if (!int.TryParse(readLine()?.Trim(), out int idx) || idx < 1 || idx > stores.Count)
+        {
+            return null;
+        }
+
+        return stores[idx - 1].Name;
+    }
+
+    public async Task<IReadOnlyList<KnowledgeDocumentStatus>> ListStoreDocumentsAsync(string storeName, CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, $"{_apiBase}/{storeName}/documents?pageSize=20");
         req.Headers.Add("x-goog-api-key", _options.ApiKey);
@@ -183,6 +483,7 @@ public class GeminiKnowledgeSyncService
 
         foreach (JsonElement item in docs.EnumerateArray())
         {
+            string name = item.TryGetProperty("name", out JsonElement nm) ? nm.GetString() ?? "" : "";
             string displayName = item.TryGetProperty("displayName", out JsonElement dn) ? dn.GetString() ?? "" : "";
             string state = item.TryGetProperty("state", out JsonElement st) ? st.GetString() ?? "UNKNOWN" : "UNKNOWN";
             string sportCode = "?";
@@ -199,7 +500,7 @@ public class GeminiKnowledgeSyncService
                 }
             }
 
-            list.Add(new KnowledgeDocumentStatus(displayName, state, sportCode));
+            list.Add(new KnowledgeDocumentStatus(name, displayName, state, sportCode));
         }
 
         return list;
@@ -416,7 +717,9 @@ public class GeminiKnowledgeSyncService
         }
     }
 
-    private sealed record KnowledgeDocumentStatus(string DisplayName, string State, string SportCode);
+    public sealed record KnowledgeStoreInfo(string Name, string DisplayName);
+
+    public sealed record KnowledgeDocumentStatus(string Name, string DisplayName, string State, string SportCode);
 
     private sealed class KnowledgeManifest
     {
