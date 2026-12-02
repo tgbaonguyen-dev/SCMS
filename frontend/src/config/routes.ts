@@ -26,11 +26,15 @@ export const ROUTES = {
   },
   RECEPTION: {
     HOME: '/reception',
+    MEMBERS: '/reception/members',
   },
   COACH: {
     HOME: '/coach',
   },
   MANAGER: {
     HOME: '/manager',
+    MEMBERS: '/manager/members',
+    STAFF: '/manager/staff',
+    PERMISSIONS: '/manager/permissions',
   },
 } as const

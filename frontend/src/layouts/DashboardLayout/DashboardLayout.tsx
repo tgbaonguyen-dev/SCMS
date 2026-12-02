@@ -14,6 +14,7 @@ export interface DashboardNavItem {
 export interface DashboardLayoutProps {
   portalLabel: string
   navItems: DashboardNavItem[]
+  managementSpacing?: boolean
   userFullName: string
   userEmail: string
   isLoggingOut?: boolean
@@ -28,6 +29,7 @@ export interface DashboardLayoutProps {
 export function DashboardLayout({
   portalLabel,
   navItems,
+  managementSpacing = false,
   userFullName,
   userEmail,
   isLoggingOut = false,
@@ -96,7 +98,7 @@ export function DashboardLayout({
 
       {/* Main Content Area */}
       <main className="relative z-10 min-w-0 flex-1 px-5 py-7 sm:px-8 lg:px-[48px] lg:pb-[48px] lg:pt-[36px]">
-        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-[28px]">{children}</div>
+        <div className={cn("mx-auto flex w-full max-w-[1160px] flex-col", managementSpacing ? "gap-6" : "gap-7")}>{children}</div>
       </main>
     </div>
   )

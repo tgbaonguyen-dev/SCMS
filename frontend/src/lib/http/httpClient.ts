@@ -11,6 +11,7 @@ export interface ApiErrorPayload {
   detail?: string
   title?: string
   retryAfterMinutes?: number
+  upcomingSessions?: unknown
   errors?: Record<string, string[]>
 }
 
@@ -19,6 +20,7 @@ export class ApiError extends Error {
   readonly code: string
   readonly traceId?: string
   readonly retryAfterMinutes?: number
+  readonly upcomingSessions?: unknown
   readonly fieldErrors?: Record<string, string[]>
 
   constructor(params: {
@@ -27,6 +29,7 @@ export class ApiError extends Error {
     message: string
     traceId?: string
     retryAfterMinutes?: number
+    upcomingSessions?: unknown
     fieldErrors?: Record<string, string[]>
   }) {
     super(params.message)
@@ -35,6 +38,7 @@ export class ApiError extends Error {
     this.code = params.code
     this.traceId = params.traceId
     this.retryAfterMinutes = params.retryAfterMinutes
+    this.upcomingSessions = params.upcomingSessions
     this.fieldErrors = params.fieldErrors
   }
 }
@@ -45,6 +49,8 @@ interface RequestOptions {
   headers?: Record<string, string>
   signal?: AbortSignal
   auth?: boolean
+  allowUnauthorized?: boolean
+  baseUrl?: string
 }
 
 async function parseJsonSafely(response: Response): Promise<unknown> {
@@ -63,15 +69,15 @@ export async function httpRequest<TResponse>(
   path: string,
   options: RequestOptions = {},
 ): Promise<TResponse> {
-  const url = `${env.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`
+  const url = `${options.baseUrl ?? env.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`
   const headers: Record<string, string> = {
     Accept: 'application/json',
     ...options.headers,
   }
 
-  if (options.auth !== false) {
-    const session = readStoredSession()
-    if (session?.accessToken && !headers.Authorization) {
+  const session = options.auth !== false ? readStoredSession() : null
+  if (session) {
+    if (session.accessToken && !headers.Authorization) {
       headers.Authorization = `Bearer ${session.accessToken}`
     }
   }
@@ -100,6 +106,9 @@ export async function httpRequest<TResponse>(
   const data = await parseJsonSafely(response)
 
   if (!response.ok) {
+    if (response.status === 401 && session && !options.allowUnauthorized) {
+      window.dispatchEvent(new CustomEvent('scms:unauthorized', { detail: session.accessToken }))
+    }
     const payload = (data && typeof data === 'object' ? data : {}) as ApiErrorPayload
     throw new ApiError({
       status: response.status,
@@ -108,6 +117,7 @@ export async function httpRequest<TResponse>(
       traceId: payload.traceId,
       retryAfterMinutes: payload.retryAfterMinutes,
       fieldErrors: payload.errors,
+      upcomingSessions: payload.upcomingSessions,
     })
   }
 

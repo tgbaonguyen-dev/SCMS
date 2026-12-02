@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { MockMemberPortalProvider } from '@/app/providers/MemberPortalProvider'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
+import { canManageMember } from '@/features/auth/types/identityAccess'
+import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
+import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
+import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
 import { ROUTES } from '@/config/routes'
+import { startDemoMemberSession } from '@/features/auth/api/authApi'
 import { useLogout } from '@/features/auth/hooks/useLogout'
 import {
   LOGOUT_REASON,
@@ -41,36 +48,32 @@ function getPortalLabel(role: AuthSession['user']['role']): string {
   }
 }
 
-function createPreviewMemberSession(): AuthSession {
-  return {
-    accessToken: 'dev-preview-session-token',
-    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-    mustChangePassword: false,
-    user: {
-      id: 'mock-member-001',
-      memberCode: 'M000123',
-      fullName: 'Nguyễn Minh Khôi',
-      email: 'khoi.nguyen@example.com',
-      phone: '0912345678',
-      role: USER_ROLE.Member,
-      permissions: [],
-    },
-  }
-}
-
-interface StaffPortalPlaceholderProps {
+interface StaffPortalProps {
+  pathname: string
+  children?: ReactNode
   onNavigate: (path: string, stateOrEmail?: string | Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
 
-function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlaceholderProps) {
+function StaffPortal({ pathname, children, onNavigate, onLoggedOut }: StaffPortalProps) {
   const { session } = useAuth()
   const { logout, handleSessionExpired, isLoggingOut } = useLogout({ onLoggedOut })
 
   if (!session) return null
 
+  const manager = session.user.role === USER_ROLE.Manager
+  const portalHome = manager ? ROUTES.MANAGER.HOME
+    : session.user.role === USER_ROLE.Receptionist ? ROUTES.RECEPTION.HOME : ROUTES.COACH.HOME
+  const memberPath = manager ? ROUTES.MANAGER.MEMBERS : ROUTES.RECEPTION.MEMBERS
   const navItems: DashboardNavItem[] = [
-    { id: 'home', label: 'Trang chủ', active: true },
+    { id: 'home', label: 'Trang chủ', active: !children, onClick: () => onNavigate(portalHome) },
+    ...(canManageMember(session.user, 'member.view')
+      ? [{ id: 'members', label: 'Thành viên', active: pathname === memberPath || pathname.startsWith(`${memberPath}/`), onClick: () => onNavigate(memberPath) }]
+      : []),
+    ...(manager ? [
+      { id: 'staff', label: 'Nhân sự', active: pathname === ROUTES.MANAGER.STAFF, onClick: () => onNavigate(ROUTES.MANAGER.STAFF) },
+      { id: 'permissions', label: 'Phân quyền', active: pathname === ROUTES.MANAGER.PERMISSIONS, onClick: () => onNavigate(ROUTES.MANAGER.PERMISSIONS) },
+    ] : []),
     {
       id: 'password',
       label: 'Đổi mật khẩu',
@@ -82,6 +85,7 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
     <DashboardLayout
       portalLabel={getPortalLabel(session.user.role)}
       navItems={navItems}
+      managementSpacing={Boolean(children)}
       userFullName={session.user.fullName}
       userEmail={session.user.email}
       isLoggingOut={isLoggingOut}
@@ -89,7 +93,7 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
         void logout()
       }}
     >
-      <div className="flex max-w-[760px] flex-col items-start gap-[24px]">
+      {children ?? <div className="flex max-w-[760px] flex-col items-start gap-[24px]">
         <div className="flex flex-col gap-[6px]">
           <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
             {getPortalLabel(session.user.role).toUpperCase()}
@@ -132,7 +136,7 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
             MÔ PHỎNG HẾT PHIÊN
           </Button>
         </div>
-      </div>
+      </div>}
     </DashboardLayout>
   )
 }
@@ -171,6 +175,10 @@ export function AppRouter() {
 
   useEffect(() => {
     const titleMap: Record<string, string> = {
+      [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý thành viên | SCMS',
+      [ROUTES.RECEPTION.MEMBERS]: 'Kinetra — Thành viên | SCMS',
+      [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý nhân sự | SCMS',
+      [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.AUTH.LOGIN]: 'Kinetra — Đăng nhập | SCMS',
       [ROUTES.AUTH.REGISTER]: 'Kinetra — Đăng ký tài khoản | SCMS',
       [ROUTES.AUTH.ACTIVATE]: 'Kinetra — Kích hoạt tài khoản | SCMS',
@@ -213,9 +221,15 @@ export function AppRouter() {
   )
 
   const handleStartDemoSession = useCallback(() => {
-    setSession(createPreviewMemberSession())
-    navigate(ROUTES.MEMBER.HOME)
+    void startDemoMemberSession().then((preview) => {
+      setSession(preview)
+      navigate(ROUTES.MEMBER.HOME)
+    }).catch(() => navigate(ROUTES.AUTH.LOGIN))
   }, [navigate, setSession])
+
+  function withPortal(page: ReactNode) {
+    return env.useMockAuth ? <MockMemberPortalProvider>{page}</MockMemberPortalProvider> : page
+  }
 
   // UC03 Alt 2 & UC06 R3: Staff with temporary password cannot access any other page until changed
   if (session?.mustChangePassword) {
@@ -224,7 +238,7 @@ export function AppRouter() {
 
   if (pathname.startsWith('/classes/') && pathname !== ROUTES.PUBLIC.CLASSES) {
     const classIdFromPath = decodeURIComponent(pathname.slice('/classes/'.length))
-    return (
+    return withPortal(
       <ClassDetailPage
         classId={routeState.classId || classIdFromPath}
         onNavigate={navigate}
@@ -233,7 +247,9 @@ export function AppRouter() {
     )
   }
 
-  switch (pathname) {
+  const receptionMemberId = /^\/reception\/members\/([A-Za-z0-9_-]+)$/.exec(pathname)?.[1]
+  const route = receptionMemberId ? ROUTES.RECEPTION.MEMBERS : pathname
+  switch (route) {
     case ROUTES.AUTH.REGISTER:
       return <RegisterPage initialEmail={prefillEmail} onNavigate={navigate} />
 
@@ -244,20 +260,22 @@ export function AppRouter() {
       return <ForgotPasswordPage onNavigate={navigate} />
 
     case ROUTES.AUTH.CHANGE_PASSWORD:
-      return <ChangePasswordPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return session
+        ? <ChangePasswordPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+        : <LoginPage onNavigate={navigate} />
 
     case ROUTES.AUTH.LOGGED_OUT:
       return (
         <LoggedOutPage
           reason={lastLogoutReason ?? LOGOUT_REASON.Manual}
           onNavigate={navigate}
-          onStartDemoSession={import.meta.env.DEV ? handleStartDemoSession : undefined}
+          onStartDemoSession={env.useMockAuth ? handleStartDemoSession : undefined}
         />
       )
 
     case ROUTES.PUBLIC.CLASSES:
     case ROUTES.MEMBER.CLASSES:
-      return (
+      return withPortal(
         <CatalogPage
           initialSport={routeState.sport}
           onNavigate={navigate}
@@ -266,7 +284,7 @@ export function AppRouter() {
       )
 
     case ROUTES.PUBLIC.CLASS_DETAIL:
-      return (
+      return withPortal(
         <ClassDetailPage
           classId={routeState.classId}
           onNavigate={navigate}
@@ -278,7 +296,7 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return (
+      return withPortal(
         <CancelledClassChoicePage
           noticeId={routeState.noticeId}
           onNavigate={navigate}
@@ -290,7 +308,7 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return (
+      return withPortal(
         <MySchedulePage
           initialTab={
             routeState.tab === 'pending' || routeState.tab === 'month' ? routeState.tab : 'week'
@@ -304,31 +322,31 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return <MyReceiptsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return withPortal(<MyReceiptsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />)
 
     case ROUTES.MEMBER.SUPPORT:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return <MySupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return withPortal(<MySupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />)
 
     case ROUTES.MEMBER.HOME:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return <MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return withPortal(<MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />)
 
     case ROUTES.MEMBER.MEMBERSHIPS:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return <MyMembershipsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return withPortal(<MyMembershipsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />)
 
     case ROUTES.MEMBER.MEMBERSHIP_CHECKOUT:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return (
+      return withPortal(
         <BuyMembershipConfirmPage
           initialPlanId={routeState.planId}
           onNavigate={navigate}
@@ -340,7 +358,7 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return (
+      return withPortal(
         <QrPaymentPage
           orderId={routeState.orderId}
           onNavigate={navigate}
@@ -348,13 +366,40 @@ export function AppRouter() {
         />
       )
 
+    case ROUTES.MANAGER.MEMBERS:
+    case ROUTES.MANAGER.STAFF:
+    case ROUTES.MANAGER.PERMISSIONS:
+    case ROUTES.RECEPTION.MEMBERS: {
+      if (!session) return <LoginPage onNavigate={navigate} />
+
+      const isMemberPage = pathname === ROUTES.MANAGER.MEMBERS || route === ROUTES.RECEPTION.MEMBERS
+      const allowed = route === ROUTES.RECEPTION.MEMBERS
+        ? canManageMember(session.user, 'member.view')
+        : session.user.role === USER_ROLE.Manager
+
+      let page: ReactNode
+      if (!allowed) {
+        page = <InlineBanner variant="error" title="Không có quyền truy cập" description="Vai trò hiện tại không được phép mở màn hình này." />
+      } else if (isMemberPage) {
+        page = <MembersManagementPage key={session.user.id} directMemberId={receptionMemberId}
+          onOpenMember={route === ROUTES.RECEPTION.MEMBERS ? (id) => navigate(`${ROUTES.RECEPTION.MEMBERS}/${id}`) : undefined}
+          onCloseMember={receptionMemberId ? () => navigate(ROUTES.RECEPTION.MEMBERS) : undefined}
+          canViewHealth={session.user.role === USER_ROLE.Manager} canEdit={canManageMember(session.user, 'member.edit')}
+          canLock={canManageMember(session.user, 'member.lock')} />
+      } else {
+        page = pathname === ROUTES.MANAGER.STAFF ? <StaffManagementPage /> : <RbacPermissionsPage />
+      }
+
+      return <StaffPortal key={session.user.id} pathname={pathname} onNavigate={navigate} onLoggedOut={handleLoggedOut}>{page}</StaffPortal>
+    }
+
     case ROUTES.RECEPTION.HOME:
     case ROUTES.COACH.HOME:
     case ROUTES.MANAGER.HOME:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
-      return <StaffPortalPlaceholder onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return <StaffPortal pathname={pathname} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.AUTH.LOGIN:
       return <LoginPage onNavigate={navigate} />
@@ -362,9 +407,9 @@ export function AppRouter() {
     default:
       if (isAuthenticated && pathname === ROUTES.PUBLIC.HOME) {
         if (session?.user.role === USER_ROLE.Member) {
-          return <MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+          return withPortal(<MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />)
         }
-        return <StaffPortalPlaceholder onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+        return <StaffPortal pathname={pathname} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       }
       return <LoginPage onNavigate={navigate} />
   }

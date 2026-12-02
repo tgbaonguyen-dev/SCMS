@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import { AuthProvider } from '@/app/providers/AuthProvider'
 import { MemberPortalProvider } from '@/app/providers/MemberPortalProvider'
 import { ToastProvider } from '@/app/providers/ToastProvider'
@@ -7,9 +8,7 @@ function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <MemberPortalProvider>
-          <AppRouter />
-        </MemberPortalProvider>
+        {env.useMockAuth ? <AppRouter /> : <MemberPortalProvider><AppRouter /></MemberPortalProvider>}
       </AuthProvider>
     </ToastProvider>
   )

@@ -1,5 +1,7 @@
+import { issueMockToken, mockAccounts, revokeMockSessions, revokeMockToken, type MockAccountRecord } from '@/lib/mock/identityAccounts'
+import { getMockPermissions } from '@/features/admin/api/mockPermissionsApi'
 import { ApiError } from '@/lib/http/httpClient'
-import { readStoredSession } from '@/lib/http/sessionStorage'
+import { requireMockSession } from '@/lib/mock/identityAccess'
 import { normalizeEmail } from '@/lib/validation/common'
 import {
   OTP_PURPOSE,
@@ -17,18 +19,6 @@ import {
   type VerifyOtpResponse,
 } from '../types/auth.types'
 
-interface MockAccountRecord {
-  id: string
-  memberCode?: string
-  fullName: string
-  email: string
-  phone?: string
-  password: string
-  role: LoginResponse['user']['role']
-  status: 'Active' | 'Locked' | 'Unactivated'
-  mustChangePassword?: boolean
-}
-
 interface MockOtpRecord {
   code: string
   expiresAt: number
@@ -44,57 +34,6 @@ const OTP_MAX_ATTEMPTS = 5
 const MAX_FAILED_LOGIN_ATTEMPTS = 5
 const LOGIN_LOCKOUT_MS = 15 * 60 * 1000
 
-const MOCK_ACCOUNTS: MockAccountRecord[] = [
-  {
-    id: 'mock-member-001',
-    memberCode: 'M000123',
-    fullName: 'Nguyễn Minh Khôi',
-    email: 'khoi.nguyen@example.com',
-    phone: '0912345678',
-    password: 'Matkhau2026',
-    role: USER_ROLE.Member,
-    status: 'Active',
-  },
-  {
-    id: 'mock-coach-001',
-    fullName: 'Trần Đức Anh',
-    email: 'anh.tran@kinetra.vn',
-    phone: '0988888888',
-    password: 'Tamthoi2026',
-    role: USER_ROLE.Coach,
-    status: 'Active',
-    mustChangePassword: true,
-  },
-  {
-    id: 'mock-manager-001',
-    fullName: 'Quản lý Kinetra',
-    email: 'manager@kinetra.local',
-    password: 'Matkhau2026',
-    role: USER_ROLE.Manager,
-    status: 'Active',
-  },
-  {
-    id: 'mock-member-locked',
-    memberCode: 'M000199',
-    fullName: 'Trần Quốc Bảo',
-    email: 'bao.tran@example.com',
-    phone: '0976112940',
-    password: 'Matkhau2026',
-    role: USER_ROLE.Member,
-    status: 'Locked',
-  },
-  {
-    id: 'mock-member-unactivated',
-    memberCode: 'M000245',
-    fullName: 'Lê Thảo Vy',
-    email: 'vy.le@example.com',
-    phone: '0901234567',
-    password: '',
-    role: USER_ROLE.Member,
-    status: 'Unactivated',
-  },
-]
-
 const failedLoginAttempts = new Map<string, number>()
 const tempLockedUntil = new Map<string, number>()
 const otpStore = new Map<string, MockOtpRecord>()
@@ -103,7 +42,7 @@ let nextMemberSequence = 246
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    window.setTimeout(resolve, ms)
+    setTimeout(resolve, ms)
   })
 }
 
@@ -113,13 +52,12 @@ function otpKey(email: string, purpose: OtpPurpose): string {
 
 function findAccountByEmail(email: string): MockAccountRecord | undefined {
   const normalized = normalizeEmail(email)
-  return MOCK_ACCOUNTS.find((item) => normalizeEmail(item.email) === normalized)
+  return mockAccounts.find((item) => normalizeEmail(item.email) === normalized)
 }
 
-function toSession(account: MockAccountRecord): LoginResponse {
+function toSession(account: MockAccountRecord, token: Pick<LoginResponse, 'accessToken' | 'expiresAt'> = issueMockToken(account.id)): LoginResponse {
   return {
-    accessToken: `mock-jwt-${account.id}-${Date.now()}`,
-    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    ...token,
     mustChangePassword: Boolean(account.mustChangePassword),
     user: {
       id: account.id,
@@ -128,7 +66,7 @@ function toSession(account: MockAccountRecord): LoginResponse {
       email: account.email,
       phone: account.phone,
       role: account.role,
-      permissions: [],
+      permissions: getMockPermissions(account.role),
     },
   }
 }
@@ -160,7 +98,7 @@ export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse
     })
   }
 
-  if (!account || account.password !== payload.password) {
+  if (!account?.password || account.password !== payload.password) {
     const nextCount = (failedLoginAttempts.get(email) ?? 0) + 1
     if (nextCount >= MAX_FAILED_LOGIN_ATTEMPTS) {
       failedLoginAttempts.delete(email)
@@ -196,8 +134,21 @@ export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse
 }
 
 /* --- UC04: Logout --- */
-export async function mockLogoutApi(): Promise<void> {
-  await wait(200)
+export function mockLogoutApi(token: string) {
+  revokeMockToken(token)
+}
+
+export function mockSession(token: string) {
+  const { account, expiresAt } = requireMockSession(token)
+  return toSession(account, { accessToken: token, expiresAt })
+}
+
+export function mockDemoSession() {
+  const account = mockAccounts.find((item) => item.id === 'mock-member-001')
+  if (!account || account.status !== 'Active') {
+    throw new ApiError({ status: 403, code: 'FORBIDDEN', message: 'Tài khoản dùng thử không khả dụng.' })
+  }
+  return toSession(account)
 }
 
 /* --- UC01 / UC02 / UC05: Send OTP --- */
@@ -342,7 +293,9 @@ export async function mockCompleteRegisterApi(
   verifiedTokens.delete(payload.verificationToken)
   const memberCode = `M${String(nextMemberSequence++).padStart(6, '0')}`
   const newAccount: MockAccountRecord = {
-    id: `mock-member-${Date.now()}`,
+    id: `mock-member-${crypto.randomUUID()}`,
+    dateOfBirth: payload.dateOfBirth,
+    gender: payload.gender.toUpperCase() as MockAccountRecord['gender'],
     memberCode,
     fullName: payload.fullName.trim(),
     email,
@@ -351,7 +304,7 @@ export async function mockCompleteRegisterApi(
     role: USER_ROLE.Member,
     status: 'Active',
   }
-  MOCK_ACCOUNTS.push(newAccount)
+  mockAccounts.push(newAccount)
 
   return toSession(newAccount)
 }
@@ -418,29 +371,14 @@ export async function mockResetPasswordApi(payload: ResetPasswordRequest): Promi
   verifiedTokens.delete(payload.verificationToken)
   account.password = payload.newPassword
   account.mustChangePassword = false
+  revokeMockSessions(account.id)
 }
 
 /* --- UC06: Change Password --- */
-export async function mockChangePasswordApi(payload: ChangePasswordRequest): Promise<void> {
+export async function mockChangePasswordApi(token: string, payload: ChangePasswordRequest): Promise<void> {
   await wait(320)
 
-  const currentSession = readStoredSession()
-  if (!currentSession) {
-    throw new ApiError({
-      status: 401,
-      code: 'UNAUTHORIZED',
-      message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-    })
-  }
-
-  const account = findAccountByEmail(currentSession.user.email)
-  if (!account) {
-    throw new ApiError({
-      status: 404,
-      code: 'ACCOUNT_NOT_FOUND',
-      message: 'Không tìm thấy tài khoản hiện tại.',
-    })
-  }
+  const { account } = requireMockSession(token)
 
   if (account.password !== payload.currentPassword) {
     throw new ApiError({
@@ -460,4 +398,5 @@ export async function mockChangePasswordApi(payload: ChangePasswordRequest): Pro
 
   account.password = payload.newPassword
   account.mustChangePassword = false
+  revokeMockSessions(account.id, token)
 }

@@ -563,3 +563,19 @@ export const INITIAL_TICKETS: SupportTicket[] = [
     ],
   },
 ]
+
+export function createPortalSeed(demo: boolean) {
+  return {
+    plans: INITIAL_MEMBERSHIP_PLANS,
+    classes: INITIAL_OPEN_CLASSES,
+    membershipHistory: demo ? createInitialMembershipHistory() : [],
+    enrollments: demo ? INITIAL_ENROLLMENTS : [],
+    sessions: demo ? INITIAL_SESSIONS : [],
+    cancelledChoices: demo ? INITIAL_CANCELLED_CHOICES : [],
+    orders: demo ? createInitialOrders() : [],
+    receipts: demo ? INITIAL_RECEIPTS : [],
+    tickets: demo ? INITIAL_TICKETS : [],
+    orderSeq: 852,
+    ticketSeq: 189,
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   MEMBERSHIP_STATUS,
   type MembershipCheckoutPreview,
@@ -13,7 +13,6 @@ import {
   type ReceiptRecord,
 } from '@/features/payments/types/payment.types'
 import type {
-  CancelledClassChoiceItem,
   MemberClassSession,
   MemberEnrollment,
   OpenClassItem,
@@ -24,19 +23,19 @@ import {
   type SupportTicket,
 } from '@/features/support/types/support.types'
 import { useAuth } from '@/hooks/useAuth'
-import {
-  createInitialMembershipHistory,
-  createInitialOrders,
-  INITIAL_CANCELLED_CHOICES,
-  INITIAL_ENROLLMENTS,
-  INITIAL_MEMBERSHIP_PLANS,
-  INITIAL_OPEN_CLASSES,
-  INITIAL_RECEIPTS,
-  INITIAL_SESSIONS,
-  INITIAL_TICKETS,
-  MEMBERSHIP_CAP_DAYS,
-  ORDER_TTL_MS,
-} from '@/lib/mock/memberPortalSeed'
+import { USER_ROLE } from '@/features/auth/types/auth.types'
+import { env } from '@/config/env'
+import { mockRequest } from '@/lib/http/mockRequest'
+import { readStoredSession } from '@/lib/http/sessionStorage'
+import { useManagementQuery } from '@/hooks/useManagementQuery'
+import { Button } from '@/components/ui/Button'
+import { ApiError } from '@/lib/http/httpClient'
+import { createPortalSeed } from '@/lib/mock/memberPortalSeed'
+import type { PortalSnapshot, PortalState } from '@/lib/mock/portalState'
+
+const MEMBERSHIP_CAP_DAYS = 180
+const ORDER_TTL_MS = 15 * 60 * 1000
+
 import { addDaysIso, diffDaysFromToday, formatDateVn, todayIso } from '@/utils/date'
 import {
   MemberPortalContext,
@@ -74,21 +73,74 @@ function hasTimeOverlap(aStart: string, aEnd: string, bStart: string, bEnd: stri
 }
 
 export function MemberPortalProvider({ children }: { children: ReactNode }) {
+  const [initial] = useState(() => ({ ...createPortalSeed(true), revision: 0 }))
+  return <MemberPortalState initial={initial}>{children}</MemberPortalState>
+}
+
+export function MockMemberPortalProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
-  const [plans] = useState(INITIAL_MEMBERSHIP_PLANS)
-  const [membershipHistory, setMembershipHistory] = useState<MembershipHistoryItem[]>(() =>
-    createInitialMembershipHistory(),
-  )
-  const [openClasses, setOpenClasses] = useState<OpenClassItem[]>(INITIAL_OPEN_CLASSES)
-  const [enrollments, setEnrollments] = useState<MemberEnrollment[]>(INITIAL_ENROLLMENTS)
-  const [sessions, setSessions] = useState<MemberClassSession[]>(INITIAL_SESSIONS)
-  const [cancelledChoices, setCancelledChoices] =
-    useState<CancelledClassChoiceItem[]>(INITIAL_CANCELLED_CHOICES)
-  const [orders, setOrders] = useState<PaymentOrder[]>(() => createInitialOrders())
-  const [receipts, setReceipts] = useState<ReceiptRecord[]>(INITIAL_RECEIPTS)
-  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS)
-  const [orderSeq, setOrderSeq] = useState(852)
-  const [ticketSeq, setTicketSeq] = useState(189)
+  const token = session?.user.role === USER_ROLE.Member ? session.accessToken : undefined
+  const load = useCallback(() => mockRequest<PortalSnapshot>('portal/get', undefined, Boolean(token)), [token])
+  const result = useManagementQuery(load)
+  if (!result.value) {
+    return <div className="p-6">
+      {result.pending ? <p role="status">Đang tải dữ liệu…</p> : <>
+        <p role="alert">{result.error}</p>
+        <Button onClick={result.reload}>Thử lại</Button>
+      </>}
+    </div>
+  }
+  return <MemberPortalState key={token ?? 'public'} initial={result.value} onConflictReload={result.reload}>{children}</MemberPortalState>
+}
+
+function MemberPortalState({ initial, children, onConflictReload }: {
+  initial: PortalSnapshot
+  children: ReactNode
+  onConflictReload?: () => void
+}) {
+  const { session } = useAuth()
+  const token = session?.user.role === USER_ROLE.Member ? session.accessToken : undefined
+  const [plans] = useState(initial.plans)
+  const [membershipHistory, setMembershipHistory] = useState(initial.membershipHistory)
+  const [openClasses, setOpenClasses] = useState(initial.classes)
+  const [enrollments, setEnrollments] = useState(initial.enrollments)
+  const [sessions, setSessions] = useState(initial.sessions)
+  const [cancelledChoices, setCancelledChoices] = useState(initial.cancelledChoices)
+  const [orders, setOrders] = useState(initial.orders)
+  const [receipts, setReceipts] = useState(initial.receipts)
+  const [tickets, setTickets] = useState(initial.tickets)
+  const [orderSeq, setOrderSeq] = useState(initial.orderSeq)
+  const [ticketSeq, setTicketSeq] = useState(initial.ticketSeq)
+  const saved = useRef(serializedPortal(initial))
+  const revision = useRef(initial.revision)
+  const conflicted = useRef(false)
+  const queue = useRef(Promise.resolve())
+  const [persistError, setPersistError] = useState<{ message: string; conflict?: boolean }>()
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    if (!env.useMockAuth || !token) return
+    const state = { membershipHistory, enrollments, sessions, cancelledChoices, orders, receipts, tickets, orderSeq, ticketSeq }
+    const key = serializedPortal(state)
+    queue.current = queue.current.then(async () => {
+      if (conflicted.current || saved.current === key || readStoredSession()?.accessToken !== token) return
+      try {
+        const result = await mockRequest<{ revision: number }>('portal/save', {
+          state, expected: revision.current,
+        })
+        revision.current = result.revision
+        saved.current = key
+        setPersistError(undefined)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          conflicted.current = true
+          setPersistError({ message: 'Dữ liệu đã thay đổi ở phiên khác. Tải lại sẽ bỏ các thay đổi chưa lưu.', conflict: true })
+        } else {
+          setPersistError({ message: 'Không lưu được dữ liệu mô phỏng.' })
+        }
+      }
+    })
+  }, [token, membershipHistory, enrollments, sessions, cancelledChoices, orders, receipts, tickets, orderSeq, ticketSeq, retry])
 
   const membershipSummary = useMemo(
     () => computeMembershipSummary(membershipHistory),
@@ -472,7 +524,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         orderCode: target.orderCode,
         issuedAtIso: paidAtIso,
         memberName: session?.user.fullName ?? 'Nguyễn Minh Khôi',
-        memberCode: session?.user.memberCode ?? 'M000123',
+        memberCode: session?.user.memberCode ?? '',
         itemDescription: `${target.itemName} (${target.itemSubtitle})`,
         amountVnd: target.amountVnd,
         paymentMethod: 'VietQR',
@@ -635,5 +687,19 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     ],
   )
 
-  return <MemberPortalContext.Provider value={value}>{children}</MemberPortalContext.Provider>
+  return <MemberPortalContext.Provider value={value}>
+    {persistError && <div role="alert" className="p-3">
+      {persistError.message}{' '}
+      {persistError.conflict
+        ? <Button onClick={onConflictReload}>Tải lại dữ liệu</Button>
+        : <Button onClick={() => setRetry((next) => next + 1)}>Thử lại</Button>}
+    </div>}
+    {children}
+  </MemberPortalContext.Provider>
+}
+
+
+function serializedPortal(state: PortalState) {
+  const { membershipHistory, enrollments, sessions, cancelledChoices, orders, receipts, tickets, orderSeq, ticketSeq } = state
+  return JSON.stringify({ membershipHistory, enrollments, sessions, cancelledChoices, orders, receipts, tickets, orderSeq, ticketSeq })
 }
