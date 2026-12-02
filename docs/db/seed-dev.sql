@@ -299,4 +299,350 @@ BEGIN
     END IF;
 END $$;
 
+-- -----------------------------------------------------------------------------
+-- 8. Room Closures & Holiday Closures
+-- -----------------------------------------------------------------------------
+INSERT INTO room_closures (room_id, starts_at, ends_at, closure_type, note, status, created_by)
+SELECT r.id,
+       (CURRENT_DATE + 20 + TIME '13:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+       (CURRENT_DATE + 20 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+       'MAINTENANCE',
+       'Bảo trì định kỳ hệ thống lọc nước hồ bơi',
+       'ACTIVE',
+       1
+FROM rooms r
+WHERE r.name = 'Hồ bơi Trong nhà B1'
+  AND NOT EXISTS (
+      SELECT 1 FROM room_closures rc WHERE rc.room_id = r.id AND rc.note = 'Bảo trì định kỳ hệ thống lọc nước hồ bơi'
+  );
+
+INSERT INTO holiday_closures (name, start_date, end_date, created_by)
+SELECT v.name, v.start_date, v.end_date, 1
+FROM (VALUES
+    ('Tết Dương lịch 2027',      DATE '2027-01-01', DATE '2027-01-02'),
+    ('Nghỉ lễ 30/4 - 1/5/2027',  DATE '2027-04-30', DATE '2027-05-01')
+) AS v(name, start_date, end_date)
+WHERE NOT EXISTS (
+    SELECT 1 FROM holiday_closures hc WHERE hc.name = v.name AND hc.deleted_at IS NULL
+);
+
+-- -----------------------------------------------------------------------------
+-- 9. Memberships, Adjustments, Orders, Payments, Invoices, Check-ins
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+    v_member_an   INT;
+    v_member_linh INT;
+    v_reception   INT;
+    v_plan_1m     INT;
+    v_plan_3m     INT;
+    v_mem_an      INT;
+    v_mem_linh_1  INT;
+    v_enr_swim    INT;
+    v_ord_1       INT;
+    v_ord_2       INT;
+    v_pay_1       INT;
+    v_pay_2       INT;
+BEGIN
+    SELECT id INTO v_member_an   FROM users WHERE email = 'member.an@kinetra.local';
+    SELECT id INTO v_member_linh FROM users WHERE email = 'member.linh@kinetra.local';
+    SELECT id INTO v_reception   FROM users WHERE email = 'reception.lan@kinetra.local';
+    SELECT id INTO v_plan_1m     FROM membership_plans WHERE name = 'Gói Hội Viên 1 Tháng' AND deleted_at IS NULL;
+    SELECT id INTO v_plan_3m     FROM membership_plans WHERE name = 'Gói Hội Viên 3 Tháng' AND deleted_at IS NULL;
+
+    -- Active membership + adjustment for Member An
+    SELECT id INTO v_mem_an FROM memberships WHERE member_id = v_member_an AND status = 'ACTIVE' LIMIT 1;
+    IF v_mem_an IS NULL THEN
+        INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
+        VALUES (v_member_an, v_plan_1m, 30, CURRENT_DATE - 5, CURRENT_DATE + 29, 500000, 'ACTIVE', v_reception)
+        RETURNING id INTO v_mem_an;
+
+        INSERT INTO membership_adjustments (membership_id, days, reason, adjusted_by)
+        VALUES (v_mem_an, 5, 'Cộng bù ngày bảo trì hồ bơi định kỳ', 1);
+    END IF;
+
+    -- Active + Queued memberships for Member Linh
+    SELECT id INTO v_mem_linh_1 FROM memberships WHERE member_id = v_member_linh AND status = 'ACTIVE' LIMIT 1;
+    IF v_mem_linh_1 IS NULL THEN
+        INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
+        VALUES (v_member_linh, v_plan_1m, 30, CURRENT_DATE - 10, CURRENT_DATE + 19, 500000, 'ACTIVE', v_reception)
+        RETURNING id INTO v_mem_linh_1;
+
+        INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
+        VALUES (v_member_linh, v_plan_3m, 90, CURRENT_DATE + 20, CURRENT_DATE + 109, 1350000, 'QUEUED', v_reception);
+    END IF;
+
+    -- Paid Order + Cash Payment + Invoice for Member An's membership
+    SELECT id INTO v_ord_1 FROM orders WHERE order_code = 'ORD0000001';
+    IF v_ord_1 IS NULL THEN
+        INSERT INTO orders (
+            order_code, member_id, order_type, membership_id, amount, status,
+            expires_at, paid_at, created_by
+        ) VALUES (
+            'ORD0000001', v_member_an, 'MEMBERSHIP', v_mem_an, 500000, 'PAID',
+            NOW() - INTERVAL '4 days', NOW() - INTERVAL '5 days', v_reception
+        ) RETURNING id INTO v_ord_1;
+
+        INSERT INTO payments (order_id, method, amount, received_at, cash_received, collected_by, note)
+        VALUES (v_ord_1, 'CASH', 500000, NOW() - INTERVAL '5 days', 500000, v_reception, 'Thu tiền mặt tại quầy')
+        RETURNING id INTO v_pay_1;
+
+        INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by)
+        VALUES ('BL20260001', 'ORIGINAL', v_ord_1, v_pay_1, 'Nguyễn Văn An', 'Thanh toán Gói Hội Viên 1 Tháng', 500000, v_reception);
+    END IF;
+
+    -- Paid Order + VietQR Payment + Invoice for Member An's Swimming enrollment
+    SELECT e.id INTO v_enr_swim
+    FROM enrollments e
+    JOIN classes c ON c.id = e.class_id
+    WHERE e.member_id = v_member_an AND c.name = 'Bơi Ếch Cơ Bản K01'
+    LIMIT 1;
+
+    SELECT id INTO v_ord_2 FROM orders WHERE order_code = 'ORD0000002';
+    IF v_ord_2 IS NULL AND v_enr_swim IS NOT NULL THEN
+        INSERT INTO orders (
+            order_code, member_id, order_type, enrollment_id, amount, status,
+            expires_at, paid_at, provider_ref, created_by
+        ) VALUES (
+            'ORD0000002', v_member_an, 'CLASS', v_enr_swim, 1800000, 'PAID',
+            NOW() - INTERVAL '2 days', NOW() - INTERVAL '3 days', 'PAYOS-DEMO-0002', v_member_an
+        ) RETURNING id INTO v_ord_2;
+
+        INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at, note)
+        VALUES (v_ord_2, 'VIETQR', 1800000, 'TXN-VIETQR-DEMO-0002', NOW() - INTERVAL '3 days', 'Thanh toán VietQR tự động')
+        RETURNING id INTO v_pay_2;
+
+        INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by)
+        VALUES ('BL20260002', 'ORIGINAL', v_ord_2, v_pay_2, 'Nguyễn Văn An', 'Học phí lớp Bơi Ếch Cơ Bản K01', 1800000, NULL);
+    END IF;
+
+    -- Check-ins
+    IF NOT EXISTS (SELECT 1 FROM check_ins WHERE member_id = v_member_an) THEN
+        INSERT INTO check_ins (member_id, checked_in_at, recorded_by)
+        VALUES
+            (v_member_an,   NOW() - INTERVAL '2 days',  v_reception),
+            (v_member_an,   NOW() - INTERVAL '3 hours', v_reception),
+            (v_member_linh, NOW() - INTERVAL '1 day',   v_reception);
+    END IF;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 10. Support Tickets & Replies, Notifications
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+    v_member_an   INT;
+    v_member_linh INT;
+    v_coach_minh  INT;
+    v_reception   INT;
+    v_room_swim   INT;
+    v_eq_float    INT;
+    v_ticket_1    INT;
+    v_ticket_2    INT;
+BEGIN
+    SELECT id INTO v_member_an   FROM users WHERE email = 'member.an@kinetra.local';
+    SELECT id INTO v_member_linh FROM users WHERE email = 'member.linh@kinetra.local';
+    SELECT id INTO v_coach_minh  FROM users WHERE email = 'coach.minh@kinetra.local';
+    SELECT id INTO v_reception   FROM users WHERE email = 'reception.lan@kinetra.local';
+    SELECT id INTO v_room_swim   FROM rooms WHERE name = 'Hồ bơi Trong nhà B1';
+    SELECT id INTO v_eq_float    FROM equipment WHERE name = 'Phao lưng & ván tập bơi';
+
+    -- Ticket 1: FACILITY (has both room_id and equipment_id per chk_support_tickets_facility)
+    SELECT id INTO v_ticket_1 FROM support_tickets WHERE title = 'Hỏng dây đeo phao lưng hồ bơi B1' LIMIT 1;
+    IF v_ticket_1 IS NULL THEN
+        INSERT INTO support_tickets (owner_id, created_by, category, title, content, room_id, equipment_id, status)
+        VALUES (
+            v_coach_minh, v_coach_minh, 'FACILITY',
+            'Hỏng dây đeo phao lưng hồ bơi B1',
+            'Phát hiện 1 bộ phao lưng bị đứt khóa cài ở tủ số 2 hồ bơi B1.',
+            v_room_swim, v_eq_float, 'IN_PROGRESS'
+        ) RETURNING id INTO v_ticket_1;
+
+        INSERT INTO support_ticket_replies (ticket_id, author_id, content, status_after)
+        VALUES (v_ticket_1, v_reception, 'Đã tiếp nhận và chuyển bộ phận kỹ thuật thay khóa mới trong hôm nay.', 'IN_PROGRESS');
+    END IF;
+
+    -- Ticket 2: GENERAL (RESOLVED)
+    SELECT id INTO v_ticket_2 FROM support_tickets WHERE title = 'Hỏi lịch mở lớp Yoga buổi sáng' LIMIT 1;
+    IF v_ticket_2 IS NULL THEN
+        INSERT INTO support_tickets (owner_id, created_by, category, title, content, status)
+        VALUES (
+            v_member_linh, v_member_linh, 'GENERAL',
+            'Hỏi lịch mở lớp Yoga buổi sáng',
+            'Trung tâm có dự kiến mở thêm lớp Yoga 6h30 sáng tháng sau không ạ?',
+            'RESOLVED'
+        ) RETURNING id INTO v_ticket_2;
+
+        INSERT INTO support_ticket_replies (ticket_id, author_id, content, status_after)
+        VALUES (v_ticket_2, v_reception, 'Có bạn nhé, trung tâm dự kiến mở lớp Yoga Sáng K02 vào tuần sau.', 'RESOLVED');
+    END IF;
+
+    -- Notifications (mix of unread and read)
+    IF NOT EXISTS (SELECT 1 FROM notifications WHERE user_id = v_member_an) THEN
+        INSERT INTO notifications (user_id, event_type, title, content, link, read_at)
+        VALUES
+            (v_member_an,  'PAYMENT_SUCCESS',      'Thanh toán thành công',       'Đơn ORD0000002 lớp Bơi Ếch Cơ Bản K01 đã hoàn tất.', '/member/classes', NOW() - INTERVAL '2 days'),
+            (v_member_an,  'TRAINING_PLAN_UPDATED','Kế hoạch tập mới',            'HLV Trần Quang Minh vừa cập nhật giáo án tuần 1-4 cho lớp Bơi.', '/member/classes', NULL),
+            (v_coach_minh, 'TICKET_UPDATED',       'Phiếu hỗ trợ đang xử lý',     'Phiếu báo hỏng phao lưng hồ bơi B1 đã chuyển trạng thái Đang xử lý.', '/coach/tickets', NULL),
+            (1,            'LOW_ENROLLMENT_ALERT', 'Nhắc kiểm tra sĩ số lớp',     'Lớp Bơi Ếch Cơ Bản K01 hiện chưa đạt sĩ số tối thiểu.', '/manager/classes', NULL);
+    END IF;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 11. Finished Class (Badminton K00) + Attendance, Results, Training Plans,
+--     Progress Notes, Coach Messages, Class Reviews, AI Recommendation, Audit Logs
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+    v_coach_minh   INT;
+    v_coach_hoa    INT;
+    v_member_an    INT;
+    v_member_linh  INT;
+    v_course_badm  INT;
+    v_room_badm    INT;
+    v_cls_swim     INT;
+    v_cls_badm     INT;
+    v_sess_badm_1  INT;
+    v_sess_badm_2  INT;
+    v_plan_class   INT;
+    v_plan_member  INT;
+    v_msg_id       INT;
+BEGIN
+    SELECT id INTO v_coach_minh  FROM users WHERE email = 'coach.minh@kinetra.local';
+    SELECT id INTO v_coach_hoa   FROM users WHERE email = 'coach.hoa@kinetra.local';
+    SELECT id INTO v_member_an   FROM users WHERE email = 'member.an@kinetra.local';
+    SELECT id INTO v_member_linh FROM users WHERE email = 'member.linh@kinetra.local';
+    SELECT id INTO v_course_badm FROM courses WHERE name = 'Cầu Lông Cơ Bản 12 Buổi' AND deleted_at IS NULL;
+    SELECT id INTO v_room_badm   FROM rooms WHERE name = 'Khu Bóng bàn & Cầu lông D1';
+    SELECT id INTO v_cls_swim    FROM classes WHERE name = 'Bơi Ếch Cơ Bản K01' AND deleted_at IS NULL;
+
+    -- Finished Badminton class for realistic attendance, results & reviews
+    SELECT id INTO v_cls_badm FROM classes WHERE name = 'Cầu Lông Cơ Bản K00' AND deleted_at IS NULL;
+    IF v_cls_badm IS NULL THEN
+        INSERT INTO classes (
+            course_id, name, coach_id, room_id, capacity, price,
+            start_date, end_date, days_of_week, start_time, end_time,
+            status, finished_at, created_by
+        ) VALUES (
+            v_course_badm, 'Cầu Lông Cơ Bản K00', v_coach_minh, v_room_badm, 12, 1350000,
+            CURRENT_DATE - 20, CURRENT_DATE - 3, ARRAY[2::smallint, 4::smallint, 6::smallint],
+            TIME '19:00', TIME '20:30', 'FINISHED', NOW() - INTERVAL '3 days', 1
+        ) RETURNING id INTO v_cls_badm;
+
+        INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, attendance_locked_at)
+        VALUES (
+            v_cls_badm, 1,
+            (CURRENT_DATE - 10 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (CURRENT_DATE - 10 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            v_room_badm, v_coach_minh, 'COMPLETED', NOW() - INTERVAL '9 days'
+        ) RETURNING id INTO v_sess_badm_1;
+
+        INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, attendance_locked_at)
+        VALUES (
+            v_cls_badm, 2,
+            (CURRENT_DATE - 5 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            (CURRENT_DATE - 5 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            v_room_badm, v_coach_minh, 'COMPLETED', NOW() - INTERVAL '4 days'
+        ) RETURNING id INTO v_sess_badm_2;
+
+        INSERT INTO enrollments (class_id, member_id, status, enrolled_at, created_by)
+        VALUES
+            (v_cls_badm, v_member_an,   'ENROLLED', NOW() - INTERVAL '22 days', 1),
+            (v_cls_badm, v_member_linh, 'ENROLLED', NOW() - INTERVAL '22 days', 1);
+
+        -- Attendances
+        INSERT INTO attendances (session_id, member_id, status, recorded_by, recorded_at)
+        VALUES
+            (v_sess_badm_1, v_member_an,   'PRESENT', v_coach_minh, NOW() - INTERVAL '10 days'),
+            (v_sess_badm_1, v_member_linh, 'LATE',    v_coach_minh, NOW() - INTERVAL '10 days'),
+            (v_sess_badm_2, v_member_an,   'PRESENT', v_coach_minh, NOW() - INTERVAL '5 days'),
+            (v_sess_badm_2, v_member_linh, 'PRESENT', v_coach_minh, NOW() - INTERVAL '5 days');
+
+        -- Session Results (with jsonb metrics)
+        INSERT INTO session_results (session_id, member_id, completion_level, note, metrics, recorded_by, recorded_at)
+        VALUES
+            (v_sess_badm_1, v_member_an, 4, 'Cầm vợt chuẩn, di chuyển tốt',
+             '[{"name":"Phông cầu liên tục","value":"18","unit":"quả"},{"name":"Di chuyển 6 góc","value":"42","unit":"giây"}]'::jsonb,
+             v_coach_minh, NOW() - INTERVAL '10 days'),
+            (v_sess_badm_2, v_member_an, 5, 'Hoàn thành xuất sắc bài thi cuối khóa',
+             '[{"name":"Phông cầu liên tục","value":"26","unit":"quả"},{"name":"Giao cầu đúng ô","value":"9/10","unit":"lần"}]'::jsonb,
+             v_coach_minh, NOW() - INTERVAL '5 days');
+
+        -- Anonymous Review for finished class
+        INSERT INTO class_reviews (class_id, member_id, coach_id, class_rating, coach_rating, comment)
+        VALUES (v_cls_badm, v_member_an, v_coach_minh, 5, 5, 'HLV chỉnh kỹ thuật cầm vợt và di chuyển rất kỹ, sân thoáng.');
+    END IF;
+
+    -- Training Plans + Versions (v1 & v2 for Swimming class + personal plan for An)
+    IF v_cls_swim IS NOT NULL AND NOT EXISTS (SELECT 1 FROM training_plans WHERE class_id = v_cls_swim) THEN
+        INSERT INTO training_plans (class_id, member_id, created_by)
+        VALUES (v_cls_swim, NULL, v_coach_minh)
+        RETURNING id INTO v_plan_class;
+
+        INSERT INTO training_plan_versions (plan_id, version_no, title, content, effective_from, effective_to, created_by)
+        VALUES
+            (v_plan_class, 1, 'Giáo án Bơi Ếch Tuần 1-2',
+             '1. Khởi động trên cạn 10 phút\n2. Thở bóng dưới nước 15 phút\n3. Đập chân ếch bám thành 20 phút',
+             CURRENT_DATE, CURRENT_DATE + 14, v_coach_minh),
+            (v_plan_class, 2, 'Giáo án Bơi Ếch Tuần 1-2 (Cập nhật)',
+             '1. Khởi động trên cạn 10 phút\n2. Thở bóng + nổi sấp 15 phút\n3. Đập chân ếch với ván 4x25m\n4. Giãn cơ 8 phút',
+             CURRENT_DATE, CURRENT_DATE + 14, v_coach_minh);
+
+        INSERT INTO training_plans (class_id, member_id, created_by)
+        VALUES (v_cls_swim, v_member_an, v_coach_minh)
+        RETURNING id INTO v_plan_member;
+
+        INSERT INTO training_plan_versions (plan_id, version_no, title, content, effective_from, effective_to, created_by)
+        VALUES
+            (v_plan_member, 1, 'Bài bổ trợ thở cho Nguyễn Văn An',
+             'Tập nhịp thở 3 giây hít vào - 5 giây thở ra dưới nước, lặp 3 hiệp x 10 lần.',
+             CURRENT_DATE, CURRENT_DATE + 14, v_coach_minh);
+    END IF;
+
+    -- Progress Notes
+    IF v_cls_swim IS NOT NULL AND NOT EXISTS (SELECT 1 FROM progress_notes WHERE class_id = v_cls_swim) THEN
+        INSERT INTO progress_notes (class_id, member_id, coach_id, content)
+        VALUES
+            (v_cls_swim, v_member_an, v_coach_minh, 'Học viên giữ nhịp thở ổn định, đã nổi thả lỏng được 15 giây.');
+    END IF;
+
+    -- Coach Messages + Recipients (unread by An so mark-read can be tested right away)
+    IF v_cls_swim IS NOT NULL AND NOT EXISTS (SELECT 1 FROM coach_messages WHERE class_id = v_cls_swim) THEN
+        INSERT INTO coach_messages (class_id, coach_id, is_class_wide, title, content, is_homework, due_date, send_email)
+        VALUES (
+            v_cls_swim, v_coach_minh, TRUE,
+            'Bài tập bổ trợ thở & cổ chân tại nhà',
+            'Trước buổi học tới, cả lớp tập giãn cổ chân 5 phút và tập nhịp thở đều mỗi tối nhé.',
+            TRUE, CURRENT_DATE + 3, FALSE
+        ) RETURNING id INTO v_msg_id;
+
+        INSERT INTO coach_message_recipients (message_id, member_id, seen_at)
+        VALUES (v_msg_id, v_member_an, NULL);
+    END IF;
+
+    -- Sample AI Recommendation (DONE)
+    IF v_cls_swim IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ai_recommendations WHERE class_id = v_cls_swim) THEN
+        INSERT INTO ai_recommendations (
+            coach_id, class_id, member_id, request_note, context_snapshot, status, result, counts_toward_limit, completed_at
+        ) VALUES (
+            v_coach_minh, v_cls_swim, NULL,
+            'Tập trung bài thở và chân ếch cho người mới',
+            '{"sport":"Bơi lội","level":"BASIC","standardSessions":12,"scope":"CLASS"}'::jsonb,
+            'DONE',
+            '[{"name":"Khởi động khớp vai và làm quen nước (Warm-up)","setsReps":"10 phút","difficulty":"Dễ","notes":"Xoay khớp vai trên cạn và tập thở bóng ở mực nước nông.","sourceReference":"Special Olympics Swimming Coaching Guide 2020 - Water Orientation"},{"name":"Đập chân ếch với ván (Breaststroke Kick Drill)","setsReps":"4 hiệp x 25m","difficulty":"Trung bình","notes":"Gập cổ chân vuông góc, khép chân dứt khoát và lướt 2 giây.","sourceReference":"Special Olympics Swimming Coaching Guide 2020 - Breaststroke"}]'::jsonb,
+            TRUE, NOW() - INTERVAL '1 hour'
+        );
+    END IF;
+
+    -- Sample Audit Logs (append-only table)
+    IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'CLASS_OPEN') THEN
+        INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, entity_code, old_values, new_values, reason)
+        VALUES
+            (1, 'CLASS_OPEN', 'CLASS', v_cls_swim::text, 'Bơi Ếch Cơ Bản K01',
+             '{"status":"DRAFT"}'::jsonb, '{"status":"OPEN"}'::jsonb, 'Mở đăng ký lớp khóa mới'),
+            (1, 'MEMBERSHIP_ADJUST_DAYS', 'MEMBERSHIP', '1', 'HV00001',
+             '{"addedDays":0}'::jsonb, '{"addedDays":5}'::jsonb, 'Cộng bù ngày bảo trì hồ bơi định kỳ');
+    END IF;
+END $$;
+
 COMMIT;
