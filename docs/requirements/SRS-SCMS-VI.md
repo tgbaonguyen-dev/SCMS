@@ -4493,7 +4493,7 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 
 # Phụ lục C – Dữ liệu chính
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.1-2026-12-02/scms.dbml`), mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.2-2026-12-02/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
