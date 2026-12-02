@@ -1,16 +1,10 @@
+import { formatDisplayPhone } from '@/utils/format'
+
 export interface SidebarAccountFooterProps {
   fullName: string
   phone: string
   isLoggingOut?: boolean
   onLogout: () => void
-}
-
-function formatDisplayPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '')
-  if (digits.length === 10) {
-    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`
-  }
-  return raw
 }
 
 /**

@@ -8,6 +8,8 @@ export interface InlineBannerProps {
   description: string
   actionLabel?: string
   onAction?: () => void
+  secondaryActionLabel?: string
+  onSecondaryAction?: () => void
   className?: string
 }
 
@@ -39,9 +41,12 @@ export function InlineBanner({
   description,
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   className,
 }: InlineBannerProps) {
   const styles = VARIANT_STYLES[variant]
+  const hasActions = Boolean((actionLabel && onAction) || (secondaryActionLabel && onSecondaryAction))
 
   return (
     <div
@@ -54,14 +59,27 @@ export function InlineBanner({
     >
       <p className={cn('text-[13px] font-semibold', styles.title)}>{title}</p>
       <p className="text-[12px] font-normal text-text-secondary">{description}</p>
-      {actionLabel && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          className="mt-1 cursor-pointer text-[12px] font-semibold text-brand-orange transition-opacity hover:opacity-85"
-        >
-          {actionLabel} →
-        </button>
+      {hasActions && (
+        <div className="mt-1 flex flex-wrap items-center gap-4">
+          {actionLabel && onAction && (
+            <button
+              type="button"
+              onClick={onAction}
+              className="cursor-pointer text-[12px] font-semibold text-brand-orange transition-opacity hover:opacity-85"
+            >
+              {actionLabel} →
+            </button>
+          )}
+          {secondaryActionLabel && onSecondaryAction && (
+            <button
+              type="button"
+              onClick={onSecondaryAction}
+              className="cursor-pointer text-[12px] font-semibold text-text-primary underline decoration-border-strong underline-offset-2 transition-opacity hover:opacity-85"
+            >
+              {secondaryActionLabel}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

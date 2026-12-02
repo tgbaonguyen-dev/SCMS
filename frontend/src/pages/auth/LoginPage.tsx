@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { AuthSplitLayout } from '@/layouts/AuthLayout/AuthSplitLayout'
 
 export interface LoginPageProps {
-  onNavigate?: (path: string) => void
+  onNavigate: (path: string, prefillPhone?: string) => void
 }
 
 function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
@@ -40,7 +40,6 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
   const handleLoginSuccess = useCallback(
     (response: LoginResponse) => {
       setSession(response)
-      if (!onNavigate) return
       if (response.mustChangePassword) {
         onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)
       } else {
@@ -64,17 +63,17 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
   const handleFieldChangeWithReset = useCallback(
     (field: 'phone' | 'password', value: string) => {
       setNavNotice(null)
-      clearLogoutReason()
       handleFieldChange(field, value)
     },
-    [clearLogoutReason, handleFieldChange],
+    [handleFieldChange],
   )
 
-  const handlePendingRoute = useCallback((screenName: string, routePath: string) => {
+  const handlePendingHome = useCallback(() => {
     setNavNotice({
       variant: LOGIN_BANNER_VARIANT.Info,
-      title: `Màn hình ${screenName} chưa được dựng`,
-      description: `Hiện tại mới dựng các màn hình Xác thực (A01 & luồng Đăng xuất UC04). Sau khi dựng xong, nút này sẽ điều hướng tới ${routePath}.`,
+      title: 'Trang chủ công khai (P01) chưa được dựng',
+      description:
+        'Hiện tại đã hoàn thiện toàn bộ cụm Auth (A01–A05 & Đăng xuất UC04). Trang chủ công khai sẽ được nối ở bước tiếp theo.',
     })
   }, [])
 
@@ -95,13 +94,13 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
       visualHeading="QUAY LẠI PHÒNG TẬP"
       visualDescription="Theo dõi lịch buổi học, kế hoạch tập từ Coach, kết quả từng buổi và quản lý gói thành viên của bạn."
       topActionLabel="Quay lại Trang chủ"
-      onTopAction={() => handlePendingRoute('Trang chủ (P01)', ROUTES.PUBLIC.HOME)}
+      onTopAction={handlePendingHome}
       footerNote={
         <>
           Nếu bạn được lễ tân tạo tài khoản tại quầy, hãy chọn{' '}
           <button
             type="button"
-            onClick={() => handlePendingRoute('Quên mật khẩu (A04)', ROUTES.AUTH.FORGOT_PASSWORD)}
+            onClick={() => onNavigate(ROUTES.AUTH.FORGOT_PASSWORD)}
             className="cursor-pointer underline decoration-border-strong underline-offset-2 transition-colors hover:text-text-primary"
           >
             Quên mật khẩu
@@ -109,9 +108,7 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
           hoặc nhập mã OTP SMS để{' '}
           <button
             type="button"
-            onClick={() =>
-              handlePendingRoute('Kích hoạt tài khoản (A03)', ROUTES.AUTH.ACTIVATE)
-            }
+            onClick={() => onNavigate(ROUTES.AUTH.ACTIVATE, values.phone)}
             className="cursor-pointer underline decoration-border-strong underline-offset-2 transition-colors hover:text-text-primary"
           >
             kích hoạt lần đầu
@@ -131,13 +128,9 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
           clearLogoutReason()
           void handleSubmit()
         }}
-        onForgotPassword={() =>
-          handlePendingRoute('Quên mật khẩu (A04)', ROUTES.AUTH.FORGOT_PASSWORD)
-        }
-        onRegister={() => handlePendingRoute('Đăng ký (A02)', ROUTES.AUTH.REGISTER)}
-        onActivateAccount={() =>
-          handlePendingRoute('Kích hoạt tài khoản (A03)', ROUTES.AUTH.ACTIVATE)
-        }
+        onForgotPassword={() => onNavigate(ROUTES.AUTH.FORGOT_PASSWORD)}
+        onRegister={() => onNavigate(ROUTES.AUTH.REGISTER, values.phone)}
+        onActivateAccount={() => onNavigate(ROUTES.AUTH.ACTIVATE, values.phone)}
       />
     </AuthSplitLayout>
   )

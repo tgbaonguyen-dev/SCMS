@@ -1,21 +1,11 @@
-import { createContext, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { AuthSession, LogoutReason } from '@/features/auth/types/auth.types'
 import {
   clearStoredSession,
   readStoredSession,
   writeStoredSession,
 } from '@/lib/http/sessionStorage'
-
-export interface AuthContextValue {
-  session: AuthSession | null
-  isAuthenticated: boolean
-  lastLogoutReason: LogoutReason | null
-  setSession: (nextSession: AuthSession) => void
-  clearSession: (reason?: LogoutReason) => void
-  clearLogoutReason: () => void
-}
-
-export const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext, type AuthContextValue } from './authContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<AuthSession | null>(() => readStoredSession())
@@ -25,6 +15,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeStoredSession(nextSession)
     setSessionState(nextSession)
     setLastLogoutReason(null)
+  }, [])
+
+  const markPasswordChanged = useCallback(() => {
+    setSessionState((prev) => {
+      if (!prev) return prev
+      const updated: AuthSession = { ...prev, mustChangePassword: false }
+      writeStoredSession(updated)
+      return updated
+    })
   }, [])
 
   const clearSession = useCallback((reason?: LogoutReason) => {
@@ -45,10 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: session !== null,
       lastLogoutReason,
       setSession,
+      markPasswordChanged,
       clearSession,
       clearLogoutReason,
     }),
-    [session, lastLogoutReason, setSession, clearSession, clearLogoutReason],
+    [session, lastLogoutReason, setSession, markPasswordChanged, clearSession, clearLogoutReason],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
