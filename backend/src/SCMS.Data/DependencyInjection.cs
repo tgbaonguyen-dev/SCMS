@@ -57,6 +57,7 @@ public static class DependencyInjection
 
         // Training repositories
         services.AddScoped<ITrainingCoreRepository, TrainingCoreRepository>();
+        services.AddScoped<ITrainingExtendedRepository, TrainingExtendedRepository>();
 
         return services;
     }
