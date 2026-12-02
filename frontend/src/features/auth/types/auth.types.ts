@@ -27,8 +27,8 @@ export interface AuthUser {
   id: string
   memberCode?: string
   fullName: string
-  phone: string
-  email?: string
+  email: string
+  phone?: string
   role: UserRole
   permissions: string[]
 }
@@ -41,19 +41,19 @@ export interface AuthSession {
 }
 
 export interface LoginRequest {
-  phone: string
+  email: string
   password: string
 }
 
 export type LoginResponse = AuthSession
 
 export interface LoginFormValues {
-  phone: string
+  email: string
   password: string
 }
 
 export interface LoginFieldErrors {
-  phone?: string
+  email?: string
   password?: string
 }
 
@@ -89,7 +89,7 @@ export type LogoutReason = (typeof LOGOUT_REASON)[keyof typeof LOGOUT_REASON]
 /* --- OTP & Multi-step Auth Flows (UC01, UC02, UC05, UC06) --- */
 
 export interface SendOtpRequest {
-  phone: string
+  email: string
   purpose: OtpPurpose
 }
 
@@ -97,12 +97,12 @@ export interface SendOtpResponse {
   expiresInSeconds: number
   resendCooldownSeconds: number
   maxAttempts: number
-  /** Dev-only hint when mock SMS is active */
+  /** Dev-only hint when mock Email OTP is active */
   devOtpHint?: string
 }
 
 export interface VerifyOtpRequest {
-  phone: string
+  email: string
   purpose: OtpPurpose
   otp: string
 }
@@ -113,40 +113,40 @@ export interface VerifyOtpResponse {
 
 export interface RegisterInfoValues {
   fullName: string
-  phone: string
+  email: string
   dateOfBirth: string
   gender: Gender | ''
-  email: string
+  phone: string
 }
 
 export interface RegisterInfoErrors {
   fullName?: string
-  phone?: string
+  email?: string
   dateOfBirth?: string
   gender?: string
-  email?: string
+  phone?: string
 }
 
 export interface RegisterCompleteRequest {
   verificationToken: string
   fullName: string
-  phone: string
+  email: string
   dateOfBirth: string
   gender: Gender
-  email?: string
+  phone?: string
   password: string
   aiConsent: boolean
 }
 
 export interface ActivateCompleteRequest {
   verificationToken: string
-  phone: string
+  email: string
   password: string
 }
 
 export interface ResetPasswordRequest {
   verificationToken: string
-  phone: string
+  email: string
   newPassword: string
 }
 

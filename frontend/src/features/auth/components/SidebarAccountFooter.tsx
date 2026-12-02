@@ -1,8 +1,6 @@
-import { formatDisplayPhone } from '@/utils/format'
-
 export interface SidebarAccountFooterProps {
   fullName: string
-  phone: string
+  email: string
   isLoggingOut?: boolean
   onLogout: () => void
 }
@@ -13,7 +11,7 @@ export interface SidebarAccountFooterProps {
  */
 export function SidebarAccountFooter({
   fullName,
-  phone,
+  email,
   isLoggingOut = false,
   onLogout,
 }: SidebarAccountFooterProps) {
@@ -23,8 +21,8 @@ export function SidebarAccountFooter({
       <p className="w-full truncate font-sans text-[13px] font-medium leading-[1.5] text-text-primary">
         {fullName}
       </p>
-      <div className="flex flex-wrap items-center gap-[6px] font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-text-muted">
-        <span>{formatDisplayPhone(phone)}</span>
+      <div className="flex w-full flex-wrap items-center gap-[6px] font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.24px] text-text-muted">
+        <span className="max-w-full truncate">{email}</span>
         <span aria-hidden="true">·</span>
         <button
           type="button"

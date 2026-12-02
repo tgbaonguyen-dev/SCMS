@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
+import { normalizeEmail } from '@/lib/validation/common'
 import {
   OTP_PURPOSE,
   USER_ROLE,
@@ -20,8 +21,8 @@ interface MockAccountRecord {
   id: string
   memberCode?: string
   fullName: string
-  phone: string
-  email?: string
+  email: string
+  phone?: string
   password: string
   role: LoginResponse['user']['role']
   status: 'Active' | 'Locked' | 'Unactivated'
@@ -48,8 +49,8 @@ const MOCK_ACCOUNTS: MockAccountRecord[] = [
     id: 'mock-member-001',
     memberCode: 'M000123',
     fullName: 'Nguyễn Minh Khôi',
-    phone: '0912345678',
     email: 'khoi.nguyen@example.com',
+    phone: '0912345678',
     password: 'Matkhau2026',
     role: USER_ROLE.Member,
     status: 'Active',
@@ -57,17 +58,26 @@ const MOCK_ACCOUNTS: MockAccountRecord[] = [
   {
     id: 'mock-coach-001',
     fullName: 'Trần Đức Anh',
-    phone: '0988888888',
     email: 'anh.tran@kinetra.vn',
+    phone: '0988888888',
     password: 'Tamthoi2026',
     role: USER_ROLE.Coach,
     status: 'Active',
     mustChangePassword: true,
   },
   {
+    id: 'mock-manager-001',
+    fullName: 'Quản lý Kinetra',
+    email: 'manager@kinetra.local',
+    password: 'Matkhau2026',
+    role: USER_ROLE.Manager,
+    status: 'Active',
+  },
+  {
     id: 'mock-member-locked',
     memberCode: 'M000199',
     fullName: 'Trần Quốc Bảo',
+    email: 'bao.tran@example.com',
     phone: '0976112940',
     password: 'Matkhau2026',
     role: USER_ROLE.Member,
@@ -77,6 +87,7 @@ const MOCK_ACCOUNTS: MockAccountRecord[] = [
     id: 'mock-member-unactivated',
     memberCode: 'M000245',
     fullName: 'Lê Thảo Vy',
+    email: 'vy.le@example.com',
     phone: '0901234567',
     password: '',
     role: USER_ROLE.Member,
@@ -87,7 +98,7 @@ const MOCK_ACCOUNTS: MockAccountRecord[] = [
 const failedLoginAttempts = new Map<string, number>()
 const tempLockedUntil = new Map<string, number>()
 const otpStore = new Map<string, MockOtpRecord>()
-const verifiedTokens = new Map<string, { phone: string; purpose: OtpPurpose }>()
+const verifiedTokens = new Map<string, { email: string; purpose: OtpPurpose }>()
 let nextMemberSequence = 246
 
 function wait(ms: number): Promise<void> {
@@ -96,8 +107,13 @@ function wait(ms: number): Promise<void> {
   })
 }
 
-function otpKey(phone: string, purpose: OtpPurpose): string {
-  return `${purpose}:${phone}`
+function otpKey(email: string, purpose: OtpPurpose): string {
+  return `${purpose}:${normalizeEmail(email)}`
+}
+
+function findAccountByEmail(email: string): MockAccountRecord | undefined {
+  const normalized = normalizeEmail(email)
+  return MOCK_ACCOUNTS.find((item) => normalizeEmail(item.email) === normalized)
 }
 
 function toSession(account: MockAccountRecord): LoginResponse {
@@ -109,8 +125,8 @@ function toSession(account: MockAccountRecord): LoginResponse {
       id: account.id,
       memberCode: account.memberCode,
       fullName: account.fullName,
-      phone: account.phone,
       email: account.email,
+      phone: account.phone,
       role: account.role,
       permissions: [],
     },
@@ -121,7 +137,9 @@ function toSession(account: MockAccountRecord): LoginResponse {
 export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse> {
   await wait(320)
 
-  const lockedUntil = tempLockedUntil.get(payload.phone)
+  const email = normalizeEmail(payload.email)
+
+  const lockedUntil = tempLockedUntil.get(email)
   if (lockedUntil && lockedUntil > Date.now()) {
     const remainingMinutes = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 60000))
     throw new ApiError({
@@ -132,7 +150,7 @@ export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse
     })
   }
 
-  const account = MOCK_ACCOUNTS.find((item) => item.phone === payload.phone)
+  const account = findAccountByEmail(email)
 
   if (account?.status === 'Unactivated') {
     throw new ApiError({
@@ -143,10 +161,10 @@ export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse
   }
 
   if (!account || account.password !== payload.password) {
-    const nextCount = (failedLoginAttempts.get(payload.phone) ?? 0) + 1
+    const nextCount = (failedLoginAttempts.get(email) ?? 0) + 1
     if (nextCount >= MAX_FAILED_LOGIN_ATTEMPTS) {
-      failedLoginAttempts.delete(payload.phone)
-      tempLockedUntil.set(payload.phone, Date.now() + LOGIN_LOCKOUT_MS)
+      failedLoginAttempts.delete(email)
+      tempLockedUntil.set(email, Date.now() + LOGIN_LOCKOUT_MS)
       throw new ApiError({
         status: 429,
         code: 'TEMP_LOCKED',
@@ -155,11 +173,11 @@ export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse
       })
     }
 
-    failedLoginAttempts.set(payload.phone, nextCount)
+    failedLoginAttempts.set(email, nextCount)
     throw new ApiError({
       status: 401,
       code: 'INVALID_CREDENTIALS',
-      message: 'Số điện thoại hoặc mật khẩu không đúng.',
+      message: 'Email hoặc mật khẩu không đúng.',
     })
   }
 
@@ -171,8 +189,8 @@ export async function mockLoginApi(payload: LoginRequest): Promise<LoginResponse
     })
   }
 
-  failedLoginAttempts.delete(payload.phone)
-  tempLockedUntil.delete(payload.phone)
+  failedLoginAttempts.delete(email)
+  tempLockedUntil.delete(email)
 
   return toSession(account)
 }
@@ -186,21 +204,22 @@ export async function mockLogoutApi(): Promise<void> {
 export async function mockSendOtpApi(payload: SendOtpRequest): Promise<SendOtpResponse> {
   await wait(320)
 
-  const account = MOCK_ACCOUNTS.find((item) => item.phone === payload.phone)
+  const email = normalizeEmail(payload.email)
+  const account = findAccountByEmail(email)
 
   if (payload.purpose === OTP_PURPOSE.Register) {
     if (account?.status === 'Unactivated') {
       throw new ApiError({
         status: 409,
-        code: 'PHONE_UNACTIVATED',
-        message: 'Số điện thoại đã được trung tâm đăng ký. Vui lòng kích hoạt tài khoản.',
+        code: 'EMAIL_UNACTIVATED',
+        message: 'Email đã được trung tâm đăng ký. Vui lòng kích hoạt tài khoản.',
       })
     }
     if (account) {
       throw new ApiError({
         status: 409,
-        code: 'PHONE_ALREADY_REGISTERED',
-        message: 'Số điện thoại đã được đăng ký.',
+        code: 'EMAIL_ALREADY_REGISTERED',
+        message: 'Email đã được đăng ký.',
       })
     }
   }
@@ -209,8 +228,8 @@ export async function mockSendOtpApi(payload: SendOtpRequest): Promise<SendOtpRe
     if (!account) {
       throw new ApiError({
         status: 404,
-        code: 'PHONE_NOT_REGISTERED',
-        message: 'Số điện thoại chưa được đăng ký.',
+        code: 'EMAIL_NOT_REGISTERED',
+        message: 'Email chưa được đăng ký.',
       })
     }
     if (account.status === 'Active') {
@@ -229,11 +248,11 @@ export async function mockSendOtpApi(payload: SendOtpRequest): Promise<SendOtpRe
     }
   }
 
-  // UC05 R1: Forgot password never discloses whether the phone exists or is active
+  // UC05 R1: Forgot password never discloses whether the email exists or is active
   const canActuallySend =
     payload.purpose === OTP_PURPOSE.ForgotPassword ? account?.status === 'Active' : true
 
-  otpStore.set(otpKey(payload.phone, payload.purpose), {
+  otpStore.set(otpKey(email, payload.purpose), {
     code: MOCK_OTP_CODE,
     expiresAt: Date.now() + OTP_EXPIRY_SECONDS * 1000,
     attemptsLeft: OTP_MAX_ATTEMPTS,
@@ -252,7 +271,8 @@ export async function mockSendOtpApi(payload: SendOtpRequest): Promise<SendOtpRe
 export async function mockVerifyOtpApi(payload: VerifyOtpRequest): Promise<VerifyOtpResponse> {
   await wait(280)
 
-  const key = otpKey(payload.phone, payload.purpose)
+  const email = normalizeEmail(payload.email)
+  const key = otpKey(email, payload.purpose)
   const record = otpStore.get(key)
 
   if (!record || Date.now() > record.expiresAt) {
@@ -290,7 +310,7 @@ export async function mockVerifyOtpApi(payload: VerifyOtpRequest): Promise<Verif
 
   otpStore.delete(key)
   const verificationToken = `mock-verify-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  verifiedTokens.set(verificationToken, { phone: payload.phone, purpose: payload.purpose })
+  verifiedTokens.set(verificationToken, { email, purpose: payload.purpose })
 
   return { verificationToken }
 }
@@ -301,8 +321,9 @@ export async function mockCompleteRegisterApi(
 ): Promise<LoginResponse> {
   await wait(350)
 
+  const email = normalizeEmail(payload.email)
   const verified = verifiedTokens.get(payload.verificationToken)
-  if (!verified || verified.phone !== payload.phone || verified.purpose !== OTP_PURPOSE.Register) {
+  if (!verified || verified.email !== email || verified.purpose !== OTP_PURPOSE.Register) {
     throw new ApiError({
       status: 400,
       code: 'INVALID_VERIFICATION_TOKEN',
@@ -310,11 +331,11 @@ export async function mockCompleteRegisterApi(
     })
   }
 
-  if (MOCK_ACCOUNTS.some((item) => item.phone === payload.phone)) {
+  if (findAccountByEmail(email)) {
     throw new ApiError({
       status: 409,
-      code: 'PHONE_ALREADY_REGISTERED',
-      message: 'Số điện thoại đã được đăng ký.',
+      code: 'EMAIL_ALREADY_REGISTERED',
+      message: 'Email đã được đăng ký.',
     })
   }
 
@@ -324,8 +345,8 @@ export async function mockCompleteRegisterApi(
     id: `mock-member-${Date.now()}`,
     memberCode,
     fullName: payload.fullName.trim(),
-    phone: payload.phone,
-    email: payload.email?.trim() || undefined,
+    email,
+    phone: payload.phone?.trim() || undefined,
     password: payload.password,
     role: USER_ROLE.Member,
     status: 'Active',
@@ -341,8 +362,9 @@ export async function mockCompleteActivateApi(
 ): Promise<LoginResponse> {
   await wait(350)
 
+  const email = normalizeEmail(payload.email)
   const verified = verifiedTokens.get(payload.verificationToken)
-  if (!verified || verified.phone !== payload.phone || verified.purpose !== OTP_PURPOSE.Activate) {
+  if (!verified || verified.email !== email || verified.purpose !== OTP_PURPOSE.Activate) {
     throw new ApiError({
       status: 400,
       code: 'INVALID_VERIFICATION_TOKEN',
@@ -350,7 +372,7 @@ export async function mockCompleteActivateApi(
     })
   }
 
-  const account = MOCK_ACCOUNTS.find((item) => item.phone === payload.phone)
+  const account = findAccountByEmail(email)
   if (!account || account.status !== 'Unactivated') {
     throw new ApiError({
       status: 400,
@@ -370,10 +392,11 @@ export async function mockCompleteActivateApi(
 export async function mockResetPasswordApi(payload: ResetPasswordRequest): Promise<void> {
   await wait(350)
 
+  const email = normalizeEmail(payload.email)
   const verified = verifiedTokens.get(payload.verificationToken)
   if (
     !verified ||
-    verified.phone !== payload.phone ||
+    verified.email !== email ||
     verified.purpose !== OTP_PURPOSE.ForgotPassword
   ) {
     throw new ApiError({
@@ -383,7 +406,7 @@ export async function mockResetPasswordApi(payload: ResetPasswordRequest): Promi
     })
   }
 
-  const account = MOCK_ACCOUNTS.find((item) => item.phone === payload.phone)
+  const account = findAccountByEmail(email)
   if (!account || account.status !== 'Active') {
     throw new ApiError({
       status: 400,
@@ -410,7 +433,7 @@ export async function mockChangePasswordApi(payload: ChangePasswordRequest): Pro
     })
   }
 
-  const account = MOCK_ACCOUNTS.find((item) => item.phone === currentSession.user.phone)
+  const account = findAccountByEmail(currentSession.user.email)
   if (!account) {
     throw new ApiError({
       status: 404,

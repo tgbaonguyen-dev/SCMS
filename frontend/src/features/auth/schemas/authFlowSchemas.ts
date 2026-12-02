@@ -3,6 +3,7 @@ import {
   isValidEmail,
   isValidFullName,
   isValidPassword,
+  normalizeEmail,
 } from '@/lib/validation/common'
 import { isValidVietnamPhone, normalizePhoneNumber } from '@/lib/validation/phone'
 import type {
@@ -19,11 +20,13 @@ import type {
  */
 export function validateRegisterInfo(values: RegisterInfoValues): {
   isValid: boolean
-  normalizedPhone: string
+  normalizedEmail: string
+  normalizedPhone?: string
   errors: RegisterInfoErrors
 } {
   const errors: RegisterInfoErrors = {}
-  const normalizedPhone = normalizePhoneNumber(values.phone)
+  const normalizedEmail = normalizeEmail(values.email)
+  const rawPhone = normalizePhoneNumber(values.phone)
 
   if (!values.fullName.trim()) {
     errors.fullName = 'Vui lòng nhập họ và tên.'
@@ -31,10 +34,10 @@ export function validateRegisterInfo(values: RegisterInfoValues): {
     errors.fullName = 'Họ tên dài 2–100 ký tự, chỉ gồm chữ cái và khoảng trắng.'
   }
 
-  if (!normalizedPhone) {
-    errors.phone = 'Vui lòng nhập số điện thoại.'
-  } else if (!isValidVietnamPhone(normalizedPhone)) {
-    errors.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'
+  if (!normalizedEmail) {
+    errors.email = 'Vui lòng nhập địa chỉ email.'
+  } else if (!isValidEmail(normalizedEmail)) {
+    errors.email = 'Địa chỉ email không đúng định dạng.'
   }
 
   if (!values.dateOfBirth) {
@@ -47,37 +50,38 @@ export function validateRegisterInfo(values: RegisterInfoValues): {
     errors.gender = 'Vui lòng chọn giới tính.'
   }
 
-  if (values.email.trim() && !isValidEmail(values.email)) {
-    errors.email = 'Email không đúng định dạng.'
+  if (rawPhone && !isValidVietnamPhone(rawPhone)) {
+    errors.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'
   }
 
   return {
     isValid: Object.keys(errors).length === 0,
-    normalizedPhone,
+    normalizedEmail,
+    normalizedPhone: rawPhone || undefined,
     errors,
   }
 }
 
 /**
- * UC02 / UC05 Step 1 phone-only validation
+ * UC02 / UC05 Step 1 email-only validation
  */
-export function validatePhoneStep(rawPhone: string): {
+export function validateEmailStep(rawEmail: string): {
   isValid: boolean
-  normalizedPhone: string
+  normalizedEmail: string
   error?: string
 } {
-  const normalizedPhone = normalizePhoneNumber(rawPhone)
-  if (!normalizedPhone) {
-    return { isValid: false, normalizedPhone, error: 'Vui lòng nhập số điện thoại.' }
+  const normalizedEmail = normalizeEmail(rawEmail)
+  if (!normalizedEmail) {
+    return { isValid: false, normalizedEmail, error: 'Vui lòng nhập địa chỉ email.' }
   }
-  if (!isValidVietnamPhone(normalizedPhone)) {
+  if (!isValidEmail(normalizedEmail)) {
     return {
       isValid: false,
-      normalizedPhone,
-      error: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.',
+      normalizedEmail,
+      error: 'Địa chỉ email không đúng định dạng.',
     }
   }
-  return { isValid: true, normalizedPhone }
+  return { isValid: true, normalizedEmail }
 }
 
 /**

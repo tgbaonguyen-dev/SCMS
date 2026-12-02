@@ -14,7 +14,7 @@ interface UseLoginFormOptions {
   onSuccess?: (response: LoginResponse) => void
 }
 
-function mapLoginErrorToUi(error: unknown, phoneDisplay: string): {
+function mapLoginErrorToUi(error: unknown, emailDisplay: string): {
   banner?: LoginBannerState
   fieldErrors?: LoginFieldErrors
 } {
@@ -29,12 +29,12 @@ function mapLoginErrorToUi(error: unknown, phoneDisplay: string): {
   }
 
   switch (error.code) {
-    // UC03 Exception 2: Wrong phone or password (never disclose which field is wrong)
+    // UC03 Exception 2: Wrong email or password (never disclose which field is wrong)
     case 'INVALID_CREDENTIALS':
     case 'HTTP_401':
       return {
         fieldErrors: {
-          password: 'Số điện thoại hoặc mật khẩu không đúng.',
+          password: 'Email hoặc mật khẩu không đúng.',
         },
       }
 
@@ -59,7 +59,7 @@ function mapLoginErrorToUi(error: unknown, phoneDisplay: string): {
           variant: LOGIN_BANNER_VARIANT.Warning,
           title: 'Tài khoản chưa được kích hoạt',
           description:
-            'Số điện thoại này được lễ tân tạo tại quầy và chưa đặt mật khẩu. Vui lòng kích hoạt bằng mã OTP SMS.',
+            'Email này được lễ tân tạo tại quầy và chưa đặt mật khẩu. Vui lòng kích hoạt bằng mã OTP gửi qua Email.',
           action: {
             label: 'Kích hoạt tài khoản',
             actionType: 'activate',
@@ -74,7 +74,7 @@ function mapLoginErrorToUi(error: unknown, phoneDisplay: string): {
         banner: {
           variant: LOGIN_BANNER_VARIANT.Error,
           title: 'Tài khoản đang bị tạm khóa',
-          description: `Tài khoản ${phoneDisplay || 'của bạn'} hiện đã bị khóa bởi Quản lý. Vui lòng liên hệ quầy lễ tân hoặc gọi 1900 6868 để được xác minh mở khóa.`,
+          description: `Tài khoản ${emailDisplay || 'của bạn'} hiện đã bị khóa bởi Quản lý. Vui lòng liên hệ quầy lễ tân hoặc gọi 1900 6868 để được xác minh mở khóa.`,
         },
       }
 
@@ -102,7 +102,7 @@ function mapLoginErrorToUi(error: unknown, phoneDisplay: string): {
 export function useLoginForm(options: UseLoginFormOptions = {}) {
   const { onSuccess } = options
   const [values, setValues] = useState<LoginFormValues>({
-    phone: '',
+    email: '',
     password: '',
   })
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({})
@@ -134,7 +134,7 @@ export function useLoginForm(options: UseLoginFormOptions = {}) {
 
     try {
       const response = await loginApi({
-        phone: validation.normalizedPhone,
+        email: validation.normalizedEmail,
         password: values.password,
       })
 
@@ -154,7 +154,7 @@ export function useLoginForm(options: UseLoginFormOptions = {}) {
 
       onSuccess?.(response)
     } catch (error) {
-      const mapped = mapLoginErrorToUi(error, values.phone.trim())
+      const mapped = mapLoginErrorToUi(error, values.email.trim())
       if (mapped.fieldErrors) {
         setFieldErrors(mapped.fieldErrors)
       }

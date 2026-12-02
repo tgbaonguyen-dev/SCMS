@@ -10,7 +10,7 @@ import {
 } from '../types/auth.types'
 
 interface UseOtpStepOptions {
-  phone: string
+  email: string
   purpose: OtpPurpose
   initialOtpMeta: SendOtpResponse
   onVerified: (verificationToken: string) => void
@@ -21,7 +21,7 @@ interface UseOtpStepOptions {
  * - 6 digits, 5-minute countdown (300s), 60-second resend cooldown, max 5 wrong attempts.
  * - Handles invalid OTP (remaining attempts), max attempts exhausted, and expiry states.
  */
-export function useOtpStep({ phone, purpose, initialOtpMeta, onVerified }: UseOtpStepOptions) {
+export function useOtpStep({ email, purpose, initialOtpMeta, onVerified }: UseOtpStepOptions) {
   const [otp, setOtp] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(initialOtpMeta.expiresInSeconds)
   const [resendCooldown, setResendCooldown] = useState(initialOtpMeta.resendCooldownSeconds)
@@ -69,7 +69,7 @@ export function useOtpStep({ phone, purpose, initialOtpMeta, onVerified }: UseOt
     setIsVerifying(true)
 
     try {
-      const response = await verifyOtpApi({ phone, purpose, otp })
+      const response = await verifyOtpApi({ email, purpose, otp })
       onVerified(response.verificationToken)
     } catch (error) {
       if (error instanceof ApiError) {
@@ -123,7 +123,7 @@ export function useOtpStep({ phone, purpose, initialOtpMeta, onVerified }: UseOt
     } finally {
       setIsVerifying(false)
     }
-  }, [attemptsLeft, isLocked, isVerifying, onVerified, otp, phone, purpose])
+  }, [attemptsLeft, email, isLocked, isVerifying, onVerified, otp, purpose])
 
   const handleResend = useCallback(async () => {
     if (isResending || (!isLocked && resendCooldown > 0)) return
@@ -133,7 +133,7 @@ export function useOtpStep({ phone, purpose, initialOtpMeta, onVerified }: UseOt
     setErrorBanner(null)
 
     try {
-      const response = await sendOtpApi({ phone, purpose })
+      const response = await sendOtpApi({ email, purpose })
       setOtp('')
       setSecondsLeft(response.expiresInSeconds)
       setResendCooldown(response.resendCooldownSeconds)
@@ -143,7 +143,7 @@ export function useOtpStep({ phone, purpose, initialOtpMeta, onVerified }: UseOt
       setErrorBanner({
         variant: LOGIN_BANNER_VARIANT.Info,
         title: 'Đã gửi lại mã OTP mới',
-        description: 'Mã OTP cũ đã được hủy. Vui lòng kiểm tra tin nhắn SMS và nhập mã mới.',
+        description: 'Mã OTP cũ đã được hủy. Vui lòng kiểm tra hộp thư Email và nhập mã mới.',
       })
     } catch (error) {
       const message =
@@ -158,7 +158,7 @@ export function useOtpStep({ phone, purpose, initialOtpMeta, onVerified }: UseOt
     } finally {
       setIsResending(false)
     }
-  }, [isLocked, isResending, phone, purpose, resendCooldown])
+  }, [email, isLocked, isResending, purpose, resendCooldown])
 
   return {
     otp,

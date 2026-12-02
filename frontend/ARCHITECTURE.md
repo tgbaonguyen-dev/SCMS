@@ -3,7 +3,6 @@
 Tài liệu này mô tả hiện trạng cấu hình, cấu trúc thư mục trong `frontend/src/`, nguyên tắc tách **Logic nghiệp vụ** khỏi **Giao diện (UI)**, và bảng ánh xạ đầy đủ toàn bộ màn hình SCMS (khớp SRS v0.7 + UC50, `docs/screens.md` và file Figma `Sports-Center-Web — Hyperfit Aesthetic`).
 
 > **Stack cố định (theo `frontend/AGENTS.md`):** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`) + Oxlint. Không thêm CSS framework khác hay đổi build tool nếu chưa thống nhất với nhóm.
-good.
 
 ---
 
@@ -55,7 +54,7 @@ frontend/
     ├── lib/                       # Lớp bao bọc (adapter) cho thư viện bên thứ 3 — dễ thay thế khi nâng cấp
     │   ├── http/                  # HTTP client, gắn Bearer token, tự refresh token, map lỗi API chuẩn
     │   ├── query/                 # Khởi tạo QueryClient & tập trung queryKeys
-    │   └── validation/            # Quy tắc validate dùng chung theo Bảng 2-8 SRS (SĐT 10 số, MK 8–64, OTP 6 số, lý do 5–500...)
+    │   └── validation/            # Quy tắc validate dùng chung theo Bảng 2-8 SRS (Email, SĐT 10 số tùy chọn, MK 8–64, OTP 6 số, lý do 5–500...)
     │
     ├── types/                     # Kiểu dữ liệu dùng chung toàn app (ApiResponse, PaginatedResult, Role, PermissionCode, Statuses)
     ├── utils/                     # Hàm thuần (pure functions): formatVnd, formatDateVN (dd/mm/yyyy UTC+7), calculateAge (<16), cn()
@@ -73,7 +72,7 @@ frontend/
     │
     ├── features/                  # ⭐ NGHIỆP VỤ CỐT LÕI — chia theo 12 domain khớp SRS & ERD
     │   ├── auth/                  # UC01–UC06: Đăng ký, Kích hoạt, Đăng nhập, Đăng xuất, Quên/Đổi mật khẩu
-    │   ├── members/               # UC07–UC11, UC50: Hồ sơ Member, Đổi SĐT, Đăng ký hộ, Tra cứu & Lượt vào, Quản lý Member, Sức khỏe PAR-Q+ & Chỉ số cơ thể
+    │   ├── members/               # UC07–UC11, UC50: Hồ sơ Member, Đổi email, Đăng ký hộ, Tra cứu & Lượt vào, Quản lý Member, Sức khỏe PAR-Q+ & Chỉ số cơ thể
     │   ├── membership/            # UC14–UC16: Danh mục gói, Mua/Bán gói nối tiếp (trần 180 ngày), Cộng bù ngày
     │   ├── catalog/               # UC20–UC22: Môn học, Phòng & Thiết bị, Khóa học & Đề cương
     │   ├── scheduling/            # UC19, UC23–UC34: Lớp công khai, Tạo lớp & sinh lịch, Chặn phòng, Ngày nghỉ, Đăng ký/Hủy lớp, Lịch, Đổi buổi/Coach/Dạy thay, Hủy lớp & Chọn phương án
@@ -168,8 +167,8 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 |---|---|---|---|---|---|
 | A01 | Đăng nhập *(gồm state khóa 15p & lỗi nhập)* | `pages/auth/LoginPage.tsx` | `/login` | `auth` | UC03 |
 | A02 | Đăng ký (3 bước: Thông tin → OTP → Đặt MK) | `pages/auth/RegisterPage.tsx` | `/register` | `auth` | UC01 |
-| A03 | Kích hoạt tài khoản (3 bước: SĐT → OTP → MK) | `pages/auth/ActivateAccountPage.tsx` | `/activate` | `auth` | UC02 |
-| A04 | Quên mật khẩu (3 bước: SĐT → OTP → MK mới) | `pages/auth/ForgotPasswordPage.tsx` | `/forgot-password` | `auth` | UC05 |
+| A03 | Kích hoạt tài khoản (3 bước: Email → OTP → MK) | `pages/auth/ActivateAccountPage.tsx` | `/activate` | `auth` | UC02 |
+| A04 | Quên mật khẩu (3 bước: Email → OTP → MK mới) | `pages/auth/ForgotPasswordPage.tsx` | `/forgot-password` | `auth` | UC05 |
 | A05 | Đổi mật khẩu *(gồm state bắt buộc lần đầu)* | `pages/auth/ChangePasswordPage.tsx` | `/change-password` | `auth` | UC06 |
 | — | Đăng xuất *(action trên menu tài khoản)* | `features/auth/hooks/useLogout.ts` | — | `auth` | UC04 |
 
@@ -179,7 +178,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 |---|---|---|---|---|---|
 | M01 | Trang chủ Member *(gồm empty state tài khoản mới)* | `pages/member/MemberHomePage.tsx` | `/member` | `scheduling`, `membership`, `payments` | — |
 | M02 | Hồ sơ của tôi (PAR-Q+, chấn thương, người liên hệ, AI consent) | `pages/member/MemberProfilePage.tsx` | `/member/profile` | `members` | UC07 |
-| M03 | Đổi số điện thoại *(Modal)* | `features/members/components/ChangePhoneModal.tsx` | *(mở từ M02)* | `members` | UC08 |
+| M03 | Đổi email *(Modal)* | `features/members/components/ChangeEmailModal.tsx` | *(mở từ M02)* | `members` | UC08 |
 | M04 | Gói của tôi | `pages/member/MyMembershipsPage.tsx` | `/member/memberships` | `membership` | UC15 |
 | M05 | Xác nhận mua gói | `pages/member/BuyMembershipConfirmPage.tsx` | `/member/memberships/checkout` | `membership`, `payments` | UC15 |
 | M06 | Thanh toán QR *(4 state: Chờ, Thành công, Hết hạn, Bất thường)* | `pages/member/QrPaymentPage.tsx` | `/member/payments/:orderId/qr` | `payments` | UC35 |
@@ -196,7 +195,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Quyền RBAC | Feature chính | Use Case |
 |---|---|---|---|---|---|---|
 | R01 | Quầy: tra cứu thành viên & ghi lượt vào | `pages/reception/MemberLookupPage.tsx` | `/reception` | `member.view`, `checkin.create` | `members` | UC10 |
-| R02 | Hồ sơ thành viên *(ẩn thông tin sức khỏe với Lễ tân)* | `pages/reception/MemberDetailPage.tsx` | `/reception/members/:memberId` | `member.view`, `member.edit`, `member.lock`, `member.change_phone`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
+| R02 | Hồ sơ thành viên *(ẩn thông tin sức khỏe với Lễ tân)* | `pages/reception/MemberDetailPage.tsx` | `/reception/members/:memberId` | `member.view`, `member.edit`, `member.lock`, `member.change_email`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
 | R03 | Thêm thành viên (đăng ký hộ) | `pages/reception/RegisterMemberPage.tsx` | `/reception/members/new` | `member.register` | `members` | UC09 |
 | R04 | Bán gói hộ | `pages/reception/SellMembershipPage.tsx` | `/reception/members/:memberId/sell-plan` | `membership.sell`, `payment.qr`, `payment.cash` | `membership`, `payments` | UC15 |
 | R05 | Đăng ký lớp hộ *(gồm state trùng môn/lịch)* | `pages/reception/EnrollClassOnBehalfPage.tsx` | `/reception/members/:memberId/enroll` | `enrollment.create`, `payment.qr`, `payment.cash` | `scheduling`, `payments` | UC27 |

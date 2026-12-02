@@ -7,7 +7,7 @@ import { completeActivateApi, sendOtpApi } from '@/features/auth/api/authApi'
 import { OtpVerificationStep } from '@/features/auth/components/OtpVerificationStep'
 import { SetPasswordStep } from '@/features/auth/components/SetPasswordStep'
 import { useOtpStep } from '@/features/auth/hooks/useOtpStep'
-import { validatePhoneStep, validateSetPassword } from '@/features/auth/schemas/authFlowSchemas'
+import { validateEmailStep, validateSetPassword } from '@/features/auth/schemas/authFlowSchemas'
 import {
   LOGIN_BANNER_VARIANT,
   OTP_PURPOSE,
@@ -22,23 +22,23 @@ import { AuthCardLayout } from '@/layouts/AuthLayout/AuthCardLayout'
 import { ApiError } from '@/lib/http/httpClient'
 
 export interface ActivateAccountPageProps {
-  initialPhone?: string
-  onNavigate: (path: string, prefillPhone?: string) => void
+  initialEmail?: string
+  onNavigate: (path: string, prefillEmail?: string) => void
 }
 
 type ActivateStep = 1 | 2 | 3
 
 function ActivateOtpBridge({
-  phone,
+  email,
   otpMeta,
   onVerified,
 }: {
-  phone: string
+  email: string
   otpMeta: SendOtpResponse
   onVerified: (token: string) => void
 }) {
   const otpState = useOtpStep({
-    phone,
+    email,
     purpose: OTP_PURPOSE.Activate,
     initialOtpMeta: otpMeta,
     onVerified,
@@ -46,7 +46,7 @@ function ActivateOtpBridge({
 
   return (
     <OtpVerificationStep
-      phone={phone}
+      email={email}
       otp={otpState.otp}
       secondsLeft={otpState.secondsLeft}
       resendCooldown={otpState.resendCooldown}
@@ -75,16 +75,16 @@ function ActivateOtpBridge({
  * Screen: A03 · Kích hoạt tài khoản do Lễ tân tạo (3 steps) | UC02 | Figma: 31:312, 31:337, 31:376
  */
 export function ActivateAccountPage({
-  initialPhone = '',
+  initialEmail = '',
   onNavigate,
 }: ActivateAccountPageProps) {
   const { setSession } = useAuth()
   const { showToast } = useToast()
 
   const [step, setStep] = useState<ActivateStep>(1)
-  const [phoneInput, setPhoneInput] = useState(initialPhone)
-  const [normalizedPhone, setNormalizedPhone] = useState('')
-  const [phoneError, setPhoneError] = useState<string | undefined>()
+  const [emailInput, setEmailInput] = useState(initialEmail)
+  const [normalizedEmail, setNormalizedEmail] = useState('')
+  const [emailError, setEmailError] = useState<string | undefined>()
   const [step1Banner, setStep1Banner] = useState<LoginBannerState | null>(null)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
   const [otpMeta, setOtpMeta] = useState<SendOtpResponse | null>(null)
@@ -102,33 +102,33 @@ export function ActivateAccountPage({
     event.preventDefault()
     setStep1Banner(null)
 
-    const validation = validatePhoneStep(phoneInput)
+    const validation = validateEmailStep(emailInput)
     if (!validation.isValid) {
-      setPhoneError(validation.error)
+      setEmailError(validation.error)
       return
     }
 
-    setPhoneError(undefined)
+    setEmailError(undefined)
     setIsSendingOtp(true)
 
     try {
       const meta = await sendOtpApi({
-        phone: validation.normalizedPhone,
+        email: validation.normalizedEmail,
         purpose: OTP_PURPOSE.Activate,
       })
-      setNormalizedPhone(validation.normalizedPhone)
+      setNormalizedEmail(validation.normalizedEmail)
       setOtpMeta(meta)
       setStep(2)
     } catch (error) {
       if (error instanceof ApiError) {
-        // UC02 Exc 2: Unregistered phone -> redirect to UC01 with phone prefilled
-        if (error.code === 'PHONE_NOT_REGISTERED') {
+        // UC02 Exc 2: Unregistered email -> redirect to UC01 with email prefilled
+        if (error.code === 'EMAIL_NOT_REGISTERED') {
           showToast({
             variant: 'info',
-            title: 'Số điện thoại chưa được đăng ký',
-            description: 'Chuyển sang màn hình Đăng ký mới với số điện thoại đã điền sẵn.',
+            title: 'Email chưa được đăng ký',
+            description: 'Chuyển sang màn hình Đăng ký mới với địa chỉ email đã điền sẵn.',
           })
-          onNavigate(ROUTES.AUTH.REGISTER, validation.normalizedPhone)
+          onNavigate(ROUTES.AUTH.REGISTER, validation.normalizedEmail)
           return
         }
 
@@ -196,7 +196,7 @@ export function ActivateAccountPage({
     try {
       const session = await completeActivateApi({
         verificationToken,
-        phone: normalizedPhone,
+        email: normalizedEmail,
         password: passwordValues.password,
       })
 
@@ -217,13 +217,13 @@ export function ActivateAccountPage({
     } finally {
       setIsCompleting(false)
     }
-  }, [normalizedPhone, onNavigate, passwordValues, setSession, showToast, verificationToken])
+  }, [normalizedEmail, onNavigate, passwordValues, setSession, showToast, verificationToken])
 
   const topRightConfig =
     step === 1
       ? { label: 'Quay lại Đăng nhập', action: () => onNavigate(ROUTES.AUTH.LOGIN) }
       : step === 2
-        ? { label: 'Đổi số điện thoại', action: () => setStep(1) }
+        ? { label: 'Đổi email', action: () => setStep(1) }
         : { label: 'Quay lại', action: () => setStep(2) }
 
   return (
@@ -244,8 +244,7 @@ export function ActivateAccountPage({
               KÍCH HOẠT TÀI KHOẢN
             </h1>
             <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-              Dành cho khách hàng được lễ tân tạo tài khoản tại quầy. Nhập số điện thoại để nhận mã
-              OTP.
+              Dành cho khách hàng được lễ tân tạo tài khoản tại quầy. Nhập email để nhận mã OTP.
             </p>
             <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
               <span className="text-brand-orange">*</span> Thông tin bắt buộc
@@ -273,18 +272,18 @@ export function ActivateAccountPage({
           )}
 
           <TextField
-            label="Số điện thoại đã đăng ký tại quầy"
+            label="Email đã đăng ký tại quầy"
             required
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="Nhập số điện thoại (ví dụ: 0912 345 678)"
-            value={phoneInput}
-            error={phoneError}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="Nhập email (ví dụ: ten@example.com)"
+            value={emailInput}
+            error={emailError}
             disabled={isSendingOtp}
             onChange={(event) => {
-              setPhoneInput(event.target.value)
-              setPhoneError(undefined)
+              setEmailInput(event.target.value)
+              setEmailError(undefined)
               setStep1Banner(null)
             }}
           />
@@ -296,7 +295,7 @@ export function ActivateAccountPage({
             isLoading={isSendingOtp}
             loadingText="ĐANG GỬI MÃ OTP..."
           >
-            GỬI MÃ OTP SMS
+            GỬI MÃ OTP QUA EMAIL
           </Button>
 
           <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
@@ -307,7 +306,7 @@ export function ActivateAccountPage({
 
       {step === 2 && otpMeta && (
         <ActivateOtpBridge
-          phone={normalizedPhone}
+          email={normalizedEmail}
           otpMeta={otpMeta}
           onVerified={(token) => {
             setVerificationToken(token)
@@ -318,7 +317,7 @@ export function ActivateAccountPage({
 
       {step === 3 && (
         <SetPasswordStep
-          phone={normalizedPhone}
+          email={normalizedEmail}
           heading="ĐẶT MẬT KHẨU"
           subtitleSuffix="đã xác minh thành công. Thiết lập mật khẩu để kích hoạt tài khoản."
           submitLabel="HOÀN TẤT KÍCH HOẠT"

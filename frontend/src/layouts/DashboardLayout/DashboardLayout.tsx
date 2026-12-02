@@ -15,7 +15,7 @@ export interface DashboardLayoutProps {
   portalLabel: string
   navItems: DashboardNavItem[]
   userFullName: string
-  userPhone: string
+  userEmail: string
   isLoggingOut?: boolean
   onLogout: () => void
   children: ReactNode
@@ -29,7 +29,7 @@ export function DashboardLayout({
   portalLabel,
   navItems,
   userFullName,
-  userPhone,
+  userEmail,
   isLoggingOut = false,
   onLogout,
   children,
@@ -88,7 +88,7 @@ export function DashboardLayout({
 
         <SidebarAccountFooter
           fullName={userFullName}
-          phone={userPhone}
+          email={userEmail}
           isLoggingOut={isLoggingOut}
           onLogout={onLogout}
         />

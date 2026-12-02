@@ -30,21 +30,21 @@ import { ApiError } from '@/lib/http/httpClient'
 import { cn } from '@/utils/cn'
 
 export interface RegisterPageProps {
-  initialPhone?: string
-  onNavigate: (path: string, prefillPhone?: string) => void
+  initialEmail?: string
+  onNavigate: (path: string, prefillEmail?: string) => void
 }
 
 type RegisterStep = 1 | 2 | 3
 
 interface RegisterOtpBridgeProps {
-  phone: string
+  email: string
   otpMeta: SendOtpResponse
   onVerified: (token: string) => void
 }
 
-function RegisterOtpBridge({ phone, otpMeta, onVerified }: RegisterOtpBridgeProps) {
+function RegisterOtpBridge({ email, otpMeta, onVerified }: RegisterOtpBridgeProps) {
   const otpState = useOtpStep({
-    phone,
+    email,
     purpose: OTP_PURPOSE.Register,
     initialOtpMeta: otpMeta,
     onVerified,
@@ -52,7 +52,7 @@ function RegisterOtpBridge({ phone, otpMeta, onVerified }: RegisterOtpBridgeProp
 
   return (
     <OtpVerificationStep
-      phone={phone}
+      email={email}
       otp={otpState.otp}
       secondsLeft={otpState.secondsLeft}
       resendCooldown={otpState.resendCooldown}
@@ -80,19 +80,20 @@ function RegisterOtpBridge({ phone, otpMeta, onVerified }: RegisterOtpBridgeProp
 /**
  * Screen: A02 · Đăng ký tài khoản (3 steps) | UC01 | Figma: 31:208, 31:241, 31:280, 79:104
  */
-export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProps) {
+export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProps) {
   const { setSession } = useAuth()
   const { showToast } = useToast()
 
   const [step, setStep] = useState<RegisterStep>(1)
   const [infoValues, setInfoValues] = useState<RegisterInfoValues>({
     fullName: '',
-    phone: initialPhone,
+    email: initialEmail,
     dateOfBirth: '',
     gender: '',
-    email: '',
+    phone: '',
   })
-  const [normalizedPhone, setNormalizedPhone] = useState('')
+  const [normalizedEmail, setNormalizedEmail] = useState('')
+  const [normalizedPhone, setNormalizedPhone] = useState<string | undefined>(undefined)
   const [infoErrors, setInfoErrors] = useState<RegisterInfoErrors>({})
   const [step1Banner, setStep1Banner] = useState<LoginBannerState | null>(null)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
@@ -137,32 +138,33 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
 
     try {
       const meta = await sendOtpApi({
-        phone: validation.normalizedPhone,
+        email: validation.normalizedEmail,
         purpose: OTP_PURPOSE.Register,
       })
+      setNormalizedEmail(validation.normalizedEmail)
       setNormalizedPhone(validation.normalizedPhone)
       setOtpMeta(meta)
       setStep(2)
     } catch (error) {
       if (error instanceof ApiError) {
-        // UC01 Exc 3: Unactivated receptionist-created account -> redirect to UC02 with phone prefilled
-        if (error.code === 'PHONE_UNACTIVATED') {
+        // UC01 Exc 3: Unactivated receptionist-created account -> redirect to UC02 with email prefilled
+        if (error.code === 'EMAIL_UNACTIVATED') {
           showToast({
             variant: 'warning',
-            title: 'Số điện thoại đã được trung tâm đăng ký',
-            description: 'Vui lòng kích hoạt tài khoản bằng mã OTP SMS.',
+            title: 'Email đã được trung tâm đăng ký',
+            description: 'Vui lòng kích hoạt tài khoản bằng mã OTP gửi qua Email.',
           })
-          onNavigate(ROUTES.AUTH.ACTIVATE, validation.normalizedPhone)
+          onNavigate(ROUTES.AUTH.ACTIVATE, validation.normalizedEmail)
           return
         }
 
         // UC01 Exc 2: Already active or locked -> suggest Login & Forgot Password
-        if (error.code === 'PHONE_ALREADY_REGISTERED') {
+        if (error.code === 'EMAIL_ALREADY_REGISTERED') {
           setStep1Banner({
             variant: LOGIN_BANNER_VARIANT.Error,
-            title: 'Số điện thoại đã được đăng ký',
+            title: 'Email đã được đăng ký',
             description:
-              'Số điện thoại này đã thuộc một tài khoản Kinetra. Bạn có thể đăng nhập hoặc đặt lại mật khẩu.',
+              'Email này đã thuộc một tài khoản Kinetra. Bạn có thể đăng nhập hoặc đặt lại mật khẩu.',
             action: { label: 'Đăng nhập ngay', actionType: 'login' },
             secondaryAction: { label: 'Quên mật khẩu', actionType: 'forgot-password' },
           })
@@ -219,10 +221,10 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
       const session = await completeRegisterApi({
         verificationToken,
         fullName: infoValues.fullName.trim(),
-        phone: normalizedPhone,
+        email: normalizedEmail,
         dateOfBirth: infoValues.dateOfBirth,
         gender: infoValues.gender as Gender,
-        email: infoValues.email.trim() || undefined,
+        phone: normalizedPhone,
         password: passwordValues.password,
         aiConsent,
       })
@@ -249,6 +251,7 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
   }, [
     aiConsent,
     infoValues,
+    normalizedEmail,
     normalizedPhone,
     onNavigate,
     passwordValues,
@@ -261,7 +264,7 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
     step === 1
       ? { label: 'Đã có tài khoản? Đăng nhập', action: () => onNavigate(ROUTES.AUTH.LOGIN) }
       : step === 2
-        ? { label: 'Đổi số điện thoại', action: () => setStep(1) }
+        ? { label: 'Đổi email', action: () => setStep(1) }
         : { label: 'Quay lại', action: () => setStep(2) }
 
   return (
@@ -282,7 +285,7 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
               TẠO TÀI KHOẢN MỚI
             </h1>
             <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-              Nhập số điện thoại và thông tin cơ bản để nhận mã xác minh OTP qua SMS.
+              Nhập email và thông tin cơ bản để nhận mã xác minh OTP qua Email.
             </p>
             <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
               <span className="text-brand-orange">*</span> Thông tin bắt buộc
@@ -321,16 +324,16 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
           />
 
           <TextField
-            label="Số điện thoại (định danh duy nhất)"
+            label="Email (định danh duy nhất)"
             required
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="Nhập số điện thoại (ví dụ: 0912 345 678)"
-            value={infoValues.phone}
-            error={infoErrors.phone}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="Nhập email (ví dụ: ten@example.com)"
+            value={infoValues.email}
+            error={infoErrors.email}
             disabled={isSendingOtp}
-            onChange={(event) => handleInfoChange('phone', event.target.value)}
+            onChange={(event) => handleInfoChange('email', event.target.value)}
           />
 
           {/* SRS UC01 Table 2-10 required fields: Date of Birth & Gender */}
@@ -387,14 +390,15 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
           </div>
 
           <TextField
-            label="Email (tùy chọn)"
-            type="email"
-            autoComplete="email"
-            placeholder="Nhận thông báo lịch học & biên nhận PDF"
-            value={infoValues.email}
-            error={infoErrors.email}
+            label="Số điện thoại liên hệ (tùy chọn)"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="Ví dụ: 0912 345 678 (để lễ tân liên hệ khi cần)"
+            value={infoValues.phone}
+            error={infoErrors.phone}
             disabled={isSendingOtp}
-            onChange={(event) => handleInfoChange('email', event.target.value)}
+            onChange={(event) => handleInfoChange('phone', event.target.value)}
           />
 
           <Button
@@ -408,14 +412,14 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
           </Button>
 
           <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-            Mã OTP SMS có hiệu lực trong 5 phút.
+            Mã OTP gửi qua Email có hiệu lực trong 5 phút.
           </p>
         </form>
       )}
 
       {step === 2 && otpMeta && (
         <RegisterOtpBridge
-          phone={normalizedPhone}
+          email={normalizedEmail}
           otpMeta={otpMeta}
           onVerified={handleOtpVerified}
         />
@@ -423,7 +427,7 @@ export function RegisterPage({ initialPhone = '', onNavigate }: RegisterPageProp
 
       {step === 3 && (
         <SetPasswordStep
-          phone={normalizedPhone}
+          email={normalizedEmail}
           heading="ĐẶT MẬT KHẨU"
           subtitleSuffix="đã xác minh thành công. Thiết lập mật khẩu để hoàn tất đăng ký."
           submitLabel="HOÀN TẤT ĐĂNG KÝ"
