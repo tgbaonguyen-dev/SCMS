@@ -30,13 +30,14 @@ public class MembershipAndSupportServiceTests
         });
         Assert.False(missingRoom.IsValid);
 
-        var withRoom = validator.Validate(new CreateSupportTicketRequest
+        var withRoomAndEquipment = validator.Validate(new CreateSupportTicketRequest
         {
             Category = TicketCategories.Facility,
             Title = "Hỏng máy chạy bộ",
             Content = "Máy số 3 bị kẹt băng tải",
-            RoomId = 2
+            RoomId = 2,
+            EquipmentId = 4
         });
-        Assert.True(withRoom.IsValid);
+        Assert.True(withRoomAndEquipment.IsValid);
     }
 }
