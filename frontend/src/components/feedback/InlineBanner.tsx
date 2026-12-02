@@ -11,21 +11,24 @@ export interface InlineBannerProps {
   className?: string
 }
 
+/**
+ * Shared State Pattern 02 · Inline Banner Alerts (Figma 78:35 & 79:89)
+ */
 const VARIANT_STYLES: Record<InlineBannerVariant, { container: string; title: string }> = {
   error: {
-    container: 'bg-[rgba(240,71,71,0.12)] border-border-subtle',
+    container: 'bg-[rgba(240,71,71,0.1)] border-[rgba(240,71,71,0.45)]',
     title: 'text-status-danger',
   },
   warning: {
-    container: 'bg-[rgba(245,158,11,0.12)] border-border-subtle',
+    container: 'bg-[rgba(245,173,36,0.1)] border-[rgba(245,173,36,0.45)]',
     title: 'text-status-warning',
   },
   info: {
-    container: 'bg-[rgba(56,189,248,0.12)] border-border-subtle',
+    container: 'bg-[rgba(71,158,250,0.1)] border-[rgba(71,158,250,0.45)]',
     title: 'text-status-info',
   },
   success: {
-    container: 'bg-[rgba(34,197,94,0.12)] border-border-subtle',
+    container: 'bg-[rgba(56,209,115,0.1)] border-[rgba(56,209,115,0.45)]',
     title: 'text-status-success',
   },
 }
@@ -44,7 +47,7 @@ export function InlineBanner({
     <div
       role={variant === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex w-full flex-col items-start gap-[4px] rounded-[4px] border p-[14px] font-sans leading-[1.45]',
+        'flex w-full flex-col items-start gap-[4px] rounded-[4px] border px-[16px] py-[12px] font-sans leading-[1.45]',
         styles.container,
         className,
       )}

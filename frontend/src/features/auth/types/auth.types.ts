@@ -7,23 +7,27 @@ export const USER_ROLE = {
 
 export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE]
 
+export interface AuthUser {
+  id: string
+  fullName: string
+  phone: string
+  role: UserRole
+  permissions: string[]
+}
+
+export interface AuthSession {
+  accessToken: string
+  expiresAt: string
+  mustChangePassword: boolean
+  user: AuthUser
+}
+
 export interface LoginRequest {
   phone: string
   password: string
 }
 
-export interface LoginResponse {
-  accessToken: string
-  expiresAt: string
-  mustChangePassword: boolean
-  user: {
-    id: string
-    fullName: string
-    phone: string
-    role: UserRole
-    permissions: string[]
-  }
-}
+export type LoginResponse = AuthSession
 
 export interface LoginFormValues {
   phone: string
@@ -55,3 +59,10 @@ export interface LoginBannerState {
   description: string
   action?: LoginBannerAction
 }
+
+export const LOGOUT_REASON = {
+  Manual: 'manual',
+  SessionExpired: 'session_expired',
+} as const
+
+export type LogoutReason = (typeof LOGOUT_REASON)[keyof typeof LOGOUT_REASON]

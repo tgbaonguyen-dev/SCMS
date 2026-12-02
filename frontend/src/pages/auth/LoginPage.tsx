@@ -5,15 +5,51 @@ import { LoginForm } from '@/features/auth/components/LoginForm'
 import { useLoginForm } from '@/features/auth/hooks/useLoginForm'
 import {
   LOGIN_BANNER_VARIANT,
+  LOGOUT_REASON,
+  USER_ROLE,
   type LoginBannerState,
+  type LoginResponse,
 } from '@/features/auth/types/auth.types'
+import { useAuth } from '@/hooks/useAuth'
 import { AuthSplitLayout } from '@/layouts/AuthLayout/AuthSplitLayout'
+
+export interface LoginPageProps {
+  onNavigate?: (path: string) => void
+}
+
+function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
+  switch (role) {
+    case USER_ROLE.Manager:
+      return ROUTES.MANAGER.HOME
+    case USER_ROLE.Receptionist:
+      return ROUTES.RECEPTION.HOME
+    case USER_ROLE.Coach:
+      return ROUTES.COACH.HOME
+    default:
+      return ROUTES.MEMBER.HOME
+  }
+}
 
 /**
  * Screen: A01 · Đăng nhập | UC03 | Figma: 03 · Website Screens (25:234) & 08 · UI States (79:81)
  * Thin page container wiring AuthSplitLayout + useLoginForm + LoginForm.
  */
-export function LoginPage() {
+export function LoginPage({ onNavigate }: LoginPageProps) {
+  const { setSession, lastLogoutReason, clearLogoutReason } = useAuth()
+
+  const handleLoginSuccess = useCallback(
+    (response: LoginResponse) => {
+      setSession(response)
+      if (!onNavigate) return
+      if (response.mustChangePassword) {
+        onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)
+      } else {
+        onNavigate(getHomeRouteByRole(response.user.role))
+      }
+    },
+    [onNavigate, setSession],
+  )
+
   const {
     values,
     fieldErrors,
@@ -21,27 +57,37 @@ export function LoginPage() {
     isSubmitting,
     handleFieldChange,
     handleSubmit,
-  } = useLoginForm()
+  } = useLoginForm({ onSuccess: handleLoginSuccess })
 
   const [navNotice, setNavNotice] = useState<LoginBannerState | null>(null)
 
   const handleFieldChangeWithReset = useCallback(
     (field: 'phone' | 'password', value: string) => {
       setNavNotice(null)
+      clearLogoutReason()
       handleFieldChange(field, value)
     },
-    [handleFieldChange],
+    [clearLogoutReason, handleFieldChange],
   )
 
   const handlePendingRoute = useCallback((screenName: string, routePath: string) => {
     setNavNotice({
       variant: LOGIN_BANNER_VARIANT.Info,
-      title: `Màn hình ${screenName} chưa được nối router`,
-      description: `Hiện tại mới dựng trước màn hình Đăng nhập (A01). Sau khi gắn router, nút này sẽ điều hướng tới ${routePath}.`,
+      title: `Màn hình ${screenName} chưa được dựng`,
+      description: `Hiện tại mới dựng các màn hình Xác thực (A01 & luồng Đăng xuất UC04). Sau khi dựng xong, nút này sẽ điều hướng tới ${routePath}.`,
     })
   }, [])
 
-  const activeBanner = formBanner ?? navNotice
+  const expiredBanner: LoginBannerState | null =
+    lastLogoutReason === LOGOUT_REASON.SessionExpired
+      ? {
+          variant: LOGIN_BANNER_VARIANT.Warning,
+          title: 'Phiên đăng nhập đã hết hạn',
+          description: 'Vui lòng đăng nhập lại bằng số điện thoại và mật khẩu của bạn.',
+        }
+      : null
+
+  const activeBanner = formBanner ?? navNotice ?? expiredBanner
 
   return (
     <AuthSplitLayout
@@ -82,6 +128,7 @@ export function LoginPage() {
         onFieldChange={handleFieldChangeWithReset}
         onSubmit={() => {
           setNavNotice(null)
+          clearLogoutReason()
           void handleSubmit()
         }}
         onForgotPassword={() =>

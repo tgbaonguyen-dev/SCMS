@@ -9,6 +9,18 @@ export function loginApi(payload: LoginRequest, signal?: AbortSignal): Promise<L
   return httpRequest<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: payload,
+    auth: false,
+    signal,
+  })
+}
+
+/**
+ * UC04 - Logout endpoint (FR-1.22, NFR-14).
+ * Revokes only the current device session (cookie/token) without affecting other devices.
+ */
+export function logoutApi(signal?: AbortSignal): Promise<void> {
+  return httpRequest<void>('/api/auth/logout', {
+    method: 'POST',
     signal,
   })
 }
