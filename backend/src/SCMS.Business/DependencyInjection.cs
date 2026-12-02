@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SCMS.Data;
@@ -10,10 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddData(configuration);
-
-        // Register services here, for example:
-        // services.AddScoped<IRoomService, RoomService>();
-
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         return services;
     }
 }
