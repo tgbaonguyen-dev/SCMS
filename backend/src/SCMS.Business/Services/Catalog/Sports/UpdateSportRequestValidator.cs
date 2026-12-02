@@ -20,7 +20,7 @@ public class UpdateSportRequestValidator : AbstractValidator<UpdateSportRequest>
             .When(x => x.ImageUrl != null);
 
         RuleFor(x => x.Status)
-            .Must(ActiveStatuses.IsValid)
+            .Must(status => ActiveStatuses.IsValid(status!.Trim().ToUpperInvariant()))
             .WithMessage("Trạng thái môn học chỉ nhận giá trị ACTIVE hoặc INACTIVE.")
             .When(x => !string.IsNullOrWhiteSpace(x.Status));
     }

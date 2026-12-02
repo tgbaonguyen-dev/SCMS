@@ -38,6 +38,10 @@ public class CreateRoomRequestValidator : AbstractValidator<CreateRoomRequest>
             .Must(urls => urls == null || urls.Count <= 10)
             .WithMessage("Phòng chỉ được gắn tối đa 10 ảnh.");
 
+        RuleForEach(x => x.ImageUrls)
+            .MaximumLength(1000).WithMessage("Đường dẫn ảnh không được vượt quá 1.000 ký tự.")
+            .When(x => x.ImageUrls != null);
+
         RuleFor(x => x.SportIds)
             .NotEmpty().WithMessage("Phải chọn ít nhất một môn phù hợp.");
 
@@ -45,7 +49,7 @@ public class CreateRoomRequestValidator : AbstractValidator<CreateRoomRequest>
             .GreaterThan(0).WithMessage("Mã môn học phải là số nguyên dương.");
 
         RuleFor(x => x.Status)
-            .Must(ActiveStatuses.IsValid)
+            .Must(status => ActiveStatuses.IsValid(status!.Trim().ToUpperInvariant()))
             .WithMessage("Trạng thái phòng chỉ nhận giá trị ACTIVE hoặc INACTIVE.")
             .When(x => !string.IsNullOrWhiteSpace(x.Status));
     }
