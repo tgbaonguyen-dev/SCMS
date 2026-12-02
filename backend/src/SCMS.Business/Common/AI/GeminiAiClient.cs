@@ -1,12 +1,15 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Exceptions;
 
 namespace SCMS.Business.Common.AI;
 
 /// <summary>
 /// Calls Google Gemini Interactions API (gemini-4-hydrogen) with File Search grounding
 /// over the center's official sports coaching PDF manuals.
+/// Includes single-key concurrency pacing and 1x automatic retry on HTTP 429.
 /// </summary>
 public class GeminiAiClient : IAiClient
 {
@@ -21,6 +24,10 @@ public class GeminiAiClient : IAiClient
     private readonly GeminiOptions _options;
     private readonly ILogger<GeminiAiClient> _logger;
     private readonly HttpClient _httpClient;
+
+    // Ensures only 1 Gemini call runs at a time on the shared API key (prevents burst 429 errors).
+    private readonly SemaphoreSlim _callLock = new(1, 1);
+    private DateTime _lastCallUtc = DateTime.MinValue;
 
     public GeminiAiClient(
         GeminiOptions options,
@@ -55,32 +62,102 @@ public class GeminiAiClient : IAiClient
 
         string jsonBody = JsonSerializer.Serialize(payload);
 
-        // Step 4: Send POST request to Gemini Interactions API.
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _interactionsEndpoint);
-        httpRequest.Headers.Add("x-goog-api-key", _options.ApiKey);
-        httpRequest.Headers.Add("Api-Revision", _apiRevision);
-        httpRequest.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
-
-        _logger.LogInformation(
-            "Calling Gemini API ({Model}) for sport {SportCode} with filter: {Filter}",
-            _options.Model,
-            sportCode,
-            metadataFilter);
-
-        using HttpResponseMessage response = await _httpClient.SendAsync(httpRequest, ct);
-        string responseText = await response.Content.ReadAsStringAsync(ct);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            _logger.LogWarning(
-                "Gemini API returned HTTP {StatusCode}: {Body}",
-                (int)response.StatusCode,
-                responseText.Length > 500 ? responseText[..500] : responseText);
-            throw new InvalidOperationException($"Gemini API lỗi HTTP {(int)response.StatusCode}.");
-        }
+        // Step 4: Send POST request with pacing lock + 1 automatic retry if Google returns HTTP 429.
+        string responseText = await SendWithPacingAndRetryAsync(jsonBody, sportCode, metadataFilter, ct);
 
         // Step 5: Read text from the model_output step and parse the JSON exercises array.
         return ParseExercisesFromResponse(responseText);
+    }
+
+    private async Task<string> SendWithPacingAndRetryAsync(
+        string jsonBody,
+        string sportCode,
+        string metadataFilter,
+        CancellationToken ct)
+    {
+        await _callLock.WaitAsync(ct);
+        try
+        {
+            // Keep a minimum gap between consecutive calls to avoid tripping Google's burst RPM limit.
+            if (_options.MinDelayBetweenCallsSeconds > 0 && _lastCallUtc != DateTime.MinValue)
+            {
+                TimeSpan elapsed = DateTime.UtcNow - _lastCallUtc;
+                TimeSpan minGap = TimeSpan.FromSeconds(_options.MinDelayBetweenCallsSeconds);
+                if (elapsed < minGap)
+                {
+                    await Task.Delay(minGap - elapsed, ct);
+                }
+            }
+
+            // Try up to 2 times (initial attempt + 1 gentle retry on HTTP 429).
+            for (int attempt = 1; attempt <= 2; attempt++)
+            {
+                using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _interactionsEndpoint);
+                httpRequest.Headers.Add("x-goog-api-key", _options.ApiKey);
+                httpRequest.Headers.Add("Api-Revision", _apiRevision);
+                httpRequest.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+
+                _logger.LogInformation(
+                    "Calling Gemini API ({Model}) attempt {Attempt} for sport {SportCode} with filter: {Filter}",
+                    _options.Model,
+                    attempt,
+                    sportCode,
+                    metadataFilter);
+
+                _lastCallUtc = DateTime.UtcNow;
+                using HttpResponseMessage response = await _httpClient.SendAsync(httpRequest, ct);
+                string responseText = await response.Content.ReadAsStringAsync(ct);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    return responseText;
+                }
+
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    if (attempt == 1)
+                    {
+                        int retryDelaySec = ResolveRetryDelaySeconds(response);
+                        _logger.LogWarning(
+                            "Gemini API returned HTTP 429 (rate limit). Waiting {Delay}s before 1 retry.",
+                            retryDelaySec);
+                        if (retryDelaySec > 0)
+                        {
+                            await Task.Delay(TimeSpan.FromSeconds(retryDelaySec), ct);
+                        }
+                        continue;
+                    }
+
+                    _logger.LogWarning("Gemini API returned HTTP 429 again after retry.");
+                    throw new RateLimitException(
+                        "Dịch vụ AI Google đang chạm giới hạn tạm thời (429). Lượt này không bị trừ hạn mức, vui lòng thử lại sau 1 phút.");
+                }
+
+                _logger.LogWarning(
+                    "Gemini API returned HTTP {StatusCode}: {Body}",
+                    (int)response.StatusCode,
+                    responseText.Length > 500 ? responseText[..500] : responseText);
+                throw new InvalidOperationException($"Gemini API lỗi HTTP {(int)response.StatusCode}.");
+            }
+
+            throw new RateLimitException("Dịch vụ AI đang bận, vui lòng thử lại sau ít phút.");
+        }
+        finally
+        {
+            _callLock.Release();
+        }
+    }
+
+    private int ResolveRetryDelaySeconds(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter?.Delta is TimeSpan delta)
+        {
+            int sec = (int)Math.Ceiling(delta.TotalSeconds);
+            return Math.Clamp(sec, 1, 10);
+        }
+
+        // Fall back to configured spacing (0 in fast unit tests, 5s in normal runtime).
+        return _options.MinDelayBetweenCallsSeconds > 0 ? Math.Min(_options.MinDelayBetweenCallsSeconds, 10) : 0;
     }
 
     private Dictionary<string, object> BuildRequestPayload(

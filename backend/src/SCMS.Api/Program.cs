@@ -1,5 +1,8 @@
+using System.Text.Json;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SCMS.Api.Auth;
 using SCMS.Api.Middleware;
 using SCMS.Business;
@@ -65,6 +68,36 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
+// Built-in ASP.NET Core Rate Limiter to protect our single shared Gemini API key from spam/bursts.
+int aiRpm = int.TryParse(builder.Configuration["Gemini:MaxRequestsPerMinute"], out int parsedRpm) && parsedRpm > 0
+    ? parsedRpm
+    : 4;
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("ai", limiter =>
+    {
+        limiter.PermitLimit = aiRpm;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+        var error = new ErrorResponse
+        {
+            Code = "RATE_LIMIT_EXCEEDED",
+            Message = $"Hệ thống AI giới hạn tối đa {aiRpm} lượt/phút để tránh quá tải API key. Vui lòng thử lại sau ít giây.",
+            TraceId = context.HttpContext.TraceIdentifier
+        };
+        string json = JsonSerializer.Serialize(error, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+        await context.HttpContext.Response.WriteAsync(json, token);
+    };
+});
+
 var app = builder.Build();
 
 // One-time CLI helper: upload all official sports PDFs to Gemini File Search using pure C#.
@@ -91,6 +124,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

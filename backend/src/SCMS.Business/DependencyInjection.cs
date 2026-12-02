@@ -72,7 +72,16 @@ public static class DependencyInjection
             FileSearchStoreName = configuration["Gemini:FileSearchStoreName"] ?? string.Empty,
             TimeoutSeconds = int.TryParse(configuration["Gemini:TimeoutSeconds"], out int seconds) && seconds > 0
                 ? seconds
-                : 60
+                : 60,
+            MaxRequestsPerMinute = int.TryParse(configuration["Gemini:MaxRequestsPerMinute"], out int rpm) && rpm > 0
+                ? rpm
+                : 4,
+            MaxRequestsPerDay = int.TryParse(configuration["Gemini:MaxRequestsPerDay"], out int rpd) && rpd >= 0
+                ? rpd
+                : 40,
+            MinDelayBetweenCallsSeconds = int.TryParse(configuration["Gemini:MinDelayBetweenCallsSeconds"], out int delay) && delay >= 0
+                ? delay
+                : 5
         };
         services.AddSingleton(geminiOptions);
 

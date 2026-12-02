@@ -194,6 +194,13 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .CountAsync(a => a.CoachId == coachId && a.CountsTowardLimit && a.CreatedAt >= sinceUtc, ct);
     }
 
+    public Task<int> CountAllAiRequestsSinceAsync(DateTime sinceUtc, CancellationToken ct = default)
+    {
+        return _db.AiRecommendations
+            .AsNoTracking()
+            .CountAsync(a => a.CountsTowardLimit && a.CreatedAt >= sinceUtc, ct);
+    }
+
     public Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default)
     {
         return _db.Classes

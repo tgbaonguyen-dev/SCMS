@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SCMS.Business;
 using SCMS.Business.Common.AI;
+using SCMS.Business.Common.Exceptions;
 
 namespace SCMS.Tests;
 
@@ -235,6 +236,104 @@ public class GeminiAiClientTests
         {
             Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task GeminiAiClientRetriesOnceOnHttp429AndSucceeds()
+    {
+        int attempts = 0;
+        string okJson = JsonSerializer.Serialize(new
+        {
+            steps = new[]
+            {
+                new
+                {
+                    type = "model_output",
+                    content = new[]
+                    {
+                        new
+                        {
+                            type = "text",
+                            text = JsonSerializer.Serialize(new
+                            {
+                                exercises = new[]
+                                {
+                                    new
+                                    {
+                                        name = "Khởi động Yoga",
+                                        setsReps = "5 phút",
+                                        difficulty = "Dễ",
+                                        notes = "Thở đều",
+                                        sourceReference = "Common Yoga Protocol"
+                                    }
+                                }
+                            })
+                        }
+                    }
+                }
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler(_ =>
+        {
+            attempts++;
+            if (attempts == 1)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Content = new StringContent("{\"error\":\"rate limit\"}", Encoding.UTF8, "application/json")
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(okJson, Encoding.UTF8, "application/json")
+            });
+        });
+
+        var options = new GeminiOptions
+        {
+            ApiKey = "test-key",
+            MinDelayBetweenCallsSeconds = 0
+        };
+        var client = new GeminiAiClient(options, NullLogger<GeminiAiClient>.Instance, new HttpClient(handler));
+
+        IReadOnlyList<AiExerciseSuggestion> result = await client.GenerateExercisesAsync(new AiExerciseRequest
+        {
+            SportName = "Yoga",
+            Level = "BASIC"
+        });
+
+        Assert.Equal(2, attempts);
+        Assert.Single(result);
+    }
+
+    [Fact]
+    public async Task GeminiAiClientThrowsRateLimitExceptionWhenRetryAlsoReturns429()
+    {
+        int attempts = 0;
+        var handler = new FakeHttpMessageHandler(_ =>
+        {
+            attempts++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent("{\"error\":\"quota\"}", Encoding.UTF8, "application/json")
+            });
+        });
+
+        var options = new GeminiOptions
+        {
+            ApiKey = "test-key",
+            MinDelayBetweenCallsSeconds = 0
+        };
+        var client = new GeminiAiClient(options, NullLogger<GeminiAiClient>.Instance, new HttpClient(handler));
+
+        RateLimitException ex = await Assert.ThrowsAsync<RateLimitException>(() =>
+            client.GenerateExercisesAsync(new AiExerciseRequest { SportName = "Yoga", Level = "BASIC" }));
+
+        Assert.Equal(2, attempts);
+        Assert.Equal(429, ex.StatusCode);
+        Assert.Equal("RATE_LIMIT_EXCEEDED", ex.Code);
     }
 
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
