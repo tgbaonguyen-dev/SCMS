@@ -52,11 +52,11 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Phụ lục E (179+ giả định thiết kế) | **Tạm hoãn duyệt dần** khi code tới từng UC (đã chốt UC04 có hộp xác nhận đăng xuất) |
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `tools/build.py en`, `uc_render.py` có nhãn EN) |
 | C4 (C1–C4) và lưu đồ Flow 1–3 | **Đã vẽ** trong phụ lục bộ slide thuyết trình (mục 9), chưa đưa vào SRS. Còn lỗi phải sửa, xem mục 9 |
-| `schema.sql` đầy đủ | Chưa làm (sẽ viết theo DB `v1.1-2026-12-02` để chạy **DB-First** + `dotnet ef dbcontext scaffold`) |
+| `schema.sql` đầy đủ | **Xong** (`docs/db/v1.1-2026-12-02/schema.sql`, 42 bảng PostgreSQL 17, `btree_gist` chống trùng lịch phòng/nghỉ lễ, partial unique, append-only trigger, seed data, đã smoke-test trên Docker) |
 | Tên tác nhân | **Đã thống nhất tiếng Việt** trong SRS (PR #18): Khách, Học viên, Lễ tân, Huấn luyện viên, Quản lý. Bảng tác nhân giữ tên gốc tiếng Anh trong ngoặc. Code giữ tên tiếng Anh (`MemberProfile`, `coach_id`) |
 | Repo và Git | **Xong**: nhánh `dev`/`main`, ruleset, lefthook, README tiếng Anh, mẫu PR, bảng định tuyến agent (mục 6b) |
 | Thiết kế & Quyết định | Đã có `docs/design/DESIGN.md`; ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
-| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), `AppDbContext` làm Unit of Work, PostgreSQL chạy bằng `docker compose up -d`, chưa có entity và tính năng |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), `AppDbContext` + `AppDbContext.Custom.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`), 14 unit tests pass. Bước tiếp: `GlobalExceptionMiddleware` + CORS rồi tới các module API |
 | Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
