@@ -2,7 +2,7 @@
 -- SCMS / Kinetra — Upgrade Migration: v1.1-2026-12-02 -> v1.2-2026-12-02
 -- Purpose: Switch login/OTP from SMS (phone) to Email without wiping DB.
 -- Usage:
---   docker exec -i scms-postgres psql -U scms -d scms -v ON_ERROR_STOP=1 < docs/db/v1.2-2026-12-02/migrate-from-v1.1.sql
+--   docker exec -i scms-postgres psql -U scms -d scms -v ON_ERROR_STOP=1 < docs/db/migrations/001_v1.1_to_v1.2_email_auth.sql
 -- =====================================================================
 
 BEGIN;

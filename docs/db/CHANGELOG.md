@@ -14,7 +14,7 @@ Chuyển hoàn toàn luồng định danh tài khoản và gửi OTP từ **SMS 
 - **Đồng bộ review v1.1 (F10 & F12)**:
   - `scms.dbml`: thống nhất tên khóa giờ mở cửa trong `Note` là `center.opening_hours` (khớp `schema.sql`).
   - EF Core (`AppDbContext.cs` & `Invoice.cs`): sửa quan hệ tự tham chiếu `Invoice.Original` từ 1:1 (`WithOne`) sang 1:N (`WithMany`) vì một biên nhận gốc có thể có nhiều bản `ADJUSTMENT` + tối đa 1 bản `VOID`.
-- **Nâng cấp không mất dữ liệu cho máy đang chạy v1.1:** chạy `docs/db/v1.2-2026-12-02/migrate-from-v1.1.sql` (idempotent, chạy lại nhiều lần vẫn an toàn).
+- **Nâng cấp không mất dữ liệu cho máy đang chạy v1.1:** chạy `docs/db/migrations/001_v1.1_to_v1.2_email_auth.sql` (idempotent, chạy lại nhiều lần vẫn an toàn).
 
 ---
 
