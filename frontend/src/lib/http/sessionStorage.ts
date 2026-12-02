@@ -7,7 +7,13 @@ export function readStoredSession(): AuthSession | null {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AuthSession
-    if (!parsed || typeof parsed.accessToken !== 'string' || !parsed.user) {
+    if (
+      !parsed ||
+      typeof parsed.accessToken !== 'string' ||
+      !parsed.user ||
+      typeof parsed.user.email !== 'string' ||
+      !parsed.user.email.trim()
+    ) {
       return null
     }
     return parsed
