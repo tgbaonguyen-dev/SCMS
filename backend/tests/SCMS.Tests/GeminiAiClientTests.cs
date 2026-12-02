@@ -1,0 +1,167 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Business;
+using SCMS.Business.Common.AI;
+
+namespace SCMS.Tests;
+
+public class GeminiAiClientTests
+{
+    [Theory]
+    [InlineData("Bơi lội", "SWIMMING", "sport = \"SWIMMING\" OR sport = \"GENERAL\"")]
+    [InlineData("Yoga Cơ Bản", "YOGA", "sport = \"YOGA\" OR sport = \"GENERAL\"")]
+    [InlineData("Bóng rổ", "BASKETBALL", "sport = \"BASKETBALL\" OR sport = \"GENERAL\"")]
+    [InlineData("Bóng chuyền", "VOLLEYBALL", "sport = \"VOLLEYBALL\" OR sport = \"GENERAL\"")]
+    [InlineData("Bóng bàn", "TABLE_TENNIS", "sport = \"TABLE_TENNIS\" OR sport = \"GENERAL\"")]
+    [InlineData("Tennis", "TENNIS", "sport = \"TENNIS\" OR sport = \"GENERAL\"")]
+    [InlineData("Gym & Thể hình", "GYM_STRENGTH", "sport = \"GYM_STRENGTH\" OR sport = \"GENERAL\"")]
+    [InlineData("Cầu lông", "BADMINTON", "sport = \"BADMINTON\" OR sport = \"GENERAL\"")]
+    [InlineData("Môn mới chưa có giáo trình", "GENERAL", "sport = \"GENERAL\"")]
+    public void SportManualMapperBuildsExpectedMetadataFilter(string sportName, string expectedCode, string expectedFilter)
+    {
+        var (code, _) = SportManualMapper.Resolve(sportName);
+        string filter = SportManualMapper.BuildMetadataFilter(code);
+
+        Assert.Equal(expectedCode, code);
+        Assert.Equal(expectedFilter, filter);
+    }
+
+    [Fact]
+    public async Task GeminiAiClientSendsInteractionsRequestWithFileSearchAndParsesOutput()
+    {
+        string? capturedBody = null;
+        string? capturedApiKey = null;
+        string? capturedRevision = null;
+
+        string innerJson = JsonSerializer.Serialize(new
+        {
+            exercises = new[]
+            {
+                new
+                {
+                    name = "Khởi động khớp vai và thở nước (Warm-up)",
+                    setsReps = "10 phút",
+                    difficulty = "Dễ",
+                    notes = "Thở ra đều dưới nước trước khi tập kỹ thuật.",
+                    sourceReference = "Special Olympics Swimming Coaching Guide 2020 - Warm-up"
+                }
+            }
+        });
+
+        string fakeGeminiResponse = JsonSerializer.Serialize(new
+        {
+            id = "int_test_123",
+            status = "completed",
+            steps = new object[]
+            {
+                new { type = "file_search_call" },
+                new
+                {
+                    type = "model_output",
+                    content = new[]
+                    {
+                        new { type = "text", text = innerJson }
+                    }
+                }
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler(async request =>
+        {
+            capturedApiKey = request.Headers.GetValues("x-goog-api-key").FirstOrDefault();
+            capturedRevision = request.Headers.GetValues("Api-Revision").FirstOrDefault();
+            capturedBody = await request.Content!.ReadAsStringAsync();
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(fakeGeminiResponse, Encoding.UTF8, "application/json")
+            };
+        });
+
+        var options = new GeminiOptions
+        {
+            ApiKey = "test-key-123",
+            Model = "gemini-4-hydrogen",
+            FileSearchStoreName = "fileSearchStores/kinetra-manuals-01",
+            TimeoutSeconds = 30
+        };
+
+        var client = new GeminiAiClient(options, NullLogger<GeminiAiClient>.Instance, new HttpClient(handler));
+
+        IReadOnlyList<AiExerciseSuggestion> result = await client.GenerateExercisesAsync(new AiExerciseRequest
+        {
+            SportName = "Bơi lội",
+            Level = "BASIC",
+            CourseSyllabus = "Buổi 1-3: Tập thở và nổi",
+            LearningOutcomes = "Bơi ếch 25m",
+            ExtraPrompt = "Học viên hơi sợ nước"
+        });
+
+        Assert.Equal("test-key-123", capturedApiKey);
+        Assert.Equal("2026-05-20", capturedRevision);
+        Assert.NotNull(capturedBody);
+
+        using JsonDocument reqDoc = JsonDocument.Parse(capturedBody!);
+        Assert.Equal("gemini-4-hydrogen", reqDoc.RootElement.GetProperty("model").GetString());
+        Assert.False(reqDoc.RootElement.GetProperty("store").GetBoolean());
+        Assert.Contains("fileSearchStores/kinetra-manuals-01", capturedBody);
+        Assert.Contains("SWIMMING", capturedBody);
+
+        Assert.Single(result);
+        Assert.Equal("Khởi động khớp vai và thở nước (Warm-up)", result[0].Name);
+        Assert.Equal("Dễ", result[0].Difficulty);
+        Assert.Contains("Special Olympics Swimming", result[0].SourceReference);
+    }
+
+    [Fact]
+    public void DependencyInjectionSelectsMockWhenApiKeyMissingAndGeminiWhenConfigured()
+    {
+        var emptyConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = "Host=localhost;Database=scms;Username=scms;Password=scms"
+            })
+            .Build();
+
+        var servicesWithoutKey = new ServiceCollection();
+        servicesWithoutKey.AddLogging();
+        servicesWithoutKey.AddBusiness(emptyConfig);
+        using ServiceProvider spWithoutKey = servicesWithoutKey.BuildServiceProvider();
+        Assert.IsType<MockAiClient>(spWithoutKey.GetRequiredService<IAiClient>());
+
+        var configuredConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = "Host=localhost;Database=scms;Username=scms;Password=scms",
+                ["Gemini:ApiKey"] = "AIza-fake-test-key",
+                ["Gemini:Model"] = "gemini-4-hydrogen",
+                ["Gemini:FileSearchStoreName"] = "fileSearchStores/test-store"
+            })
+            .Build();
+
+        var servicesWithKey = new ServiceCollection();
+        servicesWithKey.AddLogging();
+        servicesWithKey.AddBusiness(configuredConfig);
+        using ServiceProvider spWithKey = servicesWithKey.BuildServiceProvider();
+        Assert.IsType<GeminiAiClient>(spWithKey.GetRequiredService<IAiClient>());
+    }
+
+    private sealed class FakeHttpMessageHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, Task<HttpResponseMessage>> _responder;
+
+        public FakeHttpMessageHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder)
+        {
+            _responder = responder;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            return _responder(request);
+        }
+    }
+}

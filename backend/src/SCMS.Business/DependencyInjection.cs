@@ -60,7 +60,30 @@ public static class DependencyInjection
         // Training & AI services
         services.AddScoped<ITrainingCoreService, TrainingCoreService>();
         services.AddScoped<ITrainingExtendedService, TrainingExtendedService>();
-        services.AddSingleton<IAiClient, MockAiClient>();
+
+        // Load Gemini settings from appsettings.json / appsettings.Local.json.
+        // If Gemini:ApiKey is empty, automatically use MockAiClient so dev & tests work without a key.
+        var geminiOptions = new GeminiOptions
+        {
+            ApiKey = configuration["Gemini:ApiKey"] ?? string.Empty,
+            Model = string.IsNullOrWhiteSpace(configuration["Gemini:Model"])
+                ? "gemini-4-hydrogen"
+                : configuration["Gemini:Model"]!,
+            FileSearchStoreName = configuration["Gemini:FileSearchStoreName"] ?? string.Empty,
+            TimeoutSeconds = int.TryParse(configuration["Gemini:TimeoutSeconds"], out int seconds) && seconds > 0
+                ? seconds
+                : 60
+        };
+        services.AddSingleton(geminiOptions);
+
+        if (string.IsNullOrWhiteSpace(geminiOptions.ApiKey))
+        {
+            services.AddSingleton<IAiClient, MockAiClient>();
+        }
+        else
+        {
+            services.AddSingleton<IAiClient, GeminiAiClient>();
+        }
 
         return services;
     }

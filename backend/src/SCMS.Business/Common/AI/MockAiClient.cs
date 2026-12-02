@@ -1,47 +1,54 @@
 namespace SCMS.Business.Common.AI;
 
 /// <summary>
-/// Deterministic mock AI workout generator for SWP391 (no external LLM keys, zero PII).
+/// Simple deterministic mock AI workout generator.
+/// Automatically used when Gemini:ApiKey is not configured (local dev & unit tests).
 /// </summary>
 public class MockAiClient : IAiClient
 {
     public Task<IReadOnlyList<AiExerciseSuggestion>> GenerateExercisesAsync(
-        string sportName,
-        string? level,
-        string? trainingGoal,
-        string? extraPrompt,
+        AiExerciseRequest request,
         CancellationToken ct = default)
     {
-        string levelLabel = string.IsNullOrWhiteSpace(level) ? "BASIC" : level.Trim().ToUpperInvariant();
-        string goalText = string.IsNullOrWhiteSpace(trainingGoal) ? "Cải thiện thể lực nền tảng" : trainingGoal.Trim();
+        string sport = string.IsNullOrWhiteSpace(request.SportName) ? "Thể thao" : request.SportName.Trim();
+        string level = string.IsNullOrWhiteSpace(request.Level) ? "BASIC" : request.Level.Trim().ToUpperInvariant();
+        string goal = string.IsNullOrWhiteSpace(request.TrainingGoal) ? "Cải thiện thể lực nền tảng" : request.TrainingGoal.Trim();
 
         IReadOnlyList<AiExerciseSuggestion> suggestions =
         [
             new AiExerciseSuggestion
             {
-                Name = $"Khởi động khớp & làm nóng chuyên biệt ({sportName})",
+                Name = $"Khởi động khớp & làm nóng chuyên biệt ({sport})",
                 SetsReps = "10 phút",
-                Notes = $"Tập trung biên độ khớp và nhịp thở cho cấp độ {levelLabel}."
+                Difficulty = "Dễ",
+                Notes = $"Tập trung biên độ khớp và nhịp thở cho cấp độ {level}.",
+                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)"
             },
             new AiExerciseSuggestion
             {
-                Name = $"Kỹ thuật trọng tâm {sportName} ({levelLabel})",
+                Name = $"Kỹ thuật trọng tâm {sport} ({level})",
                 SetsReps = "4 hiệp x 10-12 lần",
-                Notes = $"Mục tiêu: {goalText}. Giữ nhịp độ kiểm soát, nghỉ 60 giây giữa hiệp."
+                Difficulty = "Trung bình",
+                Notes = $"Mục tiêu: {goal}. Giữ nhịp độ kiểm soát, nghỉ 60 giây giữa hiệp.",
+                SourceReference = $"Giáo trình chuẩn {sport} (Mock fallback)"
             },
             new AiExerciseSuggestion
             {
                 Name = "Bài bổ trợ sức bền & ổn định cốt lõi (Core Stability)",
                 SetsReps = "3 hiệp x 45 giây",
-                Notes = string.IsNullOrWhiteSpace(extraPrompt)
+                Difficulty = "Trung bình",
+                Notes = string.IsNullOrWhiteSpace(request.ExtraPrompt)
                     ? "Tăng khả năng kiểm soát tư thế và phòng tránh chấn thương."
-                    : $"Ghi chú thêm của HLV: {extraPrompt.Trim()}"
+                    : $"Ghi chú thêm của HLV: {request.ExtraPrompt.Trim()}",
+                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)"
             },
             new AiExerciseSuggestion
             {
                 Name = "Giãn cơ phục hồi (Cool-down)",
                 SetsReps = "8 phút",
-                Notes = "Giãn nhóm cơ chính, hạ nhịp tim từ từ."
+                Difficulty = "Dễ",
+                Notes = "Giãn nhóm cơ chính, hạ nhịp tim từ từ.",
+                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)"
             }
         ];
 
