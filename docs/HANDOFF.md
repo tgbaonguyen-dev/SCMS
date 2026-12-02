@@ -55,10 +55,10 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | `schema.sql` đầy đủ | **Xong v1.2** (`docs/db/v1.2-2026-12-02/schema.sql`, 42 bảng PostgreSQL 17, định danh & OTP bằng Email, `btree_gist`, partial unique, append-only trigger, seed data, đã test chạy sạch trên Docker) |
 | Tên tác nhân | **Đã thống nhất tiếng Việt** trong SRS (PR #18): Khách, Học viên, Lễ tân, Huấn luyện viên, Quản lý. Bảng tác nhân giữ tên gốc tiếng Anh trong ngoặc. Code giữ tên tiếng Anh (`MemberProfile`, `coach_id`) |
 | Repo và Git | **Xong**: nhánh `dev`/`main`, ruleset, lefthook, README tiếng Anh, mẫu PR, bảng định tuyến agent (mục 6b) |
-| Thiết kế & API Contract | Đã có `docs/design/DESIGN.md` và `docs/design/API-SPEC.md` (154 REST endpoints cho 50 UC & 55 màn hình); ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
+| Thiết kế & API Contract | `docs/design/DESIGN.md` và `docs/design/API-SPEC.md` mô tả 156 REST endpoint cho 50 use case và 55 màn hình. Ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
 | Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; `SCMS-10`, `SCMS-11` đã `Done`) |
-| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 26 unit tests pass. Bước tiếp: bắt đầu code các module API (Bảo: Catalog/Membership/Scheduling; Đạt: Auth/RBAC/Audit/Payments/Reporting) |
+| Code .NET | Khung solution .NET 10, 41 entity DB-First theo v1.2 và middleware lỗi/CORS đã có trên `dev`. Nhánh `feat/identity-email-otp` triển khai API UC01–UC06, JWT, thu hồi phiên và OTP qua email. Kiểm thử tích hợp chạy với PostgreSQL 17 và email pickup. Swagger UI ở `/swagger` trong Development để thử API bằng JWT. Bước tiếp: nối frontend với contract và triển khai các nghiệp vụ Identity ngoài xác thực |
 | Frontend | **Đã merge PR #31 & PR #33 vào `dev`**: có `frontend/ARCHITECTURE.md`, toàn bộ cụm Auth (`A01`–`A05`, `UC04` — đã chuyển sang Email + Email OTP), công khai (`P02`, `P03`) và cổng Học viên (`M01`, `M04`–`M07`, `M10`–`M12`) chạy với mock API |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
@@ -69,7 +69,7 @@ docs/
 ├── TECH-STACK.md                    ← hướng dẫn công nghệ cho cả nhóm
 ├── decisions/<agent>/               ← [GIT-IGNORED] log thảo luận/quyết định cục bộ theo từng agent
 ├── design/
-│   ├── API-SPEC.md                  ← đặc tả 154 REST API endpoints (khớp 50 UC & 55 màn hình)
+│   ├── API-SPEC.md                  ← đặc tả 156 REST API endpoint cho 50 use case và 55 màn hình
 │   ├── DESIGN.md                    ← quyết định kiến trúc & quy ước DB đã chốt
 │   └── diagrams/                    ← biểu đồ C4, ERD xuất PNG, biểu đồ hoạt động/trạng thái
 ├── requirements/
@@ -154,7 +154,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
 1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql` (chuyển định danh & OTP sang Email, bỏ SMS), nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware` + 26 unit tests pass.
-2. **Code .NET theo phân công:** người dùng làm DB và nghiệp vụ Flow 2 + gói thành viên; Đạt làm Identity, phân quyền, audit, thanh toán, báo cáo. Thứ tự chung: nền → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
+2. **Code .NET theo phân công:** nối frontend với API xác thực và cấu hình SMTP demo. Tiếp tục phân quyền, audit, thanh toán và báo cáo (Đạt), gói thành viên và Flow 2 (Bảo). Viết code đơn giản cho người mới học C# theo `backend/AGENTS.md`.
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **Duyệt dần Phụ lục E** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 Đăng xuất không có bước xác nhận).
 5. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.

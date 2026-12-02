@@ -7,7 +7,7 @@
 
 ## 0. Quy ước API dùng chung
 
-- **Base URL (dev):** `http://localhost:5012` · **Health:** `GET /health`, `GET /health/ready` · **OpenAPI:** `GET /openapi/v1.json`
+- **Base URL (dev):** `http://localhost:5012` · **Health:** `GET /health`, `GET /health/ready` · **OpenAPI:** `GET /openapi/v1.json` · **Swagger UI:** `/swagger`
 - **Xác thực:** Header `Authorization: Bearer <accessToken>` (trừ các endpoint `[AllowAnonymous]`).
 - **Phân quyền:**
   - `Quản lý (MANAGER)` luôn qua mọi `[RequirePermission(...)]`.
@@ -52,18 +52,26 @@
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
-| `POST` | `/api/auth/register/send-otp` | Public | `UC01` (`A02`) | `{ email }` | `200`: `{ cooldownSeconds: 60, expiresInSeconds: 300 }`. `409` nếu Email đã tồn tại; `400` nếu chưa qua 60s |
-| `POST` | `/api/auth/register/verify-otp` | Public | `UC01` (`A02`) | `{ email, otpCode }` | `200`: `{ verificationToken }`. Sai 5 lần hủy OTP (`400`) |
-| `POST` | `/api/auth/register/complete` | Public | `UC01` (`A02`) | `{ verificationToken, fullName, dateOfBirth, gender, password, phone?, aiConsent }` | `201`: tạo `users` (`ACTIVE`) + `member_profiles` (`memberCode`), trả `{ accessToken, refreshToken, user }` |
-| `POST` | `/api/auth/activate/send-otp` | Public | `UC02` (`A03`) | `{ email }` | `200`: gửi OTP qua Email cho tài khoản `PENDING_ACTIVATION` (Lễ tân đăng ký hộ). `400` nếu đã kích hoạt |
-| `POST` | `/api/auth/activate/complete` | Public | `UC02` (`A03`) | `{ email, otpCode, password }` | `200`: chuyển `ACTIVE`, trả `{ accessToken, refreshToken, user }` |
-| `POST` | `/api/auth/login` | Public | `UC03` (`A01`) | `{ email, password }` | `200`: `{ accessToken, refreshToken, mustChangePassword, user, permissions[] }`. Sai 5 lần khóa 15p (`401`/`423`); `LOCKED` hoặc `PENDING_ACTIVATION` → `403` |
-| `POST` | `/api/auth/refresh` | Public | `UC03` | `{ refreshToken }` | `200`: xoay vòng `{ accessToken, refreshToken }` |
-| `POST` | `/api/auth/logout` | Auth | `UC04` | `{ refreshToken }` | `204`: thu hồi phiên hiện tại |
-| `POST` | `/api/auth/forgot-password/send-otp` | Public | `UC05` (`A04`) | `{ email }` | `200`: gửi OTP quên mật khẩu qua Email |
-| `POST` | `/api/auth/forgot-password/reset` | Public | `UC05` (`A04`) | `{ email, otpCode, newPassword }` | `200`: đổi mật khẩu + thu hồi mọi refresh token cũ |
-| `POST` | `/api/auth/change-password` | Auth | `UC06` (`A05`) | `{ currentPassword, newPassword }` | `200`: đổi mật khẩu, tắt `mustChangePassword`, thu hồi các phiên khác |
-| `GET` | `/api/auth/me` | Auth | Chung | — | `200`: `{ id, email, phone?, fullName, roleCode, mustChangePassword, permissions[] }` |
+| `POST` | `/api/auth/register/send-otp` | Public | `UC01` (`A02`) | `{ email, fullName, dateOfBirth, gender, phone? }` | `200`: kiểm tra hồ sơ rồi gửi OTP. `409 EMAIL_ALREADY_REGISTERED` hoặc `ACCOUNT_UNACTIVATED` |
+| `POST` | `/api/auth/register/verify-otp` | Public | `UC01` (`A02`) | `{ email, otpCode }` | `200`: `{ verificationToken }` |
+| `POST` | `/api/auth/register/complete` | Public | `UC01` (`A02`) | `{ verificationToken, fullName, dateOfBirth, gender, phone?, password, confirmPassword, aiConsent? }` | `201`: tạo Học viên và phiên đăng nhập |
+| `POST` | `/api/auth/activate/send-otp` | Public | `UC02` (`A03`) | `{ email }` | `200`: gửi OTP cho tài khoản `PENDING_ACTIVATION`. Lỗi gồm `404 EMAIL_NOT_REGISTERED`, `400 ACCOUNT_ALREADY_ACTIVE`, `403 ACCOUNT_LOCKED` |
+| `POST` | `/api/auth/activate/verify-otp` | Public | `UC02` (`A03`) | `{ email, otpCode }` | `200`: `{ verificationToken }` |
+| `POST` | `/api/auth/activate/complete` | Public | `UC02` (`A03`) | `{ verificationToken, password, confirmPassword }` | `200`: chuyển tài khoản sang `ACTIVE` và tạo phiên đăng nhập |
+| `POST` | `/api/auth/login` | Public | `UC03` (`A01`) | `{ email, password }` | `200`: tạo phiên đăng nhập. Sai thông tin → `401 INVALID_CREDENTIALS`. Tạm khóa → `423 ACCOUNT_TEMP_LOCKED`. Chưa kích hoạt hoặc đã khóa → `403` |
+| `POST` | `/api/auth/refresh` | Public | `UC03` | `{ refreshToken }` | `200`: `{ accessToken, refreshToken, expiresAt }`. Cặp token cũ hết hiệu lực ngay |
+| `POST` | `/api/auth/logout` | Auth | `UC04` | `{ refreshToken }` | `204`: thu hồi phiên ứng với access token và refresh token gửi kèm |
+| `POST` | `/api/auth/forgot-password/send-otp` | Public | `UC05` (`A04`) | `{ email }` | `200`: phản hồi chung cho mọi email hợp lệ. Chỉ gửi OTP nếu tài khoản đang hoạt động |
+| `POST` | `/api/auth/forgot-password/verify-otp` | Public | `UC05` (`A04`) | `{ email, otpCode }` | `200`: `{ verificationToken }` |
+| `POST` | `/api/auth/forgot-password/reset` | Public | `UC05` (`A04`) | `{ verificationToken, newPassword, confirmPassword }` | `200`: `{ message }`. Thu hồi toàn bộ phiên cũ |
+| `POST` | `/api/auth/change-password` | Auth | `UC06` (`A05`) | `{ currentPassword, newPassword, confirmPassword }` | `200`: `{ message }`. Thu hồi các phiên khác, giữ phiên hiện tại và xóa cờ mật khẩu tạm |
+| `GET` | `/api/auth/me` | Auth | Chung | — | `200`: `{ id, email, phone, fullName, roleCode, memberCode, mustChangePassword, permissions[] }` |
+
+- `dateOfBirth` dùng `YYYY-MM-DD`, `gender` nhận `MALE`, `FEMALE`, `OTHER`. `aiConsent` mặc định `false`.
+- Các API gửi OTP trả `cooldownSeconds`, `expiresInSeconds`, `maxAttempts`. Quên mật khẩu trả thêm `message`. Giá trị mặc định là 60 giây chờ, 300 giây hiệu lực và tối đa 5 lần nhập sai. Có thể cấu hình trong `system_settings`.
+- Gửi lại thay thế OTP cũ cùng mục đích. `verificationToken` chỉ dùng một lần cho đúng mục đích và hết hạn cùng OTP. Lỗi xác minh dùng `OTP_INVALID`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS`. Phản hồi khi nhập sai mã có `attemptsRemaining` nếu đã ghi nhận lượt thử.
+- `OTP_RESEND_COOLDOWN` và `ACCOUNT_TEMP_LOCKED` trả `retryAfterSeconds` và header `Retry-After`. Request vượt giới hạn tần suất theo IP trả `429 TOO_MANY_REQUESTS`. OTP đăng ký hoặc kích hoạt gửi lỗi trả `503 OTP_DELIVERY_FAILED`.
+- Phiên đăng nhập trả `{ accessToken, refreshToken, expiresAt, mustChangePassword, user, permissions[] }`. `user` có cùng cấu trúc với `/api/auth/me`. Nhân sự dùng mật khẩu tạm gọi được API đổi mật khẩu và đăng xuất. Các API cần phiên thông thường trả `403 PASSWORD_CHANGE_REQUIRED`.
 
 ---
 

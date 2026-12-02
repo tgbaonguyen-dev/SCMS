@@ -262,7 +262,7 @@ public interface IUnitOfWork
 }
 ```
 
-### 3.6 FluentValidation · Sẽ cài
+### 3.6 FluentValidation · Đã dùng cho API xác thực
 
 **Là gì:** viết quy tắc kiểm tra dữ liệu đầu vào thành class riêng, dễ đọc hơn `if` rải rác.
 
@@ -280,14 +280,14 @@ public class CreateClassRequestValidator : AbstractValidator<CreateClassRequest>
 
 Nghiệp vụ cần đọc database (ví dụ "phòng còn trống không") thì để trong service, không để trong validator.
 
-### 3.7 JWT + refresh token · Sẽ cài (Đạt phụ trách)
+### 3.7 JWT + refresh token
 
 **Là gì:** sau khi đăng nhập, server trả về:
 
 - **Access token (JWT):** chuỗi có chữ ký, chứa id người dùng và vai trò, sống ngắn (ví dụ 15 phút). Frontend gửi kèm mọi request trong header `Authorization: Bearer <token>`.
 - **Refresh token:** sống dài hơn, chỉ dùng để xin access token mới khi cái cũ hết hạn.
 
-Server không cần lưu phiên đăng nhập. Chỉ cần kiểm tra chữ ký của token là biết ai đang gọi.
+Máy chủ lưu bản băm của refresh token trong `refresh_tokens`. Mỗi access token gắn với một bản ghi phiên. API kiểm tra phiên và trạng thái tài khoản sau khi xác minh chữ ký để việc thu hồi có hiệu lực ngay.
 
 ### 3.8 Phân quyền bằng `[RequirePermission]` · Sẽ làm (Đạt phụ trách)
 
@@ -301,16 +301,16 @@ public async Task<IActionResult> PayCash(int orderId) { ... }
 
 Quy tắc kiểu "chỉ xem lớp mình dạy" hay "chỉ xem dữ liệu của mình" thì kiểm tra trong service.
 
-### 3.9 OpenAPI và Swagger · OpenAPI đã cài
+### 3.9 OpenAPI và Swagger UI
 
 **Là gì:** **OpenAPI** là bản mô tả toàn bộ API (đường dẫn, tham số, dữ liệu trả về) dạng JSON, ASP.NET Core tự sinh từ code. **Swagger UI** là trang web để đọc và bấm thử API.
 
 - Bản mô tả: `http://localhost:5012/openapi/v1.json` (chỉ bật ở môi trường Development).
-- Swagger UI sẽ cài thêm (gói Swashbuckle hoặc Scalar) khi bắt đầu viết API.
+- Swagger UI ở `http://localhost:5012/swagger` trong môi trường Development. Nút **Authorize** nhận `accessToken` và tự gắn header Bearer khi gọi các API yêu cầu đăng nhập.
 
 **Cách nhóm dùng:** đầu mỗi tuần BE và FE chốt API dựa trên file này. FE dựa vào đó để khai báo kiểu TypeScript và làm trước với dữ liệu giả.
 
-### 3.10 Hangfire · Sẽ cài
+### 3.10 Hangfire · Đã dùng cho email quên mật khẩu
 
 **Là gì:** chạy **tác vụ nền** theo lịch hoặc theo hẹn giờ, không cần ai bấm. Hàng đợi lưu ngay trong PostgreSQL, nên không cần cài thêm Redis.
 
@@ -328,7 +328,7 @@ BackgroundJob.Schedule<IOrderService>(s => s.ExpireAsync(orderId), TimeSpan.From
 RecurringJob.AddOrUpdate<IAttendanceService>("close-attendance", s => s.CloseTodayAsync(), "59 23 * * *");
 ```
 
-Có trang quản trị `/hangfire` để xem job chạy hay lỗi.
+Email quên mật khẩu dùng hàng đợi Hangfire khi bật SMTP. Các tác vụ nền còn lại nằm trong kế hoạch triển khai.
 
 ### 3.11 Serilog · Sẽ cài
 
@@ -384,7 +384,7 @@ Mọi dịch vụ ngoài đều đi qua **interface**, kèm một **bản giả 
 | Interface | Bản thật | Bản giả lập làm gì |
 |---|---|---|
 | `IPaymentGateway` | payOS (VietQR) | Tạo mã QR giả, có API giả lập "đã nhận tiền" |
-| `IEmailSender` | SMTP (Gmail App Password / Resend) | In nội dung Email & mã OTP ra log thay vì gửi thật |
+| `IEmailSender` | MailKit gửi SMTP với STARTTLS (ví dụ Gmail App Password) | Ghi thư `.eml` vào thư mục pickup riêng trong Development |
 | `IAiClient` | Chưa chọn | Trả gợi ý bài tập mẫu (đồ án chỉ làm bản này) |
 
 Đổi giữa bản thật và bản giả lập chỉ cần sửa dòng đăng ký DI. Không phải sửa service.
@@ -463,10 +463,10 @@ ASP.NET Core đọc cấu hình theo thứ tự, file sau ghi đè file trước
 | | oxlint | Đã cài | Soát lỗi code |
 | Backend | ASP.NET Core 10 | Đã cài | Web API |
 | | EF Core + Npgsql | Đã cài | Đọc, ghi database |
-| | FluentValidation | Sẽ cài | Kiểm tra dữ liệu vào |
-| | JWT + refresh token | Sẽ cài | Đăng nhập |
-| | OpenAPI / Swagger UI | OpenAPI đã cài | Mô tả và thử API |
-| | Hangfire | Sẽ cài | Tác vụ nền |
+| | FluentValidation | Đã cài | Kiểm tra dữ liệu đầu vào của API xác thực |
+| | JWT + refresh token | Đã cài | Đăng nhập và quản lý phiên |
+| | OpenAPI / Swagger UI | Đã cài | Mô tả và thử API trong Development |
+| | Hangfire | Đã cài cho email quên mật khẩu | Hàng đợi và thử lại email qua SMTP |
 | | Serilog | Sẽ cài | Ghi log |
 | | QuestPDF, ClosedXML | Sẽ cài | Biên nhận PDF, báo cáo Excel |
 | Database | PostgreSQL 17 | Đã cài (Docker) | Lưu dữ liệu |
