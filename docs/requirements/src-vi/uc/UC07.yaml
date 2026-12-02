@@ -44,7 +44,7 @@ exc:
     system: Báo "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp" tại hai trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.
 rules:
   - Email đăng nhập và mã thành viên không sửa ở use case này. Đổi Email dùng UC08. Số điện thoại là tùy chọn và sửa trực tiếp tại hồ sơ.
-  - Email là tùy chọn, chỉ dùng để gửi thông báo (FR-1.4).
+  - Số điện thoại là tùy chọn, chỉ dùng làm thông tin liên hệ (FR-1.4).
   - Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).
   - Mặc định không đồng ý cho AI. Chỉ dữ liệu đã ẩn danh của Học viên đồng ý mới được dùng cho AI (FR-1.6, FR-5.7, NFR-4).
   - Ghi chú chấn thương và khai báo sức khỏe chỉ Huấn luyện viên phụ trách, Huấn luyện viên dạy thay trong ngày dạy và Quản lý xem được. Lễ tân không xem được (FR-4.8, NFR-21).
@@ -54,7 +54,7 @@ data:
   - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Nguyễn Thị Lan]
   - [Ngày sinh, "", Có, "dd/mm/yyyy, không ở tương lai", 15/03/2001]
   - [Giới tính, "", Có, "Nam, Nữ hoặc Khác", Nữ]
-  - [Email, Chỉ để nhận thông báo, Không, "Đúng định dạng email, tối đa 254 ký tự", lan.nguyen@example.com]
+  - [Số điện thoại, Thông tin liên hệ tùy chọn, Không, "10 chữ số, bắt đầu bằng 0", "0912345678"]
   - [Ảnh đại diện, "", Không, "JPG, PNG hoặc WebP, tối đa 5 MB", ""]
   - [Mục tiêu tập luyện, Văn bản tự do, Không, Tối đa 2.000 ký tự, Giảm 5 kg trong 3 tháng]
   - [Ghi chú chấn thương, Huấn luyện viên phụ trách xem được (FR-4.8), Không, Tối đa 2.000 ký tự, Đau gối phải khi chạy]

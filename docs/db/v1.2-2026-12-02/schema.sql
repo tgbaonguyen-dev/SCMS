@@ -677,7 +677,7 @@ CREATE TABLE ai_recommendations (
 CREATE INDEX idx_ai_recommendations_coach_created ON ai_recommendations(coach_id, created_at);
 
 -- =====================================================================
--- 7. SUPPORT & SYSTEM (5 tables; SMS/Email queue handled by Hangfire)
+-- 7. SUPPORT & SYSTEM (5 tables; Email queue handled by Hangfire)
 -- =====================================================================
 
 CREATE TABLE support_tickets (

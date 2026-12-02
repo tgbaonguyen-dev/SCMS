@@ -268,7 +268,7 @@ Table refresh_tokens {
     user_id
     expires_at
   }
-  Note: 'Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi SĐT.'
+  Note: 'Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email.'
 }
 
 // ---------------------------------------------------------------------

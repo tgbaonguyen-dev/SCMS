@@ -61,7 +61,7 @@ Tổng cộng **42 bảng**, **89 quan hệ**, **23 enum**, chia **7 module**.
 | Đăng ký trùng | Unique một phần trên `enrollments(class_id, member_id)` với trạng thái còn hiệu lực |
 | Idempotent webhook | `payments.provider_txn_id` unique |
 | Không sửa, không xóa | `invoices` (biên nhận) và `audit_logs` (trigger chặn UPDATE, DELETE) |
-| Ngoài sơ đồ | Bảng của Hangfire (kể cả hàng đợi retry SMS/Email) nằm ở schema riêng, không vẽ |
+| Ngoài sơ đồ | Bảng của Hangfire (kể cả hàng đợi retry Email) nằm ở schema riêng, không vẽ |
 
 ## 4. Tổng quan module
 
@@ -207,7 +207,7 @@ Chỉ mục: `(email, purpose, created_at)`.
 
 #### `refresh_tokens`
 
-Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi SĐT.
+Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|

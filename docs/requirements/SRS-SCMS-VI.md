@@ -1310,7 +1310,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu hồ sơ, Học viên dưới 16 tuổi để trống người liên hệ khẩn cấp.</td><td>Báo &quot;Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp&quot; tại hai trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Email đăng nhập và mã thành viên không sửa ở use case này. Đổi Email dùng UC08. Số điện thoại là tùy chọn và sửa trực tiếp tại hồ sơ.</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Email là tùy chọn, chỉ dùng để gửi thông báo (FR-1.4).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Số điện thoại là tùy chọn, chỉ dùng làm thông tin liên hệ (FR-1.4).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Mặc định không đồng ý cho AI. Chỉ dữ liệu đã ẩn danh của Học viên đồng ý mới được dùng cho AI (FR-1.6, FR-5.7, NFR-4).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Ghi chú chấn thương và khai báo sức khỏe chỉ Huấn luyện viên phụ trách, Huấn luyện viên dạy thay trong ngày dạy và Quản lý xem được. Lễ tân không xem được (FR-4.8, NFR-21).</td></tr>
@@ -1327,7 +1327,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | 1 | Họ tên |  | Có | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Nguyễn Thị Lan |
 | 2 | Ngày sinh |  | Có | dd/mm/yyyy, không ở tương lai | 15/03/2001 |
 | 3 | Giới tính |  | Có | Nam, Nữ hoặc Khác | Nữ |
-| 4 | Email | Chỉ để nhận thông báo | Không | Đúng định dạng email, tối đa 254 ký tự | lan.nguyen@example.com |
+| 4 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0912345678 |
 | 5 | Ảnh đại diện |  | Không | JPG, PNG hoặc WebP, tối đa 5 MB |  |
 | 6 | Mục tiêu tập luyện | Văn bản tự do | Không | Tối đa 2.000 ký tự | Giảm 5 kg trong 3 tháng |
 | 7 | Ghi chú chấn thương | Huấn luyện viên phụ trách xem được (FR-4.8) | Không | Tối đa 2.000 ký tự | Đau gối phải khi chạy |
@@ -1488,7 +1488,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.11, FR-1.17, BR-13</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên &gt; Tra cứu&quot;, nhập SĐT, mã thành viên hoặc họ tên (ít nhất 3 ký tự).</td><td>Tìm theo SĐT, mã thành viên hoặc họ tên, không phân biệt hoa thường. Hiển thị tối đa 20 kết quả gồm họ tên, mã, SĐT, trạng thái tài khoản và trạng thái gói.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên &gt; Tra cứu&quot;, nhập Email, SĐT, mã thành viên hoặc họ tên (ít nhất 3 ký tự).</td><td>Tìm theo Email, SĐT, mã thành viên hoặc họ tên, không phân biệt hoa thường. Hiển thị tối đa 20 kết quả gồm họ tên, mã, Email, SĐT (nếu có), trạng thái tài khoản và trạng thái gói.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một thành viên.</td><td>Hiển thị họ tên, ảnh, mã thành viên, trạng thái tài khoản, gói hiện tại và ngày hết hạn, gói nối tiếp. Kèm các lớp đang học, lượt vào gần nhất và nút &quot;Ghi nhận lượt vào&quot;.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;Ghi nhận lượt vào&quot;.</td><td>Kiểm tra thành viên chưa có lượt vào trong 30 phút gần nhất.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Lưu lượt vào gồm thời điểm và người ghi. Cập nhật mục lượt vào gần nhất và báo &quot;Đã ghi nhận lượt vào&quot;.</td></tr>
@@ -1503,7 +1503,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi tra cứu, Lễ tân nhập từ khóa ít hơn 3 ký tự.</td><td>Báo &quot;Vui lòng nhập ít nhất 3 ký tự&quot;, không tìm. Quay lại bước 1 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi tìm kiếm, không có thành viên nào khớp từ khóa. Hệ thống báo &quot;Không tìm thấy thành viên&quot; và gợi ý &quot;Thêm thành viên&quot; (UC09) nếu Lễ tân có quyền <code>member.register</code>. Lễ tân nhập lại từ khóa ở bước 1 của luồng cơ bản, hoặc use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Tra cứu theo SĐT, mã thành viên hoặc họ tên (FR-1.11).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Tra cứu theo Email, SĐT, mã thành viên hoặc họ tên (FR-1.11).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Lượt vào chỉ để ghi nhận và thống kê, không chặn ai, không ảnh hưởng gói, không ghi giờ ra (FR-1.17, BR-13).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Lễ tân không có quyền <code>checkin.create</code> thì không thấy nút &quot;Ghi nhận lượt vào&quot;, API trả mã lỗi 403.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Màn hình của Lễ tân không hiển thị ghi chú chấn thương (FR-4.8).</td></tr>
@@ -1515,7 +1515,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Từ khóa tìm kiếm | SĐT, mã thành viên hoặc họ tên | Có | Ít nhất 3 ký tự, tối đa 100 ký tự | M000123 |
+| 1 | Từ khóa tìm kiếm | Email, SĐT, mã thành viên hoặc họ tên | Có | Ít nhất 3 ký tự, tối đa 100 ký tự | M000123 |
 
 <a id="table-2-27"></a>
 
@@ -1541,14 +1541,14 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.15, FR-1.5, NFR-11, NFR-14</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên &gt; Danh sách&quot;.</td><td>Hiển thị danh sách gồm mã, họ tên, SĐT, trạng thái tài khoản, trạng thái gói, ngày hết hạn, số lớp đang học. Có ô tìm kiếm, bộ lọc và phân trang 20 dòng.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên &gt; Danh sách&quot;.</td><td>Hiển thị danh sách gồm mã, họ tên, Email, SĐT (nếu có), trạng thái tài khoản, trạng thái gói, ngày hết hạn, số lớp đang học. Có ô tìm kiếm, bộ lọc và phân trang 20 dòng.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn bộ lọc trạng thái gói, lớp đang học hoặc trạng thái tài khoản.</td><td>Hiển thị danh sách đã lọc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn một thành viên và chọn &quot;Sửa hồ sơ&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Ngày sinh, Giới tính, Email, Ảnh, Mục tiêu tập luyện, Ghi chú chấn thương (không hiển thị với Lễ tân), Người liên hệ khẩn cấp.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn một thành viên và chọn &quot;Sửa hồ sơ&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Ảnh, Mục tiêu tập luyện, Ghi chú chấn thương (không hiển thị với Lễ tân), Người liên hệ khẩn cấp.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Sửa thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu như UC07, gồm quy tắc người liên hệ khẩn cấp cho người dưới 16 tuổi.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Lưu hồ sơ, ghi nhật ký giá trị cũ và mới. Báo &quot;Đã cập nhật hồ sơ thành viên&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem danh sách, người dùng nhập SĐT, mã thành viên hoặc họ tên vào ô tìm kiếm.</td><td>Hiển thị các thành viên khớp từ khóa, giữ bộ lọc đang chọn. Tiếp tục bước 3 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem danh sách, người dùng nhập Email, SĐT, mã thành viên hoặc họ tên vào ô tìm kiếm.</td><td>Hiển thị các thành viên khớp từ khóa, giữ bộ lọc đang chọn. Tiếp tục bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi chọn thành viên, người dùng chọn một thành viên Hoạt động, chọn &quot;Khóa tài khoản&quot; và nhập lý do.</td><td>Hỏi xác nhận. Sau khi xác nhận, tài khoản chuyển Đã khóa, mọi phiên bị thu hồi, ghi nhật ký kèm lý do. Gói và lớp đã trả giữ nguyên. Báo &quot;Đã khóa tài khoản&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi chọn thành viên, người dùng chọn một thành viên Đã khóa, chọn &quot;Mở khóa&quot; và nhập lý do.</td><td>Tài khoản chuyển Hoạt động, ghi nhật ký kèm lý do. Báo &quot;Đã mở khóa tài khoản&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi xem hồ sơ thành viên, người dùng chọn &quot;Đổi Email&quot;.</td><td>Chuyển sang UC08 (luồng Lễ tân đổi hộ). Use case kết thúc.</td></tr>
@@ -1563,7 +1563,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R1</td><td colspan="3">Khóa hoặc mở khóa tài khoản Học viên bắt buộc nhập lý do (FR-1.15).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Học viên bị khóa không đăng nhập được. Gói và lớp đã trả giữ nguyên (FR-1.15). Khóa thu hồi mọi phiên (NFR-14).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Chỉ khóa được tài khoản Hoạt động, chỉ mở khóa được tài khoản Đã khóa. Khóa tài khoản có bước xác nhận (NFR-11).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">SĐT, mã thành viên và sự đồng ý cho AI không sửa ở đây. SĐT đổi qua UC08, đồng ý cho AI do Học viên tự đổi ở UC07.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Email đăng nhập, mã thành viên và sự đồng ý cho AI không sửa ở đây. Email đổi qua UC08, đồng ý cho AI do Học viên tự đổi ở UC07.</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Lễ tân không thấy và không sửa ghi chú chấn thương (FR-4.8).</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Lễ tân thiếu quyền <code>member.edit</code> hoặc <code>member.lock</code> thì nút tương ứng bị ẩn, API trả mã lỗi 403.</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Sửa hồ sơ, khóa, mở khóa Học viên được ghi nhật ký.</td></tr>
@@ -1578,7 +1578,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | 1 | Trạng thái gói | Bộ lọc | Không | Đang hiệu lực, Chờ hiệu lực, Hết hạn hoặc Chưa có gói | Đang hiệu lực |
 | 2 | Lớp đang học | Bộ lọc theo lớp | Không | Một lớp trong danh sách lớp Mở đăng ký hoặc Đang diễn ra | Bơi cơ bản 12 buổi – tối 2-4-6 |
 | 3 | Trạng thái tài khoản | Bộ lọc | Không | Chưa kích hoạt, Hoạt động hoặc Đã khóa | Hoạt động |
-| 4 | Các trường hồ sơ | Họ tên, ngày sinh, giới tính, email, ảnh, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp | Như UC07 | Như bảng dữ liệu của UC07 |  |
+| 4 | Các trường hồ sơ | Họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp | Như UC07 | Như bảng dữ liệu của UC07 |  |
 | 5 | Lý do | Lý do khóa hoặc mở khóa | Có khi khóa hoặc mở khóa | 5–500 ký tự | Gây rối nhiều lần tại phòng tập |
 
 <a id="table-2-29"></a>
@@ -1605,14 +1605,14 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.7, FR-1.19, NFR-11, NFR-14</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Nhân sự&quot;.</td><td>Hiển thị danh sách gồm họ tên, SĐT, vai trò, trạng thái. Có bộ lọc theo vai trò và trạng thái, ô tìm kiếm và nút &quot;Thêm nhân sự&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn &quot;Thêm nhân sự&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Số điện thoại, Email (tùy chọn), Vai trò (Huấn luyện viên, Lễ tân hoặc Quản lý).</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Nhập thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu và kiểm tra SĐT chưa thuộc tài khoản nào.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Nhân sự&quot;.</td><td>Hiển thị danh sách gồm họ tên, Email, SĐT (nếu có), vai trò, trạng thái. Có bộ lọc theo vai trò và trạng thái, ô tìm kiếm và nút &quot;Thêm nhân sự&quot;.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn &quot;Thêm nhân sự&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Email, Số điện thoại (tùy chọn), Vai trò (Huấn luyện viên, Lễ tân hoặc Quản lý).</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Nhập thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu và kiểm tra Email chưa thuộc tài khoản nào (không phân biệt hoa thường).</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Tạo tài khoản Hoạt động với mật khẩu tạm ngẫu nhiên, đánh dấu phải đổi ở lần đăng nhập đầu. Nếu là Huấn luyện viên thì tạo hồ sơ Huấn luyện viên trống. Ghi nhật ký.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Hiển thị mật khẩu tạm một lần kèm nút &quot;Sao chép&quot; và cảnh báo &quot;Mật khẩu này sẽ không hiển thị lại&quot;. Quản lý trao mật khẩu cho nhân sự.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem danh sách nhân sự, Quản lý chọn một nhân sự, chọn &quot;Sửa&quot;, đổi họ tên hoặc email rồi chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu như bước 3, lưu thay đổi và báo &quot;Đã cập nhật nhân sự&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem danh sách nhân sự, Quản lý chọn một nhân sự, chọn &quot;Sửa&quot;, đổi họ tên hoặc số điện thoại rồi chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu như bước 3, lưu thay đổi và báo &quot;Đã cập nhật nhân sự&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi xem danh sách nhân sự, Quản lý chọn một nhân sự Hoạt động, chọn &quot;Khóa tài khoản&quot; và nhập lý do.</td><td>Kiểm tra điều kiện khóa, hỏi xác nhận. Sau khi xác nhận, tài khoản chuyển Đã khóa, mọi phiên bị thu hồi, ghi nhật ký kèm lý do. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi xem danh sách nhân sự, Quản lý chọn một nhân sự Đã khóa và chọn &quot;Mở khóa&quot;.</td><td>Tài khoản trở lại Hoạt động, ghi nhật ký. Báo &quot;Đã mở khóa tài khoản&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi xem danh sách nhân sự, Quản lý chọn một nhân sự và chọn &quot;Đặt lại mật khẩu&quot;.</td><td>Hỏi xác nhận. Sinh mật khẩu tạm mới như bước 4 và 5, thu hồi mọi phiên của nhân sự đó, ghi nhật ký. Use case kết thúc.</td></tr>
@@ -1625,7 +1625,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi khóa tài khoản, Quản lý không nhập lý do hoặc nhập lý do dưới 5 ký tự.</td><td>Báo &quot;Vui lòng nhập lý do (5–500 ký tự)&quot;, không khóa. Quản lý nhập lại lý do.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi được hỏi xác nhận khóa tài khoản hoặc đặt lại mật khẩu, Quản lý chọn &quot;Hủy&quot;.</td><td>Đóng hộp xác nhận, tài khoản giữ nguyên. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi thêm hoặc sửa nhân sự, Quản lý bỏ trống trường bắt buộc hoặc nhập sai định dạng.</td><td>Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi thêm nhân sự, Quản lý nhập SĐT đã thuộc một tài khoản.</td><td>Báo &quot;Số điện thoại đã được đăng ký&quot;, không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi thêm nhân sự, Quản lý nhập Email đã thuộc một tài khoản.</td><td>Báo &quot;Email đã được đăng ký&quot;, không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu (FR-1.7). Mật khẩu tạm chỉ hiển thị một lần.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo (FR-1.7).</td></tr>
@@ -1633,7 +1633,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R4</td><td colspan="3">Không khóa được Huấn luyện viên còn buổi chưa diễn ra, kể cả buổi dạy thay. Quản lý phải đổi Huấn luyện viên hoặc gán dạy thay trước (FR-1.7, FR-2.20, FR-2.21).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Khóa tài khoản và đặt lại mật khẩu thu hồi mọi phiên của người đó (NFR-14). Khóa có bước xác nhận (NFR-11).</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Huấn luyện viên tự điền (FR-1.19).</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Mỗi tài khoản có đúng một vai trò. Vai trò và SĐT không sửa ở luồng &quot;Sửa&quot;.</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Mỗi tài khoản có đúng một vai trò. Vai trò và Email đăng nhập không sửa ở luồng &quot;Sửa&quot;.</td></tr>
 </table>
 
 <a id="table-2-30"></a>
@@ -1645,9 +1645,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | 1 | Họ tên |  | Có | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Lê Minh Tuấn |
 | 2 | Email | Định danh đăng nhập | Có | Đúng định dạng email, tối đa 254 ký tự, chưa được dùng | coach.an@kinetra.vn |
 | 3 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0903456789 |
-| 4 | Email | Chỉ để nhận thông báo | Không | Đúng định dạng email, tối đa 254 ký tự | tuan.le@example.com |
-| 5 | Vai trò |  | Có | Huấn luyện viên, Lễ tân hoặc Quản lý | Huấn luyện viên |
-| 6 | Lý do khóa |  | Có khi khóa | 5–500 ký tự | Nghỉ việc từ 01/12/2026 |
+| 4 | Vai trò |  | Có | Huấn luyện viên, Lễ tân hoặc Quản lý | Huấn luyện viên |
+| 5 | Lý do khóa |  | Có khi khóa | 5–500 ký tự | Nghỉ việc từ 01/12/2026 |
 
 <a id="table-2-31"></a>
 

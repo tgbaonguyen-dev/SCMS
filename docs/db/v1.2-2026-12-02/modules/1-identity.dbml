@@ -142,7 +142,7 @@ Table refresh_tokens [headercolor: #1E69FD] {
     user_id
     expires_at
   }
-  Note: 'Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi SĐT.'
+  Note: 'Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email.'
 }
 
 Note guide_identity {
@@ -164,7 +164,7 @@ Note guide_identity {
   Luồng dữ liệu chính:
   1. users là gốc. Học viên có thêm member_profiles, Huấn luyện viên có thêm coach_profiles (quan hệ 1–1).
   2. users.role_id → roles. Quyền của Huấn luyện viên và Lễ tân nằm ở role_permissions (vai trò × quyền).
-  3. Đăng ký, kích hoạt, quên mật khẩu, đổi SĐT dùng otp_codes. Mỗi lần đăng nhập tạo một refresh_tokens.
+  3. Đăng ký, kích hoạt, quên mật khẩu, đổi Email dùng otp_codes. Mỗi lần đăng nhập tạo một refresh_tokens.
   
   Cách đọc sơ đồ:
   • Bảng có màu là bảng của module này, hiện đủ cột.

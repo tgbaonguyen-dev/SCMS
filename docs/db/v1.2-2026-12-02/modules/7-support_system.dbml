@@ -137,7 +137,7 @@ Note guide_support_system {
   
   Luồng dữ liệu chính:
   1. support_tickets có nhiều support_ticket_replies; phiếu báo hỏng trỏ tới phòng và thiết bị.
-  2. notifications là thông báo trong ứng dụng; gửi SMS và email (kèm retry) chạy qua Hangfire.
+  2. notifications là thông báo trong ứng dụng; gửi Email (kèm retry) chạy qua Hangfire.
   3. audit_logs chỉ được thêm, không sửa, không xóa. system_settings lưu các giá trị cấu hình.
   
   Cách đọc sơ đồ:

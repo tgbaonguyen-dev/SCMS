@@ -147,7 +147,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
-1. **Hoàn thiện DB-First theo `v1.1-2026-12-02`:** duyệt xong ERD HTML → viết `docs/db/v1.1-2026-12-02/schema.sql` đầy đủ (42 bảng, `btree_gist`, partial/functional unique, CHECK, trigger chặn sửa `invoices`/`audit_logs`, seed data 4 roles, 35 permissions, `role_permissions`, `system_settings`, Quản lý đầu tiên) → chạy lên PostgreSQL 17 → `dotnet ef dbcontext scaffold` vào `SCMS.Domain`/`SCMS.Data`. Skill: `entity-framework-core`.
+1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql` (chuyển định danh & OTP sang Email, bỏ SMS), nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware` + 26 unit tests pass.
 2. **Code .NET theo phân công:** người dùng làm DB và nghiệp vụ Flow 2 + gói thành viên; Đạt làm Identity, phân quyền, audit, thanh toán, báo cáo. Thứ tự chung: nền → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **Duyệt dần Phụ lục E** khi code tới từng UC (đã chốt trước: UC04 Đăng xuất có hộp xác nhận).
