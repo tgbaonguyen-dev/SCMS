@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SCMS.Api.Authentication;
 using SCMS.Api.Email;
 using SCMS.Api.Middleware;
+using SCMS.Api.OpenApi;
 using SCMS.Business;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -55,20 +56,24 @@ builder.Services.AddControllers()
             return new BadRequestObjectResult(payload);
         };
     });
-builder.Services.AddOpenApi();
+builder.Services.AddApiDocumentation();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
 // Must be first so every downstream middleware and controller is protected.
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseHttpsRedirection();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("../openapi/v1.json", "SCMS API v1");
+    });
 }
 
-app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();

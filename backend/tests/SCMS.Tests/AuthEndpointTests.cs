@@ -50,4 +50,31 @@ public class AuthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
             Assert.True(paths.GetProperty($"/api/auth/{flow}/verify-otp").TryGetProperty("post", out _));
         }
     }
+
+    [Fact]
+    public async Task SwaggerServesTheDevelopmentUi()
+    {
+        string page = await _client.GetStringAsync("/swagger");
+
+        Assert.Contains("swagger-ui-bundle.js", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OpenApiRequiresBearerForProtectedAuthRequestsOnly()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var bearer = document.GetProperty("components").GetProperty("securitySchemes").GetProperty("Bearer");
+        Assert.Equal("http", bearer.GetProperty("type").GetString());
+        Assert.Equal("bearer", bearer.GetProperty("scheme").GetString());
+
+        var paths = document.GetProperty("paths");
+        Assert.True(paths.GetProperty("/api/auth/me").GetProperty("get").GetProperty("security")[0]
+            .TryGetProperty("Bearer", out _));
+        Assert.True(paths.GetProperty("/api/auth/change-password").GetProperty("post").GetProperty("security")[0]
+            .TryGetProperty("Bearer", out _));
+        Assert.True(paths.GetProperty("/api/auth/logout").GetProperty("post").GetProperty("security")[0]
+            .TryGetProperty("Bearer", out _));
+        Assert.False(paths.GetProperty("/api/auth/login").GetProperty("post").TryGetProperty("security", out _));
+        Assert.False(paths.GetProperty("/api/auth/register/send-otp").GetProperty("post").TryGetProperty("security", out _));
+    }
 }
