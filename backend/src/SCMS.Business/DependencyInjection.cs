@@ -8,6 +8,7 @@ using SCMS.Business.Services.Catalog.Rooms;
 using SCMS.Business.Services.Catalog.Sports;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
+using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Data;
 namespace SCMS.Business;
 
@@ -29,6 +30,9 @@ public static class DependencyInjection
 
         // Membership services
         services.AddScoped<IMembershipPlanService, MembershipPlanService>();
+
+        // Scheduling services
+        services.AddScoped<IClassService, ClassService>();
 
         return services;
     }
