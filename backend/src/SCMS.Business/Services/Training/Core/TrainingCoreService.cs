@@ -94,7 +94,10 @@ public class TrainingCoreService : ITrainingCoreService
                     RecordedAt = now
                 };
                 _trainingRepository.AddAttendance(created);
-                session.Attendances.Add(created);
+                if (!session.Attendances.Contains(created))
+                {
+                    session.Attendances.Add(created);
+                }
                 existingByMember[item.MemberId] = created;
             }
         }
@@ -170,7 +173,10 @@ public class TrainingCoreService : ITrainingCoreService
                     RecordedAt = now
                 };
                 _trainingRepository.AddSessionResult(created);
-                session.SessionResults.Add(created);
+                if (!session.SessionResults.Contains(created))
+                {
+                    session.SessionResults.Add(created);
+                }
                 existingByMember[item.MemberId] = created;
             }
         }
@@ -288,7 +294,10 @@ public class TrainingCoreService : ITrainingCoreService
         };
 
         _trainingRepository.AddTrainingPlanVersion(version);
-        plan.TrainingPlanVersions.Add(version);
+        if (!plan.TrainingPlanVersions.Contains(version))
+        {
+            plan.TrainingPlanVersions.Add(version);
+        }
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created training plan {PlanId} version v{VersionNo}", plan.Id, nextVersion);
