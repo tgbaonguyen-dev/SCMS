@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -75,37 +76,45 @@ public class GeminiKnowledgeSyncService
         }
 
         string folder = Path.GetDirectoryName(fullManifestPath)!;
+        int total = manifest.Documents.Count;
 
-        // Step 2: Upload each PDF to Files API, then import into File Search Store with metadata.
-        for (int i = 0; i < manifest.Documents.Count; i++)
+        // Step 2: Upload each PDF to Files API with live progress, then import into File Search Store.
+        for (int i = 0; i < total; i++)
         {
             KnowledgeDocumentEntry doc = manifest.Documents[i];
+            int current = i + 1;
+            int overallPercent = current * 100 / total;
+
             if (existingTitles.Contains(doc.Title.Trim()))
             {
-                onProgress?.Invoke($"[{i + 1}/{manifest.Documents.Count}] Đã có sẵn trong Store, bỏ qua: {doc.Title}");
+                onProgress?.Invoke($"[{current}/{total}] Đã có sẵn trong Store, bỏ qua: {doc.Title} (Tổng: {overallPercent}%)");
                 continue;
             }
 
             string pdfPath = Path.Combine(folder, doc.File);
             if (!File.Exists(pdfPath))
             {
-                onProgress?.Invoke($"[{i + 1}/{manifest.Documents.Count}] Bỏ qua vì thiếu file: {doc.File}");
+                onProgress?.Invoke($"[{current}/{total}] Bỏ qua vì thiếu file: {doc.File}");
                 continue;
             }
 
-            onProgress?.Invoke($"[{i + 1}/{manifest.Documents.Count}] Đang tải lên {doc.File} (sport={doc.SportCode})...");
+            double sizeMb = new FileInfo(pdfPath).Length / (1024.0 * 1024.0);
+            onProgress?.Invoke($"[{current}/{total}] File: {doc.File} ({sizeMb:F2} MB, sport={doc.SportCode})");
 
-            string uploadedFileName = await UploadPdfToFilesApiAsync(pdfPath, doc.Title, ct);
+            onProgress?.Invoke("  (1/3) Khởi tạo phiên upload lên Gemini Files API...");
+            string uploadedFileName = await UploadPdfToFilesApiAsync(pdfPath, doc.Title, onProgress, ct);
+
+            onProgress?.Invoke($"  (3/3) Đã nhận file ({uploadedFileName}), đang import & chờ Google index...");
             string operationName = await ImportFileToStoreAsync(storeName, uploadedFileName, doc, ct);
             bool finished = await WaitForOperationAsync(operationName, onProgress, ct);
 
             if (finished)
             {
-                onProgress?.Invoke($"  -> Hoàn tất index: {doc.Title}");
+                onProgress?.Invoke($"  -> [OK] Hoàn tất {current}/{total} ({overallPercent}%): {doc.Title}");
             }
             else
             {
-                onProgress?.Invoke($"  -> Google đang tiếp tục index ngầm {doc.Title}, chuyển sang file kế tiếp...");
+                onProgress?.Invoke($"  -> [BG] Google đang index ngầm {doc.Title} ({current}/{total} - {overallPercent}%), chuyển file tiếp...");
             }
         }
 
@@ -227,7 +236,11 @@ public class GeminiKnowledgeSyncService
             ?? throw new InvalidOperationException("Gemini không trả về tên File Search Store.");
     }
 
-    private async Task<string> UploadPdfToFilesApiAsync(string pdfPath, string displayName, CancellationToken ct)
+    private async Task<string> UploadPdfToFilesApiAsync(
+        string pdfPath,
+        string displayName,
+        Action<string>? onProgress,
+        CancellationToken ct)
     {
         byte[] fileBytes = await File.ReadAllBytesAsync(pdfPath, ct);
 
@@ -253,13 +266,12 @@ public class GeminiKnowledgeSyncService
 
         string uploadUrl = urls.First();
 
-        // 2b. Send the raw PDF bytes to finalize the upload.
+        // 2b. Stream the raw PDF bytes with live upload progress percentage.
+        onProgress?.Invoke("  (2/3) Đang gửi dữ liệu PDF lên Google...");
         using var uploadReq = new HttpRequestMessage(HttpMethod.Post, uploadUrl);
         uploadReq.Headers.Add("X-Goog-Upload-Offset", "0");
         uploadReq.Headers.Add("X-Goog-Upload-Command", "upload, finalize");
-        var byteContent = new ByteArrayContent(fileBytes);
-        byteContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-        uploadReq.Content = byteContent;
+        uploadReq.Content = new ProgressByteContent(fileBytes, "application/pdf", onProgress);
 
         using HttpResponseMessage uploadResp = await _httpClient.SendAsync(uploadReq, ct);
         string uploadText = await uploadResp.Content.ReadAsStringAsync(ct);
@@ -313,7 +325,7 @@ public class GeminiKnowledgeSyncService
             return true;
         }
 
-        // Wait up to 90 seconds per file (poll every 3s), showing a progress line every 15s.
+        // Wait up to 90 seconds per file (poll every 3s), showing a progress line every 6s.
         // If Google is still indexing a huge PDF on Free Tier, return false so the next file can proceed.
         for (int attempt = 1; attempt <= 30; attempt++)
         {
@@ -337,9 +349,9 @@ public class GeminiKnowledgeSyncService
                 return true;
             }
 
-            if (attempt % 5 == 0)
+            if (attempt % 2 == 0)
             {
-                onProgress?.Invoke($"  ... đang chờ Google index ({attempt * 3}s)...");
+                onProgress?.Invoke($"        ... đang index ({attempt * 3}s / 90s)...");
             }
         }
 
@@ -352,6 +364,55 @@ public class GeminiKnowledgeSyncService
         {
             string snippet = body.Length > 400 ? body[..400] : body;
             throw new InvalidOperationException($"{stepName} thất bại (HTTP {(int)resp.StatusCode}): {snippet}");
+        }
+    }
+
+    /// <summary>
+    /// Simple HttpContent that sends bytes in 256 KB chunks and reports upload progress every 25%.
+    /// </summary>
+    private sealed class ProgressByteContent : HttpContent
+    {
+        private const int _chunkSize = 256 * 1024;
+        private readonly byte[] _data;
+        private readonly Action<string>? _onProgress;
+
+        public ProgressByteContent(byte[] data, string mediaType, Action<string>? onProgress)
+        {
+            _data = data;
+            _onProgress = onProgress;
+            Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+        }
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            int total = _data.Length;
+            int sent = 0;
+            int nextThreshold = 25;
+
+            while (sent < total)
+            {
+                int count = Math.Min(_chunkSize, total - sent);
+                await stream.WriteAsync(_data.AsMemory(sent, count));
+                sent += count;
+
+                int pct = total == 0 ? 100 : (int)((long)sent * 100 / total);
+                if (pct >= nextThreshold || sent == total)
+                {
+                    double sentMb = sent / (1024.0 * 1024.0);
+                    double totalMb = total / (1024.0 * 1024.0);
+                    _onProgress?.Invoke($"        upload: {pct,3}% ({sentMb:F2} / {totalMb:F2} MB)");
+                    while (nextThreshold <= pct)
+                    {
+                        nextThreshold += 25;
+                    }
+                }
+            }
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = _data.Length;
+            return true;
         }
     }
 
