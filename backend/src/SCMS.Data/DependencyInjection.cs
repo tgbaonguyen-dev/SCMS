@@ -28,6 +28,8 @@ public static class DependencyInjection
         services.AddScoped<IEquipmentRepository, EquipmentRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<IRoomClosureRepository, RoomClosureRepository>();
+        services.AddScoped<IHolidayClosureRepository, HolidayClosureRepository>();
 
         // Membership repositories
         services.AddScoped<IMembershipPlanRepository, MembershipPlanRepository>();

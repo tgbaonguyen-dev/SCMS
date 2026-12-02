@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
 using SCMS.Business.Services.Catalog.Rooms;
@@ -23,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<IRoomClosureService, RoomClosureService>();
+        services.AddScoped<IHolidayClosureService, HolidayClosureService>();
 
         // Membership services
         services.AddScoped<IMembershipPlanService, MembershipPlanService>();

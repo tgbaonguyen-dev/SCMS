@@ -1,0 +1,52 @@
+namespace SCMS.Business.Common.Time;
+
+/// <summary>
+/// Central helper for Vietnam local time (UTC+7) and ISO 8601 day-of-week mapping
+/// (1 = Monday .. 7 = Sunday, distinct from .NET System.DayOfWeek where Sunday = 0).
+/// </summary>
+public static class ScheduleTimeHelper
+{
+    public static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+    public static short ToIsoDayOfWeek(DateOnly date)
+    {
+        return date.DayOfWeek == DayOfWeek.Sunday ? (short)7 : (short)date.DayOfWeek;
+    }
+
+    public static DateTime ToUtcFromVietnamLocal(DateOnly date, TimeOnly time)
+    {
+        DateTime local = date.ToDateTime(time, DateTimeKind.Unspecified);
+        return DateTime.SpecifyKind(local - VietnamOffset, DateTimeKind.Utc);
+    }
+
+    public static DateOnly ToVietnamDate(DateTime utcDateTime)
+    {
+        DateTime utc = EnsureUtc(utcDateTime);
+        return DateOnly.FromDateTime(utc + VietnamOffset);
+    }
+
+    public static DateTime VietnamDayStartUtc(DateOnly date)
+    {
+        return ToUtcFromVietnamLocal(date, TimeOnly.MinValue);
+    }
+
+    public static DateTime VietnamDayEndExclusiveUtc(DateOnly date)
+    {
+        return ToUtcFromVietnamLocal(date.AddDays(1), TimeOnly.MinValue);
+    }
+
+    public static DateOnly TodayVietnam()
+    {
+        return ToVietnamDate(DateTime.UtcNow);
+    }
+
+    public static DateTime EnsureUtc(DateTime dt)
+    {
+        return dt.Kind switch
+        {
+            DateTimeKind.Utc => dt,
+            DateTimeKind.Local => dt.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(dt, DateTimeKind.Utc)
+        };
+    }
+}
