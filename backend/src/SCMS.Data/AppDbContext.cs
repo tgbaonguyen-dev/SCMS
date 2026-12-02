@@ -683,8 +683,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("invoices_order_id_fkey");
 
-            entity.HasOne(d => d.Original).WithOne(p => p.InverseOriginal)
-                .HasForeignKey<Invoice>(d => d.OriginalId)
+            entity.HasOne(d => d.Original).WithMany(p => p.InverseOriginal)
+                .HasForeignKey(d => d.OriginalId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("invoices_original_id_fkey");
 
@@ -969,8 +969,6 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
             entity.ToTable("otp_codes");
 
-            entity.HasIndex(e => new { e.Phone, e.Purpose, e.CreatedAt }, "idx_otp_codes_phone_purpose_created");
-
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AttemptCount).HasColumnName("attempt_count");
             entity.Property(e => e.CodeHash).HasColumnName("code_hash");
@@ -978,10 +976,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
+            entity.Property(e => e.Email).HasColumnName("email");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.Phone)
-                .HasMaxLength(10)
-                .HasColumnName("phone");
             entity.Property(e => e.Purpose)
                 .HasMaxLength(30)
                 .HasColumnName("purpose");
@@ -1623,11 +1619,11 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
             entity.ToTable("users");
 
+            entity.HasIndex(e => e.Phone, "idx_users_phone").HasFilter("(phone IS NOT NULL)");
+
             entity.HasIndex(e => e.RoleId, "idx_users_role_id");
 
             entity.HasIndex(e => e.Status, "idx_users_status");
-
-            entity.HasIndex(e => e.Phone, "users_phone_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)

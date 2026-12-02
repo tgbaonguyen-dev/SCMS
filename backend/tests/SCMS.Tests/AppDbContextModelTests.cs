@@ -38,6 +38,29 @@ public class AppDbContextModelTests : IClassFixture<WebApplicationFactory<Progra
         Assert.False(
             orderMemberFk.IsUnique,
             "User -> Order must be 1:N (partial unique index uq_orders_one_pending_membership_per_member only restricts PENDING membership orders).");
+
+        var invoiceEntity = dbContext.Model.FindEntityType(typeof(Invoice));
+        var invoiceOriginalFk = invoiceEntity!
+            .GetForeignKeys()
+            .Single(fk => fk.Properties.Any(p => p.Name == nameof(Invoice.OriginalId)));
+
+        Assert.False(
+            invoiceOriginalFk.IsUnique,
+            "Invoice -> Original Invoice must be 1:N (one RECEIPT can have multiple ADJUSTMENT invoices plus at most one VOID).");
+    }
+
+    [Fact]
+    public void UserAndOtpUseEmailAsPrimaryIdentifier()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var userEntity = dbContext.Model.FindEntityType(typeof(User))!;
+        Assert.False(userEntity.FindProperty(nameof(User.Email))!.IsNullable);
+        Assert.True(userEntity.FindProperty(nameof(User.Phone))!.IsNullable);
+
+        var otpEntity = dbContext.Model.FindEntityType(typeof(OtpCode))!;
+        Assert.False(otpEntity.FindProperty(nameof(OtpCode.Email))!.IsNullable);
     }
 
     [Theory]
