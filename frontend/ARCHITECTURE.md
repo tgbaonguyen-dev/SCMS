@@ -3,6 +3,7 @@
 Tài liệu này mô tả hiện trạng cấu hình, cấu trúc thư mục trong `frontend/src/`, nguyên tắc tách **Logic nghiệp vụ** khỏi **Giao diện (UI)**, và bảng ánh xạ đầy đủ toàn bộ màn hình SCMS (khớp SRS v0.7 + UC50, `docs/screens.md` và file Figma `Sports-Center-Web — Hyperfit Aesthetic`).
 
 > **Stack cố định (theo `frontend/AGENTS.md`):** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`) + Oxlint. Không thêm CSS framework khác hay đổi build tool nếu chưa thống nhất với nhóm.
+good.
 
 ---
 

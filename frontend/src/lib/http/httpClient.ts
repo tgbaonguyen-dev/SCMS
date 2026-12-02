@@ -1,8 +1,13 @@
 import { env } from '@/config/env'
+import { readStoredSession } from './sessionStorage'
 
+/**
+ * Matches backend SCMS.Api.Middleware.ErrorResponse contract.
+ */
 export interface ApiErrorPayload {
   code?: string
   message?: string
+  traceId?: string
   detail?: string
   title?: string
   retryAfterMinutes?: number
@@ -12,6 +17,7 @@ export interface ApiErrorPayload {
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly traceId?: string
   readonly retryAfterMinutes?: number
   readonly fieldErrors?: Record<string, string[]>
 
@@ -19,6 +25,7 @@ export class ApiError extends Error {
     status: number
     code: string
     message: string
+    traceId?: string
     retryAfterMinutes?: number
     fieldErrors?: Record<string, string[]>
   }) {
@@ -26,6 +33,7 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = params.status
     this.code = params.code
+    this.traceId = params.traceId
     this.retryAfterMinutes = params.retryAfterMinutes
     this.fieldErrors = params.fieldErrors
   }
@@ -36,6 +44,7 @@ interface RequestOptions {
   body?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal
+  auth?: boolean
 }
 
 async function parseJsonSafely(response: Response): Promise<unknown> {
@@ -58,6 +67,13 @@ export async function httpRequest<TResponse>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
     ...options.headers,
+  }
+
+  if (options.auth !== false) {
+    const session = readStoredSession()
+    if (session?.accessToken && !headers.Authorization) {
+      headers.Authorization = `Bearer ${session.accessToken}`
+    }
   }
 
   if (options.body !== undefined) {
@@ -89,6 +105,7 @@ export async function httpRequest<TResponse>(
       status: response.status,
       code: payload.code ?? `HTTP_${response.status}`,
       message: payload.message ?? payload.detail ?? payload.title ?? 'Yêu cầu thất bại. Vui lòng thử lại.',
+      traceId: payload.traceId,
       retryAfterMinutes: payload.retryAfterMinutes,
       fieldErrors: payload.errors,
     })

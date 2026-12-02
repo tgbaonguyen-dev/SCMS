@@ -6,12 +6,16 @@
 
   /* Surfaces */
   --color-bg-canvas: #080808;
+  --color-bg-sidebar: #0a0a0a;
   --color-bg-surface: #121212;
+  --color-bg-toast: #1b1b1b;
   --color-bg-elevated: #1e1c1a;
 
   /* Borders */
   --color-border-strong: #3d3d3d;
   --color-border-subtle: #2a2725;
+  --color-border-sidebar: #252525;
+  --color-border-divider: #262626;
 
   /* Typography colors */
   --color-text-primary: #ffffff;
@@ -19,11 +23,11 @@
   --color-text-muted: #949494;
   --color-text-inverse: #080808;
 
-  /* Feedback / Status */
+  /* Feedback / Status (Figma 01 · Shared State Patterns 78:4) */
   --color-status-danger: #f04747;
-  --color-status-warning: #f59e0b;
-  --color-status-info: #38bdf8;
-  --color-status-success: #22c55e;
+  --color-status-warning: #f5ad24;
+  --color-status-info: #479efa;
+  --color-status-success: #38d173;
 
   /* Font families (Figma Hyperfit Aesthetic) */
   --font-display: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;

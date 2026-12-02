@@ -1,0 +1,33 @@
+import type { AuthSession } from '@/features/auth/types/auth.types'
+
+const SESSION_STORAGE_KEY = 'scms.auth.session'
+
+export function readStoredSession(): AuthSession | null {
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as AuthSession
+    if (!parsed || typeof parsed.accessToken !== 'string' || !parsed.user) {
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function writeStoredSession(session: AuthSession): void {
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
+  } catch {
+    // Ignore storage quota / private-mode write errors
+  }
+}
+
+export function clearStoredSession(): void {
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY)
+  } catch {
+    // Ignore storage removal errors
+  }
+}
