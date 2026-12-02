@@ -8,10 +8,11 @@ SWP391 course project for managing a single sports center: member accounts and r
 |---|---|
 | Project handoff & current status | [docs/HANDOFF.md](docs/HANDOFF.md) |
 | Architecture & DB design decisions | [docs/design/DESIGN.md](docs/design/DESIGN.md) |
+| REST API contract (154 endpoints) | [docs/design/API-SPEC.md](docs/design/API-SPEC.md) |
 | Tech stack guide | [docs/TECH-STACK.md](docs/TECH-STACK.md) |
 | SRS (Word / Markdown) | [SRS-SCMS-VI.docx](docs/requirements/SRS-SCMS-VI.docx) · [SRS-SCMS-VI.md](docs/requirements/SRS-SCMS-VI.md) |
 | Screen inventory (55 screens) | [docs/requirements/screens.md](docs/requirements/screens.md) |
-| Database ERD & data dictionary (latest) | [v1.1-2026-12-02/README.md](docs/db/v1.1-2026-12-02/README.md) · [CHANGELOG.md](docs/db/CHANGELOG.md) |
+| Database ERD, migrations & data dictionary | [v1.2-2026-12-02/README.md](docs/db/v1.2-2026-12-02/README.md) · [CHANGELOG.md](docs/db/CHANGELOG.md) · [migrations/README.md](docs/db/migrations/README.md) |
 | Coding agent & team guidelines | [AGENTS.md](AGENTS.md) · [backend/AGENTS.md](backend/AGENTS.md) · [frontend/AGENTS.md](frontend/AGENTS.md) |
 
 ## Repository layout

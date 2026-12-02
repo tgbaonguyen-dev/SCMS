@@ -54,7 +54,7 @@
 |---|---|---|---|---|---|
 | `POST` | `/api/auth/register/send-otp` | Public | `UC01` (`A02`) | `{ email }` | `200`: `{ cooldownSeconds: 60, expiresInSeconds: 300 }`. `409` nếu Email đã tồn tại; `400` nếu chưa qua 60s |
 | `POST` | `/api/auth/register/verify-otp` | Public | `UC01` (`A02`) | `{ email, otpCode }` | `200`: `{ verificationToken }`. Sai 5 lần hủy OTP (`400`) |
-| `POST` | `/api/auth/register/complete` | Public | `UC01` (`A02`) | `{ verificationToken, fullName, password, phone? }` | `201`: tạo `users` (`ACTIVE`) + `member_profiles` (`memberCode`), trả `{ accessToken, refreshToken, user }` |
+| `POST` | `/api/auth/register/complete` | Public | `UC01` (`A02`) | `{ verificationToken, fullName, dateOfBirth, gender, password, phone?, aiConsent }` | `201`: tạo `users` (`ACTIVE`) + `member_profiles` (`memberCode`), trả `{ accessToken, refreshToken, user }` |
 | `POST` | `/api/auth/activate/send-otp` | Public | `UC02` (`A03`) | `{ email }` | `200`: gửi OTP qua Email cho tài khoản `PENDING_ACTIVATION` (Lễ tân đăng ký hộ). `400` nếu đã kích hoạt |
 | `POST` | `/api/auth/activate/complete` | Public | `UC02` (`A03`) | `{ email, otpCode, password }` | `200`: chuyển `ACTIVE`, trả `{ accessToken, refreshToken, user }` |
 | `POST` | `/api/auth/login` | Public | `UC03` (`A01`) | `{ email, password }` | `200`: `{ accessToken, refreshToken, mustChangePassword, user, permissions[] }`. Sai 5 lần khóa 15p (`401`/`423`); `LOCKED` hoặc `PENDING_ACTIVATION` → `403` |

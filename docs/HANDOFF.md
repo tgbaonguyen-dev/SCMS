@@ -19,7 +19,7 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
   | Lê Quang Hải | Frontend | Quầy lễ tân, cổng huấn luyện viên, cổng quản lý |
 
   Flow 4–5 ai xong phần chính trước thì nhận. Người dùng **không** làm Auth và thanh toán.
-- **Figma:** file "Sports Center Web — Hyperfit Aesthetic" (key `FziBGmOrq3YtS5V4p2qse0`), trang 01 Design System có bộ nhận diện (logo Ki, pattern 4×4, 5 biến thể màu theo vai trò), các trang 02–08 là màn hình theo vai trò.
+- **Figma:** file "Sports Center Web — Hyperfit Aesthetic" (key `FziBGmOrq3YtS5V4p2qse0`), trang 01 Design System có bộ nhận diện (logo Ki, pattern 4×4, 5 biến thể màu theo vai trò), các trang 02–08 là màn hình theo vai trò — **đã cập nhật toàn bộ 8 trang (118 node) sang Email & Email OTP**.
 - **Người dùng phụ trách Backend (.NET).** Frontend do người khác làm, nằm ở `frontend/`: React + TypeScript, Vite, Tailwind CSS v4, oxlint. Không đề xuất stack FE khác.
 - **Ngôn ngữ làm việc:** tiếng Việt.
 - **Quy ước bắt buộc (CLAUDE.md của người dùng):** mỗi câu trả lời cuối kết thúc bằng hai dòng `[Model: …]` và `[Skill Used: …]`, chỉ liệt kê skill thực sự đã gọi.
@@ -49,15 +49,17 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Danh sách màn hình | **Xong**, 55 màn hình (`docs/requirements/screens.md`) |
 | Biểu đồ (use case, hoạt động, trạng thái) | **Chưa vẽ**. 14 chỗ trống trong SRS, người dùng tự vẽ |
 | Trang bìa SRS, cột "Người viết" của UC | Để trống cho người dùng tự điền |
-| Phụ lục E (179+ giả định thiết kế) | **Tạm hoãn duyệt dần** khi code tới từng UC (đã chốt UC04 có hộp xác nhận đăng xuất) |
+| Phụ lục E (179+ giả định thiết kế) | **Tạm hoãn duyệt dần** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 đăng xuất không có bước xác nhận) |
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `tools/build.py en`, `uc_render.py` có nhãn EN) |
 | C4 (C1–C4) và lưu đồ Flow 1–3 | **Đã vẽ** trong phụ lục bộ slide thuyết trình (mục 9), chưa đưa vào SRS. Còn lỗi phải sửa, xem mục 9 |
 | `schema.sql` đầy đủ | **Xong v1.2** (`docs/db/v1.2-2026-12-02/schema.sql`, 42 bảng PostgreSQL 17, định danh & OTP bằng Email, `btree_gist`, partial unique, append-only trigger, seed data, đã test chạy sạch trên Docker) |
 | Tên tác nhân | **Đã thống nhất tiếng Việt** trong SRS (PR #18): Khách, Học viên, Lễ tân, Huấn luyện viên, Quản lý. Bảng tác nhân giữ tên gốc tiếng Anh trong ngoặc. Code giữ tên tiếng Anh (`MemberProfile`, `coach_id`) |
 | Repo và Git | **Xong**: nhánh `dev`/`main`, ruleset, lefthook, README tiếng Anh, mẫu PR, bảng định tuyến agent (mục 6b) |
-| Thiết kế & Quyết định | Đã có `docs/design/DESIGN.md`; ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
-| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 26 unit tests pass. Bước tiếp: bắt đầu code các module API (Catalog/Rooms/Courses/Classes/Membership) |
-| Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
+| Thiết kế & API Contract | Đã có `docs/design/DESIGN.md` và `docs/design/API-SPEC.md` (154 REST endpoints cho 50 UC & 55 màn hình); ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
+| Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
+| Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; `SCMS-10`, `SCMS-11` đã `Done`) |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 26 unit tests pass. Bước tiếp: bắt đầu code các module API (Bảo: Catalog/Membership/Scheduling; Đạt: Auth/RBAC/Audit/Payments/Reporting) |
+| Frontend | **Đã merge PR #31 & PR #33 vào `dev`**: có `frontend/ARCHITECTURE.md`, toàn bộ cụm Auth (`A01`–`A05`, `UC04` — đã chuyển sang Email + Email OTP), công khai (`P02`, `P03`) và cổng Học viên (`M01`, `M04`–`M07`, `M10`–`M12`) chạy với mock API |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
@@ -67,6 +69,7 @@ docs/
 ├── TECH-STACK.md                    ← hướng dẫn công nghệ cho cả nhóm
 ├── decisions/<agent>/               ← [GIT-IGNORED] log thảo luận/quyết định cục bộ theo từng agent
 ├── design/
+│   ├── API-SPEC.md                  ← đặc tả 154 REST API endpoints (khớp 50 UC & 55 màn hình)
 │   ├── DESIGN.md                    ← quyết định kiến trúc & quy ước DB đã chốt
 │   └── diagrams/                    ← biểu đồ C4, ERD xuất PNG, biểu đồ hoạt động/trạng thái
 ├── requirements/
@@ -80,9 +83,12 @@ docs/
 │           └── _NOTES-A.md          ← giả định thiết kế → tự đưa vào Phụ lục E
 ├── db/
 │   ├── CHANGELOG.md                 ← lịch sử thay đổi các phiên bản DB kèm lý do
+│   ├── migrations/                  ← script SQL nâng cấp DB không mất dữ liệu (VD: `001_v1.1_to_v1.2_email_auth.sql`)
 │   ├── v1.0-2026-11-30/             ← bản sao lưu gốc (43 bảng, không chỉnh sửa)
-│   └── v1.2-2026-12-02/             ← BẢN HIỆN HÀNH (42 bảng, 7 module)
+│   ├── v1.1-2026-12-02/             ← bản sao lưu trước khi bỏ SMS (42 bảng, không chỉnh sửa)
+│   └── v1.2-2026-12-02/             ← BẢN HIỆN HÀNH (42 bảng, 7 module, Email auth)
 │       ├── scms.dbml                ← ERD GỐC, sửa ở đây
+│       ├── schema.sql               ← SQL đầy đủ PostgreSQL 17 (nạp trực tiếp cho máy mới)
 │       ├── modules/0-overview.dbml, 1-identity … 7-support_system.dbml   (SINH TỰ ĐỘNG)
 │       └── README.md                ← hướng dẫn dbdiagram + từ điển dữ liệu (SINH TỰ ĐỘNG)
 └── tools/
@@ -150,7 +156,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql` (chuyển định danh & OTP sang Email, bỏ SMS), nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware` + 26 unit tests pass.
 2. **Code .NET theo phân công:** người dùng làm DB và nghiệp vụ Flow 2 + gói thành viên; Đạt làm Identity, phân quyền, audit, thanh toán, báo cáo. Thứ tự chung: nền → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
-4. **Duyệt dần Phụ lục E** khi code tới từng UC (đã chốt trước: UC04 Đăng xuất có hộp xác nhận).
+4. **Duyệt dần Phụ lục E** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 Đăng xuất không có bước xác nhận).
 5. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.
 
 ## 8. File cũ ngoài thư mục
