@@ -40,6 +40,8 @@ GEMINI.local.md
 .mcp.local.json
 # Agent discussion & decision logs (local only, never push)
 docs/decisions/
+# Local Archify diagram outputs
+.archify/
 
 # ---- Docs tooling (docs/tools) ----
 node_modules/
