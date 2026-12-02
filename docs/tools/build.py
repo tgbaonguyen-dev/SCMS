@@ -144,7 +144,7 @@ for u in sorted(uc_rows - defined):
 leftover = re.findall(r"\{\{[^}]+\}\}", body)
 errors += [f"Token chưa thay: {t}" for t in leftover]
 
-OUT.write_text(body, encoding="utf-8")
+OUT.write_text(body, encoding="utf-8", newline="\n")
 print(f"Đã ghi {OUT.name}: {len(toc)} đề mục, {len(lot)} bảng, {len(lof)} hình, "
       f"{len(defined)} mã định nghĩa, {len(used)} mã được dùng")
 if errors:

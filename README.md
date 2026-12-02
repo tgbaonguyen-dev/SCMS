@@ -44,6 +44,7 @@ git clone https://github.com/tgbaonguyen-dev/SCMS.git && cd SCMS
 npm install -g lefthook && lefthook install
 
 # 2. Install dependencies
+python -m pip install PyYAML                 # use python3 if that is your interpreter
 cd docs/tools && npm install && cd ../..
 cd frontend && npm install && cd ..
 dotnet restore backend/SCMS.slnx
