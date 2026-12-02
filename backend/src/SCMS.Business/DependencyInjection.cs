@@ -7,10 +7,13 @@ using SCMS.Business.Services.Catalog.Equipments;
 using SCMS.Business.Services.Catalog.Rooms;
 using SCMS.Business.Services.Catalog.Sports;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Membership.CheckIns;
 using SCMS.Business.Services.Membership.MembershipPlans;
+using SCMS.Business.Services.Membership.Memberships;
 using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
+using SCMS.Business.Services.Support;
 using SCMS.Data;
 namespace SCMS.Business;
 
@@ -32,11 +35,16 @@ public static class DependencyInjection
 
         // Membership services
         services.AddScoped<IMembershipPlanService, MembershipPlanService>();
+        services.AddScoped<IMembershipService, MembershipService>();
+        services.AddScoped<ICheckInService, CheckInService>();
 
         // Scheduling services
         services.AddScoped<IClassService, ClassService>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<IEnrollmentService, EnrollmentService>();
+
+        // Support services
+        services.AddScoped<ISupportTicketService, SupportTicketService>();
 
         return services;
     }
