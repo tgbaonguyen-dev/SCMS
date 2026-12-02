@@ -17,6 +17,7 @@ using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
 using SCMS.Business.Services.Support;
+using SCMS.Business.Services.Training.Core;
 using SCMS.Data;
 namespace SCMS.Business;
 
@@ -53,6 +54,9 @@ public static class DependencyInjection
         services.AddScoped<IPublicPortalService, PublicPortalService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<INotificationService, NotificationService>();
+
+        // Training services
+        services.AddScoped<ITrainingCoreService, TrainingCoreService>();
 
         return services;
     }
