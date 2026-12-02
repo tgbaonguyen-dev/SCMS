@@ -1,17 +1,17 @@
 # Giả định thiết kế (nguồn cho Phụ lục E)
 
-- UC01, UC08: Khi tạo tài khoản hoặc cập nhật SĐT, hệ thống kiểm tra lại SĐT chưa được dùng, vì trong lúc chờ OTP có thể có người khác đăng ký số đó.
-- UC02: Nhập SĐT chưa có tài khoản thì báo "Số điện thoại chưa được đăng ký" và chuyển sang UC01 với SĐT điền sẵn.
+- UC01, UC08: Khi tạo tài khoản hoặc cập nhật Email, hệ thống kiểm tra lại Email chưa được dùng (không phân biệt hoa thường), vì trong lúc chờ OTP có thể có người khác đăng ký địa chỉ đó.
+- UC02: Nhập Email chưa có tài khoản thì báo "Email chưa được đăng ký" và chuyển sang UC01 với Email điền sẵn.
 - UC02: Tài khoản đã kích hoạt thì báo "Tài khoản đã được kích hoạt" kèm liên kết "Đăng nhập" và "Quên mật khẩu".
 - UC02: Kích hoạt xong thì mở "Hồ sơ của tôi" (UC07) kèm lời nhắc bổ sung thông tin.
 - UC02, UC08: Dịch vụ Email lỗi khi gửi OTP thì báo "Không gửi được mã xác thực, vui lòng thử lại sau" và use case kết thúc.
 - UC03: Đăng nhập thành công thì bộ đếm sai mật khẩu về 0.
-- UC03: Thông báo "Tài khoản đã bị khóa" chỉ hiện khi SĐT và mật khẩu đều đúng, để không lộ trạng thái tài khoản.
-- UC03: SĐT đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại.
+- UC03: Thông báo "Tài khoản đã bị khóa" chỉ hiện khi Email và mật khẩu đều đúng, để không lộ trạng thái tài khoản.
+- UC03: Tài khoản đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại.
 - UC03: Khách được chuyển tới đăng nhập từ trang thông tin công khai (UC19) thì đăng nhập xong quay lại đúng trang đang xem.
 - UC04: Đăng xuất không có bước xác nhận. Đăng xuất xong thì về trang chủ công khai.
 - UC04: Mất kết nối khi đăng xuất thì hệ thống vẫn xóa phiên trên thiết bị, phiên ở máy chủ tự hết hạn.
-- UC05: SĐT không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng".
+- UC05: Email không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng".
 - UC05: Dịch vụ Email lỗi thì thư OTP được xếp hàng gửi lại, màn hình giữ thông báo chung để không lộ Email có tồn tại hay không.
 - UC06, UC08: Nhập sai mật khẩu hiện tại khi đổi mật khẩu hoặc đổi Email chỉ báo lỗi, không tính vào bộ đếm tạm khóa đăng nhập.
 - UC06: Nhân sự đang dùng mật khẩu tạm được chọn "Đăng xuất" thay vì đổi. Lần đăng nhập sau vẫn bị yêu cầu đổi.
@@ -20,10 +20,10 @@
 - UC07: Học viên dưới 16 tuổi thiếu người liên hệ khẩn cấp khi mua gói (UC15) hoặc đăng ký lớp (UC27) được chuyển tới UC07 kèm lời nhắc.
 - UC07, UC09, UC11: Thông báo lỗi dùng chung: "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp".
 - UC08: Hệ thống không lưu thông tin giấy tờ tùy thân. Lễ tân kiểm tra giấy tờ ngoài hệ thống.
-- UC08: SĐT mới phải khác SĐT hiện tại.
+- UC08: Email mới phải khác Email hiện tại.
 - UC08: Học viên tự đổi Email thì mọi phiên bị thu hồi và phải đăng nhập lại bằng Email mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên.
-- UC09: Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn SĐT nếu từ khóa là SĐT.
-- UC09: SĐT trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
+- UC09: Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn Email hoặc SĐT nếu từ khóa khớp định dạng.
+- UC09: Email trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
 - UC09: Email hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, thư được xếp hàng gửi lại.
 - UC10: Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự.
 - UC10: Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn.
@@ -31,8 +31,8 @@
 - UC10: Ghi nhận lượt vào không ghi nhật ký.
 - UC11: Danh sách thành viên phân trang 20 dòng. Ngoài trạng thái gói và lớp đang học, có thêm bộ lọc trạng thái tài khoản.
 - UC11: Bộ lọc trạng thái gói có thêm giá trị "Chưa có gói". Đây chỉ là giá trị lọc, không phải trạng thái của gói.
-- UC11: Màn hình quản lý thành viên không sửa SĐT, mã thành viên và sự đồng ý cho AI.
-- UC12: Sửa nhân sự chỉ đổi họ tên và email. Vai trò và SĐT không sửa được.
+- UC11: Màn hình quản lý thành viên không sửa Email đăng nhập, mã thành viên và sự đồng ý cho AI.
+- UC12: Sửa nhân sự chỉ đổi họ tên và số điện thoại. Vai trò và Email đăng nhập không sửa được.
 - UC12: Mở khóa nhân sự không bắt buộc lý do. Sửa thông tin nhân sự không ghi nhật ký.
 - UC12: Đặt lại mật khẩu nhân sự có bước xác nhận và thu hồi mọi phiên của người đó.
 - UC12: Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua email.

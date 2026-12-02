@@ -13,7 +13,7 @@ post:
 refs: FR-3.6, FR-3.7, FR-3.10, BR-2, BR-5, BR-6, BR-9, BR-10, BR-11, BR-14
 main:
   - actor: Mở "Thanh toán > Cần xử lý".
-    system: Hiển thị hai thẻ "Cần xử lý" và "Chờ hoàn tiền". Thẻ "Cần xử lý" gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.
+    system: Hiển thị hai thẻ "Cần xử lý" và "Chờ hoàn tiền". Thẻ "Cần xử lý" gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, Email/SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.
   - actor: Chọn một mục ở thẻ "Cần xử lý".
     system: Hiển thị thông tin khách, đơn, giao dịch (mã giao dịch, số tiền, thời điểm) và lý do. Hiển thị các cách xử lý áp dụng được cho mục đó. "Chấp nhận và hoàn tất" chỉ có cho đơn Cần xử lý. "Chuyển lớp" chỉ có cho đơn lớp Cần xử lý. "Hoàn tiền" có cho mọi mục.
   - actor: Liên hệ khách ngoài hệ thống, thống nhất phương án hoàn tiền và chọn "Hoàn tiền".

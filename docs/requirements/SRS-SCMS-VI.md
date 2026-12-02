@@ -2603,7 +2603,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Lớp | Lớp cần đăng ký | Có | Lớp Mở đăng ký và buổi đầu chưa bắt đầu | Bơi cơ bản – T12/2026 |
-| 2 | Thành viên | Khi Lễ tân đăng ký hộ | Có nếu Lễ tân thực hiện | Tra cứu theo SĐT hoặc mã thành viên (UC10) | M000123 |
+| 2 | Thành viên | Khi Lễ tân đăng ký hộ | Có nếu Lễ tân thực hiện | Tra cứu theo Email/SĐT hoặc mã thành viên (UC10) | M000123 |
 | 3 | Phương thức thanh toán | Khi lớp có giá | Có nếu lớp có giá | Học viên chỉ dùng QR. Lễ tân chọn QR hoặc Tiền mặt | QR |
 
 <a id="table-2-61"></a>
@@ -3199,7 +3199,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-3.6, FR-3.7, FR-3.10, BR-2, BR-5, BR-6, BR-9, BR-10, BR-11, BR-14</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thanh toán &gt; Cần xử lý&quot;.</td><td>Hiển thị hai thẻ &quot;Cần xử lý&quot; và &quot;Chờ hoàn tiền&quot;. Thẻ &quot;Cần xử lý&quot; gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thanh toán &gt; Cần xử lý&quot;.</td><td>Hiển thị hai thẻ &quot;Cần xử lý&quot; và &quot;Chờ hoàn tiền&quot;. Thẻ &quot;Cần xử lý&quot; gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, Email/SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một mục ở thẻ &quot;Cần xử lý&quot;.</td><td>Hiển thị thông tin khách, đơn, giao dịch (mã giao dịch, số tiền, thời điểm) và lý do. Hiển thị các cách xử lý áp dụng được cho mục đó. &quot;Chấp nhận và hoàn tất&quot; chỉ có cho đơn Cần xử lý. &quot;Chuyển lớp&quot; chỉ có cho đơn lớp Cần xử lý. &quot;Hoàn tiền&quot; có cho mọi mục.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Liên hệ khách ngoài hệ thống, thống nhất phương án hoàn tiền và chọn &quot;Hoàn tiền&quot;.</td><td>Kiểm tra người thao tác có quyền <code>refund.record</code>. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đã nhận của giao dịch), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào và kiểm tra mục vẫn chưa được xử lý.</td></tr>
@@ -3272,7 +3272,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Biên nhận&quot; (Học viên mở &quot;Tài khoản &gt; Biên nhận của tôi&quot;).</td><td>Hiển thị danh sách biên nhận mới nhất trước gồm số biên nhận, ngày, thành viên, nội dung, số tiền, phương thức. Học viên chỉ thấy biên nhận của mình.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Lọc theo khoảng ngày, SĐT, mã thành viên hoặc số biên nhận, rồi chọn một biên nhận.</td><td>Hiển thị đầy đủ nội dung biên nhận và các bản hủy hoặc điều chỉnh liên kết (nếu có).</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Lọc theo khoảng ngày, Email/SĐT, mã thành viên hoặc số biên nhận, rồi chọn một biên nhận.</td><td>Hiển thị đầy đủ nội dung biên nhận và các bản hủy hoặc điều chỉnh liên kết (nếu có).</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;In&quot; hoặc &quot;Xuất PDF&quot;.</td><td>Tạo bản in hoặc tệp PDF khổ A5 có đúng nội dung biên nhận và dòng &quot;Biên nhận nội bộ, không phải hóa đơn điện tử&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
@@ -3304,7 +3304,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 |:-:|---|---|:-:|---|---|
 | 1 | Từ ngày | Bộ lọc | Không | dd/mm/yyyy | 01/11/2026 |
 | 2 | Đến ngày | Bộ lọc | Không | dd/mm/yyyy, không trước Từ ngày | 30/11/2026 |
-| 3 | Từ khóa | SĐT, mã thành viên hoặc số biên nhận | Không | Tối đa 50 ký tự | BN2026-000123 |
+| 3 | Từ khóa | Email, SĐT, mã thành viên hoặc số biên nhận | Không | Tối đa 50 ký tự | BN2026-000123 |
 | 4 | Lý do | Khi hủy hoặc điều chỉnh | Có nếu hủy hoặc điều chỉnh | 5–500 ký tự | Ghi sai tên người nộp |
 | 5 | Họ tên người nộp | Khi điều chỉnh | Không | Theo quy tắc Họ tên | Nguyễn Thị Lan |
 | 6 | Diễn giải nội dung | Khi điều chỉnh | Không | Tối đa 150 ký tự | Gói 3 tháng |
@@ -3432,7 +3432,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 |:-:|---|---|:-:|---|---|
 | 1 | Từ thời điểm |  | Không | dd/mm/yyyy HH:mm | 01/11/2026 00:00 |
 | 2 | Đến thời điểm |  | Không | dd/mm/yyyy HH:mm, không trước Từ thời điểm | 30/11/2026 23:59 |
-| 3 | Người thao tác | Chọn theo tên, SĐT | Không | Tài khoản có trong hệ thống | Lê Thị Hoa |
+| 3 | Người thao tác | Chọn theo tên, Email hoặc SĐT | Không | Tài khoản có trong hệ thống | Lê Thị Hoa |
 | 4 | Loại thao tác |  | Không | Thuộc danh sách loại thao tác được ghi | Thu tiền mặt |
 | 5 | Loại đối tượng |  | Không | Tài khoản, Gói, Lớp, Buổi, Đơn, Biên nhận, Cấu hình… | Đơn |
 | 6 | Mã đối tượng |  | Không | Tối đa 50 ký tự | DH00001234 |
@@ -3775,13 +3775,12 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở lớp và chọn &quot;Gửi thông báo&quot;.</td><td>Hiển thị biểu mẫu Người nhận (cả lớp hoặc một học viên), Tiêu đề, Nội dung. Kèm ô &quot;Bài tập về nhà&quot;, Hạn và ô &quot;Gửi kèm email&quot;. Ô email chỉ hiện khi Huấn luyện viên có quyền <code>message.email</code>.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn người nhận, nhập tiêu đề và nội dung, đánh dấu &quot;Bài tập về nhà&quot; và chọn hạn nếu cần, rồi chọn &quot;Gửi&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào. Hỏi xác nhận &quot;Tin đã gửi không sửa được. Gửi tới N học viên?&quot;.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;Xác nhận&quot;.</td><td>Lưu tin và danh sách người nhận là học viên đã thanh toán của lớp, hoặc học viên được chọn.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Gửi thông báo trong ứng dụng cho từng người nhận. Nếu Huấn luyện viên chọn gửi kèm email, xếp email vào hàng đợi cho người nhận có email. Báo &quot;Đã gửi tới N học viên&quot;.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Gửi thông báo trong ứng dụng cho từng người nhận. Nếu Huấn luyện viên chọn gửi kèm email, xếp email vào hàng đợi cho từng người nhận. Báo &quot;Đã gửi tới N học viên&quot;.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Mở &quot;Tin đã gửi&quot; của lớp.</td><td>Hiển thị các tin đã gửi gồm tiêu đề, người nhận, nhãn &quot;Bài tập về nhà&quot;, hạn, thời điểm gửi. Mỗi tin có số người đã xem trên tổng số người nhận.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi gửi tin kèm email, một người nhận không có email. Chỉ gửi thông báo trong ứng dụng cho người đó. Quay lại bước 5 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi gửi tin kèm email, Dịch vụ Email lỗi. Email được giữ trong hàng đợi và gửi lại, tin trong ứng dụng vẫn được gửi bình thường (NFR-18). Quay lại bước 5 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Sau khi tin được gửi, Học viên mở tin và chọn &quot;Đã xem&quot; (UC47).</td><td>Lưu trạng thái đã xem của Học viên đó. Số người đã xem của tin tăng lên. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi gửi tin kèm email, Dịch vụ Email lỗi. Email được giữ trong hàng đợi và gửi lại, tin trong ứng dụng vẫn được gửi bình thường (NFR-18). Quay lại bước 5 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Sau khi tin được gửi, Học viên mở tin và chọn &quot;Đã xem&quot; (UC47).</td><td>Lưu trạng thái đã xem của Học viên đó. Số người đã xem của tin tăng lên. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi Huấn luyện viên mở &quot;Gửi thông báo&quot;, lớp chưa có học viên nào đã thanh toán. Báo &quot;Lớp chưa có học viên để gửi&quot;, khóa nút &quot;Gửi&quot;. Use case kết thúc.</td></tr>
@@ -3793,7 +3792,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tin có thể đánh dấu &quot;Bài tập về nhà&quot; kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Tin đã gửi không sửa được.</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Gửi kèm email cần quyền <code>message.email</code>. Người không có email chỉ nhận thông báo trong ứng dụng.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Gửi kèm email cần quyền <code>message.email</code>. Lỗi gửi email được xếp hàng thử lại qua Hangfire (NFR-18), không ảnh hưởng thông báo trong ứng dụng.</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Lỗi gửi email không làm hỏng việc gửi tin, email được xếp hàng và gửi lại (NFR-18).</td></tr>
 </table>
 
@@ -4336,7 +4335,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | NFR-1 | Mật khẩu được băm bằng thuật toán chuyên dụng cho mật khẩu, không lưu dạng đọc được. Phân quyền theo quyền chi tiết gắn với vai trò (mục <a href="#phan-quyen">2.8</a>). Mỗi người chỉ thấy dữ liệu được phép: Huấn luyện viên chỉ thấy lớp mình, Học viên chỉ thấy dữ liệu của mình |
 | NFR-13 | Mọi giao tiếp giữa trình duyệt, ứng dụng và máy chủ dùng HTTPS |
 | NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email) |
-| NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi tin nhắn hàng loạt |
+| NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi OTP hàng loạt |
 | NFR-16 | Mọi kiểm tra quyền và phạm vi được thực hiện ở máy chủ. Ẩn nút trên giao diện chỉ để thuận tiện, không thay cho kiểm tra quyền |
 
 <a id="table-3-2"></a>
@@ -4543,18 +4542,18 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 
 | STT | Use case | Giả định |
 |:-:|---|---|
-| 1 | UC01, UC08 | Khi tạo tài khoản hoặc cập nhật SĐT, hệ thống kiểm tra lại SĐT chưa được dùng, vì trong lúc chờ OTP có thể có người khác đăng ký số đó. |
-| 2 | UC02 | Nhập SĐT chưa có tài khoản thì báo "Số điện thoại chưa được đăng ký" và chuyển sang UC01 với SĐT điền sẵn. |
+| 1 | UC01, UC08 | Khi tạo tài khoản hoặc cập nhật Email, hệ thống kiểm tra lại Email chưa được dùng (không phân biệt hoa thường), vì trong lúc chờ OTP có thể có người khác đăng ký địa chỉ đó. |
+| 2 | UC02 | Nhập Email chưa có tài khoản thì báo "Email chưa được đăng ký" và chuyển sang UC01 với Email điền sẵn. |
 | 3 | UC02 | Tài khoản đã kích hoạt thì báo "Tài khoản đã được kích hoạt" kèm liên kết "Đăng nhập" và "Quên mật khẩu". |
 | 4 | UC02 | Kích hoạt xong thì mở "Hồ sơ của tôi" (UC07) kèm lời nhắc bổ sung thông tin. |
 | 5 | UC02, UC08 | Dịch vụ Email lỗi khi gửi OTP thì báo "Không gửi được mã xác thực, vui lòng thử lại sau" và use case kết thúc. |
 | 6 | UC03 | Đăng nhập thành công thì bộ đếm sai mật khẩu về 0. |
-| 7 | UC03 | Thông báo "Tài khoản đã bị khóa" chỉ hiện khi SĐT và mật khẩu đều đúng, để không lộ trạng thái tài khoản. |
-| 8 | UC03 | SĐT đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại. |
+| 7 | UC03 | Thông báo "Tài khoản đã bị khóa" chỉ hiện khi Email và mật khẩu đều đúng, để không lộ trạng thái tài khoản. |
+| 8 | UC03 | Tài khoản đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại. |
 | 9 | UC03 | Khách được chuyển tới đăng nhập từ trang thông tin công khai (UC19) thì đăng nhập xong quay lại đúng trang đang xem. |
 | 10 | UC04 | Đăng xuất không có bước xác nhận. Đăng xuất xong thì về trang chủ công khai. |
 | 11 | UC04 | Mất kết nối khi đăng xuất thì hệ thống vẫn xóa phiên trên thiết bị, phiên ở máy chủ tự hết hạn. |
-| 12 | UC05 | SĐT không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng". |
+| 12 | UC05 | Email không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng". |
 | 13 | UC05 | Dịch vụ Email lỗi thì thư OTP được xếp hàng gửi lại, màn hình giữ thông báo chung để không lộ Email có tồn tại hay không. |
 | 14 | UC06 | Nhân sự đang dùng mật khẩu tạm được chọn "Đăng xuất" thay vì đổi. Lần đăng nhập sau vẫn bị yêu cầu đổi. |
 | 15 | UC06 | Đổi mật khẩu không ghi nhật ký. |
@@ -4564,10 +4563,10 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 19 | UC07 | Khai báo sức khỏe gồm 9 câu Có/Không, rút gọn từ PAR-Q+ và thêm câu mang thai, phẫu thuật gần đây. Không phải bản PAR-Q+ chính thức, không thay cho tư vấn y tế. |
 | 20 | UC07, UC09, UC11 | Thông báo lỗi dùng chung: "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp". |
 | 21 | UC08 | Hệ thống không lưu thông tin giấy tờ tùy thân. Lễ tân kiểm tra giấy tờ ngoài hệ thống. |
-| 22 | UC08 | SĐT mới phải khác SĐT hiện tại. |
+| 22 | UC08 | Email mới phải khác Email hiện tại. |
 | 23 | UC08 | Học viên tự đổi Email thì mọi phiên bị thu hồi và phải đăng nhập lại bằng Email mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên. |
-| 24 | UC09 | Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn SĐT nếu từ khóa là SĐT. |
-| 25 | UC09 | SĐT trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi. |
+| 24 | UC09 | Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn Email hoặc SĐT nếu từ khóa khớp định dạng. |
+| 25 | UC09 | Email trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi. |
 | 26 | UC09 | Email hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, thư được xếp hàng gửi lại. |
 | 27 | UC10 | Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự. |
 | 28 | UC10 | Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn. |
@@ -4575,8 +4574,8 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 30 | UC10 | Ghi nhận lượt vào không ghi nhật ký. |
 | 31 | UC11 | Danh sách thành viên phân trang 20 dòng. Ngoài trạng thái gói và lớp đang học, có thêm bộ lọc trạng thái tài khoản. |
 | 32 | UC11 | Bộ lọc trạng thái gói có thêm giá trị "Chưa có gói". Đây chỉ là giá trị lọc, không phải trạng thái của gói. |
-| 33 | UC11 | Màn hình quản lý thành viên không sửa SĐT, mã thành viên và sự đồng ý cho AI. |
-| 34 | UC12 | Sửa nhân sự chỉ đổi họ tên và email. Vai trò và SĐT không sửa được. |
+| 33 | UC11 | Màn hình quản lý thành viên không sửa Email đăng nhập, mã thành viên và sự đồng ý cho AI. |
+| 34 | UC12 | Sửa nhân sự chỉ đổi họ tên và số điện thoại. Vai trò và Email đăng nhập không sửa được. |
 | 35 | UC12 | Mở khóa nhân sự không bắt buộc lý do. Sửa thông tin nhân sự không ghi nhật ký. |
 | 36 | UC12 | Đặt lại mật khẩu nhân sự có bước xác nhận và thu hồi mọi phiên của người đó. |
 | 37 | UC12 | Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua email. |

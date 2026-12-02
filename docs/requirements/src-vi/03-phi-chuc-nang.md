@@ -19,7 +19,7 @@
 | NFR-1 | Mật khẩu được băm bằng thuật toán chuyên dụng cho mật khẩu, không lưu dạng đọc được. Phân quyền theo quyền chi tiết gắn với vai trò (mục {{REF:phan-quyen}}). Mỗi người chỉ thấy dữ liệu được phép: Huấn luyện viên chỉ thấy lớp mình, Học viên chỉ thấy dữ liệu của mình |
 | NFR-13 | Mọi giao tiếp giữa trình duyệt, ứng dụng và máy chủ dùng HTTPS |
 | NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email) |
-| NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi tin nhắn hàng loạt |
+| NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi OTP hàng loạt |
 | NFR-16 | Mọi kiểm tra quyền và phạm vi được thực hiện ở máy chủ. Ẩn nút trên giao diện chỉ để thuận tiện, không thay cho kiểm tra quyền |
 
 {{BANG:Yêu cầu về bảo mật}}

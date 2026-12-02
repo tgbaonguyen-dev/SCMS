@@ -82,5 +82,5 @@ rules:
   - Lễ tân đăng ký hộ được cho cả tài khoản Chưa kích hoạt (FR-1.2).
 data:
   - [Lớp, Lớp cần đăng ký, Có, Lớp Mở đăng ký và buổi đầu chưa bắt đầu, Bơi cơ bản – T12/2026]
-  - [Thành viên, Khi Lễ tân đăng ký hộ, Có nếu Lễ tân thực hiện, Tra cứu theo SĐT hoặc mã thành viên (UC10), M000123]
+  - [Thành viên, Khi Lễ tân đăng ký hộ, Có nếu Lễ tân thực hiện, Tra cứu theo Email/SĐT hoặc mã thành viên (UC10), M000123]
   - [Phương thức thanh toán, Khi lớp có giá, Có nếu lớp có giá, "Học viên chỉ dùng QR. Lễ tân chọn QR hoặc Tiền mặt", QR]
