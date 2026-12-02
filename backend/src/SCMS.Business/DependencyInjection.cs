@@ -85,6 +85,8 @@ public static class DependencyInjection
             services.AddSingleton<IAiClient, GeminiAiClient>();
         }
 
+        services.AddTransient<GeminiKnowledgeSyncService>();
+
         return services;
     }
 }

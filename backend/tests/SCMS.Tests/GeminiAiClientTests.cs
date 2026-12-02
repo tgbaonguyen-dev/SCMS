@@ -150,6 +150,93 @@ public class GeminiAiClientTests
         Assert.IsType<GeminiAiClient>(spWithKey.GetRequiredService<IAiClient>());
     }
 
+    [Fact]
+    public async Task GeminiKnowledgeSyncServiceCreatesStoreUploadsPdfAndImportsWithMetadata()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"scms-knowledge-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            await File.WriteAllBytesAsync(Path.Combine(tempDir, "sample.pdf"), "%PDF-1.4\nhello"u8.ToArray());
+            string manifestPath = Path.Combine(tempDir, "manifest.json");
+            await File.WriteAllTextAsync(manifestPath, JsonSerializer.Serialize(new
+            {
+                documents = new[]
+                {
+                    new
+                    {
+                        sportCode = "YOGA",
+                        organization = "Ministry of AYUSH",
+                        title = "Common Yoga Protocol",
+                        file = "sample.pdf"
+                    }
+                }
+            }));
+
+            var calls = new List<string>();
+            string? capturedImportBody = null;
+
+            var handler = new FakeHttpMessageHandler(async req =>
+            {
+                string url = req.RequestUri!.ToString();
+                calls.Add($"{req.Method} {url}");
+
+                if (url.EndsWith("/fileSearchStores"))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{\"name\":\"fileSearchStores/store-99\"}", Encoding.UTF8, "application/json")
+                    };
+                }
+
+                if (url.EndsWith("/upload/v1beta/files"))
+                {
+                    var resp = new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{}", Encoding.UTF8, "application/json")
+                    };
+                    resp.Headers.Add("x-goog-upload-url", "https://upload.example.test/session-1");
+                    return resp;
+                }
+
+                if (url == "https://upload.example.test/session-1")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{\"file\":{\"name\":\"files/pdf-01\"}}", Encoding.UTF8, "application/json")
+                    };
+                }
+
+                if (url.EndsWith(":importFile"))
+                {
+                    capturedImportBody = await req.Content!.ReadAsStringAsync();
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{\"name\":\"fileSearchStores/store-99/operations/op-1\",\"done\":true}", Encoding.UTF8, "application/json")
+                    };
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            });
+
+            var options = new GeminiOptions { ApiKey = "test-key" };
+            var sync = new GeminiKnowledgeSyncService(options, new HttpClient(handler));
+
+            string storeName = await sync.SyncFromManifestAsync(manifestPath);
+
+            Assert.Equal("fileSearchStores/store-99", storeName);
+            Assert.Equal(4, calls.Count);
+            Assert.NotNull(capturedImportBody);
+            Assert.Contains("files/pdf-01", capturedImportBody);
+            Assert.Contains("YOGA", capturedImportBody);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, Task<HttpResponseMessage>> _responder;

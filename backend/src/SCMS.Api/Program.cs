@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SCMS.Api.Auth;
 using SCMS.Api.Middleware;
 using SCMS.Business;
+using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -66,6 +67,20 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// One-time CLI helper: upload all official sports PDFs to Gemini File Search using pure C#.
+// Usage: dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
+if (args.Contains("--sync-knowledge"))
+{
+    string manifestPath = ResolveKnowledgeManifestPath(args);
+    var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();
+    string storeName = await syncService.SyncFromManifestAsync(manifestPath, Console.WriteLine);
+
+    Console.WriteLine();
+    Console.WriteLine("=== HOÀN TẤT! Chạy lệnh sau để lưu StoreName vào User Secrets ===");
+    Console.WriteLine($"dotnet user-secrets set \"Gemini:FileSearchStoreName\" \"{storeName}\" --project backend/src/SCMS.Api");
+    return;
+}
+
 // Must be first so every downstream middleware and controller is protected.
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -86,6 +101,30 @@ app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => fal
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 
 app.Run();
+
+static string ResolveKnowledgeManifestPath(string[] cliArgs)
+{
+    int index = Array.IndexOf(cliArgs, "--manifest");
+    if (index >= 0 && index + 1 < cliArgs.Length)
+    {
+        return cliArgs[index + 1];
+    }
+
+    // Look for docs/decisions/antigravity/knowledge-pdfs/manifest.json from current dir upwards.
+    DirectoryInfo? dir = new(Directory.GetCurrentDirectory());
+    while (dir != null)
+    {
+        string candidate = Path.Combine(dir.FullName, "docs", "decisions", "antigravity", "knowledge-pdfs", "manifest.json");
+        if (File.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        dir = dir.Parent;
+    }
+
+    return Path.Combine("docs", "decisions", "antigravity", "knowledge-pdfs", "manifest.json");
+}
 
 /// <summary>Entry point, exposed for integration tests.</summary>
 public partial class Program;
