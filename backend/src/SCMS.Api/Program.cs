@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
+using SCMS.Api.Email;
 using SCMS.Api.Middleware;
 using SCMS.Business;
 
@@ -10,6 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 builder.Services.AddBusiness(builder.Configuration);
+builder.Services.AddAuthSecurity(builder.Configuration, builder.Environment);
+builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
 
 string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
@@ -61,19 +65,22 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseMiddleware<TemporaryPasswordMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
 // /health: the API process is running (does not touch the database).
-app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false });
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false }).AllowAnonymous();
 
 // /health/ready: the API can also reach the database.
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 
 app.Run();
 

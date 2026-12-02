@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Net.Sockets;
+using MailKit;
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.Extensions.Options;
+using MimeKit;
+using SCMS.Business.Services.Identity;
+
+namespace SCMS.Api.Email;
+
+internal sealed class SmtpEmailSender : IEmailSender
+{
+    private readonly EmailOptions _options;
+    private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<SmtpEmailSender> _logger;
+
+    public SmtpEmailSender(
+        IOptions<EmailOptions> options, IWebHostEnvironment environment, ILogger<SmtpEmailSender> logger)
+    {
+        _options = options.Value;
+        _environment = environment;
+        _logger = logger;
+    }
+
+    public async Task SendOtpAsync(string email, string code, DateTime expiresAt, CancellationToken ct = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            using var message = CreateMessage(email, code, expiresAt);
+            if (_options.Mode == EmailOptions.Pickup)
+            {
+                string directory = Path.GetFullPath(_options.PickupDirectory, _environment.ContentRootPath);
+                Directory.CreateDirectory(directory);
+                await message.WriteToAsync(Path.Combine(directory, $"{Guid.NewGuid():N}.eml"), timeout.Token);
+            }
+            else if (_options.Mode == EmailOptions.Smtp)
+            {
+                await SendViaSmtpAsync(message, timeout.Token);
+            }
+            else
+            {
+                throw new EmailDeliveryException();
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested &&
+                                   ex is IOException or SocketException or UnauthorizedAccessException or
+                                   CommandException or ProtocolException or AuthenticationException or SslHandshakeException or
+                                   ParseException or NotSupportedException or OperationCanceledException)
+        {
+            // Provider replies can include addresses, so only record the error type.
+            _logger.LogWarning("Email transport failed with {ErrorType}", ex.GetType().Name);
+            throw new EmailDeliveryException();
+        }
+    }
+
+    private MimeMessage CreateMessage(string email, string code, DateTime expiresAt)
+    {
+        string expiration = expiresAt.AddHours(7).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var message = new MimeMessage
+        {
+            Subject = "Kinetra | Mã xác thực email",
+            Body = new TextPart("plain")
+            {
+                Text = $"OTP: {code}\nMã có hiệu lực đến {expiration} (giờ Việt Nam).\nVui lòng giữ kín mã xác thực.",
+                ContentTransferEncoding = ContentEncoding.QuotedPrintable
+            }
+        };
+        message.From.Add(MailboxAddress.Parse(_options.From));
+        message.To.Add(MailboxAddress.Parse(email));
+        return message;
+    }
+
+    private async Task SendViaSmtpAsync(MimeMessage message, CancellationToken ct)
+    {
+        await using var client = new SmtpClient();
+        await client.ConnectAsync(_options.Host, _options.Port, SecureSocketOptions.StartTls, ct);
+        if (!string.IsNullOrWhiteSpace(_options.Username) && !string.IsNullOrWhiteSpace(_options.Password))
+        {
+            await client.AuthenticateAsync(_options.Username, _options.Password, ct);
+        }
+
+        var result = await client.SendAsync(message, ct);
+        if (result.AcceptedRecipients.Count == 0)
+        {
+            throw new EmailDeliveryException();
+        }
+
+        await client.DisconnectAsync(quit: true, ct);
+    }
+}

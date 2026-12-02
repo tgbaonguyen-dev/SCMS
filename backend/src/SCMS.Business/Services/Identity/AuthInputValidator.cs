@@ -1,0 +1,143 @@
+using System.Net.Mail;
+using System.Text.Json;
+using FluentValidation;
+
+namespace SCMS.Business.Services.Identity;
+
+internal static class AuthInputValidator
+{
+    public static string NormalizeEmail(string email)
+    {
+        return email.Trim().ToLowerInvariant();
+    }
+
+    public static void Validate(RegisterSendOtpRequest request, DateOnly today)
+    {
+        var validator = new InlineValidator<RegisterSendOtpRequest>();
+        AddProfileRules(validator, today);
+        AddEmailRule(validator.RuleFor(value => value.Email));
+        Validate(validator, request);
+    }
+
+    public static void Validate(RegisterCompleteRequest request, DateOnly today)
+    {
+        var validator = new InlineValidator<RegisterCompleteRequest>();
+        AddProfileRules(validator, today);
+        AddTokenRule(validator.RuleFor(value => value.VerificationToken));
+        AddPasswordRule(validator.RuleFor(value => value.Password));
+        validator.RuleFor(value => value.ConfirmPassword).Equal(value => value.Password)
+            .WithMessage("Xác nhận mật khẩu phải trùng với mật khẩu.");
+        Validate(validator, request);
+    }
+
+    public static void Validate(SendOtpRequest request)
+    {
+        var validator = new InlineValidator<SendOtpRequest>();
+        AddEmailRule(validator.RuleFor(value => value.Email));
+        Validate(validator, request);
+    }
+
+    public static void Validate(VerifyOtpRequest request)
+    {
+        var validator = new InlineValidator<VerifyOtpRequest>();
+        AddEmailRule(validator.RuleFor(value => value.Email));
+        validator.RuleFor(value => value.OtpCode).Matches(@"\A[0-9]{6}\z").NotEmpty()
+            .WithMessage("Mã xác thực phải gồm 6 chữ số.");
+        Validate(validator, request);
+    }
+
+    public static void Validate(LoginRequest request)
+    {
+        var validator = new InlineValidator<LoginRequest>();
+        AddEmailRule(validator.RuleFor(value => value.Email));
+        validator.RuleFor(value => value.Password).NotEmpty().MaximumLength(1024)
+            .WithMessage("Mật khẩu đăng nhập không hợp lệ.");
+        Validate(validator, request);
+    }
+
+    public static void Validate(ActivateAccountRequest request)
+    {
+        var validator = new InlineValidator<ActivateAccountRequest>();
+        AddTokenRule(validator.RuleFor(value => value.VerificationToken));
+        AddPasswordRule(validator.RuleFor(value => value.Password));
+        validator.RuleFor(value => value.ConfirmPassword).Equal(value => value.Password)
+            .WithMessage("Xác nhận mật khẩu phải trùng với mật khẩu.");
+        Validate(validator, request);
+    }
+
+    public static void Validate(ResetPasswordRequest request)
+    {
+        var validator = new InlineValidator<ResetPasswordRequest>();
+        AddTokenRule(validator.RuleFor(value => value.VerificationToken));
+        AddPasswordRule(validator.RuleFor(value => value.NewPassword));
+        validator.RuleFor(value => value.ConfirmPassword).Equal(value => value.NewPassword)
+            .WithMessage("Xác nhận mật khẩu phải trùng với mật khẩu mới.");
+        Validate(validator, request);
+    }
+
+    public static void Validate(ChangePasswordRequest request)
+    {
+        var validator = new InlineValidator<ChangePasswordRequest>();
+        validator.RuleFor(value => value.CurrentPassword).NotEmpty().MaximumLength(1024)
+            .WithMessage("Mật khẩu hiện tại không hợp lệ.");
+        AddPasswordRule(validator.RuleFor(value => value.NewPassword));
+        validator.RuleFor(value => value.ConfirmPassword).Equal(value => value.NewPassword)
+            .WithMessage("Xác nhận mật khẩu phải trùng với mật khẩu mới.");
+        Validate(validator, request);
+    }
+
+    public static void Validate(RefreshRequest request)
+    {
+        var validator = new InlineValidator<RefreshRequest>();
+        AddTokenRule(validator.RuleFor(value => value.RefreshToken));
+        Validate(validator, request);
+    }
+
+    private static void AddProfileRules<T>(InlineValidator<T> validator, DateOnly today) where T : MemberProfileRequest
+    {
+        validator.RuleFor(value => value.FullName).Must(name =>
+            name is not null && System.Text.RegularExpressions.Regex.IsMatch(name.Trim(), @"\A[\p{L}\p{M} ]{2,100}\z"))
+            .WithMessage("Họ tên phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.");
+        validator.RuleFor(value => value.DateOfBirth).Must(date => date.HasValue && date.Value <= today)
+            .WithMessage("Ngày sinh là bắt buộc và không được ở tương lai.");
+        validator.RuleFor(value => value.Gender).Must(gender => gender?.Trim().ToUpperInvariant() is "MALE" or "FEMALE" or "OTHER")
+            .WithMessage("Giới tính phải là MALE, FEMALE hoặc OTHER.");
+        validator.RuleFor(value => value.Phone).Must(phone =>
+            string.IsNullOrWhiteSpace(phone) || System.Text.RegularExpressions.Regex.IsMatch(phone.Trim(), @"\A0[0-9]{9}\z"))
+            .WithMessage("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.");
+    }
+
+    private static void AddEmailRule<T>(IRuleBuilder<T, string?> rule)
+    {
+        rule.Must(email =>
+        {
+            string? trimmed = email?.Trim();
+            return trimmed is { Length: > 0 and <= 254 } &&
+                MailAddress.TryCreate(trimmed, out var address) && address.Address == trimmed;
+        }).WithMessage("Email không đúng định dạng hoặc dài quá 254 ký tự.");
+    }
+
+    private static void AddPasswordRule<T>(IRuleBuilder<T, string?> rule)
+    {
+        rule.Must(password => password is { Length: >= 8 and <= 64 } &&
+                password.Any(char.IsLetter) && password.Any(char.IsDigit))
+            .WithMessage("Mật khẩu phải từ 8 đến 64 ký tự, có ít nhất một chữ cái và một chữ số.");
+    }
+
+    private static void AddTokenRule<T>(IRuleBuilder<T, string?> rule)
+    {
+        rule.Must(token => token is { Length: > 0 and <= 2048 } && !string.IsNullOrWhiteSpace(token))
+            .WithMessage("Token không hợp lệ.");
+    }
+
+    private static void Validate<T>(InlineValidator<T> validator, T request)
+    {
+        var result = validator.Validate(request);
+        if (!result.IsValid)
+        {
+            var errors = result.Errors.GroupBy(error => JsonNamingPolicy.CamelCase.ConvertName(error.PropertyName))
+                .ToDictionary(group => group.Key, group => group.Select(error => error.ErrorMessage).ToArray());
+            throw new Common.Exceptions.ValidationException(errors);
+        }
+    }
+}

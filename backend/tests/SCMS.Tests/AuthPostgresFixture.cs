@@ -1,0 +1,99 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+
+namespace SCMS.Tests;
+
+public sealed class AuthPostgresFixture : IAsyncLifetime
+{
+    private readonly string _schema = $"auth_test_{Guid.NewGuid():N}";
+    private readonly string _mailbox = Path.Combine(Path.GetTempPath(), $"scms-auth-{Guid.NewGuid():N}");
+    private NpgsqlDataSource? _database;
+    private WebApplicationFactory<Program>? _factory;
+
+    public HttpClient Client { get; private set; } = null!;
+
+    public async Task InitializeAsync()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("SCMS_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return;
+        }
+
+        var settings = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = $"{_schema},public" };
+        _database = NpgsqlDataSource.Create(settings.ConnectionString);
+        await ExecuteAsync($"CREATE SCHEMA {_schema}");
+        string schemaSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema.sql"));
+        await ExecuteAsync(schemaSql);
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default"] = settings.ConnectionString,
+                    ["Email:Mode"] = "Pickup",
+                    ["Email:PickupDirectory"] = _mailbox
+                })));
+        Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+    }
+
+    public async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var command = _database!.CreateCommand(sql);
+        foreach (var parameter in parameters)
+        {
+            command.Parameters.AddWithValue(parameter.Name, parameter.Value);
+        }
+
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public string ReadOtp(string email)
+    {
+        var messages = Directory.EnumerateFiles(_mailbox, "*.eml")
+            .OrderByDescending(File.GetLastWriteTimeUtc);
+        foreach (string message in messages)
+        {
+            string body = File.ReadAllText(message);
+            if (body.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase))
+            {
+                var code = System.Text.RegularExpressions.Regex.Match(body, @"OTP: ([0-9]{6})");
+                Assert.True(code.Success);
+                return code.Groups[1].Value;
+            }
+        }
+
+        throw new InvalidOperationException("No OTP email reached the test inbox.");
+    }
+
+    public async Task DisposeAsync()
+    {
+        Client?.Dispose();
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+
+        if (_database is not null)
+        {
+            // This schema belongs exclusively to this fixture.
+            await ExecuteAsync($"DROP SCHEMA IF EXISTS {_schema} CASCADE");
+            await _database.DisposeAsync();
+        }
+
+        if (Directory.Exists(_mailbox))
+        {
+            foreach (string message in Directory.EnumerateFiles(_mailbox))
+            {
+                File.Delete(message);
+            }
+
+            Directory.Delete(_mailbox);
+        }
+    }
+}
