@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { AuthSplitLayout } from '@/layouts/AuthLayout/AuthSplitLayout'
 
 export interface LoginPageProps {
-  onNavigate: (path: string, prefillPhone?: string) => void
+  onNavigate: (path: string, prefillEmail?: string) => void
 }
 
 function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
@@ -61,7 +61,7 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
   const [navNotice, setNavNotice] = useState<LoginBannerState | null>(null)
 
   const handleFieldChangeWithReset = useCallback(
-    (field: 'phone' | 'password', value: string) => {
+    (field: 'email' | 'password', value: string) => {
       setNavNotice(null)
       handleFieldChange(field, value)
     },
@@ -82,7 +82,7 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
       ? {
           variant: LOGIN_BANNER_VARIANT.Warning,
           title: 'Phiên đăng nhập đã hết hạn',
-          description: 'Vui lòng đăng nhập lại bằng số điện thoại và mật khẩu của bạn.',
+          description: 'Vui lòng đăng nhập lại bằng địa chỉ email và mật khẩu của bạn.',
         }
       : null
 
@@ -105,10 +105,10 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
           >
             Quên mật khẩu
           </button>{' '}
-          hoặc nhập mã OTP SMS để{' '}
+          hoặc nhập mã OTP Email để{' '}
           <button
             type="button"
-            onClick={() => onNavigate(ROUTES.AUTH.ACTIVATE, values.phone)}
+            onClick={() => onNavigate(ROUTES.AUTH.ACTIVATE, values.email)}
             className="cursor-pointer underline decoration-border-strong underline-offset-2 transition-colors hover:text-text-primary"
           >
             kích hoạt lần đầu
@@ -129,8 +129,8 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
           void handleSubmit()
         }}
         onForgotPassword={() => onNavigate(ROUTES.AUTH.FORGOT_PASSWORD)}
-        onRegister={() => onNavigate(ROUTES.AUTH.REGISTER, values.phone)}
-        onActivateAccount={() => onNavigate(ROUTES.AUTH.ACTIVATE, values.phone)}
+        onRegister={() => onNavigate(ROUTES.AUTH.REGISTER, values.email)}
+        onActivateAccount={() => onNavigate(ROUTES.AUTH.ACTIVATE, values.email)}
       />
     </AuthSplitLayout>
   )

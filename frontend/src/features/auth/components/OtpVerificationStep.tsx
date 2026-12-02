@@ -2,11 +2,11 @@ import type { FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { OtpInput } from '@/components/ui/OtpInput'
-import { formatDisplayPhone, formatMmSs } from '@/utils/format'
+import { formatMmSs } from '@/utils/format'
 import type { LoginBannerState } from '../types/auth.types'
 
 export interface OtpVerificationStepProps {
-  phone: string
+  email: string
   otp: string
   secondsLeft: number
   resendCooldown: number
@@ -31,7 +31,7 @@ export interface OtpVerificationStepProps {
  * Matches Figma 31:241 (normal state) and 79:104 (exhausted/expired error state).
  */
 export function OtpVerificationStep({
-  phone,
+  email,
   otp,
   secondsLeft,
   resendCooldown,
@@ -55,7 +55,6 @@ export function OtpVerificationStep({
     onVerify()
   }
 
-  const formattedPhone = formatDisplayPhone(phone)
   const formattedTime = formatMmSs(secondsLeft)
   const canResendNow = isLocked || resendCooldown <= 0
 
@@ -81,7 +80,7 @@ export function OtpVerificationStep({
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
           {infoNotice ??
-            'Nhập 6 chữ số đã được gửi qua tin nhắn SMS để xác minh số điện thoại của bạn.'}
+            'Nhập 6 chữ số đã được gửi qua Email để xác minh địa chỉ email của bạn.'}
         </p>
       </div>
 
@@ -97,13 +96,13 @@ export function OtpVerificationStep({
         <InlineBanner
           variant="info"
           title={`Mã OTP giả lập (DEV): ${devOtpHint}`}
-          description="Tự động hiển thị khi đang bật mock SMS. Bạn có thể nhập mã này để đi tiếp, hoặc nhập sai để kiểm thử giới hạn 5 lần."
+          description="Tự động hiển thị khi đang bật mock Email OTP. Bạn có thể nhập mã này để đi tiếp, hoặc nhập sai để kiểm thử giới hạn 5 lần."
         />
       )}
 
       <div className="flex w-full flex-col items-start gap-[10px]">
         <div className="flex w-full items-center justify-between gap-2 font-sans text-[13px] font-medium leading-[1.5]">
-          <span className="text-text-primary">Gửi tới {formattedPhone}</span>
+          <span className="truncate text-text-primary">Gửi tới {email}</span>
           <span className={isExpired ? 'text-status-danger' : 'text-brand-orange'}>
             Hết hạn sau {formattedTime}
           </span>
@@ -187,7 +186,7 @@ export function OtpVerificationStep({
       )}
 
       <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-        Chưa nhận được SMS? Kiểm tra lại số điện thoại hoặc liên hệ 1900 6868.
+        Chưa nhận được Email? Kiểm tra thư mục Spam hoặc liên hệ 1900 6868.
       </p>
     </form>
   )

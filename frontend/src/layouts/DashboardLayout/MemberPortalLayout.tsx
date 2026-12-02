@@ -87,7 +87,7 @@ export function MemberPortalLayout({
       portalLabel="Cổng Học viên"
       navItems={navItems}
       userFullName={session?.user.fullName ?? 'Nguyễn Minh Khôi'}
-      userPhone={session?.user.phone ?? '0912345678'}
+      userEmail={session?.user.email ?? 'khoi.nguyen@example.com'}
       isLoggingOut={isLoggingOut}
       onLogout={() => {
         void logout()

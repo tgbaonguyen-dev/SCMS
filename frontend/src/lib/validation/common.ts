@@ -2,7 +2,7 @@
  * SRS Table 2-8 — Shared input validation helpers:
  * - Password: 8–64 chars, at least 1 letter and 1 digit
  * - Full name: 2–100 chars, Vietnamese letters and spaces
- * - Email: optional, valid format, max 254 chars
+ * - Email: required login identifier, valid format, max 254 chars (normalized lowercase)
  * - OTP: exactly 6 digits
  */
 
@@ -26,9 +26,13 @@ export function isValidFullName(name: string): boolean {
   return trimmed.length >= 2 && trimmed.length <= 100 && FULL_NAME_REGEX.test(trimmed)
 }
 
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
 export function isValidEmail(email: string): boolean {
-  const trimmed = email.trim()
-  return trimmed.length <= 254 && EMAIL_REGEX.test(trimmed)
+  const normalized = normalizeEmail(email)
+  return normalized.length > 0 && normalized.length <= 254 && EMAIL_REGEX.test(normalized)
 }
 
 export function isValidOtp(otp: string): boolean {

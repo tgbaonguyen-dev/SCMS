@@ -7,7 +7,7 @@ import { resetPasswordApi, sendOtpApi } from '@/features/auth/api/authApi'
 import { OtpVerificationStep } from '@/features/auth/components/OtpVerificationStep'
 import { SetPasswordStep } from '@/features/auth/components/SetPasswordStep'
 import { useOtpStep } from '@/features/auth/hooks/useOtpStep'
-import { validatePhoneStep, validateSetPassword } from '@/features/auth/schemas/authFlowSchemas'
+import { validateEmailStep, validateSetPassword } from '@/features/auth/schemas/authFlowSchemas'
 import {
   LOGIN_BANNER_VARIANT,
   OTP_PURPOSE,
@@ -27,16 +27,16 @@ export interface ForgotPasswordPageProps {
 type ForgotStep = 1 | 2 | 3
 
 function ForgotOtpBridge({
-  phone,
+  email,
   otpMeta,
   onVerified,
 }: {
-  phone: string
+  email: string
   otpMeta: SendOtpResponse
   onVerified: (token: string) => void
 }) {
   const otpState = useOtpStep({
-    phone,
+    email,
     purpose: OTP_PURPOSE.ForgotPassword,
     initialOtpMeta: otpMeta,
     onVerified,
@@ -44,7 +44,7 @@ function ForgotOtpBridge({
 
   return (
     <OtpVerificationStep
-      phone={phone}
+      email={email}
       otp={otpState.otp}
       secondsLeft={otpState.secondsLeft}
       resendCooldown={otpState.resendCooldown}
@@ -57,7 +57,7 @@ function ForgotOtpBridge({
       isResending={otpState.isResending}
       inlineError={otpState.inlineError}
       errorBanner={otpState.errorBanner}
-      infoNotice="Nếu số điện thoại đã đăng ký và đang hoạt động, mã xác thực 6 chữ số sẽ được gửi qua SMS."
+      infoNotice="Nếu email đã đăng ký và đang hoạt động, mã xác thực 6 chữ số sẽ được gửi qua Email."
       devOtpHint={otpState.devOtpHint}
       onOtpChange={otpState.handleOtpChange}
       onVerify={() => {
@@ -77,9 +77,9 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
   const { showToast } = useToast()
 
   const [step, setStep] = useState<ForgotStep>(1)
-  const [phoneInput, setPhoneInput] = useState('')
-  const [normalizedPhone, setNormalizedPhone] = useState('')
-  const [phoneError, setPhoneError] = useState<string | undefined>()
+  const [emailInput, setEmailInput] = useState('')
+  const [normalizedEmail, setNormalizedEmail] = useState('')
+  const [emailError, setEmailError] = useState<string | undefined>()
   const [step1Banner, setStep1Banner] = useState<LoginBannerState | null>(null)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
   const [otpMeta, setOtpMeta] = useState<SendOtpResponse | null>(null)
@@ -97,21 +97,21 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
     event.preventDefault()
     setStep1Banner(null)
 
-    const validation = validatePhoneStep(phoneInput)
+    const validation = validateEmailStep(emailInput)
     if (!validation.isValid) {
-      setPhoneError(validation.error)
+      setEmailError(validation.error)
       return
     }
 
-    setPhoneError(undefined)
+    setEmailError(undefined)
     setIsSendingOtp(true)
 
     try {
       const meta = await sendOtpApi({
-        phone: validation.normalizedPhone,
+        email: validation.normalizedEmail,
         purpose: OTP_PURPOSE.ForgotPassword,
       })
-      setNormalizedPhone(validation.normalizedPhone)
+      setNormalizedEmail(validation.normalizedEmail)
       setOtpMeta(meta)
       setStep(2)
     } catch (error) {
@@ -153,7 +153,7 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
     try {
       await resetPasswordApi({
         verificationToken,
-        phone: normalizedPhone,
+        email: normalizedEmail,
         newPassword: passwordValues.password,
       })
 
@@ -173,13 +173,13 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
     } finally {
       setIsResetting(false)
     }
-  }, [normalizedPhone, onNavigate, passwordValues, showToast, verificationToken])
+  }, [normalizedEmail, onNavigate, passwordValues, showToast, verificationToken])
 
   const topRightConfig =
     step === 1
       ? { label: 'Quay lại Đăng nhập', action: () => onNavigate(ROUTES.AUTH.LOGIN) }
       : step === 2
-        ? { label: 'Đổi số điện thoại', action: () => setStep(1) }
+        ? { label: 'Đổi email', action: () => setStep(1) }
         : { label: 'Quay lại', action: () => setStep(2) }
 
   return (
@@ -200,7 +200,7 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
               QUÊN MẬT KHẨU
             </h1>
             <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-              Nhập số điện thoại gắn với tài khoản của bạn để nhận mã OTP đặt lại mật khẩu.
+              Nhập địa chỉ email gắn với tài khoản của bạn để nhận mã OTP đặt lại mật khẩu.
             </p>
             <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
               <span className="text-brand-orange">*</span> Thông tin bắt buộc
@@ -216,18 +216,18 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
           )}
 
           <TextField
-            label="Số điện thoại tài khoản"
+            label="Email tài khoản"
             required
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="Nhập số điện thoại (ví dụ: 0912 345 678)"
-            value={phoneInput}
-            error={phoneError}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="Nhập email (ví dụ: ten@example.com)"
+            value={emailInput}
+            error={emailError}
             disabled={isSendingOtp}
             onChange={(event) => {
-              setPhoneInput(event.target.value)
-              setPhoneError(undefined)
+              setEmailInput(event.target.value)
+              setEmailError(undefined)
               setStep1Banner(null)
             }}
           />
@@ -239,18 +239,18 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
             isLoading={isSendingOtp}
             loadingText="ĐANG GỬI MÃ OTP..."
           >
-            GỬI MÃ OTP SMS
+            GỬI MÃ OTP QUA EMAIL
           </Button>
 
           <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-            Mất số điện thoại cũ? Mang CCCD đến quầy lễ tân để được hỗ trợ đổi SĐT mới.
+            Mất quyền truy cập email cũ? Mang CCCD đến quầy lễ tân để được hỗ trợ đổi email mới.
           </p>
         </form>
       )}
 
       {step === 2 && otpMeta && (
         <ForgotOtpBridge
-          phone={normalizedPhone}
+          email={normalizedEmail}
           otpMeta={otpMeta}
           onVerified={(token) => {
             setVerificationToken(token)
@@ -261,7 +261,7 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
 
       {step === 3 && (
         <SetPasswordStep
-          phone={normalizedPhone}
+          email={normalizedEmail}
           heading="ĐẶT MẬT KHẨU MỚI"
           subtitleSuffix="đã xác minh thành công. Thiết lập mật khẩu mới để khôi phục quyền truy cập."
           submitLabel="ĐẶT LẠI MẬT KHẨU"

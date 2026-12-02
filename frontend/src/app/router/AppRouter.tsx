@@ -50,6 +50,7 @@ function createPreviewMemberSession(): AuthSession {
       id: 'mock-member-001',
       memberCode: 'M000123',
       fullName: 'Nguyễn Minh Khôi',
+      email: 'khoi.nguyen@example.com',
       phone: '0912345678',
       role: USER_ROLE.Member,
       permissions: [],
@@ -58,7 +59,7 @@ function createPreviewMemberSession(): AuthSession {
 }
 
 interface StaffPortalPlaceholderProps {
-  onNavigate: (path: string, stateOrPhone?: string | Record<string, string>) => void
+  onNavigate: (path: string, stateOrEmail?: string | Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
 
@@ -82,7 +83,7 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
       portalLabel={getPortalLabel(session.user.role)}
       navItems={navItems}
       userFullName={session.user.fullName}
-      userPhone={session.user.phone}
+      userEmail={session.user.email}
       isLoggingOut={isLoggingOut}
       onLogout={() => {
         void logout()
@@ -105,7 +106,7 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
         <InlineBanner
           variant="success"
           title="Phiên đăng nhập đang hoạt động"
-          description={`Tài khoản ${session.user.fullName} (${session.user.phone}) · Vai trò: ${session.user.role}.`}
+          description={`Tài khoản ${session.user.fullName} (${session.user.email}) · Vai trò: ${session.user.role}.`}
         />
 
         <div className="flex flex-wrap items-center gap-[12px]">
@@ -139,23 +140,23 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
 export function AppRouter() {
   const { session, isAuthenticated, lastLogoutReason, setSession } = useAuth()
   const [pathname, setPathname] = useState<string>(() => window.location.pathname)
-  const [prefillPhone, setPrefillPhone] = useState<string>('')
+  const [prefillEmail, setPrefillEmail] = useState<string>('')
   const [routeState, setRouteState] = useState<Record<string, string>>({})
 
   const navigate = useCallback(
-    (nextPath: string, stateOrPhone?: string | Record<string, string>) => {
+    (nextPath: string, stateOrEmail?: string | Record<string, string>) => {
       let resolvedPath = nextPath
-      if (typeof stateOrPhone === 'string') {
-        setPrefillPhone(stateOrPhone)
+      if (typeof stateOrEmail === 'string') {
+        setPrefillEmail(stateOrEmail)
         setRouteState({})
-      } else if (stateOrPhone && typeof stateOrPhone === 'object') {
-        setPrefillPhone('')
-        setRouteState(stateOrPhone)
-        if (nextPath === ROUTES.PUBLIC.CLASS_DETAIL && stateOrPhone.classId) {
-          resolvedPath = `/classes/${encodeURIComponent(stateOrPhone.classId)}`
+      } else if (stateOrEmail && typeof stateOrEmail === 'object') {
+        setPrefillEmail('')
+        setRouteState(stateOrEmail)
+        if (nextPath === ROUTES.PUBLIC.CLASS_DETAIL && stateOrEmail.classId) {
+          resolvedPath = `/classes/${encodeURIComponent(stateOrEmail.classId)}`
         }
       } else {
-        setPrefillPhone('')
+        setPrefillEmail('')
         setRouteState({})
       }
 
@@ -234,10 +235,10 @@ export function AppRouter() {
 
   switch (pathname) {
     case ROUTES.AUTH.REGISTER:
-      return <RegisterPage initialPhone={prefillPhone} onNavigate={navigate} />
+      return <RegisterPage initialEmail={prefillEmail} onNavigate={navigate} />
 
     case ROUTES.AUTH.ACTIVATE:
-      return <ActivateAccountPage initialPhone={prefillPhone} onNavigate={navigate} />
+      return <ActivateAccountPage initialEmail={prefillEmail} onNavigate={navigate} />
 
     case ROUTES.AUTH.FORGOT_PASSWORD:
       return <ForgotPasswordPage onNavigate={navigate} />

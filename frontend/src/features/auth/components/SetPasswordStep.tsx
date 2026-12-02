@@ -2,7 +2,6 @@ import type { FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
-import { formatDisplayPhone } from '@/utils/format'
 import type {
   LoginBannerState,
   SetPasswordErrors,
@@ -10,7 +9,7 @@ import type {
 } from '../types/auth.types'
 
 export interface SetPasswordStepProps {
-  phone: string
+  email: string
   heading: string
   subtitlePrefix?: string
   subtitleSuffix: string
@@ -32,9 +31,9 @@ export interface SetPasswordStepProps {
  * Shared Step 3/3 Password Setup UI for A02 (31:280), A03 (31:376), and A04 (31:469).
  */
 export function SetPasswordStep({
-  phone,
+  email,
   heading,
-  subtitlePrefix = 'Số điện thoại',
+  subtitlePrefix = 'Email',
   subtitleSuffix,
   submitLabel,
   loadingLabel,
@@ -68,7 +67,7 @@ export function SetPasswordStep({
           {heading}
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-          {subtitlePrefix} {formatDisplayPhone(phone)} {subtitleSuffix}
+          {subtitlePrefix} {email} {subtitleSuffix}
         </p>
         <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
           <span className="text-brand-orange">*</span> Thông tin bắt buộc
