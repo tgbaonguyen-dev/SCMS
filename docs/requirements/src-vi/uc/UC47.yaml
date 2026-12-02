@@ -1,0 +1,50 @@
+id: UC47
+name: Xem lịch sử tập luyện
+priority: Should Have
+actors: Học viên
+summary: Học viên xem theo từng lớp lịch sử điểm danh, kế hoạch tập hiện hành, kết quả từng buổi, nhận xét tiến độ và tin của Huấn luyện viên gửi cho mình.
+trigger: Học viên muốn theo dõi quá trình học, hoặc chọn một thông báo về kế hoạch, nhận xét hay tin của Huấn luyện viên.
+pre:
+  - Học viên đã đăng nhập.
+post:
+  - "Thành công: Học viên xem được dữ liệu tập luyện của mình. Dữ liệu không thay đổi, trừ trạng thái đã xem của tin."
+  - "Thất bại: không có dữ liệu nào được hiển thị hoặc thay đổi."
+refs: FR-4.5, FR-4.10, NFR-1
+main:
+  - actor: Mở "Lớp của tôi".
+    system: Hiển thị các lớp Học viên đã thanh toán, chia thành Đang học, Sắp học và Đã kết thúc. Mỗi lớp gồm tên, Huấn luyện viên, thời gian, số tin chưa xem.
+  - actor: Chọn một lớp.
+    system: Hiển thị năm mục Điểm danh, Kế hoạch, Kết quả, Nhận xét, Tin của Huấn luyện viên. Mặc định mở mục Điểm danh.
+  - actor: Xem mục Điểm danh.
+    system: Hiển thị từng buổi gồm ngày, giờ, trạng thái Có mặt, Đi trễ, Vắng hoặc Chưa điểm danh. Buổi đã hủy có nhãn "Đã hủy". Có tỷ lệ có mặt của lớp.
+  - actor: Chọn mục Kế hoạch.
+    system: Hiển thị phiên bản hiện hành của kế hoạch cả lớp và kế hoạch cá nhân của Học viên, kèm ngày hiệu lực và ngày cập nhật.
+  - actor: Chọn mục Kết quả.
+    system: Hiển thị kết quả từng buổi gồm mức hoàn thành, ghi chú và các chỉ số.
+  - actor: Chọn mục Nhận xét.
+    system: Hiển thị nhận xét tiến độ mới nhất trước, kèm ngày và tên Huấn luyện viên.
+  - actor: Chọn mục Tin của Huấn luyện viên và mở một tin.
+    system: Hiển thị tiêu đề, nội dung, nhãn "Bài tập về nhà", hạn (nếu có) và nút "Đã xem".
+  - actor: Chọn "Đã xem".
+    system: Lưu trạng thái đã xem của tin. Giảm số tin chưa xem của lớp. Huấn luyện viên thấy số người đã xem tăng (UC46).
+alt:
+  - from: 1
+    actor: Học viên chọn một thông báo về kế hoạch, nhận xét hoặc tin của Huấn luyện viên.
+    system: Mở thẳng lớp và mục tương ứng. Quay lại bước 4, 6 hoặc 7 của luồng cơ bản tùy loại thông báo.
+  - from: 3
+    actor: ""
+    system: Khi Học viên mở một mục Điểm danh, Kế hoạch, Kết quả, Nhận xét hoặc Tin của Huấn luyện viên, mục đó chưa có dữ liệu. Hiển thị "Chưa có dữ liệu" cho mục đó. Học viên chọn mục khác như các bước 4 đến 7 của luồng cơ bản.
+exc:
+  - from: 2
+    actor: Học viên mở lớp mà mình không có đăng ký đã thanh toán (ví dụ qua đường dẫn).
+    system: API trả lỗi 403, báo "Bạn không có quyền xem lớp này". Use case kết thúc.
+  - from: 1
+    actor: ""
+    system: Khi mở "Lớp của tôi", Học viên chưa có lớp nào đã thanh toán. Hiển thị "Bạn chưa có lớp nào" và liên kết tới danh sách lớp đang mở (UC19). Use case kết thúc.
+rules:
+  - Học viên chỉ thấy dữ liệu của mình (NFR-1).
+  - Kế hoạch cả lớp hiển thị cho mọi học viên đã thanh toán. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).
+  - Chỉ hiển thị phiên bản hiện hành của kế hoạch.
+  - Use case không thay đổi dữ liệu, trừ trạng thái đã xem của tin.
+data:
+  - [Lớp, Lớp cần xem, Có, Lớp Học viên đã thanh toán, Bơi cơ bản – tối 2-4-6]

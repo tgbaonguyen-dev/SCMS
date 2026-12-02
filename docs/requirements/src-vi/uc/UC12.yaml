@@ -1,0 +1,75 @@
+id: UC12
+name: Quản lý tài khoản nhân sự
+priority: Must Have
+actors: Quản lý
+summary: Quản lý tạo, xem, sửa, khóa, mở khóa tài khoản Huấn luyện viên, Lễ tân, Quản lý và đặt lại mật khẩu cho nhân sự.
+trigger: Trung tâm tuyển thêm nhân sự, nhân sự nghỉ việc, hoặc nhân sự quên mật khẩu.
+pre:
+  - Quản lý đã đăng nhập.
+post:
+  - "Thành công: tài khoản được tạo hoặc cập nhật. Tạo, khóa, mở khóa, đặt lại mật khẩu được ghi nhật ký."
+  - "Thất bại: tài khoản giữ nguyên."
+refs: FR-1.7, FR-1.19, NFR-11, NFR-14
+main:
+  - actor: Mở "Nhân sự".
+    system: Hiển thị danh sách gồm họ tên, SĐT, vai trò, trạng thái. Có bộ lọc theo vai trò và trạng thái, ô tìm kiếm và nút "Thêm nhân sự".
+  - actor: Chọn "Thêm nhân sự".
+    system: Hiển thị biểu mẫu Họ tên, Số điện thoại, Email (tùy chọn), Vai trò (Huấn luyện viên, Lễ tân hoặc Quản lý).
+  - actor: Nhập thông tin và chọn "Lưu".
+    system: Kiểm tra dữ liệu và kiểm tra SĐT chưa thuộc tài khoản nào.
+  - actor: ""
+    system: Tạo tài khoản Hoạt động với mật khẩu tạm ngẫu nhiên, đánh dấu phải đổi ở lần đăng nhập đầu. Nếu là Huấn luyện viên thì tạo hồ sơ Huấn luyện viên trống. Ghi nhật ký.
+  - actor: ""
+    system: Hiển thị mật khẩu tạm một lần kèm nút "Sao chép" và cảnh báo "Mật khẩu này sẽ không hiển thị lại". Quản lý trao mật khẩu cho nhân sự.
+alt:
+  - from: 1
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự, chọn "Sửa", đổi họ tên hoặc email rồi chọn "Lưu".
+    system: Kiểm tra dữ liệu như bước 3, lưu thay đổi và báo "Đã cập nhật nhân sự". Use case kết thúc.
+  - from: 1
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự Hoạt động, chọn "Khóa tài khoản" và nhập lý do.
+    system: Kiểm tra điều kiện khóa, hỏi xác nhận. Sau khi xác nhận, tài khoản chuyển Đã khóa, mọi phiên bị thu hồi, ghi nhật ký kèm lý do. Use case kết thúc.
+  - from: 1
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự Đã khóa và chọn "Mở khóa".
+    system: Tài khoản trở lại Hoạt động, ghi nhật ký. Báo "Đã mở khóa tài khoản". Use case kết thúc.
+  - from: 1
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự và chọn "Đặt lại mật khẩu".
+    system: Hỏi xác nhận. Sinh mật khẩu tạm mới như bước 4 và 5, thu hồi mọi phiên của nhân sự đó, ghi nhật ký. Use case kết thúc.
+  - from: 1
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một Huấn luyện viên và chọn "Hồ sơ Huấn luyện viên".
+    system: Chuyển sang UC18 để Quản lý sửa hồ sơ công khai của Huấn luyện viên. Use case kết thúc.
+exc:
+  - from: 1
+    actor: Khi khóa tài khoản, Quản lý chọn khóa chính tài khoản của mình.
+    system: Báo "Bạn không thể tự khóa tài khoản của mình". Trạng thái giữ nguyên. Use case kết thúc.
+  - from: 1
+    actor: Khi khóa tài khoản, Quản lý chọn khóa Quản lý hoạt động cuối cùng.
+    system: Báo "Hệ thống cần ít nhất một Quản lý hoạt động". Trạng thái giữ nguyên. Use case kết thúc.
+  - from: 1
+    actor: Khi khóa tài khoản, Quản lý chọn khóa một Huấn luyện viên còn buổi chưa diễn ra (buổi phụ trách hoặc buổi dạy thay).
+    system: Báo "Huấn luyện viên còn buổi chưa diễn ra" kèm danh sách buổi và liên kết đổi Huấn luyện viên, gán dạy thay (UC31). Không khóa. Use case kết thúc.
+  - from: 1
+    actor: Khi khóa tài khoản, Quản lý không nhập lý do hoặc nhập lý do dưới 5 ký tự.
+    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không khóa. Quản lý nhập lại lý do.
+  - from: 1
+    actor: Khi được hỏi xác nhận khóa tài khoản hoặc đặt lại mật khẩu, Quản lý chọn "Hủy".
+    system: Đóng hộp xác nhận, tài khoản giữ nguyên. Use case kết thúc.
+  - from: 3
+    actor: Khi thêm hoặc sửa nhân sự, Quản lý bỏ trống trường bắt buộc hoặc nhập sai định dạng.
+    system: Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi thêm nhân sự, Quản lý nhập SĐT đã thuộc một tài khoản.
+    system: Báo "Số điện thoại đã được đăng ký", không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.
+rules:
+  - Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu (FR-1.7). Mật khẩu tạm chỉ hiển thị một lần.
+  - Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo (FR-1.7).
+  - Không ai tự khóa được tài khoản của mình. Hệ thống luôn còn ít nhất một Quản lý hoạt động (FR-1.7).
+  - Không khóa được Huấn luyện viên còn buổi chưa diễn ra, kể cả buổi dạy thay. Quản lý phải đổi Huấn luyện viên hoặc gán dạy thay trước (FR-1.7, FR-2.20, FR-2.21).
+  - Khóa tài khoản và đặt lại mật khẩu thu hồi mọi phiên của người đó (NFR-14). Khóa có bước xác nhận (NFR-11).
+  - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Huấn luyện viên tự điền (FR-1.19).
+  - Mỗi tài khoản có đúng một vai trò. Vai trò và SĐT không sửa ở luồng "Sửa".
+data:
+  - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Lê Minh Tuấn]
+  - [Số điện thoại, Định danh đăng nhập, Có, "10 chữ số, bắt đầu bằng 0, chưa được dùng", "0903456789"]
+  - [Email, Chỉ để nhận thông báo, Không, "Đúng định dạng email, tối đa 254 ký tự", tuan.le@example.com]
+  - [Vai trò, "", Có, "Huấn luyện viên, Lễ tân hoặc Quản lý", Huấn luyện viên]
+  - [Lý do khóa, "", Có khi khóa, 5–500 ký tự, Nghỉ việc từ 01/12/2026]

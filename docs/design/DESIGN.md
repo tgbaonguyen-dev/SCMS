@@ -1,0 +1,28 @@
+# Thiết kế hệ thống – SCMS (Kinetra)
+
+Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.1-2026-12-02/`.
+
+---
+
+## 1. Kiến trúc tổng thể
+
+- **Mô hình:** Monolith 3 tầng (`SCMS.Api → SCMS.Business → SCMS.Data`) + `SCMS.Domain` dùng chung, bên trong chia thư mục theo 10 nghiệp vụ (`Identity`, `Membership`, `Scheduling`, `Payments`, `Training`, `Support`, `AI`, `Reporting`, `Notifications`, `Audit`).
+- **Luồng request:** `Frontend (React 19 + TS)` → `Controller` (HTTP + `[RequirePermission]`) → `Service` (nghiệp vụ, FluentValidation, DTO) → `Repository` (truy vấn EF Core riêng theo aggregate, **không** gọi `SaveChanges`) → `Service` gọi `_unitOfWork.SaveChangesAsync()` **đúng 1 lần** cuối mỗi nghiệp vụ → `PostgreSQL 17`.
+- **Tác vụ nền:** Hangfire lưu trực tiếp trên PostgreSQL (schema riêng), không dùng Redis. Xử lý cả 11 tác vụ định kỳ lẫn hàng đợi gửi + retry SMS/Email (`[AutomaticRetry]`).
+- **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `ISmsSender`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test.
+- **Biểu đồ kiến trúc:** Lưu tại `docs/design/diagrams/` (C4 C1–C3, ERD xuất PNG, biểu đồ hoạt động/trạng thái).
+
+---
+
+## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.1-2026-12-02)
+
+| Hạng mục | Quy ước đã chốt | Lý do |
+|---|---|---|
+| **Kiểu khóa chính (ID)** | `smallint` (`roles`, `permissions`); `int` (35 bảng nghiệp vụ); `bigint` (5 bảng log/tần suất cao: `otp_codes`, `refresh_tokens`, `check_ins`, `notifications`, `audit_logs`) | Tối ưu cho phạm vi 1 trung tâm (2,14 tỷ dòng dư dả), giảm 50% dung lượng PK/FK/Index, tự nhiên trong C# |
+| **Độ dài chuỗi** | Văn bản tự do lưu `text` ở DB, ràng buộc độ dài bằng `FluentValidation` ở Backend. Chỉ dùng `varchar(n)` cho mã định danh cấu trúc cố định (`phone`, `member_code`, `order_code`, `receipt_no`, `code`, `key`…) | Trên PostgreSQL, `text` và `varchar(n)` có hiệu năng và lưu trữ giống hệt nhau; đổi độ dài không cần chạy EF Migration |
+| **Enum** | Lưu chuỗi `varchar(30)` ở DB (không dùng PostgreSQL native `ENUM`, không CHECK cứng danh sách enum), quản lý giá trị tại `SCMS.Domain/Enums/` qua EF Core `.HasConversion<string>()` | Dev thêm giá trị enum mới chỉ sửa C#, không tốn migration DB |
+| **Xóa mềm (Soft Delete)** | Dùng `deleted_at timestamptz` (không xóa cứng) trên `progress_notes`, `body_measurements`, `sports`, `courses`, `membership_plans`, `classes`, `holiday_closures` + EF Core Global Query Filter + partial unique `WHERE deleted_at IS NULL` | Bảo toàn dữ liệu tra cứu/đối chiếu, tránh mất dấu lịch sử |
+| **Ngày trong tuần (`days_of_week`)** | Chuẩn **ISO 8601**: `1 = Thứ 2 … 7 = Chủ nhật` (khác `System.DayOfWeek` của .NET nơi Chủ nhật = `0`). Có helper chuyển đổi trong `SCMS.Domain` | Khớp lịch Việt Nam (tuần bắt đầu từ Thứ 2), dễ đọc trên DB và API |
+| **Toàn vẹn ở tầng DB** | `xmin` làm RowVersion (`classes`, `orders`, `payments`, `system_settings`); `btree_gist` trên `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) và `holiday_closures`; functional unique `LOWER(TRIM(name))` cho danh mục; partial unique trên `enrollments`, `orders`, `invoices`; trigger chặn `UPDATE/DELETE` trên `invoices` & `audit_logs` | Chống race condition và đảm bảo toàn vẹn dữ liệu ngay cả khi có nhiều request đồng thời |
+| **Gửi SMS/Email & retry** | Không dùng bảng queue riêng (`notification_deliveries` đã bỏ); dùng trực tiếp Hangfire + Serilog | Tránh làm trùng cơ chế queue/retry của Hangfire |
+| **Cách dựng EF Core** | **Database-First (DB-First)**: viết `docs/db/<latest>/schema.sql` đầy đủ (`btree_gist`, unique, CHECK, trigger, seed data) → chạy lên PostgreSQL 17 → `dotnet ef dbcontext scaffold` vào `SCMS.Domain` & `SCMS.Data` | Chủ động kiểm soát toàn bộ tính năng PostgreSQL trước, rồi sinh Entity/DbContext khớp 100% DB thật |

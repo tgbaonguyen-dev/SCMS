@@ -1,0 +1,889 @@
+// =====================================================================
+// Sports Center Management System (SCMS) – ERD cho dbdiagram.io
+// Nguồn: SRS v0.7 (SRS-SCMS-VI.md). CSDL: PostgreSQL, EF Core + Npgsql.
+// Quy ước:
+//   - Khóa chính bigint identity, tên bảng và cột dạng snake_case.
+//   - Tiền: bigint (VND, số nguyên, không âm). Thời điểm: timestamptz (UTC).
+//   - Trạng thái lưu dạng chuỗi (enum ở dưới chỉ để hiển thị và kiểm tra).
+//   - Các bảng của Hangfire nằm ở schema riêng, không vẽ ở đây.
+// =====================================================================
+
+Project SCMS {
+  database_type: 'PostgreSQL'
+  Note: 'ERD theo SRS v0.7. Bản này không có hàng chờ.'
+}
+
+// ---------------------------------------------------------------------
+// Enum
+// ---------------------------------------------------------------------
+Enum account_status {
+  PENDING_ACTIVATION [note: 'Chưa kích hoạt']
+  ACTIVE [note: 'Hoạt động']
+  LOCKED [note: 'Đã khóa']
+}
+Enum gender {
+  MALE
+  FEMALE
+  OTHER
+}
+Enum otp_purpose {
+  REGISTER
+  ACTIVATE
+  RESET_PASSWORD
+  CHANGE_PHONE
+}
+Enum course_level {
+  BASIC [note: 'Cơ bản']
+  INTERMEDIATE [note: 'Trung cấp']
+  ADVANCED [note: 'Nâng cao']
+}
+Enum course_status {
+  ACTIVE [note: 'Hoạt động']
+  DISCONTINUED [note: 'Ngừng mở']
+}
+Enum active_status {
+  ACTIVE
+  INACTIVE
+}
+Enum closure_type {
+  MAINTENANCE [note: 'Bảo trì']
+  EVENT [note: 'Sự kiện']
+  OTHER [note: 'Khác']
+}
+Enum closure_status {
+  ACTIVE [note: 'Có hiệu lực']
+  CANCELLED [note: 'Đã hủy']
+}
+Enum class_status {
+  DRAFT [note: 'Nháp']
+  OPEN [note: 'Mở đăng ký']
+  ONGOING [note: 'Đang diễn ra']
+  FINISHED [note: 'Kết thúc']
+  CANCELLED [note: 'Đã hủy']
+}
+Enum session_status {
+  SCHEDULED [note: 'Đã lên lịch']
+  COMPLETED [note: 'Hoàn thành']
+  CANCELLED [note: 'Đã hủy']
+}
+Enum enrollment_status {
+  PENDING_PAYMENT [note: 'Chờ thanh toán']
+  ENROLLED [note: 'Đã đăng ký']
+  EXPIRED [note: 'Hết hạn']
+  CANCELLED [note: 'Đã hủy']
+  AWAITING_CHOICE [note: 'Chờ chọn (lớp bị hủy)']
+  PENDING_DECISION [note: 'Chờ xử lý (quá 7 ngày)']
+  TRANSFERRED [note: 'Đã chuyển lớp']
+  AWAITING_REFUND [note: 'Chờ hoàn tiền']
+  REFUNDED [note: 'Đã hoàn']
+}
+Enum membership_status {
+  PENDING_PAYMENT [note: 'Chờ thanh toán']
+  PENDING_START [note: 'Chờ hiệu lực']
+  ACTIVE [note: 'Đang hiệu lực']
+  EXPIRED [note: 'Hết hạn']
+  CANCELLED [note: 'Đã hủy']
+}
+Enum order_type {
+  MEMBERSHIP
+  CLASS
+  CLASS_DIFFERENCE [note: 'Chênh lệch khi chuyển lớp']
+}
+Enum order_status {
+  PENDING [note: 'Chờ thanh toán']
+  PAID [note: 'Đã thanh toán']
+  EXPIRED [note: 'Hết hạn']
+  CANCELLED [note: 'Đã hủy']
+  NEEDS_REVIEW [note: 'Cần xử lý']
+  RESOLVED [note: 'Đã xử lý']
+}
+Enum review_reason {
+  LATE_NO_SEAT [note: 'Tiền về trễ, lớp hết chỗ']
+  CANCELLED_ORDER [note: 'Tiền về cho đơn đã hủy']
+  AMOUNT_MISMATCH [note: 'Số tiền không khớp']
+}
+Enum resolution {
+  ACCEPTED [note: 'Chấp nhận và hoàn tất']
+  TRANSFERRED [note: 'Chuyển lớp']
+  REFUNDED [note: 'Hoàn tiền']
+}
+Enum payment_method {
+  VIETQR
+  CASH
+}
+Enum receipt_kind {
+  ORIGINAL
+  VOID [note: 'Bản hủy']
+  ADJUSTMENT [note: 'Bản điều chỉnh']
+}
+Enum attendance_status {
+  PRESENT [note: 'Có mặt']
+  LATE [note: 'Đi trễ']
+  ABSENT [note: 'Vắng']
+}
+Enum ai_status {
+  PROCESSING [note: 'Đang xử lý']
+  DONE [note: 'Xong']
+  FAILED [note: 'Lỗi']
+}
+Enum ticket_category {
+  PAYMENT
+  CLASS
+  ACCOUNT
+  FACILITY [note: 'Cơ sở vật chất']
+  OTHER
+}
+Enum ticket_status {
+  NEW [note: 'Mới']
+  IN_PROGRESS [note: 'Đang xử lý']
+  DONE [note: 'Đã xong']
+}
+Enum delivery_channel {
+  SMS
+  EMAIL
+}
+Enum delivery_status {
+  QUEUED
+  SENT
+  FAILED
+}
+
+// ---------------------------------------------------------------------
+// 1. Tài khoản và phân quyền
+// ---------------------------------------------------------------------
+Table roles {
+  id smallint [pk]
+  code varchar(20) [not null, unique, note: 'MANAGER, COACH, MEMBER, RECEPTIONIST']
+  name varchar(50) [not null]
+  Note: 'Bốn vai trò cố định: Quản lý, Huấn luyện viên, Học viên, Lễ tân. Dữ liệu khởi tạo, không thêm vai trò mới. Mỗi tài khoản có đúng một vai trò.'
+}
+
+Table users {
+  id bigint [pk, increment]
+  phone varchar(10) [not null, unique, note: 'Định danh đăng nhập, 10 số, bắt đầu bằng 0']
+  password_hash varchar(255) [note: 'Null khi tài khoản Chưa kích hoạt']
+  full_name varchar(100) [not null]
+  email varchar(254)
+  role_id smallint [not null, ref: > roles.id]
+  status account_status [not null, default: 'ACTIVE']
+  must_change_password boolean [not null, default: false, note: 'Mật khẩu tạm của nhân sự']
+  failed_login_count smallint [not null, default: 0]
+  login_locked_until timestamptz [note: 'Tạm khóa 15 phút sau 5 lần sai']
+  lock_reason varchar(500)
+  last_login_at timestamptz
+  created_by bigint [ref: > users.id, note: 'Lễ tân đăng ký hộ, Quản lý tạo nhân sự']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Indexes {
+    role_id
+    status
+  }
+  Note: 'Mọi tài khoản (Học viên và nhân sự). Đăng nhập bằng SĐT + mật khẩu. Trạng thái Chưa kích hoạt (Lễ tân tạo hộ, chưa có mật khẩu), Hoạt động, Đã khóa. Dùng ở UC01–UC12.'
+}
+
+Table member_profiles {
+  user_id bigint [pk, ref: - users.id]
+  member_code varchar(7) [not null, unique, note: 'M + 6 chữ số']
+  date_of_birth date [not null]
+  gender gender [not null]
+  avatar_url varchar(500)
+  training_goal text
+  injury_note text [note: 'Chỉ Huấn luyện viên phụ trách và Quản lý xem']
+  health_answers jsonb [note: '9 câu khai báo dựa trên PAR-Q+: {heart_or_bp, chest_pain, dizziness, chronic_condition, medication, bone_joint, supervised_only, pregnant, recent_surgery}, mỗi câu true/false/null']
+  has_health_flag boolean [not null, default: false, note: 'Có ít nhất một câu Có, để hiện cảnh báo cho Huấn luyện viên']
+  health_note text
+  health_declared_at timestamptz
+  emergency_contact_name varchar(100) [note: 'Bắt buộc nếu dưới 16 tuổi']
+  emergency_contact_phone varchar(10)
+  ai_consent boolean [not null, default: false]
+  ai_consent_at timestamptz
+  Note: 'Hồ sơ riêng của Học viên, quan hệ 1–1 với users. Gồm mã thành viên, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp, sự đồng ý cho AI và khai báo sức khỏe (9 câu dựa trên PAR-Q+). Dùng ở UC07.'
+}
+
+Table coach_profiles {
+  user_id bigint [pk, ref: - users.id]
+  photo_url varchar(500)
+  bio text
+  years_experience smallint [note: '0–60']
+  specialties varchar(150)
+  certifications text[] [note: 'Tối đa 20 dòng']
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Hồ sơ công khai của Huấn luyện viên, quan hệ 1–1 với users. Hiện trên trang lớp và trang Huấn luyện viên. Dùng ở UC18.'
+}
+
+Table permissions {
+  id smallint [pk]
+  code varchar(50) [not null, unique, note: 'Ví dụ payment.cash']
+  name varchar(150) [not null]
+  group_name varchar(50) [not null]
+  parent_id smallint [ref: > permissions.id, note: 'Quyền cha (phụ thuộc)']
+  Note: 'Danh mục 35 quyền cấu hình được (ví dụ payment.cash). parent_id là quyền cha: bật con thì bật cha, tắt cha thì tắt con. Dữ liệu khởi tạo.'
+}
+
+Table role_permissions {
+  role_id smallint [not null, ref: > roles.id]
+  permission_id smallint [not null, ref: > permissions.id]
+  is_core boolean [not null, default: false, note: 'Quyền lõi, luôn bật']
+  is_default boolean [not null, note: 'Giá trị mặc định để khôi phục']
+  is_enabled boolean [not null]
+  updated_by bigint [ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (role_id, permission_id) [pk]
+  }
+  Note: 'Quyền của từng vai trò. Có dòng nghĩa là vai trò đó được phép nhận quyền. is_enabled là đang bật, is_core là quyền lõi luôn bật, is_default dùng cho nút Khôi phục mặc định. Chỉ có dòng cho Huấn luyện viên và Lễ tân. Dùng ở UC13.'
+}
+
+Table otp_codes {
+  id bigint [pk, increment]
+  phone varchar(10) [not null]
+  purpose otp_purpose [not null]
+  user_id bigint [ref: > users.id]
+  code_hash varchar(255) [not null]
+  expires_at timestamptz [not null, note: '5 phút']
+  attempt_count smallint [not null, default: 0, note: 'Tối đa 5']
+  consumed_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (phone, purpose, created_at)
+  }
+  Note: 'Mã OTP gửi qua SMS cho đăng ký, kích hoạt, quên mật khẩu, đổi SĐT. Chỉ lưu bản băm. Hết hạn 5 phút, sai tối đa 5 lần.'
+}
+
+Table refresh_tokens {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  token_hash varchar(255) [not null, unique]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  device_info varchar(200)
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    user_id
+  }
+  Note: 'Phiên đăng nhập. Thu hồi khi đăng xuất, đổi mật khẩu, khóa tài khoản, đổi SĐT.'
+}
+
+// ---------------------------------------------------------------------
+// 2. Danh mục: môn, khóa học, phòng, thiết bị
+// ---------------------------------------------------------------------
+Table sports {
+  id bigint [pk, increment]
+  name varchar(150) [not null, unique]
+  description text
+  image_url varchar(500)
+  status active_status [not null, default: 'ACTIVE']
+  Note: 'Danh mục môn học (Yoga, Bơi, Boxing…). Môn đã có khóa học thì chỉ ngừng sử dụng, không xóa. Dùng ở UC20.'
+}
+
+Table courses {
+  id bigint [pk, increment]
+  sport_id bigint [not null, ref: > sports.id]
+  name varchar(150) [not null]
+  level course_level
+  standard_sessions smallint [not null, note: '1–100']
+  min_capacity smallint [note: 'Cảnh báo thiếu sĩ số']
+  learning_outcome text [not null]
+  syllabus text [not null, note: 'Tối đa 10.000 ký tự']
+  suggested_price bigint [not null]
+  status course_status [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (sport_id, name) [unique]
+  }
+  Note: 'Khóa học: mẫu do Quản lý soạn gồm số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý. Lớp được mở từ khóa học. Không sửa khi có lớp đang mở hoặc đang học. Dùng ở UC22.'
+}
+
+Table rooms {
+  id bigint [pk, increment]
+  name varchar(150) [not null, unique]
+  room_type varchar(50) [not null]
+  capacity smallint [not null, note: '1–500']
+  area_m2 numeric(8,2)
+  location varchar(150)
+  description text
+  image_urls text[] [note: 'Tối đa 10 ảnh']
+  status active_status [not null, default: 'ACTIVE']
+  Note: 'Phòng tập: sức chứa, diện tích, vị trí, ảnh. Phòng Ngừng sử dụng không xếp được lớp mới. Dùng ở UC21.'
+}
+
+
+Table room_sports {
+  room_id bigint [not null, ref: > rooms.id]
+  sport_id bigint [not null, ref: > sports.id]
+  Indexes {
+    (room_id, sport_id) [pk]
+  }
+  Note: 'Môn phù hợp của từng phòng (nhiều–nhiều). Lớp chỉ xếp vào phòng phù hợp với môn của khóa (BR-15).'
+}
+
+Table equipment {
+  id bigint [pk, increment]
+  name varchar(150) [not null, unique]
+  group_name varchar(50) [not null]
+  unit varchar(50) [not null]
+  Note: 'Danh mục loại thiết bị (tạ, thảm, máy cardio…). Dùng ở UC21.'
+}
+
+Table room_equipment {
+  room_id bigint [not null, ref: > rooms.id]
+  equipment_id bigint [not null, ref: > equipment.id]
+  total_qty int [not null, note: '1–9.999']
+  broken_qty int [not null, default: 0, note: '0 ≤ broken ≤ total']
+  Indexes {
+    (room_id, equipment_id) [pk]
+  }
+  Note: 'Số lượng từng thiết bị trong từng phòng: tổng và đang hỏng. Báo hỏng qua phiếu hỗ trợ loại Cơ sở vật chất.'
+}
+
+Table room_closures {
+  id bigint [pk, increment]
+  room_id bigint [not null, ref: > rooms.id]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  closure_type closure_type [not null]
+  note varchar(500)
+  status closure_status [not null, default: 'ACTIVE']
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (room_id, starts_at)
+  }
+  Note: 'Chặn phòng theo khoảng thời gian (bảo trì, sự kiện, khác). Không xếp lớp hay buổi mới vào khoảng bị chặn. Dùng ở UC25.'
+}
+
+Table holiday_closures {
+  id bigint [pk, increment]
+  name varchar(150) [not null]
+  start_date date [not null]
+  end_date date [not null]
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Ngày nghỉ lễ do Quản lý nhập tay. Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch. Dùng ở UC26.'
+}
+
+
+// ---------------------------------------------------------------------
+// 3. Lớp và lịch
+// ---------------------------------------------------------------------
+Table classes {
+  id bigint [pk, increment]
+  course_id bigint [not null, ref: > courses.id]
+  name varchar(150) [not null]
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên phụ trách']
+  room_id bigint [not null, ref: > rooms.id, note: 'Phòng mặc định khi sinh lịch']
+  capacity smallint [not null, note: '≤ sức chứa phòng (BR-14)']
+  price bigint [not null, note: 'Có thể bằng 0']
+  start_date date [not null]
+  end_date date [not null, note: 'Tự tính khi sinh đủ số buổi']
+  days_of_week smallint[] [not null, note: 'Quy tắc lặp, ví dụ {1,3,5}']
+  start_time time [not null]
+  end_time time [not null]
+  status class_status [not null, default: 'DRAFT']
+  cancel_reason varchar(500)
+  is_emergency boolean [not null, default: false]
+  cancelled_at timestamptz
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Indexes {
+    course_id
+    coach_id
+    status
+  }
+  Note: 'Lớp: một đợt mở của một khóa học, có Huấn luyện viên phụ trách, phòng, sĩ số, giá, quy tắc lặp. Vòng đời Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Đã hủy. Dùng cột xmin của PostgreSQL làm RowVersion. Dùng ở UC23, UC24, UC32.'
+}
+
+Table sessions {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  seq_no smallint [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  room_id bigint [not null, ref: > rooms.id]
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên dạy buổi này (phụ trách hoặc dạy thay)']
+  is_substitute boolean [not null, default: false]
+  status session_status [not null, default: 'SCHEDULED']
+  cancel_reason varchar(500)
+  is_emergency boolean [not null, default: false]
+  Indexes {
+    (class_id, seq_no) [unique]
+    starts_at
+  }
+  Note: 'Buổi học sinh từ quy tắc lặp của lớp, đủ số buổi chuẩn. coach_id là Huấn luyện viên thực dạy (kể cả dạy thay). Ràng buộc loại trừ (btree_gist) trên tstzrange(starts_at, ends_at): không trùng phòng, không trùng Huấn luyện viên với các buổi chưa hủy (FR-2.5). Dùng ở UC23, UC30, UC31.'
+}
+
+// ---------------------------------------------------------------------
+// 4. Gói thành viên và lượt vào
+// ---------------------------------------------------------------------
+Table membership_plans {
+  id bigint [pk, increment]
+  name varchar(150) [not null, unique]
+  price bigint [not null, note: '> 0']
+  duration_days smallint [not null, note: '1–180']
+  description text
+  is_on_sale boolean [not null, default: true]
+  Note: 'Danh mục gói thành viên: giá, thời hạn (1–180 ngày). Gói đã bán thì chỉ ngừng bán, không xóa. Dùng ở UC14.'
+}
+
+Table memberships {
+  id bigint [pk, increment]
+  member_id bigint [not null, ref: > users.id]
+  plan_id bigint [not null, ref: > membership_plans.id]
+  start_date date [not null]
+  end_date date [not null]
+  price bigint [not null, note: 'Giá tại thời điểm mua']
+  status membership_status [not null, default: 'PENDING_PAYMENT']
+  created_by bigint [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (member_id, end_date)
+  }
+  Note: 'Gói Học viên đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.'
+}
+
+Table membership_adjustments {
+  id bigint [pk, increment]
+  membership_id bigint [not null, ref: > memberships.id]
+  days smallint [not null, note: '1–90']
+  reason varchar(500) [not null]
+  adjusted_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Lịch sử cộng bù ngày vào gói, bắt buộc lý do, được vượt trần 180 ngày. Dùng ở UC16.'
+}
+
+Table check_ins {
+  id bigint [pk, increment]
+  member_id bigint [not null, ref: > users.id]
+  checked_in_at timestamptz [not null, default: `now()`]
+  recorded_by bigint [not null, ref: > users.id]
+  Indexes {
+    (member_id, checked_in_at)
+  }
+  Note: 'Lượt vào trung tâm do Lễ tân bấm ghi nhận. Chỉ để thống kê, không chặn ai (BR-13). Dùng ở UC10.'
+}
+
+// ---------------------------------------------------------------------
+// 5. Đăng ký lớp và thanh toán
+// ---------------------------------------------------------------------
+Table enrollments {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [not null, ref: > users.id]
+  status enrollment_status [not null, default: 'PENDING_PAYMENT']
+  enrolled_at timestamptz
+  cancelled_at timestamptz
+  choice_deadline timestamptz [note: 'Hạn chọn phương án khi lớp bị hủy (7 ngày)']
+  transferred_to_id bigint [ref: - enrollments.id, note: 'Đăng ký mới khi chuyển lớp']
+  created_by bigint [ref: > users.id, note: 'Lễ tân đăng ký hộ']
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (class_id, member_id) [note: 'Unique một phần: chỉ với PENDING_PAYMENT, ENROLLED']
+    member_id
+  }
+  Note: 'Đăng ký lớp của Học viên. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.'
+}
+
+Table orders {
+  id bigint [pk, increment]
+  order_code varchar(10) [not null, unique, note: 'DH + 8 chữ số, dùng làm nội dung chuyển khoản']
+  member_id bigint [not null, ref: > users.id]
+  order_type order_type [not null]
+  membership_id bigint [ref: > memberships.id]
+  enrollment_id bigint [ref: > enrollments.id]
+  amount bigint [not null]
+  status order_status [not null, default: 'PENDING']
+  expires_at timestamptz [not null, note: '15 phút sau khi tạo']
+  paid_at timestamptz
+  provider_ref varchar(100) [note: 'Mã link hoặc QR ở dịch vụ thanh toán']
+  qr_content text
+  review_reason review_reason
+  resolution resolution
+  resolved_by bigint [ref: > users.id]
+  resolved_at timestamptz
+  resolution_note varchar(500)
+  created_by bigint [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (status, expires_at)
+    member_id
+  }
+  Note: 'Đơn thanh toán cho đúng một gói hoặc một đăng ký lớp. Hết hạn sau 15 phút. Khoản tiền bất thường (lớp hết chỗ, đơn đã hủy, lệch tiền) chuyển Cần xử lý. Dùng cột xmin làm RowVersion. Dùng ở UC15, UC27, UC35–UC37.'
+}
+
+Table payments {
+  id bigint [pk, increment]
+  order_id bigint [not null, ref: > orders.id]
+  method payment_method [not null]
+  amount bigint [not null]
+  provider_txn_id varchar(100) [unique, note: 'Idempotent webhook (FR-3.4)']
+  received_at timestamptz [not null]
+  cash_received bigint [note: 'Tiền khách đưa, để tính tiền thối']
+  collected_by bigint [ref: > users.id, note: 'Người thu tiền mặt']
+  is_duplicate boolean [not null, default: false, note: 'Trả trùng']
+  duplicate_resolution resolution
+  raw_payload jsonb
+  Indexes {
+    order_id
+    (collected_by, received_at)
+  }
+  Note: 'Giao dịch thực nhận (VietQR hoặc tiền mặt). provider_txn_id unique để webhook không ghi trùng. is_duplicate đánh dấu Trả trùng. Dùng ở UC35, UC36.'
+}
+
+Table invoices {
+  id bigint [pk, increment]
+  receipt_no varchar(20) [not null, unique, note: 'BN2026-000123']
+  kind receipt_kind [not null, default: 'ORIGINAL']
+  order_id bigint [not null, ref: > orders.id]
+  payment_id bigint [ref: > payments.id]
+  original_id bigint [ref: > invoices.id, note: 'Biên nhận gốc của bản hủy/điều chỉnh']
+  payer_name varchar(100) [not null]
+  content varchar(500) [not null]
+  amount bigint [not null]
+  reason varchar(500)
+  issued_by bigint [ref: > users.id]
+  issued_at timestamptz [not null, default: `now()`]
+  Note: 'Biên nhận thanh toán (không phải hóa đơn điện tử). Không sửa, không xóa (BR-8). Hủy hoặc điều chỉnh tạo dòng mới trỏ về bản gốc. Dùng ở UC38.'
+}
+
+Table refund_records {
+  id bigint [pk, increment]
+  order_id bigint [ref: > orders.id]
+  enrollment_id bigint [ref: > enrollments.id]
+  payment_id bigint [ref: > payments.id, note: 'Khoản trả trùng được hoàn']
+  amount bigint [not null]
+  transfer_date date [not null]
+  reference_code varchar(50) [not null, note: 'Mã giao dịch ngân hàng']
+  recorded_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Ghi nhận hoàn tiền làm ngoài hệ thống, kèm mã giao dịch ngân hàng. Dùng ở UC37.'
+}
+
+// ---------------------------------------------------------------------
+// 6. Đào tạo
+// ---------------------------------------------------------------------
+Table attendances {
+  id bigint [pk, increment]
+  session_id bigint [not null, ref: > sessions.id]
+  member_id bigint [not null, ref: > users.id]
+  status attendance_status [not null]
+  recorded_by bigint [not null, ref: > users.id]
+  recorded_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (session_id, member_id) [unique]
+  }
+  Note: 'Điểm danh từng buổi: Có mặt, Đi trễ, Vắng. Chốt lúc 23:59 ngày diễn ra buổi, sau đó chỉ Quản lý sửa (BR-12). Dùng ở UC42.'
+}
+
+Table session_results {
+  id bigint [pk, increment]
+  session_id bigint [not null, ref: > sessions.id]
+  member_id bigint [not null, ref: > users.id]
+  completion_level smallint [not null, note: '1–5']
+  note text
+  metrics jsonb [note: 'Tối đa 10 chỉ số dạng [{name, value, unit}], ví dụ Plank 90 giây']
+  recorded_by bigint [not null, ref: > users.id]
+  recorded_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (session_id, member_id) [unique]
+  }
+  Note: 'Kết quả buổi học của từng học viên có mặt: mức hoàn thành 1–5, ghi chú, các chỉ số (jsonb). Cùng hạn chốt với điểm danh. Dùng ở UC43.'
+}
+
+
+Table training_plans {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [ref: > users.id, note: 'Null = kế hoạch cả lớp']
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (class_id, member_id)
+  }
+  Note: 'Kế hoạch tập của lớp (member_id null) hoặc của một học viên. Nội dung nằm ở bảng phiên bản. Dùng ở UC44.'
+}
+
+Table training_plan_versions {
+  id bigint [pk, increment]
+  plan_id bigint [not null, ref: > training_plans.id]
+  version_no int [not null]
+  title varchar(150) [not null]
+  content text [not null]
+  effective_from date [not null]
+  effective_to date [not null]
+  created_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (plan_id, version_no) [unique]
+  }
+  Note: 'Các phiên bản của kế hoạch tập. Mỗi lần sửa tạo phiên bản mới, giữ phiên bản cũ.'
+}
+
+Table progress_notes {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [not null, ref: > users.id]
+  coach_id bigint [not null, ref: > users.id]
+  content text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  deleted_at timestamptz [note: 'Huấn luyện viên sửa, xóa trong 24 giờ']
+  Indexes {
+    (member_id, class_id)
+  }
+  Note: 'Nhận xét tiến độ tự do của Huấn luyện viên cho học viên. Sửa, xóa được trong 24 giờ. Dùng ở UC45.'
+}
+
+Table coach_messages {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  coach_id bigint [not null, ref: > users.id]
+  title varchar(150) [not null]
+  content text [not null]
+  is_homework boolean [not null, default: false]
+  due_date date
+  send_email boolean [not null, default: false]
+  sent_at timestamptz [not null, default: `now()`]
+  Note: 'Thông báo hoặc bài tập về nhà Huấn luyện viên gửi cho lớp hoặc một học viên. Gửi rồi không sửa. Dùng ở UC46.'
+}
+
+Table coach_message_recipients {
+  message_id bigint [not null, ref: > coach_messages.id]
+  member_id bigint [not null, ref: > users.id]
+  seen_at timestamptz
+  Indexes {
+    (message_id, member_id) [pk]
+  }
+  Note: 'Người nhận của từng tin và thời điểm đã xem.'
+}
+
+Table body_measurements {
+  id bigint [pk, increment]
+  member_id bigint [not null, ref: > users.id]
+  measured_on date [not null]
+  method varchar(20) [note: 'SCALE, BODY_COMPOSITION (InBody…), TAPE, OTHER']
+  weight_kg numeric(4,1) [note: '20–300']
+  height_cm numeric(4,1) [note: '100–250']
+  bmi numeric(4,1) [note: 'Hệ thống tính khi có cân nặng và chiều cao']
+  body_fat_pct numeric(3,1) [note: '3–70']
+  skeletal_muscle_kg numeric(4,1) [note: '5–100']
+  visceral_fat_level smallint [note: '1–30, theo thang của máy đo']
+  bmr_kcal smallint [note: '500–5000']
+  waist_cm numeric(4,1)
+  hip_cm numeric(4,1)
+  waist_hip_ratio numeric(3,2) [note: 'Hệ thống tính khi có eo và hông']
+  chest_cm numeric(4,1)
+  arm_cm numeric(4,1)
+  thigh_cm numeric(4,1)
+  resting_hr smallint [note: '30–220 lần/phút']
+  bp_systolic smallint [note: 'mmHg']
+  bp_diastolic smallint [note: 'mmHg, nhỏ hơn tâm thu']
+  note varchar(500)
+  recorded_by bigint [not null, ref: > users.id, note: 'Học viên hoặc Huấn luyện viên phụ trách']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  Indexes {
+    (member_id, measured_on)
+  }
+  Note: 'Lịch sử chỉ số cơ thể theo ngày: cơ bản, thành phần cơ thể, vòng đo, sinh hiệu. Mọi chỉ số không bắt buộc, cần ít nhất một. BMI và tỷ lệ eo/hông do hệ thống tính. Người nhập sửa, xóa trong 24 giờ. Dùng ở UC50.'
+}
+
+Table class_reviews {
+  id bigint [pk, increment]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [not null, ref: > users.id]
+  coach_id bigint [not null, ref: > users.id, note: 'Huấn luyện viên phụ trách lúc lớp kết thúc']
+  class_rating smallint [not null, note: '1–5']
+  coach_rating smallint [not null, note: '1–5']
+  comment text
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (class_id, member_id) [unique]
+  }
+  Note: 'Đánh giá lớp và Huấn luyện viên của học viên sau khi lớp kết thúc, mỗi người một lần, trong 14 ngày. Huấn luyện viên chỉ xem điểm trung bình. Dùng ở UC48.'
+}
+
+// ---------------------------------------------------------------------
+// 7. AI gợi ý bài tập
+// ---------------------------------------------------------------------
+Table ai_recommendations {
+  id bigint [pk, increment]
+  coach_id bigint [not null, ref: > users.id]
+  class_id bigint [not null, ref: > classes.id]
+  member_id bigint [ref: > users.id, note: 'Null = cả lớp']
+  request_note varchar(500)
+  context_snapshot jsonb [not null, note: 'Ngữ cảnh đã ẩn danh']
+  status ai_status [not null, default: 'PROCESSING']
+  result jsonb [note: 'Danh sách bài tập']
+  error_message varchar(500)
+  counts_toward_limit boolean [not null, default: true, note: 'Lần lỗi được hoàn lượt']
+  created_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+  Indexes {
+    (coach_id, created_at)
+  }
+  Note: 'Mỗi lần Huấn luyện viên yêu cầu gợi ý bài tập: ngữ cảnh đã ẩn danh, kết quả, trạng thái. AI không tự lưu vào kế hoạch. Lần lỗi được hoàn lượt. Dùng ở UC49.'
+}
+
+// ---------------------------------------------------------------------
+// 8. Hỗ trợ
+// ---------------------------------------------------------------------
+Table support_tickets {
+  id bigint [pk, increment]
+  owner_id bigint [not null, ref: > users.id, note: 'Người yêu cầu (Học viên, Huấn luyện viên hoặc Lễ tân)']
+  created_by bigint [not null, ref: > users.id, note: 'Khác owner khi Lễ tân tạo hộ']
+  category ticket_category [not null]
+  title varchar(150) [not null]
+  content text [not null]
+  room_id bigint [ref: > rooms.id, note: 'Bắt buộc với FACILITY']
+  equipment_id bigint [ref: > equipment.id]
+  status ticket_status [not null, default: 'NEW']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (status, created_at)
+    owner_id
+  }
+  Note: 'Phiếu hỗ trợ: Học viên tạo, Lễ tân tạo hộ, Huấn luyện viên báo hỏng thiết bị. Trạng thái Mới → Đang xử lý → Đã xong. Dùng ở UC17.'
+}
+
+Table support_ticket_replies {
+  id bigint [pk, increment]
+  ticket_id bigint [not null, ref: > support_tickets.id]
+  author_id bigint [not null, ref: > users.id]
+  content text [not null]
+  status_after ticket_status
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Phản hồi trên phiếu hỗ trợ, kèm trạng thái sau phản hồi.'
+}
+
+// ---------------------------------------------------------------------
+// 9. Hệ thống: thông báo, nhật ký, cấu hình
+// ---------------------------------------------------------------------
+Table notifications {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  event_type varchar(50) [not null]
+  title varchar(150) [not null]
+  content text [not null]
+  link varchar(500)
+  read_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (user_id, read_at)
+  }
+  Note: 'Thông báo trong ứng dụng của từng người dùng.'
+}
+
+Table notification_deliveries {
+  id bigint [pk, increment]
+  notification_id bigint [ref: > notifications.id]
+  channel delivery_channel [not null]
+  recipient varchar(254) [not null, note: 'SĐT hoặc email']
+  status delivery_status [not null, default: 'QUEUED']
+  attempts smallint [not null, default: 0]
+  last_error varchar(500)
+  sent_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (status, created_at)
+  }
+  Note: 'Hàng đợi gửi SMS và email, có thử lại khi lỗi (NFR-18). OTP và tin kích hoạt cũng đi qua bảng này.'
+}
+
+Table audit_logs {
+  id bigint [pk, increment]
+  actor_id bigint [ref: > users.id, note: 'Null khi do hệ thống']
+  action varchar(50) [not null]
+  entity_type varchar(50) [not null]
+  entity_id bigint
+  old_values jsonb
+  new_values jsonb
+  reason varchar(500)
+  is_emergency boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (entity_type, entity_id)
+    (actor_id, created_at)
+    created_at
+  }
+  Note: 'Nhật ký thao tác quan trọng: ai, làm gì, lúc nào, giá trị cũ và mới, lý do. Chỉ thêm, trigger chặn UPDATE và DELETE (NFR-3). Dùng ở UC40.'
+}
+
+Table system_settings {
+  key varchar(100) [pk]
+  value varchar(500) [not null]
+  value_type varchar(20) [not null, note: 'int, minutes, time…']
+  description varchar(300)
+  updated_by bigint [ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Các giá trị cấu hình ở Phụ lục B (thời hạn đơn, giờ quy định, trần 180 ngày…). Giờ mở cửa lưu ở khóa opening_hours dạng JSON. Dùng ở UC41.'
+}
+
+// ---------------------------------------------------------------------
+// Nhóm bảng (màu trên dbdiagram)
+// ---------------------------------------------------------------------
+TableGroup identity [color: #1E69FD] {
+  roles
+  users
+  member_profiles
+  coach_profiles
+  permissions
+  role_permissions
+  otp_codes
+  refresh_tokens
+}
+
+TableGroup catalog [color: #0F9D58] {
+  sports
+  courses
+  rooms
+  room_sports
+  equipment
+  room_equipment
+  room_closures
+  holiday_closures
+}
+
+TableGroup scheduling [color: #F4B400] {
+  classes
+  sessions
+}
+
+TableGroup membership [color: #8E44AD] {
+  membership_plans
+  memberships
+  membership_adjustments
+  check_ins
+}
+
+TableGroup billing [color: #DB4437] {
+  enrollments
+  orders
+  payments
+  invoices
+  refund_records
+}
+
+TableGroup training [color: #00ACC1] {
+  attendances
+  session_results
+  training_plans
+  training_plan_versions
+  progress_notes
+  coach_messages
+  coach_message_recipients
+  class_reviews
+  body_measurements
+  ai_recommendations
+}
+
+TableGroup support_system [color: #6D6E71] {
+  support_tickets
+  support_ticket_replies
+  notifications
+  notification_deliveries
+  audit_logs
+  system_settings
+}

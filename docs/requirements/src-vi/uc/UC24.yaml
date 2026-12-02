@@ -1,0 +1,74 @@
+id: UC24
+name: Mở đăng ký và cập nhật lớp
+priority: Must Have
+actors: "Quản lý (chính); Bộ lập lịch (phụ)"
+summary: Quản lý chuyển lớp từ Nháp sang Mở đăng ký, sửa lớp theo quy tắc của từng trạng thái, tăng sĩ số lớp đang mở hoặc xóa lớp Nháp.
+trigger: Quản lý đã xem lại lớp Nháp và muốn mở bán, hoặc cần chỉnh thông tin, tăng sĩ số của một lớp.
+pre:
+  - Quản lý đã đăng nhập.
+  - Lớp tồn tại (UC23).
+post:
+  - "Thành công: lớp ở trạng thái mới hoặc thông tin lớp được cập nhật. Lớp Mở đăng ký hiển thị cho Khách và Học viên. Thao tác được ghi nhật ký."
+  - "Thất bại: lớp giữ nguyên trạng thái và thông tin."
+refs: FR-2.16, FR-2.10, BR-7, BR-14
+main:
+  - actor: Mở "Lớp học" và chọn một lớp Nháp.
+    system: Hiển thị chi tiết lớp gồm thông tin, danh sách buổi và các nút "Sửa", "Xóa", "Mở đăng ký".
+  - actor: Chọn "Mở đăng ký".
+    system: Kiểm tra lớp có đủ số buổi chuẩn, các buổi không xung đột và buổi đầu chưa bắt đầu.
+  - actor: ""
+    system: Hỏi xác nhận kèm lưu ý "Sau khi mở đăng ký, lớp không sửa được giá và không giảm được sĩ số".
+  - actor: Chọn "Xác nhận".
+    system: Chuyển lớp sang Mở đăng ký, ghi nhật ký và báo "Lớp đã mở đăng ký".
+  - actor: ""
+    system: Lớp xuất hiện trong danh sách lớp đang mở (UC19) với số chỗ còn lại. Học viên đăng ký được theo UC27.
+alt:
+  - from: 1
+    actor: Ở trang chi tiết lớp Nháp, Quản lý chọn "Sửa", đổi bất kỳ thông tin nào rồi chọn "Xem trước lịch".
+    system: Kiểm tra và sinh lại lịch như UC23 từ bước 2 đến bước 5. Quản lý chọn "Lưu" thì lưu thay đổi và ghi nhật ký giá trị cũ và mới. Quay lại bước 1 của luồng cơ bản.
+  - from: 1
+    actor: Ở trang chi tiết lớp Nháp, Quản lý chọn "Xóa".
+    system: Hỏi xác nhận. Sau khi xác nhận, xóa lớp cùng mọi buổi của lớp, ghi nhật ký và cập nhật danh sách. Use case kết thúc.
+  - from: 1
+    actor: Quản lý chọn một lớp Mở đăng ký, chọn "Tăng sĩ số", nhập sĩ số mới và chọn "Lưu".
+    system: Kiểm tra sĩ số mới lớn hơn sĩ số hiện tại và không vượt sức chứa phòng của mọi buổi (BR-14). Lưu và ghi nhật ký. Chỗ tăng thêm mở cho bất kỳ ai đăng ký trước (BR-7). Use case kết thúc.
+  - from: 1
+    actor: Trên lớp Mở đăng ký hoặc Đang diễn ra, Quản lý chọn đổi giờ, đổi phòng, hủy một buổi hoặc đổi Huấn luyện viên.
+    system: Chuyển sang UC30 cho thao tác trên buổi, UC31 cho đổi Huấn luyện viên. Lớp Mở đăng ký muốn hủy cả lớp thì chuyển sang UC32. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi buổi đầu bắt đầu, Bộ lập lịch chuyển lớp sang Đang diễn ra và đóng đăng ký. Đơn đang chờ thanh toán vẫn trả được nếu QR còn hạn (FR-2.16). Khi buổi cuối kết thúc, lớp chuyển Kết thúc. Use case kết thúc.
+exc:
+  - from: 1
+    actor: Trên lớp Mở đăng ký, Quản lý cố sửa giá, giảm sĩ số hoặc sửa thông tin khác ngoài sĩ số.
+    system: Các trường này bị khóa. Báo "Lớp đã mở đăng ký, chỉ được tăng sĩ số". Thông tin lớp giữ nguyên. Use case kết thúc.
+  - from: 1
+    actor: Khi tăng sĩ số, Quản lý nhập sĩ số vượt sức chứa phòng của một buổi, hoặc không lớn hơn sĩ số hiện tại.
+    system: Báo "Sĩ số vượt sức chứa phòng" và liệt kê các buổi có phòng nhỏ hơn, hoặc báo "Sĩ số mới phải lớn hơn sĩ số hiện tại". Không lưu. Quản lý nhập lại sĩ số.
+  - from: 1
+    actor: Quản lý chọn một lớp Đang diễn ra, Kết thúc hoặc Đã hủy để sửa thông tin lớp.
+    system: Không hiển thị nút "Sửa". Báo "Lớp ở trạng thái này không sửa được thông tin". Use case kết thúc.
+  - from: 1
+    actor: Quản lý chọn "Xóa" trên lớp không ở trạng thái Nháp.
+    system: Không cho xóa. Nếu lớp đang Mở đăng ký thì gợi ý "Hủy lớp" (UC32). Use case kết thúc.
+  - from: 1
+    actor: Khi được hỏi xác nhận xóa lớp Nháp hoặc mở đăng ký, Quản lý chọn "Hủy".
+    system: Đóng hộp xác nhận. Lớp giữ nguyên. Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra trước khi mở đăng ký, lớp có buổi xung đột, ví dụ phòng bị chặn sau khi tạo lớp. Hệ thống báo "Lớp có buổi xung đột" và liệt kê các buổi. Không mở đăng ký. Quản lý sửa lớp Nháp rồi quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra trước khi mở đăng ký, buổi đầu đã bắt đầu hoặc đã qua. Hệ thống báo "Buổi đầu đã qua, vui lòng sửa ngày bắt đầu". Không mở đăng ký. Quản lý sửa lớp Nháp rồi quay lại bước 2 của luồng cơ bản.
+rules:
+  - Vòng đời lớp là Nháp → Mở đăng ký → Đang diễn ra → Kết thúc, hoặc Mở đăng ký → Đã hủy (FR-2.16).
+  - Lớp Nháp sửa được mọi thông tin và xóa thẳng được.
+  - Lớp Mở đăng ký chỉ được tăng sĩ số, không vượt sức chứa phòng (BR-14). Giá chỉ sửa khi lớp còn Nháp.
+  - Chỗ tăng thêm mở cho bất kỳ ai đăng ký trước (BR-7).
+  - Lịch từng buổi đổi qua UC30, Huấn luyện viên đổi qua UC31. Lớp Đang diễn ra, Kết thúc, Đã hủy không sửa thông tin lớp.
+  - Đăng ký đóng khi buổi đầu bắt đầu. Bộ lập lịch tự chuyển trạng thái lớp sang Đang diễn ra và Kết thúc.
+  - Lớp Nháp không hiển thị cho Khách và Học viên (FR-2.10 chỉ liệt kê lớp đang mở).
+  - Mở đăng ký, sửa lớp Nháp, tăng sĩ số và xóa lớp Nháp đều được ghi nhật ký (mục {{REF:nhat-ky}}).
+data:
+  - [Sĩ số mới, Khi tăng sĩ số lớp Mở đăng ký, Có nếu tăng sĩ số, "Số nguyên lớn hơn sĩ số hiện tại, không vượt sức chứa phòng của mọi buổi", "20"]
+  - [Thông tin lớp, Khi sửa lớp Nháp, Có nếu sửa lớp Nháp, Như bảng dữ liệu đầu vào của UC23, ""]

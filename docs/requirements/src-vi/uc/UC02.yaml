@@ -1,0 +1,70 @@
+id: UC02
+name: Kích hoạt tài khoản do Lễ tân tạo
+priority: Must Have
+actors: "Học viên có tài khoản Chưa kích hoạt (chính); Dịch vụ SMS (phụ)"
+summary: Khách đã được Lễ tân đăng ký hộ tự xác minh số điện thoại bằng OTP và đặt mật khẩu để dùng ứng dụng.
+trigger: Khách chọn "Kích hoạt tài khoản" sau khi nhận SMS hướng dẫn. Hoặc khách được chuyển từ UC01 khi nhập SĐT do Lễ tân đã đăng ký.
+pre:
+  - Khách chưa đăng nhập.
+  - Có tài khoản Học viên ở trạng thái Chưa kích hoạt gắn với SĐT của khách (tạo ở UC09).
+  - Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).
+post:
+  - "Thành công: tài khoản chuyển Hoạt động, khách đã đăng nhập. Mã thành viên, gói, lớp và đơn đã có trước đó giữ nguyên."
+  - "Thất bại: tài khoản vẫn ở trạng thái Chưa kích hoạt. OTP đã phát hành (nếu có) bị hủy khi hết hạn."
+refs: FR-1.2, FR-1.3
+main:
+  - actor: Chọn "Kích hoạt tài khoản" trên trang chủ hoặc màn hình đăng nhập.
+    system: Hiển thị ô Số điện thoại và nút "Gửi mã xác thực".
+  - actor: Nhập SĐT và chọn "Gửi mã xác thực".
+    system: Kiểm tra định dạng SĐT. Xác định SĐT thuộc một tài khoản Chưa kích hoạt.
+  - actor: ""
+    system: Sinh OTP 6 chữ số, gửi qua SMS tới SĐT. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút "Gửi lại mã" (khóa trong 60 giây).
+  - actor: Nhập OTP nhận được và chọn "Xác nhận".
+    system: Kiểm tra OTP đúng và còn hạn. Đánh dấu SĐT đã xác minh và hiển thị ô đặt mật khẩu.
+  - actor: Nhập Mật khẩu, Xác nhận mật khẩu và chọn "Hoàn tất".
+    system: Kiểm tra mật khẩu đạt quy tắc và hai lần nhập trùng nhau.
+  - actor: ""
+    system: Lưu mật khẩu, chuyển tài khoản sang Hoạt động, tạo phiên đăng nhập. Mở "Hồ sơ của tôi" (UC07) kèm lời nhắc bổ sung thông tin.
+alt:
+  - from: 1
+    actor: Khách được chuyển từ UC01 vì SĐT đã được Lễ tân đăng ký hộ.
+    system: Hiển thị màn hình kích hoạt với SĐT đã điền sẵn. Khách chọn "Gửi mã xác thực". Tiếp tục bước 2 của luồng cơ bản.
+  - from: 3
+    actor: Khi đang chờ mã OTP, khách chưa nhận được tin nhắn và chọn "Gửi lại mã" sau khi hết 60 giây chờ.
+    system: Hủy OTP cũ, sinh và gửi OTP mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.
+exc:
+  - from: 2
+    actor: Khi nhập SĐT để kích hoạt, khách nhập SĐT sai định dạng.
+    system: Báo lỗi tại trường Số điện thoại, không gửi OTP. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: Khi nhập SĐT để kích hoạt, khách nhập SĐT chưa thuộc tài khoản nào.
+    system: Báo "Số điện thoại chưa được đăng ký" và chuyển sang UC01 với SĐT đã điền sẵn. Use case kết thúc.
+  - from: 2
+    actor: Khi nhập SĐT để kích hoạt, khách nhập SĐT thuộc tài khoản đã Hoạt động.
+    system: Báo "Tài khoản đã được kích hoạt", hiển thị liên kết "Đăng nhập" và "Quên mật khẩu". Use case kết thúc.
+  - from: 2
+    actor: Khi nhập SĐT để kích hoạt, khách nhập SĐT thuộc tài khoản Đã khóa.
+    system: Báo "Tài khoản đã bị khóa, vui lòng liên hệ trung tâm". Use case kết thúc.
+  - from: 3
+    actor: ""
+    system: Khi gửi mã OTP, Dịch vụ SMS báo lỗi. Hệ thống báo "Không gửi được mã xác thực, vui lòng thử lại sau". Tài khoản vẫn Chưa kích hoạt. Use case kết thúc.
+  - from: 4
+    actor: Khi nhập mã OTP, khách nhập sai mã.
+    system: Báo "Mã xác thực không đúng" kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, khách phải chọn "Gửi lại mã" để nhận mã mới.
+  - from: 4
+    actor: Khi nhập mã OTP, khách nhập mã sau khi đã hết 5 phút.
+    system: Báo "Mã xác thực đã hết hạn" và yêu cầu chọn "Gửi lại mã" để nhận mã mới. Quay lại bước 4 của luồng cơ bản sau khi có mã mới.
+  - from: 5
+    actor: Khi đặt mật khẩu, khách nhập mật khẩu không đạt quy tắc hoặc hai lần nhập khác nhau.
+    system: Báo lỗi tại trường tương ứng. Quay lại bước 5 của luồng cơ bản.
+rules:
+  - Tài khoản Chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được (FR-1.2).
+  - OTP gồm 6 chữ số, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3). Các giá trị này cấu hình được (Phụ lục B).
+  - Kích hoạt chỉ đổi trạng thái tài khoản và đặt mật khẩu. Mã thành viên, hồ sơ, gói, lớp và đơn đã có không thay đổi.
+  - Gửi OTP bị giới hạn tần suất theo SĐT để chống gửi tin hàng loạt (NFR-15).
+  - Mật khẩu được băm trước khi lưu (NFR-1).
+data:
+  - [Số điện thoại, SĐT Lễ tân đã đăng ký cho khách, Có, "10 chữ số, bắt đầu bằng 0, thuộc tài khoản Chưa kích hoạt", "0912345678"]
+  - [Mã OTP, Gửi qua SMS, Có, Đúng 6 chữ số, "482913"]
+  - [Mật khẩu, "", Có, "8–64 ký tự, có ít nhất một chữ cái và một chữ số", Matkhau2026]
+  - [Xác nhận mật khẩu, "", Có, Trùng với Mật khẩu, Matkhau2026]

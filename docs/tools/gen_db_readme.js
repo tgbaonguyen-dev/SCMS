@@ -1,10 +1,14 @@
-// Sinh db/README.md: hướng dẫn dùng sơ đồ trên dbdiagram.io và từ điển dữ liệu theo module.
-// Cách dùng: node tools/gen_db_readme.js   (chạy sau mỗi lần sửa db/scms.dbml)
+// Sinh db/<version>/README.md: hướng dẫn dùng sơ đồ trên dbdiagram.io và từ điển dữ liệu theo module.
+// Cách dùng: node tools/gen_db_readme.js [version]   (mặc định lấy thư mục v* mới nhất trong docs/db/)
 const fs = require("fs");
 const path = require("path");
 const { Parser } = require("@dbml/core");
 
-const DB = path.join(__dirname, "..", "db");
+const DB_ROOT = path.join(__dirname, "..", "db");
+const versions = fs.readdirSync(DB_ROOT).filter((d) => /^v\d/.test(d) && fs.statSync(path.join(DB_ROOT, d)).isDirectory()).sort();
+const VERSION = process.argv[2] || versions[versions.length - 1];
+if (!VERSION) throw new Error("Không tìm thấy thư mục phiên bản DB (v*) trong docs/db/");
+const DB = path.join(DB_ROOT, VERSION);
 const SRC = fs.readFileSync(path.join(DB, "scms.dbml"), "utf8");
 const schema = new Parser().parse(SRC, "dbmlv2").schemas[0];
 
@@ -56,9 +60,9 @@ function tableDoc(t) {
 }
 
 const out = [];
-out.push(`# ERD – Sports Center Management System
+out.push(`# ERD – Sports Center Management System (${VERSION})
 
-Tài liệu này sinh tự động từ \`db/scms.dbml\` bằng \`tools/gen_db_readme.js\`. Không sửa tay; sửa file gốc rồi chạy lại.
+Tài liệu này sinh tự động từ \`db/${VERSION}/scms.dbml\` bằng \`tools/gen_db_readme.js\`. Không sửa tay; sửa file gốc rồi chạy lại.
 
 Tổng cộng **${schema.tables.length} bảng**, **${schema.refs.length} quan hệ**, **${schema.enums.length} enum**, chia **${schema.tableGroups.length} module**.
 
@@ -66,10 +70,9 @@ Tổng cộng **${schema.tables.length} bảng**, **${schema.refs.length} quan h
 
 | File | Dùng để |
 |---|---|
-| \`scms.dbml\` | **File gốc**, chứa toàn bộ 43 bảng. Chỉ sửa ở đây |
+| \`scms.dbml\` | **File gốc**, chứa toàn bộ ${schema.tables.length} bảng. Chỉ sửa ở đây |
 | \`modules/0-overview.dbml\` | Sơ đồ tổng quan: 7 khối module và quan hệ phụ thuộc giữa chúng |
 ${FILES.map((f, i) => `| \`modules/${f}\` | Sơ đồ chi tiết module ${TITLES[Object.keys(TITLES)[i]]} |`).join("\n")}
-| \`scms.generated.sql\` | Bản nháp DDL PostgreSQL xuất từ DBML. Chưa có ràng buộc loại trừ, CHECK, trigger |
 | \`README.md\` | Tài liệu này |
 
 ## 2. Mở sơ đồ trên dbdiagram.io
@@ -103,16 +106,18 @@ ${FILES.map((f, i) => `| \`modules/${f}\` | Sơ đồ chi tiết module ${TITLES
 |---|---|
 | Hệ quản trị | PostgreSQL, truy cập bằng EF Core + Npgsql |
 | Đặt tên | Bảng và cột dạng snake_case, tên bảng số nhiều |
-| Khóa chính | \`bigint\` tự tăng (\`id\`). Bảng nối nhiều–nhiều dùng khóa chính ghép |
+| Khóa chính | \`smallint\` (\`roles\`, \`permissions\`); \`int\` (bảng nghiệp vụ); \`bigint\` (5 bảng log/tần suất cao). Bảng nối dùng khóa chính ghép |
+| Chuỗi và độ dài | Văn bản tự do lưu \`text\` (validate độ dài ở Backend bằng FluentValidation); chỉ giữ \`varchar(n)\` cho mã định danh cố định |
 | Tiền | \`bigint\`, đơn vị VND, số nguyên, không âm (NFR-17) |
 | Thời điểm | \`timestamptz\`, lưu UTC, hiển thị giờ Việt Nam. Ngày thuần dùng \`date\` |
-| Trạng thái | Lưu dạng chuỗi (\`varchar\`) kèm CHECK. Enum trong DBML để hiển thị và kiểm tra giá trị |
-| Chống ghi đè đồng thời | Cột hệ thống \`xmin\` của PostgreSQL làm RowVersion cho \`classes\`, \`orders\` |
-| Chống trùng lịch | Ràng buộc loại trừ (\`btree_gist\`) trên \`sessions\` theo phòng và theo Coach |
+| Trạng thái (Enum) | Lưu chuỗi \`varchar(30)\`, quản lý giá trị tại C# (\`SCMS.Domain/Enums\`). Enum trong DBML chỉ để hiển thị sơ đồ |
+| Xóa mềm | Cột \`deleted_at timestamptz\` cho các bảng có thao tác xóa; unique kèm \`WHERE deleted_at IS NULL\` |
+| Chống ghi đè đồng thời | Cột hệ thống \`xmin\` của PostgreSQL làm RowVersion cho \`classes\`, \`orders\`, \`payments\`, \`system_settings\` |
+| Chống trùng lịch | Ràng buộc loại trừ (\`btree_gist\`) trên \`sessions\` (\`WHERE status IN ('SCHEDULED', 'COMPLETED')\`) và \`holiday_closures\` |
 | Đăng ký trùng | Unique một phần trên \`enrollments(class_id, member_id)\` với trạng thái còn hiệu lực |
 | Idempotent webhook | \`payments.provider_txn_id\` unique |
 | Không sửa, không xóa | \`invoices\` (biên nhận) và \`audit_logs\` (trigger chặn UPDATE, DELETE) |
-| Ngoài sơ đồ | Bảng của Hangfire nằm ở schema riêng, không vẽ |
+| Ngoài sơ đồ | Bảng của Hangfire (kể cả hàng đợi retry SMS/Email) nằm ở schema riêng, không vẽ |
 
 ## 4. Tổng quan module
 
@@ -136,4 +141,4 @@ ${schema.enums.map((e) => `| \`${e.name}\` | ${e.values.map((v) => `\`${v.name}\
 `);
 
 fs.writeFileSync(path.join(DB, "README.md"), out.join("\n"));
-console.log(`Đã ghi db/README.md: ${schema.tables.length} bảng, ${schema.enums.length} enum`);
+console.log(`Đã ghi db/${VERSION}/README.md: ${schema.tables.length} bảng, ${schema.enums.length} enum`);

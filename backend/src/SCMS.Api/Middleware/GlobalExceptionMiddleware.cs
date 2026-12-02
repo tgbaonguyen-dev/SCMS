@@ -1,0 +1,158 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using SCMS.Business.Common.Exceptions;
+
+namespace SCMS.Api.Middleware;
+
+/// <summary>
+/// Catches all unhandled exceptions in one place and turns them into standard JSON error responses.
+/// Controllers stay free of try/catch blocks.
+/// </summary>
+public class GlobalExceptionMiddleware
+{
+    private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    private readonly RequestDelegate _next;
+    private readonly ILogger<GlobalExceptionMiddleware> _logger;
+
+    public GlobalExceptionMiddleware(
+        RequestDelegate next,
+        ILogger<GlobalExceptionMiddleware> logger)
+    {
+        _next = next;
+        _logger = logger;
+    }
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        try
+        {
+            await _next(context);
+        }
+        catch (Exception ex)
+        {
+            if (context.Response.HasStarted)
+            {
+                _logger.LogError(
+                    ex,
+                    "Response already started before exception could be handled on {Method} {Path}",
+                    context.Request.Method,
+                    context.Request.Path);
+                throw;
+            }
+
+            await WriteErrorResponseAsync(context, ex);
+        }
+    }
+
+    private async Task WriteErrorResponseAsync(HttpContext context, Exception exception)
+    {
+        int statusCode;
+        string code;
+        string message;
+        IReadOnlyDictionary<string, string[]>? errors = null;
+
+        if (exception is AppException appException)
+        {
+            statusCode = appException.StatusCode;
+            code = appException.Code;
+            message = appException.Message;
+            errors = appException.Errors;
+
+            _logger.LogWarning(
+                "Request {Method} {Path} failed with {StatusCode} ({Code}): {Message}",
+                context.Request.Method,
+                context.Request.Path,
+                statusCode,
+                code,
+                message);
+        }
+        else if (exception is DbUpdateConcurrencyException)
+        {
+            // Triggered by PostgreSQL xmin optimistic concurrency check when two requests edit the same row.
+            statusCode = StatusCodes.Status409Conflict;
+            code = "CONCURRENCY_CONFLICT";
+            message = "Dữ liệu vừa được cập nhật bởi thao tác khác. Vui lòng tải lại và thử lại.";
+
+            _logger.LogWarning(
+                "Concurrency conflict on {Method} {Path}",
+                context.Request.Method,
+                context.Request.Path);
+        }
+        else if (exception is DbUpdateException dbUpdateException &&
+                 dbUpdateException.InnerException is PostgresException pgException)
+        {
+            (statusCode, code, message) = MapPostgresException(pgException);
+
+            _logger.LogWarning(
+                "Database constraint error ({SqlState}, {Constraint}) on {Method} {Path}",
+                pgException.SqlState,
+                pgException.ConstraintName,
+                context.Request.Method,
+                context.Request.Path);
+        }
+        else
+        {
+            statusCode = StatusCodes.Status500InternalServerError;
+            code = "INTERNAL_SERVER_ERROR";
+            message = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.";
+
+            _logger.LogError(
+                exception,
+                "Unhandled exception on {Method} {Path}",
+                context.Request.Method,
+                context.Request.Path);
+        }
+
+        context.Response.Clear();
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/json; charset=utf-8";
+
+        var payload = new ErrorResponse
+        {
+            Code = code,
+            Message = message,
+            TraceId = context.TraceIdentifier,
+            Errors = errors
+        };
+
+        string json = JsonSerializer.Serialize(payload, _jsonOptions);
+        await context.Response.WriteAsync(json);
+    }
+
+    private static (int StatusCode, string Code, string Message) MapPostgresException(PostgresException pgException)
+    {
+        if (pgException.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return (
+                StatusCodes.Status409Conflict,
+                "DUPLICATE_CONFLICT",
+                "Dữ liệu bị trùng lặp với bản ghi đã tồn tại.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.ExclusionViolation)
+        {
+            return (
+                StatusCodes.Status409Conflict,
+                "SCHEDULE_CONFLICT",
+                "Khung thời gian bị trùng với lịch đã tồn tại.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            return (
+                StatusCodes.Status409Conflict,
+                "REFERENCE_CONFLICT",
+                "Không thể thực hiện thao tác do dữ liệu đang được liên kết.");
+        }
+
+        return (
+            StatusCodes.Status500InternalServerError,
+            "DATABASE_ERROR",
+            "Đã xảy ra lỗi khi lưu dữ liệu. Vui lòng thử lại sau.");
+    }
+}

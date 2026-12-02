@@ -1,0 +1,54 @@
+id: UC48
+name: Đánh giá lớp
+priority: Should Have
+actors: Học viên (chính); Bộ lập lịch (phụ)
+summary: Học viên chấm sao cho lớp và cho Huấn luyện viên phụ trách lúc lớp kết thúc, kèm nhận xét tùy chọn. Mỗi Học viên đánh giá một lần cho mỗi lớp.
+trigger: Lớp chuyển Kết thúc và Học viên nhận lời mời đánh giá, hoặc Học viên mở lớp đã kết thúc và chọn "Đánh giá lớp".
+pre:
+  - Học viên đã đăng nhập.
+  - Lớp ở trạng thái Kết thúc.
+post:
+  - "Thành công: đánh giá được lưu và không sửa được. Điểm trung bình của lớp và của Huấn luyện viên được cập nhật."
+  - "Thất bại: không có đánh giá nào được lưu."
+refs: FR-4.12, FR-1.19
+main:
+  - actor: ""
+    system: Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên đã thanh toán.
+  - actor: Chọn lời mời, hoặc mở lớp đã kết thúc và chọn "Đánh giá lớp".
+    system: Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên đã thanh toán lớp và chưa đánh giá.
+  - actor: ""
+    system: Hiển thị tên lớp, tên Huấn luyện viên được chấm, ô chấm sao cho lớp và cho Huấn luyện viên, ô nhận xét. Kèm lưu ý "Đánh giá đã gửi không sửa được".
+  - actor: Chọn số sao cho lớp và cho Huấn luyện viên, nhập nhận xét nếu muốn, rồi chọn "Gửi đánh giá".
+    system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.
+  - actor: ""
+    system: Lưu đánh giá, cập nhật điểm trung bình của lớp và của Huấn luyện viên. Hiển thị "Cảm ơn bạn đã đánh giá".
+alt:
+  - from: 3
+    actor: ""
+    system: Khi mở biểu mẫu đánh giá, lớp từng đổi Huấn luyện viên. Màn hình ghi rõ "Bạn đang chấm cho Huấn luyện viên X, người phụ trách lúc lớp kết thúc". Quay lại bước 4 của luồng cơ bản.
+  - from: 4
+    actor: Trên biểu mẫu đánh giá, Học viên chọn "Để sau".
+    system: Đóng biểu mẫu, không lưu gì. Học viên quay lại đánh giá được trong thời hạn 14 ngày. Use case kết thúc.
+exc:
+  - from: 2
+    actor: ""
+    system: Khi Học viên mở đánh giá, lớp đã kết thúc quá 14 ngày. Báo "Đã hết thời gian đánh giá lớp này". Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi Học viên mở đánh giá, Học viên đã đánh giá lớp này. Hiển thị đánh giá đã gửi ở chế độ chỉ xem. Use case kết thúc.
+  - from: 2
+    actor: Học viên mở đánh giá của lớp mình không có đăng ký đã thanh toán.
+    system: API trả lỗi 403, báo "Bạn không có quyền đánh giá lớp này". Use case kết thúc.
+  - from: 4
+    actor: Khi gửi đánh giá, Học viên chưa chọn sao cho lớp hoặc cho Huấn luyện viên, hoặc nhập nhận xét quá 2.000 ký tự.
+    system: Báo lỗi tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.
+rules:
+  - Mỗi học viên đã thanh toán đánh giá một lần cho mỗi lớp. Đánh giá không sửa được (FR-4.12).
+  - Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc (FR-4.12).
+  - Đánh giá mở trong 14 ngày sau khi lớp kết thúc. Bộ lập lịch đóng đánh giá khi hết hạn.
+  - Huấn luyện viên chỉ xem điểm trung bình lớp mình (quyền `review.view_own`), không biết ai chấm. Quản lý xem chi tiết.
+  - Điểm Huấn luyện viên hiện trên hồ sơ công khai khi có ít nhất 3 lượt đánh giá (FR-1.19).
+data:
+  - [Sao cho lớp, "", Có, Số nguyên 1–5, "5"]
+  - [Sao cho Huấn luyện viên, "", Có, Số nguyên 1–5, "4"]
+  - [Nhận xét, "", Không, Tối đa 2.000 ký tự, Lớp vui và Huấn luyện viên hướng dẫn kỹ]

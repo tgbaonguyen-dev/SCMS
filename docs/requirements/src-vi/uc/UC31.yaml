@@ -1,0 +1,63 @@
+id: UC31
+name: Đổi Huấn luyện viên và gán dạy thay
+priority: Must Have
+actors: Quản lý
+summary: Quản lý đổi Huấn luyện viên phụ trách cho mọi buổi chưa diễn ra của lớp, hoặc gán Huấn luyện viên dạy thay cho riêng một buổi. Thao tác không bị giới hạn giờ quy định.
+trigger: Huấn luyện viên nghỉ việc, nghỉ dài ngày, bận đột xuất một buổi, hoặc Quản lý cần khóa tài khoản một Huấn luyện viên còn buổi chưa diễn ra (FR-1.7).
+pre:
+  - Quản lý đã đăng nhập.
+  - Lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra.
+  - Có ít nhất một Huấn luyện viên Hoạt động khác Huấn luyện viên hiện tại.
+post:
+  - "Thành công: Huấn luyện viên của các buổi được cập nhật. Học viên, Huấn luyện viên cũ và Huấn luyện viên mới được thông báo. Thao tác được ghi nhật ký."
+  - "Thất bại: Huấn luyện viên của lớp và các buổi giữ nguyên."
+refs: FR-2.20, FR-2.21, FR-2.5, FR-1.7, FR-4.8, FR-4.12
+main:
+  - actor: Mở một lớp Mở đăng ký hoặc Đang diễn ra và chọn "Đổi Huấn luyện viên".
+    system: Hiển thị Huấn luyện viên phụ trách hiện tại, số buổi chưa diễn ra và danh sách Huấn luyện viên Hoạt động.
+  - actor: Chọn Huấn luyện viên mới và chọn "Kiểm tra".
+    system: Kiểm tra Huấn luyện viên mới không trùng lịch với bất kỳ buổi chưa diễn ra nào của lớp (FR-2.5).
+  - actor: ""
+    system: Không trùng lịch. Hiển thị tóm tắt gồm Huấn luyện viên cũ, Huấn luyện viên mới, số buổi được chuyển, cùng nút "Xác nhận".
+  - actor: Chọn "Xác nhận".
+    system: Gán Huấn luyện viên mới làm Huấn luyện viên phụ trách của lớp và của mọi buổi chưa diễn ra. Buổi đã diễn ra giữ Huấn luyện viên cũ. Ghi nhật ký.
+  - actor: ""
+    system: Gửi thông báo đổi Huấn luyện viên cho học viên đã đăng ký, Huấn luyện viên cũ và Huấn luyện viên mới qua email và ứng dụng. Báo "Đã đổi Huấn luyện viên".
+alt:
+  - from: 1
+    actor: Trên lớp đang mở, Quản lý chọn một buổi chưa diễn ra, chọn "Gán dạy thay", chọn một Huấn luyện viên Hoạt động khác Huấn luyện viên phụ trách rồi chọn "Xác nhận".
+    system: Kiểm tra Huấn luyện viên dạy thay không trùng lịch ở buổi đó. Lưu Huấn luyện viên dạy thay cho buổi, ghi nhật ký. Thông báo học viên đã đăng ký, Huấn luyện viên phụ trách và Huấn luyện viên dạy thay qua email và ứng dụng. Use case kết thúc.
+  - from: 1
+    actor: Trên một buổi đã gán dạy thay, Quản lý chọn "Đổi Huấn luyện viên dạy thay" hoặc "Trả về Huấn luyện viên phụ trách".
+    system: Kiểm tra trùng lịch của Huấn luyện viên được gán, lưu, ghi nhật ký và thông báo học viên cùng các Huấn luyện viên liên quan qua email và ứng dụng. Use case kết thúc.
+  - from: 4
+    actor: ""
+    system: Khi đổi Huấn luyện viên cả lớp, lớp có buổi chưa diễn ra đã gán dạy thay. Các buổi đó giữ Huấn luyện viên dạy thay, các buổi còn lại chuyển cho Huấn luyện viên mới. Quay lại bước 5 của luồng cơ bản.
+exc:
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra Huấn luyện viên mới, Huấn luyện viên đó trùng lịch ở một số buổi chưa diễn ra của lớp. Liệt kê các buổi trùng kèm lớp đang chiếm giờ đó. Không lưu. Quay lại bước 2 của luồng cơ bản.
+  - from: 1
+    actor: ""
+    system: Khi gán hoặc đổi Huấn luyện viên dạy thay, Huấn luyện viên được chọn trùng lịch ở buổi đó. Báo buổi trùng, không lưu. Quản lý chọn Huấn luyện viên khác.
+  - from: 1
+    actor: Quản lý mở một lớp Nháp, Kết thúc hoặc Đã hủy.
+    system: Không hiển thị nút "Đổi Huấn luyện viên". Lớp Nháp đổi Huấn luyện viên bằng cách sửa lớp (UC24). Use case kết thúc.
+  - from: 1
+    actor: Quản lý chọn "Gán dạy thay" cho buổi đã bắt đầu, đã Hoàn thành hoặc Đã hủy.
+    system: Báo "Chỉ gán dạy thay cho buổi chưa diễn ra". Use case kết thúc.
+  - from: 4
+    actor: ""
+    system: Khi Quản lý xác nhận, Huấn luyện viên vừa chọn bị khóa hoặc vừa có lịch trùng do thao tác khác. Báo lỗi, không lưu. Quay lại bước 2 của luồng cơ bản.
+rules:
+  - Đổi Huấn luyện viên của cả lớp áp cho mọi buổi chưa diễn ra (FR-2.20).
+  - Dạy thay chỉ áp cho một buổi. Huấn luyện viên dạy thay điểm danh và ghi kết quả cho buổi đó (FR-2.21).
+  - Không cho trùng lịch Huấn luyện viên theo từng buổi (FR-2.5).
+  - Đổi Huấn luyện viên và gán dạy thay không bị giới hạn giờ quy định, vì học viên không mất buổi.
+  - Huấn luyện viên dạy thay chỉ xem ghi chú chấn thương của học viên trong ngày dạy (FR-4.8, NFR-21).
+  - Huấn luyện viên được chấm khi đánh giá lớp là Huấn luyện viên phụ trách lúc lớp kết thúc (FR-4.12).
+  - Thông báo đổi Huấn luyện viên, dạy thay gửi học viên và các Huấn luyện viên liên quan qua email và ứng dụng. Thao tác được ghi nhật ký.
+data:
+  - [Huấn luyện viên mới, Huấn luyện viên phụ trách mới của lớp, Có nếu đổi Huấn luyện viên cả lớp, "Tài khoản Huấn luyện viên Hoạt động, khác Huấn luyện viên hiện tại", Huấn luyện viên Hà]
+  - [Buổi, Buổi cần dạy thay, Có nếu gán dạy thay, Buổi Đã lên lịch và chưa bắt đầu, "Buổi 5, 12/12/2026 18:00"]
+  - [Huấn luyện viên dạy thay, "", Có nếu gán dạy thay, "Tài khoản Huấn luyện viên Hoạt động, khác Huấn luyện viên phụ trách", Huấn luyện viên Tuấn]

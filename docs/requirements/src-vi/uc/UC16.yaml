@@ -1,0 +1,51 @@
+id: UC16
+name: Cộng bù ngày gói
+priority: Should Have
+actors: "Quản lý; Lễ tân (quyền `membership.adjust`)"
+summary: Quản lý hoặc Lễ tân được cấp quyền cộng thêm 1–90 ngày vào hạn gói của Học viên, bắt buộc nhập lý do.
+trigger: Trung tâm cần bù ngày cho Học viên, ví dụ phòng tập đóng cửa bảo trì hoặc Học viên gặp sự cố được trung tâm chấp nhận.
+pre:
+  - Người dùng đã đăng nhập với vai trò Quản lý, hoặc Lễ tân có quyền `membership.adjust`.
+post:
+  - "Thành công: ngày hết hạn của gói được cập nhật. Học viên nhận thông báo trong ứng dụng. Thao tác được ghi nhật ký kèm lý do."
+  - "Thất bại: ngày hết hạn của gói giữ nguyên."
+refs: FR-1.16, BR-10
+main:
+  - actor: Mở hồ sơ thành viên (UC10 hoặc UC11) và chọn "Cộng bù ngày".
+    system: Hiển thị gói sẽ được cộng (gói cuối cùng trong chuỗi), ngày hết hạn hiện tại, ô Số ngày và ô Lý do.
+  - actor: Nhập số ngày, lý do và chọn "Tiếp tục".
+    system: Kiểm tra số ngày từ 1 đến 90 và lý do hợp lệ. Tính ngày hết hạn mới.
+  - actor: ""
+    system: Hiển thị tóm tắt gồm tên gói, ngày hết hạn cũ, ngày hết hạn mới, lý do, kèm nút "Xác nhận" và "Hủy".
+  - actor: Chọn "Xác nhận".
+    system: Kiểm tra lại gói vẫn Đang hiệu lực hoặc Chờ hiệu lực. Cập nhật ngày hết hạn, ghi nhật ký (số ngày, ngày cũ, ngày mới, lý do). Gửi thông báo trong ứng dụng cho Học viên. Báo "Đã cộng bù N ngày".
+alt:
+  - from: 2
+    actor: ""
+    system: Khi tính ngày hết hạn mới, tổng thời hạn còn lại vượt 180 ngày. Hệ thống hiển thị lưu ý "Vượt trần 180 ngày, cộng bù được phép". Tiếp tục bước 3 của luồng cơ bản.
+exc:
+  - from: 1
+    actor: ""
+    system: Khi mở hồ sơ, Học viên không có gói Đang hiệu lực hoặc Chờ hiệu lực. Nút "Cộng bù ngày" không hiển thị. Nếu gọi API thì báo "Thành viên không có gói còn hiệu lực để cộng bù". Use case kết thúc.
+  - from: 2
+    actor: Khi nhập thông tin cộng bù, người dùng nhập số ngày không phải số nguyên hoặc ngoài khoảng 1–90.
+    system: Báo "Số ngày phải từ 1 đến 90" tại trường đó. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: Khi nhập thông tin cộng bù, người dùng bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
+    system: Báo "Vui lòng nhập lý do (5–500 ký tự)". Quay lại bước 2 của luồng cơ bản.
+  - from: 4
+    actor: Khi xem tóm tắt, người dùng chọn "Hủy" thay vì "Xác nhận".
+    system: Không thay đổi gì, quay lại hồ sơ thành viên. Use case kết thúc.
+  - from: 4
+    actor: ""
+    system: Khi xác nhận, gói vừa chuyển Hết hạn do tác vụ hết hạn gói chạy lúc 00:05. Hệ thống báo "Thành viên không có gói còn hiệu lực để cộng bù", không cập nhật. Use case kết thúc.
+rules:
+  - Số ngày cộng bù từ 1 đến 90, bắt buộc nhập lý do (FR-1.16).
+  - Cộng bù không bị giới hạn trần 180 ngày (BR-10).
+  - Không cộng bù cho gói đã Hết hạn.
+  - Ngày được cộng vào gói cuối cùng trong chuỗi, tức gói nối tiếp cuối cùng nếu có, nếu không thì gói Đang hiệu lực.
+  - Cộng bù không tạo đơn, không thu tiền.
+  - Cộng bù được ghi nhật ký. Học viên được thông báo qua ứng dụng.
+data:
+  - [Số ngày, Số ngày cộng thêm vào hạn gói, Có, "Số nguyên, 1–90", "7"]
+  - [Lý do, "", Có, 5–500 ký tự, Bù 7 ngày do hồ bơi đóng cửa bảo trì]

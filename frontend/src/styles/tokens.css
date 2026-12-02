@@ -1,0 +1,31 @@
+@theme {
+  /* Brand & Accent */
+  --color-brand-orange: #ff7a00;
+  --color-brand-orange-hover: #ff8c1f;
+  --color-brand-orange-active: #e56d00;
+
+  /* Surfaces */
+  --color-bg-canvas: #080808;
+  --color-bg-surface: #121212;
+  --color-bg-elevated: #1e1c1a;
+
+  /* Borders */
+  --color-border-strong: #3d3d3d;
+  --color-border-subtle: #2a2725;
+
+  /* Typography colors */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #c8c8c8;
+  --color-text-muted: #949494;
+  --color-text-inverse: #080808;
+
+  /* Feedback / Status */
+  --color-status-danger: #f04747;
+  --color-status-warning: #f59e0b;
+  --color-status-info: #38bdf8;
+  --color-status-success: #22c55e;
+
+  /* Font families (Figma Hyperfit Aesthetic) */
+  --font-display: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+}

@@ -1,0 +1,61 @@
+id: UC38
+name: Xem và xuất biên nhận
+priority: Must Have
+actors: "Học viên (biên nhận của mình), Lễ tân (quyền `receipt.print`; hủy hoặc điều chỉnh cần `receipt.void`), Quản lý"
+summary: Người dùng xem, in hoặc xuất PDF biên nhận thanh toán. Lễ tân có quyền hoặc Quản lý hủy hoặc điều chỉnh biên nhận kèm lý do mà không sửa biên nhận gốc.
+trigger: Học viên muốn xem lại biên nhận, hoặc Lễ tân cần in biên nhận cho khách sau khi thu tiền, hoặc phát hiện biên nhận cần hủy hay điều chỉnh.
+pre:
+  - Người dùng đã đăng nhập. Lễ tân có quyền `receipt.print`, và có thêm `receipt.void` khi hủy hoặc điều chỉnh.
+  - Biên nhận đã được phát hành ở UC35 hoặc UC36.
+post:
+  - "Thành công: người dùng xem hoặc nhận được bản in, tệp PDF của biên nhận. Hủy hoặc điều chỉnh tạo bản ghi mới liên kết với biên nhận gốc và được ghi nhật ký."
+  - "Thất bại: biên nhận giữ nguyên, không có bản ghi mới nào được tạo."
+refs: FR-3.7, FR-3.8, BR-8, NFR-11
+main:
+  - actor: Mở "Biên nhận" (Học viên mở "Tài khoản > Biên nhận của tôi").
+    system: Hiển thị danh sách biên nhận mới nhất trước gồm số biên nhận, ngày, thành viên, nội dung, số tiền, phương thức. Học viên chỉ thấy biên nhận của mình.
+  - actor: Lọc theo khoảng ngày, SĐT, mã thành viên hoặc số biên nhận, rồi chọn một biên nhận.
+    system: Hiển thị đầy đủ nội dung biên nhận và các bản hủy hoặc điều chỉnh liên kết (nếu có).
+  - actor: Chọn "In" hoặc "Xuất PDF".
+    system: Tạo bản in hoặc tệp PDF khổ A5 có đúng nội dung biên nhận và dòng "Biên nhận nội bộ, không phải hóa đơn điện tử".
+alt:
+  - from: 3
+    actor: Trên ứng dụng, Học viên chọn "Tải PDF" trên biên nhận của mình.
+    system: Tạo tệp PDF như bước 3 để Học viên lưu về máy. Học viên không có nút "In" tại quầy. Use case kết thúc.
+  - from: 2
+    actor: Trên một biên nhận đang xem, Lễ tân có quyền `receipt.void` hoặc Quản lý chọn "Hủy biên nhận" và nhập lý do.
+    system: Hỏi xác nhận "Hủy biên nhận không hoàn tác được". Sau khi xác nhận, tạo bản ghi hủy có số riêng, liên kết biên nhận gốc, ghi nhật ký. Biên nhận gốc giữ nguyên nội dung và mang nhãn "Đã có bản hủy". Use case kết thúc.
+  - from: 2
+    actor: Trên một biên nhận đang xem, Lễ tân có quyền `receipt.void` hoặc Quản lý chọn "Điều chỉnh", nhập thông tin điều chỉnh và lý do.
+    system: Tạo bản điều chỉnh có số mới, liên kết biên nhận gốc, ghi nhật ký giá trị cũ và mới. Biên nhận gốc giữ nguyên nội dung. Use case kết thúc.
+exc:
+  - from: 2
+    actor: Học viên mở biên nhận không phải của mình (ví dụ qua đường dẫn).
+    system: API trả lỗi 403, báo "Bạn không có quyền xem biên nhận này". Use case kết thúc.
+  - from: 2
+    actor: Khi hủy hoặc điều chỉnh biên nhận, người thao tác bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
+    system: Báo lỗi tại trường lý do, không tạo bản ghi. Người thao tác nhập lại lý do.
+  - from: 2
+    actor: Người thao tác chọn hủy một biên nhận đã có bản hủy.
+    system: Báo "Biên nhận đã được hủy trước đó", không tạo bản ghi mới. Use case kết thúc.
+  - from: 3
+    actor: ""
+    system: Khi in hoặc xuất PDF, tạo tệp bị lỗi. Báo "Không tạo được tệp PDF, vui lòng thử lại". Quay lại bước 3 của luồng cơ bản.
+  - from: 2
+    actor: Lễ tân không có quyền `receipt.void` xem một biên nhận.
+    system: Nút "Hủy biên nhận" và "Điều chỉnh" bị ẩn, gọi trực tiếp API thì nhận lỗi 403. Lễ tân vẫn in hoặc xuất PDF được. Quay lại bước 3 của luồng cơ bản.
+rules:
+  - Biên nhận đã phát hành không sửa, không xóa (BR-8, FR-3.8).
+  - Biên nhận gồm số biên nhận, ngày, họ tên và mã thành viên, nội dung (gói hoặc lớp). Kèm số tiền, phương thức và người thu (nếu tiền mặt).
+  - Biên nhận ghi rõ "Biên nhận nội bộ, không phải hóa đơn điện tử".
+  - Hủy hoặc điều chỉnh bắt buộc có lý do, tạo bản ghi mới liên kết biên nhận gốc và được ghi nhật ký (FR-3.8).
+  - Điều chỉnh chỉ đổi thông tin hiển thị (họ tên người nộp, diễn giải nội dung). Số tiền và phương thức gắn với giao dịch nên không điều chỉnh.
+  - Hủy biên nhận là thao tác không hoàn tác được nên phải có bước xác nhận (NFR-11).
+  - Quyền `receipt.void` cần có `receipt.print`. Lễ tân thiếu quyền thì nút bị ẩn và API trả lỗi 403.
+data:
+  - [Từ ngày, Bộ lọc, Không, dd/mm/yyyy, 01/11/2026]
+  - [Đến ngày, Bộ lọc, Không, "dd/mm/yyyy, không trước Từ ngày", 30/11/2026]
+  - [Từ khóa, "SĐT, mã thành viên hoặc số biên nhận", Không, Tối đa 50 ký tự, BN2026-000123]
+  - [Lý do, Khi hủy hoặc điều chỉnh, Có nếu hủy hoặc điều chỉnh, 5–500 ký tự, Ghi sai tên người nộp]
+  - [Họ tên người nộp, Khi điều chỉnh, Không, Theo quy tắc Họ tên, Nguyễn Thị Lan]
+  - [Diễn giải nội dung, Khi điều chỉnh, Không, Tối đa 150 ký tự, Gói 3 tháng]

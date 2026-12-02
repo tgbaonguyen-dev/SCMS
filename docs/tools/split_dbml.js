@@ -1,11 +1,15 @@
-// Tách db/scms.dbml thành một file DBML cho mỗi nhóm bảng (module) và một file tổng quan.
+// Tách db/<version>/scms.dbml thành một file DBML cho mỗi nhóm bảng (module) và một file tổng quan.
 // Bảng của module khác có quan hệ tới được thêm dạng rút gọn (màu xám): khóa chính + cột tên.
-// Cách dùng: node tools/split_dbml.js
+// Cách dùng: node tools/split_dbml.js [version]   (mặc định lấy thư mục v* mới nhất trong docs/db/)
 const fs = require("fs");
 const path = require("path");
 const { Parser } = require("@dbml/core");
 
-const DB = path.join(__dirname, "..", "db");
+const DB_ROOT = path.join(__dirname, "..", "db");
+const versions = fs.readdirSync(DB_ROOT).filter((d) => /^v\d/.test(d) && fs.statSync(path.join(DB_ROOT, d)).isDirectory()).sort();
+const VERSION = process.argv[2] || versions[versions.length - 1];
+if (!VERSION) throw new Error("Không tìm thấy thư mục phiên bản DB (v*) trong docs/db/");
+const DB = path.join(DB_ROOT, VERSION);
 const SRC = fs.readFileSync(path.join(DB, "scms.dbml"), "utf8");
 const OUT = path.join(DB, "modules");
 fs.mkdirSync(OUT, { recursive: true });
@@ -25,13 +29,13 @@ const GUIDE = {
   identity: {
     purpose: "Lưu tài khoản, hồ sơ và quyền. Mọi module khác đều trỏ về bảng users.",
     flow: [
-      "users là gốc. Member có thêm member_profiles, Coach có thêm coach_profiles (quan hệ 1–1).",
-      "users.role_id → roles. Quyền của Coach và Lễ tân nằm ở role_permissions (vai trò × quyền).",
+      "users là gốc. Học viên có thêm member_profiles, Huấn luyện viên có thêm coach_profiles (quan hệ 1–1).",
+      "users.role_id → roles. Quyền của Huấn luyện viên và Lễ tân nằm ở role_permissions (vai trò × quyền).",
       "Đăng ký, kích hoạt, quên mật khẩu, đổi SĐT dùng otp_codes. Mỗi lần đăng nhập tạo một refresh_tokens.",
     ],
   },
   catalog: {
-    purpose: "Danh mục do Manager quản lý: môn, khóa học, phòng, thiết bị, lịch chặn phòng và ngày nghỉ.",
+    purpose: "Danh mục do Quản lý phụ trách: môn, khóa học, phòng, thiết bị, lịch chặn phòng và ngày nghỉ.",
     flow: [
       "sports → courses: một môn có nhiều khóa học. Lớp (module 3) được mở từ courses.",
       "rooms ↔ sports qua room_sports: phòng nào dạy được môn nào.",
@@ -42,41 +46,41 @@ const GUIDE = {
   scheduling: {
     purpose: "Lớp và các buổi học cụ thể.",
     flow: [
-      "classes mở từ courses, có Coach phụ trách, phòng, sĩ số, giá và quy tắc lặp.",
+      "classes mở từ courses, có Huấn luyện viên phụ trách, phòng, sĩ số, giá và quy tắc lặp.",
       "Hệ thống sinh sessions cho đến khi đủ số buổi chuẩn, bỏ qua ngày nghỉ.",
-      "sessions.coach_id và sessions.room_id là Coach và phòng thực của buổi; cơ sở dữ liệu chặn trùng lịch trên hai cột này.",
+      "sessions.coach_id và sessions.room_id là Huấn luyện viên và phòng thực của buổi; cơ sở dữ liệu chặn trùng lịch trên hai cột này.",
     ],
   },
   membership: {
     purpose: "Gói thành viên để tự tập, cộng bù ngày và lượt vào tại quầy.",
     flow: [
-      "membership_plans là danh mục gói; memberships là gói Member đã mua (nối tiếp nhau theo ngày).",
+      "membership_plans là danh mục gói; memberships là gói Học viên đã mua (nối tiếp nhau theo ngày).",
       "membership_adjustments ghi các lần cộng bù ngày vào một gói.",
-      "check_ins ghi mỗi lần Member đến trung tâm, do Lễ tân bấm.",
+      "check_ins ghi mỗi lần Học viên đến trung tâm, do Lễ tân bấm.",
     ],
   },
   billing: {
     purpose: "Đăng ký lớp, đơn thanh toán, giao dịch, biên nhận và hoàn tiền.",
     flow: [
-      "Member đăng ký lớp tạo enrollments; lớp có giá thì tạo orders (hạn 15 phút). Mua gói cũng tạo orders trỏ tới memberships.",
+      "Học viên đăng ký lớp tạo enrollments; lớp có giá thì tạo orders (hạn 15 phút). Mua gói cũng tạo orders trỏ tới memberships.",
       "Tiền về (QR hoặc tiền mặt) ghi vào payments; thanh toán xong phát hành invoices (biên nhận).",
       "Khoản tiền bất thường làm orders chuyển Cần xử lý; hoàn tiền ngoài hệ thống ghi ở refund_records.",
     ],
   },
   training: {
-    purpose: "Hoạt động đào tạo trong từng lớp và chỉ số sức khỏe của Member.",
+    purpose: "Hoạt động đào tạo trong từng lớp và chỉ số sức khỏe của Học viên.",
     flow: [
       "Mỗi buổi (sessions): attendances (điểm danh) và session_results (kết quả) cho từng học viên.",
       "training_plans thuộc lớp hoặc một học viên; nội dung ở training_plan_versions.",
       "progress_notes, coach_messages (+ người nhận), class_reviews, ai_recommendations đều gắn với một lớp.",
-      "body_measurements là lịch sử chỉ số cơ thể của Member, không phụ thuộc lớp.",
+      "body_measurements là lịch sử chỉ số cơ thể của Học viên, không phụ thuộc lớp.",
     ],
   },
   support_system: {
     purpose: "Phiếu hỗ trợ, thông báo, nhật ký và cấu hình dùng chung.",
     flow: [
       "support_tickets có nhiều support_ticket_replies; phiếu báo hỏng trỏ tới phòng và thiết bị.",
-      "notifications là thông báo trong ứng dụng; notification_deliveries là hàng đợi gửi SMS, email.",
+      "notifications là thông báo trong ứng dụng; gửi SMS và email (kèm retry) chạy qua Hangfire.",
       "audit_logs chỉ được thêm, không sửa, không xóa. system_settings lưu các giá trị cấu hình.",
     ],
   },
@@ -116,10 +120,10 @@ function stub(name) {
   return `Table ${name} [headercolor: #9E9E9E] {\n${lines.join("\n")}\n${compositePk.join("\n")}${compositePk.length ? "\n" : ""}  Note: 'Thuộc module ${TITLES[groupOf[name]]}'\n}`;
 }
 
-// Bỏ ref nội dòng tới bảng không có trong file.
+// Bỏ ref nội dòng tới bảng không có trong file (giữ nguyên [] của kiểu mảng như text[], smallint[]).
 function pruneRefs(block, present) {
   return block.replace(/,?\s*ref: [<>-] (\w+)\.\w+/g, (m, t) => (present.has(t) ? m : ""))
-    .replace(/\[\s*,\s*/g, "[").replace(/\[\s*\]/g, "");
+    .replace(/\[\s*,\s*/g, "[").replace(/\s+\[\s*\]/g, "");
 }
 
 

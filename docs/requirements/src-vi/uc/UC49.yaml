@@ -1,0 +1,69 @@
+id: UC49
+name: Gợi ý bài tập bằng AI
+priority: Could Have
+actors: "Huấn luyện viên (quyền `ai.recommend`) (chính); Dịch vụ AI (phụ, phiên bản này dùng bản giả lập)"
+summary: Huấn luyện viên nhận danh sách bài tập gợi ý cho một học viên hoặc cả lớp từ Dịch vụ AI, dựa trên dữ liệu đã ẩn danh, rồi duyệt và đưa phần đã chọn vào kế hoạch tập.
+trigger: Huấn luyện viên chọn "Gợi ý bài tập" trên học viên, trên lớp, hoặc khi đang soạn kế hoạch tập (UC44).
+pre:
+  - Huấn luyện viên đã đăng nhập, có quyền `ai.recommend` và phụ trách lớp.
+post:
+  - "Thành công: lần gợi ý được lưu với trạng thái Xong, ngữ cảnh đã ẩn danh và kết quả. Chỉ các bài Huấn luyện viên duyệt mới được chèn vào kế hoạch."
+  - "Thất bại: lần gợi ý ở trạng thái Lỗi hoặc không được tạo. Kế hoạch tập không thay đổi."
+refs: FR-5.1, FR-5.2, FR-5.3, FR-5.4, FR-5.5, FR-5.6, FR-5.7, FR-5.8, FR-1.6, NFR-4, NFR-5
+main:
+  - actor: Chọn học viên hoặc cả lớp và chọn "Gợi ý bài tập".
+    system: Hiển thị phạm vi đã chọn, ô "Yêu cầu thêm" và số lần gợi ý còn lại trong ngày.
+  - actor: Nhập yêu cầu thêm nếu cần (ví dụ "tập trung sức bền") và chọn "Gửi yêu cầu".
+    system: Kiểm tra Huấn luyện viên phụ trách lớp và còn lượt gợi ý trong ngày.
+  - actor: ""
+    system: Lọc học viên đã đồng ý cho AI. Gom mục tiêu, cấp độ, mục tiêu đầu ra và đề cương của khóa, điểm danh, kết quả, nhận xét gần nhất, chỉ số cơ thể gần nhất (cân nặng, chiều cao, BMI, % mỡ, khối lượng cơ, vòng eo). Bỏ tên, SĐT, email, khai báo sức khỏe, sinh hiệu.
+  - actor: ""
+    system: Tạo lần gợi ý ở trạng thái Đang xử lý, lưu ngữ cảnh đã ẩn danh và gửi chạy nền. Báo "Đang tạo gợi ý, bạn sẽ được thông báo khi xong".
+  - actor: ""
+    system: Dịch vụ AI trả danh sách bài tập, mỗi bài gồm tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý.
+  - actor: ""
+    system: Kiểm tra kết quả đúng cấu trúc, lưu kết quả, chuyển trạng thái Xong. Gửi thông báo "Gợi ý bài tập đã xong" cho Huấn luyện viên qua ứng dụng.
+  - actor: Mở kết quả, xem từng bài, sửa hoặc bỏ bài không phù hợp, rồi chọn "Đưa vào kế hoạch".
+    system: Kiểm tra còn ít nhất một bài được giữ lại. Lưu danh sách bài đã duyệt vào lần gợi ý.
+  - actor: ""
+    system: Mở kế hoạch đang soạn của lớp hoặc học viên (UC44), chèn các bài đã duyệt vào nội dung. Huấn luyện viên lưu kế hoạch theo UC44.
+alt:
+  - from: 3
+    actor: ""
+    system: Khi gom ngữ cảnh cho phạm vi cả lớp, một số học viên chưa đồng ý dùng dữ liệu cho AI. Chỉ dùng dữ liệu của học viên đã đồng ý và báo "Đã bỏ qua N học viên chưa đồng ý". Quay lại bước 4 của luồng cơ bản.
+  - from: 7
+    actor: Khi xem kết quả gợi ý, Huấn luyện viên chọn "Bỏ toàn bộ gợi ý".
+    system: Không chèn gì vào kế hoạch. Lần gợi ý vẫn được lưu để đối chiếu. Use case kết thúc.
+  - from: 1
+    actor: Huấn luyện viên chọn "Lịch sử gợi ý".
+    system: Hiển thị các lần gợi ý trước gồm thời điểm, phạm vi, trạng thái. Huấn luyện viên mở một lần ở trạng thái Xong thì quay lại bước 7 của luồng cơ bản.
+exc:
+  - from: 2
+    actor: ""
+    system: Khi Huấn luyện viên gửi yêu cầu, Huấn luyện viên đã dùng hết số lượt gợi ý trong ngày. Báo "Bạn đã dùng hết N lượt gợi ý hôm nay. Bạn có thể dùng lại sau 00:00". Use case kết thúc.
+  - from: 3
+    actor: ""
+    system: Khi gom ngữ cảnh, học viên được chọn chưa đồng ý, hoặc cả lớp không ai đồng ý. Báo "Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI". Không tạo lần gợi ý, không trừ lượt. Use case kết thúc.
+  - from: 5
+    actor: ""
+    system: Khi chờ kết quả, Dịch vụ AI lỗi, quá 60 giây chưa trả lời hoặc trả kết quả sai cấu trúc. Lần gợi ý chuyển Lỗi, thông báo Huấn luyện viên qua ứng dụng. Lần lỗi không tính lượt. Huấn luyện viên thử lại từ bước 1 của luồng cơ bản. Use case kết thúc.
+  - from: 7
+    actor: Khi duyệt kết quả, Huấn luyện viên bỏ hết các bài rồi chọn "Đưa vào kế hoạch".
+    system: Báo "Chưa có bài nào được chọn", không chèn vào kế hoạch. Quay lại bước 7 của luồng cơ bản.
+  - from: 1
+    actor: Huấn luyện viên mở lớp mình không phụ trách, hoặc Huấn luyện viên thiếu quyền `ai.recommend`.
+    system: Nút "Gợi ý bài tập" bị ẩn, API trả lỗi 403. Use case kết thúc.
+rules:
+  - Ngữ cảnh gồm mục tiêu của học viên, cấp độ, mục tiêu đầu ra và đề cương của khóa, lịch sử tập luyện gần nhất và chỉ số cơ thể gần nhất (FR-5.2, FR-1.23).
+  - Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-5.7, FR-1.6, NFR-4).
+  - AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).
+  - Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).
+  - Mỗi Huấn luyện viên có tối đa 20 lần gợi ý mỗi ngày, cấu hình được ở Phụ lục B. Lần lỗi không tính (FR-5.6).
+  - Phiên bản này dùng bản giả lập trả kết quả mẫu (FR-5.8, NFR-5).
+data:
+  - [Phạm vi, "", Có, Cả lớp hoặc một học viên đã thanh toán của lớp, Một học viên]
+  - [Yêu cầu thêm, Gợi ý hướng cho AI, Không, Tối đa 500 ký tự, Tập trung sức bền]
+  - [Tên bài, Trong kết quả AI trả về, Có, 1–150 ký tự, Bơi sải 25 m]
+  - [Số hiệp hoặc thời lượng, Trong kết quả AI trả về, Có, Tối đa 50 ký tự, 4 hiệp]
+  - [Mức độ, Trong kết quả AI trả về, Có, "Dễ, Trung bình hoặc Khó", Trung bình]
+  - [Lý do gợi ý, Trong kết quả AI trả về, Không, Tối đa 2.000 ký tự, Học viên muốn tăng sức bền]

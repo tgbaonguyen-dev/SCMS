@@ -1,0 +1,62 @@
+id: UC36
+name: Thu tiền mặt
+priority: Must Have
+actors: "Lễ tân (quyền `payment.cash`), Quản lý"
+summary: Lễ tân nhận tiền mặt tại quầy và ghi nhận thanh toán cho một đơn đang chờ. Hệ thống kích hoạt gói hoặc đăng ký và phát hành biên nhận.
+trigger: Khách muốn trả tiền mặt tại quầy cho đơn Chờ thanh toán tạo ở UC15, UC27, UC33 hoặc UC37.
+pre:
+  - Lễ tân đã đăng nhập và có quyền `payment.cash`, hoặc Quản lý đã đăng nhập.
+  - Đơn ở trạng thái Chờ thanh toán và còn hạn.
+post:
+  - "Thành công: đơn Đã thanh toán, phương thức Tiền mặt, người thu là người thao tác. Gói hoặc đăng ký được kích hoạt, biên nhận được phát hành. Thao tác được ghi nhật ký."
+  - "Thất bại: đơn giữ nguyên trạng thái, không có khoản thu nào được ghi nhận."
+refs: FR-3.3, FR-3.6, FR-3.7, FR-3.11, BR-11, NFR-2
+main:
+  - actor: Mở đơn của khách và chọn "Thu tiền mặt".
+    system: Kiểm tra đơn còn Chờ thanh toán và còn hạn. Hiển thị mã đơn, họ tên và mã thành viên, nội dung, số tiền phải thu, thời gian còn lại.
+  - actor: Nhập số tiền khách đưa.
+    system: Kiểm tra số tiền hợp lệ, tính và hiển thị tiền thối lại.
+  - actor: Nhập ghi chú (nếu có) và chọn "Xác nhận đã thu".
+    system: Kiểm tra lại đơn vẫn Chờ thanh toán ngay tại thời điểm xác nhận, khóa đơn để tránh ghi nhận trùng với webhook.
+  - actor: ""
+    system: Chuyển đơn sang Đã thanh toán với phương thức Tiền mặt và người thu. Hủy QR của đơn nếu có. Kích hoạt gói hoặc đăng ký, phát hành biên nhận.
+  - actor: ""
+    system: Ghi nhật ký thao tác "Thu tiền mặt". Gửi thông báo thanh toán thành công và biên nhận cho Học viên qua email và ứng dụng. Hiển thị "Đã thu tiền" kèm số biên nhận.
+  - actor: Chọn "In biên nhận" hoặc "Xuất PDF".
+    system: Tạo bản in hoặc tệp PDF của biên nhận theo UC38.
+alt:
+  - from: 6
+    actor: Sau khi thu tiền, khách không cần biên nhận giấy và Lễ tân chọn "Đóng".
+    system: Đóng màn hình. Biên nhận vẫn xem và in lại được ở UC38. Use case kết thúc.
+  - from: 1
+    actor: Quản lý mở đơn của khách và chọn "Thu tiền mặt".
+    system: Không kiểm tra quyền `payment.cash`. Các bước còn lại như luồng cơ bản, người thu là Quản lý. Quay lại bước 2 của luồng cơ bản.
+  - from: 4
+    actor: ""
+    system: Khi đơn đã được thu tiền mặt, tiền QR khách chuyển trước đó cho cùng đơn mới về. Đơn giữ nguyên Đã thanh toán bằng tiền mặt, không phát hành thêm biên nhận. Giao dịch QR được đánh dấu Trả trùng và vào danh sách cần xử lý (UC35, FR-3.6). Thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
+exc:
+  - from: 1
+    actor: Lễ tân hoặc Quản lý mở một đơn đã Hết hạn, Đã hủy, Cần xử lý hoặc Đã thanh toán để thu tiền mặt.
+    system: Báo "Đơn không còn chờ thanh toán" kèm trạng thái hiện tại. Use case kết thúc.
+  - from: 2
+    actor: Khi thu tiền mặt, Lễ tân nhập số tiền khách đưa nhỏ hơn số phải thu hoặc sai định dạng.
+    system: Báo "Số tiền khách đưa chưa đủ" hoặc lỗi định dạng tại trường. Nút "Xác nhận đã thu" bị khóa. Quay lại bước 2 của luồng cơ bản.
+  - from: 3
+    actor: ""
+    system: Khi Lễ tân xác nhận đã thu, webhook QR của đơn đã được ghi nhận trước (đơn bị khóa, thao tác ghi trước được giữ). Báo "Đơn đã được thanh toán", không ghi nhận tiền mặt, Lễ tân trả lại tiền cho khách. Use case kết thúc.
+  - from: 3
+    actor: ""
+    system: Khi Lễ tân xác nhận đã thu, đơn vừa hết hạn hoặc vừa bị hủy. Báo "Đơn không còn chờ thanh toán, vui lòng tạo đơn mới", không ghi nhận tiền mặt. Use case kết thúc.
+  - from: 1
+    actor: Lễ tân không có quyền `payment.cash` mở đơn của khách.
+    system: Nút "Thu tiền mặt" bị ẩn, gọi trực tiếp API thì nhận lỗi 403. Use case kết thúc.
+rules:
+  - Lễ tân chỉ thu tiền mặt khi có quyền `payment.cash`. Không có quyền thì nút bị ẩn và API trả lỗi 403.
+  - Không thu một phần. Không lưu tiền thừa thành số dư vì hệ thống không có ví (BR-11).
+  - Người thu được lưu để lập báo cáo tiền mặt theo người thu theo ngày (FR-3.11).
+  - Thu tiền mặt luôn được ghi nhật ký.
+  - Thu tiền mặt và webhook cùng khóa đơn, chỉ thao tác ghi trước được giữ (NFR-2). Webhook ghi trước thì không thu tiền mặt. Thu tiền mặt ghi trước thì tiền QR về sau là giao dịch Trả trùng, xử lý ở UC37 (FR-3.6).
+data:
+  - [Số tiền khách đưa, "", Có, "Theo quy tắc Tiền, lớn hơn hoặc bằng số phải thu", 1.500.000 ₫]
+  - [Tiền thối lại, Hệ thống tính, Không, Bằng số tiền khách đưa trừ số phải thu, 300.000 ₫]
+  - [Ghi chú, "", Không, Tối đa 150 ký tự, Khách trả bằng tiền mệnh giá 500.000]

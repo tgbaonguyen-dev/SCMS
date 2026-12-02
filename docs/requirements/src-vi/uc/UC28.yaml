@@ -1,0 +1,56 @@
+id: UC28
+name: Hủy đăng ký lớp
+priority: Must Have
+actors: "Học viên (chính); Lễ tân (làm hộ, cần quyền `enrollment.cancel`); Dịch vụ thanh toán VietQR (phụ)"
+summary: Học viên hủy đăng ký đã thanh toán trước khi lớp khai giảng, hoặc hủy đơn chưa trả. Hủy đăng ký đã trả không được hoàn tiền.
+trigger: Học viên chọn "Hủy" trên lớp trong "Lịch học của tôi", hoặc Lễ tân chọn "Hủy đăng ký" trên hồ sơ thành viên.
+pre:
+  - Học viên đã đăng nhập, hoặc Lễ tân đã đăng nhập và đã mở hồ sơ thành viên (UC10).
+  - Học viên có đăng ký Chờ thanh toán hoặc Đã đăng ký.
+post:
+  - "Thành công: đăng ký (và đơn chưa trả, nếu có) chuyển Đã hủy. Chỗ được nhả và mở lại cho bất kỳ ai đăng ký trước. Thao tác của Lễ tân được ghi nhật ký."
+  - "Thất bại: đăng ký giữ nguyên."
+refs: FR-2.12, FR-3.1, FR-3.6, BR-5, BR-7, BR-8
+main:
+  - actor: "Học viên: trong \"Lịch học của tôi\" chọn lớp đã đăng ký và chọn \"Hủy đăng ký\". Lễ tân: làm tương tự trên hồ sơ thành viên."
+    system: Kiểm tra đăng ký ở trạng thái Đã đăng ký và buổi đầu của lớp chưa bắt đầu.
+  - actor: ""
+    system: Hiển thị cảnh báo "Bạn sẽ mất chỗ và không được hoàn tiền" kèm số tiền đã trả. Kèm hai nút "Xác nhận hủy" và "Quay lại".
+  - actor: Chọn "Xác nhận hủy".
+    system: Chuyển đăng ký sang Đã hủy và nhả chỗ. Biên nhận đã phát hành giữ nguyên (BR-8).
+  - actor: ""
+    system: Chỗ vừa nhả mở lại cho bất kỳ ai đăng ký trước (BR-7). Nếu Lễ tân làm hộ thì ghi nhật ký. Báo "Đã hủy đăng ký".
+alt:
+  - from: 1
+    actor: Trong "Lịch học của tôi" hoặc trên hồ sơ thành viên, người dùng chọn "Hủy" trên một đăng ký Chờ thanh toán và xác nhận.
+    system: Đơn và đăng ký chuyển Đã hủy, QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả. Không hiện cảnh báo hoàn tiền. Quay lại bước 4 của luồng cơ bản.
+exc:
+  - from: 1
+    actor: ""
+    system: Khi người dùng chọn hủy đăng ký đã thanh toán, buổi đầu của lớp đã bắt đầu. Báo "Lớp đã khai giảng, không thể hủy đăng ký". Use case kết thúc.
+  - from: 1
+    actor: ""
+    system: Khi người dùng chọn hủy, đăng ký đang ở trạng thái Chờ chọn vì trung tâm hủy lớp. Báo "Lớp đã bị hủy, vui lòng chọn phương án" và chuyển sang UC33. Use case kết thúc.
+  - from: 1
+    actor: ""
+    system: Khi người dùng hủy đơn chưa trả, webhook thanh toán hoặc thao tác thu tiền mặt của đơn đó được ghi nhận trước. Hệ thống khóa đơn nên chỉ một thao tác thành công. Báo "Đơn đã được thanh toán", đăng ký đã chuyển Đã đăng ký. Muốn hủy thì làm lại từ bước 1 của luồng cơ bản. Use case kết thúc.
+  - from: 1
+    actor: ""
+    system: Sau khi đơn chưa trả đã bị hủy, tiền chuyển khoản của đơn đó mới về (FR-3.6). Đơn chuyển từ Đã hủy sang Cần xử lý. Đăng ký giữ Đã hủy, chỗ đã nhả không được giữ lại. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+  - from: 1
+    actor: Lễ tân không có quyền `enrollment.cancel` mở hồ sơ thành viên để hủy hộ.
+    system: Nút "Hủy đăng ký" và "Hủy" bị ẩn. Gọi trực tiếp API thì nhận lỗi 403. Use case kết thúc.
+  - from: 3
+    actor: Ở hộp cảnh báo không hoàn tiền, người dùng chọn "Quay lại" thay vì "Xác nhận hủy".
+    system: Không thay đổi gì. Use case kết thúc.
+rules:
+  - Hủy đơn chưa thanh toán làm được bất cứ lúc nào (FR-2.12).
+  - Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu, và không hoàn tiền (FR-2.12, BR-5).
+  - Hủy đăng ký đã thanh toán là thao tác không hoàn tác được, phải có bước xác nhận kèm cảnh báo (NFR-11).
+  - Học viên tự hủy làm nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7).
+  - Biên nhận đã phát hành không sửa, không xóa khi hủy đăng ký (BR-8).
+  - Tiền về sau khi đơn chưa trả đã bị hủy thì đơn chuyển Cần xử lý, đăng ký không được khôi phục (FR-3.6, UC37).
+  - Lễ tân cần quyền `enrollment.cancel`. Hủy hộ do Lễ tân thực hiện được ghi nhật ký.
+data:
+  - [Đăng ký, Đối tượng cần hủy, Có, "Đăng ký Chờ thanh toán hoặc Đã đăng ký", Bơi cơ bản – T12/2026]
+  - [Xác nhận, Nút "Xác nhận hủy", Có, Người dùng chọn xác nhận ở hộp thoại cảnh báo, ""]

@@ -1,0 +1,97 @@
+// 4. Gói thành viên và lượt vào
+
+// Sinh tự động từ db/scms.dbml bằng tools/split_dbml.js. Sửa ở file gốc rồi chạy lại.
+
+// Bảng màu xám là bảng của module khác, chỉ giữ khóa chính và tên.
+
+Project SCMS_membership {
+  database_type: 'PostgreSQL'
+  Note: '4. Gói thành viên và lượt vào'
+}
+
+Enum membership_status {
+  PENDING_PAYMENT [note: 'Chờ thanh toán']
+  PENDING_START [note: 'Chờ hiệu lực']
+  ACTIVE [note: 'Đang hiệu lực']
+  EXPIRED [note: 'Hết hạn']
+  CANCELLED [note: 'Đã hủy']
+}
+
+Table membership_plans [headercolor: #8E44AD] {
+  id bigint [pk, increment]
+  name varchar(150) [not null, unique]
+  price bigint [not null, note: '> 0']
+  duration_days smallint [not null, note: '1–180']
+  description text
+  is_on_sale boolean [not null, default: true]
+  Note: 'Danh mục gói thành viên: giá, thời hạn (1–180 ngày). Gói đã bán thì chỉ ngừng bán, không xóa. Dùng ở UC14.'
+}
+
+Table memberships [headercolor: #8E44AD] {
+  id bigint [pk, increment]
+  member_id bigint [not null, ref: > users.id]
+  plan_id bigint [not null, ref: > membership_plans.id]
+  start_date date [not null]
+  end_date date [not null]
+  price bigint [not null, note: 'Giá tại thời điểm mua']
+  status membership_status [not null, default: 'PENDING_PAYMENT']
+  created_by bigint [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (member_id, end_date)
+  }
+  Note: 'Gói Học viên đã mua. Mua khi còn hạn thì gói mới nối tiếp (Chờ hiệu lực). Tổng thời hạn còn lại khi mua ≤ 180 ngày (BR-10). Dùng ở UC15.'
+}
+
+Table membership_adjustments [headercolor: #8E44AD] {
+  id bigint [pk, increment]
+  membership_id bigint [not null, ref: > memberships.id]
+  days smallint [not null, note: '1–90']
+  reason varchar(500) [not null]
+  adjusted_by bigint [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Lịch sử cộng bù ngày vào gói, bắt buộc lý do, được vượt trần 180 ngày. Dùng ở UC16.'
+}
+
+Table check_ins [headercolor: #8E44AD] {
+  id bigint [pk, increment]
+  member_id bigint [not null, ref: > users.id]
+  checked_in_at timestamptz [not null, default: `now()`]
+  recorded_by bigint [not null, ref: > users.id]
+  Indexes {
+    (member_id, checked_in_at)
+  }
+  Note: 'Lượt vào trung tâm do Lễ tân bấm ghi nhận. Chỉ để thống kê, không chặn ai (BR-13). Dùng ở UC10.'
+}
+
+Table users [headercolor: #9E9E9E] {
+  id bigint [pk]
+  full_name varchar(100)
+  Note: 'Thuộc module 1. Tài khoản và phân quyền'
+}
+
+Note guide_membership {
+  '''
+  HƯỚNG DẪN ĐỌC – 4. GÓI THÀNH VIÊN VÀ LƯỢT VÀO
+  
+  Mục đích: Gói thành viên để tự tập, cộng bù ngày và lượt vào tại quầy.
+  
+  Các bảng của module (4):
+  • membership_plans: Danh mục gói thành viên: giá, thời hạn (1–180 ngày).
+  • memberships: Gói Học viên đã mua.
+  • membership_adjustments: Lịch sử cộng bù ngày vào gói, bắt buộc lý do, được vượt trần 180 ngày.
+  • check_ins: Lượt vào trung tâm do Lễ tân bấm ghi nhận.
+  
+  Luồng dữ liệu chính:
+  1. membership_plans là danh mục gói; memberships là gói Học viên đã mua (nối tiếp nhau theo ngày).
+  2. membership_adjustments ghi các lần cộng bù ngày vào một gói.
+  3. check_ins ghi mỗi lần Học viên đến trung tâm, do Lễ tân bấm.
+  
+  Cách đọc sơ đồ:
+  • Bảng có màu là bảng của module này, hiện đủ cột.
+  • Bảng màu xám (users) thuộc module khác, chỉ giữ khóa chính và tên để thấy đường nối.
+  • Đường nối: đầu có dấu * là phía nhiều, đầu có số 1 là phía một. Mỗi đường đi từ cột khóa ngoại tới khóa chính.
+  • Rê chuột vào tên bảng để xem mô tả bảng, vào tên cột để xem ghi chú của cột.
+  '''
+}
+

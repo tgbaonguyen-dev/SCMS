@@ -1,0 +1,69 @@
+id: UC17
+name: Gửi và xử lý phiếu hỗ trợ
+priority: Must Have
+actors: "Học viên (tạo phiếu); Huấn luyện viên (chỉ tạo phiếu Cơ sở vật chất, quyền `ticket.facility`); Lễ tân (tạo hộ, xử lý phiếu cần `ticket.handle`, báo hỏng cần `ticket.facility`); Quản lý (xử lý)"
+summary: Người dùng tạo phiếu hỗ trợ gồm tiêu đề, nội dung, loại. Lễ tân hoặc Quản lý ghi phản hồi và đổi trạng thái đến khi xong.
+trigger: Học viên cần hỗ trợ về thanh toán, lớp học, tài khoản. Hoặc Huấn luyện viên, Lễ tân phát hiện thiết bị hỏng.
+pre:
+  - Người dùng đã đăng nhập và có quyền tương ứng với thao tác.
+post:
+  - "Thành công: phiếu được lưu hoặc cập nhật. Người tạo nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái."
+  - "Thất bại: không có phiếu mới, phiếu đang có giữ nguyên."
+refs: FR-1.14, FR-2.24
+main:
+  - actor: Mở "Hỗ trợ" và chọn "Tạo phiếu".
+    system: Hiển thị biểu mẫu Loại, Tiêu đề, Nội dung. Khi chọn loại Cơ sở vật chất thì hiện thêm Phòng và Thiết bị.
+  - actor: Chọn loại, nhập thông tin và chọn "Gửi".
+    system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.
+  - actor: ""
+    system: Lưu phiếu ở trạng thái Mới kèm người tạo và thời điểm. Báo "Đã gửi phiếu hỗ trợ". Phiếu hiện trong "Phiếu của tôi" và hàng đợi xử lý.
+  - actor: Lễ tân hoặc Quản lý mở "Hỗ trợ > Phiếu cần xử lý" và chọn một phiếu.
+    system: Hiển thị danh sách lọc theo loại và trạng thái. Hiển thị chi tiết phiếu, người tạo và lịch sử phản hồi.
+  - actor: Nhập phản hồi, chọn trạng thái Đang xử lý và chọn "Lưu".
+    system: Lưu phản hồi, đổi trạng thái, gửi thông báo trong ứng dụng cho người tạo.
+  - actor: Khi đã giải quyết xong, nhập phản hồi cuối, chọn trạng thái Đã xong và chọn "Lưu".
+    system: Lưu phản hồi, chuyển phiếu Đã xong, khóa sửa phiếu. Gửi thông báo trong ứng dụng cho người tạo.
+alt:
+  - from: 1
+    actor: Khách nhờ Lễ tân tạo phiếu tại quầy. Lễ tân tìm thành viên (UC10), chọn "Tạo phiếu hộ" và nhập phiếu cho khách.
+    system: Xử lý như bước 2 và 3. Phiếu gắn với Học viên đó, Học viên xem được trong "Phiếu của tôi". Tiếp tục bước 4 của luồng cơ bản.
+  - from: 1
+    actor: Huấn luyện viên phát hiện thiết bị hỏng và chọn "Tạo phiếu".
+    system: Chỉ cho chọn loại Cơ sở vật chất. Tiếp tục bước 2 của luồng cơ bản.
+  - from: 1
+    actor: Người tạo muốn trao đổi tiếp về vấn đề của một phiếu đã ở trạng thái Đã xong.
+    system: Tạo phiếu mới như luồng cơ bản từ bước 1. Phiếu cũ giữ nguyên ở chế độ chỉ đọc.
+  - from: 5
+    actor: Khi xử lý phiếu, người xử lý nhập thêm phản hồi mà không đổi trạng thái.
+    system: Lưu phản hồi, gửi thông báo trong ứng dụng cho người tạo. Trạng thái giữ nguyên. Quay lại bước 5 của luồng cơ bản.
+  - from: 6
+    actor: Khi xử lý phiếu Cơ sở vật chất, Quản lý thấy thiết bị cần sửa lâu. Quản lý cập nhật số đang hỏng (UC21) hoặc chặn phòng loại Bảo trì (UC25).
+    system: Lưu thay đổi ở use case tương ứng. Quản lý quay lại phiếu. Tiếp tục bước 6 của luồng cơ bản.
+exc:
+  - from: 2
+    actor: Khi tạo phiếu, người dùng bỏ trống trường bắt buộc hoặc nhập quá độ dài cho phép.
+    system: Báo lỗi tại trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.
+  - from: 2
+    actor: Khi tạo phiếu loại Cơ sở vật chất, người dùng chưa chọn phòng hoặc thiết bị.
+    system: Báo "Vui lòng chọn phòng và thiết bị", không lưu. Quay lại bước 2 của luồng cơ bản.
+  - from: 4
+    actor: Khi mở hàng đợi xử lý, người xử lý chọn một phiếu đã ở trạng thái Đã xong.
+    system: Hiển thị phiếu ở chế độ chỉ đọc. Không cho phản hồi hay đổi trạng thái. Use case kết thúc.
+  - from: 5
+    actor: Khi xử lý phiếu, người xử lý chọn "Lưu" mà để trống phản hồi.
+    system: Báo "Vui lòng nhập nội dung phản hồi", không lưu. Quay lại bước 5 của luồng cơ bản.
+rules:
+  - Loại phiếu gồm Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác (FR-1.14).
+  - Loại Cơ sở vật chất dùng để báo hỏng thiết bị, bắt buộc chọn phòng và thiết bị (FR-1.14, FR-2.24).
+  - Huấn luyện viên chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Quản lý xử lý phiếu.
+  - Học viên chỉ xem phiếu của mình.
+  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong. Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
+  - Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.
+data:
+  - [Loại, "", Có, "Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất hoặc Khác", Cơ sở vật chất]
+  - [Tiêu đề, "", Có, 1–150 ký tự, Máy chạy bộ số 3 không khởi động]
+  - [Nội dung, Mô tả chi tiết vấn đề, Có, "1–2.000 ký tự", Máy báo lỗi E02 khi bật nguồn từ sáng nay]
+  - [Phòng, Phòng có thiết bị hỏng, Có nếu loại Cơ sở vật chất, Phòng đang có trong danh mục, Phòng Gym 1]
+  - [Thiết bị, Thiết bị bị hỏng, Có nếu loại Cơ sở vật chất, Thiết bị có trong danh sách thiết bị của phòng đã chọn, Máy chạy bộ]
+  - [Phản hồi, Nội dung trả lời của người xử lý, Có khi xử lý phiếu, "1–2.000 ký tự", Đã báo kỹ thuật kiểm tra trong chiều nay]
+  - [Trạng thái, "", Có khi xử lý phiếu, Đang xử lý hoặc Đã xong theo thứ tự, Đang xử lý]

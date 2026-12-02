@@ -1,0 +1,86 @@
+id: UC27
+name: Đăng ký lớp
+priority: Must Have
+actors: "Học viên (chính); Lễ tân (đăng ký hộ, cần quyền `enrollment.create`); Dịch vụ thanh toán VietQR (phụ); Bộ lập lịch (phụ)"
+summary: Học viên đăng ký cả lớp một lần. Lớp miễn phí thì đăng ký thành công ngay. Lớp có giá thì hệ thống giữ một chỗ và tạo đơn có hạn 15 phút để thanh toán.
+trigger: Học viên chọn "Đăng ký" trên trang lớp, hoặc Lễ tân chọn "Đăng ký lớp" trên hồ sơ thành viên.
+pre:
+  - Học viên đã đăng nhập, hoặc Lễ tân đã đăng nhập và đã mở hồ sơ thành viên (UC10).
+  - Lớp ở trạng thái Mở đăng ký và buổi đầu chưa bắt đầu.
+post:
+  - "Thành công: lớp miễn phí thì đăng ký ở trạng thái Đã đăng ký. Lớp có giá thì đăng ký Đã đăng ký sau khi đơn được thanh toán, kèm biên nhận."
+  - "Thất bại: không có đăng ký nào được tạo. Nếu đơn hết hạn chưa trả thì đơn và đăng ký chuyển Hết hạn, chỗ được nhả. Nếu tiền về trễ khi lớp đã hết chỗ, hoặc số tiền không khớp, thì đơn chuyển Cần xử lý (UC37), đăng ký vẫn hết hạn và nhả chỗ như bình thường."
+refs: FR-2.11, FR-3.1, FR-3.6, FR-3.7, FR-3.9, BR-1, BR-2, BR-3, BR-4, BR-5, BR-9
+main:
+  - actor: "Học viên: mở trang lớp và chọn \"Đăng ký\". Lễ tân: trên hồ sơ thành viên chọn \"Đăng ký lớp\" rồi chọn lớp."
+    system: Kiểm tra lớp còn Mở đăng ký và buổi đầu chưa bắt đầu.
+  - actor: ""
+    system: Kiểm tra không trùng giờ với lớp Học viên đang có (BR-2), không trùng môn với lớp đang học hoặc sắp học (BR-9). Kiểm tra Học viên chưa có đăng ký Chờ thanh toán hoặc Đã đăng ký ở lớp này. Kiểm tra người dưới 16 tuổi đã có người liên hệ khẩn cấp.
+  - actor: ""
+    system: Hiển thị tóm tắt gồm lớp, lịch các buổi, phòng, Huấn luyện viên, giá, số chỗ còn lại và chính sách "Không hoàn tiền khi tự hủy" (BR-5). Kèm nút "Xác nhận đăng ký".
+  - actor: Chọn "Xác nhận đăng ký".
+    system: Trong một giao dịch, kiểm tra lớp còn chỗ và giữ một chỗ. Tạo đăng ký Chờ thanh toán và đơn Chờ thanh toán có hạn 15 phút (BR-3, BR-4).
+  - actor: "Học viên: dùng QR. Lễ tân: chọn phương thức \"QR\" hoặc \"Tiền mặt\" theo lựa chọn của khách."
+    system: Chuyển sang UC35 để thanh toán bằng QR, hoặc UC36 để thu tiền mặt. Màn hình hiển thị rõ hạn đơn, không có nút làm mới.
+  - actor: ""
+    system: "Thanh toán thành công: đơn chuyển Đã thanh toán, đăng ký chuyển Đã đăng ký, phát hành biên nhận. Gửi thông báo thanh toán thành công cho Học viên qua email và ứng dụng."
+  - actor: ""
+    system: Hiển thị "Đăng ký thành công". Các buổi của lớp xuất hiện trong lịch học của Học viên (UC29). Nếu Lễ tân làm hộ thì ghi nhật ký.
+alt:
+  - from: 4
+    actor: Ở bước xác nhận, Học viên hoặc Lễ tân xác nhận đăng ký một lớp có giá bằng 0.
+    system: Trong một giao dịch, giữ chỗ và tạo đăng ký Đã đăng ký ngay, không tạo đơn (FR-3.9). Gửi thông báo "Đăng ký lớp miễn phí thành công" cho Học viên qua ứng dụng. Quay lại bước 7 của luồng cơ bản.
+  - from: 5
+    actor: Khi đơn còn hạn, Học viên đóng màn hình thanh toán rồi mở lại đơn trong "Lịch học của tôi".
+    system: Hiển thị lại QR cũ và thời gian còn lại của đơn. Quay lại bước 5 của luồng cơ bản.
+  - from: 6
+    actor: ""
+    system: Khi đơn đã chuyển Hết hạn, tiền chuyển khoản đúng số tiền của đơn mới về và lớp vẫn còn chỗ (FR-3.6). Đơn chuyển từ Hết hạn sang Đã thanh toán, đăng ký chuyển từ Hết hạn sang Đã đăng ký, giữ lại một chỗ, phát hành biên nhận và gửi thông báo thanh toán thành công. Quay lại bước 7 của luồng cơ bản.
+exc:
+  - from: 1
+    actor: ""
+    system: Khi Học viên hoặc Lễ tân chọn đăng ký, lớp không còn Mở đăng ký hoặc buổi đầu đã bắt đầu. Báo "Lớp đã đóng đăng ký". Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra điều kiện, lớp có buổi trùng giờ với lớp Học viên đang có (BR-2). Báo "Lịch học bị trùng giờ với lớp …" và nêu buổi bị trùng. Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra điều kiện, Học viên đã có một lớp cùng môn đang học hoặc sắp học (BR-9). Báo "Bạn đã có lớp … cùng môn". Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra điều kiện, Học viên đã có đăng ký Chờ thanh toán hoặc Đã đăng ký ở lớp này. Báo "Bạn đã đăng ký lớp này". Nếu đăng ký đang Chờ thanh toán thì hiển thị liên kết tới đơn. Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi kiểm tra điều kiện, Học viên dưới 16 tuổi chưa có người liên hệ khẩn cấp. Báo yêu cầu bổ sung hồ sơ (UC07). Use case kết thúc.
+  - from: 4
+    actor: ""
+    system: Khi xác nhận đăng ký, lớp vừa hết chỗ do người khác giữ chỗ trước. Báo "Lớp đã đầy", lớp hiển thị nhãn "Đã đầy" (FR-2.10). Không tạo đăng ký. Use case kết thúc.
+  - from: 6
+    actor: ""
+    system: Khi chờ thanh toán, đơn hết 15 phút mà chưa được trả. Bộ lập lịch chuyển đơn và đăng ký sang Hết hạn, hủy QR, nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7). Use case kết thúc.
+  - from: 6
+    actor: Khi đơn còn Chờ thanh toán, Học viên hoặc Lễ tân chọn "Hủy" đơn.
+    system: Chuyển sang UC28 để hủy đơn chưa trả. Use case kết thúc.
+  - from: 6
+    actor: ""
+    system: Khi đơn đã chuyển Hết hạn, tiền chuyển khoản mới về nhưng lớp đã hết chỗ (FR-3.6). Đơn chuyển Cần xử lý, đăng ký giữ Hết hạn, không giữ chỗ. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+  - from: 6
+    actor: ""
+    system: Khi chờ thanh toán hoặc sau khi đơn hết hạn, số tiền nhận không khớp số tiền của đơn (FR-3.6). Đơn chuyển Cần xử lý, không kích hoạt đăng ký. Đăng ký vẫn chuyển Hết hạn khi tới hạn đơn, nhả chỗ như bình thường (BR-7). Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+  - from: 6
+    actor: ""
+    system: Khi Lễ tân đã thu tiền mặt cho đơn, tiền QR của cùng đơn vẫn về (FR-3.6). Đơn và đăng ký giữ nguyên. Giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý, thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+rules:
+  - Học viên đăng ký cả lớp một lần và tự có tất cả buổi của lớp (FR-2.11). Đăng ký lớp không cần có gói thành viên (BR-1).
+  - Không trùng giờ với buổi của lớp mà Học viên đang có đăng ký Chờ thanh toán hoặc Đã đăng ký (BR-2).
+  - Mỗi Học viên chỉ có một lớp của cùng một môn ở trạng thái đang học hoặc sắp học (BR-9).
+  - Chỗ được giữ từ lúc tạo đơn đến hết hạn đơn. Đơn hết hạn sau 15 phút, không làm mới (BR-3, BR-4, FR-3.1).
+  - Lớp giá bằng 0 thì đăng ký thành công ngay, không tạo đơn (FR-3.9).
+  - Chính sách không hoàn tiền khi tự hủy được hiển thị trước khi xác nhận (BR-5).
+  - Đăng ký đồng thời không được vượt sĩ số (NFR-2).
+  - Lễ tân cần quyền `enrollment.create`. Thu bằng QR cần `payment.qr`, thu tiền mặt cần `payment.cash`. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Đăng ký hộ được ghi nhật ký.
+  - Lễ tân đăng ký hộ được cho cả tài khoản Chưa kích hoạt (FR-1.2).
+data:
+  - [Lớp, Lớp cần đăng ký, Có, Lớp Mở đăng ký và buổi đầu chưa bắt đầu, Bơi cơ bản – T12/2026]
+  - [Thành viên, Khi Lễ tân đăng ký hộ, Có nếu Lễ tân thực hiện, Tra cứu theo SĐT hoặc mã thành viên (UC10), M000123]
+  - [Phương thức thanh toán, Khi lớp có giá, Có nếu lớp có giá, "Học viên chỉ dùng QR. Lễ tân chọn QR hoặc Tiền mặt", QR]

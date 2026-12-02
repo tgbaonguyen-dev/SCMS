@@ -1,0 +1,56 @@
+id: UC20
+name: Quản lý môn học
+priority: Must Have
+actors: Quản lý
+summary: Quản lý thêm, sửa, ngừng sử dụng hoặc xóa môn học trong danh mục để làm cơ sở tạo khóa học và xếp phòng.
+trigger: Trung tâm mở thêm một bộ môn mới, đổi thông tin giới thiệu, hoặc thôi kinh doanh một môn.
+pre:
+  - Quản lý đã đăng nhập.
+post:
+  - "Thành công: danh mục môn được cập nhật. Thao tác được ghi nhật ký."
+  - "Thất bại: danh mục giữ nguyên."
+refs: FR-2.1
+main:
+  - actor: Mở "Danh mục > Môn học".
+    system: Hiển thị danh sách môn gồm tên, số khóa học, trạng thái, cùng ô tìm kiếm và nút "Thêm môn".
+  - actor: Chọn "Thêm môn".
+    system: Hiển thị biểu mẫu Tên môn, Mô tả, Ảnh.
+  - actor: Nhập thông tin và chọn "Lưu".
+    system: Kiểm tra dữ liệu và kiểm tra tên môn chưa tồn tại.
+  - actor: ""
+    system: Lưu môn ở trạng thái Đang sử dụng, ghi nhật ký, cập nhật danh sách và báo "Đã thêm môn học".
+alt:
+  - from: 2
+    actor: Khi xem danh sách môn, Quản lý chọn một môn, chọn "Sửa", đổi thông tin rồi chọn "Lưu".
+    system: Kiểm tra như bước 3, lưu thay đổi và ghi nhật ký giá trị cũ và mới. Use case kết thúc.
+  - from: 2
+    actor: Khi xem danh sách môn, Quản lý chọn một môn Đang sử dụng và chọn "Ngừng sử dụng".
+    system: Hỏi xác nhận. Sau khi xác nhận, môn chuyển Ngừng sử dụng, ghi nhật ký. Môn không chọn được khi tạo khóa học mới hoặc khi khai báo môn phù hợp cho phòng. Khóa học và lớp đang có không bị ảnh hưởng. Use case kết thúc.
+  - from: 2
+    actor: Khi xem danh sách môn, Quản lý chọn một môn Ngừng sử dụng và chọn "Sử dụng lại".
+    system: Môn chuyển Đang sử dụng, ghi nhật ký. Use case kết thúc.
+  - from: 2
+    actor: Khi xem danh sách môn, Quản lý chọn một môn chưa có khóa học nào và chọn "Xóa".
+    system: Hỏi xác nhận. Sau khi xác nhận, xóa môn và ghi nhật ký. Use case kết thúc.
+exc:
+  - from: 2
+    actor: Khi xem danh sách môn, Quản lý chọn "Xóa" một môn đã có khóa học.
+    system: Báo "Môn đã có khóa học, không thể xóa" và gợi ý "Ngừng sử dụng". Danh mục giữ nguyên. Use case kết thúc.
+  - from: 2
+    actor: Khi được hỏi xác nhận ngừng sử dụng hoặc xóa môn, Quản lý chọn "Hủy".
+    system: Đóng hộp xác nhận. Danh mục giữ nguyên. Use case kết thúc.
+  - from: 3
+    actor: Khi thêm hoặc sửa môn, Quản lý bỏ trống tên hoặc nhập sai định dạng.
+    system: Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
+  - from: 3
+    actor: Khi thêm hoặc sửa môn, Quản lý nhập tên trùng với một môn đã có (không phân biệt hoa thường).
+    system: Báo "Tên môn đã tồn tại", không lưu. Quay lại bước 3 của luồng cơ bản.
+rules:
+  - Tên môn là duy nhất trong danh mục, không phân biệt hoa thường.
+  - Môn đã có khóa học thì không xóa, chỉ ngừng sử dụng.
+  - Ngừng sử dụng một môn không làm thay đổi các khóa học, lớp, phòng đã gắn với môn đó.
+  - Thêm, sửa, ngừng sử dụng, sử dụng lại và xóa môn đều được ghi nhật ký (mục {{REF:nhat-ky}}).
+data:
+  - [Tên môn, "", Có, "1–150 ký tự, duy nhất", Bơi]
+  - [Mô tả, Giới thiệu môn cho khách, Không, Tối đa 2.000 ký tự, Bơi ếch và bơi sải cho mọi lứa tuổi]
+  - [Ảnh, Ảnh đại diện của môn, Không, "JPG, PNG hoặc WebP, tối đa 5 MB", ""]
