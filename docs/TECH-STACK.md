@@ -27,7 +27,7 @@ Backend: ASP.NET Core 10 (backend/)
    ▼
 PostgreSQL 17 (chạy bằng Docker)
 
-Backend còn gọi ra ngoài: payOS (VietQR), SMS, Email, AI (bản giả lập)
+Backend còn gọi ra ngoài: payOS (VietQR), Email (OTP + thông báo), AI (bản giả lập)
 ```
 
 Một request đi theo đường: **Trình duyệt → Controller → Service → Repository → Database**, rồi kết quả đi ngược lại.
@@ -358,7 +358,7 @@ Không ghi mật khẩu, OTP hay token vào log.
 
 ## 4. Cơ sở dữ liệu: PostgreSQL 17 · Đã cài (qua Docker)
 
-**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.1-2026-12-02/scms.dbml` và `docs/db/v1.1-2026-12-02/README.md`).
+**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.2-2026-12-02/scms.dbml` và `docs/db/v1.2-2026-12-02/README.md`).
 
 **Chạy:**
 
@@ -389,7 +389,7 @@ Mọi dịch vụ ngoài đều đi qua **interface**, kèm một **bản giả 
 | Interface | Bản thật | Bản giả lập làm gì |
 |---|---|---|
 | `IPaymentGateway` | payOS (VietQR) | Tạo mã QR giả, có API giả lập "đã nhận tiền" |
-| `ISmsSender` | eSMS (có Sandbox) | In OTP ra log thay vì gửi SMS |
+| `IEmailSender` | SMTP (Gmail App Password / Resend) | In nội dung Email & mã OTP ra log thay vì gửi thật |
 | `IEmailSender` | SMTP | Ghi email ra log hoặc thư mục |
 | `IAiClient` | Chưa chọn | Trả gợi ý bài tập mẫu (đồ án chỉ làm bản này) |
 

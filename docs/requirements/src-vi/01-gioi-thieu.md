@@ -54,7 +54,7 @@ Phạm vi theo các luồng của đề bài:
 | SCMS | Sports Center Management System, tên hệ thống |
 | Use case (UC) | Một tương tác có mục đích giữa tác nhân và hệ thống |
 | FR, BR, NFR | Yêu cầu chức năng, quy tắc nghiệp vụ, yêu cầu phi chức năng |
-| OTP | Mã xác thực dùng một lần, gửi qua SMS |
+| OTP | Mã xác thực dùng một lần, gửi qua Email |
 | VietQR | Chuẩn mã QR chuyển khoản liên ngân hàng tại Việt Nam |
 | Webhook | Lời gọi từ dịch vụ thanh toán tới hệ thống để báo một giao dịch đã xảy ra |
 | RBAC | Phân quyền dựa trên vai trò |
@@ -96,7 +96,7 @@ Phạm vi theo các luồng của đề bài:
 10. Radford University Recreation, *Fitness Assessment Results Form*: https://www.radford.edu/content/dam/departments/administrative/recreation/Fitness/Paperwork/9-AssessmentResultsForm.pdf.
 11. Bệnh viện Đa khoa Tâm Anh, *Đo InBody: các chỉ số thành phần cơ thể*: https://tamanhhospital.vn/do-inbody/.
 12. VnExpress, *Kiểm tra InBody để làm gì?*: https://vnexpress.net/kiem-tra-inbody-de-lam-gi-4797090.html.
-13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và của nhà cung cấp SMS (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
+13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và dịch vụ gửi Email SMTP/API (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
 
 Tài liệu 5 đến 12 là căn cứ cho bộ chỉ số cơ thể và khai báo sức khỏe (FR-1.23, FR-1.24). Các đường dẫn được truy cập ngày 30/11/2026.
 

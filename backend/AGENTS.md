@@ -27,7 +27,7 @@ Health endpoints: `/health` only says the process is up (no database call, used 
 - `SCMS.Api/Controllers/<Module>/`: HTTP only. Always use `[ApiController]`, `[Route("api/...")]`, `[RequirePermission("...")]`, return `ActionResult<T>`, call **one** service method. Never accept or return Domain Entities directly — always use Request/Response DTOs. Never write `try/catch` in controllers (handled by one Global Exception Middleware).
 - `SCMS.Business/Services/<Module>/`: all business rules, FluentValidation validators (format/length checks only, no DB queries in validators), DTOs with manual static mapping (`ClassDto.From(entity)`), and strongly-typed `IOptions<T>` for config (`JwtOptions`, `PayOsOptions`). A service method is one use case and ends with **exactly one** `await _unitOfWork.SaveChangesAsync(ct)`.
 - `SCMS.Data/Repositories/<Module>/`: one repository per aggregate with named query methods (`GetOpenClassesAsync`), not a generic `IRepository<T>`. Repositories add, update or remove tracked entities and **never call `SaveChanges`**. Read-only queries always use `.AsNoTracking()` and `.Select(...)`; never use lazy loading; use explicit `.Include(...)` when needed. Each entity has its own `Configurations/<Entity>Configuration.cs` (`IEntityTypeConfiguration<T>`).
-- **Async & I/O:** every DB/HTTP/SMS/Email call uses `async`/`await` and accepts `CancellationToken ct = default`. **Never** call `.Result` or `.Wait()`.
+- **Async & I/O:** every DB/HTTP/Email call uses `async`/`await` and accepts `CancellationToken ct = default`. **Never** call `.Result` or `.Wait()`.
 - **Error handling:** services throw shared custom exceptions in `SCMS.Business/Common/Exceptions/` (`ValidationException` → 400, `ForbiddenException` → 403, `NotFoundException` → 404, `ConflictException` / `BusinessException` → 409/400). One Global Exception Middleware in `SCMS.Api` converts them into standard JSON error responses.
 - **Logging:** inject `ILogger<T>` and use named structured templates (`_logger.LogInformation("Paid order {OrderCode}", code)`), never `$""` string interpolation. Never log passwords, OTPs, JWTs, or API keys.
 - `IUnitOfWork` (`SCMS.Data/Common`) is implemented by `AppDbContext` and registered as the same scoped instance, so one request shares one context and one transaction.
@@ -57,11 +57,11 @@ Health endpoints: `/health` only says the process is up (no database call, used 
 
 ## Agreed direction
 
-Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.1-2026-12-02/scms.dbml` (always use the latest `docs/db/v*/` folder):
+Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.2-2026-12-02/scms.dbml` (always use the latest `docs/db/v*/` folder):
 
 - 3-layer `Api → Business → Data` plus a shared `Domain` project; shared code goes in a `Common` folder of an existing project (no Contracts/BuildingBlocks projects). Business is foldered by domain (Identity, Membership, Scheduling, Payments, Training, Support, AI, Reporting, Notifications, Audit).
-- ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL 17, Hangfire (PostgreSQL storage, also handles SMS/Email retry queue), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
-- External services behind interfaces with fake implementations: `IPaymentGateway` (VietQR webhook), `ISmsSender`, `IEmailSender`, `IAiClient` (mock only).
+- ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL 17, Hangfire (PostgreSQL storage, also handles Email retry queue), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
+- External services behind interfaces with fake implementations: `IPaymentGateway` (VietQR webhook), `IEmailSender` (OTP & notifications; no SMS), `IAiClient` (mock only).
 - Authorization: `[RequirePermission("code")]` via a custom `IAuthorizationPolicyProvider`, permissions read from `role_permissions` and cached; scope rules ("own class", "own data") enforced in services.
 - Schema & EF Core conventions (**Database-First**: `docs/db/<latest>/schema.sql` → PostgreSQL 17 → `dotnet ef dbcontext scaffold`):
   - Primary keys: `smallint` (`roles`, `permissions`), `int` (35 business tables), `bigint` (5 high-volume/log tables: `otp_codes`, `refresh_tokens`, `check_ins`, `notifications`, `audit_logs`).
@@ -71,7 +71,7 @@ Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.1-20
   - `classes.days_of_week` uses ISO 8601 (`1 = Monday … 7 = Sunday`, distinct from `.NET System.DayOfWeek`).
   - **Custom `AppDbContext.cs` rules (preserve if re-scaffolding with `--force`):** all hand-written `AppDbContext` code is kept in the single `SCMS.Data/AppDbContext.cs` file (no `.Custom.cs` partial file). If anyone re-runs `dotnet ef dbcontext scaffold --force`, restore these 6 items (guarded by `SCMS.Tests/AppDbContextModelTests.cs`):
     1. `AppDbContext : DbContext, IUnitOfWork` (with `using SCMS.Data.Common;`).
-    2. `User` → `Membership` (`member_id`) and `User` → `Order` (`member_id`) must be **1:N** (`WithMany` + `ICollection<...>` in `User.cs`), because EF scaffolder misreads their partial unique indexes as 1:1 (`WithOne`).
+    2. `User` → `Membership` (`member_id`), `User` → `Order` (`member_id`), and `Invoice` → `Original` (`original_id`) must be **1:N** (`WithMany` + `ICollection<...>`), because EF scaffolder misreads their partial unique indexes as 1:1 (`WithOne`).
     3. `xmin` optimistic concurrency (`Property<uint>("xmin").IsRowVersion()`) on `Class`, `Order`, `Payment`, `SystemSetting`.
     4. Leaf-only Global Query Filters (`DeletedAt == null`) on `HolidayClosure`, `ProgressNote`, `BodyMeasurement`.
     5. `SaveChangesAsync` override that auto-updates `UpdatedAt = DateTime.UtcNow` on `EntityState.Modified` entities.
@@ -87,4 +87,4 @@ Loaded in this order, later files win:
 2. `appsettings.Development.json`: shared dev values (the Docker Compose database), committed, no real secrets.
 3. `appsettings.Local.json`: **your machine only, git-ignored**. Copy `appsettings.Local.example.json` and put personal connection strings, API keys and tokens here.
 
-Never put real keys (payOS, SMS, email, LLM) in a committed file.
+Never put real keys (payOS, email SMTP/API, LLM) in a committed file.

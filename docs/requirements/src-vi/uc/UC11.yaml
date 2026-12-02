@@ -32,7 +32,7 @@ alt:
     actor: Khi chọn thành viên, người dùng chọn một thành viên Đã khóa, chọn "Mở khóa" và nhập lý do.
     system: Tài khoản chuyển Hoạt động, ghi nhật ký kèm lý do. Báo "Đã mở khóa tài khoản". Use case kết thúc.
   - from: 3
-    actor: Khi xem hồ sơ thành viên, người dùng chọn "Đổi SĐT".
+    actor: Khi xem hồ sơ thành viên, người dùng chọn "Đổi Email".
     system: Chuyển sang UC08 (luồng Lễ tân đổi hộ). Use case kết thúc.
 exc:
   - from: 2

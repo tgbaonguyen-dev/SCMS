@@ -69,7 +69,8 @@ rules:
   - Mỗi tài khoản có đúng một vai trò. Vai trò và SĐT không sửa ở luồng "Sửa".
 data:
   - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Lê Minh Tuấn]
-  - [Số điện thoại, Định danh đăng nhập, Có, "10 chữ số, bắt đầu bằng 0, chưa được dùng", "0903456789"]
+  - [Email, Định danh đăng nhập, Có, "Đúng định dạng email, tối đa 254 ký tự, chưa được dùng", coach.an@kinetra.vn]
+  - [Số điện thoại, Thông tin liên hệ tùy chọn, Không, "10 chữ số, bắt đầu bằng 0", "0903456789"]
   - [Email, Chỉ để nhận thông báo, Không, "Đúng định dạng email, tối đa 254 ký tự", tuan.le@example.com]
   - [Vai trò, "", Có, "Huấn luyện viên, Lễ tân hoặc Quản lý", Huấn luyện viên]
   - [Lý do khóa, "", Có khi khóa, 5–500 ký tự, Nghỉ việc từ 01/12/2026]

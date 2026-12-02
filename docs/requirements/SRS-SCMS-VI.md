@@ -94,7 +94,7 @@
         - [2.6.6 UC05 – Quên mật khẩu](#sec-2-6-6)
         - [2.6.7 UC06 – Đổi mật khẩu](#sec-2-6-7)
         - [2.6.8 UC07 – Cập nhật hồ sơ cá nhân](#sec-2-6-8)
-        - [2.6.9 UC08 – Đổi số điện thoại](#sec-2-6-9)
+        - [2.6.9 UC08 – Đổi Email đăng nhập](#sec-2-6-9)
         - [2.6.10 UC09 – Đăng ký tài khoản hộ](#sec-2-6-10)
         - [2.6.11 UC10 – Tra cứu thành viên và ghi nhận lượt vào](#sec-2-6-11)
         - [2.6.12 UC11 – Quản lý thành viên](#sec-2-6-12)
@@ -205,8 +205,8 @@
 - [Bảng 2-19: Dữ liệu đầu vào UC06 Đổi mật khẩu](#table-2-19)
 - [Bảng 2-20: Đặc tả use case UC07 Cập nhật hồ sơ cá nhân](#table-2-20)
 - [Bảng 2-21: Dữ liệu đầu vào UC07 Cập nhật hồ sơ cá nhân](#table-2-21)
-- [Bảng 2-22: Đặc tả use case UC08 Đổi số điện thoại](#table-2-22)
-- [Bảng 2-23: Dữ liệu đầu vào UC08 Đổi số điện thoại](#table-2-23)
+- [Bảng 2-22: Đặc tả use case UC08 Đổi Email đăng nhập](#table-2-22)
+- [Bảng 2-23: Dữ liệu đầu vào UC08 Đổi Email đăng nhập](#table-2-23)
 - [Bảng 2-24: Đặc tả use case UC09 Đăng ký tài khoản hộ](#table-2-24)
 - [Bảng 2-25: Dữ liệu đầu vào UC09 Đăng ký tài khoản hộ](#table-2-25)
 - [Bảng 2-26: Đặc tả use case UC10 Tra cứu thành viên và ghi nhận lượt vào](#table-2-26)
@@ -380,7 +380,7 @@ Phạm vi theo các luồng của đề bài:
 | SCMS | Sports Center Management System, tên hệ thống |
 | Use case (UC) | Một tương tác có mục đích giữa tác nhân và hệ thống |
 | FR, BR, NFR | Yêu cầu chức năng, quy tắc nghiệp vụ, yêu cầu phi chức năng |
-| OTP | Mã xác thực dùng một lần, gửi qua SMS |
+| OTP | Mã xác thực dùng một lần, gửi qua Email |
 | VietQR | Chuẩn mã QR chuyển khoản liên ngân hàng tại Việt Nam |
 | Webhook | Lời gọi từ dịch vụ thanh toán tới hệ thống để báo một giao dịch đã xảy ra |
 | RBAC | Phân quyền dựa trên vai trò |
@@ -426,7 +426,7 @@ Phạm vi theo các luồng của đề bài:
 10. Radford University Recreation, *Fitness Assessment Results Form*: https://www.radford.edu/content/dam/departments/administrative/recreation/Fitness/Paperwork/9-AssessmentResultsForm.pdf.
 11. Bệnh viện Đa khoa Tâm Anh, *Đo InBody: các chỉ số thành phần cơ thể*: https://tamanhhospital.vn/do-inbody/.
 12. VnExpress, *Kiểm tra InBody để làm gì?*: https://vnexpress.net/kiem-tra-inbody-de-lam-gi-4797090.html.
-13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và của nhà cung cấp SMS (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
+13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và dịch vụ gửi Email SMTP/API (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
 
 Tài liệu 5 đến 12 là căn cứ cho bộ chỉ số cơ thể và khai báo sức khỏe (FR-1.23, FR-1.24). Các đường dẫn được truy cập ngày 30/11/2026.
 
@@ -476,8 +476,7 @@ Hệ thống có năm tác nhân là người và năm tác nhân là hệ thố
 | Lễ tân (Receptionist) | Người | Làm việc tại quầy: đăng ký hộ, tra cứu, ghi nhận lượt vào, bán gói, đăng ký lớp hộ, thu tiền, xuất biên nhận, xử lý phiếu hỗ trợ |
 | Quản lý (Center Manager) | Người | Toàn quyền: danh mục, khóa học, lớp, lịch, phòng, nhân sự, phân quyền, cấu hình, báo cáo, nhật ký |
 | Dịch vụ thanh toán VietQR | Hệ thống | Tạo mã QR, gọi webhook khi khách trả tiền, cho tra cứu giao dịch |
-| Dịch vụ SMS | Hệ thống | Gửi OTP và tin hướng dẫn kích hoạt tài khoản |
-| Dịch vụ Email | Hệ thống | Gửi thông báo cho người có email |
+| Dịch vụ Email | Hệ thống | Gửi OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) và gửi thông báo cho người dùng |
 | Dịch vụ AI | Hệ thống | Trả gợi ý bài tập. Phiên bản này dùng bản giả lập |
 | Bộ lập lịch | Hệ thống | Chạy các tác vụ tự động theo thời gian (mục <a href="#tac-vu-tu-dong">2.12</a>) |
 
@@ -497,24 +496,24 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-1.1 | Học viên tự đăng ký bằng **số điện thoại** (định danh duy nhất), xác minh bằng **OTP qua SMS**, rồi đặt mật khẩu |
-| FR-1.2 | Lễ tân đăng ký hộ khách bằng SĐT. Hệ thống gửi OTP để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
-| FR-1.3 | Đăng nhập bằng SĐT và mật khẩu. OTP gồm 6 chữ số, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi SĐT. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
-| FR-1.4 | Email là thông tin **tùy chọn**, chỉ dùng để gửi thông báo |
-| FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, email, ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
+| FR-1.1 | Học viên tự đăng ký bằng **Email** (định danh duy nhất, không phân biệt hoa thường), xác minh bằng **OTP qua Email**, rồi đặt mật khẩu |
+| FR-1.2 | Lễ tân đăng ký hộ khách bằng Email. Hệ thống gửi OTP qua Email để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
+| FR-1.3 | Đăng nhập bằng Email và mật khẩu. OTP gồm 6 chữ số, gửi qua Email, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi Email. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
+| FR-1.4 | Số điện thoại (SĐT) là thông tin liên hệ **tùy chọn** (không bắt buộc, không dùng để đăng nhập hay gửi SMS) |
+| FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
 | FR-1.6 | Học viên đồng ý (ô tick) cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý AI. Đổi được trong hồ sơ |
 | FR-1.7 | Quản lý tạo, khóa, mở khóa tài khoản Huấn luyện viên, Lễ tân, Quản lý. Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu. Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo. Không ai tự khóa được tài khoản của mình, hệ thống luôn còn ít nhất một Quản lý hoạt động. Không khóa được Huấn luyện viên còn buổi chưa diễn ra: hệ thống liệt kê các buổi đó để Quản lý đổi Huấn luyện viên (FR-2.20, FR-2.21) trước |
 | FR-1.8 | Quản lý **phân quyền** cho Huấn luyện viên và Lễ tân: bật hoặc tắt từng quyền trong danh mục (mục <a href="#danh-muc-quyen">2.8.4</a>), có quyền lõi, quyền phụ thuộc và khôi phục mặc định |
 | FR-1.9 | Quản lý tạo và cập nhật danh mục gói thành viên: tên, giá, thời hạn (số ngày), mô tả, trạng thái đang bán |
 | FR-1.10 | Học viên hoặc Lễ tân mua gói. Gói bán **theo thời hạn**, trả bằng QR hoặc tiền mặt |
-| FR-1.11 | Lễ tân tra cứu thành viên theo SĐT hoặc mã thành viên: thông tin, gói hiện tại, ngày hết hạn, các lớp đang học |
+| FR-1.11 | Lễ tân tra cứu thành viên theo Email, SĐT, họ tên hoặc mã thành viên: thông tin, gói hiện tại, ngày hết hạn, các lớp đang học |
 | FR-1.12 | Mỗi Học viên có tối đa một gói đang hiệu lực. Mua thêm khi còn hạn thì gói mới ở trạng thái "Chờ hiệu lực" và **nối tiếp** ngay sau ngày hết hạn của gói cũ. Tổng thời gian từ hôm nay đến ngày hết hạn cuối cùng không quá **180 ngày** (BR-10). Không tự gia hạn |
 | FR-1.13 | Nhắc gói sắp hết hạn một lần, trước **7 ngày**, qua email và thông báo trong ứng dụng. Không nhắc nếu Học viên đã có gói nối tiếp |
 | FR-1.14 | **Phiếu hỗ trợ:** Học viên tạo trong ứng dụng hoặc Lễ tân tạo hộ. Phiếu có tiêu đề, nội dung, loại (Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác). Loại Cơ sở vật chất dùng để **báo hỏng thiết bị** (chọn phòng và thiết bị), Huấn luyện viên và Lễ tân đều tạo được. Lễ tân hoặc Quản lý xử lý, ghi phản hồi, đổi trạng thái. Học viên xem phiếu của mình |
 | FR-1.15 | Quản lý **quản lý thành viên**: xem danh sách (lọc theo trạng thái gói, lớp đang học), sửa hồ sơ, **khóa hoặc mở khóa** tài khoản Học viên kèm lý do. Lễ tân làm được nếu có quyền `member.edit`, `member.lock`. Học viên bị khóa không đăng nhập được, gói và lớp đã trả vẫn giữ nguyên |
 | FR-1.16 | **Cộng bù ngày gói:** Quản lý (hoặc Lễ tân có quyền `membership.adjust`) cộng N ngày vào hạn gói, bắt buộc nhập lý do. Được vượt trần 180 ngày. Ghi nhật ký |
 | FR-1.17 | **Ghi nhận lượt vào:** trên màn hình tra cứu (FR-1.11), Lễ tân bấm "Ghi nhận lượt vào". Hệ thống lưu thời điểm và người ghi, hiển thị trạng thái gói để Lễ tân tự quyết định. Không chặn, không ghi giờ ra (BR-13) |
-| FR-1.18 | **Đổi số điện thoại:** Học viên tự đổi bằng mật khẩu hiện tại và OTP gửi tới **số mới**. Mất số cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được SĐT của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới số mới. Số mới phải chưa được dùng. Ghi nhật ký |
+| FR-1.18 | **Đổi Email đăng nhập:** Học viên tự đổi bằng mật khẩu hiện tại và OTP gửi tới **Email mới**. Mất Email cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được Email của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới Email mới. Email mới phải chưa được dùng. Ghi nhật ký |
 | FR-1.19 | **Hồ sơ Huấn luyện viên công khai:** ảnh, giới thiệu ngắn, số năm kinh nghiệm, chuyên môn, chứng chỉ. Huấn luyện viên tự sửa, Quản lý sửa được. Hiện điểm đánh giá trung bình (FR-4.12) khi có ít nhất 3 lượt đánh giá |
 | FR-1.20 | **Khách** (chưa đăng nhập) xem được danh sách khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập |
 | FR-1.21 | **Đổi mật khẩu:** người dùng đã đăng nhập nhập mật khẩu cũ và mật khẩu mới. Đổi xong thì các phiên đăng nhập khác bị thu hồi |
@@ -641,7 +640,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục <a href="#dac-
 | UC05 | Quên mật khẩu | Mọi người dùng | FR-1.3 | Must Have |
 | UC06 | Đổi mật khẩu | Mọi người dùng | FR-1.21 | Must Have |
 | UC07 | Cập nhật hồ sơ cá nhân | Học viên | FR-1.4, FR-1.5, FR-1.6, FR-1.24 | Must Have |
-| UC08 | Đổi số điện thoại | Học viên, Lễ tân | FR-1.18 | Must Have |
+| UC08 | Đổi Email đăng nhập | Học viên, Lễ tân | FR-1.18 | Must Have |
 | UC09 | Đăng ký tài khoản hộ | Lễ tân | FR-1.2 | Must Have |
 | UC10 | Tra cứu thành viên và ghi nhận lượt vào | Lễ tân, Quản lý | FR-1.11, FR-1.17 | Must Have |
 | UC11 | Quản lý thành viên | Quản lý | FR-1.15 | Must Have |
@@ -693,7 +692,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục <a href="#dac-
 
 ## 2.3 Biểu đồ use case tổng quan
 
-> **[Chỗ chèn hình]** Biểu đồ use case tổng quan gồm 5 tác nhân người (Khách, Học viên, Huấn luyện viên, Lễ tân, Quản lý), các tác nhân hệ thống (Dịch vụ thanh toán, SMS, Email, AI) và các use case ở mục <a href="#danh-sach-uc">2.2.6</a>.
+> **[Chỗ chèn hình]** Biểu đồ use case tổng quan gồm 5 tác nhân người (Khách, Học viên, Huấn luyện viên, Lễ tân, Quản lý), các tác nhân hệ thống (Dịch vụ thanh toán, Email, AI) và các use case ở mục <a href="#danh-sach-uc">2.2.6</a>.
 
 <a id="figure-2-1"></a>
 
@@ -753,8 +752,8 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 
 ### 2.5.1 Quy trình đăng ký và kích hoạt tài khoản
 
-1. Khách nhập SĐT trên ứng dụng (UC01), hoặc Lễ tân nhập SĐT và thông tin khách tại quầy (UC09).
-2. Hệ thống kiểm tra SĐT chưa được dùng, rồi gửi OTP qua SMS.
+1. Khách nhập Email trên ứng dụng (UC01), hoặc Lễ tân nhập Email và thông tin khách tại quầy (UC09).
+2. Hệ thống kiểm tra Email chưa được dùng, rồi gửi OTP qua Email.
 3. Người dùng nhập OTP. Sai quá 5 lần hoặc quá 5 phút thì phải yêu cầu mã mới.
 4. Người dùng đặt mật khẩu. Tài khoản chuyển sang `Hoạt động`.
 5. Tài khoản do Lễ tân tạo nằm ở trạng thái `Chưa kích hoạt` cho đến khi khách tự nhập OTP và đặt mật khẩu (UC02). Trong lúc đó khách vẫn mua gói và đăng ký lớp tại quầy được.
@@ -942,41 +941,41 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tên use case</th><td colspan="3">Đăng ký tài khoản</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Khách (chính); Dịch vụ SMS (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Khách tự tạo tài khoản Học viên bằng số điện thoại, xác minh quyền sở hữu số bằng OTP, rồi đặt mật khẩu để dùng ứng dụng.</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Khách (chính); Dịch vụ Email (phụ)</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Khách tự tạo tài khoản Học viên bằng Email, xác minh quyền sở hữu Email bằng OTP, rồi đặt mật khẩu để dùng ứng dụng.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách muốn mua gói hoặc đăng ký lớp trực tuyến nên chọn &quot;Đăng ký&quot; trên trang chủ hoặc khi bị yêu cầu đăng nhập.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Khách chưa đăng nhập.<br>2. Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Khách chưa đăng nhập.<br>2. Dịch vụ Email đang hoạt động (hoặc bản giả lập được bật).</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tài khoản Học viên ở trạng thái Hoạt động, có mã thành viên, khách đã được đăng nhập và thấy trang chủ của Học viên.<br>2. Thất bại: không có tài khoản nào được tạo. OTP đã phát hành (nếu có) bị hủy khi hết hạn.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.1, FR-1.3, FR-1.4, FR-1.5</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Đăng ký&quot;.</td><td>Hiển thị biểu mẫu gồm Họ tên, Số điện thoại, Ngày sinh, Giới tính, Email (tùy chọn) và nút &quot;Gửi mã xác thực&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập thông tin và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào, kiểm tra SĐT chưa thuộc tài khoản nào.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh OTP 6 chữ số, gửi qua SMS tới SĐT vừa nhập. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn. Đánh dấu SĐT đã xác minh và hiển thị ô đặt mật khẩu.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Đăng ký&quot;.</td><td>Hiển thị biểu mẫu gồm Họ tên, Email, Ngày sinh, Giới tính, Số điện thoại (tùy chọn) và nút &quot;Gửi mã xác thực&quot;.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập thông tin và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào, kiểm tra Email chưa thuộc tài khoản nào (không phân biệt hoa thường).</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh OTP 6 chữ số, gửi qua Email tới địa chỉ vừa nhập. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn. Đánh dấu Email đã xác minh và hiển thị ô đặt mật khẩu.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Nhập Mật khẩu, Xác nhận mật khẩu và chọn &quot;Hoàn tất&quot;.</td><td>Kiểm tra mật khẩu đạt quy tắc và hai lần nhập trùng nhau.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Kiểm tra lại SĐT chưa thuộc tài khoản nào. Tạo tài khoản Học viên ở trạng thái Hoạt động, sinh mã thành viên, lưu hồ sơ. Tạo phiên đăng nhập và chuyển tới trang chủ của Học viên kèm lời chào.</td></tr>
+<tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Kiểm tra lại Email chưa thuộc tài khoản nào. Tạo tài khoản Học viên ở trạng thái Hoạt động, sinh mã thành viên, lưu hồ sơ. Tạo phiên đăng nhập và chuyển tới trang chủ của Học viên kèm lời chào.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi đang chờ mã OTP, khách chưa nhận được tin nhắn và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ, sinh và gửi OTP mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi đang chờ mã OTP, khách chưa nhận được email và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ, sinh và gửi OTP mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập thông tin đăng ký, khách bỏ trống hoặc nhập sai định dạng một trường.</td><td>Báo lỗi ngay tại trường đó, không gửi OTP. Khách sửa lại. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi nhập thông tin đăng ký, khách nhập SĐT đã thuộc tài khoản Hoạt động hoặc Đã khóa.</td><td>Báo &quot;Số điện thoại đã được đăng ký&quot;, hiển thị liên kết &quot;Đăng nhập&quot; và &quot;Quên mật khẩu&quot;. Không tạo tài khoản. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập thông tin đăng ký, khách nhập SĐT đã thuộc tài khoản Chưa kích hoạt do Lễ tân tạo hộ.</td><td>Báo &quot;Số điện thoại đã được trung tâm đăng ký. Vui lòng kích hoạt tài khoản&quot; và chuyển sang UC02 với SĐT đã điền sẵn. Không tạo tài khoản mới. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi mã OTP, Dịch vụ SMS báo lỗi. Hệ thống báo &quot;Không gửi được mã xác thực, vui lòng thử lại sau&quot;, không tạo tài khoản. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi nhập thông tin đăng ký, khách nhập Email đã thuộc tài khoản Hoạt động hoặc Đã khóa.</td><td>Báo &quot;Email đã được đăng ký&quot;, hiển thị liên kết &quot;Đăng nhập&quot; và &quot;Quên mật khẩu&quot;. Không tạo tài khoản. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập thông tin đăng ký, khách nhập Email đã thuộc tài khoản Chưa kích hoạt do Lễ tân tạo hộ.</td><td>Báo &quot;Email đã được trung tâm đăng ký. Vui lòng kích hoạt tài khoản&quot; và chuyển sang UC02 với Email đã điền sẵn. Không tạo tài khoản mới. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi mã OTP, Dịch vụ Email báo lỗi. Hệ thống báo &quot;Không gửi được mã xác thực, vui lòng thử lại sau&quot;, không tạo tài khoản. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi nhập mã OTP, khách nhập sai mã.</td><td>Báo &quot;Mã xác thực không đúng&quot; kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, khách phải chọn &quot;Gửi lại mã&quot; để nhận mã mới.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi nhập mã OTP, khách nhập mã sau khi đã hết 5 phút.</td><td>Báo &quot;Mã xác thực đã hết hạn&quot; và yêu cầu chọn &quot;Gửi lại mã&quot; để nhận mã mới. Quay lại bước 4 của luồng cơ bản sau khi có mã mới.</td></tr>
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi đặt mật khẩu, khách nhập mật khẩu không đạt quy tắc hoặc hai lần nhập khác nhau.</td><td>Báo lỗi tại trường tương ứng, giữ nguyên các thông tin đã nhập. Quay lại bước 5 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi tạo tài khoản, hệ thống phát hiện SĐT vừa được dùng cho một tài khoản khác trong lúc khách đang xác minh (ví dụ Lễ tân vừa đăng ký hộ). Hệ thống báo &quot;Số điện thoại đã được đăng ký&quot;, không tạo tài khoản. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi tạo tài khoản, hệ thống phát hiện Email vừa được dùng cho một tài khoản khác trong lúc khách đang xác minh (ví dụ Lễ tân vừa đăng ký hộ). Hệ thống báo &quot;Email đã được đăng ký&quot;, không tạo tài khoản. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">SĐT là định danh duy nhất của tài khoản, mỗi SĐT chỉ thuộc một tài khoản (FR-1.1).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">OTP gồm 6 chữ số, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3). Các giá trị này cấu hình được (Phụ lục B).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Email là tùy chọn, chỉ dùng để gửi thông báo (FR-1.4).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Email là định danh duy nhất của tài khoản (không phân biệt hoa thường), mỗi Email chỉ thuộc một tài khoản (FR-1.1).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">OTP gồm 6 chữ số, gửi qua Email, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3). Các giá trị này cấu hình được (Phụ lục B).</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Số điện thoại là thông tin liên hệ tùy chọn, không bắt buộc (FR-1.4).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Người dưới 16 tuổi phải bổ sung người liên hệ khẩn cấp trong hồ sơ (UC07) trước khi mua gói hoặc đăng ký lớp (FR-1.5).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Mã thành viên do hệ thống sinh theo dạng M + 6 chữ số, không đổi trong suốt vòng đời tài khoản.</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Thông báo lỗi không tiết lộ thông tin của tài khoản khác ngoài việc SĐT đã được đăng ký.</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Gửi OTP bị giới hạn tần suất theo SĐT (NFR-15). Mật khẩu được băm trước khi lưu (NFR-1).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Thông báo lỗi không tiết lộ thông tin của tài khoản khác ngoài việc Email đã được đăng ký.</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Gửi OTP bị giới hạn tần suất theo Email (NFR-15). Mật khẩu được băm trước khi lưu (NFR-1).</td></tr>
 <tr><td style="text-align:center">R8</td><td colspan="3">Khách tự đăng ký không được ghi nhật ký thao tác, vì nhật ký chỉ ghi thao tác của nhân sự trên tài khoản (mục <a href="#nhat-ky">2.11</a>).</td></tr>
 </table>
 
@@ -987,11 +986,11 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Họ tên | Họ và tên đầy đủ | Có | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Nguyễn Thị Lan |
-| 2 | Số điện thoại | Định danh đăng nhập | Có | 10 chữ số, bắt đầu bằng 0, chưa được dùng | 0912345678 |
+| 2 | Email | Định danh đăng nhập | Có | Đúng định dạng email, tối đa 254 ký tự, chưa được dùng | lan.nguyen@example.com |
 | 3 | Ngày sinh |  | Có | dd/mm/yyyy, không ở tương lai | 15/03/2001 |
 | 4 | Giới tính |  | Có | Nam, Nữ hoặc Khác | Nữ |
-| 5 | Email | Chỉ để nhận thông báo | Không | Đúng định dạng email, tối đa 254 ký tự | lan.nguyen@example.com |
-| 6 | Mã OTP | Gửi qua SMS | Có | Đúng 6 chữ số | 482913 |
+| 5 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0912345678 |
+| 6 | Mã OTP | Gửi qua Email | Có | Đúng 6 chữ số | 482913 |
 | 7 | Mật khẩu |  | Có | 8–64 ký tự, có ít nhất một chữ cái và một chữ số | Matkhau2026 |
 | 8 | Xác nhận mật khẩu |  | Có | Trùng với Mật khẩu | Matkhau2026 |
 
@@ -1011,39 +1010,39 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tên use case</th><td colspan="3">Kích hoạt tài khoản do Lễ tân tạo</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên có tài khoản Chưa kích hoạt (chính); Dịch vụ SMS (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Khách đã được Lễ tân đăng ký hộ tự xác minh số điện thoại bằng OTP và đặt mật khẩu để dùng ứng dụng.</td></tr>
-<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách chọn &quot;Kích hoạt tài khoản&quot; sau khi nhận SMS hướng dẫn. Hoặc khách được chuyển từ UC01 khi nhập SĐT do Lễ tân đã đăng ký.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Khách chưa đăng nhập.<br>2. Có tài khoản Học viên ở trạng thái Chưa kích hoạt gắn với SĐT của khách (tạo ở UC09).<br>3. Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên có tài khoản Chưa kích hoạt (chính); Dịch vụ Email (phụ)</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Khách đã được Lễ tân đăng ký hộ tự xác minh Email bằng OTP và đặt mật khẩu để dùng ứng dụng.</td></tr>
+<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách chọn &quot;Kích hoạt tài khoản&quot; sau khi nhận Email hướng dẫn. Hoặc khách được chuyển từ UC01 khi nhập Email do Lễ tân đã đăng ký.</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Khách chưa đăng nhập.<br>2. Có tài khoản Học viên ở trạng thái Chưa kích hoạt gắn với Email của khách (tạo ở UC09).<br>3. Dịch vụ Email đang hoạt động (hoặc bản giả lập được bật).</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tài khoản chuyển Hoạt động, khách đã đăng nhập. Mã thành viên, gói, lớp và đơn đã có trước đó giữ nguyên.<br>2. Thất bại: tài khoản vẫn ở trạng thái Chưa kích hoạt. OTP đã phát hành (nếu có) bị hủy khi hết hạn.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.2, FR-1.3</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Kích hoạt tài khoản&quot; trên trang chủ hoặc màn hình đăng nhập.</td><td>Hiển thị ô Số điện thoại và nút &quot;Gửi mã xác thực&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập SĐT và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra định dạng SĐT. Xác định SĐT thuộc một tài khoản Chưa kích hoạt.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh OTP 6 chữ số, gửi qua SMS tới SĐT. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn. Đánh dấu SĐT đã xác minh và hiển thị ô đặt mật khẩu.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Kích hoạt tài khoản&quot; trên trang chủ hoặc màn hình đăng nhập.</td><td>Hiển thị ô Email và nút &quot;Gửi mã xác thực&quot;.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập Email và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra định dạng Email. Xác định Email thuộc một tài khoản Chưa kích hoạt.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh OTP 6 chữ số, gửi qua Email. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn. Đánh dấu Email đã xác minh và hiển thị ô đặt mật khẩu.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Nhập Mật khẩu, Xác nhận mật khẩu và chọn &quot;Hoàn tất&quot;.</td><td>Kiểm tra mật khẩu đạt quy tắc và hai lần nhập trùng nhau.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Lưu mật khẩu, chuyển tài khoản sang Hoạt động, tạo phiên đăng nhập. Mở &quot;Hồ sơ của tôi&quot; (UC07) kèm lời nhắc bổ sung thông tin.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khách được chuyển từ UC01 vì SĐT đã được Lễ tân đăng ký hộ.</td><td>Hiển thị màn hình kích hoạt với SĐT đã điền sẵn. Khách chọn &quot;Gửi mã xác thực&quot;. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi đang chờ mã OTP, khách chưa nhận được tin nhắn và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ, sinh và gửi OTP mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khách được chuyển từ UC01 vì Email đã được Lễ tân đăng ký hộ.</td><td>Hiển thị màn hình kích hoạt với Email đã điền sẵn. Khách chọn &quot;Gửi mã xác thực&quot;. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi đang chờ mã OTP, khách chưa nhận được email và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ, sinh và gửi OTP mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập SĐT để kích hoạt, khách nhập SĐT sai định dạng.</td><td>Báo lỗi tại trường Số điện thoại, không gửi OTP. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi nhập SĐT để kích hoạt, khách nhập SĐT chưa thuộc tài khoản nào.</td><td>Báo &quot;Số điện thoại chưa được đăng ký&quot; và chuyển sang UC01 với SĐT đã điền sẵn. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập SĐT để kích hoạt, khách nhập SĐT thuộc tài khoản đã Hoạt động.</td><td>Báo &quot;Tài khoản đã được kích hoạt&quot;, hiển thị liên kết &quot;Đăng nhập&quot; và &quot;Quên mật khẩu&quot;. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi nhập SĐT để kích hoạt, khách nhập SĐT thuộc tài khoản Đã khóa.</td><td>Báo &quot;Tài khoản đã bị khóa, vui lòng liên hệ trung tâm&quot;. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi gửi mã OTP, Dịch vụ SMS báo lỗi. Hệ thống báo &quot;Không gửi được mã xác thực, vui lòng thử lại sau&quot;. Tài khoản vẫn Chưa kích hoạt. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập Email để kích hoạt, khách nhập Email sai định dạng.</td><td>Báo lỗi tại trường Email, không gửi OTP. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi nhập Email để kích hoạt, khách nhập Email chưa thuộc tài khoản nào.</td><td>Báo &quot;Email chưa được đăng ký&quot; và chuyển sang UC01 với Email đã điền sẵn. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập Email để kích hoạt, khách nhập Email thuộc tài khoản đã Hoạt động.</td><td>Báo &quot;Tài khoản đã được kích hoạt&quot;, hiển thị liên kết &quot;Đăng nhập&quot; và &quot;Quên mật khẩu&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi nhập Email để kích hoạt, khách nhập Email thuộc tài khoản Đã khóa.</td><td>Báo &quot;Tài khoản đã bị khóa, vui lòng liên hệ trung tâm&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi gửi mã OTP, Dịch vụ Email báo lỗi. Hệ thống báo &quot;Không gửi được mã xác thực, vui lòng thử lại sau&quot;. Tài khoản vẫn Chưa kích hoạt. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi nhập mã OTP, khách nhập sai mã.</td><td>Báo &quot;Mã xác thực không đúng&quot; kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, khách phải chọn &quot;Gửi lại mã&quot; để nhận mã mới.</td></tr>
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi nhập mã OTP, khách nhập mã sau khi đã hết 5 phút.</td><td>Báo &quot;Mã xác thực đã hết hạn&quot; và yêu cầu chọn &quot;Gửi lại mã&quot; để nhận mã mới. Quay lại bước 4 của luồng cơ bản sau khi có mã mới.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2">Khi đặt mật khẩu, khách nhập mật khẩu không đạt quy tắc hoặc hai lần nhập khác nhau.</td><td>Báo lỗi tại trường tương ứng. Quay lại bước 5 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Tài khoản Chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được (FR-1.2).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">OTP gồm 6 chữ số, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3). Các giá trị này cấu hình được (Phụ lục B).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">OTP gồm 6 chữ số, gửi qua Email, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3). Các giá trị này cấu hình được (Phụ lục B).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Kích hoạt chỉ đổi trạng thái tài khoản và đặt mật khẩu. Mã thành viên, hồ sơ, gói, lớp và đơn đã có không thay đổi.</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Gửi OTP bị giới hạn tần suất theo SĐT để chống gửi tin hàng loạt (NFR-15).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Gửi OTP bị giới hạn tần suất theo Email để chống gửi thư hàng loạt (NFR-15).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Mật khẩu được băm trước khi lưu (NFR-1).</td></tr>
 </table>
 
@@ -1053,8 +1052,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Số điện thoại | SĐT Lễ tân đã đăng ký cho khách | Có | 10 chữ số, bắt đầu bằng 0, thuộc tài khoản Chưa kích hoạt | 0912345678 |
-| 2 | Mã OTP | Gửi qua SMS | Có | Đúng 6 chữ số | 482913 |
+| 1 | Email | Email Lễ tân đã đăng ký cho khách | Có | Đúng định dạng email, thuộc tài khoản Chưa kích hoạt | lan.nguyen@example.com |
+| 2 | Mã OTP | Gửi qua Email | Có | Đúng 6 chữ số | 482913 |
 | 3 | Mật khẩu |  | Có | 8–64 ký tự, có ít nhất một chữ cái và một chữ số | Matkhau2026 |
 | 4 | Xác nhận mật khẩu |  | Có | Trùng với Mật khẩu | Matkhau2026 |
 
@@ -1075,16 +1074,16 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên, Huấn luyện viên, Lễ tân, Quản lý</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Người dùng xác thực bằng số điện thoại và mật khẩu để dùng các chức năng theo vai trò và quyền.</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Người dùng xác thực bằng Email và mật khẩu để dùng các chức năng theo vai trò và quyền.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Người dùng chọn &quot;Đăng nhập&quot;, hoặc bị yêu cầu đăng nhập khi chọn một chức năng cần tài khoản.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người dùng chưa đăng nhập trên thiết bị đang dùng.<br>2. Tài khoản đã tồn tại.</td></tr>
-<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: người dùng có phiên đăng nhập và thấy trang chủ với các chức năng theo vai trò và quyền.<br>2. Thất bại: không có phiên nào được tạo. Bộ đếm sai mật khẩu có thể tăng, SĐT có thể bị tạm khóa đăng nhập.</td></tr>
+<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: người dùng có phiên đăng nhập và thấy trang chủ với các chức năng theo vai trò và quyền.<br>2. Thất bại: không có phiên nào được tạo. Bộ đếm sai mật khẩu có thể tăng, tài khoản có thể bị tạm khóa đăng nhập.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.3, FR-1.7, NFR-10, NFR-14, NFR-15</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Đăng nhập&quot;.</td><td>Hiển thị biểu mẫu Số điện thoại, Mật khẩu, nút &quot;Đăng nhập&quot; và các liên kết &quot;Quên mật khẩu&quot;, &quot;Kích hoạt tài khoản&quot;, &quot;Đăng ký&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập SĐT, mật khẩu và chọn &quot;Đăng nhập&quot;.</td><td>Kiểm tra các trường bắt buộc và định dạng SĐT.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Kiểm tra SĐT không đang bị tạm khóa đăng nhập, SĐT và mật khẩu khớp, tài khoản ở trạng thái Hoạt động.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Đăng nhập&quot;.</td><td>Hiển thị biểu mẫu Email, Mật khẩu, nút &quot;Đăng nhập&quot; và các liên kết &quot;Quên mật khẩu&quot;, &quot;Kích hoạt tài khoản&quot;, &quot;Đăng ký&quot;.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập Email, mật khẩu và chọn &quot;Đăng nhập&quot;.</td><td>Kiểm tra các trường bắt buộc và định dạng Email.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Kiểm tra tài khoản không đang bị tạm khóa đăng nhập, Email và mật khẩu khớp, tài khoản ở trạng thái Hoạt động.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Đặt lại bộ đếm sai mật khẩu, tạo phiên đăng nhập, nạp vai trò và quyền. Hiển thị trang chủ theo vai trò, menu chỉ gồm chức năng được phép.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
@@ -1092,16 +1091,16 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi tạo phiên, hệ thống thấy tài khoản nhân sự đang dùng mật khẩu tạm. Hệ thống chuyển tới màn hình đổi mật khẩu (UC06), chưa cho vào trang chủ. Đổi xong thì hiển thị trang chủ theo vai trò. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập thông tin đăng nhập, người dùng bỏ trống trường hoặc nhập SĐT sai định dạng.</td><td>Báo lỗi tại trường đó, không gửi yêu cầu. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi đăng nhập, người dùng nhập sai SĐT hoặc mật khẩu (chưa tới lần sai thứ 5 liên tiếp).</td><td>Báo &quot;Số điện thoại hoặc mật khẩu không đúng&quot;, không nói rõ sai trường nào. Tăng bộ đếm sai của SĐT. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi đăng nhập, người dùng nhập sai mật khẩu lần thứ 5 liên tiếp.</td><td>Tạm khóa đăng nhập của SĐT đó 15 phút, ghi nhật ký. Báo &quot;Bạn đã nhập sai quá số lần cho phép. Vui lòng thử lại sau 15 phút&quot;. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Người dùng đăng nhập bằng SĐT đang bị tạm khóa đăng nhập.</td><td>Báo &quot;Tài khoản tạm khóa đăng nhập, vui lòng thử lại sau N phút&quot;, không kiểm tra mật khẩu. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Người dùng đăng nhập bằng SĐT thuộc tài khoản Chưa kích hoạt.</td><td>Báo &quot;Tài khoản chưa được kích hoạt&quot; kèm liên kết &quot;Kích hoạt tài khoản&quot; (UC02). Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Người dùng nhập đúng SĐT và mật khẩu của tài khoản Đã khóa.</td><td>Báo &quot;Tài khoản đã bị khóa, vui lòng liên hệ trung tâm&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập thông tin đăng nhập, người dùng bỏ trống trường hoặc nhập Email sai định dạng.</td><td>Báo lỗi tại trường đó, không gửi yêu cầu. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi đăng nhập, người dùng nhập sai Email hoặc mật khẩu (chưa tới lần sai thứ 5 liên tiếp).</td><td>Báo &quot;Email hoặc mật khẩu không đúng&quot;, không nói rõ sai trường nào. Tăng bộ đếm sai của tài khoản. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi đăng nhập, người dùng nhập sai mật khẩu lần thứ 5 liên tiếp.</td><td>Tạm khóa đăng nhập của tài khoản đó 15 phút, ghi nhật ký. Báo &quot;Bạn đã nhập sai quá số lần cho phép. Vui lòng thử lại sau 15 phút&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Người dùng đăng nhập bằng Email đang bị tạm khóa đăng nhập.</td><td>Báo &quot;Tài khoản tạm khóa đăng nhập, vui lòng thử lại sau N phút&quot;, không kiểm tra mật khẩu. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Người dùng đăng nhập bằng Email thuộc tài khoản Chưa kích hoạt.</td><td>Báo &quot;Tài khoản chưa được kích hoạt&quot; kèm liên kết &quot;Kích hoạt tài khoản&quot; (UC02). Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Người dùng nhập đúng Email và mật khẩu của tài khoản Đã khóa.</td><td>Báo &quot;Tài khoản đã bị khóa, vui lòng liên hệ trung tâm&quot;. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Đăng nhập bằng SĐT và mật khẩu (FR-1.3).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Đăng nhập bằng Email (không phân biệt hoa thường) và mật khẩu (FR-1.3).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút (FR-1.3). Giá trị cấu hình được (Phụ lục B). Đăng nhập thành công thì bộ đếm về 0.</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Thông báo sai thông tin không cho biết SĐT có tồn tại hay không.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Thông báo sai thông tin không cho biết Email có tồn tại hay không.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Tài khoản nhân sự có mật khẩu tạm phải đổi mật khẩu ở lần đăng nhập đầu (FR-1.7).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Phiên đăng nhập có thời hạn và thu hồi được (NFR-14). Chức năng không có quyền thì không hiển thị (NFR-10).</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Tạm khóa đăng nhập do sai mật khẩu được ghi nhật ký.</td></tr>
@@ -1113,7 +1112,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Số điện thoại | Định danh đăng nhập | Có | 10 chữ số, bắt đầu bằng 0 | 0912345678 |
+| 1 | Email | Định danh đăng nhập | Có | Đúng định dạng email, tối đa 254 ký tự | lan.nguyen@example.com |
 | 2 | Mật khẩu |  | Có | Không rỗng | Matkhau2026 |
 
 <a id="table-2-14"></a>
@@ -1145,7 +1144,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Người dùng không thao tác cho đến khi phiên đăng nhập hết thời hạn.</td><td>Phiên tự hết hiệu lực ở máy chủ. Ở thao tác kế tiếp, hệ thống báo &quot;Phiên đăng nhập đã hết hạn&quot;, xóa phiên trên thiết bị và chuyển tới màn hình đăng nhập (UC03). Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi gửi yêu cầu thu hồi, máy chủ báo phiên đã bị thu hồi trước đó (do đổi mật khẩu, đổi SĐT hoặc khóa tài khoản). Hệ thống coi như đã đăng xuất. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi gửi yêu cầu thu hồi, máy chủ báo phiên đã bị thu hồi trước đó (do đổi mật khẩu, đổi Email hoặc khóa tài khoản). Hệ thống coi như đã đăng xuất. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi gửi yêu cầu thu hồi phiên, thiết bị mất kết nối tới máy chủ. Hệ thống vẫn xóa phiên trên thiết bị, phiên ở máy chủ hết hiệu lực theo thời hạn. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
@@ -1171,37 +1170,37 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tên use case</th><td colspan="3">Quên mật khẩu</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên, Huấn luyện viên, Lễ tân, Quản lý (chính); Dịch vụ SMS (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Người dùng quên mật khẩu đặt lại mật khẩu mới bằng OTP gửi tới số điện thoại đã đăng ký.</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên, Huấn luyện viên, Lễ tân, Quản lý (chính); Dịch vụ Email (phụ)</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Người dùng quên mật khẩu đặt lại mật khẩu mới bằng OTP gửi tới Email đã đăng ký.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Người dùng chọn &quot;Quên mật khẩu&quot; ở màn hình đăng nhập.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người dùng chưa đăng nhập.<br>2. Tài khoản ở trạng thái Hoạt động.<br>3. Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người dùng chưa đăng nhập.<br>2. Tài khoản ở trạng thái Hoạt động.<br>3. Dịch vụ Email đang hoạt động (hoặc bản giả lập được bật).</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: mật khẩu mới có hiệu lực, mọi phiên đăng nhập cũ bị thu hồi, người dùng về màn hình đăng nhập.<br>2. Thất bại: mật khẩu cũ giữ nguyên. OTP đã phát hành (nếu có) bị hủy khi hết hạn.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.3, NFR-1, NFR-14, NFR-15</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Quên mật khẩu&quot;.</td><td>Hiển thị ô Số điện thoại và nút &quot;Gửi mã xác thực&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập SĐT và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra định dạng SĐT.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Nếu SĐT thuộc tài khoản Hoạt động thì sinh OTP 6 chữ số và gửi qua SMS. Nếu không thì không gửi gì. Trong mọi trường hợp đều báo &quot;Nếu số điện thoại đã đăng ký, mã xác thực sẽ được gửi&quot;, hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Quên mật khẩu&quot;.</td><td>Hiển thị ô Email và nút &quot;Gửi mã xác thực&quot;.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập Email và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra định dạng Email.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Nếu Email thuộc tài khoản Hoạt động thì sinh OTP 6 chữ số và gửi qua Email. Nếu không thì không gửi gì. Trong mọi trường hợp đều báo &quot;Nếu Email đã đăng ký, mã xác thực sẽ được gửi&quot;, hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn, hiển thị ô đặt mật khẩu mới.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Nhập Mật khẩu mới, Xác nhận mật khẩu và chọn &quot;Đặt lại mật khẩu&quot;.</td><td>Kiểm tra mật khẩu đạt quy tắc và hai lần nhập trùng nhau.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Lưu mật khẩu mới, thu hồi mọi phiên đăng nhập của tài khoản. Chuyển về màn hình đăng nhập và báo &quot;Đặt lại mật khẩu thành công. Vui lòng đăng nhập&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi đang chờ mã OTP, người dùng chưa nhận được tin nhắn và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ (nếu có), gửi OTP mới theo điều kiện ở bước 3, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi đang chờ mã OTP, người dùng chưa nhận được email và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ (nếu có), gửi OTP mới theo điều kiện ở bước 3, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập SĐT để lấy lại mật khẩu, người dùng nhập SĐT sai định dạng.</td><td>Báo lỗi tại trường Số điện thoại. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi gửi mã OTP, Dịch vụ SMS báo lỗi. Tin OTP được xếp hàng gửi lại (NFR-18). Màn hình giữ nguyên thông báo chung để không lộ SĐT có tồn tại hay không. Tiếp tục bước 4 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập mã OTP, người dùng nhập một mã bất kỳ trong khi SĐT không thuộc tài khoản Hoạt động (không có mã nào được gửi).</td><td>Báo &quot;Mã xác thực không đúng&quot; như trường hợp sai mã. Use case không thể thành công. Người dùng kiểm tra lại SĐT và quay lại bước 2 của luồng cơ bản, hoặc dừng.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập Email để lấy lại mật khẩu, người dùng nhập Email sai định dạng.</td><td>Báo lỗi tại trường Email. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi gửi mã OTP, Dịch vụ Email báo lỗi. Thư OTP được xếp hàng gửi lại (NFR-18). Màn hình giữ nguyên thông báo chung để không lộ Email có tồn tại hay không. Tiếp tục bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập mã OTP, người dùng nhập một mã bất kỳ trong khi Email không thuộc tài khoản Hoạt động (không có mã nào được gửi).</td><td>Báo &quot;Mã xác thực không đúng&quot; như trường hợp sai mã. Use case không thể thành công. Người dùng kiểm tra lại Email và quay lại bước 2 của luồng cơ bản, hoặc dừng.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi nhập mã OTP, người dùng nhập sai mã.</td><td>Báo &quot;Mã xác thực không đúng&quot; kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, người dùng phải chọn &quot;Gửi lại mã&quot; để nhận mã mới.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi nhập mã OTP, người dùng nhập mã sau khi đã hết 5 phút.</td><td>Báo &quot;Mã xác thực đã hết hạn&quot; và yêu cầu chọn &quot;Gửi lại mã&quot; để nhận mã mới. Quay lại bước 4 của luồng cơ bản sau khi có mã mới.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi đặt mật khẩu mới, người dùng nhập mật khẩu không đạt quy tắc hoặc hai lần nhập khác nhau.</td><td>Báo lỗi tại trường tương ứng. Quay lại bước 5 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Thông báo ở bước 3 giống nhau cho mọi SĐT, không tiết lộ SĐT đã đăng ký hay chưa.</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">OTP gồm 6 chữ số, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Thông báo ở bước 3 giống nhau cho mọi Email, không tiết lộ Email đã đăng ký hay chưa.</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">OTP gồm 6 chữ số, gửi qua Email, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Chỉ tài khoản Hoạt động được đặt lại mật khẩu. Tài khoản Chưa kích hoạt dùng UC02. Tài khoản Đã khóa phải liên hệ trung tâm.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Đặt lại mật khẩu thu hồi mọi phiên đăng nhập của tài khoản (NFR-14).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Gửi OTP bị giới hạn tần suất theo SĐT (NFR-15). Mật khẩu được băm trước khi lưu (NFR-1).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Gửi OTP bị giới hạn tần suất theo Email (NFR-15). Mật khẩu được băm trước khi lưu (NFR-1).</td></tr>
 </table>
 
 <a id="table-2-16"></a>
@@ -1210,8 +1209,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Số điện thoại | SĐT đã đăng ký | Có | 10 chữ số, bắt đầu bằng 0 | 0912345678 |
-| 2 | Mã OTP | Gửi qua SMS | Có | Đúng 6 chữ số | 482913 |
+| 1 | Email | Email đã đăng ký | Có | Đúng định dạng email, tối đa 254 ký tự | lan.nguyen@example.com |
+| 2 | Mã OTP | Gửi qua Email | Có | Đúng 6 chữ số | 482913 |
 | 3 | Mật khẩu mới |  | Có | 8–64 ký tự, có ít nhất một chữ cái và một chữ số | Matkhaumoi2026 |
 | 4 | Xác nhận mật khẩu |  | Có | Trùng với Mật khẩu mới | Matkhaumoi2026 |
 
@@ -1294,13 +1293,13 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.4, FR-1.5, FR-1.6, FR-1.24, FR-5.7, NFR-4, NFR-21, NFR-22</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Hồ sơ của tôi&quot;.</td><td>Hiển thị mã thành viên, SĐT (chỉ đọc, kèm nút &quot;Đổi số điện thoại&quot;), gói hiện tại và ngày hết hạn. Bên dưới là các trường hồ sơ ở bảng dữ liệu và nút &quot;Lưu&quot;.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Hồ sơ của tôi&quot;.</td><td>Hiển thị mã thành viên, Email đăng nhập (chỉ đọc, kèm nút &quot;Đổi Email&quot;), gói hiện tại và ngày hết hạn. Bên dưới là các trường hồ sơ (bao gồm Số điện thoại tùy chọn) ở bảng dữ liệu và nút &quot;Lưu&quot;.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Sửa một hoặc nhiều trường và chọn &quot;Lưu&quot;.</td><td>Kiểm tra từng trường theo bảng dữ liệu đầu vào.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Tính tuổi theo ngày sinh. Nếu dưới 16 tuổi thì kiểm tra đã có tên và SĐT người liên hệ khẩn cấp.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Lưu hồ sơ và báo &quot;Đã cập nhật hồ sơ&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem hồ sơ, Học viên chọn &quot;Đổi số điện thoại&quot;.</td><td>Chuyển sang UC08. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem hồ sơ, Học viên chọn &quot;Đổi Email&quot;.</td><td>Chuyển sang UC08. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Học viên được chuyển tới từ UC15 hoặc UC27 vì dưới 16 tuổi mà thiếu người liên hệ khẩn cấp.</td><td>Hiển thị hồ sơ, đánh dấu hai trường người liên hệ khẩn cấp và nhắc &quot;Vui lòng bổ sung người liên hệ khẩn cấp&quot;. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi sửa hồ sơ, Học viên đánh dấu ô &quot;Đồng ý dùng dữ liệu tập luyện cho gợi ý AI&quot; và chọn &quot;Lưu&quot;.</td><td>Lưu như bước 4. Từ thời điểm này, dữ liệu tập luyện đã ẩn danh của Học viên được dùng cho gợi ý AI. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi sửa hồ sơ, Học viên bỏ đánh dấu ô đồng ý cho AI và chọn &quot;Lưu&quot;.</td><td>Lưu như bước 4. Từ thời điểm này, dữ liệu của Học viên không được dùng cho gợi ý AI. Các gợi ý cũ vẫn lưu để đối chiếu. Use case kết thúc.</td></tr>
@@ -1310,7 +1309,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi sửa hồ sơ, Học viên tải ảnh đại diện sai định dạng hoặc lớn hơn 5 MB.</td><td>Báo &quot;Ảnh phải là JPG, PNG hoặc WebP, tối đa 5 MB&quot;, giữ ảnh cũ. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu hồ sơ, Học viên dưới 16 tuổi để trống người liên hệ khẩn cấp.</td><td>Báo &quot;Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp&quot; tại hai trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">SĐT và mã thành viên không sửa ở use case này. Đổi SĐT dùng UC08.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Email đăng nhập và mã thành viên không sửa ở use case này. Đổi Email dùng UC08. Số điện thoại là tùy chọn và sửa trực tiếp tại hồ sơ.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Email là tùy chọn, chỉ dùng để gửi thông báo (FR-1.4).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Mặc định không đồng ý cho AI. Chỉ dữ liệu đã ẩn danh của Học viên đồng ý mới được dùng cho AI (FR-1.6, FR-5.7, NFR-4).</td></tr>
@@ -1345,64 +1344,64 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 <a id="sec-2-6-9"></a>
 
-### 2.6.9 UC08 – Đổi số điện thoại
+### 2.6.9 UC08 – Đổi Email đăng nhập
 
 <table style="width:100%;border-collapse:collapse">
 <colgroup><col style="width:20%"><col style="width:12%"><col style="width:34%"><col style="width:34%"></colgroup>
 <tr><th colspan="4" style="text-align:center">ĐẶC TẢ USE CASE</th></tr>
 <tr><th style="text-align:left">Mã use case</th><td colspan="3">UC08</td></tr>
-<tr><th style="text-align:left">Tên use case</th><td colspan="3">Đổi số điện thoại</td></tr>
+<tr><th style="text-align:left">Tên use case</th><td colspan="3">Đổi Email đăng nhập</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên (chính, tự đổi); Lễ tân (đổi hộ, quyền <code>member.change_phone</code>); Dịch vụ SMS (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Đổi số điện thoại đăng nhập của Học viên sang số mới, xác minh bằng OTP gửi tới số mới.</td></tr>
-<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Học viên chọn &quot;Đổi số điện thoại&quot; trong &quot;Hồ sơ của tôi&quot;. Hoặc Lễ tân chọn &quot;Đổi SĐT&quot; trên hồ sơ thành viên khi khách mất số cũ.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Học viên tự đổi: tài khoản ở trạng thái Hoạt động. Lễ tân đổi hộ: tài khoản ở trạng thái Hoạt động hoặc Chưa kích hoạt (sửa SĐT nhập nhầm khi đăng ký hộ).<br>2. Học viên tự đổi thì đã đăng nhập. Lễ tân đổi hộ thì đã đăng nhập, có quyền <code>member.change_phone</code> và đã kiểm tra giấy tờ tùy thân của khách.<br>3. Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).</td></tr>
-<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: SĐT mới là định danh đăng nhập. Mọi phiên đăng nhập của Học viên bị thu hồi. Thao tác được ghi nhật ký kèm SĐT cũ và mới.<br>2. Thất bại: SĐT cũ giữ nguyên, các phiên không thay đổi.</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên (chính, tự đổi); Lễ tân (đổi hộ, quyền <code>member.change_email</code>); Dịch vụ Email (phụ)</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Đổi Email đăng nhập của Học viên sang địa chỉ mới, xác minh bằng OTP gửi tới Email mới.</td></tr>
+<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Học viên chọn &quot;Đổi Email&quot; trong &quot;Hồ sơ của tôi&quot;. Hoặc Lễ tân chọn &quot;Đổi Email&quot; trên hồ sơ thành viên khi khách mất quyền truy cập Email cũ.</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Học viên tự đổi: tài khoản ở trạng thái Hoạt động. Lễ tân đổi hộ: tài khoản ở trạng thái Hoạt động hoặc Chưa kích hoạt (sửa Email nhập nhầm khi đăng ký hộ).<br>2. Học viên tự đổi thì đã đăng nhập. Lễ tân đổi hộ thì đã đăng nhập, có quyền <code>member.change_email</code> và đã kiểm tra giấy tờ tùy thân của khách.<br>3. Dịch vụ Email đang hoạt động (hoặc bản giả lập được bật).</td></tr>
+<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: Email mới là định danh đăng nhập. Mọi phiên đăng nhập của Học viên bị thu hồi. Thao tác được ghi nhật ký kèm Email cũ và mới.<br>2. Thất bại: Email cũ giữ nguyên, các phiên không thay đổi.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.18, FR-1.3, NFR-14</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Đổi số điện thoại&quot;.</td><td>Hiển thị biểu mẫu Mật khẩu hiện tại, Số điện thoại mới và nút &quot;Gửi mã xác thực&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập mật khẩu hiện tại, SĐT mới và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra mật khẩu đúng, SĐT mới đúng định dạng, khác SĐT hiện tại và chưa thuộc tài khoản nào.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh OTP 6 chữ số, gửi qua SMS tới SĐT mới. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được ở số mới và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Kiểm tra lại SĐT mới chưa thuộc tài khoản nào. Cập nhật SĐT, thu hồi mọi phiên của Học viên, ghi nhật ký. Báo &quot;Đã đổi số điện thoại. Vui lòng đăng nhập lại bằng số mới&quot; và chuyển tới màn hình đăng nhập.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Đổi Email&quot;.</td><td>Hiển thị biểu mẫu Mật khẩu hiện tại, Email mới và nút &quot;Gửi mã xác thực&quot;.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập mật khẩu hiện tại, Email mới và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra mật khẩu đúng, Email mới đúng định dạng, khác Email hiện tại và chưa thuộc tài khoản nào (không phân biệt hoa thường).</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh OTP 6 chữ số, gửi qua Email tới địa chỉ mới. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút &quot;Gửi lại mã&quot; (khóa trong 60 giây).</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Nhập OTP nhận được ở Email mới và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP đúng và còn hạn.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Kiểm tra lại Email mới chưa thuộc tài khoản nào. Cập nhật Email, thu hồi mọi phiên của Học viên, ghi nhật ký. Báo &quot;Đã đổi Email đăng nhập. Vui lòng đăng nhập lại bằng Email mới&quot; và chuyển tới màn hình đăng nhập.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khách mất số cũ đến quầy. Lễ tân tìm thành viên (UC10), kiểm tra giấy tờ, chọn &quot;Đổi SĐT&quot;, nhập SĐT mới và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra SĐT mới như bước 2, không hỏi mật khẩu. Gửi OTP tới SĐT mới như bước 3. Tiếp tục bước 4 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi đang chờ mã OTP, người dùng chưa nhận được tin nhắn và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ, gửi OTP mới tới SĐT mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi Lễ tân đổi hộ, Lễ tân nhập mã OTP do khách đọc lại từ số mới và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP như bước 4, rồi cập nhật như bước 5. Nhật ký ghi Lễ tân là người thao tác. Lễ tân ở lại hồ sơ thành viên. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khách mất quyền truy cập Email cũ đến quầy. Lễ tân tìm thành viên (UC10), kiểm tra giấy tờ, chọn &quot;Đổi Email&quot;, nhập Email mới và chọn &quot;Gửi mã xác thực&quot;.</td><td>Kiểm tra Email mới như bước 2, không hỏi mật khẩu. Gửi OTP tới Email mới như bước 3. Tiếp tục bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi đang chờ mã OTP, người dùng chưa nhận được email và chọn &quot;Gửi lại mã&quot; sau khi hết 60 giây chờ.</td><td>Hủy OTP cũ, gửi OTP mới tới Email mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi Lễ tân đổi hộ, Lễ tân nhập mã OTP do khách đọc lại từ Email mới và chọn &quot;Xác nhận&quot;.</td><td>Kiểm tra OTP như bước 4, rồi cập nhật như bước 5. Nhật ký ghi Lễ tân là người thao tác. Lễ tân ở lại hồ sơ thành viên. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi Học viên tự đổi, Học viên nhập sai mật khẩu hiện tại.</td><td>Báo &quot;Mật khẩu hiện tại không đúng&quot;, không gửi OTP. Không tính vào bộ đếm tạm khóa đăng nhập (như UC06). Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi nhập SĐT mới, người dùng nhập sai định dạng hoặc trùng SĐT hiện tại.</td><td>Báo lỗi tại trường Số điện thoại mới, không gửi OTP. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập SĐT mới, người dùng nhập SĐT đã thuộc một tài khoản khác.</td><td>Báo &quot;Số điện thoại đã được đăng ký&quot;, không gửi OTP. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi mã OTP tới số mới, Dịch vụ SMS báo lỗi. Hệ thống báo &quot;Không gửi được mã xác thực, vui lòng thử lại sau&quot;. SĐT giữ nguyên. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi nhập Email mới, người dùng nhập sai định dạng hoặc trùng Email hiện tại.</td><td>Báo lỗi tại trường Email mới, không gửi OTP. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi nhập Email mới, người dùng nhập Email đã thuộc một tài khoản khác.</td><td>Báo &quot;Email đã được đăng ký&quot;, không gửi OTP. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi mã OTP tới Email mới, Dịch vụ Email báo lỗi. Hệ thống báo &quot;Không gửi được mã xác thực, vui lòng thử lại sau&quot;. Email giữ nguyên. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi nhập mã OTP, người dùng nhập sai mã.</td><td>Báo &quot;Mã xác thực không đúng&quot; kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, người dùng phải chọn &quot;Gửi lại mã&quot; để nhận mã mới.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi nhập mã OTP, người dùng nhập mã sau khi đã hết 5 phút.</td><td>Báo &quot;Mã xác thực đã hết hạn&quot; và yêu cầu chọn &quot;Gửi lại mã&quot; để nhận mã mới. Quay lại bước 4 của luồng cơ bản sau khi có mã mới.</td></tr>
-<tr><td style="text-align:center"><b>7</b></td><td colspan="2"></td><td>Khi cập nhật SĐT, hệ thống phát hiện SĐT mới vừa được dùng cho một tài khoản khác trong lúc đang xác minh. Hệ thống báo &quot;Số điện thoại đã được đăng ký&quot;, không cập nhật, các phiên giữ nguyên. Quay lại bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>7</b></td><td colspan="2"></td><td>Khi cập nhật Email, hệ thống phát hiện Email mới vừa được dùng cho một tài khoản khác trong lúc đang xác minh. Hệ thống báo &quot;Email đã được đăng ký&quot;, không cập nhật, các phiên giữ nguyên. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">OTP luôn gửi tới số mới, để xác minh người dùng sở hữu số mới (FR-1.18).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Số mới phải chưa thuộc tài khoản nào (FR-1.18).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">OTP luôn gửi tới Email mới, để xác minh người dùng sở hữu Email mới (FR-1.18).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Email mới phải chưa thuộc tài khoản nào (không phân biệt hoa thường) (FR-1.18).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Học viên tự đổi phải nhập đúng mật khẩu hiện tại. Lễ tân đổi hộ không cần mật khẩu nhưng phải kiểm tra giấy tờ tùy thân trước.</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Đổi SĐT thu hồi mọi phiên đăng nhập của Học viên (NFR-14). Mã thành viên không đổi.</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Đổi SĐT được ghi nhật ký kèm người thao tác, SĐT cũ và SĐT mới.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Đổi Email thu hồi mọi phiên đăng nhập của Học viên (NFR-14). Mã thành viên không đổi.</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Đổi Email được ghi nhật ký kèm người thao tác, Email cũ và Email mới.</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">OTP theo quy tắc của FR-1.3.</td></tr>
 </table>
 
 <a id="table-2-22"></a>
 
-*Bảng 2-22: Đặc tả use case UC08 Đổi số điện thoại*
+*Bảng 2-22: Đặc tả use case UC08 Đổi Email đăng nhập*
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Mật khẩu hiện tại |  | Có nếu Học viên tự đổi | Không rỗng | Matkhau2026 |
-| 2 | Số điện thoại mới |  | Có | 10 chữ số, bắt đầu bằng 0, khác số hiện tại, chưa được dùng | 0934567890 |
-| 3 | Mã OTP | Gửi qua SMS tới số mới | Có | Đúng 6 chữ số | 731205 |
+| 2 | Email mới |  | Có | Đúng định dạng email, tối đa 254 ký tự, khác Email hiện tại, chưa được dùng | lan.moi@example.com |
+| 3 | Mã OTP | Gửi qua Email tới địa chỉ mới | Có | Đúng 6 chữ số | 731205 |
 
 <a id="table-2-23"></a>
 
-*Bảng 2-23: Dữ liệu đầu vào UC08 Đổi số điện thoại*
+*Bảng 2-23: Dữ liệu đầu vào UC08 Đổi Email đăng nhập*
 
 
 <a id="sec-2-6-10"></a>
@@ -1416,38 +1415,39 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tên use case</th><td colspan="3">Đăng ký tài khoản hộ</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Lễ tân (chính, quyền <code>member.register</code>); Dịch vụ SMS (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách nhận SMS hướng dẫn để tự kích hoạt sau.</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Lễ tân (chính, quyền <code>member.register</code>); Dịch vụ Email (phụ)</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách nhận Email hướng dẫn để tự kích hoạt sau.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách đến quầy muốn mua gói hoặc đăng ký lớp nhưng chưa có tài khoản. Lễ tân chọn &quot;Thêm thành viên&quot;.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Lễ tân đã đăng nhập và có quyền <code>member.register</code>.<br>2. Khách cung cấp SĐT và thông tin cá nhân.</td></tr>
-<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tài khoản Học viên Chưa kích hoạt được tạo, có mã thành viên. Thao tác được ghi nhật ký. Khách nhận SMS hướng dẫn kích hoạt.<br>2. Thất bại: không có tài khoản nào được tạo.</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Lễ tân đã đăng nhập và có quyền <code>member.register</code>.<br>2. Khách cung cấp Email và thông tin cá nhân.</td></tr>
+<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tài khoản Học viên Chưa kích hoạt được tạo, có mã thành viên. Thao tác được ghi nhật ký. Khách nhận Email hướng dẫn kích hoạt.<br>2. Thất bại: không có tài khoản nào được tạo.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.2, FR-1.5</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên&quot; và chọn &quot;Thêm thành viên&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Số điện thoại, Ngày sinh, Giới tính, Email (tùy chọn), Người liên hệ khẩn cấp và nút &quot;Lưu&quot;.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên&quot; và chọn &quot;Thêm thành viên&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Email, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Người liên hệ khẩn cấp và nút &quot;Lưu&quot;.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập thông tin của khách và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Tính tuổi theo ngày sinh. Dưới 16 tuổi thì kiểm tra đã có người liên hệ khẩn cấp. Kiểm tra SĐT chưa thuộc tài khoản nào.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Tính tuổi theo ngày sinh. Dưới 16 tuổi thì kiểm tra đã có người liên hệ khẩn cấp. Kiểm tra Email chưa thuộc tài khoản nào (không phân biệt hoa thường).</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Tạo tài khoản Học viên Chưa kích hoạt, sinh mã thành viên, lưu hồ sơ, ghi nhật ký.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Gửi SMS hướng dẫn kích hoạt tới SĐT của khách.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Gửi Email hướng dẫn kích hoạt tới Email của khách.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Báo &quot;Đã thêm thành viên&quot;. Hiển thị hồ sơ thành viên mới gồm mã thành viên, trạng thái Chưa kích hoạt, nút &quot;Bán gói&quot; và &quot;Đăng ký lớp&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi tra cứu ở UC10 không thấy thành viên, Lễ tân chọn &quot;Thêm thành viên&quot; từ kết quả tìm kiếm.</td><td>Hiển thị biểu mẫu như bước 1, điền sẵn SĐT nếu từ khóa tìm kiếm là SĐT. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi tra cứu ở UC10 không thấy thành viên, Lễ tân chọn &quot;Thêm thành viên&quot; từ kết quả tìm kiếm.</td><td>Hiển thị biểu mẫu như bước 1, điền sẵn Email hoặc SĐT nếu từ khóa tìm kiếm khớp định dạng. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Sau khi thêm thành viên, Lễ tân chọn &quot;Bán gói&quot;.</td><td>Chuyển sang UC15 với thành viên vừa tạo. Nút chỉ hiển thị khi Lễ tân có quyền <code>membership.sell</code>. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Sau khi thêm thành viên, Lễ tân chọn &quot;Đăng ký lớp&quot;.</td><td>Chuyển sang UC27 với thành viên vừa tạo. Nút chỉ hiển thị khi Lễ tân có quyền <code>enrollment.create</code>. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập thông tin khách, Lễ tân bỏ trống trường bắt buộc hoặc nhập sai định dạng.</td><td>Báo lỗi tại trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi lưu, khách dưới 16 tuổi mà Lễ tân chưa nhập người liên hệ khẩn cấp.</td><td>Báo &quot;Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp&quot;, không lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu, Lễ tân nhập SĐT đã thuộc một tài khoản.</td><td>Báo &quot;Số điện thoại đã được đăng ký&quot;, không tạo tài khoản. Nếu đó là tài khoản Học viên thì kèm liên kết tới hồ sơ thành viên. Lễ tân sửa SĐT và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi SMS hướng dẫn kích hoạt, Dịch vụ SMS báo lỗi. Tài khoản vẫn được tạo, tin hướng dẫn được xếp hàng gửi lại (NFR-18). Tiếp tục bước 6 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu, Lễ tân nhập Email đã thuộc một tài khoản.</td><td>Báo &quot;Email đã được đăng ký&quot;, không tạo tài khoản. Nếu đó là tài khoản Học viên thì kèm liên kết tới hồ sơ thành viên. Lễ tân sửa Email và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi Email hướng dẫn kích hoạt, Dịch vụ Email báo lỗi. Tài khoản vẫn được tạo, thư hướng dẫn được xếp hàng gửi lại (NFR-18). Tiếp tục bước 6 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Tài khoản do Lễ tân tạo ở trạng thái Chưa kích hoạt. Khách tự kích hoạt bằng UC02 (FR-1.2).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tài khoản Chưa kích hoạt không đăng nhập được, nhưng mua gói và đăng ký lớp tại quầy được (FR-1.2).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">SĐT là định danh duy nhất. Mỗi SĐT chỉ thuộc một tài khoản.</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Tin hướng dẫn kích hoạt gửi qua SMS. Tạo tài khoản Học viên được ghi nhật ký.</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Mã thành viên do hệ thống sinh theo dạng M + 6 chữ số, không đổi.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Email là định danh duy nhất (không phân biệt hoa thường). Mỗi Email chỉ thuộc một tài khoản.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Số điện thoại là thông tin liên hệ tùy chọn, không bắt buộc (FR-1.4).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Thư hướng dẫn kích hoạt gửi qua Email. Tạo tài khoản Học viên được ghi nhật ký.</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Mã thành viên do hệ thống sinh theo dạng M + 6 chữ số, không đổi.</td></tr>
 </table>
 
 <a id="table-2-24"></a>
@@ -1457,10 +1457,10 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Họ tên | Họ và tên đầy đủ | Có | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Nguyễn Thị Lan |
-| 2 | Số điện thoại | Định danh đăng nhập của khách | Có | 10 chữ số, bắt đầu bằng 0, chưa được dùng | 0912345678 |
+| 2 | Email | Định danh đăng nhập của khách | Có | Đúng định dạng email, tối đa 254 ký tự, chưa được dùng | lan.nguyen@example.com |
 | 3 | Ngày sinh |  | Có | dd/mm/yyyy, không ở tương lai | 15/03/2012 |
 | 4 | Giới tính |  | Có | Nam, Nữ hoặc Khác | Nữ |
-| 5 | Email | Chỉ để nhận thông báo | Không | Đúng định dạng email, tối đa 254 ký tự | lan.nguyen@example.com |
+| 5 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0912345678 |
 | 6 | Tên người liên hệ khẩn cấp |  | Có nếu dưới 16 tuổi | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Trần Văn Hùng |
 | 7 | SĐT người liên hệ khẩn cấp |  | Có nếu dưới 16 tuổi | 10 chữ số, bắt đầu bằng 0 | 0987654321 |
 
@@ -1551,7 +1551,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem danh sách, người dùng nhập SĐT, mã thành viên hoặc họ tên vào ô tìm kiếm.</td><td>Hiển thị các thành viên khớp từ khóa, giữ bộ lọc đang chọn. Tiếp tục bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi chọn thành viên, người dùng chọn một thành viên Hoạt động, chọn &quot;Khóa tài khoản&quot; và nhập lý do.</td><td>Hỏi xác nhận. Sau khi xác nhận, tài khoản chuyển Đã khóa, mọi phiên bị thu hồi, ghi nhật ký kèm lý do. Gói và lớp đã trả giữ nguyên. Báo &quot;Đã khóa tài khoản&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi chọn thành viên, người dùng chọn một thành viên Đã khóa, chọn &quot;Mở khóa&quot; và nhập lý do.</td><td>Tài khoản chuyển Hoạt động, ghi nhật ký kèm lý do. Báo &quot;Đã mở khóa tài khoản&quot;. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi xem hồ sơ thành viên, người dùng chọn &quot;Đổi SĐT&quot;.</td><td>Chuyển sang UC08 (luồng Lễ tân đổi hộ). Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi xem hồ sơ thành viên, người dùng chọn &quot;Đổi Email&quot;.</td><td>Chuyển sang UC08 (luồng Lễ tân đổi hộ). Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi lọc danh sách, không có thành viên nào phù hợp. Hệ thống báo &quot;Không có thành viên phù hợp với bộ lọc&quot; kèm nút &quot;Xóa bộ lọc&quot;. Quay lại bước 2 của luồng cơ bản.</td></tr>
@@ -1643,10 +1643,11 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Họ tên |  | Có | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Lê Minh Tuấn |
-| 2 | Số điện thoại | Định danh đăng nhập | Có | 10 chữ số, bắt đầu bằng 0, chưa được dùng | 0903456789 |
-| 3 | Email | Chỉ để nhận thông báo | Không | Đúng định dạng email, tối đa 254 ký tự | tuan.le@example.com |
-| 4 | Vai trò |  | Có | Huấn luyện viên, Lễ tân hoặc Quản lý | Huấn luyện viên |
-| 5 | Lý do khóa |  | Có khi khóa | 5–500 ký tự | Nghỉ việc từ 01/12/2026 |
+| 2 | Email | Định danh đăng nhập | Có | Đúng định dạng email, tối đa 254 ký tự, chưa được dùng | coach.an@kinetra.vn |
+| 3 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0903456789 |
+| 4 | Email | Chỉ để nhận thông báo | Không | Đúng định dạng email, tối đa 254 ký tự | tuan.le@example.com |
+| 5 | Vai trò |  | Có | Huấn luyện viên, Lễ tân hoặc Quản lý | Huấn luyện viên |
+| 6 | Lý do khóa |  | Có khi khóa | 5–500 ký tự | Nghỉ việc từ 01/12/2026 |
 
 <a id="table-2-31"></a>
 
@@ -4144,7 +4145,7 @@ Hệ thống phân quyền theo **quyền chi tiết gắn với vai trò** (RBA
 | Vai trò | Quyền |
 |---|---|
 | Khách | Xem khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Đăng ký tài khoản |
-| Học viên | Tự đăng ký, sửa hồ sơ, đổi SĐT, đổi mật khẩu, mua gói, đăng ký và hủy lớp, thanh toán QR. Xem lịch, kế hoạch, kết quả, nhận xét, tin của Huấn luyện viên, biên nhận của mình. Đánh giá lớp đã học. Tạo phiếu hỗ trợ |
+| Học viên | Tự đăng ký, sửa hồ sơ, đổi Email, đổi mật khẩu, mua gói, đăng ký và hủy lớp, thanh toán QR. Xem lịch, kế hoạch, kết quả, nhận xét, tin của Huấn luyện viên, biên nhận của mình. Đánh giá lớp đã học. Tạo phiếu hỗ trợ |
 | Mọi vai trò đã đăng nhập | Xem thông tin công khai, phòng và thiết bị của phòng |
 | Huấn luyện viên (phạm vi) | Chỉ làm việc trên lớp mình phụ trách và buổi mình dạy thay. Luôn xem được lịch dạy và danh sách học viên lớp mình |
 
@@ -4173,7 +4174,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `member.register` | Đăng ký tài khoản hộ | L | Bật |
 | | `member.edit` | Sửa hồ sơ Học viên | L | Tắt |
 | | `member.lock` | Khóa hoặc mở khóa Học viên | L | Tắt |
-| | `member.change_phone` | Đổi SĐT hộ | L | Bật |
+| | `member.change_email` | Đổi Email hộ | L | Bật |
 | | `checkin.create` | Ghi nhận lượt vào | L | Bật |
 | Gói | `membership.sell` | Bán gói hộ | L | Bật |
 | | `membership.adjust` | Cộng bù ngày gói | L | Tắt |
@@ -4243,8 +4244,8 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 
 | Sự kiện | Người nhận | Kênh |
 |---|---|---|
-| Mã OTP (đăng ký, kích hoạt, quên mật khẩu, đổi SĐT) | Người dùng | SMS |
-| Hướng dẫn kích hoạt tài khoản do Lễ tân tạo | Học viên | SMS |
+| Mã OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) | Người dùng | Email |
+| Hướng dẫn kích hoạt tài khoản do Lễ tân tạo | Học viên | Email |
 | Thanh toán thành công, biên nhận | Học viên | Email, ứng dụng |
 | Đăng ký lớp miễn phí thành công | Học viên | Ứng dụng |
 | Gói sắp hết hạn (trước 7 ngày) | Học viên | Email, ứng dụng |
@@ -4263,7 +4264,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 
 *Bảng 2-113: Danh sách thông báo*
 
-Người không có email chỉ nhận thông báo trong ứng dụng. SMS chỉ dùng cho OTP và hướng dẫn kích hoạt để tiết kiệm chi phí.
+Mọi tài khoản đều có Email bắt buộc nên OTP, hướng dẫn kích hoạt và thông báo ngoài ứng dụng đều gửi qua Email (không dùng SMS).
 
 <a id="nhat-ky"></a>
 
@@ -4273,7 +4274,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 
 | Nhóm | Thao tác được ghi |
 |---|---|
-| Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi SĐT. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
+| Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi Email. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
 | Phân quyền, cấu hình | Đổi quyền của vai trò, khôi phục mặc định. Đổi giá trị cấu hình |
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, thiết bị, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
 | Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
@@ -4301,7 +4302,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | Cảnh báo thiếu sĩ số | Mỗi giờ | Cảnh báo Quản lý cho lớp còn 48 giờ trước buổi đầu mà chưa đủ sĩ số tối thiểu |
 | Mời và đóng đánh giá | Hằng ngày | Mời đánh giá lớp vừa kết thúc. Đóng đánh giá sau 14 ngày |
 | Hạn chọn phương án khi lớp bị hủy | Hằng ngày | Đăng ký `Chờ chọn` quá 7 ngày chuyển `Chờ xử lý` |
-| Gửi thông báo | Liên tục | Gửi SMS, email theo hàng đợi, thử lại khi lỗi |
+| Gửi thông báo | Liên tục | Gửi email theo hàng đợi, thử lại khi lỗi |
 
 <a id="table-2-115"></a>
 
@@ -4335,7 +4336,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 |---|---|
 | NFR-1 | Mật khẩu được băm bằng thuật toán chuyên dụng cho mật khẩu, không lưu dạng đọc được. Phân quyền theo quyền chi tiết gắn với vai trò (mục <a href="#phan-quyen">2.8</a>). Mỗi người chỉ thấy dữ liệu được phép: Huấn luyện viên chỉ thấy lớp mình, Học viên chỉ thấy dữ liệu của mình |
 | NFR-13 | Mọi giao tiếp giữa trình duyệt, ứng dụng và máy chủ dùng HTTPS |
-| NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi SĐT) |
+| NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email) |
 | NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi tin nhắn hàng loạt |
 | NFR-16 | Mọi kiểm tra quyền và phạm vi được thực hiện ở máy chủ. Ẩn nút trên giao diện chỉ để thuận tiện, không thay cho kiểm tra quyền |
 
@@ -4352,7 +4353,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | NFR-2 | Đăng ký đồng thời không vượt sĩ số. Chống trùng phòng và trùng Huấn luyện viên ở mức cơ sở dữ liệu. Webhook thanh toán xử lý idempotent |
 | NFR-3 | Nhật ký thao tác không sửa, không xóa được |
 | NFR-17 | Số tiền lưu dạng số nguyên VND. Thời điểm lưu ở dạng UTC |
-| NFR-18 | Lỗi khi gửi SMS hoặc email không làm hỏng nghiệp vụ chính: thông báo được xếp hàng và gửi lại |
+| NFR-18 | Lỗi khi gửi email không làm hỏng nghiệp vụ chính: thông báo được xếp hàng và gửi lại |
 
 <a id="table-3-3"></a>
 
@@ -4391,7 +4392,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 
 | Mã | Yêu cầu |
 |---|---|
-| NFR-5 | Thanh toán, SMS, email và AI được tích hợp qua giao diện lập trình riêng, mỗi loại có bản giả lập để phát triển và kiểm thử. Thay nhà cung cấp không phải sửa nghiệp vụ |
+| NFR-5 | Thanh toán, email và AI được tích hợp qua giao diện lập trình riêng, mỗi loại có bản giả lập để phát triển và kiểm thử. Thay nhà cung cấp không phải sửa nghiệp vụ |
 | NFR-6 | Các giá trị ở Phụ lục B đổi được trong hệ thống mà không cần sửa mã nguồn |
 
 <a id="table-3-6"></a>
@@ -4513,7 +4514,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 | | `CoachMessage`, `CoachMessageRecipient`, `ClassReview` | Tin của Huấn luyện viên và người nhận, đánh giá lớp |
 | AI | `AIRecommendation` | Lần gợi ý, ngữ cảnh đã ẩn danh, kết quả, trạng thái |
 | Hỗ trợ | `SupportTicket`, `SupportTicketReply` | Phiếu hỗ trợ và phản hồi |
-| Hệ thống | `Notification`, `AuditLog`, `SystemSetting` | Thông báo trong ứng dụng, nhật ký, cấu hình (gửi SMS và email kèm thử lại chạy qua Hangfire) |
+| Hệ thống | `Notification`, `AuditLog`, `SystemSetting` | Thông báo trong ứng dụng, nhật ký, cấu hình (gửi email kèm thử lại chạy qua Hangfire) |
 
 <a id="table-C-1"></a>
 
@@ -4526,7 +4527,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 | STT | Nội dung | Ghi chú |
 |:-:|---|---|
 | 1 | Nhà cung cấp VietQR có webhook | Ưu tiên nhà cung cấp hủy được QR khi hết hạn và có API tra cứu giao dịch. Giao diện tích hợp thanh toán giữ nguyên |
-| 2 | Nhà cung cấp SMS gửi OTP thật khi demo | Đề xuất eSMS (có môi trường thử nghiệm), SpeedSMS dự phòng. Nên đăng ký và gửi thử sớm |
+| 2 | Nhà cung cấp Email SMTP/API gửi OTP thật khi demo | Đề xuất Gmail SMTP (App Password) hoặc Resend/Brevo free tier (miễn phí, chạy thật ngay khi demo) |
 | 3 | Nhà cung cấp và khóa API của LLM | Chưa tính ở phiên bản này |
 | 4 | Biểu đồ use case, biểu đồ hoạt động, biểu đồ trạng thái | Đang để chỗ trống, nhóm bổ sung sau |
 | 5 | Các giả định thiết kế ở Phụ lục E | Cần nhóm duyệt. Giả định nào bị bác thì sửa use case tương ứng |
@@ -4547,7 +4548,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 2 | UC02 | Nhập SĐT chưa có tài khoản thì báo "Số điện thoại chưa được đăng ký" và chuyển sang UC01 với SĐT điền sẵn. |
 | 3 | UC02 | Tài khoản đã kích hoạt thì báo "Tài khoản đã được kích hoạt" kèm liên kết "Đăng nhập" và "Quên mật khẩu". |
 | 4 | UC02 | Kích hoạt xong thì mở "Hồ sơ của tôi" (UC07) kèm lời nhắc bổ sung thông tin. |
-| 5 | UC02, UC08 | Dịch vụ SMS lỗi khi gửi OTP thì báo "Không gửi được mã xác thực, vui lòng thử lại sau" và use case kết thúc. |
+| 5 | UC02, UC08 | Dịch vụ Email lỗi khi gửi OTP thì báo "Không gửi được mã xác thực, vui lòng thử lại sau" và use case kết thúc. |
 | 6 | UC03 | Đăng nhập thành công thì bộ đếm sai mật khẩu về 0. |
 | 7 | UC03 | Thông báo "Tài khoản đã bị khóa" chỉ hiện khi SĐT và mật khẩu đều đúng, để không lộ trạng thái tài khoản. |
 | 8 | UC03 | SĐT đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại. |
@@ -4555,20 +4556,20 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 10 | UC04 | Đăng xuất không có bước xác nhận. Đăng xuất xong thì về trang chủ công khai. |
 | 11 | UC04 | Mất kết nối khi đăng xuất thì hệ thống vẫn xóa phiên trên thiết bị, phiên ở máy chủ tự hết hạn. |
 | 12 | UC05 | SĐT không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng". |
-| 13 | UC05 | Dịch vụ SMS lỗi thì tin OTP được xếp hàng gửi lại, màn hình giữ thông báo chung để không lộ SĐT có tồn tại hay không. |
+| 13 | UC05 | Dịch vụ Email lỗi thì thư OTP được xếp hàng gửi lại, màn hình giữ thông báo chung để không lộ Email có tồn tại hay không. |
 | 14 | UC06 | Nhân sự đang dùng mật khẩu tạm được chọn "Đăng xuất" thay vì đổi. Lần đăng nhập sau vẫn bị yêu cầu đổi. |
 | 15 | UC06 | Đổi mật khẩu không ghi nhật ký. |
-| 16 | UC06, UC08 | Nhập sai mật khẩu hiện tại khi đổi mật khẩu hoặc đổi SĐT chỉ báo lỗi, không tính vào bộ đếm tạm khóa đăng nhập. |
+| 16 | UC06, UC08 | Nhập sai mật khẩu hiện tại khi đổi mật khẩu hoặc đổi Email chỉ báo lỗi, không tính vào bộ đếm tạm khóa đăng nhập. |
 | 17 | UC07 | Học viên tự sửa hồ sơ không ghi nhật ký. Dòng "Sửa hồ sơ Học viên" trong bảng Nhật ký thao tác chỉ áp khi Quản lý hoặc Lễ tân sửa (UC11). |
 | 18 | UC07 | Học viên dưới 16 tuổi thiếu người liên hệ khẩn cấp khi mua gói (UC15) hoặc đăng ký lớp (UC27) được chuyển tới UC07 kèm lời nhắc. |
 | 19 | UC07 | Khai báo sức khỏe gồm 9 câu Có/Không, rút gọn từ PAR-Q+ và thêm câu mang thai, phẫu thuật gần đây. Không phải bản PAR-Q+ chính thức, không thay cho tư vấn y tế. |
 | 20 | UC07, UC09, UC11 | Thông báo lỗi dùng chung: "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp". |
 | 21 | UC08 | Hệ thống không lưu thông tin giấy tờ tùy thân. Lễ tân kiểm tra giấy tờ ngoài hệ thống. |
 | 22 | UC08 | SĐT mới phải khác SĐT hiện tại. |
-| 23 | UC08 | Học viên tự đổi SĐT thì mọi phiên bị thu hồi và phải đăng nhập lại bằng số mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên. |
+| 23 | UC08 | Học viên tự đổi Email thì mọi phiên bị thu hồi và phải đăng nhập lại bằng Email mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên. |
 | 24 | UC09 | Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn SĐT nếu từ khóa là SĐT. |
 | 25 | UC09 | SĐT trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi. |
-| 26 | UC09 | SMS hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, tin được xếp hàng gửi lại. |
+| 26 | UC09 | Email hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, thư được xếp hàng gửi lại. |
 | 27 | UC10 | Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự. |
 | 28 | UC10 | Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn. |
 | 29 | UC10 | Thành viên đã có lượt vào trong 30 phút gần nhất thì hệ thống hỏi "Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?" với nút "Ghi thêm" và "Hủy". |
@@ -4579,7 +4580,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 34 | UC12 | Sửa nhân sự chỉ đổi họ tên và email. Vai trò và SĐT không sửa được. |
 | 35 | UC12 | Mở khóa nhân sự không bắt buộc lý do. Sửa thông tin nhân sự không ghi nhật ký. |
 | 36 | UC12 | Đặt lại mật khẩu nhân sự có bước xác nhận và thu hồi mọi phiên của người đó. |
-| 37 | UC12 | Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua SMS hay email. |
+| 37 | UC12 | Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua email. |
 | 38 | UC12 | "Huấn luyện viên còn buổi chưa diễn ra" gồm cả buổi Huấn luyện viên được gán dạy thay. |
 | 39 | UC13 | Lưu khi không có thay đổi thì báo "Không có thay đổi để lưu". |
 | 40 | UC13 | Quyền mới áp cho cả người đang đăng nhập, tính từ yêu cầu kế tiếp. |

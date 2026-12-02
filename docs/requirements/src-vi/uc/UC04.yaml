@@ -21,7 +21,7 @@ alt:
     system: Phiên tự hết hiệu lực ở máy chủ. Ở thao tác kế tiếp, hệ thống báo "Phiên đăng nhập đã hết hạn", xóa phiên trên thiết bị và chuyển tới màn hình đăng nhập (UC03). Use case kết thúc.
   - from: 1
     actor: ""
-    system: Khi gửi yêu cầu thu hồi, máy chủ báo phiên đã bị thu hồi trước đó (do đổi mật khẩu, đổi SĐT hoặc khóa tài khoản). Hệ thống coi như đã đăng xuất. Tiếp tục bước 2 của luồng cơ bản.
+    system: Khi gửi yêu cầu thu hồi, máy chủ báo phiên đã bị thu hồi trước đó (do đổi mật khẩu, đổi Email hoặc khóa tài khoản). Hệ thống coi như đã đăng xuất. Tiếp tục bước 2 của luồng cơ bản.
 exc:
   - from: 1
     actor: ""
