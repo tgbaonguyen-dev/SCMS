@@ -7,7 +7,9 @@ namespace SCMS.Business.Common.AI;
 /// <summary>
 /// Pure C# uploader that reads manifest.json and uploads all official sports coaching PDFs
 /// into a Google Gemini File Search Store (zero Python, zero extra NuGet packages).
-/// Run via: dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
+/// Run via:
+///   dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
+///   dotnet run --project backend/src/SCMS.Api -- --list-knowledge
 /// </summary>
 public class GeminiKnowledgeSyncService
 {
@@ -34,11 +36,7 @@ public class GeminiKnowledgeSyncService
         Action<string>? onProgress = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(_options.ApiKey))
-        {
-            throw new InvalidOperationException(
-                "Chưa cấu hình Gemini:ApiKey. Hãy dán key vào User Secrets (secrets.json) trước khi đồng bộ.");
-        }
+        EnsureApiKey();
 
         string fullManifestPath = Path.GetFullPath(manifestPath);
         if (!File.Exists(fullManifestPath))
@@ -53,17 +51,27 @@ public class GeminiKnowledgeSyncService
             throw new InvalidOperationException("File manifest.json không có tài liệu nào.");
         }
 
-        // Step 1: Reuse existing File Search Store if configured, otherwise create a new one.
+        // Step 1: Reuse existing File Search Store if configured, otherwise create a new fast text-embedding store.
         string storeName = _options.FileSearchStoreName.Trim();
+        var existingTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         if (string.IsNullOrWhiteSpace(storeName))
         {
-            onProgress?.Invoke("Đang tạo Gemini File Search Store mới (models/gemini-embedding-2)...");
+            onProgress?.Invoke("Đang tạo Gemini File Search Store mới (text embedding mặc định — nhanh cho PDF nhiều trang)...");
             storeName = await CreateStoreAsync(ct);
             onProgress?.Invoke($"Đã tạo Store: {storeName}");
         }
         else
         {
             onProgress?.Invoke($"Dùng lại File Search Store sẵn có: {storeName}");
+            IReadOnlyList<KnowledgeDocumentStatus> existingDocs = await ListStoreDocumentsAsync(storeName, ct);
+            foreach (KnowledgeDocumentStatus d in existingDocs)
+            {
+                if (!string.IsNullOrWhiteSpace(d.DisplayName))
+                {
+                    existingTitles.Add(d.DisplayName.Trim());
+                }
+            }
         }
 
         string folder = Path.GetDirectoryName(fullManifestPath)!;
@@ -72,6 +80,12 @@ public class GeminiKnowledgeSyncService
         for (int i = 0; i < manifest.Documents.Count; i++)
         {
             KnowledgeDocumentEntry doc = manifest.Documents[i];
+            if (existingTitles.Contains(doc.Title.Trim()))
+            {
+                onProgress?.Invoke($"[{i + 1}/{manifest.Documents.Count}] Đã có sẵn trong Store, bỏ qua: {doc.Title}");
+                continue;
+            }
+
             string pdfPath = Path.Combine(folder, doc.File);
             if (!File.Exists(pdfPath))
             {
@@ -83,20 +97,121 @@ public class GeminiKnowledgeSyncService
 
             string uploadedFileName = await UploadPdfToFilesApiAsync(pdfPath, doc.Title, ct);
             string operationName = await ImportFileToStoreAsync(storeName, uploadedFileName, doc, ct);
-            await WaitForOperationAsync(operationName, ct);
+            bool finished = await WaitForOperationAsync(operationName, onProgress, ct);
 
-            onProgress?.Invoke($"  -> Hoàn tất index: {doc.Title}");
+            if (finished)
+            {
+                onProgress?.Invoke($"  -> Hoàn tất index: {doc.Title}");
+            }
+            else
+            {
+                onProgress?.Invoke($"  -> Google đang tiếp tục index ngầm {doc.Title}, chuyển sang file kế tiếp...");
+            }
         }
 
         return storeName;
     }
 
+    public async Task PrintKnowledgeSummaryAsync(Action<string> writeLine, CancellationToken ct = default)
+    {
+        EnsureApiKey();
+
+        using var storesReq = new HttpRequestMessage(HttpMethod.Get, $"{_apiBase}/fileSearchStores");
+        storesReq.Headers.Add("x-goog-api-key", _options.ApiKey);
+
+        using HttpResponseMessage storesResp = await _httpClient.SendAsync(storesReq, ct);
+        string storesText = await storesResp.Content.ReadAsStringAsync(ct);
+        EnsureSuccess(storesResp, storesText, "Lấy danh sách File Search Store");
+
+        using JsonDocument doc = JsonDocument.Parse(storesText);
+        if (!doc.RootElement.TryGetProperty("fileSearchStores", out JsonElement stores)
+            || stores.ValueKind != JsonValueKind.Array
+            || stores.GetArrayLength() == 0)
+        {
+            writeLine("Chưa có File Search Store nào trên API key này.");
+            return;
+        }
+
+        foreach (JsonElement store in stores.EnumerateArray())
+        {
+            string name = store.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? "" : "";
+            string display = store.TryGetProperty("displayName", out JsonElement d) ? d.GetString() ?? "" : "";
+            writeLine($"Store: {name} ({display})");
+
+            IReadOnlyList<KnowledgeDocumentStatus> docs = await ListStoreDocumentsAsync(name, ct);
+            if (docs.Count == 0)
+            {
+                writeLine("  (chưa có tài liệu nào)");
+            }
+            else
+            {
+                foreach (KnowledgeDocumentStatus item in docs)
+                {
+                    writeLine($"  - [{item.State}] {item.DisplayName} (sport={item.SportCode})");
+                }
+            }
+        }
+    }
+
+    private async Task<IReadOnlyList<KnowledgeDocumentStatus>> ListStoreDocumentsAsync(string storeName, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"{_apiBase}/{storeName}/documents?pageSize=20");
+        req.Headers.Add("x-goog-api-key", _options.ApiKey);
+
+        using HttpResponseMessage resp = await _httpClient.SendAsync(req, ct);
+        string text = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            return [];
+        }
+
+        var list = new List<KnowledgeDocumentStatus>();
+        using JsonDocument doc = JsonDocument.Parse(text);
+        if (!doc.RootElement.TryGetProperty("documents", out JsonElement docs) || docs.ValueKind != JsonValueKind.Array)
+        {
+            return list;
+        }
+
+        foreach (JsonElement item in docs.EnumerateArray())
+        {
+            string displayName = item.TryGetProperty("displayName", out JsonElement dn) ? dn.GetString() ?? "" : "";
+            string state = item.TryGetProperty("state", out JsonElement st) ? st.GetString() ?? "UNKNOWN" : "UNKNOWN";
+            string sportCode = "?";
+
+            if (item.TryGetProperty("customMetadata", out JsonElement meta) && meta.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement entry in meta.EnumerateArray())
+                {
+                    if (entry.TryGetProperty("key", out JsonElement k) && k.GetString() == "sport"
+                        && entry.TryGetProperty("stringValue", out JsonElement sv))
+                    {
+                        sportCode = sv.GetString() ?? "?";
+                    }
+                }
+            }
+
+            list.Add(new KnowledgeDocumentStatus(displayName, state, sportCode));
+        }
+
+        return list;
+    }
+
+    private void EnsureApiKey()
+    {
+        if (string.IsNullOrWhiteSpace(_options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                "Chưa cấu hình Gemini:ApiKey. Hãy dán key vào User Secrets (secrets.json) trước khi đồng bộ.");
+        }
+    }
+
     private async Task<string> CreateStoreAsync(CancellationToken ct)
     {
+        // Omit embedding_model so Google uses fast default text embedding (gemini-embedding-001)
+        // instead of slow multimodal page-image embedding on 100+ page PDFs.
         var body = new
         {
-            displayName = "kinetra-sports-manuals",
-            embeddingModel = "models/gemini-embedding-2"
+            displayName = "kinetra-sports-manuals"
         };
 
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{_apiBase}/fileSearchStores");
@@ -188,15 +303,19 @@ public class GeminiKnowledgeSyncService
         return parsed.RootElement.GetProperty("name").GetString() ?? string.Empty;
     }
 
-    private async Task WaitForOperationAsync(string operationName, CancellationToken ct)
+    private async Task<bool> WaitForOperationAsync(
+        string operationName,
+        Action<string>? onProgress,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(operationName))
         {
-            return;
+            return true;
         }
 
-        // Poll up to 100 times (max ~5 minutes per large PDF).
-        for (int attempt = 0; attempt < 100; attempt++)
+        // Wait up to 90 seconds per file (poll every 3s), showing a progress line every 15s.
+        // If Google is still indexing a huge PDF on Free Tier, return false so the next file can proceed.
+        for (int attempt = 1; attempt <= 30; attempt++)
         {
             await Task.Delay(TimeSpan.FromSeconds(3), ct);
 
@@ -208,18 +327,23 @@ public class GeminiKnowledgeSyncService
             EnsureSuccess(resp, text, "Kiểm tra trạng thái index");
 
             using JsonDocument parsed = JsonDocument.Parse(text);
+            if (parsed.RootElement.TryGetProperty("error", out JsonElement errorEl))
+            {
+                throw new InvalidOperationException($"Lỗi index PDF trên Gemini: {errorEl}");
+            }
+
             if (parsed.RootElement.TryGetProperty("done", out JsonElement doneEl) && doneEl.GetBoolean())
             {
-                if (parsed.RootElement.TryGetProperty("error", out JsonElement errorEl))
-                {
-                    throw new InvalidOperationException($"Lỗi index PDF trên Gemini: {errorEl}");
-                }
+                return true;
+            }
 
-                return;
+            if (attempt % 5 == 0)
+            {
+                onProgress?.Invoke($"  ... đang chờ Google index ({attempt * 3}s)...");
             }
         }
 
-        throw new TimeoutException($"Quá thời gian chờ Gemini index operation: {operationName}");
+        return false;
     }
 
     private static void EnsureSuccess(HttpResponseMessage resp, string body, string stepName)
@@ -230,6 +354,8 @@ public class GeminiKnowledgeSyncService
             throw new InvalidOperationException($"{stepName} thất bại (HTTP {(int)resp.StatusCode}): {snippet}");
         }
     }
+
+    private sealed record KnowledgeDocumentStatus(string DisplayName, string State, string SportCode);
 
     private sealed class KnowledgeManifest
     {

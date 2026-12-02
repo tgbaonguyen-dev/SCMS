@@ -100,8 +100,16 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// One-time CLI helper: upload all official sports PDFs to Gemini File Search using pure C#.
-// Usage: dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
+// One-time CLI helpers for Gemini File Search (100% C#):
+//   dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
+//   dotnet run --project backend/src/SCMS.Api -- --list-knowledge
+if (args.Contains("--list-knowledge"))
+{
+    var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();
+    await syncService.PrintKnowledgeSummaryAsync(Console.WriteLine);
+    return;
+}
+
 if (args.Contains("--sync-knowledge"))
 {
     string manifestPath = ResolveKnowledgeManifestPath(args);
