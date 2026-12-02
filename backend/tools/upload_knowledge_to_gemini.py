@@ -101,7 +101,10 @@ def main() -> None:
 
         print(f"  [OK] Indexed: {title}")
 
-    print("\n=== DONE! Paste this into backend/src/SCMS.Api/appsettings.Local.json ===")
+    print("\n=== DONE! Save with dotnet user-secrets (recommended) ===")
+    print('dotnet user-secrets set "Gemini:ApiKey" "<your-GEMINI_API_KEY>" --project backend/src/SCMS.Api')
+    print(f'dotnet user-secrets set "Gemini:FileSearchStoreName" "{store_name}" --project backend/src/SCMS.Api')
+    print("\nOr paste into backend/src/SCMS.Api/appsettings.Local.json:")
     print(json.dumps({
         "Gemini": {
             "ApiKey": "<paste-your-GEMINI_API_KEY-here>",

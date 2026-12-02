@@ -11,6 +11,12 @@ var builder = WebApplication.CreateBuilder(args);
 // appsettings.json and appsettings.Development.json.
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
+// User Secrets override appsettings.Local.json in Development (stored outside the repo).
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+}
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddBusiness(builder.Configuration);
