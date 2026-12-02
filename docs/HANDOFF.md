@@ -2,7 +2,7 @@
 
 Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong AGENTS.md). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.1-2026-12-02`.
+Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.2-2026-12-02`.
 
 ---
 
@@ -45,18 +45,18 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 |---|---|
 | Nghiệp vụ | **Đã chốt** toàn bộ, kể cả phân quyền |
 | SRS tiếng Việt v0.7 | **Xong**, theo template trường, 50 use case đặc tả đầy đủ, xuất được Word |
-| ERD | **Xong v1.1** (`docs/db/v1.1-2026-12-02/`, 42 bảng, bỏ `notification_deliveries`, sao lưu `v1.0-2026-11-30/`, có `CHANGELOG.md`) |
+| ERD | **Xong v1.2** (`docs/db/v1.2-2026-12-02/`, 42 bảng, chuyển định danh & OTP sang Email, bỏ SMS; sao lưu `v1.0` & `v1.1`, có `CHANGELOG.md`) |
 | Danh sách màn hình | **Xong**, 55 màn hình (`docs/requirements/screens.md`) |
 | Biểu đồ (use case, hoạt động, trạng thái) | **Chưa vẽ**. 14 chỗ trống trong SRS, người dùng tự vẽ |
 | Trang bìa SRS, cột "Người viết" của UC | Để trống cho người dùng tự điền |
 | Phụ lục E (179+ giả định thiết kế) | **Tạm hoãn duyệt dần** khi code tới từng UC (đã chốt UC04 có hộp xác nhận đăng xuất) |
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `tools/build.py en`, `uc_render.py` có nhãn EN) |
 | C4 (C1–C4) và lưu đồ Flow 1–3 | **Đã vẽ** trong phụ lục bộ slide thuyết trình (mục 9), chưa đưa vào SRS. Còn lỗi phải sửa, xem mục 9 |
-| `schema.sql` đầy đủ | **Xong** (`docs/db/v1.1-2026-12-02/schema.sql`, 42 bảng PostgreSQL 17, `btree_gist` chống trùng lịch phòng/nghỉ lễ, partial unique, append-only trigger, seed data, đã smoke-test trên Docker) |
+| `schema.sql` đầy đủ | **Xong v1.2** (`docs/db/v1.2-2026-12-02/schema.sql`, 42 bảng PostgreSQL 17, định danh & OTP bằng Email, `btree_gist`, partial unique, append-only trigger, seed data, đã test chạy sạch trên Docker) |
 | Tên tác nhân | **Đã thống nhất tiếng Việt** trong SRS (PR #18): Khách, Học viên, Lễ tân, Huấn luyện viên, Quản lý. Bảng tác nhân giữ tên gốc tiếng Anh trong ngoặc. Code giữ tên tiếng Anh (`MemberProfile`, `coach_id`) |
 | Repo và Git | **Xong**: nhánh `dev`/`main`, ruleset, lefthook, README tiếng Anh, mẫu PR, bảng định tuyến agent (mục 6b) |
 | Thiết kế & Quyết định | Đã có `docs/design/DESIGN.md`; ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
-| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), `AppDbContext` + `AppDbContext.Custom.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 25 unit tests pass. Bước tiếp: bắt đầu code các module API (Catalog/Rooms/Courses/Classes/Membership) |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 26 unit tests pass. Bước tiếp: bắt đầu code các module API (Catalog/Rooms/Courses/Classes/Membership) |
 | Frontend | Mới dựng khung `frontend/` (Vite + React + TS + Tailwind), chưa có màn hình |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
@@ -81,7 +81,7 @@ docs/
 ├── db/
 │   ├── CHANGELOG.md                 ← lịch sử thay đổi các phiên bản DB kèm lý do
 │   ├── v1.0-2026-11-30/             ← bản sao lưu gốc (43 bảng, không chỉnh sửa)
-│   └── v1.1-2026-12-02/             ← BẢN HIỆN HÀNH (42 bảng, 7 module)
+│   └── v1.2-2026-12-02/             ← BẢN HIỆN HÀNH (42 bảng, 7 module)
 │       ├── scms.dbml                ← ERD GỐC, sửa ở đây
 │       ├── modules/0-overview.dbml, 1-identity … 7-support_system.dbml   (SINH TỰ ĐỘNG)
 │       └── README.md                ← hướng dẫn dbdiagram + từ điển dữ liệu (SINH TỰ ĐỘNG)
@@ -116,7 +116,7 @@ node tools/split_dbml.js && node tools/gen_db_readme.js          # sau khi sửa
 Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 - **Một trung tâm.** Không có: nhiều chi nhánh, PT 1-1, Flow 6, LLM thật, ví, hóa đơn điện tử, **hàng chờ** (đã bỏ), lộ trình và trình độ từng người, tự lấy ngày lễ, xóa dữ liệu theo yêu cầu, quản lý tài sản đầy đủ, đặt lớp theo từng buổi, tập thử.
-- **Tài khoản:** SĐT là định danh, OTP qua SMS. Có tác nhân Khách (chưa đăng nhập). Lễ tân đăng ký hộ, khách tự kích hoạt. Đăng nhập sai 5 lần thì tạm khóa 15 phút. Quản lý tạo nhân sự, không ai tự khóa mình. Không khóa được Huấn luyện viên còn buổi chưa dạy.
+- **Tài khoản:** Email là định danh duy nhất (không phân biệt hoa thường), OTP qua Email (bỏ SMS); SĐT là thông tin liên hệ tùy chọn. Có tác nhân Khách (chưa đăng nhập). Lễ tân đăng ký hộ bằng Email, khách tự kích hoạt. Đăng nhập sai 5 lần thì tạm khóa 15 phút. Quản lý tạo nhân sự, không ai tự khóa mình. Không khóa được Huấn luyện viên còn buổi chưa dạy.
 - **Phân quyền:** quyền chi tiết theo vai trò, **35 quyền**. Quản lý có toàn quyền và bị khóa. Quyền của Học viên cố định. Quản lý bật tắt quyền cho Huấn luyện viên và Lễ tân. Có quyền lõi luôn bật, quyền phụ thuộc, khôi phục mặc định.
 - **Gói thành viên:** theo thời hạn, mua nối tiếp, tổng thời hạn còn lại khi mua ≤ 180 ngày. Có cộng bù ngày (được vượt trần). Lượt vào chỉ ghi nhận, không chặn.
 - **Khóa học → Lớp → Buổi:** Quản lý soạn khóa (đề cương, số buổi chuẩn, sĩ số tối thiểu, giá gợi ý). Lớp mở từ khóa, sinh buổi đủ số buổi chuẩn, bỏ ngày nghỉ. Chống trùng phòng và trùng Huấn luyện viên ở cơ sở dữ liệu. Sĩ số không vượt sức chứa, phòng phải phù hợp môn. Có dạy thay, đổi Huấn luyện viên, cảnh báo thiếu sĩ số. **Quản lý tự chọn phòng** khi tạo lớp và khi đổi phòng; hệ thống chỉ lọc phòng hợp lệ và kiểm tra xung đột, không tự xếp hay gợi ý phòng (chốt Q65).
@@ -131,11 +131,11 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 ## 6. Kiến trúc và tech stack BE (đã chốt chi tiết ở `docs/design/DESIGN.md`)
 
 - 3-layer `Api → Business → Data` + project `Domain`. Mẫu Controller → Service → Repository: repository riêng theo nghiệp vụ (không dùng `IRepository<T>` chung), repository không gọi `SaveChanges`, service gọi `IUnitOfWork.SaveChangesAsync()` đúng một lần cuối mỗi nghiệp vụ. `AppDbContext` chính là Unit of Work. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo 10 nghiệp vụ.
-- ASP.NET Core 10, EF Core + Npgsql (**DB-First**: viết `schema.sql` → chạy lên PostgreSQL 17 → `dotnet ef dbcontext scaffold`), PostgreSQL 17, Hangfire (storage PostgreSQL, kiêm hàng đợi retry SMS/Email nên đã bỏ bảng `notification_deliveries`), JWT + refresh token, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
-- Tích hợp ngoài qua interface: `IPaymentGateway`, `ISmsSender`, `IEmailSender`, `IAiClient`, đều có bản giả lập.
+- ASP.NET Core 10, EF Core + Npgsql (**DB-First**: viết `schema.sql` → chạy lên PostgreSQL 17 → `dotnet ef dbcontext scaffold`), PostgreSQL 17, Hangfire (storage PostgreSQL, kiêm hàng đợi retry Email nên đã bỏ bảng `notification_deliveries`), JWT + refresh token, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. Không Redis.
+- Tích hợp ngoài qua interface: `IPaymentGateway`, `IEmailSender`, `IAiClient`, đều có bản giả lập (không dùng SMS).
 - Phân quyền bằng `[RequirePermission("payment.cash")]` + `IAuthorizationPolicyProvider` tùy biến, bảng `role_permissions` đọc từ DB và cache.
-- Quy ước DB `v1.1-2026-12-02`: ID phân tầng (`smallint` cho `roles`/`permissions`, `int` cho 35 bảng nghiệp vụ, `bigint` cho 5 bảng log/tần suất cao); văn bản tự do lưu `text` + validate độ dài bằng FluentValidation; enum lưu `varchar(30)` quản lý ở C# (không native enum); xóa mềm `deleted_at`; `days_of_week` theo ISO 8601 (`1=T2..7=CN`); RowVersion bằng `xmin` cho `classes`, `orders`, `payments`, `system_settings`; `btree_gist` trên `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) và `holiday_closures`; unique `LOWER(TRIM(name))` kèm `WHERE deleted_at IS NULL`; partial unique trên `enrollments`, `orders`, `invoices`; `payments.provider_txn_id` unique; trigger chặn sửa/xóa `invoices` và `audit_logs`.
-- Nhà cung cấp chưa chọn: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); SMS (đề xuất eSMS có Sandbox, SpeedSMS dự phòng); LLM.
+- Quy ước DB `v1.2-2026-12-02`: ID phân tầng (`smallint` cho `roles`/`permissions`, `int` cho 35 bảng nghiệp vụ, `bigint` cho 5 bảng log/tần suất cao); văn bản tự do lưu `text` + validate độ dài bằng FluentValidation; enum lưu `varchar(30)` quản lý ở C# (không native enum); xóa mềm `deleted_at`; `days_of_week` theo ISO 8601 (`1=T2..7=CN`); RowVersion bằng `xmin` cho `classes`, `orders`, `payments`, `system_settings`; `btree_gist` trên `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) và `holiday_closures`; unique `LOWER(TRIM(name))` kèm `WHERE deleted_at IS NULL`; partial unique trên `enrollments`, `orders`, `invoices`; `payments.provider_txn_id` unique; trigger chặn sửa/xóa `invoices` và `audit_logs`.
+- Nhà cung cấp: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); Email (Gmail SMTP App Password hoặc Resend/Brevo free tier); LLM (giả lập).
 
 ## 6b. Repo, Git và công cụ (đã dựng)
 
@@ -147,7 +147,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
-1. **Hoàn thiện DB-First theo `v1.1-2026-12-02`:** duyệt xong ERD HTML → viết `docs/db/v1.1-2026-12-02/schema.sql` đầy đủ (42 bảng, `btree_gist`, partial/functional unique, CHECK, trigger chặn sửa `invoices`/`audit_logs`, seed data 4 roles, 35 permissions, `role_permissions`, `system_settings`, Quản lý đầu tiên) → chạy lên PostgreSQL 17 → `dotnet ef dbcontext scaffold` vào `SCMS.Domain`/`SCMS.Data`. Skill: `entity-framework-core`.
+1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql` (chuyển định danh & OTP sang Email, bỏ SMS), nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware` + 26 unit tests pass.
 2. **Code .NET theo phân công:** người dùng làm DB và nghiệp vụ Flow 2 + gói thành viên; Đạt làm Identity, phân quyền, audit, thanh toán, báo cáo. Thứ tự chung: nền → Flow 1 → 2 → 3 → 4 → 5 (giả lập). Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **Duyệt dần Phụ lục E** khi code tới từng UC (đã chốt trước: UC04 Đăng xuất có hộp xác nhận).

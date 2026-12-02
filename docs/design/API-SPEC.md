@@ -1,7 +1,7 @@
 # Danh sách REST API chi tiết — SCMS / Kinetra
 
 > [!NOTE]
-> Tài liệu contract API chung cho cả **Backend (.NET 10)** và **Frontend (React 19 + TypeScript)**, phủ đủ **50 Use Case (`UC01`–`UC50`)**, **55 màn hình**, khớp 100% quy ước route trong `backend/AGENTS.md` và **35 mã quyền thật** trong `docs/db/v1.1-2026-12-02/schema.sql`.
+> Tài liệu contract API chung cho cả **Backend (.NET 10)** và **Frontend (React 19 + TypeScript)**, phủ đủ **50 Use Case (`UC01`–`UC50`)**, **55 màn hình**, khớp 100% quy ước route trong `backend/AGENTS.md` và **35 mã quyền thật** trong `docs/db/v1.2-2026-12-02/schema.sql`.
 
 ---
 
@@ -52,18 +52,18 @@
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
-| `POST` | `/api/auth/register/send-otp` | Public | `UC01` (`A02`) | `{ phone }` | `200`: `{ cooldownSeconds: 60, expiresInSeconds: 300 }`. `409` nếu SĐT đã tồn tại; `400` nếu chưa qua 60s |
-| `POST` | `/api/auth/register/verify-otp` | Public | `UC01` (`A02`) | `{ phone, otpCode }` | `200`: `{ verificationToken }`. Sai 5 lần hủy OTP (`400`) |
-| `POST` | `/api/auth/register/complete` | Public | `UC01` (`A02`) | `{ verificationToken, fullName, password, email? }` | `201`: tạo `users` (`ACTIVE`) + `member_profiles` (`memberCode`), trả `{ accessToken, refreshToken, user }` |
-| `POST` | `/api/auth/activate/send-otp` | Public | `UC02` (`A03`) | `{ phone }` | `200`: gửi OTP cho tài khoản `PENDING_ACTIVATION` (Lễ tân đăng ký hộ). `400` nếu đã kích hoạt |
-| `POST` | `/api/auth/activate/complete` | Public | `UC02` (`A03`) | `{ phone, otpCode, password }` | `200`: chuyển `ACTIVE`, trả `{ accessToken, refreshToken, user }` |
-| `POST` | `/api/auth/login` | Public | `UC03` (`A01`) | `{ phone, password }` | `200`: `{ accessToken, refreshToken, mustChangePassword, user, permissions[] }`. Sai 5 lần khóa 15p (`401`/`423`); `LOCKED` hoặc `PENDING_ACTIVATION` → `403` |
+| `POST` | `/api/auth/register/send-otp` | Public | `UC01` (`A02`) | `{ email }` | `200`: `{ cooldownSeconds: 60, expiresInSeconds: 300 }`. `409` nếu Email đã tồn tại; `400` nếu chưa qua 60s |
+| `POST` | `/api/auth/register/verify-otp` | Public | `UC01` (`A02`) | `{ email, otpCode }` | `200`: `{ verificationToken }`. Sai 5 lần hủy OTP (`400`) |
+| `POST` | `/api/auth/register/complete` | Public | `UC01` (`A02`) | `{ verificationToken, fullName, password, phone? }` | `201`: tạo `users` (`ACTIVE`) + `member_profiles` (`memberCode`), trả `{ accessToken, refreshToken, user }` |
+| `POST` | `/api/auth/activate/send-otp` | Public | `UC02` (`A03`) | `{ email }` | `200`: gửi OTP qua Email cho tài khoản `PENDING_ACTIVATION` (Lễ tân đăng ký hộ). `400` nếu đã kích hoạt |
+| `POST` | `/api/auth/activate/complete` | Public | `UC02` (`A03`) | `{ email, otpCode, password }` | `200`: chuyển `ACTIVE`, trả `{ accessToken, refreshToken, user }` |
+| `POST` | `/api/auth/login` | Public | `UC03` (`A01`) | `{ email, password }` | `200`: `{ accessToken, refreshToken, mustChangePassword, user, permissions[] }`. Sai 5 lần khóa 15p (`401`/`423`); `LOCKED` hoặc `PENDING_ACTIVATION` → `403` |
 | `POST` | `/api/auth/refresh` | Public | `UC03` | `{ refreshToken }` | `200`: xoay vòng `{ accessToken, refreshToken }` |
 | `POST` | `/api/auth/logout` | Auth | `UC04` | `{ refreshToken }` | `204`: thu hồi phiên hiện tại |
-| `POST` | `/api/auth/forgot-password/send-otp` | Public | `UC05` (`A04`) | `{ phone }` | `200`: gửi OTP quên mật khẩu |
-| `POST` | `/api/auth/forgot-password/reset` | Public | `UC05` (`A04`) | `{ phone, otpCode, newPassword }` | `200`: đổi mật khẩu + thu hồi mọi refresh token cũ |
+| `POST` | `/api/auth/forgot-password/send-otp` | Public | `UC05` (`A04`) | `{ email }` | `200`: gửi OTP quên mật khẩu qua Email |
+| `POST` | `/api/auth/forgot-password/reset` | Public | `UC05` (`A04`) | `{ email, otpCode, newPassword }` | `200`: đổi mật khẩu + thu hồi mọi refresh token cũ |
 | `POST` | `/api/auth/change-password` | Auth | `UC06` (`A05`) | `{ currentPassword, newPassword }` | `200`: đổi mật khẩu, tắt `mustChangePassword`, thu hồi các phiên khác |
-| `GET` | `/api/auth/me` | Auth | Chung | — | `200`: `{ id, phone, fullName, roleCode, mustChangePassword, permissions[] }` |
+| `GET` | `/api/auth/me` | Auth | Chung | — | `200`: `{ id, email, phone?, fullName, roleCode, mustChangePassword, permissions[] }` |
 
 ---
 
@@ -71,20 +71,20 @@
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
-| `GET` | `/api/members/me/profile` | `MEMBER` | `UC07` (`M02`) | — | `200`: hồ sơ cá nhân, mục tiêu, chấn thương, người liên hệ khẩn cấp, `aiConsent`, `healthDeclaration` (9 câu PAR-Q+), `hasHealthFlag` |
-| `PUT` | `/api/members/me/profile` | `MEMBER` | `UC07` (`M02`) | `{ fullName, dateOfBirth?, gender?, email?, avatarUrl?, trainingGoal?, injuryNotes?, emergencyContactName?, emergencyContactPhone?, aiConsent, healthDeclaration? }` | `200`: dưới 16t thiếu người liên hệ khẩn cấp → `400` |
-| `POST` | `/api/users/me/change-phone/send-otp` | Auth | `UC08` (`M03`) | `{ currentPassword, newPhone }` | `200`: kiểm tra mật khẩu + SĐT mới chưa dùng (`409`), gửi OTP tới `newPhone` |
-| `POST` | `/api/users/me/change-phone/confirm` | Auth | `UC08` (`M03`) | `{ newPhone, otpCode }` | `200`: đổi SĐT + ghi `audit_logs` |
-| `GET` | `/api/members` | `member.view` | `UC10`, `UC11` (`R01`, `G02`) | `?search=&membershipStatus=&classId=&status=&page=&pageSize=` | `200 PagedResult`: tìm theo SĐT / `memberCode` / tên, kèm trạng thái gói hiện tại & ngày hết hạn |
-| `POST` | `/api/members/register-on-behalf` | `member.register` | `UC09` (`R03`) | `{ phone, fullName, dateOfBirth?, gender?, email? }` | `201`: tạo tài khoản `PENDING_ACTIVATION` + gửi OTP kích hoạt |
+| `GET` | `/api/members/me/profile` | `MEMBER` | `UC07` (`M02`) | — | `200`: hồ sơ cá nhân (`email` chỉ đọc, `phone?` tùy chọn), mục tiêu, chấn thương, người liên hệ khẩn cấp, `aiConsent`, `healthDeclaration` (9 câu PAR-Q+), `hasHealthFlag` |
+| `PUT` | `/api/members/me/profile` | `MEMBER` | `UC07` (`M02`) | `{ fullName, dateOfBirth?, gender?, phone?, avatarUrl?, trainingGoal?, injuryNotes?, emergencyContactName?, emergencyContactPhone?, aiConsent, healthDeclaration? }` | `200`: dưới 16t thiếu người liên hệ khẩn cấp → `400` |
+| `POST` | `/api/users/me/change-email/send-otp` | Auth | `UC08` (`M03`) | `{ currentPassword, newEmail }` | `200`: kiểm tra mật khẩu + Email mới chưa dùng (`409`), gửi OTP tới `newEmail` |
+| `POST` | `/api/users/me/change-email/confirm` | Auth | `UC08` (`M03`) | `{ newEmail, otpCode }` | `200`: đổi Email đăng nhập + thu hồi phiên + ghi `audit_logs` |
+| `GET` | `/api/members` | `member.view` | `UC10`, `UC11` (`R01`, `G02`) | `?search=&membershipStatus=&classId=&status=&page=&pageSize=` | `200 PagedResult`: tìm theo Email / SĐT / `memberCode` / tên, kèm trạng thái gói hiện tại & ngày hết hạn |
+| `POST` | `/api/members/register-on-behalf` | `member.register` | `UC09` (`R03`) | `{ email, fullName, dateOfBirth?, gender?, phone? }` | `201`: tạo tài khoản `PENDING_ACTIVATION` + gửi Email hướng dẫn kích hoạt |
 | `GET` | `/api/members/{id}` | `member.view` | `UC10`, `UC11` (`R02`, `G02`) | Path `id` | `200`: thông tin, gói, lớp, đơn, check-in. **Lễ tân bị ẩn hoàn toàn** `injuryNotes`, `healthDeclaration`; Quản lý được xem (chỉ đọc) |
-| `PUT` | `/api/members/{id}` | `member.edit` | `UC11` (`G02`, `R02`) | `{ fullName, dateOfBirth?, gender?, email?, emergencyContact... }` | `200`: cập nhật hồ sơ thành viên |
+| `PUT` | `/api/members/{id}` | `member.edit` | `UC11` (`G02`, `R02`) | `{ fullName, dateOfBirth?, gender?, phone?, emergencyContact... }` | `200`: cập nhật hồ sơ thành viên |
 | `POST` | `/api/members/{id}/lock` | `member.lock` | `UC11` (`G02`, `R02`) | `{ reason }` | `200`: khóa tài khoản Học viên (giữ nguyên gói/lớp đã trả) + `audit_logs` |
 | `POST` | `/api/members/{id}/unlock` | `member.lock` | `UC11` (`G02`, `R02`) | `{ reason? }` | `200`: mở khóa tài khoản + `audit_logs` |
-| `POST` | `/api/members/{id}/change-phone/send-otp` | `member.change_phone` | `UC08` (`R02`) | `{ newPhone }` | `200`: Lễ tân đổi SĐT hộ (mất số cũ / nhập nhầm khi đăng ký hộ) |
-| `POST` | `/api/members/{id}/change-phone/confirm` | `member.change_phone` | `UC08` (`R02`) | `{ newPhone, otpCode, reason }` | `200`: cập nhật SĐT + `audit_logs` |
+| `POST` | `/api/members/{id}/change-email/send-otp` | `member.change_email` | `UC08` (`R02`) | `{ newEmail }` | `200`: Lễ tân đổi Email hộ (mất Email cũ / nhập nhầm khi đăng ký hộ) |
+| `POST` | `/api/members/{id}/change-email/confirm` | `member.change_email` | `UC08` (`R02`) | `{ newEmail, otpCode, reason }` | `200`: cập nhật Email + thu hồi phiên + `audit_logs` |
 | `GET` | `/api/staff` | `MANAGER` | `UC12` (`G03`) | `?roleCode=&status=&search=&page=&pageSize=` | `200 PagedResult`: danh sách HLV, Lễ tân, Quản lý |
-| `POST` | `/api/staff` | `MANAGER` | `UC12` (`G03`) | `{ phone, fullName, email?, roleCode }` | `201`: tạo nhân sự kèm `temporaryPassword` (chỉ trả 1 lần, `mustChangePassword = true`) + `audit_logs` |
+| `POST` | `/api/staff` | `MANAGER` | `UC12` (`G03`) | `{ email, fullName, phone?, roleCode }` | `201`: tạo nhân sự kèm `temporaryPassword` (chỉ trả 1 lần, `mustChangePassword = true`) + `audit_logs` |
 | `POST` | `/api/staff/{id}/reset-password` | `MANAGER` | `UC12` (`G03`) | — | `200`: `{ temporaryPassword }`, bật `mustChangePassword = true`, thu hồi phiên + `audit_logs` |
 | `POST` | `/api/staff/{id}/lock` | `MANAGER` | `UC12` (`G03`) | `{ reason }` | `200`: khóa nhân sự. Chặn tự khóa (`400`), chặn khóa Quản lý cuối (`400`), **chặn khóa HLV còn buổi tương lai** (`409` kèm danh sách `upcomingSessions[]`) |
 | `POST` | `/api/staff/{id}/unlock` | `MANAGER` | `UC12` (`G03`) | `{ reason? }` | `200`: mở khóa nhân sự + `audit_logs` |

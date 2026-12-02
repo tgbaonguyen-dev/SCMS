@@ -12,18 +12,18 @@ post:
 refs: FR-1.15, FR-1.5, NFR-11, NFR-14
 main:
   - actor: Mở "Thành viên > Danh sách".
-    system: Hiển thị danh sách gồm mã, họ tên, SĐT, trạng thái tài khoản, trạng thái gói, ngày hết hạn, số lớp đang học. Có ô tìm kiếm, bộ lọc và phân trang 20 dòng.
+    system: Hiển thị danh sách gồm mã, họ tên, Email, SĐT (nếu có), trạng thái tài khoản, trạng thái gói, ngày hết hạn, số lớp đang học. Có ô tìm kiếm, bộ lọc và phân trang 20 dòng.
   - actor: Chọn bộ lọc trạng thái gói, lớp đang học hoặc trạng thái tài khoản.
     system: Hiển thị danh sách đã lọc.
   - actor: Chọn một thành viên và chọn "Sửa hồ sơ".
-    system: Hiển thị biểu mẫu Họ tên, Ngày sinh, Giới tính, Email, Ảnh, Mục tiêu tập luyện, Ghi chú chấn thương (không hiển thị với Lễ tân), Người liên hệ khẩn cấp.
+    system: Hiển thị biểu mẫu Họ tên, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Ảnh, Mục tiêu tập luyện, Ghi chú chấn thương (không hiển thị với Lễ tân), Người liên hệ khẩn cấp.
   - actor: Sửa thông tin và chọn "Lưu".
     system: Kiểm tra dữ liệu như UC07, gồm quy tắc người liên hệ khẩn cấp cho người dưới 16 tuổi.
   - actor: ""
     system: Lưu hồ sơ, ghi nhật ký giá trị cũ và mới. Báo "Đã cập nhật hồ sơ thành viên".
 alt:
   - from: 1
-    actor: Khi xem danh sách, người dùng nhập SĐT, mã thành viên hoặc họ tên vào ô tìm kiếm.
+    actor: Khi xem danh sách, người dùng nhập Email, SĐT, mã thành viên hoặc họ tên vào ô tìm kiếm.
     system: Hiển thị các thành viên khớp từ khóa, giữ bộ lọc đang chọn. Tiếp tục bước 3 của luồng cơ bản.
   - from: 3
     actor: Khi chọn thành viên, người dùng chọn một thành viên Hoạt động, chọn "Khóa tài khoản" và nhập lý do.
@@ -32,7 +32,7 @@ alt:
     actor: Khi chọn thành viên, người dùng chọn một thành viên Đã khóa, chọn "Mở khóa" và nhập lý do.
     system: Tài khoản chuyển Hoạt động, ghi nhật ký kèm lý do. Báo "Đã mở khóa tài khoản". Use case kết thúc.
   - from: 3
-    actor: Khi xem hồ sơ thành viên, người dùng chọn "Đổi SĐT".
+    actor: Khi xem hồ sơ thành viên, người dùng chọn "Đổi Email".
     system: Chuyển sang UC08 (luồng Lễ tân đổi hộ). Use case kết thúc.
 exc:
   - from: 2
@@ -54,7 +54,7 @@ rules:
   - Khóa hoặc mở khóa tài khoản Học viên bắt buộc nhập lý do (FR-1.15).
   - Học viên bị khóa không đăng nhập được. Gói và lớp đã trả giữ nguyên (FR-1.15). Khóa thu hồi mọi phiên (NFR-14).
   - Chỉ khóa được tài khoản Hoạt động, chỉ mở khóa được tài khoản Đã khóa. Khóa tài khoản có bước xác nhận (NFR-11).
-  - SĐT, mã thành viên và sự đồng ý cho AI không sửa ở đây. SĐT đổi qua UC08, đồng ý cho AI do Học viên tự đổi ở UC07.
+  - Email đăng nhập, mã thành viên và sự đồng ý cho AI không sửa ở đây. Email đổi qua UC08, đồng ý cho AI do Học viên tự đổi ở UC07.
   - Lễ tân không thấy và không sửa ghi chú chấn thương (FR-4.8).
   - Lễ tân thiếu quyền `member.edit` hoặc `member.lock` thì nút tương ứng bị ẩn, API trả mã lỗi 403.
   - Sửa hồ sơ, khóa, mở khóa Học viên được ghi nhật ký.
@@ -62,5 +62,5 @@ data:
   - [Trạng thái gói, Bộ lọc, Không, "Đang hiệu lực, Chờ hiệu lực, Hết hạn hoặc Chưa có gói", Đang hiệu lực]
   - [Lớp đang học, Bộ lọc theo lớp, Không, Một lớp trong danh sách lớp Mở đăng ký hoặc Đang diễn ra, Bơi cơ bản 12 buổi – tối 2-4-6]
   - [Trạng thái tài khoản, Bộ lọc, Không, "Chưa kích hoạt, Hoạt động hoặc Đã khóa", Hoạt động]
-  - [Các trường hồ sơ, "Họ tên, ngày sinh, giới tính, email, ảnh, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp", Như UC07, Như bảng dữ liệu của UC07, ""]
+  - [Các trường hồ sơ, "Họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp", Như UC07, Như bảng dữ liệu của UC07, ""]
   - [Lý do, Lý do khóa hoặc mở khóa, Có khi khóa hoặc mở khóa, 5–500 ký tự, Gây rối nhiều lần tại phòng tập]

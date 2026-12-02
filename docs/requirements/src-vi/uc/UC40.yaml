@@ -43,7 +43,7 @@ rules:
 data:
   - [Từ thời điểm, "", Không, "dd/mm/yyyy HH:mm", 01/11/2026 00:00]
   - [Đến thời điểm, "", Không, "dd/mm/yyyy HH:mm, không trước Từ thời điểm", 30/11/2026 23:59]
-  - [Người thao tác, "Chọn theo tên, SĐT", Không, Tài khoản có trong hệ thống, Lê Thị Hoa]
+  - [Người thao tác, "Chọn theo tên, Email hoặc SĐT", Không, Tài khoản có trong hệ thống, Lê Thị Hoa]
   - [Loại thao tác, "", Không, Thuộc danh sách loại thao tác được ghi, Thu tiền mặt]
   - [Loại đối tượng, "", Không, "Tài khoản, Gói, Lớp, Buổi, Đơn, Biên nhận, Cấu hình…", Đơn]
   - [Mã đối tượng, "", Không, Tối đa 50 ký tự, DH00001234]

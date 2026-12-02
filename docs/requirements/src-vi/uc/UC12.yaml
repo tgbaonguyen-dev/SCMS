@@ -12,18 +12,18 @@ post:
 refs: FR-1.7, FR-1.19, NFR-11, NFR-14
 main:
   - actor: Mở "Nhân sự".
-    system: Hiển thị danh sách gồm họ tên, SĐT, vai trò, trạng thái. Có bộ lọc theo vai trò và trạng thái, ô tìm kiếm và nút "Thêm nhân sự".
+    system: Hiển thị danh sách gồm họ tên, Email, SĐT (nếu có), vai trò, trạng thái. Có bộ lọc theo vai trò và trạng thái, ô tìm kiếm và nút "Thêm nhân sự".
   - actor: Chọn "Thêm nhân sự".
-    system: Hiển thị biểu mẫu Họ tên, Số điện thoại, Email (tùy chọn), Vai trò (Huấn luyện viên, Lễ tân hoặc Quản lý).
+    system: Hiển thị biểu mẫu Họ tên, Email, Số điện thoại (tùy chọn), Vai trò (Huấn luyện viên, Lễ tân hoặc Quản lý).
   - actor: Nhập thông tin và chọn "Lưu".
-    system: Kiểm tra dữ liệu và kiểm tra SĐT chưa thuộc tài khoản nào.
+    system: Kiểm tra dữ liệu và kiểm tra Email chưa thuộc tài khoản nào (không phân biệt hoa thường).
   - actor: ""
     system: Tạo tài khoản Hoạt động với mật khẩu tạm ngẫu nhiên, đánh dấu phải đổi ở lần đăng nhập đầu. Nếu là Huấn luyện viên thì tạo hồ sơ Huấn luyện viên trống. Ghi nhật ký.
   - actor: ""
     system: Hiển thị mật khẩu tạm một lần kèm nút "Sao chép" và cảnh báo "Mật khẩu này sẽ không hiển thị lại". Quản lý trao mật khẩu cho nhân sự.
 alt:
   - from: 1
-    actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự, chọn "Sửa", đổi họ tên hoặc email rồi chọn "Lưu".
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự, chọn "Sửa", đổi họ tên hoặc số điện thoại rồi chọn "Lưu".
     system: Kiểm tra dữ liệu như bước 3, lưu thay đổi và báo "Đã cập nhật nhân sự". Use case kết thúc.
   - from: 1
     actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự Hoạt động, chọn "Khóa tài khoản" và nhập lý do.
@@ -57,8 +57,8 @@ exc:
     actor: Khi thêm hoặc sửa nhân sự, Quản lý bỏ trống trường bắt buộc hoặc nhập sai định dạng.
     system: Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
   - from: 3
-    actor: Khi thêm nhân sự, Quản lý nhập SĐT đã thuộc một tài khoản.
-    system: Báo "Số điện thoại đã được đăng ký", không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.
+    actor: Khi thêm nhân sự, Quản lý nhập Email đã thuộc một tài khoản.
+    system: Báo "Email đã được đăng ký", không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.
 rules:
   - Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu (FR-1.7). Mật khẩu tạm chỉ hiển thị một lần.
   - Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo (FR-1.7).
@@ -66,10 +66,10 @@ rules:
   - Không khóa được Huấn luyện viên còn buổi chưa diễn ra, kể cả buổi dạy thay. Quản lý phải đổi Huấn luyện viên hoặc gán dạy thay trước (FR-1.7, FR-2.20, FR-2.21).
   - Khóa tài khoản và đặt lại mật khẩu thu hồi mọi phiên của người đó (NFR-14). Khóa có bước xác nhận (NFR-11).
   - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Huấn luyện viên tự điền (FR-1.19).
-  - Mỗi tài khoản có đúng một vai trò. Vai trò và SĐT không sửa ở luồng "Sửa".
+  - Mỗi tài khoản có đúng một vai trò. Vai trò và Email đăng nhập không sửa ở luồng "Sửa".
 data:
   - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Lê Minh Tuấn]
-  - [Số điện thoại, Định danh đăng nhập, Có, "10 chữ số, bắt đầu bằng 0, chưa được dùng", "0903456789"]
-  - [Email, Chỉ để nhận thông báo, Không, "Đúng định dạng email, tối đa 254 ký tự", tuan.le@example.com]
+  - [Email, Định danh đăng nhập, Có, "Đúng định dạng email, tối đa 254 ký tự, chưa được dùng", coach.an@kinetra.vn]
+  - [Số điện thoại, Thông tin liên hệ tùy chọn, Không, "10 chữ số, bắt đầu bằng 0", "0903456789"]
   - [Vai trò, "", Có, "Huấn luyện viên, Lễ tân hoặc Quản lý", Huấn luyện viên]
   - [Lý do khóa, "", Có khi khóa, 5–500 ký tự, Nghỉ việc từ 01/12/2026]

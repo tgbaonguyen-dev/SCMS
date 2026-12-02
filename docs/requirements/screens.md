@@ -16,10 +16,10 @@
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| A01 | Đăng nhập ✔ | SĐT, mật khẩu; liên kết Đăng ký, Quên mật khẩu, Kích hoạt | UC03 |
-| A02 | Đăng ký | 3 bước: thông tin → OTP → đặt mật khẩu | UC01 |
-| A03 | Kích hoạt tài khoản | SĐT → OTP → đặt mật khẩu | UC02 |
-| A04 | Quên mật khẩu | SĐT → OTP → mật khẩu mới | UC05 |
+| A01 | Đăng nhập ✔ | Email, mật khẩu; liên kết Đăng ký, Quên mật khẩu, Kích hoạt | UC03 |
+| A02 | Đăng ký | 3 bước: thông tin → OTP (Email) → đặt mật khẩu | UC01 |
+| A03 | Kích hoạt tài khoản | Email → OTP → đặt mật khẩu | UC02 |
+| A04 | Quên mật khẩu | Email → OTP → mật khẩu mới | UC05 |
 | A05 | Đổi mật khẩu | Mật khẩu cũ, mới; bắt buộc ở lần đăng nhập đầu của nhân sự | UC06 |
 | – | Đăng xuất ✔ | Nút trên thanh menu, không phải màn hình | UC04 |
 
@@ -30,7 +30,7 @@
 | M01 | Trang chủ Học viên | Buổi học sắp tới, gói hiện tại và ngày hết hạn, đơn chờ thanh toán, việc cần làm (đánh giá lớp, chọn phương án lớp bị hủy) | – |
 | M02 | Hồ sơ của tôi | Thông tin cá nhân, mục tiêu, ghi chú chấn thương, khai báo sức khỏe (9 câu Có/Không theo PAR-Q+, không bắt buộc), người liên hệ khẩn cấp, ô đồng ý AI | UC07 |
 | M13 | Chỉ số cơ thể | Lần đo gần nhất, BMI, tỷ lệ eo/hông, biểu đồ theo thời gian (chọn chỉ số), lịch sử các lần đo, thêm lần đo (4 nhóm chỉ số, đều không bắt buộc) | UC50 |
-| M03 | Đổi số điện thoại (modal) | Mật khẩu, SĐT mới, OTP | UC08 |
+| M03 | Đổi Email đăng nhập (modal) | Mật khẩu, Email mới, OTP | UC08 |
 | M04 | Gói của tôi | Gói hiện tại, gói nối tiếp, lịch sử gói; nút "Mua thêm" | UC15 |
 | M05 | Xác nhận mua gói | Gói, ngày bắt đầu, ngày hết hạn, giá; chọn thanh toán | UC15 |
 | M06 | Thanh toán QR | Mã QR, số tiền, nội dung chuyển khoản, đồng hồ 15 phút, tự chuyển "Thành công" | UC35 |
@@ -45,8 +45,8 @@
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| R01 | Quầy: tra cứu thành viên | Ô tìm SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào" | UC10 |
-| R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi SĐT, Cộng bù ngày, Khóa | UC10, UC08, UC11, UC16 |
+| R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào" | UC10 |
+| R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa | UC10, UC08, UC11, UC16 |
 | R03 | Thêm thành viên | Form đăng ký hộ | UC09 |
 | R04 | Bán gói | Chọn gói, tóm tắt ngày, chọn QR hoặc tiền mặt | UC15 |
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |

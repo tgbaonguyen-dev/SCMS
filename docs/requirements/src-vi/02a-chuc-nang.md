@@ -12,8 +12,7 @@ Hệ thống có năm tác nhân là người và năm tác nhân là hệ thố
 | Lễ tân (Receptionist) | Người | Làm việc tại quầy: đăng ký hộ, tra cứu, ghi nhận lượt vào, bán gói, đăng ký lớp hộ, thu tiền, xuất biên nhận, xử lý phiếu hỗ trợ |
 | Quản lý (Center Manager) | Người | Toàn quyền: danh mục, khóa học, lớp, lịch, phòng, nhân sự, phân quyền, cấu hình, báo cáo, nhật ký |
 | Dịch vụ thanh toán VietQR | Hệ thống | Tạo mã QR, gọi webhook khi khách trả tiền, cho tra cứu giao dịch |
-| Dịch vụ SMS | Hệ thống | Gửi OTP và tin hướng dẫn kích hoạt tài khoản |
-| Dịch vụ Email | Hệ thống | Gửi thông báo cho người có email |
+| Dịch vụ Email | Hệ thống | Gửi OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) và gửi thông báo cho người dùng |
 | Dịch vụ AI | Hệ thống | Trả gợi ý bài tập. Phiên bản này dùng bản giả lập |
 | Bộ lập lịch | Hệ thống | Chạy các tác vụ tự động theo thời gian (mục {{REF:tac-vu-tu-dong}}) |
 
@@ -27,24 +26,24 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-1.1 | Học viên tự đăng ký bằng **số điện thoại** (định danh duy nhất), xác minh bằng **OTP qua SMS**, rồi đặt mật khẩu |
-| FR-1.2 | Lễ tân đăng ký hộ khách bằng SĐT. Hệ thống gửi OTP để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
-| FR-1.3 | Đăng nhập bằng SĐT và mật khẩu. OTP gồm 6 chữ số, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi SĐT. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
-| FR-1.4 | Email là thông tin **tùy chọn**, chỉ dùng để gửi thông báo |
-| FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, email, ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
+| FR-1.1 | Học viên tự đăng ký bằng **Email** (định danh duy nhất, không phân biệt hoa thường), xác minh bằng **OTP qua Email**, rồi đặt mật khẩu |
+| FR-1.2 | Lễ tân đăng ký hộ khách bằng Email. Hệ thống gửi OTP qua Email để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
+| FR-1.3 | Đăng nhập bằng Email và mật khẩu. OTP gồm 6 chữ số, gửi qua Email, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi Email. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
+| FR-1.4 | Số điện thoại (SĐT) là thông tin liên hệ **tùy chọn** (không bắt buộc, không dùng để đăng nhập hay gửi SMS) |
+| FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
 | FR-1.6 | Học viên đồng ý (ô tick) cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý AI. Đổi được trong hồ sơ |
 | FR-1.7 | Quản lý tạo, khóa, mở khóa tài khoản Huấn luyện viên, Lễ tân, Quản lý. Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu. Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo. Không ai tự khóa được tài khoản của mình, hệ thống luôn còn ít nhất một Quản lý hoạt động. Không khóa được Huấn luyện viên còn buổi chưa diễn ra: hệ thống liệt kê các buổi đó để Quản lý đổi Huấn luyện viên (FR-2.20, FR-2.21) trước |
 | FR-1.8 | Quản lý **phân quyền** cho Huấn luyện viên và Lễ tân: bật hoặc tắt từng quyền trong danh mục (mục {{REF:danh-muc-quyen}}), có quyền lõi, quyền phụ thuộc và khôi phục mặc định |
 | FR-1.9 | Quản lý tạo và cập nhật danh mục gói thành viên: tên, giá, thời hạn (số ngày), mô tả, trạng thái đang bán |
 | FR-1.10 | Học viên hoặc Lễ tân mua gói. Gói bán **theo thời hạn**, trả bằng QR hoặc tiền mặt |
-| FR-1.11 | Lễ tân tra cứu thành viên theo SĐT hoặc mã thành viên: thông tin, gói hiện tại, ngày hết hạn, các lớp đang học |
+| FR-1.11 | Lễ tân tra cứu thành viên theo Email, SĐT, họ tên hoặc mã thành viên: thông tin, gói hiện tại, ngày hết hạn, các lớp đang học |
 | FR-1.12 | Mỗi Học viên có tối đa một gói đang hiệu lực. Mua thêm khi còn hạn thì gói mới ở trạng thái "Chờ hiệu lực" và **nối tiếp** ngay sau ngày hết hạn của gói cũ. Tổng thời gian từ hôm nay đến ngày hết hạn cuối cùng không quá **180 ngày** (BR-10). Không tự gia hạn |
 | FR-1.13 | Nhắc gói sắp hết hạn một lần, trước **7 ngày**, qua email và thông báo trong ứng dụng. Không nhắc nếu Học viên đã có gói nối tiếp |
 | FR-1.14 | **Phiếu hỗ trợ:** Học viên tạo trong ứng dụng hoặc Lễ tân tạo hộ. Phiếu có tiêu đề, nội dung, loại (Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác). Loại Cơ sở vật chất dùng để **báo hỏng thiết bị** (chọn phòng và thiết bị), Huấn luyện viên và Lễ tân đều tạo được. Lễ tân hoặc Quản lý xử lý, ghi phản hồi, đổi trạng thái. Học viên xem phiếu của mình |
 | FR-1.15 | Quản lý **quản lý thành viên**: xem danh sách (lọc theo trạng thái gói, lớp đang học), sửa hồ sơ, **khóa hoặc mở khóa** tài khoản Học viên kèm lý do. Lễ tân làm được nếu có quyền `member.edit`, `member.lock`. Học viên bị khóa không đăng nhập được, gói và lớp đã trả vẫn giữ nguyên |
 | FR-1.16 | **Cộng bù ngày gói:** Quản lý (hoặc Lễ tân có quyền `membership.adjust`) cộng N ngày vào hạn gói, bắt buộc nhập lý do. Được vượt trần 180 ngày. Ghi nhật ký |
 | FR-1.17 | **Ghi nhận lượt vào:** trên màn hình tra cứu (FR-1.11), Lễ tân bấm "Ghi nhận lượt vào". Hệ thống lưu thời điểm và người ghi, hiển thị trạng thái gói để Lễ tân tự quyết định. Không chặn, không ghi giờ ra (BR-13) |
-| FR-1.18 | **Đổi số điện thoại:** Học viên tự đổi bằng mật khẩu hiện tại và OTP gửi tới **số mới**. Mất số cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được SĐT của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới số mới. Số mới phải chưa được dùng. Ghi nhật ký |
+| FR-1.18 | **Đổi Email đăng nhập:** Học viên tự đổi bằng mật khẩu hiện tại và OTP gửi tới **Email mới**. Mất Email cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được Email của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới Email mới. Email mới phải chưa được dùng. Ghi nhật ký |
 | FR-1.19 | **Hồ sơ Huấn luyện viên công khai:** ảnh, giới thiệu ngắn, số năm kinh nghiệm, chuyên môn, chứng chỉ. Huấn luyện viên tự sửa, Quản lý sửa được. Hiện điểm đánh giá trung bình (FR-4.12) khi có ít nhất 3 lượt đánh giá |
 | FR-1.20 | **Khách** (chưa đăng nhập) xem được danh sách khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập |
 | FR-1.21 | **Đổi mật khẩu:** người dùng đã đăng nhập nhập mật khẩu cũ và mật khẩu mới. Đổi xong thì các phiên đăng nhập khác bị thu hồi |
@@ -151,7 +150,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục {{REF:dac-ta-u
 | UC05 | Quên mật khẩu | Mọi người dùng | FR-1.3 | Must Have |
 | UC06 | Đổi mật khẩu | Mọi người dùng | FR-1.21 | Must Have |
 | UC07 | Cập nhật hồ sơ cá nhân | Học viên | FR-1.4, FR-1.5, FR-1.6, FR-1.24 | Must Have |
-| UC08 | Đổi số điện thoại | Học viên, Lễ tân | FR-1.18 | Must Have |
+| UC08 | Đổi Email đăng nhập | Học viên, Lễ tân | FR-1.18 | Must Have |
 | UC09 | Đăng ký tài khoản hộ | Lễ tân | FR-1.2 | Must Have |
 | UC10 | Tra cứu thành viên và ghi nhận lượt vào | Lễ tân, Quản lý | FR-1.11, FR-1.17 | Must Have |
 | UC11 | Quản lý thành viên | Quản lý | FR-1.15 | Must Have |
@@ -199,7 +198,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục {{REF:dac-ta-u
 
 ## Biểu đồ use case tổng quan {#uc-tong-quan}
 
-> **[Chỗ chèn hình]** Biểu đồ use case tổng quan gồm 5 tác nhân người (Khách, Học viên, Huấn luyện viên, Lễ tân, Quản lý), các tác nhân hệ thống (Dịch vụ thanh toán, SMS, Email, AI) và các use case ở mục {{REF:danh-sach-uc}}.
+> **[Chỗ chèn hình]** Biểu đồ use case tổng quan gồm 5 tác nhân người (Khách, Học viên, Huấn luyện viên, Lễ tân, Quản lý), các tác nhân hệ thống (Dịch vụ thanh toán, Email, AI) và các use case ở mục {{REF:danh-sach-uc}}.
 
 {{HINH:Biểu đồ use case tổng quan}}
 

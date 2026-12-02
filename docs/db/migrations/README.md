@@ -1,0 +1,18 @@
+# Database Migrations (`docs/db/migrations/`)
+
+Thư mục lưu các script SQL nâng cấp **từ phiên bản DB cũ lên phiên bản mới** mà không cần xóa trắng dữ liệu trên máy dev.
+
+- **Máy mới cài lần đầu:** chạy thẳng `docs/db/<latest-version>/schema.sql` (không cần chạy các file trong thư mục này).
+- **Máy đã chạy phiên bản cũ:** chạy lần lượt các file migration lớn hơn phiên bản hiện có trên máy (mọi script đều viết idempotent, bọc trong `BEGIN; ... COMMIT;`).
+
+## Danh sách migration
+
+| File | Từ → Đến | Mô tả |
+|---|---|---|
+| `001_v1.1_to_v1.2_email_auth.sql` | `v1.1` → `v1.2` | Chuyển đăng nhập & OTP từ SMS (SĐT) sang Email, đặt `users.phone` tùy chọn, đổi quyền `member.change_phone` → `member.change_email` |
+
+## Cách chạy
+
+```bash
+docker exec -i scms-postgres psql -U scms -d scms -v ON_ERROR_STOP=1 < docs/db/migrations/001_v1.1_to_v1.2_email_auth.sql
+```

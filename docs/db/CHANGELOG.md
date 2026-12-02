@@ -4,7 +4,21 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
-## `v1.1-2026-12-02` (Bản hiện hành – 42 bảng, 7 module)
+## `v1.2-2026-12-02` (Bản hiện hành – 42 bảng, 7 module)
+
+Chuyển hoàn toàn luồng định danh tài khoản và gửi OTP từ **SMS (SĐT)** sang **Email**, đồng thời đồng bộ 2 điểm từ review v1.1:
+
+- **`users`**: `email` chuyển thành `TEXT NOT NULL` kèm functional unique index không phân biệt hoa thường `uq_users_email_norm ON users (LOWER(BTRIM(email)))`. `phone` chuyển thành `VARCHAR(10)` nullable (thông tin liên hệ tùy chọn, không unique), kèm partial index `idx_users_phone WHERE phone IS NOT NULL` để tra cứu nhanh.
+- **`otp_codes`**: đổi `phone` → `email TEXT NOT NULL`, đổi index sang `idx_otp_codes_email_purpose_created ON otp_codes (LOWER(BTRIM(email)), purpose, created_at)`, đổi `otp_purpose` từ `CHANGE_PHONE` → `CHANGE_EMAIL`.
+- **`permissions`**: đổi mã quyền số 5 từ `member.change_phone` → `member.change_email` ("Đổi Email hộ").
+- **Đồng bộ review v1.1 (F10 & F12)**:
+  - `scms.dbml`: thống nhất tên khóa giờ mở cửa trong `Note` là `center.opening_hours` (khớp `schema.sql`).
+  - EF Core (`AppDbContext.cs` & `Invoice.cs`): sửa quan hệ tự tham chiếu `Invoice.Original` từ 1:1 (`WithOne`) sang 1:N (`WithMany`) vì một biên nhận gốc có thể có nhiều bản `ADJUSTMENT` + tối đa 1 bản `VOID`.
+- **Nâng cấp không mất dữ liệu cho máy đang chạy v1.1:** chạy `docs/db/migrations/001_v1.1_to_v1.2_email_auth.sql` (idempotent, chạy lại nhiều lần vẫn an toàn).
+
+---
+
+## `v1.1-2026-12-02` (Bản lưu – 42 bảng, 7 module)
 
 Rà soát toàn diện đối chiếu 50 UC (`UC01`–`UC50`), 11 tác vụ nền và quy chuẩn PostgreSQL 17 + EF Core 10 trước khi dựng Entity & Migration đầu tiên.
 

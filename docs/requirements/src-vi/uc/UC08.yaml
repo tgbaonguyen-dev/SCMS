@@ -1,51 +1,51 @@
 id: UC08
-name: Đổi số điện thoại
+name: Đổi Email đăng nhập
 priority: Must Have
-actors: "Học viên (chính, tự đổi); Lễ tân (đổi hộ, quyền `member.change_phone`); Dịch vụ SMS (phụ)"
-summary: Đổi số điện thoại đăng nhập của Học viên sang số mới, xác minh bằng OTP gửi tới số mới.
-trigger: Học viên chọn "Đổi số điện thoại" trong "Hồ sơ của tôi". Hoặc Lễ tân chọn "Đổi SĐT" trên hồ sơ thành viên khi khách mất số cũ.
+actors: "Học viên (chính, tự đổi); Lễ tân (đổi hộ, quyền `member.change_email`); Dịch vụ Email (phụ)"
+summary: Đổi Email đăng nhập của Học viên sang địa chỉ mới, xác minh bằng OTP gửi tới Email mới.
+trigger: Học viên chọn "Đổi Email" trong "Hồ sơ của tôi". Hoặc Lễ tân chọn "Đổi Email" trên hồ sơ thành viên khi khách mất quyền truy cập Email cũ.
 pre:
-  - "Học viên tự đổi: tài khoản ở trạng thái Hoạt động. Lễ tân đổi hộ: tài khoản ở trạng thái Hoạt động hoặc Chưa kích hoạt (sửa SĐT nhập nhầm khi đăng ký hộ)."
-  - Học viên tự đổi thì đã đăng nhập. Lễ tân đổi hộ thì đã đăng nhập, có quyền `member.change_phone` và đã kiểm tra giấy tờ tùy thân của khách.
-  - Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).
+  - "Học viên tự đổi: tài khoản ở trạng thái Hoạt động. Lễ tân đổi hộ: tài khoản ở trạng thái Hoạt động hoặc Chưa kích hoạt (sửa Email nhập nhầm khi đăng ký hộ)."
+  - Học viên tự đổi thì đã đăng nhập. Lễ tân đổi hộ thì đã đăng nhập, có quyền `member.change_email` và đã kiểm tra giấy tờ tùy thân của khách.
+  - Dịch vụ Email đang hoạt động (hoặc bản giả lập được bật).
 post:
-  - "Thành công: SĐT mới là định danh đăng nhập. Mọi phiên đăng nhập của Học viên bị thu hồi. Thao tác được ghi nhật ký kèm SĐT cũ và mới."
-  - "Thất bại: SĐT cũ giữ nguyên, các phiên không thay đổi."
+  - "Thành công: Email mới là định danh đăng nhập. Mọi phiên đăng nhập của Học viên bị thu hồi. Thao tác được ghi nhật ký kèm Email cũ và mới."
+  - "Thất bại: Email cũ giữ nguyên, các phiên không thay đổi."
 refs: FR-1.18, FR-1.3, NFR-14
 main:
-  - actor: Chọn "Đổi số điện thoại".
-    system: Hiển thị biểu mẫu Mật khẩu hiện tại, Số điện thoại mới và nút "Gửi mã xác thực".
-  - actor: Nhập mật khẩu hiện tại, SĐT mới và chọn "Gửi mã xác thực".
-    system: Kiểm tra mật khẩu đúng, SĐT mới đúng định dạng, khác SĐT hiện tại và chưa thuộc tài khoản nào.
+  - actor: Chọn "Đổi Email".
+    system: Hiển thị biểu mẫu Mật khẩu hiện tại, Email mới và nút "Gửi mã xác thực".
+  - actor: Nhập mật khẩu hiện tại, Email mới và chọn "Gửi mã xác thực".
+    system: Kiểm tra mật khẩu đúng, Email mới đúng định dạng, khác Email hiện tại và chưa thuộc tài khoản nào (không phân biệt hoa thường).
   - actor: ""
-    system: Sinh OTP 6 chữ số, gửi qua SMS tới SĐT mới. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút "Gửi lại mã" (khóa trong 60 giây).
-  - actor: Nhập OTP nhận được ở số mới và chọn "Xác nhận".
+    system: Sinh OTP 6 chữ số, gửi qua Email tới địa chỉ mới. Hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút "Gửi lại mã" (khóa trong 60 giây).
+  - actor: Nhập OTP nhận được ở Email mới và chọn "Xác nhận".
     system: Kiểm tra OTP đúng và còn hạn.
   - actor: ""
-    system: Kiểm tra lại SĐT mới chưa thuộc tài khoản nào. Cập nhật SĐT, thu hồi mọi phiên của Học viên, ghi nhật ký. Báo "Đã đổi số điện thoại. Vui lòng đăng nhập lại bằng số mới" và chuyển tới màn hình đăng nhập.
+    system: Kiểm tra lại Email mới chưa thuộc tài khoản nào. Cập nhật Email, thu hồi mọi phiên của Học viên, ghi nhật ký. Báo "Đã đổi Email đăng nhập. Vui lòng đăng nhập lại bằng Email mới" và chuyển tới màn hình đăng nhập.
 alt:
   - from: 1
-    actor: Khách mất số cũ đến quầy. Lễ tân tìm thành viên (UC10), kiểm tra giấy tờ, chọn "Đổi SĐT", nhập SĐT mới và chọn "Gửi mã xác thực".
-    system: Kiểm tra SĐT mới như bước 2, không hỏi mật khẩu. Gửi OTP tới SĐT mới như bước 3. Tiếp tục bước 4 của luồng cơ bản.
+    actor: Khách mất quyền truy cập Email cũ đến quầy. Lễ tân tìm thành viên (UC10), kiểm tra giấy tờ, chọn "Đổi Email", nhập Email mới và chọn "Gửi mã xác thực".
+    system: Kiểm tra Email mới như bước 2, không hỏi mật khẩu. Gửi OTP tới Email mới như bước 3. Tiếp tục bước 4 của luồng cơ bản.
   - from: 3
-    actor: Khi đang chờ mã OTP, người dùng chưa nhận được tin nhắn và chọn "Gửi lại mã" sau khi hết 60 giây chờ.
-    system: Hủy OTP cũ, gửi OTP mới tới SĐT mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.
+    actor: Khi đang chờ mã OTP, người dùng chưa nhận được email và chọn "Gửi lại mã" sau khi hết 60 giây chờ.
+    system: Hủy OTP cũ, gửi OTP mới tới Email mới, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.
   - from: 4
-    actor: Khi Lễ tân đổi hộ, Lễ tân nhập mã OTP do khách đọc lại từ số mới và chọn "Xác nhận".
+    actor: Khi Lễ tân đổi hộ, Lễ tân nhập mã OTP do khách đọc lại từ Email mới và chọn "Xác nhận".
     system: Kiểm tra OTP như bước 4, rồi cập nhật như bước 5. Nhật ký ghi Lễ tân là người thao tác. Lễ tân ở lại hồ sơ thành viên. Use case kết thúc.
 exc:
   - from: 2
     actor: Khi Học viên tự đổi, Học viên nhập sai mật khẩu hiện tại.
     system: Báo "Mật khẩu hiện tại không đúng", không gửi OTP. Không tính vào bộ đếm tạm khóa đăng nhập (như UC06). Quay lại bước 2 của luồng cơ bản.
   - from: 2
-    actor: Khi nhập SĐT mới, người dùng nhập sai định dạng hoặc trùng SĐT hiện tại.
-    system: Báo lỗi tại trường Số điện thoại mới, không gửi OTP. Quay lại bước 2 của luồng cơ bản.
+    actor: Khi nhập Email mới, người dùng nhập sai định dạng hoặc trùng Email hiện tại.
+    system: Báo lỗi tại trường Email mới, không gửi OTP. Quay lại bước 2 của luồng cơ bản.
   - from: 2
-    actor: Khi nhập SĐT mới, người dùng nhập SĐT đã thuộc một tài khoản khác.
-    system: Báo "Số điện thoại đã được đăng ký", không gửi OTP. Quay lại bước 2 của luồng cơ bản.
+    actor: Khi nhập Email mới, người dùng nhập Email đã thuộc một tài khoản khác.
+    system: Báo "Email đã được đăng ký", không gửi OTP. Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: ""
-    system: Khi gửi mã OTP tới số mới, Dịch vụ SMS báo lỗi. Hệ thống báo "Không gửi được mã xác thực, vui lòng thử lại sau". SĐT giữ nguyên. Use case kết thúc.
+    system: Khi gửi mã OTP tới Email mới, Dịch vụ Email báo lỗi. Hệ thống báo "Không gửi được mã xác thực, vui lòng thử lại sau". Email giữ nguyên. Use case kết thúc.
   - from: 4
     actor: Khi nhập mã OTP, người dùng nhập sai mã.
     system: Báo "Mã xác thực không đúng" kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, người dùng phải chọn "Gửi lại mã" để nhận mã mới.
@@ -54,15 +54,15 @@ exc:
     system: Báo "Mã xác thực đã hết hạn" và yêu cầu chọn "Gửi lại mã" để nhận mã mới. Quay lại bước 4 của luồng cơ bản sau khi có mã mới.
   - from: 5
     actor: ""
-    system: Khi cập nhật SĐT, hệ thống phát hiện SĐT mới vừa được dùng cho một tài khoản khác trong lúc đang xác minh. Hệ thống báo "Số điện thoại đã được đăng ký", không cập nhật, các phiên giữ nguyên. Quay lại bước 2 của luồng cơ bản.
+    system: Khi cập nhật Email, hệ thống phát hiện Email mới vừa được dùng cho một tài khoản khác trong lúc đang xác minh. Hệ thống báo "Email đã được đăng ký", không cập nhật, các phiên giữ nguyên. Quay lại bước 2 của luồng cơ bản.
 rules:
-  - OTP luôn gửi tới số mới, để xác minh người dùng sở hữu số mới (FR-1.18).
-  - Số mới phải chưa thuộc tài khoản nào (FR-1.18).
+  - OTP luôn gửi tới Email mới, để xác minh người dùng sở hữu Email mới (FR-1.18).
+  - Email mới phải chưa thuộc tài khoản nào (không phân biệt hoa thường) (FR-1.18).
   - Học viên tự đổi phải nhập đúng mật khẩu hiện tại. Lễ tân đổi hộ không cần mật khẩu nhưng phải kiểm tra giấy tờ tùy thân trước.
-  - Đổi SĐT thu hồi mọi phiên đăng nhập của Học viên (NFR-14). Mã thành viên không đổi.
-  - Đổi SĐT được ghi nhật ký kèm người thao tác, SĐT cũ và SĐT mới.
+  - Đổi Email thu hồi mọi phiên đăng nhập của Học viên (NFR-14). Mã thành viên không đổi.
+  - Đổi Email được ghi nhật ký kèm người thao tác, Email cũ và Email mới.
   - OTP theo quy tắc của FR-1.3.
 data:
   - [Mật khẩu hiện tại, "", Có nếu Học viên tự đổi, Không rỗng, Matkhau2026]
-  - [Số điện thoại mới, "", Có, "10 chữ số, bắt đầu bằng 0, khác số hiện tại, chưa được dùng", "0934567890"]
-  - [Mã OTP, Gửi qua SMS tới số mới, Có, Đúng 6 chữ số, "731205"]
+  - [Email mới, "", Có, "Đúng định dạng email, tối đa 254 ký tự, khác Email hiện tại, chưa được dùng", lan.moi@example.com]
+  - [Mã OTP, Gửi qua Email tới địa chỉ mới, Có, Đúng 6 chữ số, "731205"]

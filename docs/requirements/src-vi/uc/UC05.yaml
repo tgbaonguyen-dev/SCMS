@@ -1,24 +1,24 @@
 id: UC05
 name: Quên mật khẩu
 priority: Must Have
-actors: "Học viên, Huấn luyện viên, Lễ tân, Quản lý (chính); Dịch vụ SMS (phụ)"
-summary: Người dùng quên mật khẩu đặt lại mật khẩu mới bằng OTP gửi tới số điện thoại đã đăng ký.
+actors: "Học viên, Huấn luyện viên, Lễ tân, Quản lý (chính); Dịch vụ Email (phụ)"
+summary: Người dùng quên mật khẩu đặt lại mật khẩu mới bằng OTP gửi tới Email đã đăng ký.
 trigger: Người dùng chọn "Quên mật khẩu" ở màn hình đăng nhập.
 pre:
   - Người dùng chưa đăng nhập.
   - Tài khoản ở trạng thái Hoạt động.
-  - Dịch vụ SMS đang hoạt động (hoặc bản giả lập được bật).
+  - Dịch vụ Email đang hoạt động (hoặc bản giả lập được bật).
 post:
   - "Thành công: mật khẩu mới có hiệu lực, mọi phiên đăng nhập cũ bị thu hồi, người dùng về màn hình đăng nhập."
   - "Thất bại: mật khẩu cũ giữ nguyên. OTP đã phát hành (nếu có) bị hủy khi hết hạn."
 refs: FR-1.3, NFR-1, NFR-14, NFR-15
 main:
   - actor: Chọn "Quên mật khẩu".
-    system: Hiển thị ô Số điện thoại và nút "Gửi mã xác thực".
-  - actor: Nhập SĐT và chọn "Gửi mã xác thực".
-    system: Kiểm tra định dạng SĐT.
+    system: Hiển thị ô Email và nút "Gửi mã xác thực".
+  - actor: Nhập Email và chọn "Gửi mã xác thực".
+    system: Kiểm tra định dạng Email.
   - actor: ""
-    system: Nếu SĐT thuộc tài khoản Hoạt động thì sinh OTP 6 chữ số và gửi qua SMS. Nếu không thì không gửi gì. Trong mọi trường hợp đều báo "Nếu số điện thoại đã đăng ký, mã xác thực sẽ được gửi", hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút "Gửi lại mã" (khóa trong 60 giây).
+    system: Nếu Email thuộc tài khoản Hoạt động thì sinh OTP 6 chữ số và gửi qua Email. Nếu không thì không gửi gì. Trong mọi trường hợp đều báo "Nếu Email đã đăng ký, mã xác thực sẽ được gửi", hiển thị ô nhập OTP, đồng hồ đếm ngược 5 phút và nút "Gửi lại mã" (khóa trong 60 giây).
   - actor: Nhập OTP nhận được và chọn "Xác nhận".
     system: Kiểm tra OTP đúng và còn hạn, hiển thị ô đặt mật khẩu mới.
   - actor: Nhập Mật khẩu mới, Xác nhận mật khẩu và chọn "Đặt lại mật khẩu".
@@ -27,18 +27,18 @@ main:
     system: Lưu mật khẩu mới, thu hồi mọi phiên đăng nhập của tài khoản. Chuyển về màn hình đăng nhập và báo "Đặt lại mật khẩu thành công. Vui lòng đăng nhập".
 alt:
   - from: 3
-    actor: Khi đang chờ mã OTP, người dùng chưa nhận được tin nhắn và chọn "Gửi lại mã" sau khi hết 60 giây chờ.
+    actor: Khi đang chờ mã OTP, người dùng chưa nhận được email và chọn "Gửi lại mã" sau khi hết 60 giây chờ.
     system: Hủy OTP cũ (nếu có), gửi OTP mới theo điều kiện ở bước 3, đặt lại đồng hồ 5 phút. Quay lại bước 4 của luồng cơ bản.
 exc:
   - from: 2
-    actor: Khi nhập SĐT để lấy lại mật khẩu, người dùng nhập SĐT sai định dạng.
-    system: Báo lỗi tại trường Số điện thoại. Quay lại bước 2 của luồng cơ bản.
+    actor: Khi nhập Email để lấy lại mật khẩu, người dùng nhập Email sai định dạng.
+    system: Báo lỗi tại trường Email. Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: ""
-    system: Khi gửi mã OTP, Dịch vụ SMS báo lỗi. Tin OTP được xếp hàng gửi lại (NFR-18). Màn hình giữ nguyên thông báo chung để không lộ SĐT có tồn tại hay không. Tiếp tục bước 4 của luồng cơ bản.
+    system: Khi gửi mã OTP, Dịch vụ Email báo lỗi. Thư OTP được xếp hàng gửi lại (NFR-18). Màn hình giữ nguyên thông báo chung để không lộ Email có tồn tại hay không. Tiếp tục bước 4 của luồng cơ bản.
   - from: 4
-    actor: Khi nhập mã OTP, người dùng nhập một mã bất kỳ trong khi SĐT không thuộc tài khoản Hoạt động (không có mã nào được gửi).
-    system: Báo "Mã xác thực không đúng" như trường hợp sai mã. Use case không thể thành công. Người dùng kiểm tra lại SĐT và quay lại bước 2 của luồng cơ bản, hoặc dừng.
+    actor: Khi nhập mã OTP, người dùng nhập một mã bất kỳ trong khi Email không thuộc tài khoản Hoạt động (không có mã nào được gửi).
+    system: Báo "Mã xác thực không đúng" như trường hợp sai mã. Use case không thể thành công. Người dùng kiểm tra lại Email và quay lại bước 2 của luồng cơ bản, hoặc dừng.
   - from: 4
     actor: Khi nhập mã OTP, người dùng nhập sai mã.
     system: Báo "Mã xác thực không đúng" kèm số lần thử còn lại. Chưa đủ 5 lần sai thì quay lại bước 4 của luồng cơ bản. Sai đến lần thứ 5 thì hủy OTP, người dùng phải chọn "Gửi lại mã" để nhận mã mới.
@@ -49,13 +49,13 @@ exc:
     actor: Khi đặt mật khẩu mới, người dùng nhập mật khẩu không đạt quy tắc hoặc hai lần nhập khác nhau.
     system: Báo lỗi tại trường tương ứng. Quay lại bước 5 của luồng cơ bản.
 rules:
-  - Thông báo ở bước 3 giống nhau cho mọi SĐT, không tiết lộ SĐT đã đăng ký hay chưa.
-  - OTP gồm 6 chữ số, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3).
+  - Thông báo ở bước 3 giống nhau cho mọi Email, không tiết lộ Email đã đăng ký hay chưa.
+  - OTP gồm 6 chữ số, gửi qua Email, hết hạn sau 5 phút, sai tối đa 5 lần, gửi lại sau ít nhất 60 giây (FR-1.3).
   - Chỉ tài khoản Hoạt động được đặt lại mật khẩu. Tài khoản Chưa kích hoạt dùng UC02. Tài khoản Đã khóa phải liên hệ trung tâm.
   - Đặt lại mật khẩu thu hồi mọi phiên đăng nhập của tài khoản (NFR-14).
-  - Gửi OTP bị giới hạn tần suất theo SĐT (NFR-15). Mật khẩu được băm trước khi lưu (NFR-1).
+  - Gửi OTP bị giới hạn tần suất theo Email (NFR-15). Mật khẩu được băm trước khi lưu (NFR-1).
 data:
-  - [Số điện thoại, SĐT đã đăng ký, Có, "10 chữ số, bắt đầu bằng 0", "0912345678"]
-  - [Mã OTP, Gửi qua SMS, Có, Đúng 6 chữ số, "482913"]
+  - [Email, Email đã đăng ký, Có, "Đúng định dạng email, tối đa 254 ký tự", lan.nguyen@example.com]
+  - [Mã OTP, Gửi qua Email, Có, Đúng 6 chữ số, "482913"]
   - [Mật khẩu mới, "", Có, "8–64 ký tự, có ít nhất một chữ cái và một chữ số", Matkhaumoi2026]
   - [Xác nhận mật khẩu, "", Có, Trùng với Mật khẩu mới, Matkhaumoi2026]
