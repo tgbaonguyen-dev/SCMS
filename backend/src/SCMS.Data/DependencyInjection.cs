@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Membership;
+using SCMS.Data.Repositories.Notifications;
+using SCMS.Data.Repositories.Profiles;
+using SCMS.Data.Repositories.Public;
 using SCMS.Data.Repositories.Scheduling;
 using SCMS.Data.Repositories.Support;
 
@@ -45,6 +48,11 @@ public static class DependencyInjection
 
         // Support repositories
         services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
+
+        // Public, Profiles & Notifications repositories
+        services.AddScoped<IPublicPortalRepository, PublicPortalRepository>();
+        services.AddScoped<IProfileRepository, ProfileRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
 
         return services;
     }

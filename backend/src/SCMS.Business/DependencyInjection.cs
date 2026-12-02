@@ -10,6 +10,9 @@ using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.CheckIns;
 using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Business.Services.Membership.Memberships;
+using SCMS.Business.Services.Notifications;
+using SCMS.Business.Services.Profiles;
+using SCMS.Business.Services.Public;
 using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
@@ -45,6 +48,11 @@ public static class DependencyInjection
 
         // Support services
         services.AddScoped<ISupportTicketService, SupportTicketService>();
+
+        // Public, Profiles & Notifications services
+        services.AddScoped<IPublicPortalService, PublicPortalService>();
+        services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         return services;
     }
