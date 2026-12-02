@@ -60,6 +60,18 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; `SCMS-10`, `SCMS-11` đã `Done`) |
 | Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 26 unit tests pass. Bước tiếp: bắt đầu code các module API (Bảo: Catalog/Membership/Scheduling; Đạt: Auth/RBAC/Audit/Payments/Reporting) |
 | Frontend | **Đã merge PR #31 & PR #33 vào `dev`**: có `frontend/ARCHITECTURE.md`, toàn bộ cụm Auth (`A01`–`A05`, `UC04` — đã chuyển sang Email + Email OTP), công khai (`P02`, `P03`) và cổng Học viên (`M01`, `M04`–`M07`, `M10`–`M12`) chạy với mock API |
+| Frontend SCMS-25 | **G02–G04 đã triển khai và kiểm thử với mock** trên working tree nhánh `feat/scms-25-member-staff-permissions`, baseline `1543254de85f443154673d17b82aec2e2b1e562d`. Chờ review nhánh và chốt contract tích hợp SCMS-26. |
+
+### Bàn giao SCMS-25
+
+| Màn hình | Phạm vi đã triển khai |
+|---|---|
+| G02 · UC11 | `/manager/members` hỗ trợ tìm kiếm, lọc, phân trang 20 dòng, xem và sửa hồ sơ, khóa và mở khóa theo quyền. Lễ tân có link hồ sơ trực tiếp `/reception/members/:memberId`. DTO của Lễ tân loại dữ liệu sức khỏe, Quản lý xem dữ liệu này ở chế độ chỉ đọc. |
+| G03 · UC12 | `/manager/staff` hỗ trợ tìm kiếm, lọc, tạo và sửa nhân sự, khóa, mở khóa và đặt lại mật khẩu. Mật khẩu tạm hiển thị một lần và buộc đổi ở lần đăng nhập tiếp theo. Mock chặn khóa Huấn luyện viên còn buổi phụ trách hoặc dạy thay. |
+| G04 · UC13 | `/manager/permissions` hỗ trợ thay đổi quyền cha–con, preview, xác nhận và khôi phục theo vai trò. Seed khớp DB v1.2 với 35 mã quyền, 38 cặp vai trò–quyền và 3 ô quyền lõi. |
+
+- **Figma.** Đã đối chiếu G02–G04 với Design System, Shared State Patterns và Brand Identity bằng ảnh Chromium ở 1440 px và 390 px. Giao diện dùng lại `DashboardLayout`, component và token hiện có. Còn chênh lệch nhỏ về mật độ bảng, vị trí bộ lọc và nút thao tác, trạng thái tải và biến thể nền Manager. Các cột chuyên môn, ca làm và phụ trách ở G03 chờ dữ liệu có contract.
+- **Kiểm thử đã thực hiện.** Lint, TypeScript, production build với `VITE_USE_MOCK_AUTH=false` và `git diff --check` đều đạt. Playwright/Chromium xác nhận H1–H3, gồm cách ly phiên và DTO sức khỏe giữa tab/context, đăng nhập bằng mật khẩu tạm và thu hồi phiên, lưu quyền đồng thời và cập nhật quyền cho phiên đang mở. Sau đợt sửa hồi quy, Chromium xác nhận danh mục production hiện 5 lớp và 3 gói như baseline, hai phiên lưu snapshot Portal nhận một `200` và một `409`, màn hình Auth vẫn mở khi Portal lỗi và có thể phục hồi sau lỗi xác minh phiên `503`. Kiểm thử Auth trên production preview dùng phản hồi HTTP giả lập. Ảnh lưu ngoài repo tại `../reports/scms-25/`.
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
@@ -158,6 +170,8 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **Duyệt dần Phụ lục E** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 Đăng xuất không có bước xác nhận).
 5. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.
+6. **SCMS-25.** Review thay đổi trên nhánh tính năng. Theo dõi M4 cho ba điểm chuyển chưa có màn hình đích gồm đổi email hộ (UC08), hồ sơ Huấn luyện viên (UC18) và đổi Huấn luyện viên hoặc gán dạy thay (UC31). Thống nhất cách xử lý phiên cũ khi chuyển từ `localStorage` sang `sessionStorage` và các sai lệch Figma còn lại với nhóm.
+7. **SCMS-26.** Chốt DTO thành viên và quy tắc ghi `injuryNotes`, lý do mở khóa, endpoint sửa nhân sự, cấu trúc lỗi `409` với `upcomingSessions[]`, refresh phiên và quyền, cùng cách lưu quyền hai vai trò khi một thao tác thất bại. Sau khi có Backend, chạy kiểm thử end-to-end cho quyền, lọc DTO sức khỏe, thu hồi phiên và audit.
 
 ## 8. File cũ ngoài thư mục
 

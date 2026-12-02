@@ -12,6 +12,14 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 - **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test (không dùng SMS).
 - **Biểu đồ kiến trúc:** Lưu tại `docs/design/diagrams/` (C4 C1–C3, ERD xuất PNG, biểu đồ hoạt động/trạng thái).
 
+### Frontend SCMS-25 · Mock development
+
+- **Transport.** Vite đăng ký middleware `POST /__scms_mock/*` khi chạy development và `VITE_USE_MOCK_AUTH` khác `false`. Các adapter thành viên, nhân sự và phân quyền gọi qua HTTP client dùng chung. Tài khoản, token, ma trận quyền và snapshot học viên nằm trong bộ nhớ của một tiến trình Vite. F5 giữ dữ liệu. Khởi động lại Vite nạp seed và làm token cũ mất hiệu lực.
+- **Phiên và phân quyền.** `sessionStorage` giữ phiên theo tab. Middleware xác minh token đã cấp, chủ thể, thời hạn và quyền ở từng request. HTTP client chuyển lỗi `401` về Auth theo token của request để tránh xóa nhầm phiên mới. Mock thu hồi token khi khóa hoặc đặt lại mật khẩu. DTO của Lễ tân loại ghi chú chấn thương, khai báo sức khỏe và chỉ số cơ thể trước khi trả về. Thay đổi quyền có hiệu lực ở request kế tiếp và UI làm mới quyền qua xác minh phiên định kỳ.
+- **Revision control.** Ma trận G04 và snapshot Portal theo từng học viên có revision riêng. Lệnh lưu gửi revision đã đọc. Middleware trả `409` khi revision cũ và giữ bản đã lưu. Phiên Portal gặp xung đột dừng ghi và có thể tải bản mới, thao tác này bỏ thay đổi chưa lưu trong tab.
+- **Ranh giới với production.** Khi tắt mock, Auth gọi HTTP Backend còn danh mục public và Member Portal giữ dữ liệu cục bộ theo baseline. Lỗi tải Portal chỉ ảnh hưởng các trang dùng Portal. Nếu xác minh phiên lúc khởi tạo thất bại, người dùng có thể thử lại hoặc xóa phiên cục bộ để về đăng nhập. Các adapter quản trị vẫn trả `503` ở client ngoài chế độ mock cho đến khi SCMS-26 có contract và kết nối Backend.
+- **Điểm tích hợp còn mở.** Mock lưu ma trận hai vai trò trong một lần ghi. API-SPEC mô tả ghi theo từng vai trò, nên SCMS-26 cần chốt cách xử lý thất bại một phần theo UC13. Các quyết định về migration phiên cũ, DTO, thu hồi phiên thật, refresh quyền và audit được theo dõi trong phần việc tiếp theo của [HANDOFF.md](../HANDOFF.md).
+
 ---
 
 ## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.2-2026-12-02)
