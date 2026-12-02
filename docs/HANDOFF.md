@@ -2,7 +2,7 @@
 
 Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong AGENTS.md). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.2-2026-12-02`.
+Cập nhật: 03/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.2-2026-12-02`.
 
 ---
 
@@ -58,7 +58,7 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Thiết kế & API Contract | Đã có `docs/design/DESIGN.md` và `docs/design/API-SPEC.md` (154 REST endpoints cho 50 UC & 55 màn hình); ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
 | Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; `SCMS-10`, `SCMS-11` đã `Done`) |
-| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS, 26 unit tests pass. Bước tiếp: bắt đầu code các module API (Bảo: Catalog/Membership/Scheduling; Đạt: Auth/RBAC/Audit/Payments/Reporting) |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity chia 7 thư mục module (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`), gộp gọn `AppDbContext.cs` (`IUnitOfWork`, `xmin` concurrency, leaf soft-delete filters, UTC `UpdatedAt`, `Invoice.Original` 1:N, `User`/`OtpCode` theo Email v1.2), bộ custom exceptions (`400`/`401`/`403`/`404`/`409`), `GlobalExceptionMiddleware` + CORS. **Đã xong Backend Phase 1 (`feat/catalog-core-crud`, `SCMS-9`, `SCMS-34`, `SCMS-35`, `SCMS-36`, `SCMS-26`):** `PagedResult<T>`, `PaginationParams`, FluentValidation, CRUD `Sports`, `Equipment`, `Rooms` (+ `room_sports`, `room_equipment`, `BR-14`), `Courses` (+ `FR-2.19`, discontinue), `MembershipPlans` + `GET /api/public/membership-plans`, 53 unit tests pass. Bước tiếp: gắn `[RequirePermission]` sau khi Đạt merge Auth/RBAC, rồi sang Phase 2 (`RoomClosures`, `HolidayClosures`, `Classes`, `Sessions`, `Enrollments`) |
 | Frontend | **Đã merge PR #31 & PR #33 vào `dev`**: có `frontend/ARCHITECTURE.md`, toàn bộ cụm Auth (`A01`–`A05`, `UC04` — đã chuyển sang Email + Email OTP), công khai (`P02`, `P03`) và cổng Học viên (`M01`, `M04`–`M07`, `M10`–`M12`) chạy với mock API |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
