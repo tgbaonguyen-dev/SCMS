@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SCMS.Data.Common;
+using SCMS.Data.Repositories.Catalog;
+using SCMS.Data.Repositories.Membership;
 
 namespace SCMS.Data;
 
@@ -21,8 +23,14 @@ public static class DependencyInjection
         // Health check used by /health/ready: can we open a connection to the database?
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "database", tags: new[] { "ready" });
 
-        // Register repositories here, for example:
-        // services.AddScoped<IRoomRepository, RoomRepository>();
+        // Catalog repositories
+        services.AddScoped<ISportRepository, SportRepository>();
+        services.AddScoped<IEquipmentRepository, EquipmentRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<ICourseRepository, CourseRepository>();
+
+        // Membership repositories
+        services.AddScoped<IMembershipPlanRepository, MembershipPlanRepository>();
 
         return services;
     }

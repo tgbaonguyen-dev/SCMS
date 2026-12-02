@@ -1,6 +1,11 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SCMS.Business.Services.Catalog.Courses;
+using SCMS.Business.Services.Catalog.Equipments;
+using SCMS.Business.Services.Catalog.Rooms;
+using SCMS.Business.Services.Catalog.Sports;
+using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Data;
 
 namespace SCMS.Business;
@@ -12,6 +17,16 @@ public static class DependencyInjection
     {
         services.AddData(configuration);
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+
+        // Catalog services
+        services.AddScoped<ISportService, SportService>();
+        services.AddScoped<IEquipmentService, EquipmentService>();
+        services.AddScoped<IRoomService, RoomService>();
+        services.AddScoped<ICourseService, CourseService>();
+
+        // Membership services
+        services.AddScoped<IMembershipPlanService, MembershipPlanService>();
+
         return services;
     }
 }
