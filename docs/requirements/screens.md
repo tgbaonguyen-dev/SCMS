@@ -6,9 +6,9 @@
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| P01 | Landing ✔ | Giới thiệu, môn nổi bật, gói, giờ mở cửa | UC19 |
-| P02 | Danh sách lớp | Lọc theo môn, khóa, cấp độ, ngày; thẻ lớp có giá, lịch, chỗ còn, nhãn "Sắp đầy"/"Đã đầy" | UC19 |
-| P03 | Chi tiết lớp | Mục tiêu, đề cương, lịch các buổi, Huấn luyện viên, phòng, giá, chỗ còn; nút "Đăng ký" | UC19, UC27 |
+| P01 | Landing | Giới thiệu, môn nổi bật, gói, giờ mở cửa | UC19 |
+| P02 | Danh sách lớp ✔ | Lọc theo môn, khóa, cấp độ, ngày; thẻ lớp có giá, lịch, chỗ còn, nhãn "Sắp đầy"/"Đã đầy" | UC19 |
+| P03 | Chi tiết lớp ✔ | Mục tiêu, đề cương, lịch các buổi, Huấn luyện viên, phòng, giá, chỗ còn; nút "Đăng ký" | UC19, UC27 |
 | P04 | Bảng giá gói thành viên | Các gói đang bán, giá, thời hạn; nút "Mua gói" | UC19, UC15 |
 | P05 | Hồ sơ Huấn luyện viên | Ảnh, giới thiệu, kinh nghiệm, chứng chỉ, điểm đánh giá, lớp đang mở | UC19 |
 
@@ -17,29 +17,29 @@
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
 | A01 | Đăng nhập ✔ | Email, mật khẩu; liên kết Đăng ký, Quên mật khẩu, Kích hoạt | UC03 |
-| A02 | Đăng ký | 3 bước: thông tin → OTP (Email) → đặt mật khẩu | UC01 |
-| A03 | Kích hoạt tài khoản | Email → OTP → đặt mật khẩu | UC02 |
-| A04 | Quên mật khẩu | Email → OTP → mật khẩu mới | UC05 |
-| A05 | Đổi mật khẩu | Mật khẩu cũ, mới; bắt buộc ở lần đăng nhập đầu của nhân sự | UC06 |
+| A02 | Đăng ký ✔ | 3 bước: thông tin → OTP (Email) → đặt mật khẩu | UC01 |
+| A03 | Kích hoạt tài khoản ✔ | Email → OTP → đặt mật khẩu | UC02 |
+| A04 | Quên mật khẩu ✔ | Email → OTP → mật khẩu mới | UC05 |
+| A05 | Đổi mật khẩu ✔ | Mật khẩu cũ, mới; bắt buộc ở lần đăng nhập đầu của nhân sự | UC06 |
 | – | Đăng xuất ✔ | Nút trên thanh menu, không phải màn hình | UC04 |
 
 ## 3. Học viên
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| M01 | Trang chủ Học viên | Buổi học sắp tới, gói hiện tại và ngày hết hạn, đơn chờ thanh toán, việc cần làm (đánh giá lớp, chọn phương án lớp bị hủy) | – |
+| M01 | Trang chủ Học viên ✔ | Buổi học sắp tới, gói hiện tại và ngày hết hạn, đơn chờ thanh toán, việc cần làm (đánh giá lớp, chọn phương án lớp bị hủy) | – |
 | M02 | Hồ sơ của tôi | Thông tin cá nhân, mục tiêu, ghi chú chấn thương, khai báo sức khỏe (9 câu Có/Không theo PAR-Q+, không bắt buộc), người liên hệ khẩn cấp, ô đồng ý AI | UC07 |
 | M13 | Chỉ số cơ thể | Lần đo gần nhất, BMI, tỷ lệ eo/hông, biểu đồ theo thời gian (chọn chỉ số), lịch sử các lần đo, thêm lần đo (4 nhóm chỉ số, đều không bắt buộc) | UC50 |
 | M03 | Đổi Email đăng nhập (modal) | Mật khẩu, Email mới, OTP | UC08 |
-| M04 | Gói của tôi | Gói hiện tại, gói nối tiếp, lịch sử gói; nút "Mua thêm" | UC15 |
-| M05 | Xác nhận mua gói | Gói, ngày bắt đầu, ngày hết hạn, giá; chọn thanh toán | UC15 |
-| M06 | Thanh toán QR | Mã QR, số tiền, nội dung chuyển khoản, đồng hồ 15 phút, tự chuyển "Thành công" | UC35 |
-| M07 | Lịch học của tôi | Lịch tuần/tháng các buổi; tab đơn chờ thanh toán; nút "Hủy đăng ký" | UC29, UC28 |
+| M04 | Gói của tôi ✔ | Gói hiện tại, gói nối tiếp, lịch sử gói; nút "Mua thêm" | UC15 |
+| M05 | Xác nhận mua gói ✔ | Gói, ngày bắt đầu, ngày hết hạn, giá; chọn thanh toán | UC15 |
+| M06 | Thanh toán QR ✔ | Mã QR, số tiền, nội dung chuyển khoản, đồng hồ 15 phút, tự chuyển "Thành công" | UC35 |
+| M07 | Lịch học của tôi ✔ | Lịch tuần/tháng các buổi; tab đơn chờ thanh toán; nút "Hủy đăng ký" | UC29, UC28 |
 | M08 | Lớp của tôi (chi tiết) | Tab: điểm danh, kế hoạch tập, kết quả từng buổi, nhận xét, tin và bài tập của Huấn luyện viên | UC47 |
 | M09 | Đánh giá lớp (modal) | Sao cho lớp, sao cho Huấn luyện viên, nhận xét | UC48 |
-| M10 | Chọn phương án lớp bị hủy | Hoàn tiền hoặc chọn lớp khác, hiển thị chênh lệch | UC33 |
-| M11 | Biên nhận của tôi | Danh sách, xem chi tiết, tải PDF | UC38 |
-| M12 | Phiếu hỗ trợ của tôi | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
+| M10 | Chọn phương án lớp bị hủy ✔ | Hoàn tiền hoặc chọn lớp khác, hiển thị chênh lệch | UC33 |
+| M11 | Biên nhận của tôi ✔ | Danh sách, xem chi tiết, tải PDF | UC38 |
+| M12 | Phiếu hỗ trợ của tôi ✔ | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
 
 ## 4. Lễ tân
 
