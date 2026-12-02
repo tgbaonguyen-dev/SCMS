@@ -1,6 +1,7 @@
 using SCMS.Business.Common.Pagination;
+using SCMS.Business.Services.Catalog.Sports;
 
-namespace SCMS.Business.Services.Catalog.Sports;
+namespace SCMS.Business.Services.Interfaces;
 
 public interface ISportService
 {

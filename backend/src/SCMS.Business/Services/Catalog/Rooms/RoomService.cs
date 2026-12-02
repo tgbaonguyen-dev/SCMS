@@ -3,11 +3,11 @@ using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
+using SCMS.Business.Services.Interfaces;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
-
 namespace SCMS.Business.Services.Catalog.Rooms;
 
 public class RoomService : IRoomService

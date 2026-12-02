@@ -5,10 +5,10 @@ using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
 using SCMS.Business.Services.Catalog.Rooms;
 using SCMS.Business.Services.Catalog.Sports;
+using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Membership;
-
 namespace SCMS.Tests;
 
 public class CatalogAndMembershipDiTests : IClassFixture<WebApplicationFactory<Program>>

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Catalog.Sports;
 
+using SCMS.Business.Services.Interfaces;
 namespace SCMS.Api.Controllers.Catalog;
 
 [ApiController]

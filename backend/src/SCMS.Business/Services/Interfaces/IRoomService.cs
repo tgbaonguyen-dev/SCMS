@@ -1,6 +1,7 @@
 using SCMS.Business.Common.Pagination;
+using SCMS.Business.Services.Catalog.Rooms;
 
-namespace SCMS.Business.Services.Catalog.Rooms;
+namespace SCMS.Business.Services.Interfaces;
 
 public interface IRoomService
 {

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
+using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
-
 namespace SCMS.Api.Controllers.Membership;
 
 [ApiController]
