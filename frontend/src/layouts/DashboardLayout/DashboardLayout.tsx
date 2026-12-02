@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import kinetraBoltIcon from '@/assets/icons/kinetra-bolt.svg'
+import authPatternBg from '@/assets/images/auth-pattern-bg.png'
 import { SidebarAccountFooter } from '@/features/auth/components/SidebarAccountFooter'
 import { cn } from '@/utils/cn'
 
@@ -34,11 +35,16 @@ export function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
   return (
-    <div className="flex min-h-screen w-full flex-col bg-bg-canvas text-text-primary lg:flex-row">
-      {/* Left Sidebar (240px on desktop, compact top/bottom bar on mobile) */}
-      <aside className="flex w-full shrink-0 flex-col justify-between border-b border-border-sidebar bg-bg-sidebar px-[20px] pb-[24px] pt-[28px] lg:min-h-screen lg:w-[240px] lg:border-b-0 lg:border-r">
+    <div className="relative flex min-h-screen w-full flex-col bg-bg-sidebar text-text-primary lg:flex-row">
+      {/* Subtle geometric backdrop across portal matching Figma opacity-18 */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+        <div className="absolute inset-0 bg-bg-sidebar" />
+        <img src={authPatternBg} alt="" className="h-full w-full object-cover opacity-[0.18]" />
+      </div>
+
+      {/* Left Sidebar (240px on desktop) */}
+      <aside className="relative z-10 flex w-full shrink-0 flex-col justify-between border-b border-border-sidebar bg-bg-sidebar px-[20px] pb-[24px] pt-[28px] lg:sticky lg:top-0 lg:h-screen lg:w-[240px] lg:border-b-0 lg:border-r">
         <div className="flex w-full flex-col items-start gap-[28px]">
-          {/* Brand + Portal Role */}
           <div className="flex flex-col items-start gap-[4px]">
             <div className="flex items-center gap-[8px]">
               <img
@@ -57,7 +63,6 @@ export function DashboardLayout({
             </p>
           </div>
 
-          {/* Navigation Items */}
           <nav aria-label="Điều hướng chính" className="flex w-full flex-col items-start gap-[4px]">
             {navItems.map((item) => (
               <button
@@ -81,7 +86,6 @@ export function DashboardLayout({
           </nav>
         </div>
 
-        {/* Account Footer with UC04 Logout action */}
         <SidebarAccountFooter
           fullName={userFullName}
           phone={userPhone}
@@ -91,8 +95,8 @@ export function DashboardLayout({
       </aside>
 
       {/* Main Content Area */}
-      <main className="min-w-0 flex-1 px-6 py-8 lg:px-[48px] lg:pb-[40px] lg:pt-[36px]">
-        {children}
+      <main className="relative z-10 min-w-0 flex-1 px-5 py-7 sm:px-8 lg:px-[48px] lg:pb-[48px] lg:pt-[36px]">
+        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-[28px]">{children}</div>
       </main>
     </div>
   )
