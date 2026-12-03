@@ -32,5 +32,8 @@ export const ROUTES = {
   },
   MANAGER: {
     HOME: '/manager',
+    REPORTS: '/manager/reports',
+    AUDIT_LOGS: '/manager/audit-logs',
+    SETTINGS: '/manager/settings',
   },
 } as const

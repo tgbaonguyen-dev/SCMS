@@ -39,8 +39,10 @@ function mapLoginErrorToUi(error: unknown, emailDisplay: string): {
       }
 
     // UC03 Exception 3 & 4: Temporary lockout (5 failed attempts -> 15 min)
+    case 'ACCOUNT_TEMP_LOCKED':
     case 'TEMP_LOCKED':
     case 'TOO_MANY_ATTEMPTS':
+    case 'HTTP_423':
     case 'HTTP_429': {
       const minutes = error.retryAfterMinutes ?? 15
       return {

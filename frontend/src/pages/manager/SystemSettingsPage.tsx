@@ -1,0 +1,603 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { Button } from '@/components/ui/Button'
+import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  DEFAULT_OPENING_HOURS,
+  getSystemSettingsApi,
+  updateSystemSettingsApi,
+} from '@/features/reporting/api/managerApi'
+import type {
+  OpeningHourEntry,
+  SystemSettingItemDto,
+} from '@/features/reporting/types/manager.types'
+import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+
+export interface SystemSettingsPageProps {
+  onNavigate: (path: string, state?: Record<string, string>) => void
+  onLoggedOut: (reason: LogoutReason) => void
+}
+
+const DAY_LABELS: Record<number, string> = {
+  1: 'Thứ 2',
+  2: 'Thứ 3',
+  3: 'Thứ 4',
+  4: 'Thứ 5',
+  5: 'Thứ 6',
+  6: 'Thứ 7',
+  7: 'Chủ nhật',
+}
+
+interface PendingChangePreview {
+  key: string
+  label: string
+  oldValue: string
+  newValue: string
+}
+
+function parseOpeningHours(raw?: string): OpeningHourEntry[] {
+  if (!raw) return DEFAULT_OPENING_HOURS
+  try {
+    const parsed = JSON.parse(raw) as OpeningHourEntry[]
+    if (Array.isArray(parsed) && parsed.length === 7) return parsed
+  } catch {
+    // ignore malformed json
+  }
+  return DEFAULT_OPENING_HOURS
+}
+
+function formatOpeningHoursSummary(hours: OpeningHourEntry[]): string {
+  return hours
+    .map((h) => `${DAY_LABELS[h.day] ?? `T${h.day}`}: ${h.closed ? 'Nghỉ' : `${h.open}-${h.close}`}`)
+    .join(' · ')
+}
+
+export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPageProps) {
+  const [settings, setSettings] = useState<SystemSettingItemDto[]>([])
+  const [editingGroup, setEditingGroup] = useState<string | null>(null)
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({})
+
+  const [openingHours, setOpeningHours] = useState<OpeningHourEntry[]>(DEFAULT_OPENING_HOURS)
+  const [isEditingHours, setIsEditingHours] = useState(false)
+  const [draftHours, setDraftHours] = useState<OpeningHourEntry[]>(DEFAULT_OPENING_HOURS)
+
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    items: Array<{ key: string; value: string }>
+    previews: PendingChangePreview[]
+  } | null>(null)
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [successMsg, setSuccessMsg] = useState<string | null>(null)
+
+  const loadSettings = useCallback(async (signal?: AbortSignal) => {
+    setIsLoading(true)
+    setErrorMsg(null)
+    try {
+      const data = await getSystemSettingsApi(signal)
+      if (!signal?.aborted) {
+        setSettings(data)
+        const hoursSetting = data.find((s) => s.key === 'center.opening_hours')
+        const parsed = parseOpeningHours(hoursSetting?.value)
+        setOpeningHours(parsed)
+        setDraftHours(parsed)
+      }
+    } catch (err) {
+      if (!signal?.aborted) {
+        setErrorMsg(err instanceof Error ? err.message : 'Không thể tải cấu hình hệ thống.')
+      }
+    } finally {
+      if (!signal?.aborted) setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void loadSettings(controller.signal)
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [loadSettings])
+
+  const groupedSettings = useMemo(() => {
+    const map = new Map<string, SystemSettingItemDto[]>()
+    for (const item of settings) {
+      if (item.key === 'center.opening_hours') continue
+      const existing = map.get(item.groupName) ?? []
+      existing.push(item)
+      map.set(item.groupName, existing)
+    }
+    return Array.from(map.entries())
+  }, [settings])
+
+  const startEditGroup = (groupName: string, items: SystemSettingItemDto[]) => {
+    setErrorMsg(null)
+    setSuccessMsg(null)
+    setEditingGroup(groupName)
+    const initial: Record<string, string> = {}
+    for (const item of items) {
+      initial[item.key] = item.value
+    }
+    setDraftValues(initial)
+  }
+
+  const prepareGroupConfirm = (items: SystemSettingItemDto[]) => {
+    setErrorMsg(null)
+    const changes: Array<{ key: string; value: string }> = []
+    const previews: PendingChangePreview[] = []
+
+    for (const item of items) {
+      const nextVal = (draftValues[item.key] ?? item.value).trim()
+      if (item.valueType === 'int') {
+        const parsed = Number(nextVal)
+        if (!Number.isInteger(parsed)) {
+          setErrorMsg(`Tham số "${item.description}" phải là số nguyên hợp lệ.`)
+          return
+        }
+        if (item.min !== undefined && parsed < item.min) {
+          setErrorMsg(`Tham số "${item.description}" phải ≥ ${item.min}.`)
+          return
+        }
+        if (item.max !== undefined && parsed > item.max) {
+          setErrorMsg(`Tham số "${item.description}" phải ≤ ${item.max}.`)
+          return
+        }
+      } else if (item.valueType === 'time') {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nextVal)) {
+          setErrorMsg(`Tham số "${item.description}" phải đúng định dạng HH:mm (00:00–23:59).`)
+          return
+        }
+      }
+
+      if (nextVal !== item.value) {
+        changes.push({ key: item.key, value: nextVal })
+        previews.push({
+          key: item.key,
+          label: item.description,
+          oldValue: `${item.value}${item.unit ? ` ${item.unit}` : ''}`,
+          newValue: `${nextVal}${item.unit ? ` ${item.unit}` : ''}`,
+        })
+      }
+    }
+
+    if (changes.length === 0) {
+      setEditingGroup(null)
+      return
+    }
+
+    setPendingConfirm({ items: changes, previews })
+  }
+
+  const prepareHoursConfirm = () => {
+    setErrorMsg(null)
+    for (const row of draftHours) {
+      if (!row.closed) {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.open) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.close)) {
+          setErrorMsg(`${DAY_LABELS[row.day]}: Giờ mở / đóng phải đúng định dạng HH:mm.`)
+          return
+        }
+        if (row.close <= row.open) {
+          setErrorMsg(
+            `${DAY_LABELS[row.day]}: Giờ đóng cửa (${row.close}) phải sau giờ mở cửa (${row.open}) (UC41).`,
+          )
+          return
+        }
+      }
+    }
+
+    const oldJson = JSON.stringify(openingHours)
+    const newJson = JSON.stringify(draftHours)
+    if (oldJson === newJson) {
+      setIsEditingHours(false)
+      return
+    }
+
+    setPendingConfirm({
+      items: [{ key: 'center.opening_hours', value: newJson }],
+      previews: [
+        {
+          key: 'center.opening_hours',
+          label: 'Giờ mở cửa trung tâm (hiển thị ngay trên Landing P01)',
+          oldValue: formatOpeningHoursSummary(openingHours),
+          newValue: formatOpeningHoursSummary(draftHours),
+        },
+      ],
+    })
+  }
+
+  const handleConfirmSave = async () => {
+    if (!pendingConfirm) return
+    setIsSaving(true)
+    setErrorMsg(null)
+    try {
+      const updated = await updateSystemSettingsApi({ items: pendingConfirm.items })
+      setSettings(updated)
+      const hoursSetting = updated.find((s) => s.key === 'center.opening_hours')
+      const parsed = parseOpeningHours(hoursSetting?.value)
+      setOpeningHours(parsed)
+      setDraftHours(parsed)
+      try {
+        window.localStorage.setItem('scms_opening_hours_v1', JSON.stringify(parsed))
+      } catch {
+        // ignore storage errors
+      }
+      setEditingGroup(null)
+      setIsEditingHours(false)
+      setPendingConfirm(null)
+      setSuccessMsg(
+        'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác (G16). Giờ mở cửa mới đã đồng bộ cho Landing P01.',
+      )
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu cấu hình hệ thống.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <ManagerPortalLayout
+      activeNav="settings"
+      badgeText="G17 · CẤU HÌNH HỆ THỐNG (UC41)"
+      title="Cấu hình tham số & Giờ mở cửa"
+      subtitle="Quản lý các tham số vận hành theo nhóm và lịch mở cửa trung tâm theo thứ. Mọi thay đổi đều yêu cầu xác nhận, được ghi nhận vào nhật ký (G16) và không áp ngược cho đơn, gói, lớp đã tạo."
+      onNavigate={onNavigate}
+      onLoggedOut={onLoggedOut}
+    >
+      <div className="flex flex-col gap-[24px]">
+        {errorMsg && <InlineBanner variant="error" title="Dữ liệu chưa hợp lệ" description={errorMsg} />}
+        {successMsg && (
+          <InlineBanner variant="success" title="Cập nhật cấu hình thành công" description={successMsg} />
+        )}
+
+        {/* Opening Hours Section (center.opening_hours) + Live P01 Preview */}
+        <section className="rounded-[8px] border border-brand-orange/40 bg-bg-surface p-[20px]">
+          <div className="mb-[16px] flex flex-wrap items-center justify-between gap-[12px] border-b border-border-default pb-[14px]">
+            <div>
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+                TRUNG TÂM · center.opening_hours
+              </p>
+              <h2 className="mt-[2px] font-display text-[22px] font-bold uppercase text-text-primary">
+                Bảng giờ mở cửa theo thứ trong tuần
+              </h2>
+            </div>
+            {!isEditingHours ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={isLoading}
+                onClick={() => {
+                  setDraftHours(openingHours)
+                  setIsEditingHours(true)
+                  setErrorMsg(null)
+                  setSuccessMsg(null)
+                }}
+              >
+                Chỉnh sửa giờ mở cửa
+              </Button>
+            ) : (
+              <div className="flex items-center gap-[8px]">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setDraftHours(openingHours)
+                    setIsEditingHours(false)
+                    setErrorMsg(null)
+                  }}
+                >
+                  Hủy
+                </Button>
+                <Button type="button" variant="primary" onClick={prepareHoursConfirm}>
+                  Lưu giờ mở cửa
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-12">
+            {/* 7-day table */}
+            <div className="overflow-x-auto xl:col-span-8">
+              <table className="w-full border-collapse text-left font-sans text-[13px]">
+                <thead>
+                  <tr className="border-b border-border-default text-[11px] uppercase text-text-muted">
+                    <th className="py-[10px] pr-[12px]">Thứ</th>
+                    <th className="py-[10px] px-[10px]">Giờ mở cửa</th>
+                    <th className="py-[10px] px-[10px]">Giờ đóng cửa</th>
+                    <th className="py-[10px] pl-[10px]">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {(isEditingHours ? draftHours : openingHours).map((row, idx) => (
+                    <tr key={row.day}>
+                      <td className="py-[10px] pr-[12px] font-semibold text-text-primary">
+                        {DAY_LABELS[row.day] ?? `Thứ ${row.day}`}
+                      </td>
+                      <td className="py-[10px] px-[10px]">
+                        {isEditingHours ? (
+                          <input
+                            type="time"
+                            value={row.open}
+                            disabled={row.closed}
+                            aria-label={`Giờ mở ${DAY_LABELS[row.day]}`}
+                            onChange={(e) => {
+                              const next = draftHours.map((item, i) =>
+                                i === idx ? { ...item, open: e.target.value } : item,
+                              )
+                              setDraftHours(next)
+                            }}
+                            className="h-[34px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] text-text-primary disabled:opacity-40"
+                          />
+                        ) : (
+                          <span className="font-mono text-text-primary">
+                            {row.closed ? '—' : row.open}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-[10px] px-[10px]">
+                        {isEditingHours ? (
+                          <input
+                            type="time"
+                            value={row.close}
+                            disabled={row.closed}
+                            aria-label={`Giờ đóng ${DAY_LABELS[row.day]}`}
+                            onChange={(e) => {
+                              const next = draftHours.map((item, i) =>
+                                i === idx ? { ...item, close: e.target.value } : item,
+                              )
+                              setDraftHours(next)
+                            }}
+                            className="h-[34px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] text-text-primary disabled:opacity-40"
+                          />
+                        ) : (
+                          <span className="font-mono text-text-primary">
+                            {row.closed ? '—' : row.close}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-[10px] pl-[10px]">
+                        {isEditingHours ? (
+                          <label className="inline-flex cursor-pointer items-center gap-[8px] text-[13px] text-text-secondary">
+                            <input
+                              type="checkbox"
+                              checked={row.closed}
+                              onChange={(e) => {
+                                const next = draftHours.map((item, i) =>
+                                  i === idx ? { ...item, closed: e.target.checked } : item,
+                                )
+                                setDraftHours(next)
+                              }}
+                              className="h-[16px] w-[16px] accent-brand-orange"
+                            />
+                            <span>Nghỉ cả ngày</span>
+                          </label>
+                        ) : row.closed ? (
+                          <span className="rounded-full bg-rose-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-rose-400">
+                            Đóng cửa
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-emerald-400">
+                            Mở cửa
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Live Landing P01 Preview Card */}
+            <aside className="flex flex-col justify-between rounded-[8px] border border-border-default bg-bg-elevated p-[16px] xl:col-span-4">
+              <div>
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-emerald-400">
+                  XEM TRƯỚC TRANG CHỦ CÔNG KHAI (P01)
+                </p>
+                <h3 className="mt-[4px] font-display text-[18px] font-bold uppercase text-text-primary">
+                  Giờ hoạt động Kinetra
+                </h3>
+                <ul className="mt-[12px] flex flex-col gap-[8px] font-sans text-[13px]">
+                  {openingHours.map((h) => (
+                    <li
+                      key={h.day}
+                      className="flex items-center justify-between border-b border-border-default/60 pb-[6px]"
+                    >
+                      <span className="text-text-secondary">{DAY_LABELS[h.day]}</span>
+                      <span
+                        className={
+                          h.closed
+                            ? 'font-semibold text-rose-400'
+                            : 'font-mono font-semibold text-text-primary'
+                        }
+                      >
+                        {h.closed ? 'Nghỉ' : `${h.open} – ${h.close}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <p className="mt-[12px] font-sans text-[11px] text-text-muted">
+                Đồng bộ tức thời qua API <code>/api/system-settings</code> & khóa công khai{' '}
+                <code>scms_opening_hours_v1</code> cho Landing P01.
+              </p>
+            </aside>
+          </div>
+        </section>
+
+        {/* Grouped System Settings Cards */}
+        <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-2">
+          {groupedSettings.map(([groupName, items]) => {
+            const isEditing = editingGroup === groupName
+            return (
+              <section
+                key={groupName}
+                className="flex flex-col gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]"
+              >
+                <div className="flex items-center justify-between border-b border-border-default pb-[12px]">
+                  <div>
+                    <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
+                      Nhóm: {groupName}
+                    </h2>
+                    <p className="font-sans text-[12px] text-text-muted">{items.length} tham số</p>
+                  </div>
+                  {!isEditing ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => startEditGroup(groupName, items)}
+                    >
+                      Sửa nhóm
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-[8px]">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditingGroup(null)
+                          setErrorMsg(null)
+                        }}
+                      >
+                        Hủy
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => prepareGroupConfirm(items)}
+                      >
+                        Lưu
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col divide-y divide-border-default">
+                  {items.map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex flex-wrap items-center justify-between gap-[12px] py-[12px]"
+                    >
+                      <div className="flex max-w-[340px] flex-col gap-[2px]">
+                        <span className="font-sans text-[13px] font-medium text-text-primary">
+                          {item.description}
+                        </span>
+                        <span className="font-mono text-[11px] text-text-muted">
+                          {item.key} · Mặc định: {item.defaultValue}
+                          {item.unit ? ` ${item.unit}` : ''}
+                          {item.min !== undefined && item.max !== undefined
+                            ? ` (${item.min}–${item.max})`
+                            : ''}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-[8px]">
+                        {isEditing ? (
+                          <input
+                            type={item.valueType === 'time' ? 'time' : 'number'}
+                            value={draftValues[item.key] ?? item.value}
+                            min={item.min}
+                            max={item.max}
+                            aria-label={item.description}
+                            onChange={(e) =>
+                              setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
+                            }
+                            className="h-[36px] w-[110px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] text-right font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                          />
+                        ) : (
+                          <span className="rounded-[6px] bg-bg-elevated px-[10px] py-[6px] font-mono text-[13px] font-semibold text-brand-orange">
+                            {item.value}
+                            {item.unit ? ` ${item.unit}` : ''}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+
+        {/* Confirmation Modal (UC41 Basic Flow step 5) */}
+        {pendingConfirm && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-confirm-title"
+          >
+            <div className="flex w-full max-w-[640px] flex-col gap-[16px] rounded-[10px] border border-border-default bg-bg-surface p-[24px]">
+              <div>
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+                  XÁC NHẬN CẬP NHẬT CẤU HÌNH (UC41)
+                </p>
+                <h2
+                  id="settings-confirm-title"
+                  className="mt-[4px] font-display text-[22px] font-bold uppercase text-text-primary"
+                >
+                  Kiểm tra các thay đổi trước khi lưu
+                </h2>
+              </div>
+
+              <InlineBanner
+                variant="warning"
+                title="Lưu ý phạm vi áp dụng"
+                description="Giá trị mới không áp ngược cho đơn, gói, lớp đã tạo trước thời điểm cập nhật. Thay đổi sẽ được ghi vào Nhật ký thao tác (G16)."
+              />
+
+              <div className="overflow-x-auto rounded-[6px] border border-border-default">
+                <table className="w-full border-collapse text-left font-sans text-[13px]">
+                  <thead>
+                    <tr className="border-b border-border-default bg-bg-elevated text-[11px] uppercase text-text-muted">
+                      <th className="p-[10px]">Tham số</th>
+                      <th className="p-[10px]">Giá trị cũ</th>
+                      <th className="p-[10px]">Giá trị mới</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-default">
+                    {pendingConfirm.previews.map((row) => (
+                      <tr key={row.key}>
+                        <td className="p-[10px] font-medium text-text-primary">{row.label}</td>
+                        <td className="p-[10px] font-mono text-[12px] text-rose-300">
+                          {row.oldValue}
+                        </td>
+                        <td className="p-[10px] font-mono text-[12px] text-emerald-300">
+                          {row.newValue}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-end gap-[10px]">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isSaving}
+                  onClick={() => setPendingConfirm(null)}
+                >
+                  Quay lại
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  isLoading={isSaving}
+                  loadingText="Đang lưu..."
+                  onClick={() => {
+                    void handleConfirmSave()
+                  }}
+                >
+                  Xác nhận lưu
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </ManagerPortalLayout>
+  )
+}

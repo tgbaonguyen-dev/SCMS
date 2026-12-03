@@ -4,15 +4,24 @@ import { isValidOtp } from '@/lib/validation/common'
 import { sendOtpApi, verifyOtpApi } from '../api/authApi'
 import {
   LOGIN_BANNER_VARIANT,
+  type Gender,
   type LoginBannerState,
   type OtpPurpose,
   type SendOtpResponse,
 } from '../types/auth.types'
 
+export interface RegisterOtpProfile {
+  fullName: string
+  dateOfBirth: string
+  gender: Gender
+  phone?: string
+}
+
 interface UseOtpStepOptions {
   email: string
   purpose: OtpPurpose
   initialOtpMeta: SendOtpResponse
+  registerProfile?: RegisterOtpProfile
   onVerified: (verificationToken: string) => void
 }
 
@@ -21,7 +30,13 @@ interface UseOtpStepOptions {
  * - 6 digits, 5-minute countdown (300s), 60-second resend cooldown, max 5 wrong attempts.
  * - Handles invalid OTP (remaining attempts), max attempts exhausted, and expiry states.
  */
-export function useOtpStep({ email, purpose, initialOtpMeta, onVerified }: UseOtpStepOptions) {
+export function useOtpStep({
+  email,
+  purpose,
+  initialOtpMeta,
+  registerProfile,
+  onVerified,
+}: UseOtpStepOptions) {
   const [otp, setOtp] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(initialOtpMeta.expiresInSeconds)
   const [resendCooldown, setResendCooldown] = useState(initialOtpMeta.resendCooldownSeconds)
@@ -100,9 +115,11 @@ export function useOtpStep({ email, purpose, initialOtpMeta, onVerified }: UseOt
 
         if (error.code === 'OTP_INVALID') {
           const nextRemaining =
-            typeof error.retryAfterMinutes === 'number'
-              ? error.retryAfterMinutes
-              : Math.max(0, attemptsLeft - 1)
+            typeof error.attemptsRemaining === 'number'
+              ? error.attemptsRemaining
+              : typeof error.retryAfterMinutes === 'number'
+                ? error.retryAfterMinutes
+                : Math.max(0, attemptsLeft - 1)
           setAttemptsLeft(nextRemaining)
           setInlineError(error.message)
           return
@@ -133,7 +150,11 @@ export function useOtpStep({ email, purpose, initialOtpMeta, onVerified }: UseOt
     setErrorBanner(null)
 
     try {
-      const response = await sendOtpApi({ email, purpose })
+      const response = await sendOtpApi({
+        email,
+        purpose,
+        ...(registerProfile ?? {}),
+      })
       setOtp('')
       setSecondsLeft(response.expiresInSeconds)
       setResendCooldown(response.resendCooldownSeconds)
@@ -158,7 +179,7 @@ export function useOtpStep({ email, purpose, initialOtpMeta, onVerified }: UseOt
     } finally {
       setIsResending(false)
     }
-  }, [email, isLocked, isResending, purpose, resendCooldown])
+  }, [email, isLocked, isResending, purpose, registerProfile, resendCooldown])
 
   return {
     otp,

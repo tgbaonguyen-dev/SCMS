@@ -17,6 +17,11 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
+import type { ReportTabType } from '@/features/reporting/types/manager.types'
+import { AuditLogsPage } from '@/pages/manager/AuditLogsPage'
+import { ManagerDashboardPage } from '@/pages/manager/ManagerDashboardPage'
+import { ManagerReportsPage } from '@/pages/manager/ManagerReportsPage'
+import { SystemSettingsPage } from '@/pages/manager/SystemSettingsPage'
 import { BuyMembershipConfirmPage } from '@/pages/member/BuyMembershipConfirmPage'
 import { CancelledClassChoicePage } from '@/pages/member/CancelledClassChoicePage'
 import { MemberHomePage } from '@/pages/member/MemberHomePage'
@@ -187,6 +192,10 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
+      [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý (G01) | SCMS',
+      [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý (G15) | SCMS',
+      [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác (G16) | SCMS',
+      [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống (G17) | SCMS',
     }
     document.title = pathname.startsWith('/classes/')
       ? 'Kinetra — Chi tiết lớp học | SCMS'
@@ -348,9 +357,44 @@ export function AppRouter() {
         />
       )
 
+    case ROUTES.MANAGER.HOME:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return <ManagerDashboardPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
+    case ROUTES.MANAGER.REPORTS: {
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      const tabParam = routeState.tab
+      const initialTab: ReportTabType =
+        tabParam === 'classes' || tabParam === 'revenue' || tabParam === 'attendance'
+          ? tabParam
+          : 'members'
+      return (
+        <ManagerReportsPage
+          initialTab={initialTab}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
+      )
+    }
+
+    case ROUTES.MANAGER.AUDIT_LOGS:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return <AuditLogsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
+    case ROUTES.MANAGER.SETTINGS:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return <SystemSettingsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
     case ROUTES.RECEPTION.HOME:
     case ROUTES.COACH.HOME:
-    case ROUTES.MANAGER.HOME:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
       }
@@ -363,6 +407,9 @@ export function AppRouter() {
       if (isAuthenticated && pathname === ROUTES.PUBLIC.HOME) {
         if (session?.user.role === USER_ROLE.Member) {
           return <MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+        }
+        if (session?.user.role === USER_ROLE.Manager) {
+          return <ManagerDashboardPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
         }
         return <StaffPortalPlaceholder onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       }
