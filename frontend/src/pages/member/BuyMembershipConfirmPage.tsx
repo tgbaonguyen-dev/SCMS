@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  mapMembershipPreviewDtoToUi,
+  previewMembershipCheckoutApi,
+} from '@/features/membership/api/membershipApi'
+import type { MembershipCheckoutPreview } from '@/features/membership/types/membership.types'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -19,40 +25,73 @@ export interface BuyMembershipConfirmPageProps {
  * Screen: M05 · Xác nhận mua gói thành viên | UC15 | Figma: 04 · Role — Member (36:282)
  */
 export function BuyMembershipConfirmPage({
-  initialPlanId = 'plan-90',
+  initialPlanId,
   onNavigate,
   onLoggedOut,
 }: BuyMembershipConfirmPageProps) {
-  const { plans, getMembershipCheckoutPreview, createMembershipOrder } = useMemberPortal()
+  const { plans, membershipSummary, getMembershipCheckoutPreview, createMembershipOrder } =
+    useMemberPortal()
   const { showToast } = useToast()
 
-  const [selectedPlanId, setSelectedPlanId] = useState(initialPlanId)
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(initialPlanId ?? '')
+  const [apiPreview, setApiPreview] = useState<MembershipCheckoutPreview | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorState, setErrorState] = useState<{
     message: string
     existingOrderId?: string
   } | null>(null)
 
-  const preview = getMembershipCheckoutPreview(selectedPlanId) ?? getMembershipCheckoutPreview('plan-30')
+  const effectivePlanId =
+    selectedPlanId && plans.some((p) => p.id === selectedPlanId)
+      ? selectedPlanId
+      : (plans[0]?.id ?? '')
 
-  const handleConfirmCheckout = () => {
-    if (!preview) return
-    setErrorState(null)
+  const activePlan = plans.find((p) => p.id === effectivePlanId) ?? null
+  const hasActiveOrQueued = Boolean(membershipSummary.chainEndDateIso)
 
-    const result = createMembershipOrder(preview.plan.id)
-    if (!result.ok || !result.data) {
-      setErrorState({
-        message: result.error ?? 'Không thể tạo đơn mua gói.',
-        existingOrderId: result.existingOrderId,
-      })
-      return
+  useEffect(() => {
+    if (env.useMockApi || !activePlan) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void previewMembershipCheckoutApi({ planId: Number(activePlan.id) }, controller.signal)
+        .then((dto) => setApiPreview(mapMembershipPreviewDtoToUi(activePlan, dto, hasActiveOrQueued)))
+        .catch(() => setApiPreview(null))
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
     }
+  }, [activePlan, hasActiveOrQueued])
 
-    showToast({
-      variant: 'info',
-      title: `Đã tạo đơn ${result.data.orderCode}`,
-      description: 'Vui lòng quét mã VietQR trong vòng 15 phút để kích hoạt gói.',
-    })
-    onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
+  const preview =
+    (!env.useMockApi && apiPreview && apiPreview.plan.id === effectivePlanId
+      ? apiPreview
+      : null) ?? getMembershipCheckoutPreview(effectivePlanId)
+
+  const handleConfirmCheckout = async () => {
+    if (!preview || isSubmitting) return
+    setErrorState(null)
+    setIsSubmitting(true)
+
+    try {
+      const result = await createMembershipOrder(preview.plan.id)
+      if (!result.ok || !result.data) {
+        setErrorState({
+          message: result.error ?? 'Không thể tạo đơn mua gói.',
+          existingOrderId: result.existingOrderId,
+        })
+        return
+      }
+
+      showToast({
+        variant: 'info',
+        title: `Đã tạo đơn ${result.data.orderCode}`,
+        description: 'Vui lòng quét mã VietQR trong vòng 15 phút để kích hoạt gói.',
+      })
+      onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -203,7 +242,11 @@ export function BuyMembershipConfirmPage({
               variant="primary"
               fullWidth
               disabled={preview.exceedsCap}
-              onClick={handleConfirmCheckout}
+              isLoading={isSubmitting}
+              loadingText="ĐANG TẠO ĐƠN VIETQR..."
+              onClick={() => {
+                void handleConfirmCheckout()
+              }}
             >
               TẠO MÃ VIETQR · {formatVnd(preview.plan.priceVnd)}
             </Button>

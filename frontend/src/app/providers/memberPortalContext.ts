@@ -35,20 +35,29 @@ export interface MemberPortalContextValue {
   orders: PaymentOrder[]
   receipts: ReceiptRecord[]
   tickets: SupportTicket[]
+  isLoadingPortalData: boolean
+  portalDataError: string | null
+  refreshPortalData: () => Promise<void>
   getMembershipCheckoutPreview: (planId: string) => MembershipCheckoutPreview | null
-  createMembershipOrder: (planId: string) => ActionResult<PaymentOrder>
-  bookClass: (classId: string) => ActionResult<{ order?: PaymentOrder; freeEnrolled?: boolean }>
-  cancelPendingOrder: (orderId: string) => ActionResult
-  cancelPaidEnrollment: (enrollmentId: string) => ActionResult
-  chooseCancelledClassRefund: (noticeId: string) => ActionResult
+  createMembershipOrder: (planId: string) => Promise<ActionResult<PaymentOrder>>
+  bookClass: (
+    classId: string,
+  ) => Promise<ActionResult<{ order?: PaymentOrder; freeEnrolled?: boolean }>>
+  cancelPendingOrder: (orderId: string) => Promise<ActionResult>
+  cancelPaidEnrollment: (enrollmentId: string) => Promise<ActionResult>
+  chooseCancelledClassRefund: (noticeId: string) => Promise<ActionResult>
   chooseCancelledClassTransfer: (
     noticeId: string,
     targetClassId: string,
-  ) => ActionResult<{ order?: PaymentOrder }>
+  ) => Promise<ActionResult<{ order?: PaymentOrder }>>
+  refreshOrderStatus: (orderId: string) => Promise<ActionResult<PaymentOrder>>
+  downloadReceiptPdf: (
+    receiptId: string,
+  ) => Promise<ActionResult<{ blob: Blob; filename?: string }>>
   simulateOrderPaid: (orderId: string) => ActionResult<PaymentOrder>
   simulateOrderExpired: (orderId: string) => ActionResult<PaymentOrder>
   simulateOrderAnomaly: (orderId: string, reason?: string) => ActionResult<PaymentOrder>
-  createSupportTicket: (input: CreateSupportTicketInput) => SupportTicket
+  createSupportTicket: (input: CreateSupportTicketInput) => Promise<ActionResult<SupportTicket>>
 }
 
 export const MemberPortalContext = createContext<MemberPortalContextValue | null>(null)

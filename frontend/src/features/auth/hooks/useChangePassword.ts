@@ -57,6 +57,7 @@ export function useChangePassword({ onSuccess }: UseChangePasswordOptions = {}) 
       await changePasswordApi({
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
+        confirmPassword: values.confirmPassword,
       })
 
       markPasswordChanged()
