@@ -79,6 +79,12 @@ function formatDateTimeVn(iso: string): string {
   return `${hh}:${mm} · ${dd}/${mo}/${yyyy}`
 }
 
+function clampDateToRange(dateIso: string, minIso?: string, maxIso?: string): string {
+  if (minIso && dateIso < minIso) return minIso
+  if (maxIso && dateIso > maxIso) return maxIso
+  return dateIso
+}
+
 /**
  * Screen: C05 · Gợi ý bài tập bằng AI | UC49 (FR-5.1–FR-5.8, FR-1.6, NFR-4, NFR-5)
  * Flow: Select scope (CLASS/MEMBER) + extraPrompt → POST /api/ai/recommendations → poll GET /{id}
@@ -137,6 +143,7 @@ export function CoachAiRecommendationPage({
   const [targetPlanId, setTargetPlanId] = useState<string>('')
   const [planTitle, setPlanTitle] = useState<string>('')
   const [effectiveDate, setEffectiveDate] = useState<string>(() => todayIso())
+  const [effectiveTo, setEffectiveTo] = useState<string>('')
   const [applyError, setApplyError] = useState<string | null>(null)
   const [isApplying, setIsApplying] = useState(false)
   const [appliedResult, setAppliedResult] = useState<{
@@ -155,6 +162,16 @@ export function CoachAiRecommendationPage({
     [selectedClass],
   )
   const unconsentedMembersCount = (selectedClass?.members.length ?? 0) - consentedMembersCount
+
+  const activeRecClass = useMemo<CoachClassOption | null>(
+    () => (activeRec ? coachClasses.find((c) => c.id === activeRec.classId) ?? null : null),
+    [activeRec, coachClasses],
+  )
+
+  const isActiveClassClosed = useMemo(() => {
+    const status = (activeRecClass?.status ?? '').toUpperCase()
+    return status === 'FINISHED' || status === 'CANCELLED'
+  }, [activeRecClass])
 
   const matchingTargetPlans = useMemo(() => {
     if (!activeRec) return []
@@ -223,7 +240,11 @@ export function CoachAiRecommendationPage({
   }, [loadInitialData, stopPolling])
 
   const hydrateApplyDefaults = useCallback(
-    (rec: AiRecommendationDetail, plansList: CoachTrainingPlan[]) => {
+    (
+      rec: AiRecommendationDetail,
+      plansList: CoachTrainingPlan[],
+      classesList: CoachClassOption[] = coachClasses,
+    ) => {
       const matching = plansList.filter(
         (plan) =>
           plan.classId === rec.classId &&
@@ -241,10 +262,12 @@ export function CoachAiRecommendationPage({
             : `Kế hoạch tập ${rec.className} (Gợi ý AI)`,
         )
       }
-      setEffectiveDate(todayIso())
+      const cls = classesList.find((c) => c.id === rec.classId)
+      setEffectiveDate(clampDateToRange(todayIso(), cls?.startDate, cls?.endDate))
+      setEffectiveTo('')
       setApplyError(null)
     },
-    [],
+    [coachClasses],
   )
 
   const openRecommendationForReview = useCallback(
@@ -354,6 +377,16 @@ export function CoachAiRecommendationPage({
     setRequestError(null)
     setAppliedResult(null)
 
+    if (!selectedClassId) {
+      setRequestError('Vui lòng chọn lớp phụ trách trước khi gửi yêu cầu AI.')
+      return
+    }
+
+    if (scope === AI_RECOMMENDATION_SCOPE.Member && !selectedMemberId) {
+      setRequestError('Vui lòng chọn học viên trong lớp trước khi gửi yêu cầu AI.')
+      return
+    }
+
     if (quota.remaining <= 0) {
       setRequestError(
         `Bạn đã dùng hết ${quota.dailyLimit} lượt gợi ý hôm nay. Bạn có thể dùng lại sau 00:00.`,
@@ -368,14 +401,16 @@ export function CoachAiRecommendationPage({
 
     setIsSubmittingRequest(true)
     try {
-      const created = await createAiRecommendationApi({
-        classId: selectedClassId,
-        scope,
-        memberId: scope === AI_RECOMMENDATION_SCOPE.Member ? selectedMemberId : undefined,
-        extraPrompt: extraPrompt.trim() || undefined,
-      })
+      const initialDetail = await createAiRecommendationApi(
+        {
+          classId: selectedClassId,
+          scope,
+          memberId: scope === AI_RECOMMENDATION_SCOPE.Member ? selectedMemberId : undefined,
+          extraPrompt: extraPrompt.trim() || undefined,
+        },
+        coachClasses,
+      )
 
-      const initialDetail = await getAiRecommendationByIdApi(created.id, coachClasses)
       setActiveRec(initialDetail)
       setEditableExercises([])
       setEditingExerciseId(null)
@@ -392,22 +427,22 @@ export function CoachAiRecommendationPage({
           variant: 'info',
           title: 'Đang tạo gợi ý bài tập',
           description:
-            created.skippedUnconsentedCount && created.skippedUnconsentedCount > 0
-              ? `Đã bỏ qua ${created.skippedUnconsentedCount} học viên chưa đồng ý AI. Bạn sẽ được thông báo khi xong.`
+            initialDetail.skippedUnconsentedCount && initialDetail.skippedUnconsentedCount > 0
+              ? `Đã bỏ qua ${initialDetail.skippedUnconsentedCount} học viên chưa đồng ý AI. Bạn sẽ được thông báo khi xong.`
               : 'Đang tạo gợi ý, bạn sẽ được thông báo khi xong.',
         })
-        startPollingRecommendation(created.id)
+        startPollingRecommendation(initialDetail.id)
       } else if (initialDetail.status === AI_RECOMMENDATION_STATUS.Completed) {
         setEditableExercises(initialDetail.exercises.map((ex) => ({ ...ex })))
-        hydrateApplyDefaults(initialDetail, existingPlans)
+        hydrateApplyDefaults(initialDetail, existingPlans, coachClasses)
         const latestQuota = await getAiQuotaApi()
         setQuota(latestQuota)
         showToast({
           variant: 'success',
           title: 'Gợi ý bài tập đã xong',
           description:
-            created.skippedUnconsentedCount && created.skippedUnconsentedCount > 0
-              ? `Đã tạo ${initialDetail.exercises.length} bài tập gợi ý (bỏ qua ${created.skippedUnconsentedCount} học viên chưa đồng ý AI).`
+            initialDetail.skippedUnconsentedCount && initialDetail.skippedUnconsentedCount > 0
+              ? `Đã tạo ${initialDetail.exercises.length} bài tập gợi ý (bỏ qua ${initialDetail.skippedUnconsentedCount} học viên chưa đồng ý AI).`
               : `Đã tạo ${initialDetail.exercises.length} bài tập gợi ý từ AI.`,
         })
       }
@@ -417,6 +452,16 @@ export function CoachAiRecommendationPage({
           ? error.message
           : 'Không thể gửi yêu cầu gợi ý AI, vui lòng thử lại.',
       )
+      // Reload history because backend still logs FAILED recommendation attempts (FR-5.5)
+      void listAiRecommendationsApi({
+        page: 1,
+        pageSize: 30,
+        classesLookup: coachClasses,
+      })
+        .then((historyRes) => setHistoryItems(historyRes.items))
+        .catch(() => {
+          // ignore secondary history refresh errors
+        })
     } finally {
       setIsSubmittingRequest(false)
     }
@@ -514,6 +559,11 @@ export function CoachAiRecommendationPage({
     if (!activeRec) return
     setApplyError(null)
 
+    if (isActiveClassClosed) {
+      setApplyError('Lớp đã kết thúc hoặc đã hủy, không thể tạo hoặc cập nhật kế hoạch tập (UC44).')
+      return
+    }
+
     const selected = editableExercises.filter((ex) => ex.selected)
     if (selected.length === 0) {
       setApplyError('Chưa có bài nào được chọn.')
@@ -530,6 +580,29 @@ export function CoachAiRecommendationPage({
       return
     }
 
+    if (
+      (activeRecClass?.startDate && effectiveDate < activeRecClass.startDate) ||
+      (activeRecClass?.endDate && effectiveDate > activeRecClass.endDate)
+    ) {
+      setApplyError(
+        `Ngày hiệu lực phải nằm trong khoảng thời gian lớp (${formatDateVn(activeRecClass.startDate ?? '')} – ${formatDateVn(activeRecClass.endDate ?? '')}).`,
+      )
+      return
+    }
+
+    if (effectiveTo) {
+      if (effectiveTo < effectiveDate) {
+        setApplyError('Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.')
+        return
+      }
+      if (activeRecClass?.endDate && effectiveTo > activeRecClass.endDate) {
+        setApplyError(
+          `Ngày kết thúc hiệu lực không được sau ngày kết thúc lớp (${formatDateVn(activeRecClass.endDate)}).`,
+        )
+        return
+      }
+    }
+
     setIsApplying(true)
     try {
       const result = await applyAiRecommendationApi(activeRec.id, {
@@ -542,6 +615,7 @@ export function CoachAiRecommendationPage({
         targetPlanId: targetPlanId || undefined,
         title: planTitle.trim(),
         effectiveDate,
+        effectiveTo: effectiveTo || undefined,
       })
 
       setAppliedResult({
@@ -773,7 +847,8 @@ export function CoachAiRecommendationPage({
                   if (!chosen) return null
                   return chosen.aiConsent ? (
                     <p className="font-sans text-[12px] text-text-muted">
-                      Mục tiêu: {chosen.goal} · Chỉ số: {chosen.latestMetricsSummary ?? 'Chưa có'}
+                      Mục tiêu: {chosen.goal}
+                      {chosen.latestMetricsSummary ? ` · Chỉ số: ${chosen.latestMetricsSummary}` : ''}
                     </p>
                   ) : (
                     <p className="font-sans text-[12px] text-error">
@@ -840,6 +915,8 @@ export function CoachAiRecommendationPage({
               isLoading={isSubmittingRequest}
               loadingText="ĐANG GỬI YÊU CẦU..."
               disabled={
+                !selectedClassId ||
+                (scope === AI_RECOMMENDATION_SCOPE.Member && !selectedMemberId) ||
                 quota.remaining <= 0 ||
                 activeRec?.status === AI_RECOMMENDATION_STATUS.Pending
               }
@@ -1160,6 +1237,14 @@ export function CoachAiRecommendationPage({
                     </span>
                   </div>
 
+                  {isActiveClassClosed && (
+                    <InlineBanner
+                      variant="warning"
+                      title="Lớp đã kết thúc hoặc đã hủy"
+                      description="Không thể tạo hoặc cập nhật kế hoạch tập cho lớp ở trạng thái FINISHED / CANCELLED (UC44)."
+                    />
+                  )}
+
                   {applyError && (
                     <InlineBanner
                       variant="error"
@@ -1175,6 +1260,7 @@ export function CoachAiRecommendationPage({
                       </span>
                       <select
                         value={targetPlanId}
+                        disabled={isActiveClassClosed}
                         onChange={(e) => {
                           const nextId = e.target.value
                           setTargetPlanId(nextId)
@@ -1183,7 +1269,7 @@ export function CoachAiRecommendationPage({
                             setPlanTitle(chosen.title)
                           }
                         }}
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
                       >
                         {matchingTargetPlans.map((plan) => (
                           <option key={plan.id} value={plan.id}>
@@ -1194,28 +1280,50 @@ export function CoachAiRecommendationPage({
                       </select>
                     </label>
 
-                    <label className="flex flex-col gap-[6px]">
+                    <label className="flex flex-col gap-[6px] md:col-span-2">
                       <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
                         Tiêu đề kế hoạch *
                       </span>
                       <input
                         type="text"
                         value={planTitle}
+                        disabled={isActiveClassClosed}
                         onChange={(e) => setPlanTitle(e.target.value)}
                         placeholder="Nhập tiêu đề kế hoạch tập..."
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
                       />
                     </label>
 
                     <label className="flex flex-col gap-[6px]">
                       <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
-                        Ngày hiệu lực *
+                        Hiệu lực từ ngày *
+                        {activeRecClass?.startDate && activeRecClass?.endDate
+                          ? ` (${formatDateVn(activeRecClass.startDate)} – ${formatDateVn(activeRecClass.endDate)})`
+                          : ''}
                       </span>
                       <input
                         type="date"
                         value={effectiveDate}
+                        min={activeRecClass?.startDate}
+                        max={activeRecClass?.endDate}
+                        disabled={isActiveClassClosed}
                         onChange={(e) => setEffectiveDate(e.target.value)}
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-[6px]">
+                      <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                        Đến ngày (tùy chọn)
+                      </span>
+                      <input
+                        type="date"
+                        value={effectiveTo}
+                        min={effectiveDate || activeRecClass?.startDate}
+                        max={activeRecClass?.endDate}
+                        disabled={isActiveClassClosed}
+                        onChange={(e) => setEffectiveTo(e.target.value)}
+                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
                       />
                     </label>
                   </div>
@@ -1227,6 +1335,7 @@ export function CoachAiRecommendationPage({
                     <Button
                       type="button"
                       variant="primary"
+                      disabled={isActiveClassClosed}
                       isLoading={isApplying}
                       loadingText="ĐANG LƯU KẾ HOẠCH..."
                       onClick={() => {
@@ -1333,7 +1442,7 @@ export function CoachAiRecommendationPage({
                             })
                           }
                         >
-                          XEM C04 ({formatDateVn(todayIso())})
+                          {item.appliedPlanVersion ? `XEM C04 (v${item.appliedPlanVersion})` : 'XEM C04'}
                         </Button>
                       )}
                       {item.status === AI_RECOMMENDATION_STATUS.Completed && (

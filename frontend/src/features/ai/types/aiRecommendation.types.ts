@@ -89,6 +89,7 @@ export interface ApplyAiRecommendationRequest {
   targetPlanId?: string
   title: string
   effectiveDate: string
+  effectiveTo?: string
 }
 
 export interface ApplyAiRecommendationResponse {
@@ -115,6 +116,9 @@ export interface CoachClassOption {
   name: string
   sportName: string
   level: string
+  status?: string
+  startDate?: string
+  endDate?: string
   syllabusSummary: string
   members: CoachClassMemberOption[]
 }

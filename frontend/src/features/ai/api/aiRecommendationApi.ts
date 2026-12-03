@@ -14,7 +14,6 @@ import {
   type CoachTrainingPlan,
   type CoachTrainingPlanVersion,
   type CreateAiRecommendationRequest,
-  type CreateAiRecommendationResponse,
   type ExerciseDifficulty,
   type PagedAiRecommendationsResponse,
 } from '../types/aiRecommendation.types'
@@ -37,6 +36,7 @@ interface BackendAiRecommendationDto {
   extraPrompt?: string | null
   status: string
   exercises: BackendAiExerciseSuggestion[]
+  skippedUnconsentedCount?: number
   errorMessage?: string | null
   createdAt: string
   completedAt?: string | null
@@ -54,6 +54,7 @@ interface BackendTrainingPlanDto {
   effectiveDate: string
   effectiveTo: string
   createdAt: string
+  updatedAt?: string
 }
 
 interface BackendTrainingPlanVersionDto {
@@ -76,6 +77,8 @@ interface BackendClassListItemDto {
   coachId: number
   coachName: string
   status: string
+  startDate?: string
+  endDate?: string
 }
 
 interface BackendClassRosterItemDto {
@@ -84,10 +87,14 @@ interface BackendClassRosterItemDto {
   memberName: string
   memberCode?: string | null
   status: string
+  trainingGoal?: string | null
+  aiConsent?: boolean | null
 }
 
 interface BackendClassDetailDto extends BackendClassListItemDto {
   syllabus?: string | null
+  startDate?: string
+  endDate?: string
   roster: BackendClassRosterItemDto[]
 }
 
@@ -185,6 +192,7 @@ function mapBackendRecommendationToUi(
     errorMessage: dto.errorMessage ?? undefined,
     anonymizedContextSummary:
       'Ngữ cảnh đã được ẩn danh tự động phía máy chủ (loại bỏ tên, email, SĐT, khai báo PAR-Q+ và sinh hiệu theo FR-5.7 / NFR-4).',
+    skippedUnconsentedCount: dto.skippedUnconsentedCount ?? 0,
     exercises: (dto.exercises ?? []).map((ex, idx) => ({
       id: `ex-${dto.id}-${idx + 1}`,
       name: ex.name,
@@ -215,7 +223,7 @@ function mapBackendTrainingPlanToUi(
     content: dto.content,
     effectiveDate: dto.effectiveDate,
     versionNo: dto.currentVersionNo,
-    updatedAt: dto.createdAt,
+    updatedAt: dto.updatedAt ?? dto.createdAt,
     lastSource: 'MANUAL',
     versions: [],
   }
@@ -319,14 +327,17 @@ export async function listCoachClassesApi(
       name: cls.name,
       sportName: cls.sportName,
       level: cls.level ?? 'Cơ bản',
+      status: detail?.status ?? cls.status,
+      startDate: detail?.startDate ?? cls.startDate,
+      endDate: detail?.endDate ?? cls.endDate,
       syllabusSummary: detail?.syllabus ?? cls.courseName,
       members: (detail?.roster ?? []).map((r) => ({
         memberId: String(r.memberId),
         memberCode: r.memberCode ?? `HV-${r.memberId}`,
         fullName: r.memberName,
-        goal: 'Theo hồ sơ học viên',
+        goal: r.trainingGoal?.trim() || 'Chưa cập nhật mục tiêu',
         level: cls.level ?? 'Cơ bản',
-        aiConsent: true,
+        aiConsent: Boolean(r.aiConsent),
       })),
     }
   })
@@ -390,28 +401,40 @@ export async function listAiRecommendationsApi(
   }
 }
 
-/** UC49 (C05) — POST /api/ai/recommendations (202 Accepted) */
+/** UC49 (C05) — POST /api/ai/recommendations (returns AiRecommendationDto with exercises when DONE) */
 export async function createAiRecommendationApi(
   payload: CreateAiRecommendationRequest,
+  classesLookup?: CoachClassOption[],
   signal?: AbortSignal,
-): Promise<CreateAiRecommendationResponse> {
+): Promise<AiRecommendationDetail> {
   if (env.useMockApi) {
     const id = `ai-rec-${Date.now()}`
+    const cls = classesLookup?.find((c) => c.id === payload.classId)
+    const member =
+      payload.memberId && cls
+        ? cls.members.find((m) => m.memberId === payload.memberId)
+        : undefined
+    const skippedCount =
+      payload.scope === AI_RECOMMENDATION_SCOPE.Class && cls
+        ? cls.members.filter((m) => !m.aiConsent).length
+        : 0
     const newRec: AiRecommendationDetail = {
       id,
       classId: payload.classId,
-      className: payload.classId,
+      className: cls?.name ?? payload.classId,
       scope: payload.scope,
       memberId: payload.memberId,
+      memberName: member?.fullName,
       extraPrompt: payload.extraPrompt,
       status: AI_RECOMMENDATION_STATUS.Pending,
       createdAt: new Date().toISOString(),
       anonymizedContextSummary: 'Mock context',
+      skippedUnconsentedCount: skippedCount,
       exercises: [],
     }
     writeStoredRecommendations([newRec, ...readStoredRecommendations()])
     pendingTimers.set(id, Date.now() + 1200)
-    return { id, status: AI_RECOMMENDATION_STATUS.Pending }
+    return newRec
   }
 
   const dto = await httpRequest<BackendAiRecommendationDto>('/api/ai/recommendations', {
@@ -429,10 +452,7 @@ export async function createAiRecommendationApi(
     signal,
   })
 
-  return {
-    id: String(dto.id),
-    status: normalizeAiStatus(dto.status),
-  }
+  return mapBackendRecommendationToUi(dto, classesLookup)
 }
 
 /** UC49 (C05) — GET /api/ai/recommendations/{id} */
@@ -446,6 +466,47 @@ export async function getAiRecommendationByIdApi(
     const record = items.find((item) => item.id === id)
     if (!record) {
       throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'Không tìm thấy lần gợi ý AI.' })
+    }
+    const readyAt = pendingTimers.get(id)
+    if (record.status === AI_RECOMMENDATION_STATUS.Pending && readyAt !== undefined && Date.now() >= readyAt) {
+      pendingTimers.delete(id)
+      const completed: AiRecommendationDetail = {
+        ...record,
+        status: AI_RECOMMENDATION_STATUS.Completed,
+        completedAt: new Date().toISOString(),
+        exercises: [
+          {
+            id: `ex-${id}-1`,
+            name: 'Shadow Boxing kết hợp di chuyển chân',
+            setsOrDuration: '3 hiệp × 3 phút',
+            difficulty: EXERCISE_DIFFICULTY.Easy,
+            reason: 'Khởi động kỹ thuật cơ bản và nhịp thở.',
+            selected: true,
+          },
+          {
+            id: `ex-${id}-2`,
+            name: 'Combo 1-2-3 + phòng thủ slip/roll trên bao cát',
+            setsOrDuration: '4 hiệp × 2 phút',
+            difficulty: EXERCISE_DIFFICULTY.Medium,
+            reason: 'Tăng tốc độ ra đòn và phản xạ né đòn.',
+            selected: true,
+          },
+        ],
+      }
+      writeStoredRecommendations(items.map((item) => (item.id === id ? completed : item)))
+      const currentQuota = readStoredQuota()
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEYS.QUOTA,
+          JSON.stringify({
+            date: new Date().toISOString().slice(0, 10),
+            usedToday: Math.min(DAILY_LIMIT, currentQuota.usedToday + 1),
+          }),
+        )
+      } catch {
+        // ignore
+      }
+      return completed
     }
     return record
   }
@@ -508,6 +569,7 @@ export async function applyAiRecommendationApi(
         targetPlanId: payload.targetPlanId ? Number(payload.targetPlanId) : undefined,
         title: payload.title.trim(),
         effectiveDate: payload.effectiveDate,
+        effectiveTo: payload.effectiveTo || undefined,
       },
       signal,
     },
@@ -518,7 +580,7 @@ export async function applyAiRecommendationApi(
     versionNo: planDto.currentVersionNo,
     title: planDto.title,
     effectiveDate: planDto.effectiveDate,
-    updatedAt: planDto.createdAt,
+    updatedAt: planDto.updatedAt ?? planDto.createdAt,
   }
 }
 

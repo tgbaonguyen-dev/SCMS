@@ -62,8 +62,8 @@ export function CoachPortalLayout({
     <DashboardLayout
       portalLabel="Cổng Huấn luyện viên"
       navItems={navItems}
-      userFullName={session?.user.fullName ?? 'Nguyễn Minh Quân'}
-      userEmail={session?.user.email ?? 'quan.nguyen@kinetra.vn'}
+      userFullName={session?.user.fullName ?? 'Huấn luyện viên'}
+      userEmail={session?.user.email ?? ''}
       isLoggingOut={isLoggingOut}
       onLogout={() => {
         void logout()

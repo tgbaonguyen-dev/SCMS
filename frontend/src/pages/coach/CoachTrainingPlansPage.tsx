@@ -49,6 +49,7 @@ export function CoachTrainingPlansPage({
 }: CoachTrainingPlansPageProps) {
   const { session } = useAuth()
   const [coachClasses, setCoachClasses] = useState<CoachClassOption[]>([])
+  const [classesLoaded, setClassesLoaded] = useState(false)
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
   const [plans, setPlans] = useState<CoachTrainingPlan[]>([])
   const [expandedHistoryPlanId, setExpandedHistoryPlanId] = useState<string | null>(
@@ -57,45 +58,101 @@ export function CoachTrainingPlansPage({
   const [versionsByPlanId, setVersionsByPlanId] = useState<
     Record<string, CoachTrainingPlanVersion[]>
   >({})
+  const [loadingVersionsByPlanId, setLoadingVersionsByPlanId] = useState<Record<string, boolean>>(
+    {},
+  )
+  const [versionErrorByPlanId, setVersionErrorByPlanId] = useState<Record<string, string | null>>(
+    {},
+  )
 
-  const loadPlans = useCallback(async () => {
-    try {
+  // Load assigned classes once per session (switching class filter does not re-fetch classes/rosters)
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
       const coachFilterId =
         session?.user.role === USER_ROLE.Coach ? session.user.id : undefined
-      const classesList = await listCoachClassesApi(coachFilterId)
-      setCoachClasses(classesList)
-      const targetClassIds = selectedClassId
-        ? [selectedClassId]
-        : classesList.map((c) => c.id)
-      const list = await listCoachTrainingPlansApi(targetClassIds, classesList)
-      setPlans(list)
-    } catch {
-      setPlans([])
+      void listCoachClassesApi(coachFilterId, controller.signal)
+        .then((classesList) => {
+          if (!controller.signal.aborted) {
+            setCoachClasses(classesList)
+            setClassesLoaded(true)
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setCoachClasses([])
+            setClassesLoaded(true)
+          }
+        })
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
     }
-  }, [selectedClassId, session])
+  }, [session])
+
+  const loadPlans = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!classesLoaded) return
+      try {
+        const targetClassIds = selectedClassId
+          ? [selectedClassId]
+          : coachClasses.map((c) => c.id)
+        const list = await listCoachTrainingPlansApi(targetClassIds, coachClasses, signal)
+        if (!signal?.aborted) {
+          setPlans(list)
+        }
+      } catch {
+        if (!signal?.aborted) {
+          setPlans([])
+        }
+      }
+    },
+    [classesLoaded, coachClasses, selectedClassId],
+  )
 
   useEffect(() => {
+    const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void loadPlans()
+      void loadPlans(controller.signal)
     }, 0)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
   }, [loadPlans])
 
   // Fetch real version history via GET /api/training-plans/{id}/versions when expanded
   useEffect(() => {
     if (!expandedHistoryPlanId) return
-    if (versionsByPlanId[expandedHistoryPlanId]) return
+    if (versionsByPlanId[expandedHistoryPlanId] !== undefined) return
+    const planId = expandedHistoryPlanId
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void getTrainingPlanVersionsApi(expandedHistoryPlanId, controller.signal)
+      setLoadingVersionsByPlanId((prev) => ({ ...prev, [planId]: true }))
+      setVersionErrorByPlanId((prev) => ({ ...prev, [planId]: null }))
+      void getTrainingPlanVersionsApi(planId, controller.signal)
         .then((versions) => {
-          setVersionsByPlanId((prev) => ({
-            ...prev,
-            [expandedHistoryPlanId]: versions,
-          }))
+          if (!controller.signal.aborted) {
+            setVersionsByPlanId((prev) => ({
+              ...prev,
+              [planId]: versions,
+            }))
+          }
         })
-        .catch(() => {
-          // keep empty history if unavailable
+        .catch((err) => {
+          if (!controller.signal.aborted) {
+            setVersionErrorByPlanId((prev) => ({
+              ...prev,
+              [planId]:
+                err instanceof Error ? err.message : 'Không thể tải lịch sử phiên bản lúc này.',
+            }))
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setLoadingVersionsByPlanId((prev) => ({ ...prev, [planId]: false }))
+          }
         })
     }, 0)
     return () => {
@@ -166,7 +223,10 @@ export function CoachTrainingPlansPage({
           {sortedPlans.map((plan) => {
             const isHighlighted = plan.id === highlightPlanId
             const isHistoryOpen = expandedHistoryPlanId === plan.id
-            const versions = versionsByPlanId[plan.id] ?? plan.versions
+            const loadedVersions = versionsByPlanId[plan.id]
+            const versions = loadedVersions ?? plan.versions
+            const isVersionsLoading = Boolean(loadingVersionsByPlanId[plan.id])
+            const versionsError = versionErrorByPlanId[plan.id]
             return (
               <article
                 key={plan.id}
@@ -238,9 +298,15 @@ export function CoachTrainingPlansPage({
                     <h3 className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
                       Lịch sử các phiên bản (training_plan_versions)
                     </h3>
-                    {versions.length === 0 ? (
+                    {isVersionsLoading ? (
                       <p className="font-sans text-[12px] text-text-muted">
                         Đang tải lịch sử phiên bản...
+                      </p>
+                    ) : versionsError ? (
+                      <p className="font-sans text-[12px] text-error">{versionsError}</p>
+                    ) : versions.length === 0 ? (
+                      <p className="font-sans text-[12px] text-text-muted">
+                        Chưa có bản ghi lịch sử phiên bản cho kế hoạch này.
                       </p>
                     ) : (
                       <div className="flex flex-col gap-[8px]">
