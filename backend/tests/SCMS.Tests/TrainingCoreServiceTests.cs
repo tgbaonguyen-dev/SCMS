@@ -381,6 +381,52 @@ public class TrainingCoreServiceTests
     }
 
     [Fact]
+    public async Task GetTrainingPlanVersionsReturnsOnlyCurrentVersionToMember()
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        plan.TrainingPlanVersions.Add(new TrainingPlanVersion
+        {
+            Id = 2,
+            PlanId = 7,
+            VersionNo = 2,
+            Title = "v2",
+            Content = "Updated",
+            EffectiveFrom = new DateOnly(2026, 12, 10),
+            EffectiveTo = new DateOnly(2026, 12, 31)
+        });
+        var repo = new FakeTrainingCoreRepository { Plan = plan };
+        repo.EnrolledMemberIds.Add(10);
+
+        IReadOnlyList<TrainingPlanVersionDto> memberView =
+            await CreateService(repo, new StubCurrentUser(10, RoleCodes.Member)).GetTrainingPlanVersionsAsync(7);
+        IReadOnlyList<TrainingPlanVersionDto> coachView = await CreateService(repo).GetTrainingPlanVersionsAsync(7);
+
+        Assert.Equal(2, Assert.Single(memberView).VersionNo);
+        Assert.Equal(2, coachView.Count);
+    }
+
+    [Theory]
+    [InlineData(151, 5)]
+    [InlineData(10, 21)]
+    public async Task SaveSessionResultsRejectsTooLongMetricNameOrUnit(int nameLength, int unitLength)
+    {
+        var service = CreateService(new FakeTrainingCoreRepository());
+
+        await Assert.ThrowsAsync<ValidationException>(() => service.SaveSessionResultsAsync(5, new SaveSessionResultsRequest
+        {
+            Items =
+            [
+                new SessionResultItemInput
+                {
+                    MemberId = 10,
+                    CompletionLevel = 4,
+                    Metrics = [new SessionResultMetricDto { Name = new string('a', nameLength), Value = "90", Unit = new string('s', unitLength) }]
+                }
+            ]
+        }));
+    }
+
+    [Fact]
     public async Task GetTrainingPlanVersionsRejectsMemberWhoIsNotEnrolled()
     {
         var repo = new FakeTrainingCoreRepository { Plan = CreatePlan(memberId: null) };
@@ -759,6 +805,7 @@ public class TrainingCoreServiceTests
             new UpdateTrainingPlanRequestValidator(),
             new CreateProgressNoteRequestValidator(),
             new UpdateProgressNoteRequestValidator(),
+            new SaveSessionResultsRequestValidator(),
             NullLogger<TrainingCoreService>.Instance);
     }
 

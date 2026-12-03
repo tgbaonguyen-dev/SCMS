@@ -101,8 +101,20 @@ public class ClassService : IClassService
             }
         }
 
-        // Only Managers and the assigned Coach may view member health flags/injury notes (UC10/UC24).
-        bool includeHealth = isManager || isClassCoach;
+        // Managers and the assigned Coach see member health flags/injury notes (UC10/UC24).
+        // A substitute coach sees them too on the Vietnam day they teach a non-cancelled session,
+        // matching the member card rule in TrainingCoreService.GetClassMemberProfileAsync.
+        bool isSubstituteToday = false;
+        if (_currentUser.RoleCode == RoleCodes.Coach && !isClassCoach)
+        {
+            DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
+            isSubstituteToday = cls.Sessions.Any(s =>
+                s.CoachId == _currentUser.UserId
+                && s.Status != SessionStatuses.Cancelled
+                && ScheduleTimeHelper.ToVietnamDate(s.StartsAt) == todayVn);
+        }
+
+        bool includeHealth = isManager || isClassCoach || isSubstituteToday;
         return ClassDetailDto.From(cls, includeHealth);
     }
 

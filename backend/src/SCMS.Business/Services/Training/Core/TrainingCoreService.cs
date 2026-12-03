@@ -24,6 +24,7 @@ public class TrainingCoreService : ITrainingCoreService
     private readonly IValidator<UpdateTrainingPlanRequest> _updatePlanValidator;
     private readonly IValidator<CreateProgressNoteRequest> _createNoteValidator;
     private readonly IValidator<UpdateProgressNoteRequest> _updateNoteValidator;
+    private readonly IValidator<SaveSessionResultsRequest> _saveResultsValidator;
     private readonly ILogger<TrainingCoreService> _logger;
 
     public TrainingCoreService(
@@ -34,6 +35,7 @@ public class TrainingCoreService : ITrainingCoreService
         IValidator<UpdateTrainingPlanRequest> updatePlanValidator,
         IValidator<CreateProgressNoteRequest> createNoteValidator,
         IValidator<UpdateProgressNoteRequest> updateNoteValidator,
+        IValidator<SaveSessionResultsRequest> saveResultsValidator,
         ILogger<TrainingCoreService> logger)
     {
         _trainingRepository = trainingRepository;
@@ -43,6 +45,7 @@ public class TrainingCoreService : ITrainingCoreService
         _updatePlanValidator = updatePlanValidator;
         _createNoteValidator = createNoteValidator;
         _updateNoteValidator = updateNoteValidator;
+        _saveResultsValidator = saveResultsValidator;
         _logger = logger;
     }
 
@@ -155,6 +158,8 @@ public class TrainingCoreService : ITrainingCoreService
         SaveSessionResultsRequest request,
         CancellationToken ct = default)
     {
+        await ValidationHelper.ValidateAndThrowAsync(_saveResultsValidator, request, ct);
+
         Session? session = await _trainingRepository.GetSessionWithRosterAndResultsForUpdateAsync(sessionId, ct);
         if (session == null)
         {
@@ -391,10 +396,15 @@ public class TrainingCoreService : ITrainingCoreService
             throw new ForbiddenException("Bạn không có quyền xem kế hoạch cá nhân của học viên khác.");
         }
 
-        return plan.TrainingPlanVersions
-            .OrderByDescending(v => v.VersionNo)
-            .Select(TrainingPlanVersionDto.From)
-            .ToList();
+        IEnumerable<TrainingPlanVersion> versions = plan.TrainingPlanVersions.OrderByDescending(v => v.VersionNo);
+
+        // UC47: a member only sees the current (latest) version; the history is for coaches and managers.
+        if (_currentUser.RoleCode == RoleCodes.Member)
+        {
+            versions = versions.Take(1);
+        }
+
+        return versions.Select(TrainingPlanVersionDto.From).ToList();
     }
 
     public async Task<PagedResult<ProgressNoteDto>> GetProgressNotesAsync(

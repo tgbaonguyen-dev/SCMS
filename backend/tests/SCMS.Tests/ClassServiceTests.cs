@@ -97,6 +97,28 @@ public class ClassServiceTests
         Assert.Null(dto.Roster[0].HasHealthFlag);
     }
 
+    [Fact]
+    public async Task GetByIdAsyncShowsHealthInfoToSubstituteCoachOnTeachingDay()
+    {
+        Class cls = BuildClass();
+        DateTime nowUtc = DateTime.UtcNow;
+        cls.Sessions.Add(new Session
+        {
+            Id = 2,
+            SeqNo = 2,
+            CoachId = 8,
+            IsSubstitute = true,
+            Status = SessionStatuses.Scheduled,
+            StartsAt = nowUtc,
+            EndsAt = nowUtc.AddHours(1)
+        });
+        var service = CreateService(cls, new FakeUser(8, RoleCodes.Coach));
+
+        ClassDetailDto dto = await service.GetByIdAsync(1);
+
+        Assert.True(dto.Roster[0].HasHealthFlag);
+    }
+
     [Theory]
     [InlineData(RoleCodes.Manager, true)]
     [InlineData(RoleCodes.Receptionist, false)]
