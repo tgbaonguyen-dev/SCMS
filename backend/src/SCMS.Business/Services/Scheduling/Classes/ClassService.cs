@@ -87,8 +87,9 @@ public class ClassService : IClassService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
         }
 
-        // Receptionists are hidden from member health flags/injury notes (UC10/UC24).
-        bool includeHealth = _currentUser.RoleCode != "RECEPTIONIST";
+        // Only Managers and the assigned Coach may view member health flags/injury notes (UC10/UC24).
+        bool includeHealth = _currentUser.RoleCode == "MANAGER"
+            || (_currentUser.RoleCode == "COACH" && cls.CoachId == _currentUser.UserId);
         return ClassDetailDto.From(cls, includeHealth);
     }
 

@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.Memberships;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Membership;
 
 [ApiController]
+[Authorize]
 [Route("api/memberships")]
 public class MembershipsController : ControllerBase
 {
@@ -15,16 +18,17 @@ public class MembershipsController : ControllerBase
         _membershipService = membershipService;
     }
 
-    // TODO: enforce MEMBER role once Identity/RBAC middleware is merged.
     [HttpGet("me")]
+    [Authorize(Roles = RoleCodes.Member)]
     public async Task<ActionResult<MemberMembershipsResponse>> GetMyMemberships(CancellationToken ct)
     {
         MemberMembershipsResponse result = await _membershipService.GetMyMembershipsAsync(ct);
         return Ok(result);
     }
 
-    // TODO: enforce MEMBER or membership.sell permission once Identity/RBAC middleware is merged.
+    // TODO: tighten non-member callers to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
     [HttpPost("preview")]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<MembershipPreviewDto>> Preview(
         [FromBody] PreviewMembershipRequest request,
         CancellationToken ct)
@@ -33,8 +37,9 @@ public class MembershipsController : ControllerBase
         return Ok(preview);
     }
 
-    // TODO: enforce MEMBER or membership.sell permission once Identity/RBAC middleware is merged.
+    // TODO: tighten non-member callers to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
     [HttpPost("purchase")]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<PurchaseMembershipResultDto>> Purchase(
         [FromBody] PurchaseMembershipRequest request,
         CancellationToken ct)
@@ -43,8 +48,9 @@ public class MembershipsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // TODO: enforce membership.adjust permission once Identity/RBAC middleware is merged.
+    // TODO: tighten to [RequirePermission("membership.adjust")] once dynamic RBAC (UC13) merges.
     [HttpPost("{id:int}/adjust-days")]
+    [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist)]
     public async Task<ActionResult<MembershipItemDto>> AdjustDays(
         int id,
         [FromBody] AdjustMembershipDaysRequest request,

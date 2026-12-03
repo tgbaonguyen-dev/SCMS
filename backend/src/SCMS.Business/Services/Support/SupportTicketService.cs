@@ -57,8 +57,9 @@ public class SupportTicketService : ISupportTicketService
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
-        // Members can only view their own tickets.
-        int? scopedOwner = _currentUser.RoleCode == "MEMBER" ? _currentUser.UserId : memberId;
+        // Only Managers and Receptionists can view all tickets; Members and Coaches only see their own.
+        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        int? scopedOwner = isTicketHandler ? memberId : _currentUser.UserId;
 
         var (items, totalCount) = await _ticketRepository.GetPagedAsync(
             status, category, scopedOwner, safePage, safePageSize, ct);
@@ -78,7 +79,8 @@ public class SupportTicketService : ISupportTicketService
             throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
         }
 
-        if (_currentUser.RoleCode == "MEMBER" && ticket.OwnerId != _currentUser.UserId)
+        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        if (!isTicketHandler && ticket.OwnerId != _currentUser.UserId && ticket.CreatedBy != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền xem phiếu hỗ trợ của người khác.");
         }
@@ -111,9 +113,20 @@ public class SupportTicketService : ISupportTicketService
             }
         }
 
-        int ownerId = (_currentUser.RoleCode == "MEMBER" || !request.OwnerId.HasValue)
-            ? _currentUser.UserId
-            : request.OwnerId.Value;
+        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        if (_currentUser.RoleCode == "COACH" && category != TicketCategories.Facility)
+        {
+            throw new ForbiddenException("Huấn luyện viên chỉ được tạo phiếu báo hỏng cơ sở vật chất (FACILITY).");
+        }
+
+        if (!isTicketHandler && request.OwnerId.HasValue && request.OwnerId.Value != _currentUser.UserId)
+        {
+            throw new ForbiddenException("Bạn không có quyền tạo phiếu hỗ trợ hộ người khác.");
+        }
+
+        int ownerId = (isTicketHandler && request.OwnerId.HasValue)
+            ? request.OwnerId.Value
+            : _currentUser.UserId;
 
         DateTime now = DateTime.UtcNow;
         var ticket = new SupportTicket
@@ -152,7 +165,8 @@ public class SupportTicketService : ISupportTicketService
             throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
         }
 
-        if (_currentUser.RoleCode == "MEMBER" && ticket.OwnerId != _currentUser.UserId)
+        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        if (!isTicketHandler && ticket.OwnerId != _currentUser.UserId && ticket.CreatedBy != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền phản hồi phiếu hỗ trợ của người khác.");
         }

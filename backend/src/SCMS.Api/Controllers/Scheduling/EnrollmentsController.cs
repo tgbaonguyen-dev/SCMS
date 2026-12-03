@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Scheduling.Enrollments;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Scheduling;
 
 [ApiController]
+[Authorize]
 [Route("api/enrollments")]
 public class EnrollmentsController : ControllerBase
 {
@@ -15,8 +18,9 @@ public class EnrollmentsController : ControllerBase
         _enrollmentService = enrollmentService;
     }
 
-    // TODO: enforce MEMBER or enrollment.create permission once Identity/RBAC middleware is merged.
+    // TODO: tighten non-member callers to [RequirePermission("enrollment.create")] once dynamic RBAC (UC13) merges.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<EnrollmentResultDto>> Enroll(
         [FromBody] CreateEnrollmentRequest request,
         CancellationToken ct)
@@ -25,8 +29,9 @@ public class EnrollmentsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // TODO: enforce owner or enrollment.cancel permission once Identity/RBAC middleware is merged.
+    // TODO: tighten non-member callers to [RequirePermission("enrollment.cancel")] once dynamic RBAC (UC13) merges.
     [HttpPost("{id:int}/cancel")]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<EnrollmentResultDto>> Cancel(
         int id,
         [FromBody] CancelEnrollmentRequest? request,
@@ -36,8 +41,8 @@ public class EnrollmentsController : ControllerBase
         return Ok(result);
     }
 
-    // TODO: enforce MEMBER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/cancelled-class-choice")]
+    [Authorize(Roles = RoleCodes.Member)]
     public async Task<ActionResult<EnrollmentResultDto>> ChooseCancelledClassOption(
         int id,
         [FromBody] CancelledClassChoiceRequest request,

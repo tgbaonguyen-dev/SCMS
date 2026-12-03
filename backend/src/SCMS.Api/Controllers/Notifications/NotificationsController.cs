@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Notifications;
@@ -5,6 +6,7 @@ using SCMS.Business.Services.Notifications;
 namespace SCMS.Api.Controllers.Notifications;
 
 [ApiController]
+[Authorize]
 [Route("api/notifications")]
 public class NotificationsController : ControllerBase
 {
@@ -15,7 +17,6 @@ public class NotificationsController : ControllerBase
         _notificationService = notificationService;
     }
 
-    // TODO: enforce [Authorize] once Identity/JWT middleware is merged.
     [HttpGet("me")]
     public async Task<ActionResult<NotificationPagedResponse>> GetMyNotifications(
         [FromQuery] bool unreadOnly = false,
@@ -26,7 +27,6 @@ public class NotificationsController : ControllerBase
         return Ok(await _notificationService.GetMyNotificationsAsync(unreadOnly, page, pageSize, ct));
     }
 
-    // TODO: enforce [Authorize] once Identity/JWT middleware is merged.
     [HttpPatch("{id:long}/read")]
     public async Task<IActionResult> MarkRead(long id, CancellationToken ct)
     {
@@ -34,7 +34,6 @@ public class NotificationsController : ControllerBase
         return NoContent();
     }
 
-    // TODO: enforce [Authorize] once Identity/JWT middleware is merged.
     [HttpPost("me/read-all")]
     public async Task<IActionResult> MarkAllRead(CancellationToken ct)
     {

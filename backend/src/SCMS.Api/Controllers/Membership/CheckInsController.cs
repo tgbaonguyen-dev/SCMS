@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.CheckIns;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Membership;
 
 [ApiController]
+[Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist)]
 [Route("api/check-ins")]
 public class CheckInsController : ControllerBase
 {
@@ -16,7 +19,7 @@ public class CheckInsController : ControllerBase
         _checkInService = checkInService;
     }
 
-    // TODO: enforce checkin.create permission once Identity/RBAC middleware is merged.
+    // TODO: tighten to [RequirePermission("checkin.create")] once dynamic RBAC (UC13) merges.
     [HttpPost]
     public async Task<ActionResult<CheckInResultDto>> Create(
         [FromBody] CreateCheckInRequest request,
@@ -26,7 +29,7 @@ public class CheckInsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // TODO: enforce member.view permission once Identity/RBAC middleware is merged.
+    // TODO: tighten to [RequirePermission("member.view")] once dynamic RBAC (UC13) merges.
     [HttpGet]
     public async Task<ActionResult<PagedResult<CheckInListItemDto>>> GetList(
         [FromQuery] int? memberId,

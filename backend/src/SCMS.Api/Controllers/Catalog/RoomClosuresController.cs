@@ -1,19 +1,22 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Catalog;
 
 [ApiController]
+[Authorize]
 [Route("api/room-closures")]
 public class RoomClosuresController : ControllerBase
 {
-    private readonly IRoomClosureService _roomClosureService;
+    private readonly IRoomClosureService _closureService;
 
-    public RoomClosuresController(IRoomClosureService roomClosureService)
+    public RoomClosuresController(IRoomClosureService closureService)
     {
-        _roomClosureService = roomClosureService;
+        _closureService = closureService;
     }
 
     [HttpGet]
@@ -25,36 +28,36 @@ public class RoomClosuresController : ControllerBase
         [FromQuery] int? pageSize,
         CancellationToken ct)
     {
-        PagedResult<RoomClosureDto> result = await _roomClosureService.GetListAsync(
+        PagedResult<RoomClosureDto> result = await _closureService.GetListAsync(
             roomId, fromDate, toDate, page, pageSize, ct);
         return Ok(result);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("preview-conflicts")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClosureConflictPreviewDto>> PreviewConflicts(
         [FromBody] PreviewRoomClosureConflictsRequest request,
         CancellationToken ct)
     {
-        ClosureConflictPreviewDto preview = await _roomClosureService.PreviewConflictsAsync(request, ct);
+        ClosureConflictPreviewDto preview = await _closureService.PreviewConflictsAsync(request, ct);
         return Ok(preview);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<RoomClosureDto>> Create(
         [FromBody] CreateRoomClosureRequest request,
         CancellationToken ct)
     {
-        RoomClosureDto created = await _roomClosureService.CreateAsync(request, ct);
+        RoomClosureDto created = await _closureService.CreateAsync(request, ct);
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Cancel(int id, CancellationToken ct)
     {
-        await _roomClosureService.CancelAsync(id, ct);
+        await _closureService.CancelAsync(id, ct);
         return NoContent();
     }
 }

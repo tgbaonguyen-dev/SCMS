@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
+using SCMS.Domain.Entities;
+
 namespace SCMS.Api.Controllers.Membership;
 
 [ApiController]
+[Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist)]
 [Route("api/membership-plans")]
 public class MembershipPlansController : ControllerBase
 {
@@ -15,7 +19,7 @@ public class MembershipPlansController : ControllerBase
         _membershipPlanService = membershipPlanService;
     }
 
-    // TODO: enforce MANAGER or membership.sell permission once Identity/RBAC middleware is merged.
+    // TODO: tighten to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
     [HttpGet]
     public async Task<ActionResult<PagedResult<MembershipPlanDto>>> GetList(
         [FromQuery] string? search,
@@ -29,6 +33,7 @@ public class MembershipPlansController : ControllerBase
         return Ok(result);
     }
 
+    // TODO: tighten to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
     [HttpGet("{id:int}")]
     public async Task<ActionResult<MembershipPlanDto>> GetById(int id, CancellationToken ct)
     {
@@ -36,8 +41,8 @@ public class MembershipPlansController : ControllerBase
         return Ok(plan);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<MembershipPlanDto>> Create(
         [FromBody] CreateMembershipPlanRequest request,
         CancellationToken ct)
@@ -46,8 +51,8 @@ public class MembershipPlansController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<MembershipPlanDto>> Update(
         int id,
         [FromBody] UpdateMembershipPlanRequest request,
@@ -57,8 +62,8 @@ public class MembershipPlansController : ControllerBase
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await _membershipPlanService.DeleteAsync(id, ct);

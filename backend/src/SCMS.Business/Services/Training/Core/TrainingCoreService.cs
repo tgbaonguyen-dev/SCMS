@@ -44,6 +44,7 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
         }
 
+        EnsureCoachOwnsSession(session);
         return BuildAttendanceResponse(session);
     }
 
@@ -58,6 +59,7 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
         }
 
+        EnsureCoachOwnsSession(session);
         EnforceAttendanceCutoff(session, request.OverrideReason);
 
         HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
@@ -117,6 +119,7 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
         }
 
+        EnsureCoachOwnsSession(session);
         return BuildResultsResponse(session);
     }
 
@@ -131,6 +134,7 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
         }
 
+        EnsureCoachOwnsSession(session);
         EnforceAttendanceCutoff(session, request.OverrideReason);
 
         HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
@@ -215,6 +219,8 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
         }
 
+        EnsureCoachOwnsClass(cls);
+
         string scope = request.Scope.Trim().ToUpperInvariant();
         int? targetMemberId = scope == "MEMBER" ? request.MemberId : null;
         if (targetMemberId.HasValue && !cls.Enrollments.Any(e => e.MemberId == targetMemberId.Value))
@@ -272,6 +278,8 @@ public class TrainingCoreService : ITrainingCoreService
         {
             throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {planId}.");
         }
+
+        EnsureCoachOwnsClass(plan.Class);
 
         int nextVersion = plan.TrainingPlanVersions.Select(v => v.VersionNo).DefaultIfEmpty(0).Max() + 1;
         DateOnly effectiveFrom = request.EffectiveDate;
@@ -362,6 +370,8 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
         }
 
+        EnsureCoachOwnsClass(cls);
+
         var note = new ProgressNote
         {
             ClassId = classId,
@@ -432,6 +442,29 @@ public class TrainingCoreService : ITrainingCoreService
         DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
         DateOnly sessionDateVn = ScheduleTimeHelper.ToVietnamDate(session.StartsAt);
         return todayVn <= sessionDateVn;
+    }
+
+    private void EnsureCoachOwnsSession(Session session)
+    {
+        if (_currentUser.RoleCode != "COACH")
+        {
+            return;
+        }
+
+        bool isAssignedCoach = session.CoachId == _currentUser.UserId
+            || session.Class.CoachId == _currentUser.UserId;
+        if (!isAssignedCoach)
+        {
+            throw new ForbiddenException("Bạn chỉ có quyền điểm danh và ghi kết quả cho buổi học mình phụ trách.");
+        }
+    }
+
+    private void EnsureCoachOwnsClass(Class cls)
+    {
+        if (_currentUser.RoleCode == "COACH" && cls.CoachId != _currentUser.UserId)
+        {
+            throw new ForbiddenException("Bạn chỉ có quyền thao tác với lớp học mình phụ trách.");
+        }
     }
 
     private void EnforceAttendanceCutoff(Session session, string? overrideReason)

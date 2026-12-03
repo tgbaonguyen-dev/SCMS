@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Catalog.Rooms;
-
 using SCMS.Business.Services.Interfaces;
+using SCMS.Domain.Entities;
+
 namespace SCMS.Api.Controllers.Catalog;
 
 [ApiController]
+[Authorize]
 [Route("api/rooms")]
 public class RoomsController : ControllerBase
 {
@@ -38,24 +41,24 @@ public class RoomsController : ControllerBase
         return Ok(room);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<RoomDetailDto>> Create([FromBody] CreateRoomRequest request, CancellationToken ct)
     {
         RoomDetailDto created = await _roomService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<RoomDetailDto>> Update(int id, [FromBody] UpdateRoomRequest request, CancellationToken ct)
     {
         RoomDetailDto updated = await _roomService.UpdateAsync(id, request, ct);
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}/equipment")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<IReadOnlyList<RoomEquipmentItemDto>>> SyncEquipment(
         int id,
         [FromBody] SyncRoomEquipmentRequest request,

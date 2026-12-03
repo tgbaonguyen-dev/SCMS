@@ -1,23 +1,20 @@
+using System.Globalization;
 using System.Security.Claims;
 using SCMS.Business.Common.Auth;
 
 namespace SCMS.Api.Auth;
 
 /// <summary>
-/// Resolves current user from HttpContext JWT claims, with an explicit Development fallback
-/// using X-Dev-User-Id / X-Dev-User-Role headers (defaulting to seeded manager id=1) until JWT auth merges.
+/// Resolves the authenticated user strictly from verified JWT claims on HttpContext.User.
+/// Unauthenticated requests never fall back to a default user or role.
 /// </summary>
 public class HttpCurrentUserAccessor : ICurrentUserAccessor
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IHostEnvironment _environment;
 
-    public HttpCurrentUserAccessor(
-        IHttpContextAccessor httpContextAccessor,
-        IHostEnvironment environment)
+    public HttpCurrentUserAccessor(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
-        _environment = environment;
     }
 
     public int UserId
@@ -25,29 +22,17 @@ public class HttpCurrentUserAccessor : ICurrentUserAccessor
         get
         {
             HttpContext? ctx = _httpContextAccessor.HttpContext;
-            if (ctx == null)
+            if (ctx?.User?.Identity?.IsAuthenticated != true)
             {
-                return 1;
+                return 0;
             }
 
-            string? claimValue = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? ctx.User.FindFirstValue("sub");
+            string? claimValue = ctx.User.FindFirstValue("sub")
+                ?? ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            if (int.TryParse(claimValue, out int parsedClaimId) && parsedClaimId > 0)
-            {
-                return parsedClaimId;
-            }
-
-            // TODO: remove Development header fallback once JWT authentication middleware is merged.
-            if (_environment.IsDevelopment() &&
-                ctx.Request.Headers.TryGetValue("X-Dev-User-Id", out var headerValues) &&
-                int.TryParse(headerValues.FirstOrDefault(), out int parsedHeaderId) &&
-                parsedHeaderId > 0)
-            {
-                return parsedHeaderId;
-            }
-
-            return 1;
+            return int.TryParse(claimValue, NumberStyles.None, CultureInfo.InvariantCulture, out int userId) && userId > 0
+                ? userId
+                : 0;
         }
     }
 
@@ -56,45 +41,19 @@ public class HttpCurrentUserAccessor : ICurrentUserAccessor
         get
         {
             HttpContext? ctx = _httpContextAccessor.HttpContext;
-            if (ctx == null)
+            if (ctx?.User?.Identity?.IsAuthenticated != true)
             {
-                return "MANAGER";
+                return string.Empty;
             }
 
-            string? roleClaim = ctx.User.FindFirstValue(ClaimTypes.Role)
-                ?? ctx.User.FindFirstValue("role");
+            string? roleClaim = ctx.User.FindFirstValue("role")
+                ?? ctx.User.FindFirstValue(ClaimTypes.Role);
 
-            if (!string.IsNullOrWhiteSpace(roleClaim))
-            {
-                return roleClaim.Trim().ToUpperInvariant();
-            }
-
-            // TODO: remove Development header fallback once JWT authentication middleware is merged.
-            if (_environment.IsDevelopment() &&
-                ctx.Request.Headers.TryGetValue("X-Dev-User-Role", out var headerValues))
-            {
-                string? rawRole = headerValues.FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(rawRole))
-                {
-                    return rawRole.Trim().ToUpperInvariant();
-                }
-            }
-
-            return "MANAGER";
+            return string.IsNullOrWhiteSpace(roleClaim)
+                ? string.Empty
+                : roleClaim.Trim().ToUpperInvariant();
         }
     }
 
-    public bool IsAuthenticated
-    {
-        get
-        {
-            HttpContext? ctx = _httpContextAccessor.HttpContext;
-            if (ctx?.User?.Identity?.IsAuthenticated == true)
-            {
-                return true;
-            }
-
-            return _environment.IsDevelopment();
-        }
-    }
+    public bool IsAuthenticated => _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated == true;
 }

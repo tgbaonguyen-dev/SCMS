@@ -89,6 +89,11 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
         }
 
+        if (_currentUser.RoleCode == "COACH" && cls.CoachId != _currentUser.UserId)
+        {
+            throw new ForbiddenException("Bạn chỉ có quyền gửi tin nhắn cho lớp học mình phụ trách.");
+        }
+
         string scope = request.RecipientScope.Trim().ToUpperInvariant();
         bool isClassWide = scope == "CLASS";
         List<int> recipientIds;
@@ -446,6 +451,11 @@ public class TrainingExtendedService : ITrainingExtendedService
         if (cls == null)
         {
             throw new NotFoundException($"Không tìm thấy lớp học với mã {request.ClassId}.");
+        }
+
+        if (_currentUser.RoleCode == "COACH" && cls.CoachId != _currentUser.UserId)
+        {
+            throw new ForbiddenException("Bạn chỉ có quyền tạo gợi ý AI cho lớp học mình phụ trách.");
         }
 
         string scope = request.Scope.Trim().ToUpperInvariant();

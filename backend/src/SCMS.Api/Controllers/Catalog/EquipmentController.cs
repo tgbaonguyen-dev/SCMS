@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Catalog.Equipments;
-
 using SCMS.Business.Services.Interfaces;
+using SCMS.Domain.Entities;
+
 namespace SCMS.Api.Controllers.Catalog;
 
 [ApiController]
+[Authorize]
 [Route("api/equipment")]
 public class EquipmentController : ControllerBase
 {
@@ -35,16 +38,16 @@ public class EquipmentController : ControllerBase
         return Ok(equipment);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<EquipmentDto>> Create([FromBody] CreateEquipmentRequest request, CancellationToken ct)
     {
         EquipmentDto created = await _equipmentService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<EquipmentDto>> Update(int id, [FromBody] UpdateEquipmentRequest request, CancellationToken ct)
     {
         EquipmentDto updated = await _equipmentService.UpdateAsync(id, request, ct);

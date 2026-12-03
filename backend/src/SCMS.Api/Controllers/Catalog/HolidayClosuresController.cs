@@ -1,18 +1,21 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Catalog;
 
 [ApiController]
+[Authorize]
 [Route("api/holiday-closures")]
 public class HolidayClosuresController : ControllerBase
 {
-    private readonly IHolidayClosureService _holidayClosureService;
+    private readonly IHolidayClosureService _holidayService;
 
-    public HolidayClosuresController(IHolidayClosureService holidayClosureService)
+    public HolidayClosuresController(IHolidayClosureService holidayService)
     {
-        _holidayClosureService = holidayClosureService;
+        _holidayService = holidayService;
     }
 
     [HttpGet]
@@ -20,35 +23,35 @@ public class HolidayClosuresController : ControllerBase
         [FromQuery] int? year,
         CancellationToken ct)
     {
-        IReadOnlyList<HolidayClosureDto> items = await _holidayClosureService.GetByYearAsync(year, ct);
+        IReadOnlyList<HolidayClosureDto> items = await _holidayService.GetByYearAsync(year, ct);
         return Ok(items);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("preview-conflicts")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClosureConflictPreviewDto>> PreviewConflicts(
         [FromBody] PreviewHolidayClosureConflictsRequest request,
         CancellationToken ct)
     {
-        ClosureConflictPreviewDto preview = await _holidayClosureService.PreviewConflictsAsync(request, ct);
+        ClosureConflictPreviewDto preview = await _holidayService.PreviewConflictsAsync(request, ct);
         return Ok(preview);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<HolidayClosureDto>> Create(
         [FromBody] CreateHolidayClosureRequest request,
         CancellationToken ct)
     {
-        HolidayClosureDto created = await _holidayClosureService.CreateAsync(request, ct);
+        HolidayClosureDto created = await _holidayService.CreateAsync(request, ct);
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        await _holidayClosureService.DeleteAsync(id, ct);
+        await _holidayService.DeleteAsync(id, ct);
         return NoContent();
     }
 }

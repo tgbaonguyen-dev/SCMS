@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Scheduling.Classes;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Scheduling;
 
 [ApiController]
+[Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Coach + "," + RoleCodes.Receptionist)]
 [Route("api/classes")]
 public class ClassesController : ControllerBase
 {
@@ -32,6 +35,7 @@ public class ClassesController : ControllerBase
         return Ok(result);
     }
 
+    // TODO: tighten non-owner roster access to [RequirePermission("class.roster_all")] once dynamic RBAC (UC13) merges.
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ClassDetailDto>> GetById(int id, CancellationToken ct)
     {
@@ -39,8 +43,8 @@ public class ClassesController : ControllerBase
         return Ok(detail);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpGet("eligible-rooms")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<IReadOnlyList<EligibleRoomDto>>> GetEligibleRooms(
         [FromQuery] int courseId,
         [FromQuery] short maxStudents = 1,
@@ -50,8 +54,8 @@ public class ClassesController : ControllerBase
         return Ok(rooms);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("preview-schedule")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<PreviewScheduleResponse>> PreviewSchedule(
         [FromBody] PreviewScheduleRequest request,
         CancellationToken ct)
@@ -60,16 +64,16 @@ public class ClassesController : ControllerBase
         return Ok(preview);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClassDetailDto>> Create([FromBody] CreateClassRequest request, CancellationToken ct)
     {
         ClassDetailDto created = await _classService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClassDetailDto>> Update(
         int id,
         [FromBody] UpdateClassRequest request,
@@ -79,16 +83,16 @@ public class ClassesController : ControllerBase
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/open")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClassDetailDto>> Open(int id, CancellationToken ct)
     {
         ClassDetailDto opened = await _classService.OpenAsync(id, ct);
         return Ok(opened);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/change-coach")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClassDetailDto>> ChangeCoach(
         int id,
         [FromBody] ChangeClassCoachRequest request,
@@ -98,8 +102,8 @@ public class ClassesController : ControllerBase
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/cancel")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<ClassDetailDto>> Cancel(
         int id,
         [FromBody] CancelClassRequest request,
@@ -109,8 +113,8 @@ public class ClassesController : ControllerBase
         return Ok(cancelled);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await _classService.DeleteAsync(id, ct);

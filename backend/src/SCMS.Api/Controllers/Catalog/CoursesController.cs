@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Catalog.Courses;
-
 using SCMS.Business.Services.Interfaces;
+using SCMS.Domain.Entities;
+
 namespace SCMS.Api.Controllers.Catalog;
 
 [ApiController]
+[Authorize]
 [Route("api/courses")]
 public class CoursesController : ControllerBase
 {
@@ -37,32 +40,32 @@ public class CoursesController : ControllerBase
         return Ok(course);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<CourseDto>> Create([FromBody] CreateCourseRequest request, CancellationToken ct)
     {
         CourseDto created = await _courseService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<CourseDto>> Update(int id, [FromBody] UpdateCourseRequest request, CancellationToken ct)
     {
         CourseDto updated = await _courseService.UpdateAsync(id, request, ct);
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/discontinue")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<CourseDto>> Discontinue(int id, CancellationToken ct)
     {
         CourseDto updated = await _courseService.DiscontinueAsync(id, ct);
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await _courseService.DeleteAsync(id, ct);

@@ -213,9 +213,17 @@ public class MembershipService : IMembershipService
 
     private int ResolveTargetMemberId(int? requestedMemberId)
     {
-        return (_currentUser.RoleCode == "MEMBER" || !requestedMemberId.HasValue)
-            ? _currentUser.UserId
-            : requestedMemberId.Value;
+        if (_currentUser.RoleCode == "MEMBER")
+        {
+            if (requestedMemberId.HasValue && requestedMemberId.Value != _currentUser.UserId)
+            {
+                throw new ForbiddenException("Học viên chỉ được thực hiện thao tác cho chính mình.");
+            }
+
+            return _currentUser.UserId;
+        }
+
+        return requestedMemberId ?? _currentUser.UserId;
     }
 
     private async Task<MembershipPlan> LoadActivePlanAsync(int planId, CancellationToken ct)
