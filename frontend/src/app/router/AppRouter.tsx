@@ -10,6 +10,7 @@ import {
   type LogoutReason,
 } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
+import { CoachProfilePage } from '@/pages/coach/CoachProfilePage'
 import { ErrorPage } from '@/pages/shared/ErrorPage'
 import { InternalPortalRoute } from './InternalPortalRoute'
 import { ActivateAccountPage } from '@/pages/auth/ActivateAccountPage'
@@ -169,6 +170,7 @@ export function AppRouter() {
       [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN (C03) | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên (C06) | SCMS',
+      [ROUTES.COACH.PROFILE]: 'Kinetra — Hồ sơ Huấn luyện viên | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
       [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
@@ -465,6 +467,7 @@ export function AppRouter() {
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
     case ROUTES.COACH.MEMBER_PROFILE:
+    case ROUTES.COACH.PROFILE:
     case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
       const staffRoute = internalRoutes.find((route) => route.path === pathname)
@@ -573,6 +576,8 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.COACH.PROFILE) {
+        content = <CoachProfilePage key={session.signInId} userId={session.user.id} />
       } else if (pathname === ROUTES.COACH.MEMBER_PROFILE) {
         content = (
           <CoachMemberProfilePage
