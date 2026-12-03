@@ -112,7 +112,7 @@ public class CourseService : ICourseService
     {
         await ValidationHelper.ValidateAndThrowAsync(_updateValidator, request, ct);
 
-        Course? course = await _courseRepository.GetByIdAsync(id, ct);
+        Course? course = await _courseRepository.GetByIdForUpdateAsync(id, ct);
         if (course == null)
         {
             throw new NotFoundException($"Không tìm thấy khóa học với mã {id}.");
@@ -165,7 +165,7 @@ public class CourseService : ICourseService
 
     public async Task<CourseDto> DiscontinueAsync(int id, CancellationToken ct = default)
     {
-        Course? course = await _courseRepository.GetByIdAsync(id, ct);
+        Course? course = await _courseRepository.GetByIdForUpdateAsync(id, ct);
         if (course == null)
         {
             throw new NotFoundException($"Không tìm thấy khóa học với mã {id}.");
@@ -184,7 +184,7 @@ public class CourseService : ICourseService
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        Course? course = await _courseRepository.GetByIdAsync(id, ct);
+        Course? course = await _courseRepository.GetByIdForUpdateAsync(id, ct);
         if (course == null)
         {
             throw new NotFoundException($"Không tìm thấy khóa học với mã {id}.");

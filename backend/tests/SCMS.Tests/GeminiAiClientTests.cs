@@ -391,6 +391,167 @@ public class GeminiAiClientTests
         Assert.Contains(calls, c => c.StartsWith("DELETE ") && c.Contains("fileSearchStores/s1?force=true"));
     }
 
+    [Fact]
+    public async Task GeminiAiClientRetriesOnceOnHttp503AndSucceeds()
+    {
+        int attempts = 0;
+        var handler = new FakeHttpMessageHandler(_ =>
+        {
+            attempts++;
+            if (attempts == 1)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                {
+                    Content = new StringContent("{\"error\":\"overloaded\"}", Encoding.UTF8, "application/json")
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(BuildOkResponse(), Encoding.UTF8, "application/json")
+            });
+        });
+
+        var options = new GeminiOptions { ApiKey = "test-key", MinDelayBetweenCallsSeconds = 0 };
+        var client = new GeminiAiClient(options, NullLogger<GeminiAiClient>.Instance, new HttpClient(handler));
+
+        IReadOnlyList<AiExerciseSuggestion> result = await client.GenerateExercisesAsync(new AiExerciseRequest
+        {
+            SportName = "Yoga",
+            Level = "BASIC"
+        });
+
+        Assert.Equal(2, attempts);
+        Assert.Single(result);
+    }
+
+    [Fact]
+    public async Task GeminiAiClientThrowsServiceUnavailableWhenRetryAlsoReturns503()
+    {
+        int attempts = 0;
+        var handler = new FakeHttpMessageHandler(_ =>
+        {
+            attempts++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent("{\"error\":\"overloaded\"}", Encoding.UTF8, "application/json")
+            });
+        });
+
+        var options = new GeminiOptions { ApiKey = "test-key", MinDelayBetweenCallsSeconds = 0 };
+        var client = new GeminiAiClient(options, NullLogger<GeminiAiClient>.Instance, new HttpClient(handler));
+
+        ServiceUnavailableException ex = await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
+            client.GenerateExercisesAsync(new AiExerciseRequest { SportName = "Yoga", Level = "BASIC" }));
+
+        Assert.Equal(2, attempts);
+        Assert.Equal(503, ex.StatusCode);
+        Assert.Equal("AI_UNAVAILABLE", ex.Code);
+        Assert.Contains("không bị trừ", ex.Message);
+    }
+
+    [Fact]
+    public void BuildUserPromptIncludesMemberHistoryAndBodyMetrics()
+    {
+        var request = new AiExerciseRequest
+        {
+            SportName = "Bơi lội",
+            Level = "BASIC",
+            TrainingGoal = "Tăng sức bền",
+            RecentSessions =
+            [
+                new AiSessionHistoryItem { SeqNo = 4, AttendanceStatus = "PRESENT", CompletionLevel = 3, Note = "Thở chưa đều" },
+                new AiSessionHistoryItem { SeqNo = 5, AttendanceStatus = "ABSENT" }
+            ],
+            LatestBodyMetrics = new AiBodyMetrics
+            {
+                WeightKg = 62.5m,
+                HeightCm = 165m,
+                Bmi = 23m,
+                BodyFatPct = 24.5m,
+                SkeletalMuscleKg = 26.8m,
+                WaistCm = 72m
+            }
+        };
+
+        string prompt = GeminiAiClient.BuildUserPrompt(request, "Swimming");
+
+        Assert.Contains("Session 4: attendance PRESENT, completion level 3/5, coach note: Thở chưa đều", prompt);
+        Assert.Contains("Session 5: attendance ABSENT, completion level not recorded", prompt);
+        Assert.Contains("weight 62.5 kg", prompt);
+        Assert.Contains("height 165 cm", prompt);
+        Assert.Contains("BMI 23", prompt);
+        Assert.Contains("body fat 24.5 %", prompt);
+        Assert.Contains("skeletal muscle 26.8 kg", prompt);
+        Assert.Contains("waist 72 cm", prompt);
+        Assert.DoesNotContain("Class summary", prompt);
+    }
+
+    [Fact]
+    public void BuildUserPromptIncludesClassSummaryOnlyWhenSessionsExist()
+    {
+        var withSummary = new AiExerciseRequest
+        {
+            SportName = "Yoga",
+            Level = "BASIC",
+            ClassSummary = new AiClassTrainingSummary
+            {
+                SessionsConsidered = 5,
+                AttendanceRatePercent = 86.7m,
+                AverageCompletionLevel = 3.8m
+            }
+        };
+        var emptySummary = new AiExerciseRequest
+        {
+            SportName = "Yoga",
+            Level = "BASIC",
+            ClassSummary = new AiClassTrainingSummary { SessionsConsidered = 0 }
+        };
+
+        string prompt = GeminiAiClient.BuildUserPrompt(withSummary, "Yoga");
+        string emptyPrompt = GeminiAiClient.BuildUserPrompt(emptySummary, "Yoga");
+
+        Assert.Contains("Class summary of the last 5 sessions: attendance rate 86.7%, average completion level 3.8/5", prompt);
+        Assert.DoesNotContain("Recent training history", prompt);
+        Assert.DoesNotContain("Latest body measurement", prompt);
+        Assert.DoesNotContain("Class summary", emptyPrompt);
+    }
+
+    private static string BuildOkResponse()
+    {
+        return JsonSerializer.Serialize(new
+        {
+            steps = new[]
+            {
+                new
+                {
+                    type = "model_output",
+                    content = new[]
+                    {
+                        new
+                        {
+                            type = "text",
+                            text = JsonSerializer.Serialize(new
+                            {
+                                exercises = new[]
+                                {
+                                    new
+                                    {
+                                        name = "Khởi động Yoga",
+                                        setsReps = "5 phút",
+                                        difficulty = "Dễ",
+                                        notes = "Thở đều",
+                                        sourceReference = "Common Yoga Protocol"
+                                    }
+                                }
+                            })
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, Task<HttpResponseMessage>> _responder;

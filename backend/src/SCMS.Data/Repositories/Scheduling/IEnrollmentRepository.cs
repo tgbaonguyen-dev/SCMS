@@ -34,6 +34,13 @@ public interface IEnrollmentRepository
         DateTime? toUtc,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Returns, per class id, the start time (UTC) of its first session that is not cancelled (UC28 cancel rule).
+    /// </summary>
+    Task<IReadOnlyDictionary<int, DateTime>> GetFirstActiveSessionStartsAsync(
+        IReadOnlyCollection<int> classIds,
+        CancellationToken ct = default);
+
     void Add(Enrollment enrollment);
 
     void AddOrder(Order order);

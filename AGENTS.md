@@ -8,7 +8,7 @@ Before writing code or changing docs, follow this exact order so nothing is miss
 
 1. **This file (`AGENTS.md`)** — Git rules, docs pipeline, and mandatory local decision logging.
 2. **Area rules** — read `backend/AGENTS.md` if touching `backend/`, or `frontend/AGENTS.md` if touching `frontend/`.
-3. **Project status & preferences** — `docs/HANDOFF.md` (current progress, confirmed business scope, how the user works).
+3. **Project status & team conventions** — `docs/HANDOFF.md` (current progress, team ownership, confirmed business scope, and shared conventions).
 4. **Architecture & DB conventions** — `docs/design/DESIGN.md` (3-layer layout, ID types, `text` vs `varchar`, C# enums, soft delete `deleted_at`, ISO 8601 `days_of_week`, DB constraints).
 5. **Local session history** — check `docs/decisions/` (git-ignored) if present on this machine to see what was already discussed locally.
 6. **Task-specific sources (read on demand, do not load all 600 KB of `SRS-SCMS-VI.md`):**
@@ -22,7 +22,7 @@ Before writing code or changing docs, follow this exact order so nothing is miss
 
 ## Project
 
-SWP391 course project: **Sports Center Management System (SCMS / Kinetra)** for a single sports center. The user owns the **backend (.NET)**; teammates build the frontend in `frontend/` (React 19 + TypeScript, Vite, Tailwind CSS v4, oxlint). Do not propose other frontend stacks. Work with the user in **Vietnamese**.
+SWP391 course project: **Sports Center Management System (SCMS / Kinetra)** for a single sports center. Backend (.NET 10) lives in `backend/` and frontend (React 19 + TypeScript, Vite, Tailwind CSS v4, oxlint) lives in `frontend/`. See `docs/HANDOFF.md` for team member ownership. Do not propose other stacks without team agreement. Work with contributors in **Vietnamese**.
 
 ### Escalating gaps & major changes (mandatory)
 
@@ -37,6 +37,8 @@ These rules override any default commit or attribution behavior.
 **No attribution:** never add `Co-Authored-By`, "Generated with Claude Code", or any other AI or tool attribution to commits, PRs or tags.
 
 **Never touch `main` or `dev` directly:** do not commit or push on them, never force-push them (a GitHub ruleset also blocks this). All work goes on a branch created from an up-to-date `dev`, is pushed as that branch, and reaches `dev` through a pull request. `dev` reaches `main` through a pull request when a version is ready.
+
+**Never merge PRs without explicit user approval:** coding agents may create branches, commit, push, and open pull requests, but MUST NOT merge any pull request into `dev` or `main` (e.g., via `gh pr merge` or GitHub API) unless the user explicitly approves merging that specific PR in the current request. Always stop after opening the PR, share the PR URL and verification results, and wait for the user to approve or merge it themselves.
 
 **Branch names:** `<type>/<short-description>`
 - `type` is one of the commit types below.
@@ -126,7 +128,7 @@ node tools/build_docx.js vi && zip -d requirements/SRS-SCMS-VI.docx '*/'
 ### Rules for editing requirements
 
 - Requirement codes are cross-referenced everywhere (`FR-x.y`, `BR-n`, `NFR-n`, `UCnn`, permission codes like `payment.cash`). Never hand-write section, table or figure numbers; use the tokens.
-- Use case YAML: the layout was settled with the user after several rejected variants. Alternative and exception rows display as 1, 2, 3 **without** the branch step; each row's `actor` must be a self-contained sentence ("Khi …, …"), system-only rows use `actor: ""` and start `system` with "Khi …", and each branch ends with "Quay lại bước N của luồng cơ bản" or "Use case kết thúc". `from` must point at a real basic-flow step (used for ordering and validation only). `data` rows have exactly 5 cells; quote strings containing `:`, commas inside `[...]`, a leading `%`, or pure digits; empty cells are `""`.
+- Use case YAML: the layout is locked for the project. Alternative and exception rows display as 1, 2, 3 **without** the branch step; each row's `actor` must be a self-contained sentence ("Khi …, …"), system-only rows use `actor: ""` and start `system` with "Khi …", and each branch ends with "Quay lại bước N của luồng cơ bản" or "Use case kết thúc". `from` must point at a real basic-flow step (used for ordering and validation only). `data` rows have exactly 5 cells; quote strings containing `:`, commas inside `[...]`, a leading `%`, or pure digits; empty cells are `""`.
 - When a decision changes scope, update all affected places together: FR table (`02a`), BR/permissions/lifecycle/notifications/audit/jobs (`02f`), NFR (`03`), appendices (`04`), the UC YAMLs, `_NOTES-A.md`, the latest ERD in `docs/db/` and `docs/requirements/screens.md`.
 
 ## ERD (`docs/db/`)

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { RECEIPT_STATUS, type ReceiptRecord } from '@/features/payments/types/payment.types'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
@@ -122,7 +123,7 @@ function buildPrintableA5Html(receipt: ReceiptRecord): string {
  * Screen: M11 · Biên nhận của tôi (Danh sách + Xem chi tiết + Xuất PDF A5) | UC38 | Figma: 37:245
  */
 export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps) {
-  const { receipts } = useMemberPortal()
+  const { receipts, downloadReceiptPdf } = useMemberPortal()
   const { showToast } = useToast()
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -150,7 +151,31 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   const selectedReceipt =
     filteredReceipts.find((r) => r.id === selectedReceiptId) ?? filteredReceipts[0] ?? null
 
-  const handleDownloadPdf = (receipt: ReceiptRecord) => {
+  const handleDownloadPdf = async (receipt: ReceiptRecord) => {
+    if (!env.useMockApi && !env.useMockPayments) {
+      const apiResult = await downloadReceiptPdf(receipt.id)
+      if (apiResult.ok && apiResult.data) {
+        const url = URL.createObjectURL(apiResult.data.blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = apiResult.data.filename ?? `${receipt.receiptCode}.pdf`
+        link.click()
+        URL.revokeObjectURL(url)
+        showToast({
+          variant: 'success',
+          title: `Đã tải biên nhận PDF ${receipt.receiptCode}`,
+          description: 'Tệp PDF khổ A5 từ máy chủ đã được tải xuống.',
+        })
+        return
+      }
+      showToast({
+        variant: 'error',
+        title: 'Không thể tải PDF từ máy chủ',
+        description: apiResult.error ?? 'Vui lòng thử lại sau.',
+      })
+      return
+    }
+
     const html = buildPrintableA5Html(receipt)
     const printWin = window.open('', '_blank', 'width=680,height=860')
     if (printWin) {

@@ -47,7 +47,7 @@ public class EnrollmentService : IEnrollmentService
         await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
         int memberId;
-        if (_currentUser.RoleCode == "MEMBER")
+        if (_currentUser.RoleCode == RoleCodes.Member)
         {
             if (request.MemberId.HasValue && request.MemberId.Value != _currentUser.UserId)
             {
@@ -58,7 +58,13 @@ public class EnrollmentService : IEnrollmentService
         }
         else
         {
-            memberId = request.MemberId ?? _currentUser.UserId;
+            // Staff enroll on behalf of a member, so the member must be chosen explicitly.
+            if (!request.MemberId.HasValue)
+            {
+                throw new BusinessException("Vui lòng chọn học viên.");
+            }
+
+            memberId = request.MemberId.Value;
         }
 
         User? member = await _enrollmentRepository.GetActiveMemberAsync(memberId, ct);
@@ -164,12 +170,28 @@ public class EnrollmentService : IEnrollmentService
             throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
         }
 
-        if (_currentUser.RoleCode == "MEMBER" && enrollment.MemberId != _currentUser.UserId)
+        if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền hủy đăng ký của học viên khác.");
         }
 
         DateTime now = DateTime.UtcNow;
+        DateTime? firstSessionStart = GetFirstActiveSessionStart(enrollment.Class.Sessions);
+
+        if (enrollment.Status == EnrollmentStatuses.AwaitingChoice)
+        {
+            throw new BusinessException("Lớp đã bị hủy, vui lòng chọn phương án.");
+        }
+
+        if (!CanCancelEnrollment(enrollment.Status, firstSessionStart, now))
+        {
+            if (enrollment.Status == EnrollmentStatuses.Enrolled)
+            {
+                throw new BusinessException("Lớp đã khai giảng, không thể hủy đăng ký.");
+            }
+
+            throw new BusinessException($"Không thể hủy đăng ký ở trạng thái '{enrollment.Status}'.");
+        }
 
         if (enrollment.Status == EnrollmentStatuses.PendingPayment)
         {
@@ -181,26 +203,11 @@ public class EnrollmentService : IEnrollmentService
                 order.Status = OrderStatuses.Cancelled;
             }
         }
-        else if (enrollment.Status == EnrollmentStatuses.Enrolled)
-        {
-            DateTime? firstSession = enrollment.Class.Sessions
-                .Where(s => s.Status != SessionStatuses.Cancelled)
-                .OrderBy(s => s.StartsAt)
-                .Select(s => (DateTime?)s.StartsAt)
-                .FirstOrDefault();
-
-            if (firstSession.HasValue && firstSession.Value <= now)
-            {
-                throw new BusinessException("Chỉ được hủy đăng ký trước khi buổi học đầu tiên bắt đầu.");
-            }
-
-            // UC28: member cancellation before first session releases seat immediately, no refund.
-            enrollment.Status = EnrollmentStatuses.Cancelled;
-            enrollment.CancelledAt = now;
-        }
         else
         {
-            throw new BusinessException($"Không thể hủy đăng ký ở trạng thái '{enrollment.Status}'.");
+            // UC28: ENROLLED cancellation before the first session releases the seat immediately, no refund (BR-5).
+            enrollment.Status = EnrollmentStatuses.Cancelled;
+            enrollment.CancelledAt = now;
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -230,18 +237,52 @@ public class EnrollmentService : IEnrollmentService
             throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
         }
 
-        if (_currentUser.RoleCode == "MEMBER" && enrollment.MemberId != _currentUser.UserId)
+        if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền chọn phương án cho đăng ký của người khác.");
         }
 
-        if (enrollment.Status != EnrollmentStatuses.AwaitingChoice)
+        DateTime now = DateTime.UtcNow;
+        bool isManager = _currentUser.RoleCode == RoleCodes.Manager;
+
+        // UC33 / BR-6: after 7 days the enrollment becomes PENDING_DECISION and only the Manager may decide.
+        if (enrollment.Status == EnrollmentStatuses.PendingDecision)
         {
-            throw new BusinessException("Đăng ký không ở trạng thái chờ chọn phương án (AWAITING_CHOICE).");
+            if (!isManager)
+            {
+                if (_currentUser.RoleCode == RoleCodes.Receptionist)
+                {
+                    throw new BusinessException("Đăng ký quá hạn chọn do Quản lý xử lý.");
+                }
+
+                throw new BusinessException("Đăng ký này không còn chờ chọn.");
+            }
+        }
+        else if (enrollment.Status != EnrollmentStatuses.AwaitingChoice)
+        {
+            throw new BusinessException(
+                $"Đăng ký này không còn chờ chọn (trạng thái hiện tại: {enrollment.Status}).");
+        }
+
+        // The daily job may not have moved an expired AWAITING_CHOICE yet; members and receptionists are still blocked.
+        if (!isManager &&
+            enrollment.Status == EnrollmentStatuses.AwaitingChoice &&
+            enrollment.ChoiceDeadline.HasValue &&
+            now > enrollment.ChoiceDeadline.Value)
+        {
+            throw new BusinessException("Đã quá hạn chọn phương án, vui lòng liên hệ trung tâm");
+        }
+
+        // Pay-the-difference transfer keeps the source enrollment waiting; block a second choice meanwhile.
+        bool hasPendingTransfer = enrollment.OrderSourceEnrollments.Any(o =>
+            o.Enrollment != null && o.Enrollment.Status == EnrollmentStatuses.PendingPayment);
+        if (hasPendingTransfer)
+        {
+            throw new ConflictException(
+                "Đăng ký đang có yêu cầu chuyển lớp chờ thanh toán chênh lệch. Vui lòng thanh toán hoặc chờ đơn hết hạn.");
         }
 
         string choice = request.Choice.Trim().ToUpperInvariant();
-        DateTime now = DateTime.UtcNow;
 
         if (choice == "REFUND")
         {
@@ -349,6 +390,8 @@ public class EnrollmentService : IEnrollmentService
         SCMS.Domain.Entities.Membership? activeMembership = await _enrollmentRepository.GetMemberActiveMembershipAsync(memberId, ct);
         IReadOnlyList<Order> pendingOrders = await _enrollmentRepository.GetMemberPendingOrdersAsync(memberId, ct);
         IReadOnlyList<Enrollment> awaitingChoices = await _enrollmentRepository.GetMemberAwaitingChoiceEnrollmentsAsync(memberId, ct);
+        IReadOnlyDictionary<int, DateTime> firstSessionStarts = await _enrollmentRepository.GetFirstActiveSessionStartsAsync(
+            sessions.Select(s => s.ClassId).Distinct().ToList(), ct);
 
         var todos = new List<MemberTodoItemDto>();
         foreach (Order order in pendingOrders)
@@ -375,7 +418,7 @@ public class EnrollmentService : IEnrollmentService
 
         return new MemberDashboardDto
         {
-            UpcomingSessions = sessions.Take(10).Select(s => MapMemberSession(s, now)).ToList(),
+            UpcomingSessions = sessions.Take(10).Select(s => MapMemberSession(s, now, firstSessionStarts)).ToList(),
             ActiveMembership = activeMembership == null
                 ? null
                 : new MemberActiveMembershipSummaryDto
@@ -403,10 +446,12 @@ public class EnrollmentService : IEnrollmentService
 
         IReadOnlyList<Session> sessions = await _enrollmentRepository.GetMemberSessionsAsync(memberId, fromUtc, toUtc, ct);
         IReadOnlyList<Order> pendingOrders = await _enrollmentRepository.GetMemberPendingOrdersAsync(memberId, ct);
+        IReadOnlyDictionary<int, DateTime> firstSessionStarts = await _enrollmentRepository.GetFirstActiveSessionStartsAsync(
+            sessions.Select(s => s.ClassId).Distinct().ToList(), ct);
 
         return new MemberScheduleResponse
         {
-            Sessions = sessions.Select(s => MapMemberSession(s, now)).ToList(),
+            Sessions = sessions.Select(s => MapMemberSession(s, now, firstSessionStarts)).ToList(),
             PendingOrders = pendingOrders.Select(MapPendingOrder).ToList()
         };
     }
@@ -468,9 +513,19 @@ public class EnrollmentService : IEnrollmentService
         throw new BusinessException("Không thể sinh mã đơn hàng duy nhất. Vui lòng thử lại.");
     }
 
-    private static MemberScheduleSessionDto MapMemberSession(Session s, DateTime now)
+    private static MemberScheduleSessionDto MapMemberSession(
+        Session s,
+        DateTime now,
+        IReadOnlyDictionary<int, DateTime> firstSessionStarts)
     {
-        Enrollment? enrollment = s.Class.Enrollments.FirstOrDefault();
+        // The repository loads only this member's enrollments; the ENROLLED one is the active one.
+        Enrollment? enrollment = s.Class.Enrollments.FirstOrDefault(e => e.Status == EnrollmentStatuses.Enrolled);
+        DateTime? firstSessionStart = null;
+        if (firstSessionStarts.TryGetValue(s.ClassId, out DateTime start))
+        {
+            firstSessionStart = start;
+        }
+
         return new MemberScheduleSessionDto
         {
             SessionId = s.Id,
@@ -484,8 +539,51 @@ public class EnrollmentService : IEnrollmentService
             CoachName = s.Coach?.FullName ?? string.Empty,
             Status = s.Status,
             EnrollmentId = enrollment?.Id,
-            CanCancel = enrollment != null && s.Class.StartDate > ScheduleTimeHelper.ToVietnamDate(now)
+            CanCancel = enrollment != null && CanCancelEnrollment(enrollment.Status, firstSessionStart, now)
         };
+    }
+
+    /// <summary>
+    /// UC28 / FR-2.12: one rule for both the cancel action and the CanCancel flag shown to the member.
+    /// PENDING_PAYMENT can be cancelled any time; ENROLLED only before the first non-cancelled session starts (UTC).
+    /// </summary>
+    public static bool CanCancelEnrollment(string status, DateTime? firstSessionStartUtc, DateTime nowUtc)
+    {
+        if (status == EnrollmentStatuses.PendingPayment)
+        {
+            return true;
+        }
+
+        if (status == EnrollmentStatuses.Enrolled)
+        {
+            if (!firstSessionStartUtc.HasValue)
+            {
+                return true;
+            }
+
+            return firstSessionStartUtc.Value > nowUtc;
+        }
+
+        return false;
+    }
+
+    private static DateTime? GetFirstActiveSessionStart(IEnumerable<Session> sessions)
+    {
+        DateTime? first = null;
+        foreach (Session session in sessions)
+        {
+            if (session.Status == SessionStatuses.Cancelled)
+            {
+                continue;
+            }
+
+            if (!first.HasValue || session.StartsAt < first.Value)
+            {
+                first = session.StartsAt;
+            }
+        }
+
+        return first;
     }
 
     private static MemberPendingOrderDto MapPendingOrder(Order o)

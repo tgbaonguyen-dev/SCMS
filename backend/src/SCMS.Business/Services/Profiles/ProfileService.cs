@@ -54,7 +54,7 @@ public class ProfileService : IProfileService
     {
         await ValidationHelper.ValidateAndThrowAsync(_memberValidator, request, ct);
 
-        User? user = await _profileRepository.GetMemberWithProfileAsync(_currentUser.UserId, ct);
+        User? user = await _profileRepository.GetMemberWithProfileForUpdateAsync(_currentUser.UserId, ct);
         if (user == null || user.MemberProfile == null)
         {
             throw new NotFoundException("Không tìm thấy hồ sơ học viên.");
@@ -128,12 +128,12 @@ public class ProfileService : IProfileService
     {
         await ValidationHelper.ValidateAndThrowAsync(_coachValidator, request, ct);
 
-        if (_currentUser.RoleCode != "MANAGER" && _currentUser.UserId != coachId)
+        if (_currentUser.RoleCode != RoleCodes.Manager && _currentUser.UserId != coachId)
         {
             throw new ForbiddenException("Huấn luyện viên chỉ được chỉnh sửa hồ sơ công khai của chính mình.");
         }
 
-        User? coach = await _profileRepository.GetCoachWithProfileAsync(coachId, ct);
+        User? coach = await _profileRepository.GetCoachWithProfileForUpdateAsync(coachId, ct);
         if (coach == null)
         {
             throw new NotFoundException($"Không tìm thấy huấn luyện viên với mã {coachId}.");

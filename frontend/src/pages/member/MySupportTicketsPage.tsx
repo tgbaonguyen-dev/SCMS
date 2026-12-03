@@ -1,17 +1,30 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  getFacilityEquipmentApi,
+  getFacilityRoomsApi,
+  getSupportTicketDetailApi,
+  mapSupportTicketDtoToUi,
+  replySupportTicketApi,
+  type BackendEquipmentDto,
+  type BackendRoomDto,
+} from '@/features/support/api/supportApi'
 import {
   TICKET_CATEGORY,
   TICKET_STATUS,
+  type SupportTicket,
   type TicketCategory,
   type TicketStatus,
 } from '@/features/support/types/support.types'
+import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { ApiError } from '@/lib/http/httpClient'
 import { formatDateVn } from '@/utils/date'
 
 export interface MySupportTicketsPageProps {
@@ -54,6 +67,7 @@ function getTicketStatusStyle(status: TicketStatus): {
  * Screen: M12 · Phiếu hỗ trợ của tôi (Danh sách + Tạo phiếu nhanh) | UC17 | Figma: 37:301
  */
 export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicketsPageProps) {
+  const { session } = useAuth()
   const { tickets, createSupportTicket } = useMemberPortal()
   const { showToast } = useToast()
 
@@ -61,23 +75,85 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
   const [expandedTicketId, setExpandedTicketId] = useState<string | null>(
     () => tickets[0]?.id ?? null,
   )
+  const [replyDraftByTicket, setReplyDraftByTicket] = useState<Record<string, string>>({})
+  const [isReplyingTicketId, setIsReplyingTicketId] = useState<string | null>(null)
 
   const [category, setCategory] = useState<TicketCategory>(TICKET_CATEGORY.Payment)
+  const [rooms, setRooms] = useState<BackendRoomDto[]>([])
+  const [equipments, setEquipments] = useState<BackendEquipmentDto[]>([])
+  const [selectedRoomId, setSelectedRoomId] = useState<string>('')
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>('')
   const [roomName, setRoomName] = useState<string>(FACILITY_ROOMS[0])
   const [equipmentName, setEquipmentName] = useState('')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const [ticketDetailsById, setTicketDetailsById] = useState<Record<string, SupportTicket>>({})
 
   const isFacilityCategory = category === TICKET_CATEGORY.Facility
 
+  useEffect(() => {
+    if (env.useMockApi || !isFacilityCategory) return
+    if (rooms.length > 0 && equipments.length > 0) return
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([
+        getFacilityRoomsApi(controller.signal),
+        getFacilityEquipmentApi(controller.signal),
+      ]).then(([roomsRes, eqRes]) => {
+        if (roomsRes.status === 'fulfilled' && roomsRes.value.items.length > 0) {
+          setRooms(roomsRes.value.items)
+          setSelectedRoomId((prev) => prev || String(roomsRes.value.items[0].id))
+          setRoomName(roomsRes.value.items[0].name)
+        }
+        if (eqRes.status === 'fulfilled' && eqRes.value.items.length > 0) {
+          setEquipments(eqRes.value.items)
+          setSelectedEquipmentId((prev) => prev || String(eqRes.value.items[0].id))
+          setEquipmentName(eqRes.value.items[0].name)
+        }
+      })
+    }, 0)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [equipments.length, isFacilityCategory, rooms.length])
+
+  useEffect(() => {
+    if (env.useMockApi || !expandedTicketId) return
+    if (ticketDetailsById[expandedTicketId]) return
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void getSupportTicketDetailApi(expandedTicketId, controller.signal)
+        .then((dto) => {
+          setTicketDetailsById((prev) => ({
+            ...prev,
+            [expandedTicketId]: mapSupportTicketDtoToUi(dto),
+          }))
+        })
+        .catch(() => {
+          // keep list item fallback
+        })
+    }, 0)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [expandedTicketId, ticketDetailsById])
+
   const filteredTickets = useMemo(
     () =>
-      tickets.filter((item) => (statusFilter === 'all' ? true : item.status === statusFilter)),
-    [statusFilter, tickets],
+      tickets
+        .map((item) => ticketDetailsById[item.id] ?? item)
+        .filter((item) => (statusFilter === 'all' ? true : item.status === statusFilter)),
+    [statusFilter, ticketDetailsById, tickets],
   )
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setFormError(null)
 
@@ -93,30 +169,112 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
       setFormError('Vui lòng mô tả chi tiết vấn đề tối thiểu 10 ký tự.')
       return
     }
-    if (isFacilityCategory && (!roomName || trimmedEquipment.length < 2)) {
-      setFormError('Với yêu cầu Cơ sở vật chất, vui lòng chọn phòng tập và ghi rõ tên thiết bị.')
-      return
+    if (isFacilityCategory) {
+      if (!env.useMockApi) {
+        if (!selectedRoomId || !selectedEquipmentId) {
+          setFormError(
+            'Phiếu báo hỏng cơ sở vật chất (FACILITY) bắt buộc chọn cả phòng tập và thiết bị.',
+          )
+          return
+        }
+      } else if (!roomName || trimmedEquipment.length < 2) {
+        setFormError('Với yêu cầu Cơ sở vật chất, vui lòng chọn phòng tập và ghi rõ tên thiết bị.')
+        return
+      }
     }
 
-    const created = createSupportTicket({
+    const chosenRoom = rooms.find((r) => String(r.id) === selectedRoomId)
+    const chosenEquipment = equipments.find((eq) => String(eq.id) === selectedEquipmentId)
+
+    const result = await createSupportTicket({
       category,
       title: trimmedTitle,
       content: trimmedContent,
-      roomName: isFacilityCategory ? roomName : undefined,
-      equipmentName: isFacilityCategory ? trimmedEquipment : undefined,
+      roomId: isFacilityCategory && selectedRoomId ? selectedRoomId : undefined,
+      roomName: isFacilityCategory ? (chosenRoom?.name ?? roomName) : undefined,
+      equipmentId: isFacilityCategory && selectedEquipmentId ? selectedEquipmentId : undefined,
+      equipmentName: isFacilityCategory ? (chosenEquipment?.name ?? trimmedEquipment) : undefined,
     })
+
+    if (!result.ok || !result.data) {
+      setFormError(result.error ?? 'Không thể gửi phiếu hỗ trợ.')
+      return
+    }
 
     setTitle('')
     setContent('')
     setEquipmentName('')
-    setExpandedTicketId(created.id)
+    setExpandedTicketId(result.data.id)
     setStatusFilter('all')
 
     showToast({
       variant: 'success',
-      title: `Đã gửi phiếu hỗ trợ #${created.ticketCode}`,
+      title: `Đã gửi phiếu hỗ trợ #${result.data.ticketCode}`,
       description: 'Lễ tân đã nhận được yêu cầu và sẽ phản hồi trong thời gian sớm nhất.',
     })
+  }
+
+  const handleSendReply = async (ticket: SupportTicket) => {
+    const draft = (replyDraftByTicket[ticket.id] ?? '').trim()
+    if (draft.length < 2) {
+      showToast({
+        variant: 'warning',
+        title: 'Nội dung phản hồi quá ngắn',
+        description: 'Vui lòng nhập nội dung phản hồi trước khi gửi.',
+      })
+      return
+    }
+
+    setIsReplyingTicketId(ticket.id)
+    try {
+      if (env.useMockApi) {
+        const mockReply = {
+          id: `rep-${Date.now()}`,
+          authorName: session?.user.fullName ?? 'Học viên',
+          authorRole: 'Học viên',
+          content: draft,
+          createdAtIso: new Date().toISOString(),
+        }
+        setTicketDetailsById((prev) => {
+          const base = prev[ticket.id] ?? ticket
+          return {
+            ...prev,
+            [ticket.id]: { ...base, replies: [...base.replies, mockReply] },
+          }
+        })
+      } else {
+        const dto = await replySupportTicketApi(ticket.id, draft)
+        const nextReply = {
+          id: String(dto.id),
+          authorName: dto.authorName,
+          authorRole: 'Học viên',
+          content: dto.content,
+          createdAtIso: dto.createdAt,
+        }
+        setTicketDetailsById((prev) => {
+          const base = prev[ticket.id] ?? ticket
+          return {
+            ...prev,
+            [ticket.id]: { ...base, replies: [...base.replies, nextReply] },
+          }
+        })
+      }
+
+      setReplyDraftByTicket((prev) => ({ ...prev, [ticket.id]: '' }))
+      showToast({
+        variant: 'success',
+        title: 'Đã gửi phản hồi',
+        description: `Phản hồi cho phiếu #${ticket.ticketCode} đã được ghi nhận.`,
+      })
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: 'Không thể gửi phản hồi',
+        description: error instanceof ApiError ? error.message : 'Vui lòng thử lại sau.',
+      })
+    } finally {
+      setIsReplyingTicketId(null)
+    }
   }
 
   return (
@@ -266,6 +424,34 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
                             Chưa có phản hồi từ lễ tân. Yêu cầu đang nằm trong hàng đợi tiếp nhận.
                           </p>
                         )}
+
+                        {ticket.status !== TICKET_STATUS.Done ? (
+                          <div className="flex flex-col gap-[8px] border-t border-border-subtle pt-[10px] sm:flex-row">
+                            <input
+                              type="text"
+                              value={replyDraftByTicket[ticket.id] ?? ''}
+                              onChange={(e) =>
+                                setReplyDraftByTicket((prev) => ({
+                                  ...prev,
+                                  [ticket.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Nhập thêm thông tin hoặc phản hồi cho lễ tân..."
+                              className="h-[40px] flex-1 rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                            />
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              isLoading={isReplyingTicketId === ticket.id}
+                              loadingText="ĐANG GỬI..."
+                              onClick={() => {
+                                void handleSendReply(ticket)
+                              }}
+                            >
+                              GỬI PHẢN HỒI
+                            </Button>
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                   </article>
@@ -330,18 +516,37 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
                   >
                     Phòng tập / Khu vực <span className="text-brand-orange">*</span>
                   </label>
-                  <select
-                    id="ticket-room"
-                    value={roomName}
-                    onChange={(e) => setRoomName(e.target.value)}
-                    className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  >
-                    {FACILITY_ROOMS.map((room) => (
-                      <option key={room} value={room}>
-                        {room}
-                      </option>
-                    ))}
-                  </select>
+                  {rooms.length > 0 ? (
+                    <select
+                      id="ticket-room"
+                      value={selectedRoomId}
+                      onChange={(e) => {
+                        setSelectedRoomId(e.target.value)
+                        const found = rooms.find((r) => String(r.id) === e.target.value)
+                        if (found) setRoomName(found.name)
+                      }}
+                      className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    >
+                      {rooms.map((room) => (
+                        <option key={room.id} value={String(room.id)}>
+                          {room.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select
+                      id="ticket-room"
+                      value={roomName}
+                      onChange={(e) => setRoomName(e.target.value)}
+                      className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    >
+                      {FACILITY_ROOMS.map((room) => (
+                        <option key={room} value={room}>
+                          {room}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-[6px]">
@@ -351,14 +556,33 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
                   >
                     Thiết bị gặp sự cố <span className="text-brand-orange">*</span>
                   </label>
-                  <input
-                    id="ticket-equipment"
-                    type="text"
-                    value={equipmentName}
-                    onChange={(e) => setEquipmentName(e.target.value)}
-                    placeholder="VD: Máy chạy bộ số 3, Bao cát nặng #5..."
-                    className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
-                  />
+                  {equipments.length > 0 ? (
+                    <select
+                      id="ticket-equipment"
+                      value={selectedEquipmentId}
+                      onChange={(e) => {
+                        setSelectedEquipmentId(e.target.value)
+                        const found = equipments.find((eq) => String(eq.id) === e.target.value)
+                        if (found) setEquipmentName(found.name)
+                      }}
+                      className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    >
+                      {equipments.map((eq) => (
+                        <option key={eq.id} value={String(eq.id)}>
+                          {eq.name} ({eq.category})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id="ticket-equipment"
+                      type="text"
+                      value={equipmentName}
+                      onChange={(e) => setEquipmentName(e.target.value)}
+                      placeholder="VD: Máy chạy bộ số 3, Bao cát nặng #5..."
+                      className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                    />
+                  )}
                 </div>
               </div>
             ) : null}
