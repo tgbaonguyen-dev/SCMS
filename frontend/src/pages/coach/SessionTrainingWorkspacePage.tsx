@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
-import { useLogout } from '@/features/auth/hooks/useLogout'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getClassMessagesApi,
@@ -23,8 +22,6 @@ import { SendClassMessageModal } from '@/features/training/components/SendClassM
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
-import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout/DashboardLayout'
-import { managerManagementNav } from '@/pages/manager/managerManagementNav'
 
 export interface SessionTrainingWorkspacePageProps {
   mode?: 'coach' | 'reception'
@@ -75,7 +72,6 @@ export function SessionTrainingWorkspacePage({
   onLoggedOut,
 }: SessionTrainingWorkspacePageProps) {
   const { session } = useAuth()
-  const { logout, isLoggingOut } = useLogout({ onLoggedOut })
   const { showToast } = useToast()
 
   const role = session?.user.role ?? USER_ROLE.Coach
@@ -926,53 +922,8 @@ export function SessionTrainingWorkspacePage({
     )
   }
 
-  const portalLabel = isReceptionOnly ? 'Cổng Lễ tân' : 'Cổng Quản lý'
-  const navItems: DashboardNavItem[] = isReceptionOnly
-    ? [
-        { id: 'home', label: 'Quầy Lễ tân', onClick: () => onNavigate(ROUTES.RECEPTION.HOME) },
-        {
-          id: 'attendance',
-          label: 'Điểm danh hộ (R09)',
-          active: true,
-          onClick: () => onNavigate(ROUTES.RECEPTION.ATTENDANCE),
-        },
-        {
-          id: 'password',
-          label: 'Đổi mật khẩu',
-          onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-        },
-      ]
-    : [
-        ...managerManagementNav(ROUTES.COACH.SESSIONS, onNavigate),
-        {
-          id: 'sessions',
-          label: 'Điểm danh & Kết quả (C03)',
-          active: true,
-          onClick: () => onNavigate(ROUTES.COACH.SESSIONS),
-        },
-        {
-          id: 'reviews',
-          label: 'Đánh giá lớp/HLV (G18)',
-          onClick: () => onNavigate(ROUTES.MANAGER.REVIEWS),
-        },
-        {
-          id: 'password',
-          label: 'Đổi mật khẩu',
-          onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-        },
-      ]
-
   return (
-    <DashboardLayout
-      portalLabel={portalLabel}
-      navItems={navItems}
-      userFullName={session?.user.fullName ?? portalLabel}
-      userEmail={session?.user.email ?? ''}
-      isLoggingOut={isLoggingOut}
-      onLogout={() => {
-        void logout()
-      }}
-    >
+    <>
       <div className="mb-[20px] flex flex-col gap-[6px] border-b border-border-default pb-[16px]">
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
           {isReceptionOnly ? 'R09 · LỄ TÂN ĐIỂM DANH HỘ (UC42)' : 'C03 · ĐIỂM DANH & KẾT QUẢ'}
@@ -982,6 +933,6 @@ export function SessionTrainingWorkspacePage({
         </h1>
       </div>
       {workspaceContent}
-    </DashboardLayout>
+    </>
   )
 }

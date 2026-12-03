@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
@@ -7,6 +6,7 @@ import {
   getPublicCoachDetailApi,
   type PublicCoachCardItem,
 } from '@/features/catalog/api/publicApi'
+import { resolveCoachAvatar } from '@/features/catalog/utils/coachAvatar'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
@@ -94,7 +94,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
         {/* Coach Hero Card */}
         <section className="flex flex-col gap-[24px] rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[rgba(24,20,18,0.82)] p-[28px] md:flex-row md:items-center md:p-[36px]">
           <img
-            src={coachAvatarDefault}
+            src={resolveCoachAvatar(coach)}
             alt={coach.fullName}
             className="h-[140px] w-[140px] shrink-0 rounded-[4px] border border-border-strong object-cover"
           />

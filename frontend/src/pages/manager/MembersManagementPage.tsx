@@ -46,7 +46,7 @@ export function MembersManagementPage({ loadMembers, loadProfile }: MembersManag
     return loadMembers(filters, signal)
   }, [loadMembers, filters])
   const directory = useManagementQuery(loadMembers ? load : undefined)
-  const classes = useManagementQuery(listMemberClassOptions)
+  const classes = useManagementQuery(listMemberClassOptions, { auxiliary: true })
   const data = directory.resource.status === 'ready' ? directory.resource.data : undefined
   const options = classes.resource.status === 'ready' ? classes.resource.data : undefined
 
@@ -141,7 +141,7 @@ export function MembersManagementPage({ loadMembers, loadProfile }: MembersManag
           <ManagementTableState
             columns={columns.length}
             resource={directory.resource}
-            unavailable="Danh sách thành viên chưa khả dụng. Đang chờ API quản trị (SCMS-26)."
+            unavailable="Danh sách thành viên chưa khả dụng. Đang chờ API quản trị (SCMS-21)."
             empty="Không có thành viên phù hợp với bộ lọc."
             onClear={clearFilters}
             onRetry={directory.retry}

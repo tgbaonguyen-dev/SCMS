@@ -1,32 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import { ROUTES } from '@/config/routes'
-import { useLogout } from '@/features/auth/hooks/useLogout'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getManagerReviewsApi,
   listStaffClassesWithDetailsApi,
   type StaffClassDetailDto,
 } from '@/features/training/api/staffTrainingApi'
 import type { BackendClassReviewDto } from '@/features/training/api/trainingApi'
-import { useAuth } from '@/hooks/useAuth'
-import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout/DashboardLayout'
-import { managerManagementNav } from '@/pages/manager/managerManagementNav'
-
-export interface ManagerReviewsPageProps {
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
-}
 
 /**
  * Screen: G18 · Quản lý xem danh sách đánh giá chi tiết theo lớp / HLV (UC48)
  * Wired directly to GET /api/reviews?classId=&coachId=&page=&pageSize= (MANAGER only).
  */
-export function ManagerReviewsPage({ onNavigate, onLoggedOut }: ManagerReviewsPageProps) {
-  const { session } = useAuth()
-  const { logout, isLoggingOut } = useLogout({ onLoggedOut })
-
+export function ManagerReviewsPage() {
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
   const [classIdFilter, setClassIdFilter] = useState('')
   const [coachIdFilter, setCoachIdFilter] = useState('')
@@ -113,32 +99,8 @@ export function ManagerReviewsPage({ onNavigate, onLoggedOut }: ManagerReviewsPa
       : '—'
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
-  const navItems: DashboardNavItem[] = [
-    ...managerManagementNav(ROUTES.MANAGER.REVIEWS, onNavigate),
-    {
-      id: 'reviews',
-      label: 'Đánh giá lớp/HLV (G18)',
-      active: true,
-      onClick: () => onNavigate(ROUTES.MANAGER.REVIEWS),
-    },
-    {
-      id: 'password',
-      label: 'Đổi mật khẩu',
-      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-    },
-  ]
-
   return (
-    <DashboardLayout
-      portalLabel="Cổng Quản lý"
-      navItems={navItems}
-      userFullName={session?.user.fullName ?? 'Quản lý'}
-      userEmail={session?.user.email ?? ''}
-      isLoggingOut={isLoggingOut}
-      onLogout={() => {
-        void logout()
-      }}
-    >
+    <>
       <div className="mb-[20px] flex flex-col gap-[6px] border-b border-border-default pb-[16px]">
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
           G18 · QUẢN LÝ ĐÁNH GIÁ CHI TIẾT (UC48)
@@ -301,6 +263,6 @@ export function ManagerReviewsPage({ onNavigate, onLoggedOut }: ManagerReviewsPa
           )}
         </section>
       </div>
-    </DashboardLayout>
+    </>
   )
 }

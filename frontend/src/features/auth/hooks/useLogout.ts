@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
-import { ApiError } from '@/lib/http/httpClient'
+import { getSessionVersion } from '@/lib/http/sessionStorage'
 import { logoutApi } from '../api/authApi'
 import { LOGOUT_REASON, type LogoutReason } from '../types/auth.types'
 
@@ -13,8 +13,8 @@ interface UseLogoutOptions {
  * UC04 — Logout business logic (FR-1.22, NFR-14, Appendix E #10 & #11):
  * - No confirmation step required for logout.
  * - Sends session revocation request for the current device only.
- * - If the server says session was already revoked (Alt 2) OR network is unreachable (Exc 1),
- *   local session is still cleared unconditionally and treated as logged out.
+ * - An already revoked session (Alt 2) counts as logged out. If the server cannot confirm
+ *   (Exc 1: unreachable or failing), the local session is still cleared and the user is told.
  * - Also exposes handleSessionExpired() for UC04 Alt 1.
  */
 export function useLogout(options: UseLogoutOptions = {}) {
@@ -27,29 +27,32 @@ export function useLogout(options: UseLogoutOptions = {}) {
     if (isLoggingOut) return
     setIsLoggingOut(true)
 
-    let offlineFallback = false
+    let confirmed = false
 
+    const request = logoutApi()
+    const version = getSessionVersion()
     try {
-      await logoutApi()
-    } catch (error) {
-      // UC04 Alt 2 (401/already revoked) & Exc 1 (network offline):
-      // Always proceed to clear local session and treat user as logged out.
-      if (error instanceof ApiError && error.code === 'NETWORK_ERROR') {
-        offlineFallback = true
-      }
+      await request
+      confirmed = true
+    } catch {
+      // UC04 Exc 1: the local session is cleared below either way.
     } finally {
-      clearSession(LOGOUT_REASON.Manual)
       setIsLoggingOut(false)
+      // A later sign-in or logout owns the currently stored session.
+      if (version === getSessionVersion()) {
+        const reason = confirmed ? LOGOUT_REASON.Manual : LOGOUT_REASON.ManualUnconfirmed
+        clearSession(reason)
 
-      showToast({
-        variant: 'success',
-        title: 'Bạn đã đăng xuất',
-        description: offlineFallback
-          ? 'Đã xóa phiên đăng nhập trên thiết bị này. Phiên phía máy chủ sẽ tự hết hạn.'
-          : 'Phiên đăng nhập trên thiết bị hiện tại đã được thu hồi an toàn.',
-      })
+        showToast({
+          variant: confirmed ? 'success' : 'warning',
+          title: 'Bạn đã đăng xuất',
+          description: confirmed
+            ? 'Phiên đăng nhập trên thiết bị hiện tại đã được thu hồi an toàn.'
+            : 'Đã xóa phiên đăng nhập trên thiết bị này. Phiên phía máy chủ sẽ tự hết hạn.',
+        })
 
-      onLoggedOut?.(LOGOUT_REASON.Manual)
+        onLoggedOut?.(reason)
+      }
     }
   }, [clearSession, isLoggingOut, onLoggedOut, showToast])
 

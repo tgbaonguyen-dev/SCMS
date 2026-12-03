@@ -232,6 +232,7 @@ export function mapPublicClassDtoToUi(dto: BackendPublicClassDto): OpenClassItem
     roomLocation: 'Kinetra Sports Center',
     roomCapacity: capacity,
     roomEquipmentSummary: 'Trang thiết bị tiêu chuẩn theo bộ môn',
+    coachId: dto.coachId ? String(dto.coachId) : undefined,
     coachName: dto.coachName || 'Huấn luyện viên Kinetra',
     coachRating: 4.8,
     coachReviewCount: 0,

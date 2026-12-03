@@ -15,6 +15,7 @@ import { AuthSplitLayout } from '@/layouts/AuthLayout/AuthSplitLayout'
 
 export interface LoginPageProps {
   onNavigate: (path: string, prefillEmail?: string) => void
+  onResumeSession?: (response: LoginResponse) => boolean
 }
 
 function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
@@ -34,7 +35,7 @@ function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
  * Screen: A01 · Đăng nhập | UC03 | Figma: 03 · Website Screens (25:234) & 08 · UI States (79:81)
  * Thin page container wiring AuthSplitLayout + useLoginForm + LoginForm.
  */
-export function LoginPage({ onNavigate }: LoginPageProps) {
+export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
   const { setSession, lastLogoutReason, clearLogoutReason } = useAuth()
 
   const handleLoginSuccess = useCallback(
@@ -42,11 +43,11 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
       setSession(response)
       if (response.mustChangePassword) {
         onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)
-      } else {
+      } else if (!onResumeSession?.(response)) {
         onNavigate(getHomeRouteByRole(response.user.role))
       }
     },
-    [onNavigate, setSession],
+    [onNavigate, onResumeSession, setSession],
   )
 
   const {
