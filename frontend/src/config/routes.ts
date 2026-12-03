@@ -32,5 +32,8 @@ export const ROUTES = {
   },
   MANAGER: {
     HOME: '/manager',
+    MEMBERS: '/manager/members',
+    STAFF: '/manager/staff',
+    PERMISSIONS: '/manager/permissions',
   },
 } as const
