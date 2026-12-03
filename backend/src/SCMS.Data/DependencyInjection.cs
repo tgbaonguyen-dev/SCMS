@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Membership;
+using SCMS.Data.Repositories.Scheduling;
 
 namespace SCMS.Data;
 
@@ -28,9 +29,16 @@ public static class DependencyInjection
         services.AddScoped<IEquipmentRepository, EquipmentRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<IRoomClosureRepository, RoomClosureRepository>();
+        services.AddScoped<IHolidayClosureRepository, HolidayClosureRepository>();
 
         // Membership repositories
         services.AddScoped<IMembershipPlanRepository, MembershipPlanRepository>();
+
+        // Scheduling repositories
+        services.AddScoped<IClassRepository, ClassRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
 
         return services;
     }

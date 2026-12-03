@@ -1,12 +1,16 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
 using SCMS.Business.Services.Catalog.Rooms;
 using SCMS.Business.Services.Catalog.Sports;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
+using SCMS.Business.Services.Scheduling.Classes;
+using SCMS.Business.Services.Scheduling.Enrollments;
+using SCMS.Business.Services.Scheduling.Sessions;
 using SCMS.Data;
 namespace SCMS.Business;
 
@@ -23,9 +27,16 @@ public static class DependencyInjection
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<IRoomClosureService, RoomClosureService>();
+        services.AddScoped<IHolidayClosureService, HolidayClosureService>();
 
         // Membership services
         services.AddScoped<IMembershipPlanService, MembershipPlanService>();
+
+        // Scheduling services
+        services.AddScoped<IClassService, ClassService>();
+        services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<IEnrollmentService, EnrollmentService>();
 
         return services;
     }
