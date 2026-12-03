@@ -20,6 +20,7 @@ export function LoggedOutView({
   onOpenSessionPreview,
 }: LoggedOutViewProps) {
   const isExpired = reason === LOGOUT_REASON.SessionExpired
+  const isUnconfirmed = reason === LOGOUT_REASON.ManualUnconfirmed
 
   return (
     <div className="flex w-full flex-col items-start gap-[22px]">
@@ -33,12 +34,14 @@ export function LoggedOutView({
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
           {isExpired
             ? 'Phiên đăng nhập trên thiết bị này đã hết hiệu lực hoặc bị thu hồi từ máy chủ. Vui lòng đăng nhập lại để tiếp tục.'
-            : 'Phiên đăng nhập trên thiết bị hiện tại đã được thu hồi. Các phiên trên thiết bị khác không bị ảnh hưởng.'}
+            : isUnconfirmed
+              ? 'Phiên đã được xóa trên thiết bị này nhưng chưa xác nhận được việc thu hồi ở máy chủ. Phiên phía máy chủ sẽ tự hết hạn.'
+              : 'Phiên đăng nhập trên thiết bị hiện tại đã được thu hồi. Các phiên trên thiết bị khác không bị ảnh hưởng.'}
         </p>
       </div>
 
       <InlineBanner
-        variant={isExpired ? 'warning' : 'success'}
+        variant={isExpired || isUnconfirmed ? 'warning' : 'success'}
         title={isExpired ? 'Cần xác thực lại tài khoản' : 'Đã xóa thông tin phiên cục bộ'}
         description={
           isExpired

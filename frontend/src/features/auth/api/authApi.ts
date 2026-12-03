@@ -1,6 +1,5 @@
 import { env } from '@/config/env'
-import { httpRequest } from '@/lib/http/httpClient'
-import { readStoredSession } from '@/lib/http/sessionStorage'
+import { httpRequest, revokeStoredSignIn } from '@/lib/http/httpClient'
 import {
   GENDER,
   OTP_PURPOSE,
@@ -149,21 +148,22 @@ export function refreshTokenApi(
   })
 }
 
-/** UC04 — POST /api/auth/logout (requires Bearer accessToken + RefreshRequest body) */
-export function logoutApi(signal?: AbortSignal): Promise<void> {
+/**
+ * UC04 — POST /api/auth/logout (requires Bearer accessToken + RefreshRequest body).
+ * Resolves when the server has ended the session; rejects when that is not confirmed.
+ */
+export async function logoutApi(signal?: AbortSignal): Promise<void> {
   if (env.useMockAuth) return mockLogoutApi()
-  const session = readStoredSession()
-  const refreshToken =
-    session && 'refreshToken' in session && typeof session.refreshToken === 'string'
-      ? session.refreshToken
-      : undefined
-
-  return httpRequest<void>('/api/auth/logout', {
-    method: 'POST',
-    body: { refreshToken: refreshToken ?? null },
-    auth: true,
-    signal,
-  })
+  await revokeStoredSignIn(
+    (session) => httpRequest<void>('/api/auth/logout', {
+      method: 'POST',
+      body: { refreshToken: session.refreshToken ?? null },
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      auth: false,
+      signal: signal ?? AbortSignal.timeout(10_000),
+    }),
+    refreshTokenApi,
+  )
 }
 
 /** GET /api/auth/me */
