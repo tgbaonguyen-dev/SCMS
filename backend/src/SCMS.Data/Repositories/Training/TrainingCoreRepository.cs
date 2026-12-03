@@ -16,6 +16,18 @@ public class TrainingCoreRepository : ITrainingCoreRepository
     public Task<Session?> GetSessionWithRosterAndAttendanceAsync(int sessionId, CancellationToken ct = default)
     {
         return _db.Sessions
+            .AsNoTracking()
+            .Include(s => s.Class)
+                .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
+                    .ThenInclude(e => e.Member).ThenInclude(m => m.MemberProfile)
+            .Include(s => s.Attendances)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.Class.DeletedAt == null, ct);
+    }
+
+    public Task<Session?> GetSessionWithRosterAndAttendanceForUpdateAsync(int sessionId, CancellationToken ct = default)
+    {
+        return _db.Sessions
             .Include(s => s.Class)
                 .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
                     .ThenInclude(e => e.Member).ThenInclude(m => m.MemberProfile)
@@ -25,6 +37,19 @@ public class TrainingCoreRepository : ITrainingCoreRepository
     }
 
     public Task<Session?> GetSessionWithRosterAndResultsAsync(int sessionId, CancellationToken ct = default)
+    {
+        return _db.Sessions
+            .AsNoTracking()
+            .Include(s => s.Class)
+                .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
+                    .ThenInclude(e => e.Member)
+            .Include(s => s.Attendances)
+            .Include(s => s.SessionResults)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.Class.DeletedAt == null, ct);
+    }
+
+    public Task<Session?> GetSessionWithRosterAndResultsForUpdateAsync(int sessionId, CancellationToken ct = default)
     {
         return _db.Sessions
             .Include(s => s.Class)
@@ -42,6 +67,61 @@ public class TrainingCoreRepository : ITrainingCoreRepository
             .AsNoTracking()
             .Include(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
             .FirstOrDefaultAsync(c => c.Id == classId && c.DeletedAt == null, ct);
+    }
+
+    public Task<int?> GetClassCoachIdAsync(int classId, CancellationToken ct = default)
+    {
+        return _db.Classes
+            .AsNoTracking()
+            .Where(c => c.Id == classId && c.DeletedAt == null)
+            .Select(c => (int?)c.CoachId)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<bool> IsMemberEnrolledAsync(int classId, int memberId, CancellationToken ct = default)
+    {
+        return _db.Enrollments
+            .AsNoTracking()
+            .AnyAsync(e => e.ClassId == classId
+                && e.MemberId == memberId
+                && e.Status == EnrollmentStatuses.Enrolled, ct);
+    }
+
+    public Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default)
+    {
+        return _db.Sessions
+            .AsNoTracking()
+            .AnyAsync(s => s.ClassId == classId
+                && s.CoachId == coachId
+                && s.Status != SessionStatuses.Cancelled, ct);
+    }
+
+    public Task<Enrollment?> GetEnrolledMemberWithProfileAsync(int classId, int memberId, CancellationToken ct = default)
+    {
+        return _db.Enrollments
+            .AsNoTracking()
+            .Include(e => e.Class)
+            .Include(e => e.Member).ThenInclude(m => m.MemberProfile)
+            .FirstOrDefaultAsync(e => e.ClassId == classId
+                && e.MemberId == memberId
+                && e.Status == EnrollmentStatuses.Enrolled
+                && e.Class.DeletedAt == null, ct);
+    }
+
+    public Task<bool> IsSubstituteCoachBetweenAsync(
+        int classId,
+        int coachId,
+        DateTime fromUtc,
+        DateTime toUtcExclusive,
+        CancellationToken ct = default)
+    {
+        return _db.Sessions
+            .AsNoTracking()
+            .AnyAsync(s => s.ClassId == classId
+                && s.CoachId == coachId
+                && s.Status != SessionStatuses.Cancelled
+                && s.StartsAt >= fromUtc
+                && s.StartsAt < toUtcExclusive, ct);
     }
 
     public async Task<IReadOnlyList<TrainingPlan>> GetTrainingPlansAsync(
@@ -74,6 +154,17 @@ public class TrainingCoreRepository : ITrainingCoreRepository
     }
 
     public Task<TrainingPlan?> GetTrainingPlanWithVersionsAsync(int id, CancellationToken ct = default)
+    {
+        return _db.TrainingPlans
+            .AsNoTracking()
+            .Include(tp => tp.Class)
+            .Include(tp => tp.Member)
+            .Include(tp => tp.TrainingPlanVersions)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(tp => tp.Id == id, ct);
+    }
+
+    public Task<TrainingPlan?> GetTrainingPlanWithVersionsForUpdateAsync(int id, CancellationToken ct = default)
     {
         return _db.TrainingPlans
             .Include(tp => tp.Class)
@@ -131,4 +222,6 @@ public class TrainingCoreRepository : ITrainingCoreRepository
     public void AddTrainingPlanVersion(TrainingPlanVersion version) => _db.TrainingPlanVersions.Add(version);
 
     public void AddProgressNote(ProgressNote note) => _db.ProgressNotes.Add(note);
+
+    public void AddAuditLog(AuditLog entry) => _db.AuditLogs.Add(entry);
 }

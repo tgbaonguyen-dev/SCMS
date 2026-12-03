@@ -187,6 +187,55 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
         return _db.BodyMeasurements.FirstOrDefaultAsync(b => b.Id == id, ct);
     }
 
+    public Task<BodyMeasurement?> GetLatestBodyMeasurementAsync(int memberId, CancellationToken ct = default)
+    {
+        // BodyMeasurement has Global Query Filter (DeletedAt == null).
+        return _db.BodyMeasurements
+            .AsNoTracking()
+            .Where(b => b.MemberId == memberId)
+            .OrderByDescending(b => b.MeasuredOn)
+            .ThenByDescending(b => b.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<bool> IsMemberInCoachScopeAsync(
+        int coachId,
+        int memberId,
+        DateTime fromUtc,
+        DateTime toUtcExclusive,
+        CancellationToken ct = default)
+    {
+        return _db.Enrollments
+            .AsNoTracking()
+            .AnyAsync(e => e.MemberId == memberId
+                && e.Status == EnrollmentStatuses.Enrolled
+                && e.Class.DeletedAt == null
+                && (e.Class.CoachId == coachId
+                    || e.Class.Sessions.Any(s => s.CoachId == coachId
+                        && s.Status != SessionStatuses.Cancelled
+                        && s.StartsAt >= fromUtc
+                        && s.StartsAt < toUtcExclusive)), ct);
+    }
+
+    public async Task<IReadOnlyList<Session>> GetRecentHeldSessionsAsync(
+        int classId,
+        DateTime nowUtc,
+        int take,
+        CancellationToken ct = default)
+    {
+        return await _db.Sessions
+            .AsNoTracking()
+            .Include(s => s.Attendances)
+            .Include(s => s.SessionResults)
+            .Where(s => s.ClassId == classId
+                && (s.Status == SessionStatuses.Scheduled || s.Status == SessionStatuses.Completed)
+                && s.EndsAt <= nowUtc)
+            .OrderByDescending(s => s.StartsAt)
+            .Take(take)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+    }
+
     public Task<int> CountCoachAiRequestsSinceAsync(int coachId, DateTime sinceUtc, CancellationToken ct = default)
     {
         return _db.AiRecommendations

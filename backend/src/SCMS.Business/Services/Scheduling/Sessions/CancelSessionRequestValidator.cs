@@ -6,8 +6,20 @@ public class CancelSessionRequestValidator : AbstractValidator<CancelSessionRequ
 {
     public CancelSessionRequestValidator()
     {
+        // UC30: cancelling a session always needs a reason of 5-500 characters.
         RuleFor(x => x.Reason)
-            .NotEmpty().WithMessage("Vui lòng nhập lý do hủy buổi học.")
-            .MaximumLength(1000).WithMessage("Lý do không được vượt quá 1.000 ký tự.");
+            .Must(HasValidLength)
+            .WithMessage("Vui lòng nhập lý do từ 5 đến 500 ký tự");
+    }
+
+    private static bool HasValidLength(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return false;
+        }
+
+        int length = reason.Trim().Length;
+        return length >= 5 && length <= 500;
     }
 }

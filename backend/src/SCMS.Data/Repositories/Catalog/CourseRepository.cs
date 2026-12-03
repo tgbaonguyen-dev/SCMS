@@ -89,6 +89,15 @@ public class CourseRepository : ICourseRepository
 
     public Task<Course?> GetByIdAsync(int id, CancellationToken ct = default)
     {
+        // Read-only lookup (e.g. ClassService checks the course before creating a class).
+        return _db.Courses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == id && c.DeletedAt == null, ct);
+    }
+
+    public Task<Course?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        // Tracked: CourseService changes this entity and then saves.
         return _db.Courses.FirstOrDefaultAsync(c => c.Id == id && c.DeletedAt == null, ct);
     }
 

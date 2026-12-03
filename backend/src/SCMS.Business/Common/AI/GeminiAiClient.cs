@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -9,7 +10,7 @@ namespace SCMS.Business.Common.AI;
 /// <summary>
 /// Calls Google Gemini Interactions API (gemini-4-hydrogen) with File Search grounding
 /// over the center's official sports coaching PDF manuals.
-/// Includes single-key concurrency pacing and 1x automatic retry on HTTP 429.
+/// Includes single-key concurrency pacing and 1x automatic retry on HTTP 429 / 503.
 /// </summary>
 public class GeminiAiClient : IAiClient
 {
@@ -113,13 +114,17 @@ public class GeminiAiClient : IAiClient
                     return responseText;
                 }
 
-                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
+                bool isUnavailable = response.StatusCode == HttpStatusCode.ServiceUnavailable;
+                if (isRateLimited || isUnavailable)
                 {
                     if (attempt == 1)
                     {
+                        // Wait for Retry-After (or the configured spacing, 5s by default) and retry once.
                         int retryDelaySec = ResolveRetryDelaySeconds(response);
                         _logger.LogWarning(
-                            "Gemini API returned HTTP 429 (rate limit). Waiting {Delay}s before 1 retry.",
+                            "Gemini API returned HTTP {StatusCode}. Waiting {Delay}s before 1 retry.",
+                            (int)response.StatusCode,
                             retryDelaySec);
                         if (retryDelaySec > 0)
                         {
@@ -128,9 +133,15 @@ public class GeminiAiClient : IAiClient
                         continue;
                     }
 
-                    _logger.LogWarning("Gemini API returned HTTP 429 again after retry.");
-                    throw new RateLimitException(
-                        "Dịch vụ AI Google đang chạm giới hạn tạm thời (429). Lượt này không bị trừ hạn mức, vui lòng thử lại sau 1 phút.");
+                    _logger.LogWarning("Gemini API returned HTTP {StatusCode} again after retry.", (int)response.StatusCode);
+                    if (isRateLimited)
+                    {
+                        throw new RateLimitException(
+                            "Dịch vụ AI Google đang chạm giới hạn tạm thời (429). Lượt này không bị trừ hạn mức, vui lòng thử lại sau 1 phút.");
+                    }
+
+                    throw new ServiceUnavailableException(
+                        "Dịch vụ AI đang quá tải, vui lòng thử lại sau ít phút. Lượt này không bị trừ vào hạn mức ngày.");
                 }
 
                 _logger.LogWarning(
@@ -207,7 +218,10 @@ public class GeminiAiClient : IAiClient
         ]);
     }
 
-    private static string BuildUserPrompt(AiExerciseRequest request, string englishSportName)
+    /// <summary>
+    /// Builds the anonymized user prompt. Never contains names, phone, email, health declaration or vitals (FR-5.7).
+    /// </summary>
+    public static string BuildUserPrompt(AiExerciseRequest request, string englishSportName)
     {
         var lines = new List<string>
         {
@@ -230,6 +244,32 @@ public class GeminiAiClient : IAiClient
             lines.Add($"Member training goal (anonymized): {request.TrainingGoal.Trim()}");
         }
 
+        // UC49 rule: recent training history of the member (MEMBER scope).
+        if (request.RecentSessions.Count > 0)
+        {
+            lines.Add("Recent training history of this member in the class (oldest first):");
+            foreach (AiSessionHistoryItem item in request.RecentSessions)
+            {
+                lines.Add(FormatHistoryLine(item));
+            }
+        }
+
+        // UC49 rule: aggregate of the last held sessions (CLASS scope).
+        if (request.ClassSummary != null && request.ClassSummary.SessionsConsidered > 0)
+        {
+            lines.Add(FormatClassSummaryLine(request.ClassSummary));
+        }
+
+        // UC50 rule: latest body measurement, only present when the member gave aiConsent.
+        if (request.LatestBodyMetrics != null)
+        {
+            string? bodyLine = FormatBodyMetricsLine(request.LatestBodyMetrics);
+            if (bodyLine != null)
+            {
+                lines.Add(bodyLine);
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt))
         {
             lines.Add($"Coach additional note: {request.ExtraPrompt.Trim()}");
@@ -237,6 +277,63 @@ public class GeminiAiClient : IAiClient
 
         lines.Add("Search the official coaching manuals in English and return a safe Vietnamese workout suggestion list.");
         return string.Join("\n", lines);
+    }
+
+    private static string FormatHistoryLine(AiSessionHistoryItem item)
+    {
+        string attendance = string.IsNullOrWhiteSpace(item.AttendanceStatus) ? "not recorded" : item.AttendanceStatus;
+        string completion = item.CompletionLevel.HasValue
+            ? item.CompletionLevel.Value.ToString(CultureInfo.InvariantCulture) + "/5"
+            : "not recorded";
+
+        string line = $"- Session {item.SeqNo}: attendance {attendance}, completion level {completion}";
+        if (!string.IsNullOrWhiteSpace(item.Note))
+        {
+            line += $", coach note: {item.Note}";
+        }
+
+        return line;
+    }
+
+    private static string FormatClassSummaryLine(AiClassTrainingSummary summary)
+    {
+        string rate = summary.AttendanceRatePercent.HasValue
+            ? summary.AttendanceRatePercent.Value.ToString(CultureInfo.InvariantCulture) + "%"
+            : "not recorded";
+        string average = summary.AverageCompletionLevel.HasValue
+            ? summary.AverageCompletionLevel.Value.ToString(CultureInfo.InvariantCulture) + "/5"
+            : "not recorded";
+
+        return $"Class summary of the last {summary.SessionsConsidered} sessions: attendance rate {rate}, average completion level {average}";
+    }
+
+    private static string? FormatBodyMetricsLine(AiBodyMetrics metrics)
+    {
+        var parts = new List<string>();
+        AddMetric(parts, "weight", metrics.WeightKg, "kg");
+        AddMetric(parts, "height", metrics.HeightCm, "cm");
+        AddMetric(parts, "BMI", metrics.Bmi, string.Empty);
+        AddMetric(parts, "body fat", metrics.BodyFatPct, "%");
+        AddMetric(parts, "skeletal muscle", metrics.SkeletalMuscleKg, "kg");
+        AddMetric(parts, "waist", metrics.WaistCm, "cm");
+
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        return "Latest body measurement: " + string.Join(", ", parts);
+    }
+
+    private static void AddMetric(List<string> parts, string name, decimal? value, string unit)
+    {
+        if (!value.HasValue)
+        {
+            return;
+        }
+
+        string text = value.Value.ToString(CultureInfo.InvariantCulture);
+        parts.Add(string.IsNullOrEmpty(unit) ? $"{name} {text}" : $"{name} {text} {unit}");
     }
 
     private static object BuildResponseFormatSchema()

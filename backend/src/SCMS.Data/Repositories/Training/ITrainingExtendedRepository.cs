@@ -40,6 +40,26 @@ public interface ITrainingExtendedRepository
 
     Task<BodyMeasurement?> GetBodyMeasurementForUpdateAsync(int id, CancellationToken ct = default);
 
+    // Latest measurement of a member (used as anonymized AI context when the member gave aiConsent).
+    Task<BodyMeasurement?> GetLatestBodyMeasurementAsync(int memberId, CancellationToken ct = default);
+
+    // UC50: true when the member has an ENROLLED enrollment in a class the coach leads,
+    // or in a class where the coach substitutes a non-cancelled session inside [fromUtc, toUtcExclusive).
+    Task<bool> IsMemberInCoachScopeAsync(
+        int coachId,
+        int memberId,
+        DateTime fromUtc,
+        DateTime toUtcExclusive,
+        CancellationToken ct = default);
+
+    // Last sessions of a class that already took place (not cancelled, ended before nowUtc), newest first,
+    // with attendance and results loaded. Used for the anonymized class summary sent to AI.
+    Task<IReadOnlyList<Session>> GetRecentHeldSessionsAsync(
+        int classId,
+        DateTime nowUtc,
+        int take,
+        CancellationToken ct = default);
+
     Task<int> CountCoachAiRequestsSinceAsync(int coachId, DateTime sinceUtc, CancellationToken ct = default);
 
     Task<int> CountAllAiRequestsSinceAsync(DateTime sinceUtc, CancellationToken ct = default);

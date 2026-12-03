@@ -98,7 +98,7 @@ public class MembershipPlanService : IMembershipPlanService
     {
         await ValidationHelper.ValidateAndThrowAsync(_updateValidator, request, ct);
 
-        MembershipPlan? plan = await _planRepository.GetByIdAsync(id, ct);
+        MembershipPlan? plan = await _planRepository.GetByIdForUpdateAsync(id, ct);
         if (plan == null)
         {
             throw new NotFoundException($"Không tìm thấy gói thành viên với mã {id}.");
@@ -126,7 +126,7 @@ public class MembershipPlanService : IMembershipPlanService
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        MembershipPlan? plan = await _planRepository.GetByIdAsync(id, ct);
+        MembershipPlan? plan = await _planRepository.GetByIdForUpdateAsync(id, ct);
         if (plan == null)
         {
             throw new NotFoundException($"Không tìm thấy gói thành viên với mã {id}.");

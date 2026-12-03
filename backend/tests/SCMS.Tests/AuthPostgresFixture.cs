@@ -28,14 +28,15 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         string schemaSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema.sql"));
         await ExecuteAsync(schemaSql);
 
+        // UseSetting reaches Program as command-line arguments, which Program.cs re-adds after
+        // User Secrets. Email registration reads Email:Mode while services are being registered,
+        // so values from ConfigureAppConfiguration would arrive too late.
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:Default"] = settings.ConnectionString,
-                    ["Email:Mode"] = "Pickup",
-                    ["Email:PickupDirectory"] = _mailbox
-                })));
+        {
+            builder.UseSetting("ConnectionStrings:Default", settings.ConnectionString);
+            builder.UseSetting("Email:Mode", "Pickup");
+            builder.UseSetting("Email:PickupDirectory", _mailbox);
+        });
         Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost")

@@ -58,7 +58,7 @@ public class SupportTicketService : ISupportTicketService
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
         // Only Managers and Receptionists can view all tickets; Members and Coaches only see their own.
-        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
         int? scopedOwner = isTicketHandler ? memberId : _currentUser.UserId;
 
         var (items, totalCount) = await _ticketRepository.GetPagedAsync(
@@ -79,7 +79,7 @@ public class SupportTicketService : ISupportTicketService
             throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
         }
 
-        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
         if (!isTicketHandler && ticket.OwnerId != _currentUser.UserId && ticket.CreatedBy != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền xem phiếu hỗ trợ của người khác.");
@@ -113,8 +113,8 @@ public class SupportTicketService : ISupportTicketService
             }
         }
 
-        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
-        if (_currentUser.RoleCode == "COACH" && category != TicketCategories.Facility)
+        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
+        if (_currentUser.RoleCode == RoleCodes.Coach && category != TicketCategories.Facility)
         {
             throw new ForbiddenException("Huấn luyện viên chỉ được tạo phiếu báo hỏng cơ sở vật chất (FACILITY).");
         }
@@ -165,7 +165,7 @@ public class SupportTicketService : ISupportTicketService
             throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
         }
 
-        bool isTicketHandler = _currentUser.RoleCode is "MANAGER" or "RECEPTIONIST";
+        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
         if (!isTicketHandler && ticket.OwnerId != _currentUser.UserId && ticket.CreatedBy != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền phản hồi phiếu hỗ trợ của người khác.");

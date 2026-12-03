@@ -13,6 +13,7 @@ public class AiRecommendationDto
     public string? ExtraPrompt { get; init; }
     public string Status { get; init; } = string.Empty;
     public IReadOnlyList<AiExerciseSuggestion> Exercises { get; init; } = [];
+    public int SkippedUnconsentedCount { get; init; }
     public string? ErrorMessage { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? CompletedAt { get; init; }
@@ -32,9 +33,36 @@ public class AiRecommendationDto
             ExtraPrompt = rec.RequestNote,
             Status = rec.Status,
             Exercises = exercises,
+            SkippedUnconsentedCount = ReadSkippedUnconsentedCount(rec.ContextSnapshot),
             ErrorMessage = rec.ErrorMessage,
             CreatedAt = rec.CreatedAt,
             CompletedAt = rec.CompletedAt
         };
+    }
+
+    private static int ReadSkippedUnconsentedCount(string? contextSnapshot)
+    {
+        if (string.IsNullOrWhiteSpace(contextSnapshot))
+        {
+            return 0;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(contextSnapshot);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("skippedUnconsentedCount", out JsonElement prop)
+                && prop.TryGetInt32(out int count)
+                && count > 0)
+            {
+                return count;
+            }
+        }
+        catch (JsonException)
+        {
+            // Older or malformed snapshots simply report 0 skipped members.
+        }
+
+        return 0;
     }
 }
