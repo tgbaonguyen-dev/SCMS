@@ -11,10 +11,17 @@ export interface DashboardNavItem {
   onClick?: () => void
 }
 
+export interface DashboardNavGroup {
+  label: string
+  items: DashboardNavItem[]
+}
+
 export interface DashboardLayoutProps {
   portalLabel: string
   backgroundImage?: string
   navItems: DashboardNavItem[]
+  navGroups?: DashboardNavGroup[]
+  topbar?: ReactNode
   userFullName: string
   userEmail: string
   isLoggingOut?: boolean
@@ -30,12 +37,36 @@ export function DashboardLayout({
   portalLabel,
   backgroundImage = authPatternBg,
   navItems,
+  navGroups,
+  topbar,
   userFullName,
   userEmail,
   isLoggingOut = false,
   onLogout,
   children,
 }: DashboardLayoutProps) {
+  function renderNavItem(item: DashboardNavItem) {
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={item.onClick}
+        aria-current={item.active ? 'page' : undefined}
+        className={cn(
+          'flex w-full cursor-pointer items-center gap-[10px] rounded-[4px] px-[12px] py-[10px] text-left font-sans text-[13px] font-medium leading-[1.5] transition-colors',
+          item.active
+            ? 'bg-bg-elevated text-brand-orange'
+            : 'text-text-secondary hover:bg-[#151413] hover:text-text-primary',
+        )}
+      >
+        {item.active && (
+          <span aria-hidden="true" className="h-[16px] w-[3px] shrink-0 bg-brand-orange" />
+        )}
+        <span className="truncate">{item.label}</span>
+      </button>
+    )
+  }
+
   return (
     <div className="relative flex min-h-screen w-full flex-col bg-bg-sidebar text-text-primary lg:flex-row">
       {/* Subtle geometric backdrop across portal matching Figma opacity-18 */}
@@ -66,25 +97,15 @@ export function DashboardLayout({
           </div>
 
           <nav aria-label="Điều hướng chính" className="flex w-full flex-col items-start gap-[4px]">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                aria-current={item.active ? 'page' : undefined}
-                className={cn(
-                  'flex w-full cursor-pointer items-center gap-[10px] rounded-[4px] px-[12px] py-[10px] text-left font-sans text-[13px] font-medium leading-[1.5] transition-colors',
-                  item.active
-                    ? 'bg-bg-elevated text-brand-orange'
-                    : 'text-text-secondary hover:bg-[#151413] hover:text-text-primary',
+            {navGroups?.map((group) => (
+              <div key={group.label} role="group" aria-label={group.label} className="mb-2 w-full">
+                {group.items.some((item) => item.label !== group.label) && (
+                  <p className="px-3 py-1 text-xs font-semibold text-text-muted">{group.label}</p>
                 )}
-              >
-                {item.active && (
-                  <span aria-hidden="true" className="h-[16px] w-[3px] shrink-0 bg-brand-orange" />
-                )}
-                <span className="truncate">{item.label}</span>
-              </button>
+                {group.items.map(renderNavItem)}
+              </div>
             ))}
+            {navItems.map(renderNavItem)}
           </nav>
         </div>
 
@@ -98,7 +119,10 @@ export function DashboardLayout({
 
       {/* Main Content Area */}
       <main className="relative z-10 min-w-0 flex-1 px-5 py-7 sm:px-8 lg:px-[48px] lg:pb-[48px] lg:pt-[36px]">
-        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-[28px]">{children}</div>
+        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-[28px]">
+          {topbar}
+          {children}
+        </div>
       </main>
     </div>
   )

@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
-import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { internalRoutes } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
-import { useLogout } from '@/features/auth/hooks/useLogout'
 import {
   LOGOUT_REASON,
   USER_ROLE,
   type AuthSession,
+  type LoginResponse,
   type LogoutReason,
 } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
-import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout/DashboardLayout'
+import { ErrorPage } from '@/pages/shared/ErrorPage'
+import { InternalPortalRoute } from './InternalPortalRoute'
 import { ActivateAccountPage } from '@/pages/auth/ActivateAccountPage'
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
@@ -19,8 +20,6 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
 import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
-import { ManagerManagementLayout } from '@/pages/manager/ManagerManagementLayout'
-import { managerManagementNav } from '@/pages/manager/managerManagementNav'
 import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
 import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
 import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
@@ -43,18 +42,32 @@ import { LandingPage } from '@/pages/public/LandingPage'
 import { MembershipPlansPage } from '@/pages/public/MembershipPlansPage'
 import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
 
-function getPortalLabel(role: AuthSession['user']['role']): string {
-  switch (role) {
-    case USER_ROLE.Coach:
-      return 'Cổng Huấn luyện viên'
-    case USER_ROLE.Receptionist:
-      return 'Cổng Lễ tân'
-    case USER_ROLE.Manager:
-      return 'Cổng Quản lý'
-    default:
-      return 'Cổng Học viên'
+type RouteState = Record<string, string>
+
+function readRouteState(): RouteState {
+  return {
+    ...Object.fromEntries(new URLSearchParams(window.location.search)),
+    ...window.history.state?.scmsRouteState,
   }
 }
+
+function getDetailId(pathname: string, prefix: string): string | undefined {
+  if (!pathname.startsWith(prefix)) return
+  const segment = pathname.slice(prefix.length)
+  if (!segment || segment.includes('/')) return
+  try {
+    const value = decodeURIComponent(segment)
+    if (value && !value.includes('/')) return value
+  } catch {
+    // Invalid percent encoding is handled as an unknown route.
+  }
+}
+
+const managementPages = {
+  [ROUTES.MANAGER.MEMBERS]: MembersManagementPage,
+  [ROUTES.MANAGER.STAFF]: StaffManagementPage,
+  [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
+} as const
 
 function createPreviewMemberSession(): AuthSession {
   return {
@@ -73,156 +86,42 @@ function createPreviewMemberSession(): AuthSession {
   }
 }
 
-interface StaffPortalPlaceholderProps {
-  onNavigate: (path: string, stateOrEmail?: string | Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
-}
-
-function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlaceholderProps) {
-  const { session } = useAuth()
-  const { logout, handleSessionExpired, isLoggingOut } = useLogout({ onLoggedOut })
-
-  if (!session) return null
-
-  const navItems: DashboardNavItem[] =
-    session.user.role === USER_ROLE.Coach
-      ? [
-          { id: 'home', label: 'Tổng quan HLV', active: true },
-          {
-            id: 'plans',
-            label: 'Kế hoạch tập (C04)',
-            onClick: () => onNavigate(ROUTES.COACH.PLANS),
-          },
-          {
-            id: 'ai',
-            label: 'Gợi ý bài tập AI (C05)',
-            onClick: () => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS),
-          },
-          {
-            id: 'password',
-            label: 'Đổi mật khẩu',
-            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-          },
-        ]
-      : [
-          ...(session.user.role === USER_ROLE.Manager
-            ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
-            : [{ id: 'home', label: 'Trang chủ', active: true }]),
-          {
-            id: 'password',
-            label: 'Đổi mật khẩu',
-            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-          },
-        ]
-
-  return (
-    <DashboardLayout
-      portalLabel={getPortalLabel(session.user.role)}
-      navItems={navItems}
-      userFullName={session.user.fullName}
-      userEmail={session.user.email}
-      isLoggingOut={isLoggingOut}
-      onLogout={() => {
-        void logout()
-      }}
-    >
-      <div className="flex max-w-[760px] flex-col items-start gap-[24px]">
-        <div className="flex flex-col gap-[6px]">
-          <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-            {getPortalLabel(session.user.role).toUpperCase()}
-          </p>
-          <h1 className="font-display text-[32px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[40px]">
-            XIN CHÀO, {session.user.fullName}
-          </h1>
-          <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-            Bạn đang đăng nhập với vai trò {session.user.role}. Cổng nhân sự nằm ngoài phạm vi Member
-            Portal.
-          </p>
-        </div>
-
-        <InlineBanner
-          variant="success"
-          title="Phiên đăng nhập đang hoạt động"
-          description={`Tài khoản ${session.user.fullName} (${session.user.email}) · Vai trò: ${session.user.role}.`}
-        />
-
-        <div className="flex flex-wrap items-center gap-[12px]">
-          {session.user.role === USER_ROLE.Coach && (
-            <>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
-              >
-                GỢI Ý BÀI TẬP AI (C05)
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onNavigate(ROUTES.COACH.PLANS)}
-              >
-                KẾ HOẠCH TẬP LUYỆN (C04)
-              </Button>
-            </>
-          )}
-          <Button
-            type="button"
-            variant={session.user.role === USER_ROLE.Coach ? 'secondary' : 'primary'}
-            onClick={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
-          >
-            ĐỔI MẬT KHẨU (A05)
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            isLoading={isLoggingOut}
-            loadingText="ĐANG ĐĂNG XUẤT..."
-            onClick={() => {
-              void logout()
-            }}
-          >
-            ĐĂNG XUẤT (UC04)
-          </Button>
-          <Button type="button" variant="secondary" onClick={handleSessionExpired}>
-            MÔ PHỎNG HẾT PHIÊN
-          </Button>
-        </div>
-      </div>
-    </DashboardLayout>
-  )
-}
-
 export function AppRouter() {
   const { session, isAuthenticated, lastLogoutReason, setSession } = useAuth()
   const [pathname, setPathname] = useState<string>(() => window.location.pathname)
   const [prefillEmail, setPrefillEmail] = useState<string>('')
-  const [routeState, setRouteState] = useState<Record<string, string>>({})
+  const [routeState, setRouteState] = useState<RouteState>(readRouteState)
+  const lastUserId = useRef(session?.user.id)
+  const returnAfterExpiry = useRef<{ url: string; state: RouteState; userId?: string } | null>(null)
+
+  useEffect(() => {
+    if (session) lastUserId.current = session.user.id
+  }, [session])
 
   const navigate = useCallback(
     (nextPath: string, stateOrEmail?: string | Record<string, string>) => {
       let resolvedPath = nextPath
-      if (typeof stateOrEmail === 'string') {
-        setPrefillEmail(stateOrEmail)
-        setRouteState({})
-      } else if (stateOrEmail && typeof stateOrEmail === 'object') {
-        setPrefillEmail('')
-        setRouteState(stateOrEmail)
-        if (nextPath === ROUTES.PUBLIC.CLASS_DETAIL && stateOrEmail.classId) {
-          resolvedPath = `/classes/${encodeURIComponent(stateOrEmail.classId)}`
-        } else if (nextPath === ROUTES.PUBLIC.COACH_DETAIL && stateOrEmail.coachId) {
-          resolvedPath = `/coaches/${encodeURIComponent(stateOrEmail.coachId)}`
-        } else if (nextPath === ROUTES.MEMBER.MY_CLASS_DETAIL && stateOrEmail.classId) {
-          resolvedPath = `/member/my-classes/${encodeURIComponent(stateOrEmail.classId)}`
-        }
-      } else {
-        setPrefillEmail('')
-        setRouteState({})
+      const state = typeof stateOrEmail === 'object' ? stateOrEmail : {}
+      setPrefillEmail(typeof stateOrEmail === 'string' ? stateOrEmail : '')
+      if (nextPath === ROUTES.PUBLIC.CLASS_DETAIL && state.classId) {
+        resolvedPath = `/classes/${encodeURIComponent(state.classId)}`
+      } else if (nextPath === ROUTES.PUBLIC.COACH_DETAIL && state.coachId) {
+        resolvedPath = `/coaches/${encodeURIComponent(state.coachId)}`
+      } else if (nextPath === ROUTES.MEMBER.MY_CLASS_DETAIL && state.classId) {
+        resolvedPath = `/member/my-classes/${encodeURIComponent(state.classId)}`
       }
 
-      if (window.location.pathname !== resolvedPath) {
-        window.history.pushState({}, '', resolvedPath)
+      const target = new URL(resolvedPath, window.location.origin)
+      if (target.origin !== window.location.origin) return
+      const url = target.pathname + target.search + target.hash
+      const current = window.location.pathname + window.location.search + window.location.hash
+      if (current !== url) {
+        window.history.pushState({ scmsRouteState: state }, '', url)
+      } else {
+        window.history.replaceState({ ...window.history.state, scmsRouteState: state }, '', url)
       }
-      setPathname(resolvedPath)
+      setRouteState(readRouteState())
+      setPathname(target.pathname)
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
     },
     [],
@@ -266,29 +165,46 @@ export function AppRouter() {
       document.title = 'Kinetra — Hồ sơ Huấn luyện viên | SCMS'
     } else if (pathname.startsWith('/member/my-classes/')) {
       document.title = 'Kinetra — Tiến độ lớp học | SCMS'
-    } else {
-      document.title = titleMap[pathname] ?? 'Kinetra Sports Center | SCMS'
+    } else if (titleMap[pathname]) {
+      document.title = titleMap[pathname]
     }
   }, [pathname])
 
   useEffect(() => {
     const handlePopState = () => {
       setPathname(window.location.pathname)
+      setPrefillEmail('')
+      setRouteState(readRouteState())
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  const handleLoggedOut = useCallback(
-    (reason: LogoutReason) => {
-      if (reason === LOGOUT_REASON.SessionExpired) {
-        navigate(ROUTES.AUTH.LOGIN)
-      } else {
-        navigate(ROUTES.AUTH.LOGGED_OUT)
-      }
-    },
-    [navigate],
-  )
+  useEffect(() => {
+    if (lastLogoutReason !== LOGOUT_REASON.SessionExpired || window.location.pathname === ROUTES.AUTH.LOGIN) return
+    returnAfterExpiry.current = {
+      url: window.location.pathname + window.location.search + window.location.hash,
+      state: readRouteState(),
+      userId: lastUserId.current,
+    }
+    const timer = window.setTimeout(() => navigate(ROUTES.AUTH.LOGIN), 0)
+    return () => window.clearTimeout(timer)
+  }, [lastLogoutReason, navigate])
+
+  const resumeExpiredSession = useCallback((next: LoginResponse) => {
+    const target = returnAfterExpiry.current
+    returnAfterExpiry.current = null
+    if (!target || target.userId !== next.user.id) return false
+    navigate(target.url, target.state)
+    return true
+  }, [navigate])
+
+  const handleLoggedOut = useCallback((reason: LogoutReason) => {
+    if (reason !== LOGOUT_REASON.SessionExpired) {
+      returnAfterExpiry.current = null
+      navigate(ROUTES.AUTH.LOGGED_OUT)
+    }
+  }, [navigate])
 
   const handleStartDemoSession = useCallback(() => {
     setSession(createPreviewMemberSession())
@@ -300,35 +216,41 @@ export function AppRouter() {
     return <ChangePasswordPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
   }
 
-  if (pathname.startsWith('/classes/') && pathname !== ROUTES.PUBLIC.CLASSES) {
-    const classIdFromPath = decodeURIComponent(pathname.slice('/classes/'.length))
+  const classIdFromPath = getDetailId(pathname, '/classes/')
+  if (classIdFromPath) {
     return (
       <ClassDetailPage
-        classId={routeState.classId || classIdFromPath}
+        classId={classIdFromPath}
         onNavigate={navigate}
         onLoggedOut={handleLoggedOut}
       />
     )
   }
 
-  if (pathname.startsWith('/coaches/') && pathname !== ROUTES.PUBLIC.COACHES) {
-    const coachIdFromPath = decodeURIComponent(pathname.slice('/coaches/'.length))
+  const coachIdFromPath = getDetailId(pathname, '/coaches/')
+  if (coachIdFromPath) {
     return (
       <CoachDetailPage
-        coachId={routeState.coachId || coachIdFromPath}
+        coachId={coachIdFromPath}
         onNavigate={navigate}
       />
     )
   }
 
-  if (pathname.startsWith('/member/my-classes/') && pathname !== ROUTES.MEMBER.MY_CLASSES) {
+  const memberClassId = getDetailId(pathname, '/member/my-classes/')
+  const isMemberRoute = pathname !== ROUTES.MEMBER.CLASSES &&
+    (Boolean(memberClassId) || Object.values<string>(ROUTES.MEMBER).includes(pathname))
+  if (session && isMemberRoute && session.user.role !== USER_ROLE.Member) {
+    return <ErrorPage status={403} onNavigate={navigate} />
+  }
+
+  if (memberClassId) {
     if (!isAuthenticated) {
       return <LoginPage onNavigate={navigate} />
     }
-    const classIdFromPath = decodeURIComponent(pathname.slice('/member/my-classes/'.length))
     return (
       <MyClassDetailPage
-        classId={routeState.classId || classIdFromPath}
+        classId={memberClassId}
         onNavigate={navigate}
         onLoggedOut={handleLoggedOut}
       />
@@ -336,6 +258,12 @@ export function AppRouter() {
   }
 
   switch (pathname) {
+    case ROUTES.SHARED.FORBIDDEN:
+      return <ErrorPage status={403} onNavigate={navigate} />
+
+    case ROUTES.SHARED.SERVER_ERROR:
+      return <ErrorPage status={500} onNavigate={navigate} />
+
     case ROUTES.AUTH.REGISTER:
       return <RegisterPage initialEmail={prefillEmail} onNavigate={navigate} />
 
@@ -490,26 +418,40 @@ export function AppRouter() {
         />
       )
 
+    case ROUTES.MANAGER.MEMBERS:
+    case ROUTES.MANAGER.STAFF:
+    case ROUTES.MANAGER.PERMISSIONS:
+    case ROUTES.RECEPTION.HOME:
+    case ROUTES.COACH.HOME:
     case ROUTES.COACH.PLANS:
-    case ROUTES.COACH.AI_RECOMMENDATIONS: {
-      if (!isAuthenticated || !session) {
-        return <LoginPage onNavigate={navigate} />
-      }
-      if (session.user.role !== USER_ROLE.Coach && session.user.role !== USER_ROLE.Manager) {
-        return (
-          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
-            <InlineBanner
-              variant="error"
-              title="Bạn không có quyền truy cập"
-              description="Màn hình này chỉ dành cho Huấn luyện viên hoặc Quản lý."
-              actionLabel="Về trang chủ"
-              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
-            />
-          </main>
+    case ROUTES.COACH.AI_RECOMMENDATIONS:
+    case ROUTES.MANAGER.HOME: {
+      const staffRoute = internalRoutes.find((route) => route.path === pathname)
+      if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
+      if (!session) return <LoginPage onNavigate={navigate} />
+      const Page = managementPages[pathname as keyof typeof managementPages]
+      let content = Page ? <Page /> : (
+        <h1 className="font-display text-[28px] font-bold leading-tight sm:text-[36px]">
+          Xin chào, {session.user.fullName}
+        </h1>
+      )
+      if (pathname === ROUTES.COACH.HOME) {
+        content = (
+          <>
+            {content}
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" variant="primary"
+                onClick={() => navigate(ROUTES.COACH.AI_RECOMMENDATIONS)}>
+                GỢI Ý BÀI TẬP AI (C05)
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => navigate(ROUTES.COACH.PLANS)}>
+                KẾ HOẠCH TẬP LUYỆN (C04)
+              </Button>
+            </div>
+          </>
         )
-      }
-      if (pathname === ROUTES.COACH.PLANS) {
-        return (
+      } else if (pathname === ROUTES.COACH.PLANS) {
+        content = (
           <CoachTrainingPlansPage
             initialClassId={routeState.classId}
             highlightPlanId={routeState.highlightPlanId}
@@ -517,61 +459,28 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
-      }
-      return (
-        <CoachAiRecommendationPage
-          initialClassId={routeState.classId}
-          onNavigate={navigate}
-          onLoggedOut={handleLoggedOut}
-        />
-      )
-    }
-
-    case ROUTES.MANAGER.MEMBERS:
-    case ROUTES.MANAGER.STAFF:
-    case ROUTES.MANAGER.PERMISSIONS: {
-      if (!isAuthenticated || !session) return <LoginPage onNavigate={navigate} />
-      if (session.user.role !== USER_ROLE.Manager) {
-        return (
-          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
-            <InlineBanner
-              variant="error"
-              title="Bạn không có quyền truy cập"
-              description="Màn hình này chỉ dành cho Quản lý."
-              actionLabel="Về trang chủ"
-              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
-            />
-          </main>
+      } else if (pathname === ROUTES.COACH.AI_RECOMMENDATIONS) {
+        content = (
+          <CoachAiRecommendationPage
+            initialClassId={routeState.classId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
         )
       }
-
-      const Page = pathname === ROUTES.MANAGER.MEMBERS ? MembersManagementPage
-        : pathname === ROUTES.MANAGER.STAFF ? StaffManagementPage : RbacPermissionsPage
       return (
-        <ManagerManagementLayout
-          key={session.user.id}
-          path={pathname}
-          user={session.user}
-          onNavigate={navigate}
-          onLoggedOut={handleLoggedOut}
-        >
-          <Page />
-        </ManagerManagementLayout>
+        <InternalPortalRoute key={session.user.id} session={session} route={staffRoute}
+          onNavigate={navigate} onLoggedOut={handleLoggedOut}>
+          {content}
+        </InternalPortalRoute>
       )
     }
 
-    case ROUTES.RECEPTION.HOME:
-    case ROUTES.COACH.HOME:
-    case ROUTES.MANAGER.HOME:
-      if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
-      }
-      return <StaffPortalPlaceholder onNavigate={navigate} onLoggedOut={handleLoggedOut} />
-
     case ROUTES.AUTH.LOGIN:
-      return <LoginPage onNavigate={navigate} />
+      return <LoginPage onNavigate={navigate} onResumeSession={resumeExpiredSession} />
 
+    case ROUTES.SHARED.NOT_FOUND:
     default:
-      return <LandingPage onNavigate={navigate} />
+      return <ErrorPage status={404} onNavigate={navigate} />
   }
 }

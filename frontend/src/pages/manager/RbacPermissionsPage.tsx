@@ -165,7 +165,7 @@ export function RbacPermissionsPage({
             <ManagementTableState
               columns={headers.length}
               resource={resource}
-              unavailable="Ma trận quyền chưa khả dụng. Đang chờ API phân quyền (SCMS-26)."
+              unavailable="Ma trận quyền chưa khả dụng. Đang chờ API phân quyền (SCMS-18)."
               empty="Chưa có quyền nào để hiển thị."
               onRetry={retry}
             />
