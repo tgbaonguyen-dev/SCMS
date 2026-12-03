@@ -93,6 +93,59 @@ public class PublicAndProfileServiceTests
     }
 
     [Fact]
+    public async Task UpdateMemberProfileAppliesPregnancyQuestionOnlyToFemaleMembers()
+    {
+        var user = new User
+        {
+            Id = 11,
+            FullName = "Member B",
+            Email = "b@example.com",
+            Role = new Role { Code = RoleCodes.Member },
+            MemberProfile = new MemberProfile
+            {
+                UserId = 11,
+                DateOfBirth = new DateOnly(1996, 5, 5),
+                Gender = "FEMALE",
+                MemberCode = "HV0002"
+            }
+        };
+        var repo = new FakeProfileRepository { User = user };
+        var uow = new FakeUow();
+        var service = CreateProfileService(repo, uow, new FakeUser(11, RoleCodes.Member));
+
+        MemberProfileDto femaleSaved = await service.UpdateMyMemberProfileAsync(new UpdateMemberProfileRequest
+        {
+            FullName = "Member B",
+            Gender = "FEMALE",
+            HealthDeclaration = [false, false, false, false, false, false, false, true, false]
+        });
+
+        Assert.True(femaleSaved.HasHealthFlag);
+        Assert.True(femaleSaved.HealthDeclaration![7]);
+
+        // Switching gender away from FEMALE clears Q8 and recalculates HasHealthFlag even without resending HealthDeclaration.
+        MemberProfileDto switchedToMale = await service.UpdateMyMemberProfileAsync(new UpdateMemberProfileRequest
+        {
+            FullName = "Member B",
+            Gender = "MALE"
+        });
+
+        Assert.False(switchedToMale.HasHealthFlag);
+        Assert.Null(switchedToMale.HealthDeclaration![7]);
+
+        // Submitting Q8 = true while MALE is also coerced to null.
+        MemberProfileDto maleSubmit = await service.UpdateMyMemberProfileAsync(new UpdateMemberProfileRequest
+        {
+            FullName = "Member B",
+            Gender = "MALE",
+            HealthDeclaration = [false, false, false, false, false, false, false, true, false]
+        });
+
+        Assert.False(maleSubmit.HasHealthFlag);
+        Assert.Null(maleSubmit.HealthDeclaration![7]);
+    }
+
+    [Fact]
     public async Task ProfileReadUsesReadOnlyQueryAndUpdateUsesTrackedQuery()
     {
         var user = new User
