@@ -87,9 +87,22 @@ public class ClassService : IClassService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
         }
 
+        bool isManager = _currentUser.RoleCode == RoleCodes.Manager;
+        bool isClassCoach = _currentUser.RoleCode == RoleCodes.Coach && cls.CoachId == _currentUser.UserId;
+
+        // UC34: a coach may only open classes they own or where they substitute at least one session.
+        // Managers and receptionists (class.roster_all) keep access to every class.
+        if (_currentUser.RoleCode == RoleCodes.Coach && !isClassCoach)
+        {
+            bool isSubstituteCoach = cls.Sessions.Any(s => s.CoachId == _currentUser.UserId);
+            if (!isSubstituteCoach)
+            {
+                throw new ForbiddenException("Bạn không có quyền xem lớp này");
+            }
+        }
+
         // Only Managers and the assigned Coach may view member health flags/injury notes (UC10/UC24).
-        bool includeHealth = _currentUser.RoleCode == "MANAGER"
-            || (_currentUser.RoleCode == "COACH" && cls.CoachId == _currentUser.UserId);
+        bool includeHealth = isManager || isClassCoach;
         return ClassDetailDto.From(cls, includeHealth);
     }
 
@@ -312,7 +325,7 @@ public class ClassService : IClassService
         _logger.LogInformation("Updated class {ClassId} ({ClassName})", cls.Id, cls.Name);
 
         Class? detail = await _classRepository.GetByIdDetailAsync(cls.Id, ct);
-        return ClassDetailDto.From(detail ?? cls, includeHealthInfo: _currentUser.RoleCode != "RECEPTIONIST");
+        return ClassDetailDto.From(detail ?? cls, includeHealthInfo: _currentUser.RoleCode != RoleCodes.Receptionist);
     }
 
     public async Task<ClassDetailDto> OpenAsync(int id, CancellationToken ct = default)
