@@ -424,6 +424,12 @@ public class TrainingExtendedService : ITrainingExtendedService
         CreateAiRecommendationRequest request,
         CancellationToken ct = default)
     {
+        // UC49 data table: optional extra prompt is capped at 500 characters.
+        if (!string.IsNullOrWhiteSpace(request.ExtraPrompt) && request.ExtraPrompt.Trim().Length > 500)
+        {
+            throw new BusinessException("Yêu cầu thêm không được vượt quá 500 ký tự.");
+        }
+
         AiQuotaDto quota = await GetAiQuotaAsync(ct);
         if (quota.Remaining <= 0)
         {
@@ -456,6 +462,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         string scope = request.Scope.Trim().ToUpperInvariant();
         string? trainingGoal = null;
         int? targetMemberId = null;
+        int skippedUnconsentedCount = 0;
         var recentSessions = new List<AiSessionHistoryItem>();
         AiClassTrainingSummary? classSummary = null;
         AiBodyMetrics? bodyMetrics = null;
@@ -509,6 +516,9 @@ public class TrainingExtendedService : ITrainingExtendedService
                 throw new BusinessException("Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI.");
             }
 
+            // UC49 alt 1: report how many enrolled members were skipped due to aiConsent = false.
+            skippedUnconsentedCount = cls.Enrollments.Count - consentedIds.Count;
+
             IReadOnlyList<Session> recentHeld = await _extendedRepository.GetRecentHeldSessionsAsync(
                 cls.Id, DateTime.UtcNow, _aiHistorySize, ct);
             classSummary = BuildClassSummary(recentHeld, consentedIds);
@@ -533,7 +543,8 @@ public class TrainingExtendedService : ITrainingExtendedService
             trainingGoal,
             recentSessions,
             classSummary,
-            bodyMetrics
+            bodyMetrics,
+            skippedUnconsentedCount
         };
 
         var aiRequest = new AiExerciseRequest

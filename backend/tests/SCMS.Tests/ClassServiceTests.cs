@@ -82,6 +82,7 @@ public class ClassServiceTests
         ClassDetailDto dto = await service.GetByIdAsync(1);
 
         Assert.True(dto.Roster[0].HasHealthFlag);
+        Assert.True(dto.Roster[0].AiConsent);
     }
 
     [Fact]
@@ -95,6 +96,7 @@ public class ClassServiceTests
 
         Assert.Equal(1, dto.Id);
         Assert.Null(dto.Roster[0].HasHealthFlag);
+        Assert.Null(dto.Roster[0].AiConsent);
     }
 
     [Fact]
@@ -117,6 +119,7 @@ public class ClassServiceTests
         ClassDetailDto dto = await service.GetByIdAsync(1);
 
         Assert.True(dto.Roster[0].HasHealthFlag);
+        Assert.True(dto.Roster[0].AiConsent);
     }
 
     [Theory]
@@ -129,6 +132,7 @@ public class ClassServiceTests
         ClassDetailDto dto = await service.GetByIdAsync(1);
 
         Assert.Equal(expectHealth, dto.Roster[0].HasHealthFlag.HasValue);
+        Assert.Equal(expectHealth, dto.Roster[0].AiConsent.HasValue);
     }
 
     private static Class BuildClass()
@@ -147,7 +151,7 @@ public class ClassServiceTests
             Id = 1,
             MemberId = 20,
             Status = EnrollmentStatuses.Enrolled,
-            Member = new User { Id = 20, FullName = "HV A", MemberProfile = new MemberProfile { HasHealthFlag = true } }
+            Member = new User { Id = 20, FullName = "HV A", MemberProfile = new MemberProfile { HasHealthFlag = true, AiConsent = true } }
         });
         return cls;
     }

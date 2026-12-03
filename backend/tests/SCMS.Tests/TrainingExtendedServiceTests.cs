@@ -435,8 +435,10 @@ public class TrainingExtendedServiceTests
         var ai = new FakeAiClient();
         var service = CreateService(repo, new StubCurrentUser(1, RoleCodes.Coach), aiClient: ai);
 
-        await service.CreateAiRecommendationAsync(new CreateAiRecommendationRequest { ClassId = 3, Scope = "CLASS" });
+        AiRecommendationDto result = await service.CreateAiRecommendationAsync(
+            new CreateAiRecommendationRequest { ClassId = 3, Scope = "CLASS" });
 
+        Assert.Equal(1, result.SkippedUnconsentedCount);
         AiClassTrainingSummary summary = ai.LastRequest!.ClassSummary!;
         Assert.Equal(1, summary.SessionsConsidered);
         Assert.Equal(100m, summary.AttendanceRatePercent);
@@ -444,6 +446,29 @@ public class TrainingExtendedServiceTests
         Assert.Empty(ai.LastRequest.RecentSessions);
         Assert.Null(ai.LastRequest.LatestBodyMetrics);
         Assert.Equal(5, repo.LastRecentHeldTake);
+
+        AiRecommendation saved = Assert.Single(repo.AddedRecommendations);
+        Assert.Equal(1, AiRecommendationDto.From(saved).SkippedUnconsentedCount);
+    }
+
+    [Fact]
+    public async Task CreateAiRecommendationRejectsExtraPromptLongerThan500Characters()
+    {
+        var repo = new FakeExtendedRepository { ClassForAi = CreateAiClass(consent: true) };
+        var ai = new FakeAiClient();
+        var service = CreateService(repo, new StubCurrentUser(1, RoleCodes.Coach), aiClient: ai);
+
+        BusinessException ex = await Assert.ThrowsAsync<BusinessException>(() => service.CreateAiRecommendationAsync(
+            new CreateAiRecommendationRequest
+            {
+                ClassId = 3,
+                Scope = "CLASS",
+                ExtraPrompt = new string('a', 501)
+            }));
+
+        Assert.Contains("500", ex.Message);
+        Assert.Null(ai.LastRequest);
+        Assert.Empty(repo.AddedRecommendations);
     }
 
     [Fact]
