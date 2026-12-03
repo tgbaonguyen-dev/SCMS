@@ -40,6 +40,9 @@ export const ROUTES = {
   RECEPTION: {
     HOME: '/reception',
     ATTENDANCE: '/reception/attendance',
+    ORDERS: '/reception/orders',
+    NEEDS_ACTION: '/reception/needs-action',
+    CASH_SUMMARY: '/reception/cash-summary',
   },
   COACH: {
     HOME: '/coach',

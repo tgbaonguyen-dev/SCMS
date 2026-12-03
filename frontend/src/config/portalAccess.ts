@@ -37,6 +37,12 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.RECEPTION.HOME, role: USER_ROLE.Receptionist, permission: 'member.view', label: 'Quầy lễ tân', group: 'Vận hành' },
   { path: ROUTES.RECEPTION.ATTENDANCE, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     label: 'Điểm danh hộ (R09)', group: 'Vận hành' },
+  { path: ROUTES.RECEPTION.ORDERS, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
+    label: 'Đơn & Biên nhận (R07)', group: 'Thanh toán' },
+  { path: ROUTES.RECEPTION.NEEDS_ACTION, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
+    label: 'Cần xử lý (R08)', group: 'Thanh toán' },
+  { path: ROUTES.RECEPTION.CASH_SUMMARY, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
+    label: 'Chốt quỹ ngày (R11)', group: 'Thanh toán' },
 ]
 
 /** The portal a role sees this route in, or undefined when the role may not open it. */

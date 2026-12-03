@@ -44,6 +44,9 @@ import { CoachesPage } from '@/pages/public/CoachesPage'
 import { LandingPage } from '@/pages/public/LandingPage'
 import { MembershipPlansPage } from '@/pages/public/MembershipPlansPage'
 import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
+import { ReceptionCashSummaryPage } from '@/pages/reception/ReceptionCashSummaryPage'
+import { ReceptionNeedsActionPage } from '@/pages/reception/ReceptionNeedsActionPage'
+import { ReceptionOrdersReceiptsPage } from '@/pages/reception/ReceptionOrdersReceiptsPage'
 import { NotificationsPage } from '@/pages/shared/NotificationsPage'
 
 type RouteState = Record<string, string>
@@ -162,7 +165,11 @@ export function AppRouter() {
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên (C06) | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
+      [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
       [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
+      [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy (R07) | SCMS',
+      [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền (R08) | SCMS',
+      [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày (R11) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
@@ -439,6 +446,9 @@ export function AppRouter() {
     case ROUTES.MANAGER.REVIEWS:
     case ROUTES.RECEPTION.HOME:
     case ROUTES.RECEPTION.ATTENDANCE:
+    case ROUTES.RECEPTION.ORDERS:
+    case ROUTES.RECEPTION.NEEDS_ACTION:
+    case ROUTES.RECEPTION.CASH_SUMMARY:
     case ROUTES.COACH.HOME:
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
@@ -484,11 +494,45 @@ export function AppRouter() {
             {content}
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant="primary"
+                onClick={() => navigate(ROUTES.RECEPTION.ORDERS)}>
+                ĐƠN &amp; BIÊN NHẬN (R07)
+              </Button>
+              <Button type="button" variant="secondary"
+                onClick={() => navigate(ROUTES.RECEPTION.NEEDS_ACTION)}>
+                CẦN XỬ LÝ / HOÀN TIỀN (R08)
+              </Button>
+              <Button type="button" variant="secondary"
+                onClick={() => navigate(ROUTES.RECEPTION.CASH_SUMMARY)}>
+                CHỐT QUỸ NGÀY (R11)
+              </Button>
+              <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.RECEPTION.ATTENDANCE)}>
-                ĐIỂM DANH HỘ BUỔI HỌC (R09)
+                ĐIỂM DANH HỘ (R09)
               </Button>
             </div>
           </>
+        )
+      } else if (pathname === ROUTES.RECEPTION.ORDERS) {
+        content = (
+          <ReceptionOrdersReceiptsPage
+            initialTab={routeState.tab === 'invoices' ? 'invoices' : 'orders'}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.RECEPTION.NEEDS_ACTION) {
+        content = (
+          <ReceptionNeedsActionPage
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.RECEPTION.CASH_SUMMARY) {
+        content = (
+          <ReceptionCashSummaryPage
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
         )
       } else if (pathname === ROUTES.COACH.SESSIONS) {
         content = (
