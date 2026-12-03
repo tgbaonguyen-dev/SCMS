@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,10 @@ public class TrainingCoreService : ITrainingCoreService
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<CreateTrainingPlanRequest> _createPlanValidator;
+    private readonly IValidator<UpdateTrainingPlanRequest> _updatePlanValidator;
+    private readonly IValidator<CreateProgressNoteRequest> _createNoteValidator;
+    private readonly IValidator<UpdateProgressNoteRequest> _updateNoteValidator;
+    private readonly IValidator<SaveSessionResultsRequest> _saveResultsValidator;
     private readonly ILogger<TrainingCoreService> _logger;
 
     public TrainingCoreService(
@@ -27,12 +32,20 @@ public class TrainingCoreService : ITrainingCoreService
         IUnitOfWork unitOfWork,
         ICurrentUserAccessor currentUser,
         IValidator<CreateTrainingPlanRequest> createPlanValidator,
+        IValidator<UpdateTrainingPlanRequest> updatePlanValidator,
+        IValidator<CreateProgressNoteRequest> createNoteValidator,
+        IValidator<UpdateProgressNoteRequest> updateNoteValidator,
+        IValidator<SaveSessionResultsRequest> saveResultsValidator,
         ILogger<TrainingCoreService> logger)
     {
         _trainingRepository = trainingRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _createPlanValidator = createPlanValidator;
+        _updatePlanValidator = updatePlanValidator;
+        _createNoteValidator = createNoteValidator;
+        _updateNoteValidator = updateNoteValidator;
+        _saveResultsValidator = saveResultsValidator;
         _logger = logger;
     }
 
@@ -53,18 +66,20 @@ public class TrainingCoreService : ITrainingCoreService
         SaveAttendancesRequest request,
         CancellationToken ct = default)
     {
-        Session? session = await _trainingRepository.GetSessionWithRosterAndAttendanceAsync(sessionId, ct);
+        Session? session = await _trainingRepository.GetSessionWithRosterAndAttendanceForUpdateAsync(sessionId, ct);
         if (session == null)
         {
             throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
         }
 
         EnsureCoachOwnsSession(session);
-        EnforceAttendanceCutoff(session, request.OverrideReason);
+        DateTime now = DateTime.UtcNow;
+        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now);
 
         HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
         Dictionary<int, Attendance> existingByMember = session.Attendances.ToDictionary(a => a.MemberId);
-        DateTime now = DateTime.UtcNow;
+        var oldValues = new Dictionary<int, string?>();
+        var newValues = new Dictionary<int, string>();
 
         foreach (AttendanceItemInput item in request.Items)
         {
@@ -78,6 +93,9 @@ public class TrainingCoreService : ITrainingCoreService
             {
                 throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
             }
+
+            oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out Attendance? old) ? old.Status : null;
+            newValues[item.MemberId] = status;
 
             if (existingByMember.TryGetValue(item.MemberId, out Attendance? existing))
             {
@@ -104,6 +122,18 @@ public class TrainingCoreService : ITrainingCoreService
             }
         }
 
+        if (isOverride)
+        {
+            // BR-12: edits after the cutoff are audit-logged with old values, new values and reason.
+            AddOverrideAuditLog(
+                "ATTENDANCE_OVERRIDE",
+                sessionId,
+                JsonSerializer.Serialize(oldValues),
+                JsonSerializer.Serialize(newValues),
+                request.OverrideReason,
+                now);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Saved {Count} attendance records for session {SessionId}", request.Items.Count, sessionId);
@@ -128,18 +158,29 @@ public class TrainingCoreService : ITrainingCoreService
         SaveSessionResultsRequest request,
         CancellationToken ct = default)
     {
-        Session? session = await _trainingRepository.GetSessionWithRosterAndResultsAsync(sessionId, ct);
+        await ValidationHelper.ValidateAndThrowAsync(_saveResultsValidator, request, ct);
+
+        Session? session = await _trainingRepository.GetSessionWithRosterAndResultsForUpdateAsync(sessionId, ct);
         if (session == null)
         {
             throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
         }
 
         EnsureCoachOwnsSession(session);
-        EnforceAttendanceCutoff(session, request.OverrideReason);
+        DateTime now = DateTime.UtcNow;
+        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now);
+
+        // UC43 exception 1: results can only be recorded after attendance was taken.
+        if (session.Attendances.Count == 0)
+        {
+            throw new BusinessException("Vui lòng điểm danh trước khi ghi kết quả.");
+        }
 
         HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
+        Dictionary<int, Attendance> attendanceByMember = session.Attendances.ToDictionary(a => a.MemberId);
         Dictionary<int, SessionResult> existingByMember = session.SessionResults.ToDictionary(r => r.MemberId);
-        DateTime now = DateTime.UtcNow;
+        var oldValues = new Dictionary<int, short?>();
+        var newValues = new Dictionary<int, short>();
 
         foreach (SessionResultItemInput item in request.Items)
         {
@@ -152,6 +193,24 @@ public class TrainingCoreService : ITrainingCoreService
             {
                 throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
             }
+
+            // FR-4.6: results are recorded only for members marked PRESENT or LATE.
+            bool attended = attendanceByMember.TryGetValue(item.MemberId, out Attendance? attendance)
+                && (attendance.Status == AttendanceStatuses.Present || attendance.Status == AttendanceStatuses.Late);
+            if (!attended)
+            {
+                throw new BusinessException($"Học viên mã {item.MemberId} không có mặt trong buổi này, không thể ghi kết quả.");
+            }
+
+            if (item.Metrics != null && item.Metrics.Count > 10)
+            {
+                throw new BusinessException("Mỗi học viên có tối đa 10 chỉ số trong một buổi.");
+            }
+
+            oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out SessionResult? old)
+                ? old.CompletionLevel
+                : null;
+            newValues[item.MemberId] = item.CompletionLevel;
 
             string? metricsJson = item.Metrics != null ? JsonSerializer.Serialize(item.Metrics) : null;
             string? note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
@@ -185,6 +244,18 @@ public class TrainingCoreService : ITrainingCoreService
             }
         }
 
+        if (isOverride)
+        {
+            // BR-12: edits after the cutoff are audit-logged with old values, new values and reason.
+            AddOverrideAuditLog(
+                "SESSION_RESULT_OVERRIDE",
+                sessionId,
+                JsonSerializer.Serialize(oldValues),
+                JsonSerializer.Serialize(newValues),
+                request.OverrideReason,
+                now);
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Saved {Count} session results for session {SessionId}", request.Items.Count, sessionId);
@@ -197,7 +268,9 @@ public class TrainingCoreService : ITrainingCoreService
         int? memberId,
         CancellationToken ct = default)
     {
-        bool isMember = _currentUser.RoleCode == "MEMBER";
+        await EnsureCanReadClassAsync(classId, ct);
+
+        bool isMember = _currentUser.RoleCode == RoleCodes.Member;
         int? effectiveMemberId = isMember ? _currentUser.UserId : memberId;
 
         IReadOnlyList<TrainingPlan> plans = await _trainingRepository.GetTrainingPlansAsync(
@@ -220,6 +293,7 @@ public class TrainingCoreService : ITrainingCoreService
         }
 
         EnsureCoachOwnsClass(cls);
+        EnsureClassAllowsPlanChanges(cls);
 
         string scope = request.Scope.Trim().ToUpperInvariant();
         int? targetMemberId = scope == "MEMBER" ? request.MemberId : null;
@@ -230,10 +304,7 @@ public class TrainingCoreService : ITrainingCoreService
 
         DateOnly effectiveFrom = request.EffectiveDate;
         DateOnly effectiveTo = request.EffectiveTo ?? (cls.EndDate >= effectiveFrom ? cls.EndDate : effectiveFrom);
-        if (effectiveTo < effectiveFrom)
-        {
-            throw new BusinessException("Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.");
-        }
+        EnsureEffectiveRangeInsideClass(cls, effectiveFrom, effectiveTo);
 
         DateTime now = DateTime.UtcNow;
         var plan = new TrainingPlan
@@ -268,26 +339,21 @@ public class TrainingCoreService : ITrainingCoreService
         UpdateTrainingPlanRequest request,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Content))
-        {
-            throw new BusinessException("Tiêu đề và nội dung kế hoạch tập không được để trống.");
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_updatePlanValidator, request, ct);
 
-        TrainingPlan? plan = await _trainingRepository.GetTrainingPlanWithVersionsAsync(planId, ct);
+        TrainingPlan? plan = await _trainingRepository.GetTrainingPlanWithVersionsForUpdateAsync(planId, ct);
         if (plan == null)
         {
             throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {planId}.");
         }
 
         EnsureCoachOwnsClass(plan.Class);
+        EnsureClassAllowsPlanChanges(plan.Class);
 
         int nextVersion = plan.TrainingPlanVersions.Select(v => v.VersionNo).DefaultIfEmpty(0).Max() + 1;
         DateOnly effectiveFrom = request.EffectiveDate;
         DateOnly effectiveTo = request.EffectiveTo ?? (plan.Class.EndDate >= effectiveFrom ? plan.Class.EndDate : effectiveFrom);
-        if (effectiveTo < effectiveFrom)
-        {
-            throw new BusinessException("Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.");
-        }
+        EnsureEffectiveRangeInsideClass(plan.Class, effectiveFrom, effectiveTo);
 
         var version = new TrainingPlanVersion
         {
@@ -323,15 +389,22 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {planId}.");
         }
 
-        if (_currentUser.RoleCode == "MEMBER" && plan.MemberId.HasValue && plan.MemberId != _currentUser.UserId)
+        await TrainingReadAccess.EnsureCanReadClassAsync(plan.ClassId, plan.Class.CoachId, _currentUser, _trainingRepository, ct);
+
+        if (_currentUser.RoleCode == RoleCodes.Member && plan.MemberId.HasValue && plan.MemberId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền xem kế hoạch cá nhân của học viên khác.");
         }
 
-        return plan.TrainingPlanVersions
-            .OrderByDescending(v => v.VersionNo)
-            .Select(TrainingPlanVersionDto.From)
-            .ToList();
+        IEnumerable<TrainingPlanVersion> versions = plan.TrainingPlanVersions.OrderByDescending(v => v.VersionNo);
+
+        // UC47: a member only sees the current (latest) version; the history is for coaches and managers.
+        if (_currentUser.RoleCode == RoleCodes.Member)
+        {
+            versions = versions.Take(1);
+        }
+
+        return versions.Select(TrainingPlanVersionDto.From).ToList();
     }
 
     public async Task<PagedResult<ProgressNoteDto>> GetProgressNotesAsync(
@@ -341,8 +414,11 @@ public class TrainingCoreService : ITrainingCoreService
         int? pageSize,
         CancellationToken ct = default)
     {
+        await EnsureCanReadClassAsync(classId, ct);
+
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
-        int? effectiveMember = _currentUser.RoleCode == "MEMBER" ? _currentUser.UserId : memberId;
+        // NFR-1: a member only sees their own progress notes.
+        int? effectiveMember = _currentUser.RoleCode == RoleCodes.Member ? _currentUser.UserId : memberId;
 
         var (items, totalCount) = await _trainingRepository.GetProgressNotesPagedAsync(
             classId, effectiveMember, safePage, safePageSize, ct);
@@ -359,10 +435,7 @@ public class TrainingCoreService : ITrainingCoreService
         CreateProgressNoteRequest request,
         CancellationToken ct = default)
     {
-        if (request.MemberId <= 0 || string.IsNullOrWhiteSpace(request.Content))
-        {
-            throw new BusinessException("Vui lòng chọn học viên và nhập nội dung nhận xét.");
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_createNoteValidator, request, ct);
 
         Class? cls = await _trainingRepository.GetClassForTrainingAsync(classId, ct);
         if (cls == null)
@@ -371,6 +444,12 @@ public class TrainingCoreService : ITrainingCoreService
         }
 
         EnsureCoachOwnsClass(cls);
+
+        // UC45 precondition: the member must have a paid (ENROLLED) enrollment in this class.
+        if (!cls.Enrollments.Any(e => e.MemberId == request.MemberId))
+        {
+            throw new BusinessException($"Học viên mã {request.MemberId} chưa ghi danh vào lớp này.");
+        }
 
         var note = new ProgressNote
         {
@@ -393,10 +472,7 @@ public class TrainingCoreService : ITrainingCoreService
         UpdateProgressNoteRequest request,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(request.Content))
-        {
-            throw new BusinessException("Nội dung nhận xét không được để trống.");
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_updateNoteValidator, request, ct);
 
         ProgressNote? note = await _trainingRepository.GetProgressNoteForUpdateAsync(id, ct);
         if (note == null)
@@ -404,10 +480,12 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy nhận xét tiến độ với mã {id}.");
         }
 
-        if (_currentUser.RoleCode != "MANAGER" && note.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode != RoleCodes.Manager && note.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Chỉ tác giả hoặc Quản lý mới được sửa nhận xét này.");
         }
+
+        EnsureProgressNoteStillEditable(note);
 
         note.Content = request.Content.Trim();
         await _unitOfWork.SaveChangesAsync(ct);
@@ -423,10 +501,12 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy nhận xét tiến độ với mã {id}.");
         }
 
-        if (_currentUser.RoleCode != "MANAGER" && note.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode != RoleCodes.Manager && note.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Chỉ tác giả hoặc Quản lý mới được xóa nhận xét này.");
         }
+
+        EnsureProgressNoteStillEditable(note);
 
         note.DeletedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
@@ -470,21 +550,55 @@ public class TrainingCoreService : ITrainingCoreService
         return ClassMemberProfileDto.From(enrollment);
     }
 
-    public static bool IsSessionEditable(Session session)
+    /// <summary>
+    /// BR-12 cutoff: 23:59 (Vietnam time) of the day the session takes place.
+    /// Returns the first UTC instant after the cutoff.
+    /// </summary>
+    public static DateTime GetRecordingCutoffUtc(Session session)
     {
+        DateOnly sessionDateVn = ScheduleTimeHelper.ToVietnamDate(session.StartsAt);
+        return ScheduleTimeHelper.VietnamDayEndExclusiveUtc(sessionDateVn);
+    }
+
+    /// <summary>
+    /// UC42/UC43: attendance and results can be recorded without override only when the session
+    /// is not cancelled, has started, is not locked and the 23:59 cutoff has not passed.
+    /// </summary>
+    public static bool IsSessionEditable(Session session, DateTime nowUtc)
+    {
+        if (session.Status == SessionStatuses.Cancelled || session.Status == SessionStatuses.Draft)
+        {
+            return false;
+        }
+
         if (session.AttendanceLockedAt.HasValue)
         {
             return false;
         }
 
-        DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
-        DateOnly sessionDateVn = ScheduleTimeHelper.ToVietnamDate(session.StartsAt);
-        return todayVn <= sessionDateVn;
+        DateTime startsAtUtc = ScheduleTimeHelper.EnsureUtc(session.StartsAt);
+        if (nowUtc < startsAtUtc)
+        {
+            return false;
+        }
+
+        return nowUtc < GetRecordingCutoffUtc(session);
+    }
+
+    private async Task EnsureCanReadClassAsync(int classId, CancellationToken ct)
+    {
+        int? classCoachId = await _trainingRepository.GetClassCoachIdAsync(classId, ct);
+        if (classCoachId == null)
+        {
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
+        }
+
+        await TrainingReadAccess.EnsureCanReadClassAsync(classId, classCoachId.Value, _currentUser, _trainingRepository, ct);
     }
 
     private void EnsureCoachOwnsSession(Session session)
     {
-        if (_currentUser.RoleCode != "COACH")
+        if (_currentUser.RoleCode != RoleCodes.Coach)
         {
             return;
         }
@@ -499,29 +613,109 @@ public class TrainingCoreService : ITrainingCoreService
 
     private void EnsureCoachOwnsClass(Class cls)
     {
-        if (_currentUser.RoleCode == "COACH" && cls.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode == RoleCodes.Coach && cls.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn chỉ có quyền thao tác với lớp học mình phụ trách.");
         }
     }
 
-    private void EnforceAttendanceCutoff(Session session, string? overrideReason)
+    // UC44 exception 4: plans of FINISHED or CANCELLED classes are read-only.
+    private static void EnsureClassAllowsPlanChanges(Class cls)
     {
-        if (IsSessionEditable(session))
+        if (cls.Status == ClassStatuses.Finished || cls.Status == ClassStatuses.Cancelled)
+        {
+            throw new BusinessException("Lớp đã kết thúc hoặc đã hủy, kế hoạch tập chỉ được xem.");
+        }
+    }
+
+    // UC44 exception 2: effective dates must stay inside the class date range.
+    private static void EnsureEffectiveRangeInsideClass(Class cls, DateOnly effectiveFrom, DateOnly effectiveTo)
+    {
+        if (effectiveTo < effectiveFrom)
+        {
+            throw new BusinessException("Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.");
+        }
+
+        if (effectiveFrom < cls.StartDate || effectiveTo > cls.EndDate)
+        {
+            throw new BusinessException("Ngày hiệu lực phải nằm trong thời gian của lớp.");
+        }
+    }
+
+    // UC45: a coach may edit or delete their own note only within 24 hours after writing it.
+    private void EnsureProgressNoteStillEditable(ProgressNote note)
+    {
+        if (_currentUser.RoleCode == RoleCodes.Manager)
         {
             return;
         }
 
+        if (DateTime.UtcNow > ScheduleTimeHelper.EnsureUtc(note.CreatedAt).AddHours(24))
+        {
+            throw new BusinessException("Nhận xét đã cố định, không thể sửa hoặc xóa.");
+        }
+    }
+
+    /// <summary>
+    /// Applies the UC42/UC43 recording window. Returns true when this save is a MANAGER override after the cutoff.
+    /// </summary>
+    private bool EnforceRecordingWindow(Session session, string? overrideReason, DateTime nowUtc)
+    {
+        if (session.Status == SessionStatuses.Cancelled)
+        {
+            throw new BusinessException("Buổi học đã hủy.");
+        }
+
+        if (session.Status == SessionStatuses.Draft)
+        {
+            throw new BusinessException("Buổi học chưa được lên lịch.");
+        }
+
+        // Nobody (including MANAGER) may record before the session starts.
+        if (nowUtc < ScheduleTimeHelper.EnsureUtc(session.StartsAt))
+        {
+            throw new BusinessException("Chưa đến giờ học.");
+        }
+
+        if (IsSessionEditable(session, nowUtc))
+        {
+            return false;
+        }
+
         // BR-12: after 23:59 on session day, only MANAGER may override with an explicit reason.
-        if (_currentUser.RoleCode != "MANAGER")
+        if (_currentUser.RoleCode != RoleCodes.Manager)
         {
             throw new ForbiddenException("Đã quá hạn chốt điểm danh/kết quả (23:59 ngày học). Chỉ Quản lý mới được sửa.");
         }
 
-        if (string.IsNullOrWhiteSpace(overrideReason))
+        string reason = overrideReason == null ? string.Empty : overrideReason.Trim();
+        if (reason.Length < 5 || reason.Length > 500)
         {
-            throw new BusinessException("Đã quá hạn chốt điểm danh/kết quả. Quản lý bắt buộc nhập lý do sửa (overrideReason).");
+            throw new BusinessException("Đã quá hạn chốt. Quản lý bắt buộc nhập lý do sửa (overrideReason) từ 5 đến 500 ký tự.");
         }
+
+        return true;
+    }
+
+    private void AddOverrideAuditLog(
+        string action,
+        int sessionId,
+        string oldValuesJson,
+        string newValuesJson,
+        string? reason,
+        DateTime now)
+    {
+        _trainingRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = action,
+            EntityType = "Session",
+            EntityId = sessionId.ToString(CultureInfo.InvariantCulture),
+            OldValues = oldValuesJson,
+            NewValues = newValuesJson,
+            Reason = reason?.Trim(),
+            CreatedAt = now
+        });
     }
 
     private static SessionAttendanceResponse BuildAttendanceResponse(Session session)
@@ -546,7 +740,7 @@ public class TrainingCoreService : ITrainingCoreService
         return new SessionAttendanceResponse
         {
             SessionId = session.Id,
-            IsEditable = IsSessionEditable(session),
+            IsEditable = IsSessionEditable(session, DateTime.UtcNow),
             Items = items
         };
     }
@@ -578,7 +772,7 @@ public class TrainingCoreService : ITrainingCoreService
         return new SessionResultsResponse
         {
             SessionId = session.Id,
-            IsEditable = IsSessionEditable(session),
+            IsEditable = IsSessionEditable(session, DateTime.UtcNow),
             Items = items
         };
     }

@@ -14,10 +14,15 @@ namespace SCMS.Business.Services.Scheduling.Sessions;
 
 public class SessionService : ISessionService
 {
+    // UC30: a rescheduled session must last 30-240 minutes.
+    public const int MinSessionMinutes = 30;
+    public const int MaxSessionMinutes = 240;
+
     private readonly ISessionRepository _sessionRepository;
     private readonly IClassRepository _classRepository;
     private readonly IRoomRepository _roomRepository;
     private readonly IRoomClosureRepository _roomClosureRepository;
+    private readonly IHolidayClosureRepository _holidayRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<RescheduleSessionRequest> _rescheduleValidator;
     private readonly IValidator<CancelSessionRequest> _cancelValidator;
@@ -29,6 +34,7 @@ public class SessionService : ISessionService
         IClassRepository classRepository,
         IRoomRepository roomRepository,
         IRoomClosureRepository roomClosureRepository,
+        IHolidayClosureRepository holidayRepository,
         IUnitOfWork unitOfWork,
         IValidator<RescheduleSessionRequest> rescheduleValidator,
         IValidator<CancelSessionRequest> cancelValidator,
@@ -39,6 +45,7 @@ public class SessionService : ISessionService
         _classRepository = classRepository;
         _roomRepository = roomRepository;
         _roomClosureRepository = roomClosureRepository;
+        _holidayRepository = holidayRepository;
         _unitOfWork = unitOfWork;
         _rescheduleValidator = rescheduleValidator;
         _cancelValidator = cancelValidator;
@@ -76,17 +83,45 @@ public class SessionService : ISessionService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {id}.");
         }
 
-        if (session.Status != SessionStatuses.Scheduled && session.Status != SessionStatuses.Draft)
-        {
-            throw new BusinessException("Chỉ có thể đổi lịch buổi học chưa diễn ra.");
-        }
-
         DateTime now = DateTime.UtcNow;
+        EnsureSessionNotStarted(session, now, "Chỉ có thể đổi lịch buổi học đã lên lịch và chưa bắt đầu.");
+
+        // UC30: at least 12 hours before the session starts, unless the emergency flag is on.
         int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, ct);
         if (!request.IsEmergency && session.StartsAt < now.AddHours(minHours))
         {
             throw new BusinessException(
-                $"Chỉ được đổi lịch trước giờ bắt đầu ít nhất {minHours} giờ (hoặc bật chế độ khẩn cấp).");
+                $"Buổi bắt đầu sau chưa đầy {minHours} giờ. Bật Khẩn cấp để tiếp tục.");
+        }
+
+        DateTime newStart = ScheduleTimeHelper.EnsureUtc(request.NewStartsAt);
+        DateTime newEnd = ScheduleTimeHelper.EnsureUtc(request.NewEndsAt);
+
+        // UC30 exception: end must be after start, duration 30-240 minutes, new time not in the past.
+        if (newEnd <= newStart)
+        {
+            throw new BusinessException("Giờ kết thúc mới phải sau giờ bắt đầu.");
+        }
+
+        double durationMinutes = (newEnd - newStart).TotalMinutes;
+        if (durationMinutes < MinSessionMinutes || durationMinutes > MaxSessionMinutes)
+        {
+            throw new BusinessException(
+                $"Thời lượng buổi học phải từ {MinSessionMinutes} đến {MaxSessionMinutes} phút.");
+        }
+
+        if (newStart <= now)
+        {
+            throw new BusinessException("Thời điểm bắt đầu mới không được ở quá khứ.");
+        }
+
+        // FR-2.8: the center is closed on holidays, so a session cannot be moved onto one.
+        DateOnly newStartDate = ScheduleTimeHelper.ToVietnamDate(newStart);
+        DateOnly newEndDate = ScheduleTimeHelper.ToVietnamDate(newEnd);
+        bool fallsOnHoliday = await _holidayRepository.HasOverlapAsync(newStartDate, newEndDate, excludeId: null, ct);
+        if (fallsOnHoliday)
+        {
+            throw new BusinessException("Ngày mới trùng ngày nghỉ lễ của trung tâm, vui lòng chọn ngày khác.");
         }
 
         Room? newRoom = await _roomRepository.GetByIdDetailAsync(request.NewRoomId, ct);
@@ -100,20 +135,19 @@ public class SessionService : ISessionService
             throw new BusinessException("Không thể chuyển buổi học sang phòng đã ngừng sử dụng.");
         }
 
-        if (!newRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
+        // FR-2.14: BR-15 (sport) and BR-14 (capacity) block the change unless the emergency flag is on.
+        if (!newRoom.Sports.Any(s => s.Id == session.Class.Course.SportId) && !request.IsEmergency)
         {
             throw new BusinessException($"Phòng '{newRoom.Name}' không phù hợp với môn học của lớp.");
         }
 
-        if (newRoom.Capacity < session.Class.Capacity)
+        if (newRoom.Capacity < session.Class.Capacity && !request.IsEmergency)
         {
             throw new BusinessException(
                 $"Sức chứa phòng '{newRoom.Name}' ({newRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
         }
 
-        DateTime newStart = ScheduleTimeHelper.EnsureUtc(request.NewStartsAt);
-        DateTime newEnd = ScheduleTimeHelper.EnsureUtc(request.NewEndsAt);
-
+        // FR-2.5: room/coach overlaps and room closures are never bypassed, even in an emergency.
         IReadOnlyList<RoomClosure> closures = await _roomClosureRepository.GetActiveOverlappingAsync(
             request.NewRoomId, newStart, newEnd, ct);
         if (closures.Count > 0)
@@ -133,16 +167,25 @@ public class SessionService : ISessionService
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
 
+        DateTime newStartLocal = newStart + ScheduleTimeHelper.VietnamOffset;
+        string content = $"Buổi học chuyển sang {newStartLocal:HH:mm dd/MM/yyyy} tại phòng {newRoom.Name}.";
+        if (!string.IsNullOrWhiteSpace(request.Reason))
+        {
+            content = content + $" Lý do: {request.Reason.Trim()}";
+        }
+
         NotifyParticipants(
             session,
             "SESSION_RESCHEDULED",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã đổi lịch/phòng",
-            $"Buổi học chuyển sang phòng {newRoom.Name}. Lý do: {request.Reason.Trim()}",
+            content,
             now);
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Rescheduled session {SessionId} to room {RoomId}", id, request.NewRoomId);
+        _logger.LogInformation(
+            "Rescheduled session {SessionId} to room {RoomId} at {StartsAt} (emergency={IsEmergency})",
+            id, request.NewRoomId, newStart, request.IsEmergency);
 
         Session? refreshed = await _sessionRepository.GetByIdDetailAsync(id, ct);
         return SessionCalendarItemDto.From(refreshed ?? session);
@@ -161,19 +204,17 @@ public class SessionService : ISessionService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {id}.");
         }
 
-        if (session.Status != SessionStatuses.Scheduled && session.Status != SessionStatuses.Draft)
-        {
-            throw new BusinessException("Chỉ có thể hủy buổi học chưa diễn ra.");
-        }
-
         DateTime now = DateTime.UtcNow;
+        EnsureSessionNotStarted(session, now, "Chỉ có thể hủy buổi học đã lên lịch và chưa bắt đầu.");
+
         int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, ct);
         if (!request.IsEmergency && session.StartsAt < now.AddHours(minHours))
         {
             throw new BusinessException(
-                $"Chỉ được hủy buổi trước giờ bắt đầu ít nhất {minHours} giờ (hoặc bật chế độ khẩn cấp).");
+                $"Buổi bắt đầu sau chưa đầy {minHours} giờ. Bật Khẩn cấp để tiếp tục.");
         }
 
+        // BR-5: cancelling one session creates no make-up session and no refund.
         session.Status = SessionStatuses.Cancelled;
         session.CancelReason = request.Reason.Trim();
         session.IsEmergency = request.IsEmergency;
@@ -187,7 +228,7 @@ public class SessionService : ISessionService
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Cancelled session {SessionId}", id);
+        _logger.LogInformation("Cancelled session {SessionId} (emergency={IsEmergency})", id, request.IsEmergency);
 
         Session? refreshed = await _sessionRepository.GetByIdDetailAsync(id, ct);
         return SessionCalendarItemDto.From(refreshed ?? session);
@@ -241,6 +282,17 @@ public class SessionService : ISessionService
 
         Session? refreshed = await _sessionRepository.GetByIdDetailAsync(id, ct);
         return SessionCalendarItemDto.From(refreshed ?? session);
+    }
+
+    /// <summary>
+    /// UC30 precondition: only a SCHEDULED session that has not started yet can be changed or cancelled.
+    /// </summary>
+    private static void EnsureSessionNotStarted(Session session, DateTime now, string message)
+    {
+        if (session.Status != SessionStatuses.Scheduled || session.StartsAt <= now)
+        {
+            throw new BusinessException(message);
+        }
     }
 
     private void NotifyParticipants(

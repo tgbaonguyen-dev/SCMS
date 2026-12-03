@@ -21,6 +21,13 @@ if (builder.Environment.IsDevelopment())
     builder.Configuration.AddUserSecrets<Program>(optional: true);
 }
 
+// Re-add environment variables and command-line arguments last so they keep the usual
+// ASP.NET Core precedence over the files and User Secrets added above.
+// Integration tests rely on this to force Email:Mode=Pickup even when a developer
+// has Email:Mode=Smtp in their User Secrets.
+builder.Configuration.AddEnvironmentVariables();
+builder.Configuration.AddCommandLine(args);
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddBusiness(builder.Configuration);

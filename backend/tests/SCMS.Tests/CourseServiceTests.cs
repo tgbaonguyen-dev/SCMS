@@ -123,6 +123,8 @@ public class CourseServiceTests
         Assert.Equal(CourseStatuses.Discontinued, course.Status);
         Assert.Equal(CourseStatuses.Discontinued, dto.Status);
         Assert.Equal(1, uow.SaveCalls);
+        // Updates must load the tracked entity, not the read-only (AsNoTracking) one.
+        Assert.Equal(1, courseRepo.ForUpdateCalls);
     }
 
     [Fact]
@@ -189,6 +191,14 @@ public class CourseServiceTests
         public Task<Course?> GetByIdAsync(int id, CancellationToken ct = default)
             => Task.FromResult(Existing != null && Existing.Id == id ? Existing : null);
 
+        public Task<Course?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+        {
+            ForUpdateCalls++;
+            return Task.FromResult(Existing != null && Existing.Id == id ? Existing : null);
+        }
+
+        public int ForUpdateCalls { get; private set; }
+
         public Task<bool> ExistsByNameInSportAsync(int sportId, string name, int? excludeId = null, CancellationToken ct = default)
             => Task.FromResult(false);
 
@@ -214,6 +224,9 @@ public class CourseServiceTests
 
         public Task<Sport?> GetByIdAsync(int id, CancellationToken ct = default)
             => Task.FromResult(Sport != null && Sport.Id == id ? Sport : null);
+
+        public Task<Sport?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+            => GetByIdAsync(id, ct);
 
         public Task<(Sport Sport, int CourseCount)?> GetByIdWithCourseCountAsync(int id, CancellationToken ct = default)
             => Task.FromResult<(Sport, int)?>(null);

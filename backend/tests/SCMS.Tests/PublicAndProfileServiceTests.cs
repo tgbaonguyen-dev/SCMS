@@ -1,5 +1,10 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Business.Common.Auth;
+using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Profiles;
 using SCMS.Business.Services.Public;
+using SCMS.Data.Common;
+using SCMS.Data.Repositories.Profiles;
 using SCMS.Domain.Entities;
 
 namespace SCMS.Tests;
@@ -45,5 +50,101 @@ public class PublicAndProfileServiceTests
             HealthDeclaration = [false, false, false, false, false, false, false, false, false]
         });
         Assert.True(valid.IsValid);
+    }
+
+    [Fact]
+    public async Task ProfileReadUsesReadOnlyQueryAndUpdateUsesTrackedQuery()
+    {
+        var user = new User
+        {
+            Id = 10,
+            FullName = "Nguyễn Văn A",
+            Email = "a@example.com",
+            Role = new Role { Code = RoleCodes.Member },
+            MemberProfile = new MemberProfile { UserId = 10, DateOfBirth = new DateOnly(1995, 1, 1), MemberCode = "HV0001" }
+        };
+        var repo = new FakeProfileRepository { User = user };
+        var uow = new FakeUow();
+        var service = CreateProfileService(repo, uow, new FakeUser(10, RoleCodes.Member));
+
+        await service.GetMyMemberProfileAsync();
+        Assert.Equal(1, repo.ReadMemberCalls);
+        Assert.Equal(0, repo.UpdateMemberCalls);
+
+        await service.UpdateMyMemberProfileAsync(new UpdateMemberProfileRequest { FullName = "Nguyễn Văn B" });
+        Assert.Equal(1, repo.UpdateMemberCalls);
+        Assert.Equal("Nguyễn Văn B", user.FullName);
+        Assert.Equal(1, uow.SaveCalls);
+    }
+
+    [Fact]
+    public async Task CoachCannotUpdateAnotherCoachProfile()
+    {
+        var repo = new FakeProfileRepository();
+        var service = CreateProfileService(repo, new FakeUow(), new FakeUser(5, RoleCodes.Coach));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.UpdateCoachProfileAsync(6, new UpdateCoachProfileRequest { Bio = "Giới thiệu" }));
+        Assert.Equal(0, repo.UpdateCoachCalls);
+    }
+
+    private static ProfileService CreateProfileService(FakeProfileRepository repo, FakeUow uow, FakeUser user)
+    {
+        return new ProfileService(
+            repo,
+            uow,
+            user,
+            new UpdateMemberProfileRequestValidator(),
+            new UpdateCoachProfileRequestValidator(),
+            NullLogger<ProfileService>.Instance);
+    }
+
+    private sealed class FakeUser : ICurrentUserAccessor
+    {
+        public FakeUser(int userId, string roleCode)
+        {
+            UserId = userId;
+            RoleCode = roleCode;
+        }
+
+        public int UserId { get; }
+        public string RoleCode { get; }
+        public bool IsAuthenticated => true;
+    }
+
+    private sealed class FakeUow : IUnitOfWork
+    {
+        public int SaveCalls { get; private set; }
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) { SaveCalls++; return Task.FromResult(1); }
+    }
+
+    private sealed class FakeProfileRepository : IProfileRepository
+    {
+        public User? User { get; set; }
+        public int ReadMemberCalls { get; private set; }
+        public int UpdateMemberCalls { get; private set; }
+        public int UpdateCoachCalls { get; private set; }
+
+        public Task<User?> GetMemberWithProfileAsync(int userId, CancellationToken ct = default)
+        {
+            ReadMemberCalls++;
+            return Task.FromResult(User);
+        }
+
+        public Task<User?> GetMemberWithProfileForUpdateAsync(int userId, CancellationToken ct = default)
+        {
+            UpdateMemberCalls++;
+            return Task.FromResult(User);
+        }
+
+        public Task<User?> GetCoachWithProfileAsync(int userId, CancellationToken ct = default) => Task.FromResult(User);
+
+        public Task<User?> GetCoachWithProfileForUpdateAsync(int userId, CancellationToken ct = default)
+        {
+            UpdateCoachCalls++;
+            return Task.FromResult(User);
+        }
+
+        public void AddCoachProfile(CoachProfile profile) { }
     }
 }

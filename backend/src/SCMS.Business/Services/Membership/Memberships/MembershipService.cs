@@ -213,7 +213,7 @@ public class MembershipService : IMembershipService
 
     private int ResolveTargetMemberId(int? requestedMemberId)
     {
-        if (_currentUser.RoleCode == "MEMBER")
+        if (_currentUser.RoleCode == RoleCodes.Member)
         {
             if (requestedMemberId.HasValue && requestedMemberId.Value != _currentUser.UserId)
             {
@@ -223,7 +223,13 @@ public class MembershipService : IMembershipService
             return _currentUser.UserId;
         }
 
-        return requestedMemberId ?? _currentUser.UserId;
+        // Staff sell plans on behalf of a member, so the member must be chosen explicitly.
+        if (!requestedMemberId.HasValue)
+        {
+            throw new BusinessException("Vui lòng chọn học viên.");
+        }
+
+        return requestedMemberId.Value;
     }
 
     private async Task<MembershipPlan> LoadActivePlanAsync(int planId, CancellationToken ct)

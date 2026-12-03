@@ -32,7 +32,7 @@ public class EnrollmentRepository : IEnrollmentRepository
             .FirstOrDefaultAsync(u =>
                 u.Id == memberId &&
                 u.Status == ActiveStatuses.Active &&
-                u.Role.Code == "MEMBER", ct);
+                u.Role.Code == RoleCodes.Member, ct);
     }
 
     public async Task<IReadOnlyList<Enrollment>> GetMemberActiveEnrollmentsWithSessionsAsync(
@@ -57,6 +57,8 @@ public class EnrollmentRepository : IEnrollmentRepository
         return _db.Enrollments
             .Include(e => e.Class).ThenInclude(c => c.Sessions)
             .Include(e => e.OrderEnrollments)
+            // Difference orders created from this (cancelled-class) enrollment, with their target enrollment (UC33).
+            .Include(e => e.OrderSourceEnrollments).ThenInclude(o => o.Enrollment)
             .AsSplitQuery()
             .FirstOrDefaultAsync(e => e.Id == id, ct);
     }
@@ -161,6 +163,31 @@ public class EnrollmentRepository : IEnrollmentRepository
             .AsSplitQuery()
             .OrderBy(s => s.StartsAt)
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<int, DateTime>> GetFirstActiveSessionStartsAsync(
+        IReadOnlyCollection<int> classIds,
+        CancellationToken ct = default)
+    {
+        var result = new Dictionary<int, DateTime>();
+        if (classIds.Count == 0)
+        {
+            return result;
+        }
+
+        var rows = await _db.Sessions
+            .AsNoTracking()
+            .Where(s => classIds.Contains(s.ClassId) && s.Status != SessionStatuses.Cancelled)
+            .GroupBy(s => s.ClassId)
+            .Select(g => new { ClassId = g.Key, FirstStartsAt = g.Min(s => s.StartsAt) })
+            .ToListAsync(ct);
+
+        foreach (var row in rows)
+        {
+            result[row.ClassId] = row.FirstStartsAt;
+        }
+
+        return result;
     }
 
     public void Add(Enrollment enrollment)

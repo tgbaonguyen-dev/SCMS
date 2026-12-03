@@ -56,6 +56,15 @@ public class SportRepository : ISportRepository
 
     public Task<Sport?> GetByIdAsync(int id, CancellationToken ct = default)
     {
+        // Read-only lookup (existence checks, DTO mapping).
+        return _db.Sports
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == id && s.DeletedAt == null, ct);
+    }
+
+    public Task<Sport?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        // Tracked so the service can modify the entity and save it.
         return _db.Sports.FirstOrDefaultAsync(s => s.Id == id && s.DeletedAt == null, ct);
     }
 
