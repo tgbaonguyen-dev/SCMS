@@ -1,0 +1,260 @@
+using Microsoft.EntityFrameworkCore;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
+
+namespace SCMS.Data.Repositories.Training;
+
+public class TrainingExtendedRepository : ITrainingExtendedRepository
+{
+    private readonly AppDbContext _db;
+
+    public TrainingExtendedRepository(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<(IReadOnlyList<CoachMessage> Items, int TotalCount)> GetMessagesPagedAsync(
+        int classId,
+        int? restrictToMemberId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        IQueryable<CoachMessage> query = _db.CoachMessages
+            .AsNoTracking()
+            .Where(m => m.ClassId == classId);
+
+        if (restrictToMemberId.HasValue)
+        {
+            int mId = restrictToMemberId.Value;
+            query = query.Where(m => m.IsClassWide || m.CoachMessageRecipients.Any(r => r.MemberId == mId));
+        }
+
+        int totalCount = await query.CountAsync(ct);
+
+        List<CoachMessage> items = await query
+            .Include(m => m.Coach)
+            .Include(m => m.CoachMessageRecipients)
+            .OrderByDescending(m => m.SentAt)
+            .ThenByDescending(m => m.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public Task<CoachMessage?> GetMessageDetailAsync(int id, CancellationToken ct = default)
+    {
+        return _db.CoachMessages
+            .AsNoTracking()
+            .Include(m => m.Coach)
+            .Include(m => m.CoachMessageRecipients)
+            .FirstOrDefaultAsync(m => m.Id == id, ct);
+    }
+
+    public Task<CoachMessageRecipient?> GetMessageRecipientAsync(int messageId, int memberId, CancellationToken ct = default)
+    {
+        return _db.CoachMessageRecipients
+            .FirstOrDefaultAsync(r => r.MessageId == messageId && r.MemberId == memberId, ct);
+    }
+
+    public async Task<IReadOnlyList<Attendance>> GetMemberClassAttendancesAsync(
+        int classId,
+        int memberId,
+        CancellationToken ct = default)
+    {
+        return await _db.Attendances
+            .AsNoTracking()
+            .Include(a => a.Session)
+            .Where(a => a.MemberId == memberId && a.Session.ClassId == classId)
+            .OrderBy(a => a.Session.SeqNo)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<SessionResult>> GetMemberClassResultsAsync(
+        int classId,
+        int memberId,
+        CancellationToken ct = default)
+    {
+        return await _db.SessionResults
+            .AsNoTracking()
+            .Include(r => r.Session)
+            .Where(r => r.MemberId == memberId && r.Session.ClassId == classId)
+            .OrderBy(r => r.Session.SeqNo)
+            .ToListAsync(ct);
+    }
+
+    public Task<Class?> GetClassForReviewAsync(int classId, CancellationToken ct = default)
+    {
+        return _db.Classes
+            .AsNoTracking()
+            .Include(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
+            .FirstOrDefaultAsync(c => c.Id == classId && c.DeletedAt == null, ct);
+    }
+
+    public Task<bool> HasMemberReviewedClassAsync(int classId, int memberId, CancellationToken ct = default)
+    {
+        return _db.ClassReviews
+            .AsNoTracking()
+            .AnyAsync(r => r.ClassId == classId && r.MemberId == memberId, ct);
+    }
+
+    public async Task<(IReadOnlyList<ClassReview> Items, int TotalCount)> GetReviewsPagedAsync(
+        int? classId,
+        int? coachId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        IQueryable<ClassReview> query = _db.ClassReviews.AsNoTracking();
+
+        if (classId.HasValue)
+        {
+            int cId = classId.Value;
+            query = query.Where(r => r.ClassId == cId);
+        }
+
+        if (coachId.HasValue)
+        {
+            int coId = coachId.Value;
+            query = query.Where(r => r.CoachId == coId);
+        }
+
+        int totalCount = await query.CountAsync(ct);
+
+        List<ClassReview> items = await query
+            .Include(r => r.Class)
+            .Include(r => r.Coach)
+            .Include(r => r.Member)
+            .OrderByDescending(r => r.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<ClassReview>> GetCoachReviewsAsync(
+        int coachId,
+        int? classId,
+        CancellationToken ct = default)
+    {
+        IQueryable<ClassReview> query = _db.ClassReviews
+            .AsNoTracking()
+            .Where(r => r.CoachId == coachId);
+
+        if (classId.HasValue)
+        {
+            int cId = classId.Value;
+            query = query.Where(r => r.ClassId == cId);
+        }
+
+        return await query.OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<BodyMeasurement>> GetBodyMeasurementsAsync(
+        int memberId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        CancellationToken ct = default)
+    {
+        // BodyMeasurement has Global Query Filter (DeletedAt == null).
+        IQueryable<BodyMeasurement> query = _db.BodyMeasurements
+            .AsNoTracking()
+            .Where(b => b.MemberId == memberId);
+
+        if (fromDate.HasValue)
+        {
+            DateOnly start = fromDate.Value;
+            query = query.Where(b => b.MeasuredOn >= start);
+        }
+
+        if (toDate.HasValue)
+        {
+            DateOnly end = toDate.Value;
+            query = query.Where(b => b.MeasuredOn <= end);
+        }
+
+        return await query
+            .OrderByDescending(b => b.MeasuredOn)
+            .ThenByDescending(b => b.Id)
+            .ToListAsync(ct);
+    }
+
+    public Task<BodyMeasurement?> GetBodyMeasurementForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.BodyMeasurements.FirstOrDefaultAsync(b => b.Id == id, ct);
+    }
+
+    public Task<int> CountCoachAiRequestsSinceAsync(int coachId, DateTime sinceUtc, CancellationToken ct = default)
+    {
+        return _db.AiRecommendations
+            .AsNoTracking()
+            .CountAsync(a => a.CoachId == coachId && a.CountsTowardLimit && a.CreatedAt >= sinceUtc, ct);
+    }
+
+    public Task<int> CountAllAiRequestsSinceAsync(DateTime sinceUtc, CancellationToken ct = default)
+    {
+        return _db.AiRecommendations
+            .AsNoTracking()
+            .CountAsync(a => a.CountsTowardLimit && a.CreatedAt >= sinceUtc, ct);
+    }
+
+    public Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default)
+    {
+        return _db.Classes
+            .AsNoTracking()
+            .Include(c => c.Course).ThenInclude(co => co.Sport)
+            .Include(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
+                .ThenInclude(e => e.Member).ThenInclude(m => m.MemberProfile)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(c => c.Id == classId && c.DeletedAt == null, ct);
+    }
+
+    public async Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(
+        int coachId,
+        int? classId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        IQueryable<AiRecommendation> query = _db.AiRecommendations
+            .AsNoTracking()
+            .Where(a => a.CoachId == coachId);
+
+        if (classId.HasValue)
+        {
+            int cId = classId.Value;
+            query = query.Where(a => a.ClassId == cId);
+        }
+
+        int totalCount = await query.CountAsync(ct);
+
+        List<AiRecommendation> items = await query
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default)
+    {
+        return _db.AiRecommendations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    }
+
+    public void AddMessage(CoachMessage message) => _db.CoachMessages.Add(message);
+
+    public void AddNotifications(IEnumerable<Notification> notifications) => _db.Notifications.AddRange(notifications);
+
+    public void AddReview(ClassReview review) => _db.ClassReviews.Add(review);
+
+    public void AddBodyMeasurement(BodyMeasurement measurement) => _db.BodyMeasurements.Add(measurement);
+
+    public void AddAiRecommendation(AiRecommendation recommendation) => _db.AiRecommendations.Add(recommendation);
+}

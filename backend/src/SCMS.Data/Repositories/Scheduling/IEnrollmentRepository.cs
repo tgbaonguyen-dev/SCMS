@@ -1,0 +1,40 @@
+using SCMS.Domain.Entities;
+
+namespace SCMS.Data.Repositories.Scheduling;
+
+public interface IEnrollmentRepository
+{
+    Task<Class?> GetClassForEnrollmentAsync(int classId, CancellationToken ct = default);
+
+    Task<User?> GetActiveMemberAsync(int memberId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Enrollment>> GetMemberActiveEnrollmentsWithSessionsAsync(
+        int memberId,
+        CancellationToken ct = default);
+
+    Task<Enrollment?> GetByIdForUpdateAsync(int id, CancellationToken ct = default);
+
+    Task<bool> OrderCodeExistsAsync(string orderCode, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Session>> GetMemberSessionsAsync(
+        int memberId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<Order>> GetMemberPendingOrdersAsync(int memberId, CancellationToken ct = default);
+
+    Task<SCMS.Domain.Entities.Membership?> GetMemberActiveMembershipAsync(int memberId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Enrollment>> GetMemberAwaitingChoiceEnrollmentsAsync(int memberId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Session>> GetCoachSessionsAsync(
+        int coachId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken ct = default);
+
+    void Add(Enrollment enrollment);
+
+    void AddOrder(Order order);
+}

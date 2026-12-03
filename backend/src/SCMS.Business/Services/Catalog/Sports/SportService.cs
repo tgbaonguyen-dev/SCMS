@@ -1,0 +1,148 @@
+using FluentValidation;
+using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Pagination;
+using SCMS.Business.Common.Validation;
+using SCMS.Business.Services.Interfaces;
+using SCMS.Data.Common;
+using SCMS.Data.Repositories.Catalog;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
+namespace SCMS.Business.Services.Catalog.Sports;
+
+public class SportService : ISportService
+{
+    private readonly ISportRepository _sportRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IValidator<CreateSportRequest> _createValidator;
+    private readonly IValidator<UpdateSportRequest> _updateValidator;
+    private readonly ILogger<SportService> _logger;
+
+    public SportService(
+        ISportRepository sportRepository,
+        IUnitOfWork unitOfWork,
+        IValidator<CreateSportRequest> createValidator,
+        IValidator<UpdateSportRequest> updateValidator,
+        ILogger<SportService> logger)
+    {
+        _sportRepository = sportRepository;
+        _unitOfWork = unitOfWork;
+        _createValidator = createValidator;
+        _updateValidator = updateValidator;
+        _logger = logger;
+    }
+
+    public async Task<PagedResult<SportDto>> GetListAsync(
+        string? search,
+        string? status,
+        int? page,
+        int? pageSize,
+        CancellationToken ct = default)
+    {
+        var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
+
+        var (items, totalCount) = await _sportRepository.GetPagedAsync(
+            search, status, safePage, safePageSize, ct);
+
+        var dtos = items.Select(x => SportDto.From(x.Sport, x.CourseCount)).ToList();
+        return new PagedResult<SportDto>(dtos, safePage, safePageSize, totalCount);
+    }
+
+    public async Task<SportDto> GetByIdAsync(int id, CancellationToken ct = default)
+    {
+        var found = await _sportRepository.GetByIdWithCourseCountAsync(id, ct);
+        if (found == null)
+        {
+            throw new NotFoundException($"Không tìm thấy môn học với mã {id}.");
+        }
+
+        return SportDto.From(found.Value.Sport, found.Value.CourseCount);
+    }
+
+    public async Task<SportDto> CreateAsync(CreateSportRequest request, CancellationToken ct = default)
+    {
+        await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
+
+        string trimmedName = request.Name.Trim();
+        if (await _sportRepository.ExistsByNameAsync(trimmedName, excludeId: null, ct))
+        {
+            throw new ConflictException("Tên môn học đã tồn tại.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        var sport = new Sport
+        {
+            Name = trimmedName,
+            Description = NormalizeOptionalText(request.Description),
+            ImageUrl = NormalizeOptionalText(request.ImageUrl),
+            Status = ActiveStatuses.Active,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _sportRepository.Add(sport);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Created sport {SportId} ({SportName})", sport.Id, sport.Name);
+
+        return SportDto.From(sport, courseCount: 0);
+    }
+
+    public async Task<SportDto> UpdateAsync(int id, UpdateSportRequest request, CancellationToken ct = default)
+    {
+        await ValidationHelper.ValidateAndThrowAsync(_updateValidator, request, ct);
+
+        Sport? sport = await _sportRepository.GetByIdAsync(id, ct);
+        if (sport == null)
+        {
+            throw new NotFoundException($"Không tìm thấy môn học với mã {id}.");
+        }
+
+        string trimmedName = request.Name.Trim();
+        if (await _sportRepository.ExistsByNameAsync(trimmedName, excludeId: id, ct))
+        {
+            throw new ConflictException("Tên môn học đã tồn tại.");
+        }
+
+        sport.Name = trimmedName;
+        sport.Description = NormalizeOptionalText(request.Description);
+        sport.ImageUrl = NormalizeOptionalText(request.ImageUrl);
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            sport.Status = request.Status.Trim().ToUpperInvariant();
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        int courseCount = await _sportRepository.CountActiveCoursesAsync(id, ct);
+        _logger.LogInformation("Updated sport {SportId} ({SportName})", sport.Id, sport.Name);
+
+        return SportDto.From(sport, courseCount);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        Sport? sport = await _sportRepository.GetByIdAsync(id, ct);
+        if (sport == null)
+        {
+            throw new NotFoundException($"Không tìm thấy môn học với mã {id}.");
+        }
+
+        // UC20: a sport with existing courses cannot be deleted; Manager should deactivate it instead.
+        if (await _sportRepository.HasActiveCoursesAsync(id, ct))
+        {
+            throw new ConflictException("Môn học đã có khóa học, không thể xóa. Vui lòng chuyển sang ngừng sử dụng.");
+        }
+
+        sport.DeletedAt = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Soft-deleted sport {SportId} ({SportName})", sport.Id, sport.Name);
+    }
+
+    private static string? NormalizeOptionalText(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+}

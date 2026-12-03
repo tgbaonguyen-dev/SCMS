@@ -76,7 +76,10 @@ internal sealed class SmtpEmailSender : IEmailSender
     private async Task SendViaSmtpAsync(MimeMessage message, CancellationToken ct)
     {
         await using var client = new SmtpClient();
-        await client.ConnectAsync(_options.Host, _options.Port, SecureSocketOptions.StartTls, ct);
+        SecureSocketOptions socketOptions = _options.Port == 465
+            ? SecureSocketOptions.SslOnConnect
+            : SecureSocketOptions.StartTls;
+        await client.ConnectAsync(_options.Host, _options.Port, socketOptions, ct);
         if (!string.IsNullOrWhiteSpace(_options.Username) && !string.IsNullOrWhiteSpace(_options.Password))
         {
             await client.AuthenticateAsync(_options.Username, _options.Password, ct);

@@ -2,7 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SCMS.Data.Common;
-using SCMS.Data.Repositories.Identity;
+using SCMS.Data.Repositories.Catalog;
+using SCMS.Data.Repositories.Membership;
+using SCMS.Data.Repositories.Notifications;
+using SCMS.Data.Repositories.Profiles;
+using SCMS.Data.Repositories.Public;
+using SCMS.Data.Repositories.Scheduling;
+using SCMS.Data.Repositories.Support;
+using SCMS.Data.Repositories.Training;
+using IdentityRepositories = SCMS.Data.Repositories.Identity;
+using SchedulingRepositories = SCMS.Data.Repositories.Scheduling;
 
 namespace SCMS.Data;
 
@@ -20,9 +29,40 @@ public static class DependencyInjection
         // Health check used by /health/ready: can we open a connection to the database?
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "database", tags: new[] { "ready" });
 
-        services.AddScoped<AccountRepository>();
-        services.AddScoped<OtpRepository>();
-        services.AddScoped<SessionRepository>();
+        // Identity repositories
+        services.AddScoped<IdentityRepositories.AccountRepository>();
+        services.AddScoped<IdentityRepositories.OtpRepository>();
+        services.AddScoped<IdentityRepositories.SessionRepository>();
+
+        // Catalog repositories
+        services.AddScoped<ISportRepository, SportRepository>();
+        services.AddScoped<IEquipmentRepository, EquipmentRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<IRoomClosureRepository, RoomClosureRepository>();
+        services.AddScoped<IHolidayClosureRepository, HolidayClosureRepository>();
+
+        // Membership repositories
+        services.AddScoped<IMembershipPlanRepository, MembershipPlanRepository>();
+        services.AddScoped<IMembershipRepository, MembershipRepository>();
+        services.AddScoped<ICheckInRepository, CheckInRepository>();
+
+        // Scheduling repositories
+        services.AddScoped<IClassRepository, ClassRepository>();
+        services.AddScoped<ISessionRepository, SchedulingRepositories.SessionRepository>();
+        services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
+
+        // Support repositories
+        services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
+
+        // Public, Profiles & Notifications repositories
+        services.AddScoped<IPublicPortalRepository, PublicPortalRepository>();
+        services.AddScoped<IProfileRepository, ProfileRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        // Training repositories
+        services.AddScoped<ITrainingCoreRepository, TrainingCoreRepository>();
+        services.AddScoped<ITrainingExtendedRepository, TrainingExtendedRepository>();
 
         return services;
     }

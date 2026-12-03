@@ -12,6 +12,7 @@ internal static class AuthRegistration
 {
     public const string LoginLimit = "AuthLogin";
     public const string OtpLimit = "AuthOtp";
+    public const string AiLimit = "ai";
 
     public static void AddAuthSecurity(
         this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment environment)
@@ -50,10 +51,22 @@ internal static class AuthRegistration
             });
         services.AddAuthorization();
 
+        // Single rate limiter registration covering both Auth policies and the AI Gemini quota guard.
+        int aiRpm = int.TryParse(configuration["Gemini:MaxRequestsPerMinute"], out int parsedRpm) && parsedRpm > 0
+            ? parsedRpm
+            : 4;
+
         services.AddRateLimiter(options =>
         {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(LoginLimit, context => PerIp(context, 30));
             options.AddPolicy(OtpLimit, context => PerIp(context, 60));
+            options.AddFixedWindowLimiter(AiLimit, limiter =>
+            {
+                limiter.PermitLimit = aiRpm;
+                limiter.Window = TimeSpan.FromMinutes(1);
+                limiter.QueueLimit = 0;
+            });
             options.OnRejected = (context, _) =>
             {
                 int? retryAfter = null;
@@ -63,8 +76,26 @@ internal static class AuthRegistration
                     context.HttpContext.Response.Headers.RetryAfter = retryAfter.Value.ToString(CultureInfo.InvariantCulture);
                 }
 
-                return new ValueTask(SessionBearerEvents.WriteAsync(context.HttpContext, StatusCodes.Status429TooManyRequests,
-                    "TOO_MANY_REQUESTS", "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.", retryAfter));
+                string? policyName = context.HttpContext.GetEndpoint()
+                    ?.Metadata.GetMetadata<EnableRateLimitingAttribute>()
+                    ?.PolicyName;
+
+                if (policyName == AiLimit)
+                {
+                    return new ValueTask(SessionBearerEvents.WriteAsync(
+                        context.HttpContext,
+                        StatusCodes.Status429TooManyRequests,
+                        "RATE_LIMIT_EXCEEDED",
+                        $"Hệ thống AI giới hạn tối đa {aiRpm} lượt/phút để tránh quá tải API key. Vui lòng thử lại sau ít giây.",
+                        retryAfter));
+                }
+
+                return new ValueTask(SessionBearerEvents.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status429TooManyRequests,
+                    "TOO_MANY_REQUESTS",
+                    "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
+                    retryAfter));
             };
         });
     }

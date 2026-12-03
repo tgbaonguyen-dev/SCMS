@@ -2,7 +2,7 @@
 
 Tài liệu bàn giao để tiếp tục dự án ở phiên làm việc khác. Đọc file này trước. Tài liệu dự án nằm trong `docs/` của repo `/home/camellya/Repositories/Class/SWP391` (GitHub: tgbaonguyen-dev/SCMS; không push thẳng lên main, xem mục Git rules trong AGENTS.md). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.2-2026-12-02`.
+Cập nhật: 03/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.2-2026-12-02`.
 
 ---
 
@@ -58,7 +58,7 @@ Cập nhật: 02/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Thiết kế & API Contract | `docs/design/DESIGN.md` và `docs/design/API-SPEC.md` mô tả 156 REST endpoint cho 50 use case và 55 màn hình. Ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
 | Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; `SCMS-10`, `SCMS-11` đã `Done`) |
-| Code .NET | Khung solution .NET 10, 41 entity DB-First theo v1.2 và middleware lỗi/CORS đã có trên `dev`. Nhánh `feat/identity-email-otp` triển khai API UC01–UC06, JWT, thu hồi phiên và OTP qua email. Kiểm thử tích hợp chạy với PostgreSQL 17 và email pickup. Swagger UI ở `/swagger` trong Development để thử API bằng JWT. Bước tiếp: nối frontend với contract và triển khai các nghiệp vụ Identity ngoài xác thực |
+| Code .NET | Đã dựng khung solution trong `backend/` (.NET 10, 4 project + test), scaffold DB-First 41 entity, `AppDbContext.cs` (`IUnitOfWork`, `xmin`, leaf soft-delete filters, UTC `UpdatedAt`), `GlobalExceptionMiddleware` + CORS + User Secrets + ASP.NET Core Rate Limiter. **Đã hoàn thành và merge vào `dev` toàn bộ 5 PR Backend của Bảo (#38–#42):** Catalog & MembershipPlans, Scheduling/Classes/Sessions/Enrollments, Memberships/CheckIns/Support/Public/Profiles/Notifications, Training Flow 4 & Health Metrics, và AI Gemini 4 (`gemini-4-hydrogen`) + File Search trên 10 giáo trình PDF + `docs/db/seed-dev.sql` (18 Repository, 18 Service, 76 OpenAPI paths, 93 tests pass). **Nhánh `feat/identity-email-otp` (PR #37, Đạt)** bổ sung hoàn chỉnh xác thực Email OTP (UC01–UC06), JWT thu hồi phiên, MailKit SMTP + Hangfire retry mã hóa OTP, Pickup dev mode và Swagger UI `/swagger`. Bước tiếp: nối frontend với contract Auth, hoàn thiện RBAC/Quản lý Member-Staff, Thanh toán, Báo cáo, Nhật ký & Cấu hình hệ thống, rồi gắn `[RequirePermission]`, `IPaymentGateway`, `IEmailSender`, `audit_logs` và các job Hangfire |
 | Frontend | **Đã merge PR #31 & PR #33 vào `dev`**: có `frontend/ARCHITECTURE.md`, toàn bộ cụm Auth (`A01`–`A05`, `UC04` — đã chuyển sang Email + Email OTP), công khai (`P02`, `P03`) và cổng Học viên (`M01`, `M04`–`M07`, `M10`–`M12`) chạy với mock API |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
@@ -121,7 +121,7 @@ node tools/split_dbml.js && node tools/gen_db_readme.js          # sau khi sửa
 
 Chi tiết đầy đủ trong SRS. Tóm tắt:
 
-- **Một trung tâm.** Không có: nhiều chi nhánh, PT 1-1, Flow 6, LLM thật, ví, hóa đơn điện tử, **hàng chờ** (đã bỏ), lộ trình và trình độ từng người, tự lấy ngày lễ, xóa dữ liệu theo yêu cầu, quản lý tài sản đầy đủ, đặt lớp theo từng buổi, tập thử.
+- **Một trung tâm.** Không có: nhiều chi nhánh, PT 1-1, Flow 6, ví, hóa đơn điện tử, **hàng chờ** (đã bỏ), lộ trình và trình độ từng người, tự lấy ngày lễ, xóa dữ liệu theo yêu cầu, quản lý tài sản đầy đủ, đặt lớp theo từng buổi, tập thử.
 - **Tài khoản:** Email là định danh duy nhất (không phân biệt hoa thường), OTP qua Email (bỏ SMS); SĐT là thông tin liên hệ tùy chọn. Có tác nhân Khách (chưa đăng nhập). Lễ tân đăng ký hộ bằng Email, khách tự kích hoạt. Đăng nhập sai 5 lần thì tạm khóa 15 phút. Quản lý tạo nhân sự, không ai tự khóa mình. Không khóa được Huấn luyện viên còn buổi chưa dạy.
 - **Phân quyền:** quyền chi tiết theo vai trò, **35 quyền**. Quản lý có toàn quyền và bị khóa. Quyền của Học viên cố định. Quản lý bật tắt quyền cho Huấn luyện viên và Lễ tân. Có quyền lõi luôn bật, quyền phụ thuộc, khôi phục mặc định.
 - **Gói thành viên:** theo thời hạn, mua nối tiếp, tổng thời hạn còn lại khi mua ≤ 180 ngày. Có cộng bù ngày (được vượt trần). Lượt vào chỉ ghi nhận, không chặn.
@@ -131,7 +131,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 - **Không hoàn tiền** khi lỗi do khách. Chỉ hoàn khi trung tâm hủy lớp hoặc khi đơn ở trạng thái Cần xử lý.
 - **Đào tạo:** điểm danh và kết quả chốt lúc 23:59 ngày học. Kế hoạch tập có phiên bản. Nhận xét tự do. Huấn luyện viên gửi thông báo, bài tập về nhà. Học viên đánh giá lớp và Huấn luyện viên sau khi kết thúc. Quản lý xem được mọi hoạt động đào tạo.
 - **Sức khỏe (mới):** chỉ số cơ thể theo ngày (4 nhóm, 15 chỉ số, đều không bắt buộc) và khai báo sức khỏe 9 câu dựa trên PAR-Q+. Chỉ Học viên, Huấn luyện viên phụ trách, Quản lý xem; Lễ tân không xem. AI chỉ dùng chỉ số cơ thể, không dùng khai báo và sinh hiệu.
-- **AI:** chỉ bản giả lập. Huấn luyện viên duyệt rồi mới lưu. Dữ liệu ẩn danh, cần Học viên đồng ý. 20 lượt mỗi Huấn luyện viên mỗi ngày.
+- **AI:** tích hợp **Gemini API (`gemini-4-hydrogen`) + File Search** ràng buộc trên 10 giáo trình PDF chính thống (8 môn + khung an toàn HHS, lọc metadata theo môn), tự fallback về `MockAiClient` khi chưa có API key. Huấn luyện viên duyệt rồi mới lưu. Dữ liệu ẩn danh (`store: false`), cần Học viên đồng ý. 20 lượt mỗi Huấn luyện viên mỗi ngày.
 - **Phòng và thiết bị:** phòng có ảnh, môn phù hợp, trạng thái. Thiết bị theo phòng (tổng, đang hỏng), báo hỏng qua phiếu hỗ trợ.
 
 ## 6. Kiến trúc và tech stack BE (đã chốt chi tiết ở `docs/design/DESIGN.md`)
@@ -141,7 +141,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 - Tích hợp ngoài qua interface: `IPaymentGateway`, `IEmailSender`, `IAiClient`, đều có bản giả lập (không dùng SMS).
 - Phân quyền bằng `[RequirePermission("payment.cash")]` + `IAuthorizationPolicyProvider` tùy biến, bảng `role_permissions` đọc từ DB và cache.
 - Quy ước DB `v1.2-2026-12-02`: ID phân tầng (`smallint` cho `roles`/`permissions`, `int` cho 35 bảng nghiệp vụ, `bigint` cho 5 bảng log/tần suất cao); văn bản tự do lưu `text` + validate độ dài bằng FluentValidation; enum lưu `varchar(30)` quản lý ở C# (không native enum); xóa mềm `deleted_at`; `days_of_week` theo ISO 8601 (`1=T2..7=CN`); RowVersion bằng `xmin` cho `classes`, `orders`, `payments`, `system_settings`; `btree_gist` trên `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) và `holiday_closures`; unique `LOWER(TRIM(name))` kèm `WHERE deleted_at IS NULL`; partial unique trên `enrollments`, `orders`, `invoices`; `payments.provider_txn_id` unique; trigger chặn sửa/xóa `invoices` và `audit_logs`.
-- Nhà cung cấp: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); Email (Gmail SMTP App Password hoặc Resend/Brevo free tier); LLM (giả lập).
+- Nhà cung cấp: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); Email (Gmail SMTP App Password hoặc Resend/Brevo free tier); LLM (Gemini API `gemini-4-hydrogen` + File Search, có `MockAiClient` dự phòng).
 
 ## 6b. Repo, Git và công cụ (đã dựng)
 
@@ -154,7 +154,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
 1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql` (chuyển định danh & OTP sang Email, bỏ SMS), nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware` + 26 unit tests pass.
-2. **Code .NET theo phân công:** nối frontend với API xác thực và cấu hình SMTP demo. Tiếp tục phân quyền, audit, thanh toán và báo cáo (Đạt), gói thành viên và Flow 2 (Bảo). Viết code đơn giản cho người mới học C# theo `backend/AGENTS.md`.
+2. **Code .NET theo phân công:** phần Backend của Bảo (Catalog, Scheduling, Membership, Support, Portal, Profiles, Notifications, Training Flow 4, AI Gemini 4 File Search) đã merge xong vào `dev` (PR #38–#42); PR #37 (`feat/identity-email-otp`, Đạt) bổ sung UC01–UC06 Email OTP, JWT, MailKit SMTP + Hangfire và Swagger UI. Tiếp tục hoàn thiện RBAC/Quản lý Member-Staff, Payments, Reports, Audit, Settings; sau khi merge sẽ nối các chỗ `// TODO:` (`[RequirePermission]`, `IPaymentGateway`, `IEmailSender`, `audit_logs`) và dựng các tác vụ định kỳ Hangfire. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **Duyệt dần Phụ lục E** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 Đăng xuất không có bước xác nhận).
 5. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.
