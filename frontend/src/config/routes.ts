@@ -57,5 +57,8 @@ export const ROUTES = {
     STAFF: '/manager/staff',
     PERMISSIONS: '/manager/permissions',
     REVIEWS: '/manager/reviews',
+    REPORTS: '/manager/reports',
+    AUDIT_LOGS: '/manager/audit-logs',
+    SETTINGS: '/manager/settings',
   },
 } as const

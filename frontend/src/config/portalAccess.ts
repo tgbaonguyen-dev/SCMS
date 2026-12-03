@@ -20,11 +20,14 @@ export interface InternalRoute extends PortalAccess {
 // Only routes implemented on this branch appear in the menu. Add a route and its
 // access rule together when its owning feature is integrated.
 export const internalRoutes: readonly InternalRoute[] = [
-  { path: ROUTES.MANAGER.HOME, role: USER_ROLE.Manager, label: 'Tổng quan', group: 'Tổng quan' },
+  { path: ROUTES.MANAGER.HOME, role: USER_ROLE.Manager, label: 'Tổng quan (G01)', group: 'Tổng quan' },
   { path: ROUTES.MANAGER.MEMBERS, role: USER_ROLE.Manager, label: 'Thành viên', group: 'Quản trị' },
   { path: ROUTES.MANAGER.STAFF, role: USER_ROLE.Manager, label: 'Nhân sự', group: 'Quản trị' },
   { path: ROUTES.MANAGER.PERMISSIONS, role: USER_ROLE.Manager, label: 'Phân quyền', group: 'Quản trị' },
   { path: ROUTES.MANAGER.REVIEWS, role: USER_ROLE.Manager, label: 'Đánh giá lớp/HLV (G18)', group: 'Đào tạo' },
+  { path: ROUTES.MANAGER.REPORTS, role: USER_ROLE.Manager, label: 'Báo cáo (G15)', group: 'Báo cáo' },
+  { path: ROUTES.MANAGER.AUDIT_LOGS, role: USER_ROLE.Manager, label: 'Nhật ký thao tác (G16)', group: 'Hệ thống' },
+  { path: ROUTES.MANAGER.SETTINGS, role: USER_ROLE.Manager, label: 'Cấu hình hệ thống (G17)', group: 'Hệ thống' },
   { path: ROUTES.COACH.HOME, role: USER_ROLE.Coach, label: 'Tổng quan', group: 'Huấn luyện' },
   { path: ROUTES.COACH.SESSIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     label: 'Điểm danh & Kết quả (C03)', group: 'Huấn luyện' },

@@ -22,10 +22,15 @@ import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPa
 import { CoachMemberProfilePage } from '@/pages/coach/CoachMemberProfilePage'
 import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
 import { SessionTrainingWorkspacePage } from '@/pages/coach/SessionTrainingWorkspacePage'
+import type { ReportTabType } from '@/features/reporting/types/manager.types'
+import { AuditLogsPage } from '@/pages/manager/AuditLogsPage'
+import { ManagerDashboardPage } from '@/pages/manager/ManagerDashboardPage'
+import { ManagerReportsPage } from '@/pages/manager/ManagerReportsPage'
 import { ManagerReviewsPage } from '@/pages/manager/ManagerReviewsPage'
 import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
 import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
 import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
+import { SystemSettingsPage } from '@/pages/manager/SystemSettingsPage'
 import { BuyMembershipConfirmPage } from '@/pages/member/BuyMembershipConfirmPage'
 import { CancelledClassChoicePage } from '@/pages/member/CancelledClassChoicePage'
 import { HealthMetricsPage } from '@/pages/member/HealthMetricsPage'
@@ -170,10 +175,14 @@ export function AppRouter() {
       [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy (R07) | SCMS',
       [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền (R08) | SCMS',
       [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày (R11) | SCMS',
+      [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý (G01) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV (G18) | SCMS',
+      [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý (G15) | SCMS',
+      [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác (G16) | SCMS',
+      [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống (G17) | SCMS',
     }
     if (pathname.startsWith('/classes/')) {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
@@ -444,6 +453,9 @@ export function AppRouter() {
     case ROUTES.MANAGER.STAFF:
     case ROUTES.MANAGER.PERMISSIONS:
     case ROUTES.MANAGER.REVIEWS:
+    case ROUTES.MANAGER.REPORTS:
+    case ROUTES.MANAGER.AUDIT_LOGS:
+    case ROUTES.MANAGER.SETTINGS:
     case ROUTES.RECEPTION.HOME:
     case ROUTES.RECEPTION.ATTENDANCE:
     case ROUTES.RECEPTION.ORDERS:
@@ -580,6 +592,40 @@ export function AppRouter() {
         )
       } else if (pathname === ROUTES.MANAGER.REVIEWS) {
         content = <ManagerReviewsPage />
+      } else if (pathname === ROUTES.MANAGER.HOME) {
+        content = (
+          <ManagerDashboardPage
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.MANAGER.REPORTS) {
+        const tabParam = routeState.tab
+        const initialTab: ReportTabType =
+          tabParam === 'classes' || tabParam === 'revenue' || tabParam === 'attendance'
+            ? tabParam
+            : 'members'
+        content = (
+          <ManagerReportsPage
+            initialTab={initialTab}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.MANAGER.AUDIT_LOGS) {
+        content = (
+          <AuditLogsPage
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.MANAGER.SETTINGS) {
+        content = (
+          <SystemSettingsPage
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
       }
       return (
         <InternalPortalRoute key={session.user.id} session={session} route={staffRoute}
