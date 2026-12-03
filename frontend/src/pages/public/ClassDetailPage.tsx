@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import classBannerBoxing from '@/assets/images/class-banner-boxing.png'
 import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  getPublicClassDetailApi,
+  mapPublicClassDtoToUi,
+} from '@/features/scheduling/api/schedulingApi'
+import type { OpenClassItem } from '@/features/scheduling/types/scheduling.types'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -32,8 +38,65 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
     message: string
     existingOrderId?: string
   } | null>(null)
+  const [detailedClass, setDetailedClass] = useState<OpenClassItem | null>(null)
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false)
 
-  const cls = openClasses.find((item) => item.id === classId) ?? openClasses[0]
+  const targetClassId = classId ?? openClasses[0]?.id
+
+  useEffect(() => {
+    if (env.useMockApi || !targetClassId) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setIsLoadingDetail(true)
+      void getPublicClassDetailApi(targetClassId, controller.signal)
+        .then((dto) => setDetailedClass(mapPublicClassDtoToUi(dto)))
+        .catch(() => setDetailedClass(null))
+        .finally(() => setIsLoadingDetail(false))
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [targetClassId])
+
+  const cls =
+    (detailedClass && (!targetClassId || detailedClass.id === targetClassId)
+      ? detailedClass
+      : openClasses.find((item) => item.id === targetClassId) ?? openClasses[0]) ?? null
+
+  if (!cls) {
+    const emptyState = (
+      <div className="flex flex-col items-center gap-4 rounded-[4px] border border-border-subtle bg-bg-elevated p-10 text-center">
+        <p className="font-sans text-[15px] text-text-secondary">
+          {isLoadingDetail
+            ? 'Đang tải thông tin chi tiết lớp học...'
+            : 'Không tìm thấy thông tin lớp học.'}
+        </p>
+        <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}>
+          QUAY LẠI DANH SÁCH LỚP
+        </Button>
+      </div>
+    )
+    if (isAuthenticated) {
+      return (
+        <MemberPortalLayout
+          activeNav="classes"
+          title="CHI TIẾT LỚP HỌC"
+          subtitle="Đề cương khóa học, lịch buổi dự kiến và đăng ký giữ chỗ trực tuyến."
+          onNavigate={onNavigate}
+          onLoggedOut={onLoggedOut}
+        >
+          {emptyState}
+        </MemberPortalLayout>
+      )
+    }
+    return (
+      <PublicLayout activeNav="classes" onNavigate={onNavigate}>
+        <div className="mx-auto max-w-[1320px] px-[24px] py-[44px] lg:px-[80px]">{emptyState}</div>
+      </PublicLayout>
+    )
+  }
+
   const remaining = Math.max(0, cls.capacity - cls.enrolledCount)
   const isFull = remaining <= 0
   const isAlmostFull = !isFull && remaining / cls.capacity <= 0.2

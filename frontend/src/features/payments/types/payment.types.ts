@@ -37,6 +37,7 @@ export interface PaymentOrder {
   receiptCode?: string
   anomalyCode?: string
   anomalyReason?: string
+  enrollmentId?: string
   transferSourceNoticeId?: string
 }
 

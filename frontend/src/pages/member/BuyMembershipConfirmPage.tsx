@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  mapMembershipPreviewDtoToUi,
+  previewMembershipCheckoutApi,
+} from '@/features/membership/api/membershipApi'
+import type { MembershipCheckoutPreview } from '@/features/membership/types/membership.types'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -19,21 +25,48 @@ export interface BuyMembershipConfirmPageProps {
  * Screen: M05 · Xác nhận mua gói thành viên | UC15 | Figma: 04 · Role — Member (36:282)
  */
 export function BuyMembershipConfirmPage({
-  initialPlanId = 'plan-90',
+  initialPlanId,
   onNavigate,
   onLoggedOut,
 }: BuyMembershipConfirmPageProps) {
-  const { plans, getMembershipCheckoutPreview, createMembershipOrder } = useMemberPortal()
+  const { plans, membershipSummary, getMembershipCheckoutPreview, createMembershipOrder } =
+    useMemberPortal()
   const { showToast } = useToast()
 
-  const [selectedPlanId, setSelectedPlanId] = useState(initialPlanId)
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(initialPlanId ?? '')
+  const [apiPreview, setApiPreview] = useState<MembershipCheckoutPreview | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorState, setErrorState] = useState<{
     message: string
     existingOrderId?: string
   } | null>(null)
 
-  const preview = getMembershipCheckoutPreview(selectedPlanId) ?? getMembershipCheckoutPreview('plan-30')
+  const effectivePlanId =
+    selectedPlanId && plans.some((p) => p.id === selectedPlanId)
+      ? selectedPlanId
+      : (plans[0]?.id ?? '')
+
+  const activePlan = plans.find((p) => p.id === effectivePlanId) ?? null
+  const hasActiveOrQueued = Boolean(membershipSummary.chainEndDateIso)
+
+  useEffect(() => {
+    if (env.useMockApi || !activePlan) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void previewMembershipCheckoutApi({ planId: Number(activePlan.id) }, controller.signal)
+        .then((dto) => setApiPreview(mapMembershipPreviewDtoToUi(activePlan, dto, hasActiveOrQueued)))
+        .catch(() => setApiPreview(null))
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [activePlan, hasActiveOrQueued])
+
+  const preview =
+    (!env.useMockApi && apiPreview && apiPreview.plan.id === effectivePlanId
+      ? apiPreview
+      : null) ?? getMembershipCheckoutPreview(effectivePlanId)
 
   const handleConfirmCheckout = async () => {
     if (!preview || isSubmitting) return

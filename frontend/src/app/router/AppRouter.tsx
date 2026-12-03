@@ -17,6 +17,11 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
+import { ManagerManagementLayout } from '@/pages/manager/ManagerManagementLayout'
+import { managerManagementNav } from '@/pages/manager/managerManagementNav'
+import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
+import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
+import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
 import { BuyMembershipConfirmPage } from '@/pages/member/BuyMembershipConfirmPage'
 import { CancelledClassChoicePage } from '@/pages/member/CancelledClassChoicePage'
 import { HealthMetricsPage } from '@/pages/member/HealthMetricsPage'
@@ -78,7 +83,9 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
   if (!session) return null
 
   const navItems: DashboardNavItem[] = [
-    { id: 'home', label: 'Trang chủ', active: true },
+    ...(session.user.role === USER_ROLE.Manager
+      ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
+      : [{ id: 'home', label: 'Trang chủ', active: true }]),
     {
       id: 'password',
       label: 'Đổi mật khẩu',
@@ -206,6 +213,9 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
+      [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
+      [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
+      [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
     }
     if (pathname.startsWith('/classes/')) {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
@@ -436,6 +446,39 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+
+    case ROUTES.MANAGER.MEMBERS:
+    case ROUTES.MANAGER.STAFF:
+    case ROUTES.MANAGER.PERMISSIONS: {
+      if (!isAuthenticated || !session) return <LoginPage onNavigate={navigate} />
+      if (session.user.role !== USER_ROLE.Manager) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình này chỉ dành cho Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+
+      const Page = pathname === ROUTES.MANAGER.MEMBERS ? MembersManagementPage
+        : pathname === ROUTES.MANAGER.STAFF ? StaffManagementPage : RbacPermissionsPage
+      return (
+        <ManagerManagementLayout
+          key={session.user.id}
+          path={pathname}
+          user={session.user}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        >
+          <Page />
+        </ManagerManagementLayout>
+      )
+    }
 
     case ROUTES.RECEPTION.HOME:
     case ROUTES.COACH.HOME:

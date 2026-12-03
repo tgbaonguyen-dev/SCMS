@@ -159,7 +159,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
     } catch (error) {
       if (error instanceof ApiError) {
         // UC01 Exc 3: Unactivated receptionist-created account -> redirect to UC02 with email prefilled
-        if (error.code === 'EMAIL_UNACTIVATED') {
+        if (error.code === 'ACCOUNT_UNACTIVATED' || error.code === 'EMAIL_UNACTIVATED') {
           showToast({
             variant: 'warning',
             title: 'Email đã được trung tâm đăng ký',

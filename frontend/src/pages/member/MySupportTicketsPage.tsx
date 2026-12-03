@@ -9,6 +9,7 @@ import {
   getFacilityRoomsApi,
   getSupportTicketDetailApi,
   mapSupportTicketDtoToUi,
+  replySupportTicketApi,
   type BackendEquipmentDto,
   type BackendRoomDto,
 } from '@/features/support/api/supportApi'
@@ -19,9 +20,11 @@ import {
   type TicketCategory,
   type TicketStatus,
 } from '@/features/support/types/support.types'
+import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { ApiError } from '@/lib/http/httpClient'
 import { formatDateVn } from '@/utils/date'
 
 export interface MySupportTicketsPageProps {
@@ -64,6 +67,7 @@ function getTicketStatusStyle(status: TicketStatus): {
  * Screen: M12 · Phiếu hỗ trợ của tôi (Danh sách + Tạo phiếu nhanh) | UC17 | Figma: 37:301
  */
 export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicketsPageProps) {
+  const { session } = useAuth()
   const { tickets, createSupportTicket } = useMemberPortal()
   const { showToast } = useToast()
 
@@ -71,6 +75,8 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
   const [expandedTicketId, setExpandedTicketId] = useState<string | null>(
     () => tickets[0]?.id ?? null,
   )
+  const [replyDraftByTicket, setReplyDraftByTicket] = useState<Record<string, string>>({})
+  const [isReplyingTicketId, setIsReplyingTicketId] = useState<string | null>(null)
 
   const [category, setCategory] = useState<TicketCategory>(TICKET_CATEGORY.Payment)
   const [rooms, setRooms] = useState<BackendRoomDto[]>([])
@@ -206,6 +212,69 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
       title: `Đã gửi phiếu hỗ trợ #${result.data.ticketCode}`,
       description: 'Lễ tân đã nhận được yêu cầu và sẽ phản hồi trong thời gian sớm nhất.',
     })
+  }
+
+  const handleSendReply = async (ticket: SupportTicket) => {
+    const draft = (replyDraftByTicket[ticket.id] ?? '').trim()
+    if (draft.length < 2) {
+      showToast({
+        variant: 'warning',
+        title: 'Nội dung phản hồi quá ngắn',
+        description: 'Vui lòng nhập nội dung phản hồi trước khi gửi.',
+      })
+      return
+    }
+
+    setIsReplyingTicketId(ticket.id)
+    try {
+      if (env.useMockApi) {
+        const mockReply = {
+          id: `rep-${Date.now()}`,
+          authorName: session?.user.fullName ?? 'Học viên',
+          authorRole: 'Học viên',
+          content: draft,
+          createdAtIso: new Date().toISOString(),
+        }
+        setTicketDetailsById((prev) => {
+          const base = prev[ticket.id] ?? ticket
+          return {
+            ...prev,
+            [ticket.id]: { ...base, replies: [...base.replies, mockReply] },
+          }
+        })
+      } else {
+        const dto = await replySupportTicketApi(ticket.id, draft)
+        const nextReply = {
+          id: String(dto.id),
+          authorName: dto.authorName,
+          authorRole: 'Học viên',
+          content: dto.content,
+          createdAtIso: dto.createdAt,
+        }
+        setTicketDetailsById((prev) => {
+          const base = prev[ticket.id] ?? ticket
+          return {
+            ...prev,
+            [ticket.id]: { ...base, replies: [...base.replies, nextReply] },
+          }
+        })
+      }
+
+      setReplyDraftByTicket((prev) => ({ ...prev, [ticket.id]: '' }))
+      showToast({
+        variant: 'success',
+        title: 'Đã gửi phản hồi',
+        description: `Phản hồi cho phiếu #${ticket.ticketCode} đã được ghi nhận.`,
+      })
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: 'Không thể gửi phản hồi',
+        description: error instanceof ApiError ? error.message : 'Vui lòng thử lại sau.',
+      })
+    } finally {
+      setIsReplyingTicketId(null)
+    }
   }
 
   return (
@@ -355,6 +424,34 @@ export function MySupportTicketsPage({ onNavigate, onLoggedOut }: MySupportTicke
                             Chưa có phản hồi từ lễ tân. Yêu cầu đang nằm trong hàng đợi tiếp nhận.
                           </p>
                         )}
+
+                        {ticket.status !== TICKET_STATUS.Done ? (
+                          <div className="flex flex-col gap-[8px] border-t border-border-subtle pt-[10px] sm:flex-row">
+                            <input
+                              type="text"
+                              value={replyDraftByTicket[ticket.id] ?? ''}
+                              onChange={(e) =>
+                                setReplyDraftByTicket((prev) => ({
+                                  ...prev,
+                                  [ticket.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Nhập thêm thông tin hoặc phản hồi cho lễ tân..."
+                              className="h-[40px] flex-1 rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                            />
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              isLoading={isReplyingTicketId === ticket.id}
+                              loadingText="ĐANG GỬI..."
+                              onClick={() => {
+                                void handleSendReply(ticket)
+                              }}
+                            >
+                              GỬI PHẢN HỒI
+                            </Button>
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                   </article>

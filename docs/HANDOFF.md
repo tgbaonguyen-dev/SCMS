@@ -60,6 +60,7 @@ Cập nhật: 03/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; `SCMS-10`, `SCMS-11` đã `Done`) |
 | Code .NET | Đã hoàn thành và merge vào `dev` toàn bộ 5 PR Backend của Bảo (#38–#42: Catalog, Scheduling, Memberships/CheckIns/Support/Public/Profiles/Notifications, Training Flow 4 & Health Metrics, AI Gemini 4 File Search + `docs/db/seed-dev.sql`), PR #37 của Đạt (Email OTP UC01–UC06, JWT thu hồi phiên, MailKit SMTP + Hangfire retry mã hóa OTP, Swagger UI `/swagger`), và PR gắn chặt `[Authorize]` / `[Authorize(Roles = ...)]` + bỏ fallback `X-Dev-User-Id` ở `HttpCurrentUserAccessor` + siết phạm vi vai trò/sở hữu trong Service (124/124 tests pass gồm PostgreSQL 17 Auth & 4-role RBAC matrix). Bước tiếp: Đạt làm phân quyền động 35 quyền (`UC13` + `[RequirePermission]`), quản lý Member/Staff (`UC08`–`UC12`), Thanh toán (`UC35`–`UC38`), Báo cáo (`UC39`), Nhật ký/Cấu hình (`UC40`–`UC41`) và Hangfire jobs; nối FE với contract Auth mới ở `API-SPEC.md` |
 | Frontend | **Đã merge PR #31 & PR #33 vào `dev`**: có `frontend/ARCHITECTURE.md`, toàn bộ cụm Auth (`A01`–`A05`, `UC04` — đã chuyển sang Email + Email OTP), công khai (`P02`, `P03`) và cổng Học viên (`M01`, `M04`–`M07`, `M10`–`M12`) chạy với mock API |
+| SCMS-25 · G02–G04 | Giao diện Quản lý có route, bộ lọc, bảng và trạng thái chờ API. G02 gọi API lớp. Hai API lượt vào và chỉ số cơ thể chỉ được gọi khi chọn bản ghi có mã thành viên thật từ danh sách quản trị. SCMS-26 còn phụ trách danh sách/hồ sơ thành viên, nhân sự và ma trận quyền. R02 và các điểm đến UC08, UC09, UC16, UC18, UC31 thuộc phạm vi riêng. PR #35 đã đưa mapping Auth vào dev. Kiểm thử SCMS-25 với JWT và dữ liệu thật vẫn cần môi trường tương ứng |
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
@@ -157,7 +158,8 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 2. **Code .NET theo phân công:** phần Backend của Bảo (Catalog, Scheduling, Membership, Support, Portal, Profiles, Notifications, Training Flow 4, AI Gemini 4 File Search) đã merge xong vào `dev` (PR #38–#42); PR #37 (`feat/identity-email-otp`, Đạt) bổ sung UC01–UC06 Email OTP, JWT, MailKit SMTP + Hangfire và Swagger UI. Tiếp tục hoàn thiện RBAC/Quản lý Member-Staff, Payments, Reports, Audit, Settings; sau khi merge sẽ nối các chỗ `// TODO:` (`[RequirePermission]`, `IPaymentGateway`, `IEmailSender`, `audit_logs`) và dựng các tác vụ định kỳ Hangfire. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Sửa slide thuyết trình** theo danh sách ở mục 9, rồi đưa C4 và lưu đồ vào SRS nếu cần.
 4. **Duyệt dần Phụ lục E** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 Đăng xuất không có bước xác nhận).
-5. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.
+5. **Tích hợp G02–G04:** Khi SCMS-26 đưa API và DTO quản trị vào dev, nối loader, kiểm thử với JWT Quản lý và thành viên thật, xác nhận phạm vi truy cập UC50 cho Huấn luyện viên, biểu diễn ID lượt vào int64 và contract ghi quyền nhiều vai trò.
+6. **SRS tiếng Anh (khi cần):** tạo `docs/requirements/src-en/`, chạy `tools/build.py en` và `tools/build_docx.js en`.
 
 ## 8. File cũ ngoài thư mục
 

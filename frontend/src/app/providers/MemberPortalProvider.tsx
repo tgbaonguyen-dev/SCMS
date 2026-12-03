@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { env } from '@/config/env'
 import {
   getMyMembershipsApi,
@@ -58,6 +58,7 @@ import {
   type CreateSupportTicketInput,
   type SupportTicket,
 } from '@/features/support/types/support.types'
+import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/lib/http/httpClient'
 import {
@@ -138,6 +139,10 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<PaymentOrder[]>(() =>
     env.useMockApi || env.useMockPayments ? createInitialOrders() : [],
   )
+  const ordersRef = useRef<PaymentOrder[]>(orders)
+  useEffect(() => {
+    ordersRef.current = orders
+  }, [orders])
   const [receipts, setReceipts] = useState<ReceiptRecord[]>(() =>
     env.useMockApi || env.useMockPayments ? INITIAL_RECEIPTS : [],
   )
@@ -168,7 +173,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         setOpenClasses(classesRes.value.items.map(mapPublicClassDtoToUi))
       }
 
-      if (!isAuthenticated) return
+      if (!isAuthenticated || session?.user.role !== USER_ROLE.Member) return
 
       const [membershipsRes, scheduleRes, dashboardRes, ticketsRes] = await Promise.allSettled([
         getMyMembershipsApi(),
@@ -242,7 +247,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoadingPortalData(false)
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, session])
 
   useEffect(() => {
     if (env.useMockApi) return
@@ -470,19 +475,22 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             await refreshPortalData()
             return { ok: true, data: { freeEnrolled: true } }
           }
-          const mappedOrder = mapOrderDtoToUi({
-            id: response.orderId,
-            orderCode: response.orderCode ?? `DH-${response.orderId}`,
-            transferContent: response.orderCode ?? `DH-${response.orderId}`,
-            orderType: 'CLASS_ENROLLMENT',
-            itemId: response.classId,
-            itemName: response.className,
-            itemSubtitle: `Đăng ký lớp #${response.enrollmentId}`,
-            amount: response.amount ?? 0,
-            status: 'PENDING',
-            createdAt: new Date().toISOString(),
-            expiresAt: response.expiresAt ?? new Date(Date.now() + ORDER_TTL_MS).toISOString(),
-          })
+          const mappedOrder: PaymentOrder = {
+            ...mapOrderDtoToUi({
+              id: response.orderId,
+              orderCode: response.orderCode ?? `DH-${response.orderId}`,
+              transferContent: response.orderCode ?? `DH-${response.orderId}`,
+              orderType: 'CLASS_ENROLLMENT',
+              itemId: response.classId,
+              itemName: response.className,
+              itemSubtitle: `Đăng ký lớp #${response.enrollmentId}`,
+              amount: response.amount ?? 0,
+              status: 'PENDING',
+              createdAt: new Date().toISOString(),
+              expiresAt: response.expiresAt ?? new Date(Date.now() + ORDER_TTL_MS).toISOString(),
+            }),
+            enrollmentId: String(response.enrollmentId),
+          }
           setOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)])
           return { ok: true, data: { order: mappedOrder } }
         } catch (error) {
@@ -559,31 +567,50 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
 
   const cancelPendingOrder = useCallback(
     async (orderId: string): Promise<ActionResult> => {
+      const target = ordersRef.current.find((o) => o.id === orderId)
+      if (!target || target.status !== ORDER_STATUS.Pending) {
+        return { ok: false, error: 'Đơn không còn ở trạng thái Chờ thanh toán.' }
+      }
+
       if (!env.useMockApi) {
-        try {
-          await cancelEnrollmentApi(orderId, 'Học viên hủy đơn chờ thanh toán')
-          setOrders((prev) =>
-            prev.map((o) => (o.id === orderId ? { ...o, status: ORDER_STATUS.Cancelled } : o)),
-          )
-          return { ok: true }
-        } catch (error) {
+        if (target.orderType === ORDER_TYPE.ClassEnrollment) {
+          if (!target.enrollmentId) {
+            return {
+              ok: false,
+              error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Đơn sẽ tự hủy sau 15 phút.',
+            }
+          }
+          try {
+            await cancelEnrollmentApi(target.enrollmentId, 'Học viên hủy đơn chờ thanh toán')
+            setOrders((prev) =>
+              prev.map((o) => (o.id === orderId ? { ...o, status: ORDER_STATUS.Cancelled } : o)),
+            )
+            await refreshPortalData()
+            return { ok: true }
+          } catch (error) {
+            return {
+              ok: false,
+              error: toErrorMessage(error, 'Không thể hủy đơn đăng ký lớp chờ thanh toán.'),
+            }
+          }
+        }
+
+        // Membership / Transfer-diff orders do not have an enrollmentId; wait for Payments cancel endpoint
+        if (!env.useMockPayments) {
           return {
             ok: false,
-            error: toErrorMessage(error, 'Không thể hủy đơn chờ thanh toán.'),
+            error:
+              'Tính năng hủy đơn mua gói đang chờ API từ module Thanh toán. Đơn sẽ tự hủy sau 15 phút.',
           }
         }
       }
 
-      const target = orders.find((o) => o.id === orderId)
-      if (!target || target.status !== ORDER_STATUS.Pending) {
-        return { ok: false, error: 'Đơn không còn ở trạng thái Chờ thanh toán.' }
-      }
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: ORDER_STATUS.Cancelled } : o)),
       )
       return { ok: true }
     },
-    [orders],
+    [refreshPortalData],
   )
 
   const cancelPaidEnrollment = useCallback(
@@ -761,7 +788,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     async (orderId: string): Promise<ActionResult<PaymentOrder>> => {
       // Temporary mock exception: /api/orders/{id} is not yet merged on dev
       if (env.useMockApi || env.useMockPayments) {
-        const existing = orders.find((o) => o.id === orderId)
+        const existing = ordersRef.current.find((o) => o.id === orderId)
         return existing
           ? { ok: true, data: existing }
           : { ok: false, error: 'Không tìm thấy đơn thanh toán.' }
@@ -770,7 +797,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       try {
         const dto = await getOrderDetailApi(orderId)
         const mapped = mapOrderDtoToUi(dto)
-        const previous = orders.find((o) => o.id === orderId)
+        const previous = ordersRef.current.find((o) => o.id === orderId)
         setOrders((prev) => {
           const exists = prev.some((o) => o.id === mapped.id)
           return exists ? prev.map((o) => (o.id === mapped.id ? mapped : o)) : [mapped, ...prev]
@@ -789,7 +816,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [orders, refreshPortalData],
+    [refreshPortalData],
   )
 
   const downloadReceiptPdf = useCallback(
