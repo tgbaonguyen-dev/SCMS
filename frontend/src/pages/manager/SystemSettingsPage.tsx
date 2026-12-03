@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   DEFAULT_OPENING_HOURS,
   getSystemSettingsApi,
@@ -11,12 +10,6 @@ import type {
   OpeningHourEntry,
   SystemSettingItemDto,
 } from '@/features/reporting/types/manager.types'
-import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
-
-export interface SystemSettingsPageProps {
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
-}
 
 const DAY_LABELS: Record<number, string> = {
   1: 'Thứ 2',
@@ -52,7 +45,7 @@ function formatOpeningHoursSummary(hours: OpeningHourEntry[]): string {
     .join(' · ')
 }
 
-export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPageProps) {
+export function SystemSettingsPage() {
   const [settings, setSettings] = useState<SystemSettingItemDto[]>([])
   const [editingGroup, setEditingGroup] = useState<string | null>(null)
   const [draftValues, setDraftValues] = useState<Record<string, string>>({})
@@ -239,14 +232,21 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
   }
 
   return (
-    <ManagerPortalLayout
-      activeNav="settings"
-      badgeText="G17 · CẤU HÌNH HỆ THỐNG (UC41)"
-      title="Cấu hình tham số & Giờ mở cửa"
-      subtitle="Quản lý các tham số vận hành theo nhóm và lịch mở cửa trung tâm theo thứ. Mọi thay đổi đều yêu cầu xác nhận, được ghi nhận vào nhật ký (G16) và không áp ngược cho đơn, gói, lớp đã tạo."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-    >
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            G17 · CẤU HÌNH HỆ THỐNG (UC41)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Cấu hình tham số & Giờ mở cửa
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Quản lý các tham số vận hành theo nhóm và lịch mở cửa trung tâm theo thứ. Mọi thay đổi đều yêu cầu xác nhận, được ghi nhận vào nhật ký (G16) và không áp ngược cho đơn, gói, lớp đã tạo.
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-col gap-[24px]">
         {errorMsg && <InlineBanner variant="error" title="Dữ liệu chưa hợp lệ" description={errorMsg} />}
         {successMsg && (
@@ -598,6 +598,6 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           </div>
         )}
       </div>
-    </ManagerPortalLayout>
+    </div>
   )
 }

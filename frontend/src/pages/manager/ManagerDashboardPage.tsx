@@ -2,17 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getManagerDashboardApi } from '@/features/reporting/api/managerApi'
 import type {
   ManagerDashboardDto,
   ManagerPendingActionItem,
 } from '@/features/reporting/types/manager.types'
-import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 
 export interface ManagerDashboardPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
 }
 
 function getDefaultDateRange(): { fromDate: string; toDate: string } {
@@ -40,7 +37,7 @@ function getActionTab(action: ManagerPendingActionItem): Record<string, string> 
   }
 }
 
-export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboardPageProps) {
+export function ManagerDashboardPage({ onNavigate }: ManagerDashboardPageProps) {
   const initialRange = getDefaultDateRange()
   const [fromDate, setFromDate] = useState(initialRange.fromDate)
   const [toDate, setToDate] = useState(initialRange.toDate)
@@ -88,15 +85,20 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
   }, [loadDashboard])
 
   return (
-    <ManagerPortalLayout
-      activeNav="home"
-      badgeText="G01 · TỔNG QUAN QUẢN LÝ (UC39)"
-      title="Dashboard vận hành trung tâm"
-      subtitle="Theo dõi nhanh chỉ số thành viên, doanh thu, tỷ lệ lấp đầy lớp học, các mục cần xử lý ngoại lệ và cảnh báo lớp thiếu sĩ số."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-      headerAction={
-        <div className="flex flex-wrap items-end gap-[10px]">
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            G01 · TỔNG QUAN QUẢN LÝ (UC39)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Dashboard vận hành trung tâm
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Theo dõi nhanh chỉ số thành viên, doanh thu, tỷ lệ lấp đầy lớp học, các mục cần xử lý ngoại lệ và cảnh báo lớp thiếu sĩ số.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-end gap-[10px]">
           <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
             <span>Từ ngày</span>
             <input
@@ -134,8 +136,8 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
             Xem báo cáo chi tiết (G15)
           </Button>
         </div>
-      }
-    >
+      </div>
+
       <div className="flex flex-col gap-[24px]">
         {errorMsg && (
           <InlineBanner variant="error" title="Không thể tải dashboard" description={errorMsg} />
@@ -414,6 +416,6 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
           </section>
         </div>
       </div>
-    </ManagerPortalLayout>
+    </div>
   )
 }

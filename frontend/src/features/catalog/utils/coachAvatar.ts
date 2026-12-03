@@ -1,0 +1,39 @@
+import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
+import coachSwimmingHiit from '@/assets/images/coach-swimming-hiit.jpg'
+import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
+import type { PublicCoachCardItem } from '@/features/catalog/api/publicApi'
+
+export function resolveCoachAvatar(
+  coach: Pick<PublicCoachCardItem, 'fullName' | 'indexTag' | 'sports'>,
+): string {
+  const haystack = `${coach.indexTag} ${coach.sports.join(' ')} ${coach.fullName}`.toLowerCase()
+  if (haystack.includes('yoga') || haystack.includes('pilates')) {
+    return coachYogaPilates
+  }
+  if (haystack.includes('bơi') || haystack.includes('swim') || haystack.includes('hiit')) {
+    return coachSwimmingHiit
+  }
+  return coachAvatarDefault
+}
+
+export function getCoachDisplayOrder(
+  coach: Pick<PublicCoachCardItem, 'fullName' | 'indexTag' | 'sports'>,
+): number {
+  const text = `${coach.indexTag} ${coach.sports.join(' ')} ${coach.fullName}`.toLowerCase()
+  if (text.includes('boxing') || text.includes('gym') || text.includes('minh quân')) return 1
+  if (text.includes('yoga') || text.includes('pilates') || text.includes('thảo vy')) return 2
+  if (
+    text.includes('bơi') ||
+    text.includes('swim') ||
+    text.includes('hiit') ||
+    text.includes('đức anh')
+  ) {
+    return 3
+  }
+  return 99
+}
+
+export function formatOrderedCoachTag(indexTag: string, idx: number): string {
+  const specialtyLabel = indexTag.replace(/^\d+\s*·\s*/, '')
+  return `${String(idx + 1).padStart(2, '0')} · ${specialtyLabel}`
+}

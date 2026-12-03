@@ -250,7 +250,15 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Feature chính |
 |---|---|---|---|---|
 | X01 | Trung tâm thông báo | `pages/shared/NotificationsPage.tsx` | `/notifications` | `notifications` |
-| X02 | Trang lỗi hệ thống (403 / 404 / 500) | `pages/shared/ErrorPage.tsx` | `/403`, `/500`, `*` | `components/feedback` |
+| X02 | Trang lỗi hệ thống (403 / 404 / 500) | `pages/shared/ErrorPage.tsx` | `/403`, `/404`, `/500`, `*` | `components/feedback` |
+
+`feat/frontend-foundation` dùng History API hiện có. Router lưu state của màn hình theo từng entry để giữ tham số khi Back/Forward. `PageErrorBoundary` hiển thị X02 nếu lỗi React làm ứng dụng không dựng được trang, hoặc khi lượt đọc dữ liệu qua `useManagementQuery` của cổng nội bộ trả `403 FORBIDDEN`; lượt đọc phụ khai báo `auxiliary` (bộ lọc lớp ở G02) báo lỗi tại chỗ. Back/Forward và các liên kết trên X02 đặt lại boundary. Lượt ghi bị từ chối vẫn xử lý tại màn đang mở. Lỗi tải dữ liệu, lỗi biểu mẫu và lỗi nghiệp vụ có thể phục hồi tiếp tục được xử lý tại màn hình.
+
+### Nền tảng phiên và cổng nội bộ
+
+- HTTP client dùng `refreshTokenApi` của Auth với cặp token xoay vòng, giữ phiên trong `localStorage` và đồng bộ với `AuthProvider`. Các request cùng phiên chia sẻ một lần refresh, kể cả giữa nhiều tab (Web Locks `scms.auth.refresh`); mỗi lần đăng nhập có `signInId` để phân biệt xoay token với đăng xuất hoặc đổi tài khoản. Chỉ yêu cầu đọc GET tự thử lại một lần, gồm tải tệp. Sau khi refresh bị từ chối dứt điểm, người dùng về A01. `PASSWORD_CHANGE_REQUIRED` đưa về A05. Đăng xuất khi access token đã hết hạn sẽ xoay token một lần dưới cùng khóa rồi thu hồi phiên; nếu máy chủ không xác nhận được, giao diện báo phiên chỉ được xóa trên thiết bị. HTTP client vẫn trả lỗi có cấu trúc cho các màn nghiệp vụ.
+- `config/portalAccess.ts` khai báo các route nội bộ hiện có. `InternalPortalRoute` và `InternalPortalLayout` dùng chung quy tắc này để mở màn và lọc menu. Route cố định kiểm tra vai trò. Route có quyền động dùng `/api/auth/me` khi vào portal hoặc đổi token, ẩn mục yêu cầu quyền khi chưa xác minh được. Khi xoay token trong cùng lần đăng nhập, trang đã được cấp quyền vẫn giữ nguyên trong lúc kiểm tra lại; bị thu hồi hoặc kiểm tra lỗi thì bị gỡ. `managerManagementNav` chỉ là lớp tương thích đọc từ `portalAccess`. Backend vẫn thực thi quyền và phạm vi dữ liệu. Thu hồi quyền ở API nghiệp vụ phụ thuộc SCMS-18.
+- `InternalPortalLayout` dùng `DashboardLayout` cho ba cổng. G02–G04 giữ nguyên URL và dùng cùng menu Quản lý. `C04` (`/coach/plans`) và `C05` (`/coach/ai-recommendations`) nằm trong menu HLV; Quản lý mở được bằng URL trực tiếp (`directAccess`) và thấy menu của cổng Quản lý. `CoachPortalLayout` chỉ còn phần tiêu đề trang. Topbar có vị trí lắp chuông thông báo khi hành vi X01 của nhân sự được thống nhất. Chỉ đăng ký route và menu khi tính năng tương ứng có mặt.
 
 > **16 frame ở trang `08 · UI States & Edge Cases` trên Figma** không phải 16 trang riêng lẻ, mà là các **trạng thái hiển thị** (`loading`, `empty`, `blocked`, `conflict`, `expired`, `anomaly`) nằm bên trong chính các màn hình tương ứng (`A01`, `A02`, `A05`, `P03`, `M01`, `M06`, `M13`, `R01`, `R05`, `R08`, `G10`, `C05`) kết hợp với bộ pattern trong `components/feedback/`.
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   exportReportFileApi,
   getAttendanceReportApi,
@@ -18,12 +17,9 @@ import type {
   RevenueGroupBy,
   RevenueReportDto,
 } from '@/features/reporting/types/manager.types'
-import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 
 export interface ManagerReportsPageProps {
   initialTab?: ReportTabType
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
 }
 
 const REPORT_TABS: Array<{ id: ReportTabType; label: string; title: string }> = [
@@ -68,8 +64,6 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
 
 export function ManagerReportsPage({
   initialTab = 'members',
-  onNavigate,
-  onLoggedOut,
 }: ManagerReportsPageProps) {
   const defaults = getDefaultRange()
   const [activeTab, setActiveTab] = useState<ReportTabType>(initialTab)
@@ -207,15 +201,20 @@ export function ManagerReportsPage({
   }
 
   return (
-    <ManagerPortalLayout
-      activeNav="reports"
-      badgeText="G15 · BÁO CÁO & XUẤT TỆP (UC39)"
-      title="Báo cáo hoạt động trung tâm"
-      subtitle="Phân tích chi tiết theo 4 nhóm: Thành viên, Lớp học, Doanh thu và Điểm danh. Hỗ trợ lọc theo khoảng ngày (tối đa 366 ngày) và xuất tệp Excel (.xlsx) / PDF (.pdf)."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-      headerAction={
-        <div className="flex flex-wrap items-center gap-[10px]">
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            G15 · BÁO CÁO & XUẤT TỆP (UC39)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Báo cáo hoạt động trung tâm
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Phân tích chi tiết theo 4 nhóm: Thành viên, Lớp học, Doanh thu và Điểm danh. Hỗ trợ lọc theo khoảng ngày (tối đa 366 ngày) và xuất tệp Excel (.xlsx) / PDF (.pdf).
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-[10px]">
           <Button
             type="button"
             variant="secondary"
@@ -241,8 +240,8 @@ export function ManagerReportsPage({
             Xuất PDF (.pdf)
           </Button>
         </div>
-      }
-    >
+      </div>
+
       <div className="flex flex-col gap-[20px]">
         {/* Tabs + Shared Filter Bar */}
         <div className="flex flex-wrap items-end justify-between gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
@@ -738,6 +737,6 @@ export function ManagerReportsPage({
           </div>
         )}
       </div>
-    </ManagerPortalLayout>
+    </div>
   )
 }

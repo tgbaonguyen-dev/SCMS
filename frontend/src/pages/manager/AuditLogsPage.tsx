@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getAuditLogsApi } from '@/features/reporting/api/managerApi'
 import type { AuditLogItemDto } from '@/features/reporting/types/manager.types'
-import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
-
-export interface AuditLogsPageProps {
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
-}
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Tất cả hành động' },
@@ -46,7 +39,7 @@ function formatDiffValue(val: unknown): string {
   return JSON.stringify(val)
 }
 
-export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
+export function AuditLogsPage() {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [actorId, setActorId] = useState('')
@@ -132,14 +125,21 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   }
 
   return (
-    <ManagerPortalLayout
-      activeNav="audit-logs"
-      badgeText="G16 · NHẬT KÝ THAO TÁC (UC40 · CHỈ ĐỌC)"
-      title="Nhật ký thao tác hệ thống"
-      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (append-only, không thể sửa hoặc xóa theo NFR-3). Nhấn vào từng dòng để xem chi tiết so sánh old_values / new_values."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-    >
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            G16 · NHẬT KÝ THAO TÁC (UC40 · CHỈ ĐỌC)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Nhật ký thao tác hệ thống
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Tra cứu lịch sử toàn bộ thao tác quan trọng (append-only, không thể sửa hoặc xóa theo NFR-3). Nhấn vào từng dòng để xem chi tiết so sánh old_values / new_values.
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-col gap-[20px]">
         {/* Filter Panel */}
         <section className="rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
@@ -460,6 +460,6 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
           </div>
         )}
       </div>
-    </ManagerPortalLayout>
+    </div>
   )
 }
