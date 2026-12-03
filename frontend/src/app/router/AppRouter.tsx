@@ -42,6 +42,9 @@ import { CoachesPage } from '@/pages/public/CoachesPage'
 import { LandingPage } from '@/pages/public/LandingPage'
 import { MembershipPlansPage } from '@/pages/public/MembershipPlansPage'
 import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
+import { ReceptionCashSummaryPage } from '@/pages/reception/ReceptionCashSummaryPage'
+import { ReceptionNeedsActionPage } from '@/pages/reception/ReceptionNeedsActionPage'
+import { ReceptionOrdersReceiptsPage } from '@/pages/reception/ReceptionOrdersReceiptsPage'
 
 function getPortalLabel(role: AuthSession['user']['role']): string {
   switch (role) {
@@ -104,16 +107,40 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
             onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
           },
         ]
-      : [
-          ...(session.user.role === USER_ROLE.Manager
-            ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
-            : [{ id: 'home', label: 'Trang chủ', active: true }]),
-          {
-            id: 'password',
-            label: 'Đổi mật khẩu',
-            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-          },
-        ]
+      : session.user.role === USER_ROLE.Receptionist
+        ? [
+            { id: 'home', label: 'Quầy Lễ tân', active: true },
+            {
+              id: 'orders',
+              label: 'Đơn & Biên nhận (R07)',
+              onClick: () => onNavigate(ROUTES.RECEPTION.ORDERS),
+            },
+            {
+              id: 'needs-action',
+              label: 'Cần xử lý (R08)',
+              onClick: () => onNavigate(ROUTES.RECEPTION.NEEDS_ACTION),
+            },
+            {
+              id: 'cash-summary',
+              label: 'Chốt quỹ ngày (R11)',
+              onClick: () => onNavigate(ROUTES.RECEPTION.CASH_SUMMARY),
+            },
+            {
+              id: 'password',
+              label: 'Đổi mật khẩu',
+              onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+            },
+          ]
+        : [
+            ...(session.user.role === USER_ROLE.Manager
+              ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
+              : [{ id: 'home', label: 'Trang chủ', active: true }]),
+            {
+              id: 'password',
+              label: 'Đổi mật khẩu',
+              onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+            },
+          ]
 
   return (
     <DashboardLayout
@@ -165,9 +192,38 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
               </Button>
             </>
           )}
+          {session.user.role === USER_ROLE.Receptionist && (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS)}
+              >
+                ĐƠN &amp; BIÊN NHẬN (R07)
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.RECEPTION.NEEDS_ACTION)}
+              >
+                CẦN XỬ LÝ (R08)
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.RECEPTION.CASH_SUMMARY)}
+              >
+                CHỐT QUỸ NGÀY (R11)
+              </Button>
+            </>
+          )}
           <Button
             type="button"
-            variant={session.user.role === USER_ROLE.Coach ? 'secondary' : 'primary'}
+            variant={
+              session.user.role === USER_ROLE.Coach || session.user.role === USER_ROLE.Receptionist
+                ? 'secondary'
+                : 'primary'
+            }
             onClick={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
           >
             ĐỔI MẬT KHẨU (A05)
@@ -256,6 +312,10 @@ export function AppRouter() {
       [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
+      [ROUTES.RECEPTION.HOME]: 'Kinetra — Quầy Lễ tân | SCMS',
+      [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận (R07) | SCMS',
+      [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Hàng đợi Cần xử lý (R08) | SCMS',
+      [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ ngày (R11) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
@@ -557,6 +617,43 @@ export function AppRouter() {
         >
           <Page />
         </ManagerManagementLayout>
+      )
+    }
+
+    case ROUTES.RECEPTION.ORDERS:
+    case ROUTES.RECEPTION.NEEDS_ACTION:
+    case ROUTES.RECEPTION.CASH_SUMMARY: {
+      if (!isAuthenticated || !session) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      if (
+        session.user.role !== USER_ROLE.Receptionist &&
+        session.user.role !== USER_ROLE.Manager
+      ) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình này chỉ dành cho Lễ tân hoặc Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+      if (pathname === ROUTES.RECEPTION.NEEDS_ACTION) {
+        return <ReceptionNeedsActionPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      }
+      if (pathname === ROUTES.RECEPTION.CASH_SUMMARY) {
+        return <ReceptionCashSummaryPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      }
+      return (
+        <ReceptionOrdersReceiptsPage
+          initialTab={routeState.tab === 'invoices' ? 'invoices' : 'orders'}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
       )
     }
 

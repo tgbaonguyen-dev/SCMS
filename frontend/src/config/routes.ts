@@ -39,6 +39,9 @@ export const ROUTES = {
   },
   RECEPTION: {
     HOME: '/reception',
+    ORDERS: '/reception/orders',
+    NEEDS_ACTION: '/reception/needs-action',
+    CASH_SUMMARY: '/reception/cash-summary',
   },
   COACH: {
     HOME: '/coach',
