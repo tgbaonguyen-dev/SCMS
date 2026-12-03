@@ -17,6 +17,8 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
+import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
+import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
 import { BuyMembershipConfirmPage } from '@/pages/member/BuyMembershipConfirmPage'
 import { CancelledClassChoicePage } from '@/pages/member/CancelledClassChoicePage'
 import { MemberHomePage } from '@/pages/member/MemberHomePage'
@@ -69,14 +71,34 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
 
   if (!session) return null
 
-  const navItems: DashboardNavItem[] = [
-    { id: 'home', label: 'Trang chủ', active: true },
-    {
-      id: 'password',
-      label: 'Đổi mật khẩu',
-      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-    },
-  ]
+  const navItems: DashboardNavItem[] =
+    session.user.role === USER_ROLE.Coach
+      ? [
+          { id: 'home', label: 'Tổng quan HLV', active: true },
+          {
+            id: 'plans',
+            label: 'Kế hoạch tập (C04)',
+            onClick: () => onNavigate(ROUTES.COACH.PLANS),
+          },
+          {
+            id: 'ai',
+            label: 'Gợi ý bài tập AI (C05)',
+            onClick: () => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS),
+          },
+          {
+            id: 'password',
+            label: 'Đổi mật khẩu',
+            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+          },
+        ]
+      : [
+          { id: 'home', label: 'Trang chủ', active: true },
+          {
+            id: 'password',
+            label: 'Đổi mật khẩu',
+            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+          },
+        ]
 
   return (
     <DashboardLayout
@@ -110,9 +132,27 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
         />
 
         <div className="flex flex-wrap items-center gap-[12px]">
+          {session.user.role === USER_ROLE.Coach && (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
+              >
+                GỢI Ý BÀI TẬP AI (C05)
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.COACH.PLANS)}
+              >
+                KẾ HOẠCH TẬP LUYỆN (C04)
+              </Button>
+            </>
+          )}
           <Button
             type="button"
-            variant="primary"
+            variant={session.user.role === USER_ROLE.Coach ? 'secondary' : 'primary'}
             onClick={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
           >
             ĐỔI MẬT KHẨU (A05)
@@ -187,6 +227,9 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
+      [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
+      [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
+      [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
     }
     document.title = pathname.startsWith('/classes/')
       ? 'Kinetra — Chi tiết lớp học | SCMS'
@@ -343,6 +386,31 @@ export function AppRouter() {
       return (
         <QrPaymentPage
           orderId={routeState.orderId}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
+      )
+
+    case ROUTES.COACH.PLANS:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return (
+        <CoachTrainingPlansPage
+          initialClassId={routeState.classId}
+          highlightPlanId={routeState.highlightPlanId}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
+      )
+
+    case ROUTES.COACH.AI_RECOMMENDATIONS:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return (
+        <CoachAiRecommendationPage
+          initialClassId={routeState.classId}
           onNavigate={navigate}
           onLoggedOut={handleLoggedOut}
         />

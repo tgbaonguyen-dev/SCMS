@@ -198,6 +198,7 @@ export function ActivateAccountPage({
         verificationToken,
         email: normalizedEmail,
         password: passwordValues.password,
+        confirmPassword: passwordValues.confirmPassword,
       })
 
       setSession(session)
