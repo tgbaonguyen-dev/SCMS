@@ -76,9 +76,9 @@
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
 | G01 | Tổng quan (dashboard) | Thẻ số liệu: thành viên mới, doanh thu, lấp đầy, việc cần xử lý, cảnh báo thiếu sĩ số | UC39 |
-| G02 | Thành viên | Danh sách, lọc, hồ sơ, sửa, khóa/mở khóa; xem khai báo sức khỏe và chỉ số cơ thể (chỉ xem) | UC11, UC50 |
-| G03 | Nhân sự | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
-| G04 | Phân quyền | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
+| G02 | Thành viên ✔ | Danh sách, lọc, hồ sơ, sửa, khóa/mở khóa; xem khai báo sức khỏe và chỉ số cơ thể (chỉ xem) | UC11, UC50 |
+| G03 | Nhân sự ✔ | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
+| G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Danh mục gói, thêm, sửa, ngừng bán | UC14 |
 | G06 | Môn học | Danh mục môn | UC20 |
 | G07 | Phòng | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn) | UC21, UC25 |
@@ -93,6 +93,8 @@
 | G16 | Nhật ký thao tác | Lọc theo thời gian, người, loại, đối tượng | UC40 |
 | G17 | Cấu hình hệ thống | Các nhóm cấu hình, giờ mở cửa | UC41 |
 | G18 | Đánh giá lớp và Huấn luyện viên | Danh sách đánh giá chi tiết | UC48 |
+
+G02–G04 đã có giao diện Quản lý. Tích hợp đầy đủ danh sách và hồ sơ thành viên, nhân sự và phân quyền đang chờ SCMS-26.
 
 Quản lý cũng dùng được các màn hình của Lễ tân (R01–R11) và màn hình phiếu hỗ trợ.
 

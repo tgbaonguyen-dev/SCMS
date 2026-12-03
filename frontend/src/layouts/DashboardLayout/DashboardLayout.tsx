@@ -13,6 +13,7 @@ export interface DashboardNavItem {
 
 export interface DashboardLayoutProps {
   portalLabel: string
+  backgroundImage?: string
   navItems: DashboardNavItem[]
   userFullName: string
   userEmail: string
@@ -27,6 +28,7 @@ export interface DashboardLayoutProps {
  */
 export function DashboardLayout({
   portalLabel,
+  backgroundImage = authPatternBg,
   navItems,
   userFullName,
   userEmail,
@@ -39,7 +41,7 @@ export function DashboardLayout({
       {/* Subtle geometric backdrop across portal matching Figma opacity-18 */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute inset-0 bg-bg-sidebar" />
-        <img src={authPatternBg} alt="" className="h-full w-full object-cover opacity-[0.18]" />
+        <img src={backgroundImage} alt="" className="h-full w-full object-cover opacity-[0.18]" />
       </div>
 
       {/* Left Sidebar (240px on desktop) */}
