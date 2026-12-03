@@ -54,10 +54,12 @@ public class TrainingCoreServiceTests
         var session = new Session
         {
             Id = 5,
+            CoachId = 1,
             StartsAt = DateTime.UtcNow.AddHours(2),
             Class = new Class
             {
                 Id = 3,
+                CoachId = 1,
                 Enrollments = [new Enrollment { MemberId = 10, Member = member, Status = EnrollmentStatuses.Enrolled }]
             }
         };
@@ -81,10 +83,12 @@ public class TrainingCoreServiceTests
         var session = new Session
         {
             Id = 5,
+            CoachId = 1,
             StartsAt = DateTime.UtcNow.AddHours(2),
             Class = new Class
             {
                 Id = 3,
+                CoachId = 1,
                 Enrollments = [new Enrollment { MemberId = 10, Member = member, Status = EnrollmentStatuses.Enrolled }]
             }
         };
@@ -118,7 +122,7 @@ public class TrainingCoreServiceTests
         {
             Id = 7,
             ClassId = 3,
-            Class = new Class { Id = 3, EndDate = new DateOnly(2026, 12, 31) },
+            Class = new Class { Id = 3, CoachId = 1, EndDate = new DateOnly(2026, 12, 31) },
             TrainingPlanVersions =
             [
                 new TrainingPlanVersion

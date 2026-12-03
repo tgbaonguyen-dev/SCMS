@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Scheduling;
 
 [ApiController]
+[Authorize]
 [Route("api")]
 public class PersonalSchedulesController : ControllerBase
 {
@@ -16,16 +19,16 @@ public class PersonalSchedulesController : ControllerBase
         _enrollmentService = enrollmentService;
     }
 
-    // TODO: enforce MEMBER role once Identity/RBAC middleware is merged.
     [HttpGet("members/me/dashboard")]
+    [Authorize(Roles = RoleCodes.Member)]
     public async Task<ActionResult<MemberDashboardDto>> GetMemberDashboard(CancellationToken ct)
     {
         MemberDashboardDto dashboard = await _enrollmentService.GetMyDashboardAsync(ct);
         return Ok(dashboard);
     }
 
-    // TODO: enforce MEMBER role once Identity/RBAC middleware is merged.
     [HttpGet("members/me/schedule")]
+    [Authorize(Roles = RoleCodes.Member)]
     public async Task<ActionResult<MemberScheduleResponse>> GetMemberSchedule(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
@@ -35,8 +38,8 @@ public class PersonalSchedulesController : ControllerBase
         return Ok(schedule);
     }
 
-    // TODO: enforce COACH role once Identity/RBAC middleware is merged.
     [HttpGet("coaches/me/schedule")]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<IReadOnlyList<SessionCalendarItemDto>>> GetCoachSchedule(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,

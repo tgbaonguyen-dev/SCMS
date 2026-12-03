@@ -46,9 +46,20 @@ public class EnrollmentService : IEnrollmentService
     {
         await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
-        int memberId = (_currentUser.RoleCode == "MEMBER" || !request.MemberId.HasValue)
-            ? _currentUser.UserId
-            : request.MemberId.Value;
+        int memberId;
+        if (_currentUser.RoleCode == "MEMBER")
+        {
+            if (request.MemberId.HasValue && request.MemberId.Value != _currentUser.UserId)
+            {
+                throw new ForbiddenException("Học viên chỉ được đăng ký lớp cho chính mình.");
+            }
+
+            memberId = _currentUser.UserId;
+        }
+        else
+        {
+            memberId = request.MemberId ?? _currentUser.UserId;
+        }
 
         User? member = await _enrollmentRepository.GetActiveMemberAsync(memberId, ct);
         if (member == null)

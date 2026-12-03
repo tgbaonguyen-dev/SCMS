@@ -1,13 +1,16 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Training.Core;
 using SCMS.Business.Services.Training.Extended;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.AI;
 
 [ApiController]
+[Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
 [Route("api/ai/recommendations")]
 public class AiRecommendationsController : ControllerBase
 {
@@ -18,14 +21,14 @@ public class AiRecommendationsController : ControllerBase
         _extendedService = extendedService;
     }
 
-    // TODO: enforce ai.recommend once Identity/RBAC merges.
+    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpGet("quota")]
     public async Task<ActionResult<AiQuotaDto>> GetQuota(CancellationToken ct)
     {
         return Ok(await _extendedService.GetAiQuotaAsync(ct));
     }
 
-    // TODO: enforce ai.recommend once Identity/RBAC merges.
+    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpPost]
     [EnableRateLimiting("ai")]
     public async Task<ActionResult<AiRecommendationDto>> Create(
@@ -36,7 +39,7 @@ public class AiRecommendationsController : ControllerBase
         return StatusCode(StatusCodes.Status202Accepted, created);
     }
 
-    // TODO: enforce ai.recommend once Identity/RBAC merges.
+    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpGet]
     public async Task<ActionResult<PagedResult<AiRecommendationDto>>> GetList(
         [FromQuery] int? classId,
@@ -47,14 +50,14 @@ public class AiRecommendationsController : ControllerBase
         return Ok(await _extendedService.GetAiRecommendationsAsync(classId, page, pageSize, ct));
     }
 
-    // TODO: enforce ai.recommend (owner) once Identity/RBAC merges.
+    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpGet("{id:int}")]
     public async Task<ActionResult<AiRecommendationDto>> GetById(int id, CancellationToken ct)
     {
         return Ok(await _extendedService.GetAiRecommendationByIdAsync(id, ct));
     }
 
-    // TODO: enforce ai.recommend + plan.manage once Identity/RBAC merges.
+    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] + [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpPost("{id:int}/apply")]
     public async Task<ActionResult<TrainingPlanDto>> Apply(
         int id,

@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Support;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Support;
 
 [ApiController]
+[Authorize]
 [Route("api/support-tickets")]
 public class SupportTicketsController : ControllerBase
 {
@@ -16,7 +19,7 @@ public class SupportTicketsController : ControllerBase
         _ticketService = ticketService;
     }
 
-    // TODO: enforce MEMBER (own) or ticket.handle permission once Identity/RBAC middleware is merged.
+    // TODO: tighten staff callers to [RequirePermission("ticket.handle")] once dynamic RBAC (UC13) merges.
     [HttpGet]
     public async Task<ActionResult<PagedResult<SupportTicketListItemDto>>> GetList(
         [FromQuery] string? status,
@@ -31,7 +34,7 @@ public class SupportTicketsController : ControllerBase
         return Ok(result);
     }
 
-    // TODO: enforce owner or ticket.handle permission once Identity/RBAC middleware is merged.
+    // TODO: tighten staff callers to [RequirePermission("ticket.handle")] once dynamic RBAC (UC13) merges.
     [HttpGet("{id:int}")]
     public async Task<ActionResult<SupportTicketDetailDto>> GetById(int id, CancellationToken ct)
     {
@@ -39,7 +42,7 @@ public class SupportTicketsController : ControllerBase
         return Ok(ticket);
     }
 
-    // TODO: enforce MEMBER / ticket.facility / ticket.handle once Identity/RBAC middleware is merged.
+    // TODO: tighten Coach/staff callers to ticket.facility / ticket.handle once dynamic RBAC (UC13) merges.
     [HttpPost]
     public async Task<ActionResult<SupportTicketDetailDto>> Create(
         [FromBody] CreateSupportTicketRequest request,
@@ -49,7 +52,7 @@ public class SupportTicketsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // TODO: enforce owner or ticket.handle once Identity/RBAC middleware is merged.
+    // TODO: tighten staff callers to [RequirePermission("ticket.handle")] once dynamic RBAC (UC13) merges.
     [HttpPost("{id:int}/replies")]
     public async Task<ActionResult<SupportTicketReplyDto>> AddReply(
         int id,
@@ -60,8 +63,9 @@ public class SupportTicketsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, reply);
     }
 
-    // TODO: enforce ticket.handle permission once Identity/RBAC middleware is merged.
+    // TODO: tighten to [RequirePermission("ticket.handle")] once dynamic RBAC (UC13) merges.
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist)]
     public async Task<ActionResult<SupportTicketDetailDto>> UpdateStatus(
         int id,
         [FromBody] UpdateTicketStatusRequest request,

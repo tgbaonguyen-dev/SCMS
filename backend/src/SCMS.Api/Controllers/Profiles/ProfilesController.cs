@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Profiles;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Profiles;
 
 [ApiController]
+[Authorize]
 [Route("api")]
 public class ProfilesController : ControllerBase
 {
@@ -15,15 +18,15 @@ public class ProfilesController : ControllerBase
         _profileService = profileService;
     }
 
-    // TODO: enforce MEMBER role once Identity/RBAC middleware is merged.
     [HttpGet("members/me/profile")]
+    [Authorize(Roles = RoleCodes.Member)]
     public async Task<ActionResult<MemberProfileDto>> GetMyMemberProfile(CancellationToken ct)
     {
         return Ok(await _profileService.GetMyMemberProfileAsync(ct));
     }
 
-    // TODO: enforce MEMBER role once Identity/RBAC middleware is merged.
     [HttpPut("members/me/profile")]
+    [Authorize(Roles = RoleCodes.Member)]
     public async Task<ActionResult<MemberProfileDto>> UpdateMyMemberProfile(
         [FromBody] UpdateMemberProfileRequest request,
         CancellationToken ct)
@@ -31,15 +34,17 @@ public class ProfilesController : ControllerBase
         return Ok(await _profileService.UpdateMyMemberProfileAsync(request, ct));
     }
 
-    // TODO: enforce coach_profile.edit_own permission once Identity/RBAC middleware is merged.
+    // TODO: tighten to [RequirePermission("coach_profile.edit_own")] once dynamic RBAC (UC13) merges.
     [HttpGet("coaches/me/profile")]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<CoachProfileDto>> GetMyCoachProfile(CancellationToken ct)
     {
         return Ok(await _profileService.GetMyCoachProfileAsync(ct));
     }
 
-    // TODO: enforce coach_profile.edit_own or MANAGER once Identity/RBAC middleware is merged.
+    // TODO: tighten Coach callers to [RequirePermission("coach_profile.edit_own")] once dynamic RBAC (UC13) merges.
     [HttpPut("coaches/{id:int}/profile")]
+    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
     public async Task<ActionResult<CoachProfileDto>> UpdateCoachProfile(
         int id,
         [FromBody] UpdateCoachProfileRequest request,

@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Scheduling.Sessions;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Controllers.Scheduling;
 
 [ApiController]
+[Authorize]
 [Route("api/sessions")]
 public class SessionsController : ControllerBase
 {
@@ -15,8 +18,9 @@ public class SessionsController : ControllerBase
         _sessionService = sessionService;
     }
 
-    // TODO: enforce schedule.view_all or MANAGER once Identity/RBAC middleware is merged.
+    // TODO: tighten Coach/Receptionist callers to [RequirePermission("schedule.view_all")] once dynamic RBAC (UC13) merges.
     [HttpGet]
+    [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Coach + "," + RoleCodes.Receptionist)]
     public async Task<ActionResult<IReadOnlyList<SessionCalendarItemDto>>> GetCalendar(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
@@ -30,8 +34,8 @@ public class SessionsController : ControllerBase
         return Ok(sessions);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPut("{id:int}/reschedule")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<SessionCalendarItemDto>> Reschedule(
         int id,
         [FromBody] RescheduleSessionRequest request,
@@ -41,8 +45,8 @@ public class SessionsController : ControllerBase
         return Ok(updated);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/cancel")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<SessionCalendarItemDto>> Cancel(
         int id,
         [FromBody] CancelSessionRequest request,
@@ -52,8 +56,8 @@ public class SessionsController : ControllerBase
         return Ok(cancelled);
     }
 
-    // TODO: enforce MANAGER role once Identity/RBAC middleware is merged.
     [HttpPost("{id:int}/substitute-coach")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<SessionCalendarItemDto>> SubstituteCoach(
         int id,
         [FromBody] SubstituteCoachRequest request,
