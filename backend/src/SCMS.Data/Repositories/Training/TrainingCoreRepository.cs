@@ -44,6 +44,34 @@ public class TrainingCoreRepository : ITrainingCoreRepository
             .FirstOrDefaultAsync(c => c.Id == classId && c.DeletedAt == null, ct);
     }
 
+    public Task<Enrollment?> GetEnrolledMemberWithProfileAsync(int classId, int memberId, CancellationToken ct = default)
+    {
+        return _db.Enrollments
+            .AsNoTracking()
+            .Include(e => e.Class)
+            .Include(e => e.Member).ThenInclude(m => m.MemberProfile)
+            .FirstOrDefaultAsync(e => e.ClassId == classId
+                && e.MemberId == memberId
+                && e.Status == EnrollmentStatuses.Enrolled
+                && e.Class.DeletedAt == null, ct);
+    }
+
+    public Task<bool> IsSubstituteCoachBetweenAsync(
+        int classId,
+        int coachId,
+        DateTime fromUtc,
+        DateTime toUtcExclusive,
+        CancellationToken ct = default)
+    {
+        return _db.Sessions
+            .AsNoTracking()
+            .AnyAsync(s => s.ClassId == classId
+                && s.CoachId == coachId
+                && s.Status != SessionStatuses.Cancelled
+                && s.StartsAt >= fromUtc
+                && s.StartsAt < toUtcExclusive, ct);
+    }
+
     public async Task<IReadOnlyList<TrainingPlan>> GetTrainingPlansAsync(
         int classId,
         int? memberId,

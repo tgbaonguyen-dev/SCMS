@@ -164,7 +164,7 @@
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
 | `GET` | `/api/classes` | Auth | `UC24` (`G11`, `R05`) | `?sportId=&courseId=&coachId=&status=&page=&pageSize=` | `200 PagedResult`: danh sách lớp (`DeletedAt == null`) |
-| `GET` | `/api/classes/{id}` | Auth | `UC24`, `UC34` (`G11`, `C02`) | Path `id` | `200`: chi tiết lớp, danh sách buổi `sessions[]`, sĩ số, học viên đã thanh toán (`roster[]`, lọc quyền sức khỏe theo vai trò) |
+| `GET` | `/api/classes/{id}` | Auth | `UC24`, `UC34` (`G11`, `C02`) | Path `id` | `200`: chi tiết lớp, danh sách buổi `sessions[]`, sĩ số, học viên đã thanh toán (`roster[]` gồm họ tên, mã, giới tính, tuổi; `trainingGoal`, `hasHealthFlag`, `injuryNote` chỉ trả cho HLV phụ trách và `MANAGER`, vai trò khác nhận `null`) |
 | `GET` | `/api/classes/eligible-rooms` | `MANAGER` | `UC23` (`G10`) | `?courseId=&maxStudents=` | `200`: lọc phòng `ACTIVE`, khớp môn trong `room_sports`, `capacity >= maxStudents` |
 | `POST` | `/api/classes/preview-schedule` | `MANAGER` | `UC23` (`G10`) | `{ courseId, coachId, roomId, startDate, daysOfWeek[], startTime, endTime }` | `200`: `{ endDate, sessions[], conflicts[] }` — tự bỏ qua ngày lễ, sinh đủ `standardSessions`, chỉ rõ xung đột phòng/HLV/chặn phòng |
 | `POST` | `/api/classes` | `MANAGER` | `UC23` (`G10`) | `{ courseId, name, coachId, roomId, maxStudents, price, startDate, daysOfWeek[], startTime, endTime }` | `201`: tạo lớp `DRAFT` + sinh hàng loạt `sessions` |
@@ -240,6 +240,7 @@
 | `POST` | `/api/classes/{classId}/training-plans` | `plan.manage` | `UC44` (`C04`) | `{ scope: "CLASS" \| "MEMBER", memberId?, title, content, effectiveDate }` | `201`: tạo kế hoạch + bản phiên bản v1 trong `training_plan_versions` |
 | `PUT` | `/api/training-plans/{id}` | `plan.manage` | `UC44` (`C04`) | `{ title, content, effectiveDate, changeNote? }` | `200`: tăng `versionNo`, lưu bản chụp lịch sử |
 | `GET` | `/api/training-plans/{id}/versions` | `plan.manage` / Học viên liên quan / `MANAGER` | `UC44` (`C04`) | Path `id` | `200`: lịch sử các phiên bản |
+| `GET` | `/api/classes/{classId}/members/{memberId}` | `progress.note` (HLV phụ trách, HLV dạy thay trong ngày dạy) / `MANAGER` | `UC45` (`C06`) | Path `classId`, `memberId` | `200`: họ tên, mã, giới tính, năm sinh, tuổi, `trainingGoal`, `injuryNote`, `hasHealthFlag`, `healthNote`, `healthDeclaration` (mảng 9 câu PAR-Q+ theo thứ tự, `true` = Có, `null` nếu chưa khai báo; không trả SĐT, email). Kiểm tra quyền lớp trước: `403` nếu không phụ trách lớp, sau đó `404` nếu học viên không có đăng ký Đã đăng ký trong lớp. Chỉ số cơ thể lấy từ `/api/members/{memberId}/body-measurements` |
 | `GET` | `/api/classes/{classId}/progress-notes` | `progress.note` / Học viên lớp / `MANAGER` | `UC45`, `UC47` (`C06`, `M08`) | `?memberId=&page=&pageSize=` | `200 PagedResult` |
 | `POST` | `/api/classes/{classId}/progress-notes` | `progress.note` | `UC45` (`C06`) | `{ memberId, content }` | `201` |
 | `PUT` | `/api/progress-notes/{id}` | `progress.note` (tác giả) | `UC45` (`C06`) | `{ content }` | `200` |

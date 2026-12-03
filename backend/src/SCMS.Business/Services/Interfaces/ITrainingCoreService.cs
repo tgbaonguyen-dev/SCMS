@@ -51,4 +51,6 @@ public interface ITrainingCoreService
         CancellationToken ct = default);
 
     Task DeleteProgressNoteAsync(int id, CancellationToken ct = default);
+
+    Task<ClassMemberProfileDto> GetClassMemberProfileAsync(int classId, int memberId, CancellationToken ct = default);
 }

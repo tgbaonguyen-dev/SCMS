@@ -27,6 +27,15 @@ public interface ITrainingCoreRepository
 
     Task<ProgressNote?> GetProgressNoteForUpdateAsync(int id, CancellationToken ct = default);
 
+    Task<Enrollment?> GetEnrolledMemberWithProfileAsync(int classId, int memberId, CancellationToken ct = default);
+
+    Task<bool> IsSubstituteCoachBetweenAsync(
+        int classId,
+        int coachId,
+        DateTime fromUtc,
+        DateTime toUtcExclusive,
+        CancellationToken ct = default);
+
     void AddAttendance(Attendance attendance);
 
     void AddSessionResult(SessionResult result);

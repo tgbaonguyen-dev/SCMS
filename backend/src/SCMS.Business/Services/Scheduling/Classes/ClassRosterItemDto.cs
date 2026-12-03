@@ -1,3 +1,4 @@
+using SCMS.Business.Common.Time;
 using SCMS.Domain.Entities;
 
 namespace SCMS.Business.Services.Scheduling.Classes;
@@ -9,6 +10,11 @@ public class ClassRosterItemDto
     public string MemberName { get; init; } = string.Empty;
     public string? MemberCode { get; init; }
     public string Status { get; init; } = string.Empty;
+    public string? Gender { get; init; }
+    public int? Age { get; init; }
+
+    // Training goal counts as health data (NFR-22): only the assigned Coach and Managers see it.
+    public string? TrainingGoal { get; init; }
     public bool? HasHealthFlag { get; init; }
     public string? InjuryNote { get; init; }
 
@@ -21,6 +27,11 @@ public class ClassRosterItemDto
             MemberName = e.Member?.FullName ?? string.Empty,
             MemberCode = e.Member?.MemberProfile?.MemberCode,
             Status = e.Status,
+            Gender = e.Member?.MemberProfile?.Gender,
+            Age = e.Member?.MemberProfile == null
+                ? null
+                : ScheduleTimeHelper.CalculateAge(e.Member.MemberProfile.DateOfBirth, ScheduleTimeHelper.TodayVietnam()),
+            TrainingGoal = includeHealthInfo ? e.Member?.MemberProfile?.TrainingGoal : null,
             HasHealthFlag = includeHealthInfo ? e.Member?.MemberProfile?.HasHealthFlag : null,
             InjuryNote = includeHealthInfo ? e.Member?.MemberProfile?.InjuryNote : null
         };

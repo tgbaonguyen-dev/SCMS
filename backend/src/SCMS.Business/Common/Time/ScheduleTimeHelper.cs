@@ -40,6 +40,19 @@ public static class ScheduleTimeHelper
         return ToVietnamDate(DateTime.UtcNow);
     }
 
+    /// <summary>Full years between the birth date and the given day.</summary>
+    public static int CalculateAge(DateOnly dateOfBirth, DateOnly today)
+    {
+        int age = today.Year - dateOfBirth.Year;
+        if (dateOfBirth > today.AddYears(-age))
+        {
+            // Birthday has not happened yet this year.
+            age--;
+        }
+
+        return age;
+    }
+
     public static DateTime EnsureUtc(DateTime dt)
     {
         return dt.Kind switch
