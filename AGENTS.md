@@ -38,6 +38,8 @@ These rules override any default commit or attribution behavior.
 
 **Never touch `main` or `dev` directly:** do not commit or push on them, never force-push them (a GitHub ruleset also blocks this). All work goes on a branch created from an up-to-date `dev`, is pushed as that branch, and reaches `dev` through a pull request. `dev` reaches `main` through a pull request when a version is ready.
 
+**Never merge PRs without explicit user approval:** coding agents may create branches, commit, push, and open pull requests, but MUST NOT merge any pull request into `dev` or `main` (e.g., via `gh pr merge` or GitHub API) unless the user explicitly approves merging that specific PR in the current request. Always stop after opening the PR, share the PR URL and verification results, and wait for the user to approve or merge it themselves.
+
 **Branch names:** `<type>/<short-description>`
 - `type` is one of the commit types below.
 - `short-description` is lowercase kebab-case, ASCII only, at most 50 characters, and starts with the module when there is one.
