@@ -11,6 +11,7 @@ const PASSWORD_HAS_DIGIT = /\d/
 const FULL_NAME_REGEX = /^[\p{L}\s]+$/u
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const OTP_REGEX = /^\d{6}$/
+const VN_PHONE_REGEX = /^(0|\+84)[0-9]{9,10}$/
 
 export function isValidPassword(password: string): boolean {
   return (
@@ -46,4 +47,23 @@ export function isPastOrTodayDate(isoDate: string): boolean {
   const today = new Date()
   today.setHours(23, 59, 59, 999)
   return parsed <= today
+}
+
+export function isValidOptionalPhone(phone: string): boolean {
+  const cleaned = phone.trim().replace(/[\s.-]/g, '')
+  if (!cleaned) return true
+  return VN_PHONE_REGEX.test(cleaned)
+}
+
+export function calculateAge(isoDate: string): number | null {
+  if (!isoDate) return null
+  const dob = new Date(`${isoDate}T00:00:00`)
+  if (Number.isNaN(dob.getTime())) return null
+  const today = new Date()
+  let age = today.getFullYear() - dob.getFullYear()
+  const monthDiff = today.getMonth() - dob.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age -= 1
+  }
+  return age
 }

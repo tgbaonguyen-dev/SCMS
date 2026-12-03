@@ -35,6 +35,7 @@ export interface AuthUser {
 
 export interface AuthSession {
   accessToken: string
+  refreshToken?: string
   expiresAt: string
   mustChangePassword: boolean
   user: AuthUser
@@ -91,12 +92,18 @@ export type LogoutReason = (typeof LOGOUT_REASON)[keyof typeof LOGOUT_REASON]
 export interface SendOtpRequest {
   email: string
   purpose: OtpPurpose
+  /** Required by BE RegisterSendOtpRequest (POST /api/auth/register/send-otp) */
+  fullName?: string
+  dateOfBirth?: string
+  gender?: Gender
+  phone?: string
 }
 
 export interface SendOtpResponse {
   expiresInSeconds: number
   resendCooldownSeconds: number
   maxAttempts: number
+  message?: string
   /** Dev-only hint when mock Email OTP is active */
   devOtpHint?: string
 }
@@ -135,6 +142,7 @@ export interface RegisterCompleteRequest {
   gender: Gender
   phone?: string
   password: string
+  confirmPassword: string
   aiConsent: boolean
 }
 
@@ -142,12 +150,14 @@ export interface ActivateCompleteRequest {
   verificationToken: string
   email: string
   password: string
+  confirmPassword: string
 }
 
 export interface ResetPasswordRequest {
   verificationToken: string
   email: string
   newPassword: string
+  confirmPassword: string
 }
 
 export interface ChangePasswordValues {
@@ -165,6 +175,7 @@ export interface ChangePasswordErrors {
 export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
+  confirmPassword: string
 }
 
 export interface SetPasswordValues {

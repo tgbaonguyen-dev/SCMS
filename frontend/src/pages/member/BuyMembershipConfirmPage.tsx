@@ -27,6 +27,7 @@ export function BuyMembershipConfirmPage({
   const { showToast } = useToast()
 
   const [selectedPlanId, setSelectedPlanId] = useState(initialPlanId)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorState, setErrorState] = useState<{
     message: string
     existingOrderId?: string
@@ -34,25 +35,30 @@ export function BuyMembershipConfirmPage({
 
   const preview = getMembershipCheckoutPreview(selectedPlanId) ?? getMembershipCheckoutPreview('plan-30')
 
-  const handleConfirmCheckout = () => {
-    if (!preview) return
+  const handleConfirmCheckout = async () => {
+    if (!preview || isSubmitting) return
     setErrorState(null)
+    setIsSubmitting(true)
 
-    const result = createMembershipOrder(preview.plan.id)
-    if (!result.ok || !result.data) {
-      setErrorState({
-        message: result.error ?? 'Không thể tạo đơn mua gói.',
-        existingOrderId: result.existingOrderId,
+    try {
+      const result = await createMembershipOrder(preview.plan.id)
+      if (!result.ok || !result.data) {
+        setErrorState({
+          message: result.error ?? 'Không thể tạo đơn mua gói.',
+          existingOrderId: result.existingOrderId,
+        })
+        return
+      }
+
+      showToast({
+        variant: 'info',
+        title: `Đã tạo đơn ${result.data.orderCode}`,
+        description: 'Vui lòng quét mã VietQR trong vòng 15 phút để kích hoạt gói.',
       })
-      return
+      onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
+    } finally {
+      setIsSubmitting(false)
     }
-
-    showToast({
-      variant: 'info',
-      title: `Đã tạo đơn ${result.data.orderCode}`,
-      description: 'Vui lòng quét mã VietQR trong vòng 15 phút để kích hoạt gói.',
-    })
-    onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
   }
 
   return (
@@ -203,7 +209,11 @@ export function BuyMembershipConfirmPage({
               variant="primary"
               fullWidth
               disabled={preview.exceedsCap}
-              onClick={handleConfirmCheckout}
+              isLoading={isSubmitting}
+              loadingText="ĐANG TẠO ĐƠN VIETQR..."
+              onClick={() => {
+                void handleConfirmCheckout()
+              }}
             >
               TẠO MÃ VIETQR · {formatVnd(preview.plan.priceVnd)}
             </Button>

@@ -155,6 +155,7 @@ export function ForgotPasswordPage({ onNavigate }: ForgotPasswordPageProps) {
         verificationToken,
         email: normalizedEmail,
         newPassword: passwordValues.password,
+        confirmPassword: passwordValues.confirmPassword,
       })
 
       showToast({

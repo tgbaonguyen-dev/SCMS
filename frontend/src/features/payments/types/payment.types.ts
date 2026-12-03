@@ -27,6 +27,7 @@ export interface PaymentOrder {
   itemSubtitle: string
   amountVnd: number
   status: OrderStatus
+  qrCodeUrl?: string
   bankName: string
   bankAccountNumber: string
   bankAccountName: string

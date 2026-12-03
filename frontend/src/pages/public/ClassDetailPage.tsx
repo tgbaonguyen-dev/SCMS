@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import boltIcon from '@/assets/icons/kinetra-bolt.svg'
 import classBannerBoxing from '@/assets/images/class-banner-boxing.png'
 import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -11,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
 
@@ -50,7 +50,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
     })
     .slice(0, 3)
 
-  const handleBookClass = () => {
+  const handleBookClass = async () => {
     setBookingError(null)
 
     if (!isAuthenticated) {
@@ -63,7 +63,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
       return
     }
 
-    const result = bookClass(cls.id)
+    const result = await bookClass(cls.id)
     if (!result.ok) {
       setBookingError({
         message: result.error ?? 'Không thể đăng ký lớp học này.',
@@ -440,26 +440,8 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   }
 
   return (
-    <div className="min-h-screen bg-[#080808] text-text-primary">
-      <header className="flex h-[76px] items-center justify-between border-b border-border-subtle px-[24px] lg:px-[64px]">
-        <button
-          type="button"
-          onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-          className="flex items-center gap-[8px]"
-        >
-          <img src={boltIcon} alt="" className="h-[20px] w-[20px]" />
-          <span className="font-display text-[22px] font-bold text-text-primary">Kinetra</span>
-        </button>
-        <div className="flex items-center gap-[12px]">
-          <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.AUTH.LOGIN)}>
-            ĐĂNG NHẬP
-          </Button>
-          <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.AUTH.REGISTER)}>
-            ĐĂNG KÝ NGAY
-          </Button>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[1320px] px-[24px] py-[36px] lg:px-[64px]">{body}</main>
-    </div>
+    <PublicLayout activeNav="classes" onNavigate={onNavigate}>
+      <div className="mx-auto max-w-[1320px] px-[24px] py-[44px] lg:px-[80px]">{body}</div>
+    </PublicLayout>
   )
 }
