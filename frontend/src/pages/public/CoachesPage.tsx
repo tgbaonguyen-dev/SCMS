@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import {
   getPublicCoachesApi,
   type PublicCoachCardItem,
 } from '@/features/catalog/api/publicApi'
+import {
+  formatOrderedCoachTag,
+  getCoachDisplayOrder,
+  resolveCoachAvatar,
+} from '@/features/catalog/utils/coachAvatar'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 
@@ -36,15 +40,15 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
     }
   }, [])
 
-  const filteredCoaches = useMemo(
-    () =>
+  const filteredCoaches = useMemo(() => {
+    const base =
       selectedSport === 'Tất cả'
         ? coaches
         : coaches.filter((c) =>
             c.sports.some((s) => s.toLowerCase().includes(selectedSport.toLowerCase())),
-          ),
-    [coaches, selectedSport],
-  )
+          )
+    return [...base].sort((a, b) => getCoachDisplayOrder(a) - getCoachDisplayOrder(b))
+  }, [coaches, selectedSport])
 
   return (
     <PublicLayout activeNav="coaches" onNavigate={onNavigate}>
@@ -84,32 +88,36 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
         </div>
       </section>
 
-      {/* Coaches Directory Grid (Figma 25:35) */}
-      <section className="px-6 py-[64px] lg:px-[80px]">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-[24px] md:grid-cols-2">
-          {filteredCoaches.map((coach) => {
+      {/* Coaches Directory Vertical Stack (Figma 25:35) */}
+      <section className="px-6 py-[56px] lg:px-[80px]">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-[24px]">
+          {filteredCoaches.map((coach, idx) => {
             const coachClasses = openClasses.filter((c) => coach.openClassIds.includes(c.id))
             const showRating = coach.reviewCount >= 3 && coach.avgRating !== null
+            const orderedTag = formatOrderedCoachTag(coach.indexTag, idx)
 
             return (
               <article
                 key={coach.id}
-                className="flex flex-col justify-between gap-[20px] rounded-[4px] border border-border-strong bg-[#0d0d0d] p-[26px]"
+                className="flex flex-col overflow-hidden rounded-[4px] border border-border-strong bg-[#0d0d0d] md:flex-row"
               >
-                <div className="flex flex-col gap-[16px] sm:flex-row sm:items-start">
+                <div className="h-[240px] w-full shrink-0 overflow-hidden bg-[#141414] md:h-auto md:w-[290px]">
                   <img
-                    src={coachAvatarDefault}
+                    src={resolveCoachAvatar(coach)}
                     alt={coach.fullName}
-                    className="h-[96px] w-[96px] shrink-0 rounded-[4px] object-cover"
+                    className="h-full w-full object-cover"
                   />
-                  <div className="flex flex-1 flex-col gap-[6px]">
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-[20px] p-[28px]">
+                  <div className="flex flex-col gap-[8px]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-                        {coach.indexTag}
+                        {orderedTag}
                       </span>
                       {showRating ? (
-                        <span className="rounded-[3px] border border-brand-orange/40 bg-brand-orange/10 px-2.5 py-0.5 font-sans text-[12px] font-semibold text-brand-orange">
-                          ★ {coach.avgRating?.toFixed(1)} / 5.0 ({coach.reviewCount} đánh giá)
+                        <span className="font-sans text-[13px] font-semibold text-text-primary">
+                          {coach.avgRating?.toFixed(1)} / 5.0 · {coach.reviewCount} lượt đánh giá
                         </span>
                       ) : (
                         <span className="font-sans text-[11px] text-text-muted">
@@ -118,31 +126,43 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
                       )}
                     </div>
 
-                    <h2 className="font-display text-[24px] font-bold uppercase text-text-primary">
+                    <h2 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[32px]">
                       {coach.fullName}
                     </h2>
-                    <p className="font-sans text-[13px] font-medium text-text-primary">
-                      {coach.yearsExperience} năm kinh nghiệm · {coach.certifications}
+                    <p className="font-sans text-[13px] font-medium text-text-secondary">
+                      {coach.yearsExperience} năm kinh nghiệm huấn luyện · {coach.certifications}
                     </p>
-                    <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
+                    <p className="mt-[4px] font-sans text-[14px] leading-[1.6] text-text-secondary">
                       {coach.bio}
                     </p>
                   </div>
-                </div>
 
-                <div className="flex flex-col justify-between gap-3 border-t border-border-divider pt-[14px] sm:flex-row sm:items-center">
-                  <span className="font-sans text-[12px] font-medium text-text-muted">
-                    {coachClasses.length > 0
-                      ? `Đang mở ${coachClasses.length} lớp học trong kỳ này`
-                      : 'Hiện chưa có lớp mở mới'}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: coach.id })}
-                  >
-                    XEM HỒ SƠ &amp; LỚP ĐANG MỞ
-                  </Button>
+                  <div className="flex flex-col justify-between gap-4 border-t border-border-divider pt-[16px] sm:flex-row sm:items-end">
+                    <div className="flex flex-col gap-[4px]">
+                      <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.4px] text-text-muted">
+                        Các lớp đang phụ trách
+                      </span>
+                      {coachClasses.length > 0 ? (
+                        <ul className="flex flex-col gap-[2px] font-sans text-[13px] text-text-primary">
+                          {coachClasses.slice(0, 3).map((cls) => (
+                            <li key={cls.id}>{cls.name}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="font-sans text-[13px] text-text-muted">
+                          Hiện chưa có lớp mở mới trong kỳ này
+                        </span>
+                      )}
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: coach.id })}
+                    >
+                      XEM LỊCH LỚP
+                    </Button>
+                  </div>
                 </div>
               </article>
             )
