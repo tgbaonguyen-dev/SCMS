@@ -19,6 +19,10 @@ namespace SCMS.Business.Services.Training.Extended;
 
 public class TrainingExtendedService : ITrainingExtendedService
 {
+    // UC49: number of recent sessions sent to AI and max length of each coach note.
+    private const int _aiHistorySize = 5;
+    private const int _aiNoteMaxLength = 200;
+
     private readonly ITrainingExtendedRepository _extendedRepository;
     private readonly ITrainingCoreRepository _coreRepository;
     private readonly ITrainingCoreService _coreService;
@@ -28,6 +32,7 @@ public class TrainingExtendedService : ITrainingExtendedService
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<SaveBodyMeasurementRequest> _bodyValidator;
+    private readonly IValidator<SendCoachMessageRequest> _messageValidator;
     private readonly ILogger<TrainingExtendedService> _logger;
 
     public TrainingExtendedService(
@@ -40,6 +45,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         IUnitOfWork unitOfWork,
         ICurrentUserAccessor currentUser,
         IValidator<SaveBodyMeasurementRequest> bodyValidator,
+        IValidator<SendCoachMessageRequest> messageValidator,
         ILogger<TrainingExtendedService> logger)
     {
         _extendedRepository = extendedRepository;
@@ -51,6 +57,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _bodyValidator = bodyValidator;
+        _messageValidator = messageValidator;
         _logger = logger;
     }
 
@@ -60,8 +67,18 @@ public class TrainingExtendedService : ITrainingExtendedService
         int? pageSize,
         CancellationToken ct = default)
     {
+        int? classCoachId = await _coreRepository.GetClassCoachIdAsync(classId, ct);
+        if (classCoachId == null)
+        {
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
+        }
+
+        // UC46/UC47, NFR-1: enrolled member, class coach, substitute coach or MANAGER only.
+        await TrainingReadAccess.EnsureCanReadClassAsync(classId, classCoachId.Value, _currentUser, _coreRepository, ct);
+
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
-        int? restrictMember = _currentUser.RoleCode == "MEMBER" ? _currentUser.UserId : null;
+        // A member only sees class-wide messages and messages addressed to them.
+        int? restrictMember = _currentUser.RoleCode == RoleCodes.Member ? _currentUser.UserId : null;
 
         var (items, totalCount) = await _extendedRepository.GetMessagesPagedAsync(
             classId, restrictMember, safePage, safePageSize, ct);
@@ -78,10 +95,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         SendCoachMessageRequest request,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Content))
-        {
-            throw new BusinessException("Tiêu đề và nội dung tin nhắn không được để trống.");
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_messageValidator, request, ct);
 
         Class? cls = await _coreRepository.GetClassForTrainingAsync(classId, ct);
         if (cls == null)
@@ -89,9 +103,15 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
         }
 
-        if (_currentUser.RoleCode == "COACH" && cls.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode == RoleCodes.Coach && cls.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn chỉ có quyền gửi tin nhắn cho lớp học mình phụ trách.");
+        }
+
+        // UC46 exception 3: the class must have at least one paid (ENROLLED) member.
+        if (cls.Enrollments.Count == 0)
+        {
+            throw new BusinessException("Lớp chưa có học viên để gửi.");
         }
 
         string scope = request.RecipientScope.Trim().ToUpperInvariant();
@@ -102,23 +122,15 @@ public class TrainingExtendedService : ITrainingExtendedService
         {
             recipientIds = cls.Enrollments.Select(e => e.MemberId).Distinct().ToList();
         }
-        else if (scope == "MEMBER")
+        else
         {
-            if (request.MemberIds == null || request.MemberIds.Count == 0)
-            {
-                throw new BusinessException("Vui lòng chọn ít nhất một học viên nhận tin nhắn.");
-            }
-
+            // Scope MEMBER (the validator already rejected other scopes and an empty MemberIds list).
             HashSet<int> enrolledIds = cls.Enrollments.Select(e => e.MemberId).ToHashSet();
-            recipientIds = request.MemberIds.Distinct().Where(id => enrolledIds.Contains(id)).ToList();
+            recipientIds = request.MemberIds!.Distinct().Where(id => enrolledIds.Contains(id)).ToList();
             if (recipientIds.Count == 0)
             {
                 throw new BusinessException("Không có học viên hợp lệ thuộc lớp này trong danh sách nhận.");
             }
-        }
-        else
-        {
-            throw new BusinessException("Phạm vi người nhận chỉ nhận CLASS hoặc MEMBER.");
         }
 
         DateTime now = DateTime.UtcNow;
@@ -185,9 +197,10 @@ public class TrainingExtendedService : ITrainingExtendedService
         CancellationToken ct = default)
     {
         int memberId = _currentUser.UserId;
+        // Plans are loaded first: GetTrainingPlansAsync enforces the UC47 rule (member must be ENROLLED, else 403).
+        IReadOnlyList<TrainingPlanDto> plans = await _coreService.GetTrainingPlansAsync(classId, memberId, ct);
         IReadOnlyList<Attendance> attendances = await _extendedRepository.GetMemberClassAttendancesAsync(classId, memberId, ct);
         IReadOnlyList<SessionResult> results = await _extendedRepository.GetMemberClassResultsAsync(classId, memberId, ct);
-        IReadOnlyList<TrainingPlanDto> plans = await _coreService.GetTrainingPlansAsync(classId, memberId, ct);
         PagedResult<ProgressNoteDto> notes = await _coreService.GetProgressNotesAsync(classId, memberId, 1, 50, ct);
         PagedResult<CoachMessageDto> messages = await GetClassMessagesAsync(classId, 1, 50, ct);
 
@@ -322,16 +335,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         DateOnly? toDate,
         CancellationToken ct = default)
     {
-        // UC50: Receptionists are strictly prohibited from accessing member health/body measurements.
-        if (_currentUser.RoleCode == "RECEPTIONIST")
-        {
-            throw new ForbiddenException("Lễ tân không có quyền xem chỉ số cơ thể của học viên.");
-        }
-
-        if (_currentUser.RoleCode == "MEMBER" && _currentUser.UserId != memberId)
-        {
-            throw new ForbiddenException("Bạn chỉ được xem chỉ số cơ thể của chính mình.");
-        }
+        await EnsureCanAccessBodyMeasurementsAsync(memberId, isWrite: false, ct);
 
         IReadOnlyList<BodyMeasurement> items = await _extendedRepository.GetBodyMeasurementsAsync(
             memberId, fromDate, toDate, ct);
@@ -345,16 +349,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         SaveBodyMeasurementRequest request,
         CancellationToken ct = default)
     {
-        if (_currentUser.RoleCode == "RECEPTIONIST")
-        {
-            throw new ForbiddenException("Lễ tân không có quyền ghi nhận chỉ số cơ thể.");
-        }
-
-        if (_currentUser.RoleCode == "MEMBER" && _currentUser.UserId != memberId)
-        {
-            throw new ForbiddenException("Bạn chỉ được ghi nhận chỉ số cơ thể của chính mình.");
-        }
-
+        await EnsureCanAccessBodyMeasurementsAsync(memberId, isWrite: true, ct);
         await ValidationHelper.ValidateAndThrowAsync(_bodyValidator, request, ct);
 
         DateTime now = DateTime.UtcNow;
@@ -429,6 +424,12 @@ public class TrainingExtendedService : ITrainingExtendedService
         CreateAiRecommendationRequest request,
         CancellationToken ct = default)
     {
+        // UC49 data table: optional extra prompt is capped at 500 characters.
+        if (!string.IsNullOrWhiteSpace(request.ExtraPrompt) && request.ExtraPrompt.Trim().Length > 500)
+        {
+            throw new BusinessException("Yêu cầu thêm không được vượt quá 500 ký tự.");
+        }
+
         AiQuotaDto quota = await GetAiQuotaAsync(ct);
         if (quota.Remaining <= 0)
         {
@@ -453,7 +454,7 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {request.ClassId}.");
         }
 
-        if (_currentUser.RoleCode == "COACH" && cls.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode == RoleCodes.Coach && cls.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn chỉ có quyền tạo gợi ý AI cho lớp học mình phụ trách.");
         }
@@ -461,6 +462,10 @@ public class TrainingExtendedService : ITrainingExtendedService
         string scope = request.Scope.Trim().ToUpperInvariant();
         string? trainingGoal = null;
         int? targetMemberId = null;
+        int skippedUnconsentedCount = 0;
+        var recentSessions = new List<AiSessionHistoryItem>();
+        AiClassTrainingSummary? classSummary = null;
+        AiBodyMetrics? bodyMetrics = null;
 
         if (scope == "MEMBER")
         {
@@ -478,13 +483,47 @@ public class TrainingExtendedService : ITrainingExtendedService
             // FR-1.6: AI recommendations for an individual member require explicit aiConsent = true.
             if (enrollment.Member?.MemberProfile?.AiConsent != true)
             {
-                throw new BusinessException("Học viên chưa bật đồng ý chia sẻ dữ liệu ẩn danh cho AI (aiConsent).");
+                throw new BusinessException("Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI (aiConsent).");
             }
 
             targetMemberId = enrollment.MemberId;
             trainingGoal = enrollment.Member.MemberProfile.TrainingGoal;
+
+            // UC49 rule: recent training history of this member in this class (last 5 attendances and results).
+            IReadOnlyList<Attendance> attendances = await _extendedRepository.GetMemberClassAttendancesAsync(cls.Id, enrollment.MemberId, ct);
+            IReadOnlyList<SessionResult> results = await _extendedRepository.GetMemberClassResultsAsync(cls.Id, enrollment.MemberId, ct);
+            recentSessions = BuildMemberHistory(attendances, results, _aiHistorySize);
+
+            // UC50 rule: latest body measurement (no vitals) is shared only because aiConsent is true.
+            BodyMeasurement? latest = await _extendedRepository.GetLatestBodyMeasurementAsync(enrollment.MemberId, ct);
+            bodyMetrics = BuildBodyMetrics(latest);
         }
-        else if (scope != "CLASS")
+        else if (scope == "CLASS")
+        {
+            // UC49: only data of members who gave aiConsent is used for the class context.
+            var consentedIds = new HashSet<int>();
+            foreach (Enrollment enrollment in cls.Enrollments)
+            {
+                if (enrollment.Member?.MemberProfile?.AiConsent == true)
+                {
+                    consentedIds.Add(enrollment.MemberId);
+                }
+            }
+
+            // UC49 exception 2: nobody in the class consented, so no recommendation is created and no quota is used.
+            if (cls.Enrollments.Count > 0 && consentedIds.Count == 0)
+            {
+                throw new BusinessException("Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI.");
+            }
+
+            // UC49 alt 1: report how many enrolled members were skipped due to aiConsent = false.
+            skippedUnconsentedCount = cls.Enrollments.Count - consentedIds.Count;
+
+            IReadOnlyList<Session> recentHeld = await _extendedRepository.GetRecentHeldSessionsAsync(
+                cls.Id, DateTime.UtcNow, _aiHistorySize, ct);
+            classSummary = BuildClassSummary(recentHeld, consentedIds);
+        }
+        else
         {
             throw new BusinessException("Phạm vi gợi ý AI chỉ nhận CLASS hoặc MEMBER.");
         }
@@ -492,7 +531,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         string sportName = cls.Course.Sport?.Name ?? "Thể thao";
         string courseLevel = cls.Course.Level ?? CourseLevels.Basic;
 
-        // Anonymized snapshot — strictly zero PII, zero PAR-Q+, zero vitals.
+        // Anonymized snapshot — strictly zero PII, zero PAR-Q+, zero vitals (FR-5.7).
         var anonymizedContext = new
         {
             sport = sportName,
@@ -501,7 +540,11 @@ public class TrainingExtendedService : ITrainingExtendedService
             learningOutcomes = cls.Course.LearningOutcome,
             syllabus = cls.Course.Syllabus,
             scope,
-            trainingGoal
+            trainingGoal,
+            recentSessions,
+            classSummary,
+            bodyMetrics,
+            skippedUnconsentedCount
         };
 
         var aiRequest = new AiExerciseRequest
@@ -511,7 +554,10 @@ public class TrainingExtendedService : ITrainingExtendedService
             CourseSyllabus = cls.Course.Syllabus,
             LearningOutcomes = cls.Course.LearningOutcome,
             TrainingGoal = trainingGoal,
-            ExtraPrompt = request.ExtraPrompt
+            ExtraPrompt = request.ExtraPrompt,
+            RecentSessions = recentSessions,
+            ClassSummary = classSummary,
+            LatestBodyMetrics = bodyMetrics
         };
 
         DateTime startedAt = DateTime.UtcNow;
@@ -519,6 +565,11 @@ public class TrainingExtendedService : ITrainingExtendedService
         try
         {
             suggestions = await _aiClient.GenerateExercisesAsync(aiRequest, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The client closed the request: nothing to record, just stop.
+            throw;
         }
         catch (Exception ex)
         {
@@ -541,7 +592,9 @@ public class TrainingExtendedService : ITrainingExtendedService
             await _unitOfWork.SaveChangesAsync(ct);
 
             _logger.LogError(ex, "AI recommendation failed for class {ClassId}", cls.Id);
-            if (ex is RateLimitException)
+
+            // 429 and 503 keep their own status code and message (the attempt is not counted).
+            if (ex is RateLimitException || ex is ServiceUnavailableException)
             {
                 throw;
             }
@@ -597,7 +650,7 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new NotFoundException($"Không tìm thấy gợi ý AI với mã {id}.");
         }
 
-        if (_currentUser.RoleCode != "MANAGER" && rec.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode != RoleCodes.Manager && rec.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền xem gợi ý AI của HLV khác.");
         }
@@ -621,7 +674,7 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new NotFoundException($"Không tìm thấy gợi ý AI với mã {id}.");
         }
 
-        if (_currentUser.RoleCode != "MANAGER" && rec.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode != RoleCodes.Manager && rec.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền áp dụng gợi ý AI của HLV khác.");
         }
@@ -657,6 +710,138 @@ public class TrainingExtendedService : ITrainingExtendedService
                 EffectiveTo = request.EffectiveTo
             },
             ct);
+    }
+
+    /// <summary>
+    /// Merges the last attendances and the last results of a member (each up to "take" items)
+    /// into one anonymized list ordered by session number. Notes are truncated.
+    /// </summary>
+    public static List<AiSessionHistoryItem> BuildMemberHistory(
+        IReadOnlyList<Attendance> attendances,
+        IReadOnlyList<SessionResult> results,
+        int take)
+    {
+        var bySession = new Dictionary<int, AiSessionHistoryItem>();
+
+        List<Attendance> lastAttendances = attendances
+            .OrderByDescending(a => a.Session.SeqNo)
+            .Take(take)
+            .ToList();
+        foreach (Attendance attendance in lastAttendances)
+        {
+            AiSessionHistoryItem item = GetOrAddHistoryItem(bySession, attendance.SessionId, attendance.Session.SeqNo);
+            item.AttendanceStatus = attendance.Status;
+        }
+
+        List<SessionResult> lastResults = results
+            .OrderByDescending(r => r.Session.SeqNo)
+            .Take(take)
+            .ToList();
+        foreach (SessionResult result in lastResults)
+        {
+            AiSessionHistoryItem item = GetOrAddHistoryItem(bySession, result.SessionId, result.Session.SeqNo);
+            item.CompletionLevel = result.CompletionLevel;
+            item.Note = TruncateForAi(result.Note, _aiNoteMaxLength);
+        }
+
+        return bySession.Values.OrderBy(i => i.SeqNo).ToList();
+    }
+
+    /// <summary>
+    /// Aggregates attendance rate and average completion level of the given sessions,
+    /// counting only members who gave aiConsent.
+    /// </summary>
+    public static AiClassTrainingSummary BuildClassSummary(IReadOnlyList<Session> sessions, HashSet<int> consentedMemberIds)
+    {
+        int recordedAttendances = 0;
+        int attendedCount = 0;
+        int resultCount = 0;
+        int completionSum = 0;
+
+        foreach (Session session in sessions)
+        {
+            foreach (Attendance attendance in session.Attendances)
+            {
+                if (!consentedMemberIds.Contains(attendance.MemberId))
+                {
+                    continue;
+                }
+
+                recordedAttendances++;
+                if (attendance.Status == AttendanceStatuses.Present || attendance.Status == AttendanceStatuses.Late)
+                {
+                    attendedCount++;
+                }
+            }
+
+            foreach (SessionResult result in session.SessionResults)
+            {
+                if (!consentedMemberIds.Contains(result.MemberId))
+                {
+                    continue;
+                }
+
+                resultCount++;
+                completionSum += result.CompletionLevel;
+            }
+        }
+
+        var summary = new AiClassTrainingSummary { SessionsConsidered = sessions.Count };
+        if (recordedAttendances > 0)
+        {
+            summary.AttendanceRatePercent = Math.Round(attendedCount * 100m / recordedAttendances, 1);
+        }
+
+        if (resultCount > 0)
+        {
+            summary.AverageCompletionLevel = Math.Round((decimal)completionSum / resultCount, 1);
+        }
+
+        return summary;
+    }
+
+    /// <summary>Copies only the body metrics allowed for AI (no heart rate, no blood pressure).</summary>
+    public static AiBodyMetrics? BuildBodyMetrics(BodyMeasurement? measurement)
+    {
+        if (measurement == null)
+        {
+            return null;
+        }
+
+        return new AiBodyMetrics
+        {
+            WeightKg = measurement.WeightKg,
+            HeightCm = measurement.HeightCm,
+            Bmi = measurement.Bmi,
+            BodyFatPct = measurement.BodyFatPct,
+            SkeletalMuscleKg = measurement.SkeletalMuscleKg,
+            WaistCm = measurement.WaistCm
+        };
+    }
+
+    private static AiSessionHistoryItem GetOrAddHistoryItem(
+        Dictionary<int, AiSessionHistoryItem> bySession,
+        int sessionId,
+        short seqNo)
+    {
+        if (!bySession.TryGetValue(sessionId, out AiSessionHistoryItem? item))
+        {
+            item = new AiSessionHistoryItem { SeqNo = seqNo };
+            bySession[sessionId] = item;
+        }
+
+        return item;
+    }
+
+    private static string? TruncateForAi(string? text, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        string trimmed = text.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed.Substring(0, maxLength) + "...";
     }
 
     public static (decimal? Bmi, decimal? WaistHipRatio) CalculateDerivedMetrics(
@@ -704,6 +889,54 @@ public class TrainingExtendedService : ITrainingExtendedService
         entity.BpSystolic = r.BpSystolic;
         entity.BpDiastolic = r.BpDiastolic;
         entity.Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
+    }
+
+    /// <summary>
+    /// UC50 / NFR-21: only the member themself, MANAGER, the coach of a class the member is ENROLLED in,
+    /// or a substitute coach of such a class on today's teaching day (Vietnam time). Receptionists are always forbidden.
+    /// </summary>
+    private async Task EnsureCanAccessBodyMeasurementsAsync(int memberId, bool isWrite, CancellationToken ct)
+    {
+        string role = _currentUser.RoleCode;
+
+        if (role == RoleCodes.Manager)
+        {
+            return;
+        }
+
+        if (role == RoleCodes.Member)
+        {
+            if (_currentUser.UserId != memberId)
+            {
+                throw new ForbiddenException(isWrite
+                    ? "Bạn chỉ được ghi nhận chỉ số cơ thể của chính mình."
+                    : "Bạn chỉ được xem chỉ số cơ thể của chính mình.");
+            }
+
+            return;
+        }
+
+        if (role == RoleCodes.Coach)
+        {
+            DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
+            bool isInScope = await _extendedRepository.IsMemberInCoachScopeAsync(
+                _currentUser.UserId,
+                memberId,
+                ScheduleTimeHelper.VietnamDayStartUtc(todayVn),
+                ScheduleTimeHelper.VietnamDayEndExclusiveUtc(todayVn),
+                ct);
+            if (!isInScope)
+            {
+                throw new ForbiddenException(
+                    "Bạn chỉ có quyền với chỉ số cơ thể của học viên thuộc lớp mình phụ trách (hoặc dạy thay trong ngày dạy).");
+            }
+
+            return;
+        }
+
+        throw new ForbiddenException(isWrite
+            ? "Lễ tân không có quyền ghi nhận chỉ số cơ thể."
+            : "Lễ tân không có quyền xem chỉ số cơ thể của học viên.");
     }
 
     private void EnforceBodyMeasurementEditWindow(BodyMeasurement entity, DateTime now)

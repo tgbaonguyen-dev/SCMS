@@ -143,6 +143,9 @@ public class MembershipPlanServiceTests
         public Task<MembershipPlan?> GetByIdAsync(int id, CancellationToken ct = default)
             => Task.FromResult(Existing != null && Existing.Id == id ? Existing : null);
 
+        public Task<MembershipPlan?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+            => Task.FromResult(Existing != null && Existing.Id == id ? Existing : null);
+
         public Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default)
             => Task.FromResult(false);
 

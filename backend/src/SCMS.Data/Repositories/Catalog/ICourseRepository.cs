@@ -14,7 +14,11 @@ public interface ICourseRepository
 
     Task<(Course Course, string SportName, int ClassCount)?> GetByIdDetailAsync(int id, CancellationToken ct = default);
 
+    /// <summary>Read-only (AsNoTracking) lookup of an active course.</summary>
     Task<Course?> GetByIdAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Tracked lookup used when the course is going to be modified.</summary>
+    Task<Course?> GetByIdForUpdateAsync(int id, CancellationToken ct = default);
 
     Task<bool> ExistsByNameInSportAsync(
         int sportId,

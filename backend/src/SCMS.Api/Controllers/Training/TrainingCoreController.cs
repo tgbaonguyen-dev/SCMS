@@ -145,4 +145,16 @@ public class TrainingCoreController : ControllerBase
         await _trainingService.DeleteProgressNoteAsync(id, ct);
         return NoContent();
     }
+
+    // UC45 step 1: coach opens one member of the class (basic info, training goal, health warning).
+    // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
+    [HttpGet("classes/{classId:int}/members/{memberId:int}")]
+    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    public async Task<ActionResult<ClassMemberProfileDto>> GetClassMemberProfile(
+        int classId,
+        int memberId,
+        CancellationToken ct)
+    {
+        return Ok(await _trainingService.GetClassMemberProfileAsync(classId, memberId, ct));
+    }
 }

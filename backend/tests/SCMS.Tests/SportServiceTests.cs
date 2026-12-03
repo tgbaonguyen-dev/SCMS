@@ -118,6 +118,9 @@ public class SportServiceTests
         public Task<Sport?> GetByIdAsync(int id, CancellationToken ct = default)
             => Task.FromResult(Existing != null && Existing.Id == id ? Existing : null);
 
+        public Task<Sport?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+            => GetByIdAsync(id, ct);
+
         public Task<(Sport Sport, int CourseCount)?> GetByIdWithCourseCountAsync(int id, CancellationToken ct = default)
             => Task.FromResult<(Sport, int)?>(Existing != null && Existing.Id == id ? (Existing, 0) : null);
 

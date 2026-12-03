@@ -1,8 +1,10 @@
+using FluentValidation;
 using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
+using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Membership;
@@ -17,6 +19,7 @@ public class CheckInService : ICheckInService
     private readonly IMembershipRepository _membershipRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserAccessor _currentUser;
+    private readonly IValidator<CreateCheckInRequest> _createValidator;
     private readonly ILogger<CheckInService> _logger;
 
     public CheckInService(
@@ -24,21 +27,20 @@ public class CheckInService : ICheckInService
         IMembershipRepository membershipRepository,
         IUnitOfWork unitOfWork,
         ICurrentUserAccessor currentUser,
+        IValidator<CreateCheckInRequest> createValidator,
         ILogger<CheckInService> logger)
     {
         _checkInRepository = checkInRepository;
         _membershipRepository = membershipRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _createValidator = createValidator;
         _logger = logger;
     }
 
     public async Task<CheckInResultDto> CreateAsync(CreateCheckInRequest request, CancellationToken ct = default)
     {
-        if (request.MemberId <= 0)
-        {
-            throw new BusinessException("Mã học viên không hợp lệ.");
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
         User? member = await _membershipRepository.GetMemberUserAsync(request.MemberId, ct);
         if (member == null)

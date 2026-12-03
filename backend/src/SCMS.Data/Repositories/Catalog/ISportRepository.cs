@@ -13,6 +13,8 @@ public interface ISportRepository
 
     Task<Sport?> GetByIdAsync(int id, CancellationToken ct = default);
 
+    Task<Sport?> GetByIdForUpdateAsync(int id, CancellationToken ct = default);
+
     Task<(Sport Sport, int CourseCount)?> GetByIdWithCourseCountAsync(int id, CancellationToken ct = default);
 
     Task<List<Sport>> GetTrackedByIdsAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
