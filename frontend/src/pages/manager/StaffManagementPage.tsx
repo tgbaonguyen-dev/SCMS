@@ -94,7 +94,7 @@ export function StaffManagementPage({
           </tr>
         )) : (
           <ManagementTableState columns={columns.length} resource={resource}
-            unavailable="Danh sách nhân sự chưa khả dụng. Đang chờ API quản trị (SCMS-26)."
+            unavailable="Danh sách nhân sự chưa khả dụng. Đang chờ API quản trị (SCMS-21)."
             empty="Không có nhân sự phù hợp với bộ lọc." onRetry={retry} onClear={clearFilters} />
         )}
       </ManagementTable>

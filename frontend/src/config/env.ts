@@ -16,8 +16,9 @@ export const env = {
   useMockAuth:
     import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_AUTH, useMockApi),
   /**
-   * Temporary mock exception for modules whose BE controllers are not yet merged on dev:
-   * /api/orders/* (M06 QR polling), /api/invoices/* (M11 receipts/PDF), /api/users/me/change-email/*.
+   * Temporary mock exception for Flow 3 modules whose BE controllers are not yet merged on dev:
+   * /api/orders/* (M06 QR polling), /api/invoices/* (M11 receipts/PDF).
+   * Set VITE_USE_MOCK_PAYMENTS=false once BE Flow 3 merges.
    */
   useMockPayments:
     import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_PAYMENTS, true),

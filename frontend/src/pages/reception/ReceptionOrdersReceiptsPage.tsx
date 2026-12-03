@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
   getReceptionInvoiceDetailApi,
@@ -16,13 +15,10 @@ import type {
   ReceptionOrderDto,
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
-import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
 
 export interface ReceptionOrdersReceiptsPageProps {
   initialTab?: 'orders' | 'invoices'
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
 }
 
 function todayIso(): string {
@@ -79,8 +75,6 @@ function getInvoiceStatusMeta(status: string): {
  */
 export function ReceptionOrdersReceiptsPage({
   initialTab = 'orders',
-  onNavigate,
-  onLoggedOut,
 }: ReceptionOrdersReceiptsPageProps) {
   const { showToast } = useToast()
   const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(initialTab)
@@ -248,14 +242,21 @@ export function ReceptionOrdersReceiptsPage({
   }
 
   return (
-    <ReceptionPortalLayout
-      activeNav="orders"
-      badgeText="R06 · R07 · ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN (UC36, UC38)"
-      title="Đơn hàng & Biên nhận tại quầy"
-      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy (VOID) theo nguyên tắc append-only."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-    >
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            R06 · R07 · ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN (UC36, UC38)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Đơn hàng & Biên nhận tại quầy
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy (VOID) theo nguyên tắc append-only.
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-col gap-[20px]">
         {/* Tabs & Filters */}
         <section className="flex flex-wrap items-end justify-between gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
@@ -695,6 +696,6 @@ export function ReceptionOrdersReceiptsPage({
           </div>
         )}
       </div>
-    </ReceptionPortalLayout>
+    </div>
   )
 }

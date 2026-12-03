@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getNeedsActionQueueApi,
   recordRefundApi,
@@ -13,13 +12,7 @@ import type {
   NeedsActionItemType,
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
-import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
-
-export interface ReceptionNeedsActionPageProps {
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
-}
 
 const TYPE_FILTERS: Array<{ id: NeedsActionItemType | ''; label: string }> = [
   { id: '', label: 'Tất cả' },
@@ -47,10 +40,7 @@ function getTypeMeta(type: NeedsActionItemType): {
  * Supports ACCEPT, TRANSFER_CLASS, and Record Refund (POST /api/refunds with referenceCode).
  * AC: Resolved items disappear immediately from the queue.
  */
-export function ReceptionNeedsActionPage({
-  onNavigate,
-  onLoggedOut,
-}: ReceptionNeedsActionPageProps) {
+export function ReceptionNeedsActionPage() {
   const { showToast } = useToast()
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
@@ -206,14 +196,21 @@ export function ReceptionNeedsActionPage({
   }
 
   return (
-    <ReceptionPortalLayout
-      activeNav="needs-action"
-      badgeText="R08 · HÀNG ĐỢI CẦN XỬ LÝ NGOẠI LỆ & HOÀN TIỀN (UC37)"
-      title="Hàng đợi Cần xử lý"
-      subtitle="Xử lý đơn lệch tiền / quá hạn / hết chỗ, giao dịch chuyển khoản trùng và các yêu cầu chờ hoàn tiền ngoài hệ thống. Xử lý xong mục sẽ tự biến khỏi hàng đợi."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-    >
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            R08 · HÀNG ĐỢI CẦN XỬ LÝ NGOẠI LỆ & HOÀN TIỀN (UC37)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Hàng đợi Cần xử lý
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Xử lý đơn lệch tiền / quá hạn / hết chỗ, giao dịch chuyển khoản trùng và các yêu cầu chờ hoàn tiền ngoài hệ thống. Xử lý xong mục sẽ tự biến khỏi hàng đợi.
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-col gap-[20px]">
         {/* Type Filter Chips */}
         <section className="flex flex-wrap items-center justify-between gap-[12px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
@@ -504,6 +501,6 @@ export function ReceptionNeedsActionPage({
           </div>
         )}
       </div>
-    </ReceptionPortalLayout>
+    </div>
   )
 }

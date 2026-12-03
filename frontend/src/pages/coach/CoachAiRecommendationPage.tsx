@@ -96,6 +96,9 @@ export function CoachAiRecommendationPage({
   onLoggedOut,
 }: CoachAiRecommendationPageProps) {
   const { session } = useAuth()
+  // Token rotation replaces the session object. Reloading on that would stop result polling.
+  const userId = session?.user.id
+  const role = session?.user.role
   const { showToast } = useToast()
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('workspace')
@@ -201,8 +204,7 @@ export function CoachAiRecommendationPage({
 
   const loadInitialData = useCallback(async () => {
     try {
-      const coachFilterId =
-        session?.user.role === USER_ROLE.Coach ? session.user.id : undefined
+      const coachFilterId = role === USER_ROLE.Coach ? userId : undefined
       const classesList = await listCoachClassesApi(coachFilterId)
       setCoachClasses(classesList)
       const defaultClass =
@@ -227,7 +229,7 @@ export function CoachAiRecommendationPage({
     } catch {
       // keep fallback state
     }
-  }, [initialClassId, session])
+  }, [initialClassId, role, userId])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

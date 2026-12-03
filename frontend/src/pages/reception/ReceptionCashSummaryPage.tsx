@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
   getReceptionCashSummaryApi,
@@ -9,13 +8,7 @@ import {
 import type { ReceptionCashSummaryDto } from '@/features/payments/types/receptionBilling.types'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
-import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
-
-export interface ReceptionCashSummaryPageProps {
-  onNavigate: (path: string, state?: Record<string, string>) => void
-  onLoggedOut: (reason: LogoutReason) => void
-}
 
 function todayIso(): string {
   const now = new Date()
@@ -38,10 +31,7 @@ function formatTimeVn(iso: string): string {
  * Screen: R11 · Chốt quỹ tiền mặt Lễ tân tự thu trong ngày (UC39 Alt 1)
  * Wired to GET /api/reports/cash-summary/me?date=
  */
-export function ReceptionCashSummaryPage({
-  onNavigate,
-  onLoggedOut,
-}: ReceptionCashSummaryPageProps) {
+export function ReceptionCashSummaryPage() {
   const { session } = useAuth()
   const { showToast } = useToast()
   const [date, setDate] = useState(() => todayIso())
@@ -105,15 +95,20 @@ export function ReceptionCashSummaryPage({
   }
 
   return (
-    <ReceptionPortalLayout
-      activeNav="cash-summary"
-      badgeText="R11 · CHỐT QUỸ TIỀN MẶT TRONG NGÀY (UC39)"
-      title="Chốt quỹ tiền mặt cá nhân"
-      subtitle="Tổng hợp số tiền mặt và danh sách toàn bộ giao dịch bạn tự thu tại quầy trong ngày để đối chiếu và bàn giao cuối ca."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-      headerAction={
-        <div className="flex flex-wrap items-end gap-[10px]">
+    <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+        <div className="flex flex-col gap-[6px]">
+          <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+            R11 · CHỐT QUỸ TIỀN MẶT TRONG NGÀY (UC39)
+          </p>
+          <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+            Chốt quỹ tiền mặt cá nhân
+          </h1>
+          <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+            Tổng hợp số tiền mặt và danh sách toàn bộ giao dịch bạn tự thu tại quầy trong ngày để đối chiếu và bàn giao cuối ca.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-end gap-[10px]">
           <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
             <span>Ngày chốt quỹ</span>
             <input
@@ -138,8 +133,8 @@ export function ReceptionCashSummaryPage({
             In bảng kê chốt quỹ
           </Button>
         </div>
-      }
-    >
+      </div>
+
       <div className="flex flex-col gap-[20px]">
         {errorMsg && (
           <InlineBanner variant="error" title="Không tải được chốt quỹ" description={errorMsg} />
@@ -256,6 +251,6 @@ export function ReceptionCashSummaryPage({
           )}
         </section>
       </div>
-    </ReceptionPortalLayout>
+    </div>
   )
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import classBannerBoxing from '@/assets/images/class-banner-boxing.png'
-import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import heroVisual from '@/assets/images/login-visual.png'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
@@ -13,6 +12,11 @@ import {
   type PublicCoachCardItem,
   type PublicOpeningHourItem,
 } from '@/features/catalog/api/publicApi'
+import {
+  formatOrderedCoachTag,
+  getCoachDisplayOrder,
+  resolveCoachAvatar,
+} from '@/features/catalog/utils/coachAvatar'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -529,26 +533,28 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           </div>
 
           <div className="grid grid-cols-1 gap-[24px] md:grid-cols-3">
-            {featuredCoaches.map((coach) => (
-              <article
-                key={coach.id}
-                onClick={() => onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: coach.id })}
-                className="group relative flex h-[440px] cursor-pointer flex-col justify-between overflow-hidden rounded-[4px] border border-border-strong bg-[#111]"
-              >
-                <img
-                  src={coachAvatarDefault}
-                  alt={coach.fullName}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/92"
-                />
+            {[...featuredCoaches]
+              .sort((a, b) => getCoachDisplayOrder(a) - getCoachDisplayOrder(b))
+              .map((coach, idx) => (
+                <article
+                  key={coach.id}
+                  onClick={() => onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: coach.id })}
+                  className="group relative flex h-[440px] cursor-pointer flex-col justify-between overflow-hidden rounded-[4px] border border-border-strong bg-[#111]"
+                >
+                  <img
+                    src={resolveCoachAvatar(coach)}
+                    alt={coach.fullName}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/92"
+                  />
 
-                <div className="relative flex items-center justify-between gap-2 p-[22px]">
-                  <span className="rounded-[3px] border border-white/15 bg-black/70 px-2.5 py-1 font-sans text-[11px] font-semibold tracking-[0.4px] text-text-primary uppercase backdrop-blur-[4px]">
-                    {coach.indexTag}
-                  </span>
+                  <div className="relative flex items-center justify-between gap-2 p-[22px]">
+                    <span className="rounded-[3px] border border-white/15 bg-black/70 px-2.5 py-1 font-sans text-[11px] font-semibold tracking-[0.4px] text-text-primary uppercase backdrop-blur-[4px]">
+                      {formatOrderedCoachTag(coach.indexTag, idx)}
+                    </span>
                   {coach.reviewCount >= 3 && coach.avgRating !== null ? (
                     <span className="rounded-[3px] border border-brand-orange/40 bg-black/75 px-2.5 py-1 font-sans text-[12px] font-semibold text-brand-orange backdrop-blur-[4px]">
                       ★ {coach.avgRating.toFixed(1)} ({coach.reviewCount})
