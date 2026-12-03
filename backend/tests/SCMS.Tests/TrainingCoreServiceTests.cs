@@ -627,6 +627,24 @@ public class TrainingCoreServiceTests
     }
 
     [Fact]
+    public async Task GetClassMemberProfilePreservesNullEntriesInParQDeclaration()
+    {
+        Enrollment enrollment = CreateEnrollment(classCoachId: 1);
+        enrollment.Member!.MemberProfile!.HealthAnswers = "[false,null,false,null,null,false,false,null,true]";
+        var repo = new FakeTrainingCoreRepository { EnrolledMember = enrollment, ClassForTraining = enrollment.Class };
+        var service = CreateService(repo);
+
+        ClassMemberProfileDto dto = await service.GetClassMemberProfileAsync(3, 10);
+
+        Assert.NotNull(dto.HealthDeclaration);
+        Assert.Equal(9, dto.HealthDeclaration!.Count);
+        Assert.False(dto.HealthDeclaration[0]);
+        Assert.Null(dto.HealthDeclaration[1]);
+        Assert.Null(dto.HealthDeclaration[7]);
+        Assert.True(dto.HealthDeclaration[8]);
+    }
+
+    [Fact]
     public async Task GetClassMemberProfileChecksClassAccessBeforeMembership()
     {
         // Another coach asking for a member that is not in the class must get 403, not 404.
