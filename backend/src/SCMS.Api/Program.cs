@@ -1,10 +1,10 @@
-using System.Text.Json;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using SCMS.Api.Auth;
+using SCMS.Api.Authentication;
+using SCMS.Api.Email;
 using SCMS.Api.Middleware;
+using SCMS.Api.OpenApi;
 using SCMS.Business;
 using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
@@ -24,6 +24,8 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddBusiness(builder.Configuration);
+builder.Services.AddAuthSecurity(builder.Configuration, builder.Environment);
+builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
 
 string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
@@ -65,38 +67,8 @@ builder.Services.AddControllers()
             return new BadRequestObjectResult(payload);
         };
     });
-builder.Services.AddOpenApi();
+builder.Services.AddApiDocumentation();
 builder.Services.AddHealthChecks();
-
-// Built-in ASP.NET Core Rate Limiter to protect our single shared Gemini API key from spam/bursts.
-int aiRpm = int.TryParse(builder.Configuration["Gemini:MaxRequestsPerMinute"], out int parsedRpm) && parsedRpm > 0
-    ? parsedRpm
-    : 4;
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("ai", limiter =>
-    {
-        limiter.PermitLimit = aiRpm;
-        limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueLimit = 0;
-    });
-    options.OnRejected = async (context, token) =>
-    {
-        context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
-        var error = new ErrorResponse
-        {
-            Code = "RATE_LIMIT_EXCEEDED",
-            Message = $"Hệ thống AI giới hạn tối đa {aiRpm} lượt/phút để tránh quá tải API key. Vui lòng thử lại sau ít giây.",
-            TraceId = context.HttpContext.TraceIdentifier
-        };
-        string json = JsonSerializer.Serialize(error, new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        });
-        await context.HttpContext.Response.WriteAsync(json, token);
-    };
-});
 
 var app = builder.Build();
 
@@ -133,23 +105,32 @@ if (args.Contains("--sync-knowledge"))
 
 // Must be first so every downstream middleware and controller is protected.
 app.UseMiddleware<GlobalExceptionMiddleware>();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("../openapi/v1.json", "SCMS API v1");
+    });
 }
 
-app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseMiddleware<TemporaryPasswordMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
 // /health: the API process is running (does not touch the database).
-app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false });
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false }).AllowAnonymous();
 
 // /health/ready: the API can also reach the database.
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 
 app.Run();
 

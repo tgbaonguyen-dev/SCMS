@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Services.Identity;
 
 namespace SCMS.Api.Middleware;
 
@@ -111,13 +113,25 @@ public class GlobalExceptionMiddleware
         context.Response.Clear();
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json; charset=utf-8";
+        var authError = exception as AuthException;
+        if (authError?.RetryAfterSeconds is int retryAfter)
+        {
+            context.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (statusCode == StatusCodes.Status401Unauthorized)
+        {
+            context.Response.Headers.WWWAuthenticate = "Bearer";
+        }
 
         var payload = new ErrorResponse
         {
             Code = code,
             Message = message,
             TraceId = context.TraceIdentifier,
-            Errors = errors
+            Errors = errors,
+            AttemptsRemaining = authError?.AttemptsRemaining,
+            RetryAfterSeconds = authError?.RetryAfterSeconds
         };
 
         string json = JsonSerializer.Serialize(payload, _jsonOptions);
@@ -128,6 +142,11 @@ public class GlobalExceptionMiddleware
     {
         if (pgException.SqlState == PostgresErrorCodes.UniqueViolation)
         {
+            if (pgException.ConstraintName == "uq_users_email_norm")
+            {
+                return (StatusCodes.Status409Conflict, "EMAIL_ALREADY_REGISTERED", "Email đã được đăng ký.");
+            }
+
             return (
                 StatusCodes.Status409Conflict,
                 "DUPLICATE_CONFLICT",

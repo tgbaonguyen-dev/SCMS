@@ -12,6 +12,13 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 - **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test (không dùng SMS). Riêng `IAiClient` đã có bản thật `GeminiAiClient` gọi REST Interactions API (`gemini-4-hydrogen` + File Search Store lọc metadata theo môn trên 10 giáo trình PDF chính thống + Structured Output, `store: false`), tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey`.
 - **Biểu đồ kiến trúc:** Lưu tại `docs/design/diagrams/` (C4 C1–C3, ERD xuất PNG, biểu đồ hoạt động/trạng thái).
 
+### Xác thực bằng email (UC01–UC06)
+
+- OTP lưu dưới dạng HMAC có salt. Xác minh thành công cấp token được bảo vệ bằng ASP.NET Core Data Protection. Token gắn với bản ghi OTP, bị thay thế khi gửi mã mới và được tiêu thụ trong giao dịch hoàn tất nghiệp vụ.
+- Access token JWT chứa id tài khoản, id phiên, phiên bản token và vai trò. API đối chiếu phiên trong `refresh_tokens` cùng trạng thái tài khoản. Refresh giữ id phiên và đổi cặp token. Đổi mật khẩu giữ phiên hiện tại và đặt lại mật khẩu thu hồi mọi phiên.
+- PostgreSQL dùng khóa dòng tài khoản và khóa advisory theo email trong giao dịch để tuần tự hóa lần thử OTP, gửi lại, dùng token, cập nhật mật khẩu và xoay vòng phiên.
+- MailKit gửi OTP qua SMTP với STARTTLS. Đăng ký và kích hoạt gửi trực tiếp để phản hồi lỗi gửi. Quên mật khẩu dùng hàng đợi Hangfire khi chạy SMTP, với mã OTP được mã hóa trước khi ghi vào tham số tác vụ.
+
 ---
 
 ## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.2-2026-12-02)

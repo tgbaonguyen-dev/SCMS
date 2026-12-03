@@ -7,6 +7,7 @@ using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
 using SCMS.Business.Services.Catalog.Rooms;
 using SCMS.Business.Services.Catalog.Sports;
+using SCMS.Business.Services.Identity;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.CheckIns;
 using SCMS.Business.Services.Membership.MembershipPlans;
@@ -21,6 +22,7 @@ using SCMS.Business.Services.Support;
 using SCMS.Business.Services.Training.Core;
 using SCMS.Business.Services.Training.Extended;
 using SCMS.Data;
+
 namespace SCMS.Business;
 
 public static class DependencyInjection
@@ -30,6 +32,14 @@ public static class DependencyInjection
     {
         services.AddData(configuration);
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+
+        // Identity & authentication services
+        services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<AuthPasswordHasher>();
+        services.AddSingleton<JwtTokenIssuer>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<EmailOtpService>();
 
         // Catalog services
         services.AddScoped<ISportService, SportService>();
@@ -61,7 +71,7 @@ public static class DependencyInjection
         services.AddScoped<ITrainingCoreService, TrainingCoreService>();
         services.AddScoped<ITrainingExtendedService, TrainingExtendedService>();
 
-        // Load Gemini settings from appsettings.json / appsettings.Local.json.
+        // Load Gemini settings from appsettings.json / appsettings.Local.json / User Secrets.
         // If Gemini:ApiKey is empty, automatically use MockAiClient so dev & tests work without a key.
         var geminiOptions = new GeminiOptions
         {

@@ -10,6 +10,8 @@ using SCMS.Data.Repositories.Public;
 using SCMS.Data.Repositories.Scheduling;
 using SCMS.Data.Repositories.Support;
 using SCMS.Data.Repositories.Training;
+using IdentityRepositories = SCMS.Data.Repositories.Identity;
+using SchedulingRepositories = SCMS.Data.Repositories.Scheduling;
 
 namespace SCMS.Data;
 
@@ -18,9 +20,7 @@ public static class DependencyInjection
     /// <summary>Registers the database and repositories.</summary>
     public static IServiceCollection AddData(this IServiceCollection services, IConfiguration configuration)
     {
-        string? connectionString = configuration.GetConnectionString("Default");
-
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(configuration.GetConnectionString("Default")));
 
         // IUnitOfWork is the same AppDbContext object, so all repositories
         // in one request share it and SaveChangesAsync saves everything at once.
@@ -28,6 +28,11 @@ public static class DependencyInjection
 
         // Health check used by /health/ready: can we open a connection to the database?
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "database", tags: new[] { "ready" });
+
+        // Identity repositories
+        services.AddScoped<IdentityRepositories.AccountRepository>();
+        services.AddScoped<IdentityRepositories.OtpRepository>();
+        services.AddScoped<IdentityRepositories.SessionRepository>();
 
         // Catalog repositories
         services.AddScoped<ISportRepository, SportRepository>();
@@ -44,7 +49,7 @@ public static class DependencyInjection
 
         // Scheduling repositories
         services.AddScoped<IClassRepository, ClassRepository>();
-        services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<ISessionRepository, SchedulingRepositories.SessionRepository>();
         services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
 
         // Support repositories
