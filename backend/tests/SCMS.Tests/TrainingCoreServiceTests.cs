@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using SCMS.Business.Common.Auth;
+using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Time;
+using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Training.Core;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Training;
@@ -152,6 +155,107 @@ public class TrainingCoreServiceTests
         Assert.Equal("v2", response.Title);
     }
 
+    [Fact]
+    public async Task GetClassMemberProfileReturnsGoalAndHealthForAssignedCoach()
+    {
+        var repo = new FixupTrainingCoreRepository(null, null) { EnrolledMember = CreateEnrollment(classCoachId: 1) };
+        var service = CreateService(repo);
+
+        ClassMemberProfileDto dto = await service.GetClassMemberProfileAsync(3, 10);
+
+        Assert.Equal("Nguyen Van A", dto.FullName);
+        Assert.Equal("HV00010", dto.MemberCode);
+        Assert.Equal("FEMALE", dto.Gender);
+        Assert.Equal(2000, dto.BirthYear);
+        Assert.Equal("Giam 5kg", dto.TrainingGoal);
+        Assert.Equal("Dau goi", dto.InjuryNote);
+        Assert.True(dto.HasHealthFlag);
+    }
+
+    [Fact]
+    public async Task GetClassMemberProfileRejectsCoachOfAnotherClass()
+    {
+        var repo = new FixupTrainingCoreRepository(null, null) { EnrolledMember = CreateEnrollment(classCoachId: 2) };
+        var service = CreateService(repo);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetClassMemberProfileAsync(3, 10));
+    }
+
+    [Fact]
+    public async Task GetClassMemberProfileAllowsSubstituteCoachOnTeachingDay()
+    {
+        var repo = new FixupTrainingCoreRepository(null, null)
+        {
+            EnrolledMember = CreateEnrollment(classCoachId: 2),
+            IsSubstituteToday = true
+        };
+        var service = CreateService(repo);
+
+        ClassMemberProfileDto dto = await service.GetClassMemberProfileAsync(3, 10);
+
+        Assert.Equal("Giam 5kg", dto.TrainingGoal);
+    }
+
+    [Fact]
+    public async Task GetClassMemberProfileReturnsNotFoundWhenMemberIsNotEnrolled()
+    {
+        var service = CreateService(new FixupTrainingCoreRepository(null, null));
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetClassMemberProfileAsync(3, 99));
+    }
+
+    [Fact]
+    public void CalculateAgeCountsFullYearsOnly()
+    {
+        var dateOfBirth = new DateOnly(2000, 12, 10);
+
+        Assert.Equal(25, ScheduleTimeHelper.CalculateAge(dateOfBirth, new DateOnly(2026, 12, 9)));
+        Assert.Equal(26, ScheduleTimeHelper.CalculateAge(dateOfBirth, new DateOnly(2026, 12, 10)));
+    }
+
+    [Fact]
+    public void ClassRosterHidesTrainingGoalWithoutHealthAccess()
+    {
+        Enrollment enrollment = CreateEnrollment(classCoachId: 1);
+
+        ClassRosterItemDto coachView = ClassRosterItemDto.From(enrollment, includeHealthInfo: true);
+        ClassRosterItemDto receptionView = ClassRosterItemDto.From(enrollment, includeHealthInfo: false);
+
+        Assert.Equal("Giam 5kg", coachView.TrainingGoal);
+        Assert.Equal("FEMALE", coachView.Gender);
+        Assert.NotNull(coachView.Age);
+        Assert.Null(receptionView.TrainingGoal);
+        Assert.Null(receptionView.InjuryNote);
+        Assert.Equal("FEMALE", receptionView.Gender);
+    }
+
+    private static Enrollment CreateEnrollment(int classCoachId)
+    {
+        return new Enrollment
+        {
+            Id = 1,
+            ClassId = 3,
+            MemberId = 10,
+            Status = EnrollmentStatuses.Enrolled,
+            Class = new Class { Id = 3, CoachId = classCoachId },
+            Member = new User
+            {
+                Id = 10,
+                FullName = "Nguyen Van A",
+                MemberProfile = new MemberProfile
+                {
+                    UserId = 10,
+                    MemberCode = "HV00010",
+                    DateOfBirth = new DateOnly(2000, 1, 1),
+                    Gender = "FEMALE",
+                    TrainingGoal = "Giam 5kg",
+                    InjuryNote = "Dau goi",
+                    HasHealthFlag = true
+                }
+            }
+        };
+    }
+
     private static TrainingCoreService CreateService(ITrainingCoreRepository repo)
     {
         return new TrainingCoreService(
@@ -193,6 +297,16 @@ public class TrainingCoreServiceTests
 
         public Task<ProgressNote?> GetProgressNoteForUpdateAsync(int id, CancellationToken ct = default)
             => Task.FromResult<ProgressNote?>(null);
+
+        public Enrollment? EnrolledMember { get; set; }
+
+        public bool IsSubstituteToday { get; set; }
+
+        public Task<Enrollment?> GetEnrolledMemberWithProfileAsync(int classId, int memberId, CancellationToken ct = default)
+            => Task.FromResult(EnrolledMember);
+
+        public Task<bool> IsSubstituteCoachBetweenAsync(int classId, int coachId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken ct = default)
+            => Task.FromResult(IsSubstituteToday);
 
         // Simulate EF Core relationship fix-up attaching new child entities to the tracked parent.
         public void AddAttendance(Attendance attendance) => _session?.Attendances.Add(attendance);
