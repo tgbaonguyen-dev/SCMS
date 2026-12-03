@@ -39,10 +39,13 @@ export const ROUTES = {
   },
   RECEPTION: {
     HOME: '/reception',
+    ATTENDANCE: '/reception/attendance',
   },
   COACH: {
     HOME: '/coach',
+    SESSIONS: '/coach/sessions',
     PLANS: '/coach/plans',
+    MEMBER_PROFILE: '/coach/member-profile',
     AI_RECOMMENDATIONS: '/coach/ai-recommendations',
   },
   MANAGER: {
@@ -50,5 +53,6 @@ export const ROUTES = {
     MEMBERS: '/manager/members',
     STAFF: '/manager/staff',
     PERMISSIONS: '/manager/permissions',
+    REVIEWS: '/manager/reviews',
   },
 } as const

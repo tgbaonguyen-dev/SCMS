@@ -19,7 +19,10 @@ import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
+import { CoachMemberProfilePage } from '@/pages/coach/CoachMemberProfilePage'
 import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
+import { SessionTrainingWorkspacePage } from '@/pages/coach/SessionTrainingWorkspacePage'
+import { ManagerReviewsPage } from '@/pages/manager/ManagerReviewsPage'
 import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
 import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
 import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
@@ -155,11 +158,15 @@ export function AppRouter() {
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
+      [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN (C03) | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
+      [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên (C06) | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
+      [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
+      [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV (G18) | SCMS',
     }
     if (pathname.startsWith('/classes/')) {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
@@ -429,9 +436,13 @@ export function AppRouter() {
     case ROUTES.MANAGER.MEMBERS:
     case ROUTES.MANAGER.STAFF:
     case ROUTES.MANAGER.PERMISSIONS:
+    case ROUTES.MANAGER.REVIEWS:
     case ROUTES.RECEPTION.HOME:
+    case ROUTES.RECEPTION.ATTENDANCE:
     case ROUTES.COACH.HOME:
+    case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
+    case ROUTES.COACH.MEMBER_PROFILE:
     case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
       const staffRoute = internalRoutes.find((route) => route.path === pathname)
@@ -449,20 +460,68 @@ export function AppRouter() {
             {content}
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant="primary"
+                onClick={() => navigate(ROUTES.COACH.SESSIONS)}>
+                ĐIỂM DANH &amp; KẾT QUẢ (C03)
+              </Button>
+              <Button type="button" variant="secondary"
+                onClick={() => navigate(ROUTES.COACH.PLANS)}>
+                KẾ HOẠCH TẬP LUYỆN (C04)
+              </Button>
+              <Button type="button" variant="secondary"
+                onClick={() => navigate(ROUTES.COACH.MEMBER_PROFILE)}>
+                HỒ SƠ HỌC VIÊN (C06)
+              </Button>
+              <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.COACH.AI_RECOMMENDATIONS)}>
                 GỢI Ý BÀI TẬP AI (C05)
               </Button>
-              <Button type="button" variant="secondary" onClick={() => navigate(ROUTES.COACH.PLANS)}>
-                KẾ HOẠCH TẬP LUYỆN (C04)
+            </div>
+          </>
+        )
+      } else if (pathname === ROUTES.RECEPTION.HOME) {
+        content = (
+          <>
+            {content}
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" variant="primary"
+                onClick={() => navigate(ROUTES.RECEPTION.ATTENDANCE)}>
+                ĐIỂM DANH HỘ BUỔI HỌC (R09)
               </Button>
             </div>
           </>
+        )
+      } else if (pathname === ROUTES.COACH.SESSIONS) {
+        content = (
+          <SessionTrainingWorkspacePage
+            mode="coach"
+            initialClassId={routeState.classId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.RECEPTION.ATTENDANCE) {
+        content = (
+          <SessionTrainingWorkspacePage
+            mode="reception"
+            initialClassId={routeState.classId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
         )
       } else if (pathname === ROUTES.COACH.PLANS) {
         content = (
           <CoachTrainingPlansPage
             initialClassId={routeState.classId}
             highlightPlanId={routeState.highlightPlanId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.COACH.MEMBER_PROFILE) {
+        content = (
+          <CoachMemberProfilePage
+            initialClassId={routeState.classId}
+            initialMemberId={routeState.memberId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -475,6 +534,8 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.MANAGER.REVIEWS) {
+        content = <ManagerReviewsPage />
       }
       return (
         <InternalPortalRoute key={session.user.id} session={session} route={staffRoute}

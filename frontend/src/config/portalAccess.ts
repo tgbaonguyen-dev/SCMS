@@ -24,12 +24,19 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.MANAGER.MEMBERS, role: USER_ROLE.Manager, label: 'Thành viên', group: 'Quản trị' },
   { path: ROUTES.MANAGER.STAFF, role: USER_ROLE.Manager, label: 'Nhân sự', group: 'Quản trị' },
   { path: ROUTES.MANAGER.PERMISSIONS, role: USER_ROLE.Manager, label: 'Phân quyền', group: 'Quản trị' },
+  { path: ROUTES.MANAGER.REVIEWS, role: USER_ROLE.Manager, label: 'Đánh giá lớp/HLV (G18)', group: 'Đào tạo' },
   { path: ROUTES.COACH.HOME, role: USER_ROLE.Coach, label: 'Tổng quan', group: 'Huấn luyện' },
+  { path: ROUTES.COACH.SESSIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
+    label: 'Điểm danh & Kết quả (C03)', group: 'Huấn luyện' },
   { path: ROUTES.COACH.PLANS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     label: 'Kế hoạch tập (C04)', group: 'Huấn luyện' },
+  { path: ROUTES.COACH.MEMBER_PROFILE, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
+    label: 'Hồ sơ học viên (C06)', group: 'Huấn luyện' },
   { path: ROUTES.COACH.AI_RECOMMENDATIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     label: 'Gợi ý bài tập AI (C05)', group: 'Huấn luyện' },
   { path: ROUTES.RECEPTION.HOME, role: USER_ROLE.Receptionist, permission: 'member.view', label: 'Quầy lễ tân', group: 'Vận hành' },
+  { path: ROUTES.RECEPTION.ATTENDANCE, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
+    label: 'Điểm danh hộ (R09)', group: 'Vận hành' },
 ]
 
 /** The portal a role sees this route in, or undefined when the role may not open it. */
