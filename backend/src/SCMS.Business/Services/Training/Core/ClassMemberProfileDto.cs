@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Domain.Entities;
 
@@ -19,6 +20,9 @@ public class ClassMemberProfileDto
     public string? TrainingGoal { get; init; }
     public string? InjuryNote { get; init; }
     public bool HasHealthFlag { get; init; }
+
+    // The 9 PAR-Q+ answers in question order (true = "Có"); null when the member has not declared yet.
+    public IReadOnlyList<bool>? HealthDeclaration { get; init; }
     public string? HealthNote { get; init; }
 
     public static ClassMemberProfileDto From(Enrollment enrollment)
@@ -36,7 +40,19 @@ public class ClassMemberProfileDto
             TrainingGoal = profile?.TrainingGoal,
             InjuryNote = profile?.InjuryNote,
             HasHealthFlag = profile?.HasHealthFlag ?? false,
+            HealthDeclaration = ReadHealthAnswers(profile?.HealthAnswers),
             HealthNote = profile?.HealthNote
         };
+    }
+
+    private static IReadOnlyList<bool>? ReadHealthAnswers(string? healthAnswers)
+    {
+        if (string.IsNullOrWhiteSpace(healthAnswers))
+        {
+            return null;
+        }
+
+        // Stored as a JSON array of booleans by ProfileService (UC07).
+        return JsonSerializer.Deserialize<List<bool>>(healthAnswers);
     }
 }

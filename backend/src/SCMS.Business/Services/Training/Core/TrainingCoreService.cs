@@ -437,13 +437,14 @@ public class TrainingCoreService : ITrainingCoreService
         int memberId,
         CancellationToken ct = default)
     {
-        Enrollment? enrollment = await _trainingRepository.GetEnrolledMemberWithProfileAsync(classId, memberId, ct);
-        if (enrollment == null)
+        // Check class access first (403) so a coach cannot probe which members are in another class (404).
+        Class? cls = await _trainingRepository.GetClassForTrainingAsync(classId, ct);
+        if (cls == null)
         {
-            throw new NotFoundException($"Không tìm thấy học viên mã {memberId} trong lớp {classId}.");
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
         }
 
-        if (_currentUser.RoleCode == RoleCodes.Coach && enrollment.Class.CoachId != _currentUser.UserId)
+        if (_currentUser.RoleCode == RoleCodes.Coach && cls.CoachId != _currentUser.UserId)
         {
             // A substitute coach may open the member card only on the day they teach this class (UC34, UC45).
             DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
@@ -457,6 +458,12 @@ public class TrainingCoreService : ITrainingCoreService
             {
                 throw new ForbiddenException("Bạn chỉ có quyền xem học viên của lớp mình phụ trách.");
             }
+        }
+
+        Enrollment? enrollment = await _trainingRepository.GetEnrolledMemberWithProfileAsync(classId, memberId, ct);
+        if (enrollment == null)
+        {
+            throw new NotFoundException($"Không tìm thấy học viên mã {memberId} trong lớp {classId}.");
         }
 
         // TODO: hide InjuryNote / HealthNote per injury.view and health.view once dynamic RBAC (UC13) merges.

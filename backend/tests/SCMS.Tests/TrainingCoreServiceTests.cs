@@ -158,7 +158,8 @@ public class TrainingCoreServiceTests
     [Fact]
     public async Task GetClassMemberProfileReturnsGoalAndHealthForAssignedCoach()
     {
-        var repo = new FixupTrainingCoreRepository(null, null) { EnrolledMember = CreateEnrollment(classCoachId: 1) };
+        Enrollment enrollment = CreateEnrollment(classCoachId: 1);
+        var repo = new FixupTrainingCoreRepository(null, null) { EnrolledMember = enrollment, TrainingClass = enrollment.Class };
         var service = CreateService(repo);
 
         ClassMemberProfileDto dto = await service.GetClassMemberProfileAsync(3, 10);
@@ -170,12 +171,35 @@ public class TrainingCoreServiceTests
         Assert.Equal("Giam 5kg", dto.TrainingGoal);
         Assert.Equal("Dau goi", dto.InjuryNote);
         Assert.True(dto.HasHealthFlag);
+        Assert.NotNull(dto.HealthDeclaration);
+        Assert.Equal(9, dto.HealthDeclaration!.Count);
+        Assert.True(dto.HealthDeclaration[8]);
+        Assert.False(dto.HealthDeclaration[0]);
+    }
+
+    [Fact]
+    public async Task GetClassMemberProfileChecksClassAccessBeforeMembership()
+    {
+        // Another coach asking for a member that is not in the class must get 403, not 404.
+        var repo = new FixupTrainingCoreRepository(null, null) { TrainingClass = new Class { Id = 3, CoachId = 2 } };
+        var service = CreateService(repo);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetClassMemberProfileAsync(3, 99));
+    }
+
+    [Fact]
+    public async Task GetClassMemberProfileReturnsNotFoundWhenClassDoesNotExist()
+    {
+        var service = CreateService(new FixupTrainingCoreRepository(null, null));
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetClassMemberProfileAsync(404, 10));
     }
 
     [Fact]
     public async Task GetClassMemberProfileRejectsCoachOfAnotherClass()
     {
-        var repo = new FixupTrainingCoreRepository(null, null) { EnrolledMember = CreateEnrollment(classCoachId: 2) };
+        Enrollment enrollment = CreateEnrollment(classCoachId: 2);
+        var repo = new FixupTrainingCoreRepository(null, null) { EnrolledMember = enrollment, TrainingClass = enrollment.Class };
         var service = CreateService(repo);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetClassMemberProfileAsync(3, 10));
@@ -184,9 +208,11 @@ public class TrainingCoreServiceTests
     [Fact]
     public async Task GetClassMemberProfileAllowsSubstituteCoachOnTeachingDay()
     {
+        Enrollment enrollment = CreateEnrollment(classCoachId: 2);
         var repo = new FixupTrainingCoreRepository(null, null)
         {
-            EnrolledMember = CreateEnrollment(classCoachId: 2),
+            EnrolledMember = enrollment,
+            TrainingClass = enrollment.Class,
             IsSubstituteToday = true
         };
         var service = CreateService(repo);
@@ -199,7 +225,8 @@ public class TrainingCoreServiceTests
     [Fact]
     public async Task GetClassMemberProfileReturnsNotFoundWhenMemberIsNotEnrolled()
     {
-        var service = CreateService(new FixupTrainingCoreRepository(null, null));
+        var repo = new FixupTrainingCoreRepository(null, null) { TrainingClass = new Class { Id = 3, CoachId = 1 } };
+        var service = CreateService(repo);
 
         await Assert.ThrowsAsync<NotFoundException>(() => service.GetClassMemberProfileAsync(3, 99));
     }
@@ -250,7 +277,8 @@ public class TrainingCoreServiceTests
                     Gender = "FEMALE",
                     TrainingGoal = "Giam 5kg",
                     InjuryNote = "Dau goi",
-                    HasHealthFlag = true
+                    HasHealthFlag = true,
+                    HealthAnswers = "[false,false,false,false,false,false,false,false,true]"
                 }
             }
         };
@@ -283,8 +311,10 @@ public class TrainingCoreServiceTests
         public Task<Session?> GetSessionWithRosterAndResultsAsync(int sessionId, CancellationToken ct = default)
             => Task.FromResult(_session);
 
+        public Class? TrainingClass { get; set; }
+
         public Task<Class?> GetClassForTrainingAsync(int classId, CancellationToken ct = default)
-            => Task.FromResult<Class?>(null);
+            => Task.FromResult(TrainingClass);
 
         public Task<IReadOnlyList<TrainingPlan>> GetTrainingPlansAsync(int classId, int? memberId, bool restrictToMemberId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<TrainingPlan>>([]);
