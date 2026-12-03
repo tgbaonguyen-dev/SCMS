@@ -15,10 +15,7 @@ export const env = {
   /** Real Auth REST API (/api/auth/*) by default; opt-in mock only when VITE_USE_MOCK_AUTH=true. */
   useMockAuth:
     import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_AUTH, useMockApi),
-  /**
-   * Temporary mock exception for modules whose BE controllers are not yet merged on dev:
-   * /api/orders/* (M06 QR polling), /api/invoices/* (M11 receipts/PDF), /api/users/me/change-email/*.
-   */
+  /** Real Payments/Invoices API (/api/orders/*, /api/invoices/*) by default. */
   useMockPayments:
-    import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_PAYMENTS, true),
+    import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_PAYMENTS, useMockApi),
 } as const

@@ -1,19 +1,23 @@
+import type { ReactNode } from 'react'
+
 export interface MemberPageHeaderProps {
   title: string
   subtitle: string
   unreadNotifications?: number
   onNotificationsClick?: () => void
+  notificationSlot?: ReactNode
   onExploreClassesClick?: () => void
 }
 
 /**
- * Shared Top Header for Member Portal screens (Figma M01, M04, M05, M06, M07, M11, M12).
+ * Shared Top Header for Member Portal screens (Figma M01, M04, M05, M06, M07, M11, M12, X01).
  */
 export function MemberPageHeader({
   title,
   subtitle,
-  unreadNotifications = 2,
+  unreadNotifications = 0,
   onNotificationsClick,
+  notificationSlot,
   onExploreClassesClick,
 }: MemberPageHeaderProps) {
   return (
@@ -28,14 +32,16 @@ export function MemberPageHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-[12px]">
-        <button
-          type="button"
-          onClick={onNotificationsClick}
-          className="inline-flex cursor-pointer items-center gap-[6px] rounded-[4px] border border-border-subtle bg-[#151413] px-[14px] py-[8px] font-sans text-[13px] font-medium leading-[1.5] text-text-primary transition-colors hover:border-border-strong"
-        >
-          <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand-orange" />
-          <span>Thông báo ({unreadNotifications})</span>
-        </button>
+        {notificationSlot ?? (
+          <button
+            type="button"
+            onClick={onNotificationsClick}
+            className="inline-flex cursor-pointer items-center gap-[6px] rounded-[4px] border border-border-subtle bg-[#151413] px-[14px] py-[8px] font-sans text-[13px] font-medium leading-[1.5] text-text-primary transition-colors hover:border-border-strong"
+          >
+            <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand-orange" />
+            <span>Thông báo ({unreadNotifications})</span>
+          </button>
+        )}
 
         <button
           type="button"

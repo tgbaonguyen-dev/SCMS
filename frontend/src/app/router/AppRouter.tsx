@@ -40,6 +40,7 @@ import { CoachesPage } from '@/pages/public/CoachesPage'
 import { LandingPage } from '@/pages/public/LandingPage'
 import { MembershipPlansPage } from '@/pages/public/MembershipPlansPage'
 import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
+import { NotificationsPage } from '@/pages/shared/NotificationsPage'
 
 function getPortalLabel(role: AuthSession['user']['role']): string {
   switch (role) {
@@ -210,6 +211,7 @@ export function AppRouter() {
       [ROUTES.MEMBER.HEALTH]: 'Kinetra — Sức khỏe & Chỉ số cơ thể | SCMS',
       [ROUTES.MEMBER.CANCELLED_CHOICE]: 'Kinetra — Chọn phương án lớp bị hủy | SCMS',
       [ROUTES.MEMBER.RECEIPTS]: 'Kinetra — Biên nhận của tôi | SCMS',
+      [ROUTES.SHARED.NOTIFICATIONS]: 'Kinetra — Thông báo của tôi | SCMS',
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
@@ -404,6 +406,12 @@ export function AppRouter() {
         return <LoginPage onNavigate={navigate} />
       }
       return <MyReceiptsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
+    case ROUTES.SHARED.NOTIFICATIONS:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return <NotificationsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.SUPPORT:
       if (!isAuthenticated) {
