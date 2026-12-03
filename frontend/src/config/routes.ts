@@ -42,6 +42,8 @@ export const ROUTES = {
   },
   COACH: {
     HOME: '/coach',
+    PLANS: '/coach/plans',
+    AI_RECOMMENDATIONS: '/coach/ai-recommendations',
   },
   MANAGER: {
     HOME: '/manager',

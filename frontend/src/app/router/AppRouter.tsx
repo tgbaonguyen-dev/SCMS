@@ -17,6 +17,8 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
+import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
+import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
 import { ManagerManagementLayout } from '@/pages/manager/ManagerManagementLayout'
 import { managerManagementNav } from '@/pages/manager/managerManagementNav'
 import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
@@ -82,16 +84,36 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
 
   if (!session) return null
 
-  const navItems: DashboardNavItem[] = [
-    ...(session.user.role === USER_ROLE.Manager
-      ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
-      : [{ id: 'home', label: 'Trang chủ', active: true }]),
-    {
-      id: 'password',
-      label: 'Đổi mật khẩu',
-      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-    },
-  ]
+  const navItems: DashboardNavItem[] =
+    session.user.role === USER_ROLE.Coach
+      ? [
+          { id: 'home', label: 'Tổng quan HLV', active: true },
+          {
+            id: 'plans',
+            label: 'Kế hoạch tập (C04)',
+            onClick: () => onNavigate(ROUTES.COACH.PLANS),
+          },
+          {
+            id: 'ai',
+            label: 'Gợi ý bài tập AI (C05)',
+            onClick: () => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS),
+          },
+          {
+            id: 'password',
+            label: 'Đổi mật khẩu',
+            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+          },
+        ]
+      : [
+          ...(session.user.role === USER_ROLE.Manager
+            ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
+            : [{ id: 'home', label: 'Trang chủ', active: true }]),
+          {
+            id: 'password',
+            label: 'Đổi mật khẩu',
+            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+          },
+        ]
 
   return (
     <DashboardLayout
@@ -125,9 +147,27 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
         />
 
         <div className="flex flex-wrap items-center gap-[12px]">
+          {session.user.role === USER_ROLE.Coach && (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
+              >
+                GỢI Ý BÀI TẬP AI (C05)
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.COACH.PLANS)}
+              >
+                KẾ HOẠCH TẬP LUYỆN (C04)
+              </Button>
+            </>
+          )}
           <Button
             type="button"
-            variant="primary"
+            variant={session.user.role === USER_ROLE.Coach ? 'secondary' : 'primary'}
             onClick={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
           >
             ĐỔI MẬT KHẨU (A05)
@@ -213,6 +253,9 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
+      [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
+      [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
+      [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
@@ -446,6 +489,43 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+
+    case ROUTES.COACH.PLANS:
+    case ROUTES.COACH.AI_RECOMMENDATIONS: {
+      if (!isAuthenticated || !session) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      if (session.user.role !== USER_ROLE.Coach && session.user.role !== USER_ROLE.Manager) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình này chỉ dành cho Huấn luyện viên hoặc Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+      if (pathname === ROUTES.COACH.PLANS) {
+        return (
+          <CoachTrainingPlansPage
+            initialClassId={routeState.classId}
+            highlightPlanId={routeState.highlightPlanId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      }
+      return (
+        <CoachAiRecommendationPage
+          initialClassId={routeState.classId}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
+      )
+    }
 
     case ROUTES.MANAGER.MEMBERS:
     case ROUTES.MANAGER.STAFF:
