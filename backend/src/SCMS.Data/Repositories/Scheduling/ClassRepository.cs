@@ -128,7 +128,7 @@ public class ClassRepository : IClassRepository
             .FirstOrDefaultAsync(u =>
                 u.Id == coachId &&
                 u.Status == ActiveStatuses.Active &&
-                u.Role.Code == "COACH", ct);
+                u.Role.Code == RoleCodes.Coach, ct);
     }
 
     public async Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(

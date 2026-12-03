@@ -119,7 +119,7 @@ public class PublicPortalRepository : IPublicPortalRepository
     {
         IQueryable<User> query = _db.Users
             .AsNoTracking()
-            .Where(u => u.Status == ActiveStatuses.Active && u.Role.Code == "COACH");
+            .Where(u => u.Status == ActiveStatuses.Active && u.Role.Code == RoleCodes.Coach);
 
         if (sportId.HasValue)
         {
@@ -154,7 +154,7 @@ public class PublicPortalRepository : IPublicPortalRepository
         var row = await _db.Users
             .AsNoTracking()
             .Include(u => u.CoachProfile)
-            .Where(u => u.Id == id && u.Status == ActiveStatuses.Active && u.Role.Code == "COACH")
+            .Where(u => u.Id == id && u.Status == ActiveStatuses.Active && u.Role.Code == RoleCodes.Coach)
             .Select(u => new
             {
                 Coach = u,

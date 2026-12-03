@@ -88,6 +88,15 @@ public class MembershipPlanRepository : IMembershipPlanRepository
 
     public Task<MembershipPlan?> GetByIdAsync(int id, CancellationToken ct = default)
     {
+        // Read-only lookup (e.g. MembershipService loads the plan before selling it).
+        return _db.MembershipPlans
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null, ct);
+    }
+
+    public Task<MembershipPlan?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        // Tracked: MembershipPlanService changes this entity and then saves.
         return _db.MembershipPlans.FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null, ct);
     }
 
