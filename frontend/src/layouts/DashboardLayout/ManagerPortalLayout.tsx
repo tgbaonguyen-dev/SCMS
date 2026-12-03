@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react'
-import { ROUTES } from '@/config/routes'
-import { useLogout } from '@/features/auth/hooks/useLogout'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
-import { useAuth } from '@/hooks/useAuth'
-import { managerManagementNav } from '@/pages/manager/managerManagementNav'
-import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
 
 export type ManagerNavId = 'home' | 'reports' | 'audit-logs' | 'settings' | 'password'
 
@@ -19,49 +14,19 @@ export interface ManagerPortalLayoutProps {
   children: ReactNode
 }
 
-const ACTIVE_PATH_MAP: Record<ManagerNavId, string> = {
-  home: ROUTES.MANAGER.HOME,
-  reports: ROUTES.MANAGER.REPORTS,
-  'audit-logs': ROUTES.MANAGER.AUDIT_LOGS,
-  settings: ROUTES.MANAGER.SETTINGS,
-  password: ROUTES.AUTH.CHANGE_PASSWORD,
-}
-
+/**
+ * Page header for Manager screens. The sidebar, topbar and menu come from InternalPortalRoute,
+ * so `activeNav`, `onNavigate` and `onLoggedOut` are not read here.
+ */
 export function ManagerPortalLayout({
-  activeNav,
   title,
   subtitle,
   badgeText,
-  onNavigate,
-  onLoggedOut,
   headerAction,
   children,
 }: ManagerPortalLayoutProps) {
-  const { session } = useAuth()
-  const { logout, isLoggingOut } = useLogout({ onLoggedOut })
-
-  const activePath = ACTIVE_PATH_MAP[activeNav]
-  const navItems: DashboardNavItem[] = [
-    ...managerManagementNav(activePath, onNavigate),
-    {
-      id: 'password',
-      label: 'Đổi mật khẩu',
-      active: activeNav === 'password',
-      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-    },
-  ]
-
   return (
-    <DashboardLayout
-      portalLabel="Cổng Quản lý"
-      navItems={navItems}
-      userFullName={session?.user.fullName ?? 'Quản lý'}
-      userEmail={session?.user.email ?? ''}
-      isLoggingOut={isLoggingOut}
-      onLogout={() => {
-        void logout()
-      }}
-    >
+    <>
       <div className="mb-[24px] flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
         <div className="flex flex-col gap-[6px]">
           {badgeText && (
@@ -79,7 +44,7 @@ export function ManagerPortalLayout({
         {headerAction && <div className="shrink-0">{headerAction}</div>}
       </div>
 
-      {children}
-    </DashboardLayout>
+      <div>{children}</div>
+    </>
   )
 }

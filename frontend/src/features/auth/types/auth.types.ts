@@ -39,6 +39,8 @@ export interface AuthSession {
   expiresAt: string
   mustChangePassword: boolean
   user: AuthUser
+  /** Client-side id of one sign-in. Token rotation and profile updates keep it. */
+  signInId?: string
 }
 
 export interface LoginRequest {
@@ -82,6 +84,8 @@ export interface LoginBannerState {
 
 export const LOGOUT_REASON = {
   Manual: 'manual',
+  /** Manual logout where the server did not confirm that the session ended. */
+  ManualUnconfirmed: 'manual_unconfirmed',
   SessionExpired: 'session_expired',
 } as const
 

@@ -56,6 +56,15 @@ const MOCK_ACCOUNTS: MockAccountRecord[] = [
     status: 'Active',
   },
   {
+    id: 'mock-coach-002',
+    fullName: 'Nguyễn Minh Quân',
+    email: 'quan.nguyen@kinetra.vn',
+    phone: '0989123456',
+    password: 'Matkhau2026',
+    role: USER_ROLE.Coach,
+    status: 'Active',
+  },
+  {
     id: 'mock-coach-001',
     fullName: 'Trần Đức Anh',
     email: 'anh.tran@kinetra.vn',
@@ -128,7 +137,10 @@ function toSession(account: MockAccountRecord): LoginResponse {
       email: account.email,
       phone: account.phone,
       role: account.role,
-      permissions: [],
+      permissions:
+        account.role === USER_ROLE.Coach
+          ? ['ai.recommend', 'plan.manage', 'attendance.own', 'progress.note', 'message.send']
+          : [],
     },
   }
 }

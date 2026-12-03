@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
+import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  downloadInvoicePdfApi,
+  getInvoiceDetailApi,
+  getMyInvoicesApi,
+  mapInvoiceDtoToReceiptUi,
+} from '@/features/payments/api/paymentsApi'
 import { RECEIPT_STATUS, type ReceiptRecord } from '@/features/payments/types/payment.types'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -30,111 +37,130 @@ function getReceiptStatusMeta(status: ReceiptRecord['status']): {
 }
 
 function buildPrintableA5Html(receipt: ReceiptRecord): string {
-  const paymentLabel = receipt.paymentMethod === 'VietQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'
-  return `<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8" />
-  <title>Biên nhận ${receipt.receiptCode} — Kinetra Sports Center</title>
-  <style>
-    @page { size: A5 portrait; margin: 12mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
-      color: #111;
-      margin: 0;
-      padding: 20px;
-      background: #fff;
-    }
-    .sheet {
-      max-width: 520px;
-      margin: 0 auto;
-      border: 1.5px solid #222;
-      padding: 22px 24px;
-    }
-    .top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 2px solid #ff7a00;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-    }
-    .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; color: #111; }
-    .brand span { color: #ff7a00; }
-    .sub { font-size: 11px; color: #555; margin-top: 2px; }
-    .code { text-align: right; font-size: 12px; font-weight: 700; color: #ff7a00; }
-    h1 { font-size: 17px; text-transform: uppercase; text-align: center; margin: 10px 0 4px; letter-spacing: 0.6px; }
-    .disclaimer {
-      text-align: center;
-      font-size: 11px;
-      font-style: italic;
-      color: #555;
-      margin: 0 0 18px;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 16px; }
-    th, td { padding: 8px 6px; border-bottom: 1px solid #e5e5e5; text-align: left; }
-    th { color: #555; font-weight: 600; width: 38%; }
-    .amount { font-size: 18px; font-weight: 800; color: #111; }
-    .footer {
-      margin-top: 20px;
-      padding-top: 12px;
-      border-top: 1px dashed #bbb;
-      font-size: 11px;
-      color: #555;
-      display: flex;
-      justify-content: space-between;
-    }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="top">
-      <div>
-        <div class="brand"><span>⚡</span> KINETRA SPORTS CENTER</div>
-        <div class="sub">128 Nguyễn Cơ Thạch, Thủ Đức, TP.HCM · Hotline: 1900 6868</div>
-      </div>
-      <div class="code">
-        ${receipt.receiptCode}<br/>
-        <span style="color:#555;font-weight:500;">Ngày: ${formatDateVn(receipt.issuedAtIso)}</span>
-      </div>
-    </div>
-    <h1>BIÊN NHẬN THANH TOÁN NỘI BỘ</h1>
-    <p class="disclaimer">Biên nhận nội bộ, không phải hóa đơn điện tử (UC38)</p>
-    <table>
-      <tr><th>Học viên</th><td>${receipt.memberName} (${receipt.memberCode})</td></tr>
-      <tr><th>Mã đơn hàng</th><td>${receipt.orderCode}</td></tr>
-      <tr><th>Nội dung thu</th><td>${receipt.itemDescription}</td></tr>
-      <tr><th>Phương thức</th><td>${paymentLabel}</td></tr>
-      ${receipt.collectorName ? `<tr><th>Nhân viên thu</th><td>${receipt.collectorName}</td></tr>` : ''}
-      <tr><th>Số tiền đã thu</th><td class="amount">${formatVnd(receipt.amountVnd)}</td></tr>
-    </table>
-    <div class="footer">
-      <span>Trạng thái: Đã xác nhận thu tiền</span>
-      <span>Kinetra SCMS · Mẫu A5</span>
-    </div>
-  </div>
-  <script>window.onload = function(){ window.print(); };</script>
-</body>
-</html>`
+  const paymentLabel =
+    receipt.paymentMethod === 'VietQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${receipt.receiptCode}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${receipt.receiptCode})</h1><p style="text-align:center;font-size:11px;color:#555">Biên nhận nội bộ, không phải hóa đơn điện tử (UC38)</p><table><tr><th>Học viên</th><td>${receipt.memberName} (${receipt.memberCode})</td></tr><tr><th>Mã đơn</th><td>${receipt.orderCode}</td></tr><tr><th>Nội dung</th><td>${receipt.itemDescription}</td></tr><tr><th>Phương thức</th><td>${paymentLabel}</td></tr><tr><th>Số tiền</th><td><strong>${formatVnd(receipt.amountVnd)}</strong></td></tr><tr><th>Ngày phát hành</th><td>${formatDateVn(receipt.issuedAtIso)}</td></tr></table></div><script>window.onload=function(){window.print();};</script></body></html>`
 }
 
 /**
- * Screen: M11 · Biên nhận của tôi (Danh sách + Xem chi tiết + Xuất PDF A5) | UC38 | Figma: 37:245
+ * Screen: M11 · Biên nhận của tôi (Danh sách + Xem chi tiết + Tải PDF A5 từ QuestPDF) | UC38
+ * Wired to GET /api/invoices, GET /api/invoices/{id}, GET /api/invoices/{id}/pdf
+ * (falls back to MemberPortalContext when env.useMockPayments is true before BE Flow 3 merges).
  */
 export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps) {
-  const { receipts, downloadReceiptPdf } = useMemberPortal()
+  const { receipts: mockReceipts } = useMemberPortal()
   const { showToast } = useToast()
 
+  const useMockFlow = env.useMockApi || env.useMockPayments
+
+  const [apiReceipts, setApiReceipts] = useState<ReceiptRecord[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [page, setPage] = useState(1)
+  const pageSize = 20
+
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [methodFilter, setMethodFilter] = useState<'all' | 'VietQR' | 'Cash'>('all')
+
+  const receipts = useMockFlow ? mockReceipts : apiReceipts
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
-    () => receipts[0]?.id ?? null,
+    () => (useMockFlow ? mockReceipts[0]?.id ?? null : null),
   )
+  const [selectedDetail, setSelectedDetail] = useState<ReceiptRecord | null>(null)
+  const [isLoading, setIsLoading] = useState(!useMockFlow)
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const loadInvoices = useCallback(
+    async (signal?: AbortSignal) => {
+      if (useMockFlow) return
+      if (fromDate && toDate && fromDate > toDate) {
+        setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
+        return
+      }
+      setIsLoading(true)
+      setErrorMsg(null)
+      try {
+        const res = await getMyInvoicesApi(
+          {
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+            page,
+            pageSize,
+          },
+          signal,
+        )
+        if (!signal?.aborted) {
+          const mapped = (res.items ?? []).map(mapInvoiceDtoToReceiptUi)
+          setApiReceipts(mapped)
+          setTotalCount(res.totalCount ?? mapped.length)
+          if (mapped.length > 0) {
+            setSelectedReceiptId((prev) =>
+              prev && mapped.some((r) => r.id === prev) ? prev : mapped[0].id,
+            )
+          } else {
+            setSelectedReceiptId(null)
+            setSelectedDetail(null)
+          }
+        }
+      } catch (err) {
+        if (!signal?.aborted) {
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải danh sách biên nhận.')
+        }
+      } finally {
+        if (!signal?.aborted) setIsLoading(false)
+      }
+    },
+    [fromDate, toDate, page, useMockFlow],
+  )
+
+  useEffect(() => {
+    if (useMockFlow) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void loadInvoices(controller.signal)
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [loadInvoices, useMockFlow])
+
+  // Fetch full detail via GET /api/invoices/{id} whenever selection changes (real API mode)
+  useEffect(() => {
+    if (useMockFlow || !selectedReceiptId) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setIsLoadingDetail(true)
+      void getInvoiceDetailApi(selectedReceiptId, controller.signal)
+        .then((dto) => {
+          if (!controller.signal.aborted) {
+            setSelectedDetail(mapInvoiceDtoToReceiptUi(dto))
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            const fallbackFromList = apiReceipts.find((r) => r.id === selectedReceiptId) ?? null
+            setSelectedDetail(fallbackFromList)
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsLoadingDetail(false)
+        })
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [apiReceipts, selectedReceiptId, useMockFlow])
 
   const filteredReceipts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return receipts.filter((r) => {
+      if (fromDate && r.issuedAtIso.slice(0, 10) < fromDate) return false
+      if (toDate && r.issuedAtIso.slice(0, 10) > toDate) return false
       if (methodFilter !== 'all' && r.paymentMethod !== methodFilter) return false
       if (
         q &&
@@ -146,113 +172,153 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       }
       return true
     })
-  }, [methodFilter, receipts, searchQuery])
+  }, [fromDate, methodFilter, receipts, searchQuery, toDate])
 
-  const selectedReceipt =
-    filteredReceipts.find((r) => r.id === selectedReceiptId) ?? filteredReceipts[0] ?? null
+  const selectedReceipt = useMockFlow
+    ? (filteredReceipts.find((r) => r.id === selectedReceiptId) ?? filteredReceipts[0] ?? null)
+    : (selectedDetail ??
+      filteredReceipts.find((r) => r.id === selectedReceiptId) ??
+      filteredReceipts[0] ??
+      null)
+
+  const totalPages = useMockFlow ? 1 : Math.max(1, Math.ceil(totalCount / pageSize))
 
   const handleDownloadPdf = async (receipt: ReceiptRecord) => {
-    if (!env.useMockApi && !env.useMockPayments) {
-      const apiResult = await downloadReceiptPdf(receipt.id)
-      if (apiResult.ok && apiResult.data) {
-        const url = URL.createObjectURL(apiResult.data.blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = apiResult.data.filename ?? `${receipt.receiptCode}.pdf`
-        link.click()
-        URL.revokeObjectURL(url)
+    if (useMockFlow) {
+      const html = buildPrintableA5Html(receipt)
+      const printWin = window.open('', '_blank', 'width=680,height=860')
+      if (printWin) {
+        printWin.document.open()
+        printWin.document.write(html)
+        printWin.document.close()
         showToast({
           variant: 'success',
-          title: `Đã tải biên nhận PDF ${receipt.receiptCode}`,
-          description: 'Tệp PDF khổ A5 từ máy chủ đã được tải xuống.',
+          title: `Đang mở bản in PDF A5 — ${receipt.receiptCode}`,
+          description: 'Chọn "Lưu dưới dạng PDF (Save as PDF)" trong hộp thoại in để tải tệp.',
         })
         return
       }
-      showToast({
-        variant: 'error',
-        title: 'Không thể tải PDF từ máy chủ',
-        description: apiResult.error ?? 'Vui lòng thử lại sau.',
-      })
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${receipt.receiptCode}.html`
+      link.click()
+      URL.revokeObjectURL(url)
       return
     }
 
-    const html = buildPrintableA5Html(receipt)
-    const printWin = window.open('', '_blank', 'width=680,height=860')
-    if (printWin) {
-      printWin.document.open()
-      printWin.document.write(html)
-      printWin.document.close()
+    setDownloadingId(receipt.id)
+    try {
+      const result = await downloadInvoicePdfApi(receipt.id)
+      const url = URL.createObjectURL(result.blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = result.filename ?? `${receipt.receiptCode}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       showToast({
         variant: 'success',
-        title: `Đang mở bản in PDF A5 — ${receipt.receiptCode}`,
-        description: 'Chọn "Lưu dưới dạng PDF (Save as PDF)" trong hộp thoại in để tải tệp.',
+        title: `Đã tải biên nhận PDF ${receipt.receiptCode}`,
+        description: 'Tệp PDF khổ A5 từ máy chủ đã được tải xuống.',
       })
-      return
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Không thể tải PDF biên nhận',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại sau.',
+      })
+    } finally {
+      setDownloadingId(null)
     }
-
-    // Fallback: download clean printable HTML file if popup was blocked
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${receipt.receiptCode}.html`
-    link.click()
-    URL.revokeObjectURL(url)
-    showToast({
-      variant: 'info',
-      title: `Đã tải biên nhận ${receipt.receiptCode}`,
-      description: 'Mở tệp vừa tải và nhấn Ctrl+P để lưu PDF khổ A5.',
-    })
   }
 
   return (
     <MemberPortalLayout
       activeNav="receipts"
       title="BIÊN NHẬN THANH TOÁN CỦA TÔI"
-      subtitle="Chứng từ nội bộ xác nhận đã thu tiền (không phải hóa đơn điện tử). Tải bản PDF khổ A5 bất cứ lúc nào."
+      subtitle="Chứng từ nội bộ xác nhận đã thu tiền (không phải hóa đơn điện tử). Tải bản PDF khổ A5 trực tiếp từ máy chủ bất cứ lúc nào."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* Search & Filter Row */}
-      <section className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[16px] backdrop-blur-[8px] sm:flex-row sm:items-center sm:justify-between">
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
-          className="h-[40px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none sm:max-w-[380px]"
-        />
+      {/* Search & Date Range Filter Row */}
+      <section className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[16px] backdrop-blur-[8px]">
+        <div className="flex flex-wrap items-end justify-between gap-[12px]">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
+            className="h-[40px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none sm:max-w-[340px]"
+          />
 
-        <div className="flex items-center gap-[8px]">
-          {(
-            [
-              { id: 'all', label: 'Tất cả' },
-              { id: 'VietQR', label: 'VietQR' },
-              { id: 'Cash', label: 'Tiền mặt' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setMethodFilter(item.id)}
-              className={`rounded-[4px] border px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase transition-colors ${
-                methodFilter === item.id
-                  ? 'border-brand-orange bg-bg-elevated text-brand-orange'
-                  : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          <div className="flex flex-wrap items-end gap-[10px]">
+            <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-muted">
+              <span>Từ ngày</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value)
+                  setPage(1)
+                }}
+                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-input px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-muted">
+              <span>Đến ngày</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value)
+                  setPage(1)
+                }}
+                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-input px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+              />
+            </label>
+            <div className="flex items-center gap-[6px]">
+              {(
+                [
+                  { id: 'all', label: 'Tất cả' },
+                  { id: 'VietQR', label: 'VietQR' },
+                  { id: 'Cash', label: 'Tiền mặt' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setMethodFilter(item.id)}
+                  className={`h-[38px] cursor-pointer rounded-[4px] border px-[12px] font-sans text-[12px] font-semibold uppercase transition-colors ${
+                    methodFilter === item.id
+                      ? 'border-brand-orange bg-bg-elevated text-brand-orange'
+                      : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
+      {errorMsg && (
+        <InlineBanner variant="error" title="Không tải được biên nhận" description={errorMsg} />
+      )}
+
       <div className="grid grid-cols-1 items-start gap-[24px] xl:grid-cols-[1fr_400px]">
-        {/* Receipts List Table (Figma 37:279) */}
+        {/* Receipts List Table */}
         <section className="flex flex-col gap-[8px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
-          {filteredReceipts.length === 0 ? (
+          {isLoading ? (
             <p className="py-[24px] text-center font-sans text-[14px] text-text-secondary">
-              Không tìm thấy biên nhận nào phù hợp.
+              Đang tải danh sách biên nhận...
+            </p>
+          ) : filteredReceipts.length === 0 ? (
+            <p className="py-[24px] text-center font-sans text-[14px] text-text-secondary">
+              Chưa có biên nhận thanh toán nào phù hợp.
             </p>
           ) : (
             <div className="flex flex-col divide-y divide-border-subtle/60">
@@ -300,10 +366,12 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                       <Button
                         type="button"
                         variant="secondary"
+                        isLoading={downloadingId === receipt.id}
+                        loadingText="ĐANG TẢI..."
                         onClick={(e) => {
                           e.stopPropagation()
                           setSelectedReceiptId(receipt.id)
-                          handleDownloadPdf(receipt)
+                          void handleDownloadPdf(receipt)
                         }}
                       >
                         TẢI PDF
@@ -314,6 +382,30 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               })}
             </div>
           )}
+
+          {totalPages > 1 && (
+            <div className="mt-[12px] flex items-center justify-end gap-[10px] border-t border-border-subtle/60 pt-[12px]">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Trang trước
+              </Button>
+              <span className="font-sans text-[13px] text-text-secondary">
+                Trang {page} / {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Trang sau
+              </Button>
+            </div>
+          )}
         </section>
 
         {/* Interactive A5 Receipt Preview Panel (UC38) */}
@@ -322,7 +414,9 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
             <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
               XEM TRƯỚC BIÊN NHẬN A5
             </span>
-            <span className="font-sans text-[11px] text-text-muted">UC38 · Nội bộ</span>
+            <span className="font-sans text-[11px] text-text-muted">
+              {isLoadingDetail ? 'Đang tải chi tiết...' : 'UC38 · Nội bộ'}
+            </span>
           </div>
 
           {selectedReceipt ? (
@@ -398,7 +492,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                 type="button"
                 variant="primary"
                 fullWidth
-                onClick={() => handleDownloadPdf(selectedReceipt)}
+                isLoading={downloadingId === selectedReceipt.id}
+                loadingText="ĐANG TẢI PDF..."
+                onClick={() => {
+                  void handleDownloadPdf(selectedReceipt)
+                }}
               >
                 XUẤT / TẢI PDF KHỔ A5
               </Button>
