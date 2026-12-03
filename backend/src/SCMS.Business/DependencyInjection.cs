@@ -60,7 +60,41 @@ public static class DependencyInjection
         // Training & AI services
         services.AddScoped<ITrainingCoreService, TrainingCoreService>();
         services.AddScoped<ITrainingExtendedService, TrainingExtendedService>();
-        services.AddSingleton<IAiClient, MockAiClient>();
+
+        // Load Gemini settings from appsettings.json / appsettings.Local.json.
+        // If Gemini:ApiKey is empty, automatically use MockAiClient so dev & tests work without a key.
+        var geminiOptions = new GeminiOptions
+        {
+            ApiKey = configuration["Gemini:ApiKey"] ?? string.Empty,
+            Model = string.IsNullOrWhiteSpace(configuration["Gemini:Model"])
+                ? "gemini-4-hydrogen"
+                : configuration["Gemini:Model"]!,
+            FileSearchStoreName = configuration["Gemini:FileSearchStoreName"] ?? string.Empty,
+            TimeoutSeconds = int.TryParse(configuration["Gemini:TimeoutSeconds"], out int seconds) && seconds > 0
+                ? seconds
+                : 60,
+            MaxRequestsPerMinute = int.TryParse(configuration["Gemini:MaxRequestsPerMinute"], out int rpm) && rpm > 0
+                ? rpm
+                : 4,
+            MaxRequestsPerDay = int.TryParse(configuration["Gemini:MaxRequestsPerDay"], out int rpd) && rpd >= 0
+                ? rpd
+                : 40,
+            MinDelayBetweenCallsSeconds = int.TryParse(configuration["Gemini:MinDelayBetweenCallsSeconds"], out int delay) && delay >= 0
+                ? delay
+                : 5
+        };
+        services.AddSingleton(geminiOptions);
+
+        if (string.IsNullOrWhiteSpace(geminiOptions.ApiKey))
+        {
+            services.AddSingleton<IAiClient, MockAiClient>();
+        }
+        else
+        {
+            services.AddSingleton<IAiClient, GeminiAiClient>();
+        }
+
+        services.AddTransient<GeminiKnowledgeSyncService>();
 
         return services;
     }

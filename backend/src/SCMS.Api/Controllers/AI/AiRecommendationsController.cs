@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Training.Core;
@@ -26,6 +27,7 @@ public class AiRecommendationsController : ControllerBase
 
     // TODO: enforce ai.recommend once Identity/RBAC merges.
     [HttpPost]
+    [EnableRateLimiting("ai")]
     public async Task<ActionResult<AiRecommendationDto>> Create(
         [FromBody] CreateAiRecommendationRequest request,
         CancellationToken ct)

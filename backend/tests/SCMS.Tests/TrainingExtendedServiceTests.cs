@@ -48,10 +48,16 @@ public class TrainingExtendedServiceTests
     public async Task MockAiClientGeneratesExercises()
     {
         var client = new MockAiClient();
-        IReadOnlyList<AiExerciseSuggestion> suggestions = await client.GenerateExercisesAsync(
-            "Yoga", "BASIC", "Tăng dẻo dai", "Đau nhẹ lưng dưới");
+        IReadOnlyList<AiExerciseSuggestion> suggestions = await client.GenerateExercisesAsync(new AiExerciseRequest
+        {
+            SportName = "Yoga",
+            Level = "BASIC",
+            TrainingGoal = "Tăng dẻo dai",
+            ExtraPrompt = "Đau nhẹ lưng dưới"
+        });
 
         Assert.Equal(4, suggestions.Count);
         Assert.Contains(suggestions, s => s.Notes.Contains("Đau nhẹ lưng dưới"));
+        Assert.All(suggestions, s => Assert.False(string.IsNullOrWhiteSpace(s.SourceReference)));
     }
 }

@@ -1,7 +1,7 @@
 id: UC49
 name: Gợi ý bài tập bằng AI
 priority: Could Have
-actors: "Huấn luyện viên (quyền `ai.recommend`) (chính); Dịch vụ AI (phụ, phiên bản này dùng bản giả lập)"
+actors: "Huấn luyện viên (quyền `ai.recommend`) (chính); Dịch vụ AI (phụ: Gemini API + File Search trên bộ giáo trình chính thống, có bản giả lập dự phòng)"
 summary: Huấn luyện viên nhận danh sách bài tập gợi ý cho một học viên hoặc cả lớp từ Dịch vụ AI, dựa trên dữ liệu đã ẩn danh, rồi duyệt và đưa phần đã chọn vào kế hoạch tập.
 trigger: Huấn luyện viên chọn "Gợi ý bài tập" trên học viên, trên lớp, hoặc khi đang soạn kế hoạch tập (UC44).
 pre:
@@ -59,7 +59,7 @@ rules:
   - AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).
   - Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).
   - Mỗi Huấn luyện viên có tối đa 20 lần gợi ý mỗi ngày, cấu hình được ở Phụ lục B. Lần lỗi không tính (FR-5.6).
-  - Phiên bản này dùng bản giả lập trả kết quả mẫu (FR-5.8, NFR-5).
+  - Dịch vụ AI tích hợp Gemini API (`gemini-4-hydrogen`) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).
 data:
   - [Phạm vi, "", Có, Cả lớp hoặc một học viên đã thanh toán của lớp, Một học viên]
   - [Yêu cầu thêm, Gợi ý hướng cho AI, Không, Tối đa 500 ký tự, Tập trung sức bền]

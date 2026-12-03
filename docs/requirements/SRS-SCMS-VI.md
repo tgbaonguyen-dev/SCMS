@@ -349,7 +349,7 @@ Phạm vi theo các luồng của đề bài:
 | Flow 2 | Đăng ký lớp và quản lý lịch | Bắt buộc | Trong phạm vi |
 | Flow 3 | Thanh toán và báo cáo | Bắt buộc | Trong phạm vi |
 | Flow 4 | Luyện tập và điểm danh | Tùy chọn | Trong phạm vi |
-| Flow 5 | AI gợi ý bài tập | Tùy chọn | Trong phạm vi, dùng bản giả lập |
+| Flow 5 | AI gợi ý bài tập | Tùy chọn | Trong phạm vi (Gemini API + File Search giáo trình, có bản giả lập dự phòng) |
 | Flow 6 | Trợ lý AI hỏi đáp | Tùy chọn | Ngoài phạm vi |
 
 <a id="table-1-1"></a>
@@ -358,7 +358,7 @@ Phạm vi theo các luồng của đề bài:
 
 **Ngoài phạm vi** của phiên bản này:
 
-- Nhiều chi nhánh. Tập kèm 1-1 (PT). Trợ lý AI hỏi đáp (Flow 6). Tích hợp mô hình ngôn ngữ lớn (LLM) thật.
+- Nhiều chi nhánh. Tập kèm 1-1 (PT). Trợ lý AI hỏi đáp (Flow 6).
 - Thanh toán bằng thẻ hoặc ví khác ngoài VietQR. Ví, số dư, nạp tiền. Tự động chuyển tiền hoàn.
 - Kiểm soát ra vào tại cổng (chặn người không có gói, ghi giờ ra), giới hạn sức chứa hạ tầng.
 - Lộ trình học nhiều giai đoạn, quản lý trình độ từng học viên, đánh giá Đạt/Chưa đạt.
@@ -427,6 +427,8 @@ Phạm vi theo các luồng của đề bài:
 11. Bệnh viện Đa khoa Tâm Anh, *Đo InBody: các chỉ số thành phần cơ thể*: https://tamanhhospital.vn/do-inbody/.
 12. VnExpress, *Kiểm tra InBody để làm gì?*: https://vnexpress.net/kiem-tra-inbody-de-lam-gi-4797090.html.
 13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và dịch vụ gửi Email SMTP/API (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
+14. U.S. Department of Health and Human Services (HHS), *Physical Activity Guidelines for Americans, 2nd Edition*: https://health.gov/sites/default/files/2019-09/Physical_Activity_Guidelines_2nd_edition.pdf.
+15. Bộ giáo trình huấn luyện chính thống (nguồn tri thức ràng buộc cho AI gợi ý bài tập `UC49` qua Gemini File Search): Ministry of AYUSH – Government of India (*Common Yoga Protocol*); FIBA / WABC (*Basketball Coaches Manual*); FIVB (*Coaches Manual Level I & II*); Special Olympics International (*Swimming 2020, Powerlifting 2022, Badminton 2026, Table Tennis, Tennis Coaching Guides*).
 
 Tài liệu 5 đến 12 là căn cứ cho bộ chỉ số cơ thể và khai báo sức khỏe (FR-1.23, FR-1.24). Các đường dẫn được truy cập ngày 30/11/2026.
 
@@ -477,7 +479,7 @@ Hệ thống có năm tác nhân là người và năm tác nhân là hệ thố
 | Quản lý (Center Manager) | Người | Toàn quyền: danh mục, khóa học, lớp, lịch, phòng, nhân sự, phân quyền, cấu hình, báo cáo, nhật ký |
 | Dịch vụ thanh toán VietQR | Hệ thống | Tạo mã QR, gọi webhook khi khách trả tiền, cho tra cứu giao dịch |
 | Dịch vụ Email | Hệ thống | Gửi OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) và gửi thông báo cho người dùng |
-| Dịch vụ AI | Hệ thống | Trả gợi ý bài tập. Phiên bản này dùng bản giả lập |
+| Dịch vụ AI | Hệ thống | Trả gợi ý bài tập qua Gemini API + File Search trên bộ giáo trình chính thống (có bản giả lập dự phòng khi chạy cục bộ/kiểm thử) |
 | Bộ lập lịch | Hệ thống | Chạy các tác vụ tự động theo thời gian (mục <a href="#tac-vu-tu-dong">2.12</a>) |
 
 <a id="table-2-1"></a>
@@ -619,7 +621,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-5.5 | Gọi AI chạy nền với trạng thái `Đang xử lý → Xong` hoặc `Lỗi`. Mỗi lần gợi ý được lưu để đối chiếu |
 | FR-5.6 | Giới hạn số lần gợi ý của mỗi Huấn luyện viên mỗi ngày |
 | FR-5.7 | Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-1.6) |
-| FR-5.8 | Phiên bản hiện tại dùng **bản giả lập** trả kết quả mẫu. Tích hợp LLM thật làm sau |
+| FR-5.8 | Tích hợp **Gemini API (`gemini-4-hydrogen`) + File Search** trên bộ giáo trình thể thao chính thống (lọc theo môn và khung an toàn chung), có bản giả lập dự phòng khi chưa cấu hình khóa API |
 
 <a id="table-2-6"></a>
 
@@ -3938,7 +3940,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tên use case</th><td colspan="3">Gợi ý bài tập bằng AI</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Could Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên (quyền <code>ai.recommend</code>) (chính); Dịch vụ AI (phụ, phiên bản này dùng bản giả lập)</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên (quyền <code>ai.recommend</code>) (chính); Dịch vụ AI (phụ: Gemini API + File Search trên bộ giáo trình chính thống, có bản giả lập dự phòng)</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên nhận danh sách bài tập gợi ý cho một học viên hoặc cả lớp từ Dịch vụ AI, dựa trên dữ liệu đã ẩn danh, rồi duyệt và đưa phần đã chọn vào kế hoạch tập.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Huấn luyện viên chọn &quot;Gợi ý bài tập&quot; trên học viên, trên lớp, hoặc khi đang soạn kế hoạch tập (UC44).</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">Huấn luyện viên đã đăng nhập, có quyền <code>ai.recommend</code> và phụ trách lớp.</td></tr>
@@ -3972,7 +3974,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R3</td><td colspan="3">AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Mỗi Huấn luyện viên có tối đa 20 lần gợi ý mỗi ngày, cấu hình được ở Phụ lục B. Lần lỗi không tính (FR-5.6).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Phiên bản này dùng bản giả lập trả kết quả mẫu (FR-5.8, NFR-5).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Dịch vụ AI tích hợp Gemini API (<code>gemini-4-hydrogen</code>) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).</td></tr>
 </table>
 
 <a id="table-2-104"></a>
@@ -4526,7 +4528,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 |:-:|---|---|
 | 1 | Nhà cung cấp VietQR có webhook | Ưu tiên nhà cung cấp hủy được QR khi hết hạn và có API tra cứu giao dịch. Giao diện tích hợp thanh toán giữ nguyên |
 | 2 | Nhà cung cấp Email SMTP/API gửi OTP thật khi demo | Đề xuất Gmail SMTP (App Password) hoặc Resend/Brevo free tier (miễn phí, chạy thật ngay khi demo) |
-| 3 | Nhà cung cấp và khóa API của LLM | Chưa tính ở phiên bản này |
+| 3 | Nhà cung cấp và khóa API của LLM | Đã chốt dùng Gemini API (`gemini-4-hydrogen` + File Search Store trên 10 giáo trình PDF chính thống); khóa API cấu hình ở `appsettings.Local.json` (có `MockAiClient` dự phòng) |
 | 4 | Biểu đồ use case, biểu đồ hoạt động, biểu đồ trạng thái | Đang để chỗ trống, nhóm bổ sung sau |
 | 5 | Các giả định thiết kế ở Phụ lục E | Cần nhóm duyệt. Giả định nào bị bác thì sửa use case tương ứng |
 

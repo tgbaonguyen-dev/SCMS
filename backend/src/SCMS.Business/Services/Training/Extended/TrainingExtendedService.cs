@@ -24,6 +24,7 @@ public class TrainingExtendedService : ITrainingExtendedService
     private readonly ITrainingCoreService _coreService;
     private readonly IClassRepository _classRepository;
     private readonly IAiClient _aiClient;
+    private readonly GeminiOptions _geminiOptions;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<SaveBodyMeasurementRequest> _bodyValidator;
@@ -35,6 +36,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         ITrainingCoreService coreService,
         IClassRepository classRepository,
         IAiClient aiClient,
+        GeminiOptions geminiOptions,
         IUnitOfWork unitOfWork,
         ICurrentUserAccessor currentUser,
         IValidator<SaveBodyMeasurementRequest> bodyValidator,
@@ -45,6 +47,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         _coreService = coreService;
         _classRepository = classRepository;
         _aiClient = aiClient;
+        _geminiOptions = geminiOptions;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _bodyValidator = bodyValidator;
@@ -424,7 +427,19 @@ public class TrainingExtendedService : ITrainingExtendedService
         AiQuotaDto quota = await GetAiQuotaAsync(ct);
         if (quota.Remaining <= 0)
         {
-            throw new BusinessException($"Đã hết hạn mức {quota.DailyLimit} lượt gợi ý AI trong ngày.");
+            throw new RateLimitException($"Đã hết hạn mức {quota.DailyLimit} lượt gợi ý AI trong ngày. Bạn có thể dùng lại sau 00:00.");
+        }
+
+        // Extra protection for a single shared Gemini API key: cap total daily calls across all coaches.
+        if (_geminiOptions.MaxRequestsPerDay > 0)
+        {
+            DateTime todayStartUtc = ScheduleTimeHelper.VietnamDayStartUtc(ScheduleTimeHelper.TodayVietnam());
+            int totalToday = await _extendedRepository.CountAllAiRequestsSinceAsync(todayStartUtc, ct);
+            if (totalToday >= _geminiOptions.MaxRequestsPerDay)
+            {
+                throw new RateLimitException(
+                    $"Hệ thống đã chạm trần {_geminiOptions.MaxRequestsPerDay} lượt AI trong ngày để bảo vệ hạn mức API key. Vui lòng thử lại vào ngày mai.");
+            }
         }
 
         Class? cls = await _extendedRepository.GetClassForAiAsync(request.ClassId, ct);
@@ -465,18 +480,64 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
 
         string sportName = cls.Course.Sport?.Name ?? "Thể thao";
+        string courseLevel = cls.Course.Level ?? CourseLevels.Basic;
+
         // Anonymized snapshot — strictly zero PII, zero PAR-Q+, zero vitals.
         var anonymizedContext = new
         {
             sport = sportName,
-            level = cls.Course.Level ?? CourseLevels.Basic,
+            level = courseLevel,
             standardSessions = cls.Course.StandardSessions,
+            learningOutcomes = cls.Course.LearningOutcome,
+            syllabus = cls.Course.Syllabus,
             scope,
             trainingGoal
         };
 
-        IReadOnlyList<AiExerciseSuggestion> suggestions = await _aiClient.GenerateExercisesAsync(
-            sportName, cls.Course.Level, trainingGoal, request.ExtraPrompt, ct);
+        var aiRequest = new AiExerciseRequest
+        {
+            SportName = sportName,
+            Level = courseLevel,
+            CourseSyllabus = cls.Course.Syllabus,
+            LearningOutcomes = cls.Course.LearningOutcome,
+            TrainingGoal = trainingGoal,
+            ExtraPrompt = request.ExtraPrompt
+        };
+
+        DateTime startedAt = DateTime.UtcNow;
+        IReadOnlyList<AiExerciseSuggestion> suggestions;
+        try
+        {
+            suggestions = await _aiClient.GenerateExercisesAsync(aiRequest, ct);
+        }
+        catch (Exception ex)
+        {
+            // UC49 Exception 3: failed AI call is recorded with FAILED status and does NOT count toward daily quota.
+            DateTime failedAt = DateTime.UtcNow;
+            var failedRec = new AiRecommendation
+            {
+                CoachId = _currentUser.UserId,
+                ClassId = cls.Id,
+                MemberId = targetMemberId,
+                RequestNote = string.IsNullOrWhiteSpace(request.ExtraPrompt) ? null : request.ExtraPrompt.Trim(),
+                ContextSnapshot = JsonSerializer.Serialize(anonymizedContext),
+                Status = AiStatuses.Failed,
+                ErrorMessage = ex.Message,
+                CountsTowardLimit = false,
+                CreatedAt = startedAt,
+                CompletedAt = failedAt
+            };
+            _extendedRepository.AddAiRecommendation(failedRec);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            _logger.LogError(ex, "AI recommendation failed for class {ClassId}", cls.Id);
+            if (ex is RateLimitException)
+            {
+                throw;
+            }
+
+            throw new BusinessException("Không thể tạo gợi ý AI lúc này. Lượt này không bị trừ vào hạn mức ngày, vui lòng thử lại sau.");
+        }
 
         DateTime now = DateTime.UtcNow;
         var rec = new AiRecommendation
@@ -489,14 +550,14 @@ public class TrainingExtendedService : ITrainingExtendedService
             Status = AiStatuses.Done,
             Result = JsonSerializer.Serialize(suggestions),
             CountsTowardLimit = true,
-            CreatedAt = now,
+            CreatedAt = startedAt,
             CompletedAt = now
         };
 
         _extendedRepository.AddAiRecommendation(rec);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Generated mock AI recommendation {RecId} for class {ClassId}", rec.Id, cls.Id);
+        _logger.LogInformation("Generated AI recommendation {RecId} for class {ClassId}", rec.Id, cls.Id);
 
         return AiRecommendationDto.From(rec);
     }

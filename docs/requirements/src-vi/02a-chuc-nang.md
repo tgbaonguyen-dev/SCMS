@@ -13,7 +13,7 @@ Hệ thống có năm tác nhân là người và năm tác nhân là hệ thố
 | Quản lý (Center Manager) | Người | Toàn quyền: danh mục, khóa học, lớp, lịch, phòng, nhân sự, phân quyền, cấu hình, báo cáo, nhật ký |
 | Dịch vụ thanh toán VietQR | Hệ thống | Tạo mã QR, gọi webhook khi khách trả tiền, cho tra cứu giao dịch |
 | Dịch vụ Email | Hệ thống | Gửi OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) và gửi thông báo cho người dùng |
-| Dịch vụ AI | Hệ thống | Trả gợi ý bài tập. Phiên bản này dùng bản giả lập |
+| Dịch vụ AI | Hệ thống | Trả gợi ý bài tập qua Gemini API + File Search trên bộ giáo trình chính thống (có bản giả lập dự phòng khi chạy cục bộ/kiểm thử) |
 | Bộ lập lịch | Hệ thống | Chạy các tác vụ tự động theo thời gian (mục {{REF:tac-vu-tu-dong}}) |
 
 {{BANG:Danh sách tác nhân}}
@@ -133,7 +133,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-5.5 | Gọi AI chạy nền với trạng thái `Đang xử lý → Xong` hoặc `Lỗi`. Mỗi lần gợi ý được lưu để đối chiếu |
 | FR-5.6 | Giới hạn số lần gợi ý của mỗi Huấn luyện viên mỗi ngày |
 | FR-5.7 | Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-1.6) |
-| FR-5.8 | Phiên bản hiện tại dùng **bản giả lập** trả kết quả mẫu. Tích hợp LLM thật làm sau |
+| FR-5.8 | Tích hợp **Gemini API (`gemini-4-hydrogen`) + File Search** trên bộ giáo trình thể thao chính thống (lọc theo môn và khung an toàn chung), có bản giả lập dự phòng khi chưa cấu hình khóa API |
 
 {{BANG:Yêu cầu chức năng Flow 5}}
 

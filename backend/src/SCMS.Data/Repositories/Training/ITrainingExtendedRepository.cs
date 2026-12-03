@@ -42,6 +42,8 @@ public interface ITrainingExtendedRepository
 
     Task<int> CountCoachAiRequestsSinceAsync(int coachId, DateTime sinceUtc, CancellationToken ct = default);
 
+    Task<int> CountAllAiRequestsSinceAsync(DateTime sinceUtc, CancellationToken ct = default);
+
     Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default);
 
     Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(
