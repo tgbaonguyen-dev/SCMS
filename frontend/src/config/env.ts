@@ -15,7 +15,11 @@ export const env = {
   /** Real Auth REST API (/api/auth/*) by default; opt-in mock only when VITE_USE_MOCK_AUTH=true. */
   useMockAuth:
     import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_AUTH, useMockApi),
-  /** Real Payments/Invoices API (/api/orders/*, /api/invoices/*) by default. */
+  /**
+   * Temporary mock exception for Flow 3 modules whose BE controllers are not yet merged on dev:
+   * /api/orders/* (M06 QR polling), /api/invoices/* (M11 receipts/PDF).
+   * Set VITE_USE_MOCK_PAYMENTS=false once BE Flow 3 merges.
+   */
   useMockPayments:
-    import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_PAYMENTS, useMockApi),
+    import.meta.env.DEV && parseBooleanFlag(import.meta.env.VITE_USE_MOCK_PAYMENTS, true),
 } as const

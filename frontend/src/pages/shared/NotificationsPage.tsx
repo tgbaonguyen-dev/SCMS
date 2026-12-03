@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
+import { ROUTES } from '@/config/routes'
+import { useLogout } from '@/features/auth/hooks/useLogout'
+import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getMyNotificationsApi,
   markAllNotificationsReadApi,
   markNotificationReadApi,
   type NotificationItemDto,
 } from '@/features/notifications/api/notificationsApi'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
+import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout/DashboardLayout'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { managerManagementNav } from '@/pages/manager/managerManagementNav'
 
 export interface NotificationsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -28,10 +33,12 @@ function formatVnDateTime(iso: string): string {
 }
 
 /**
- * Screen: X01 · Trang danh sách thông báo & đánh dấu đã đọc
+ * Screen: X01 · Trang danh sách thông báo & đánh dấu đã đọc (dùng chung cho mọi vai trò)
  * Wired directly to GET /api/notifications/me, PATCH /api/notifications/{id}/read, POST /api/notifications/me/read-all.
  */
 export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPageProps) {
+  const { session } = useAuth()
+  const { logout, isLoggingOut } = useLogout({ onLoggedOut })
   const { showToast } = useToast()
 
   const [unreadOnly, setUnreadOnly] = useState(false)
@@ -145,14 +152,8 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
-  return (
-    <MemberPortalLayout
-      activeNav="notifications"
-      title="THÔNG BÁO CỦA TÔI"
-      subtitle="Cập nhật lịch học, thanh toán VietQR, biên nhận, gói thành viên sắp hết hạn và phản hồi hỗ trợ."
-      onNavigate={onNavigate}
-      onLoggedOut={onLoggedOut}
-    >
+  const pageBody: ReactNode = (
+    <>
       {/* Filter & Bulk Action Toolbar */}
       <section className="flex flex-wrap items-center justify-between gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[16px] backdrop-blur-[8px]">
         <div className="flex items-center gap-[8px]" role="tablist" aria-label="Bộ lọc thông báo">
@@ -317,6 +318,79 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
           </div>
         )}
       </section>
-    </MemberPortalLayout>
+    </>
+  )
+
+  const role = session?.user.role ?? USER_ROLE.Member
+
+  if (role === USER_ROLE.Member) {
+    return (
+      <MemberPortalLayout
+        activeNav="notifications"
+        title="THÔNG BÁO CỦA TÔI"
+        subtitle="Cập nhật lịch học, thanh toán VietQR, biên nhận, gói thành viên sắp hết hạn và phản hồi hỗ trợ."
+        onNavigate={onNavigate}
+        onLoggedOut={onLoggedOut}
+      >
+        {pageBody}
+      </MemberPortalLayout>
+    )
+  }
+
+  const portalLabel =
+    role === USER_ROLE.Manager
+      ? 'Cổng Quản lý'
+      : role === USER_ROLE.Coach
+        ? 'Cổng Huấn luyện viên'
+        : 'Cổng Lễ tân'
+
+  const staffNavItems: DashboardNavItem[] = [
+    ...(role === USER_ROLE.Manager
+      ? managerManagementNav(ROUTES.SHARED.NOTIFICATIONS, onNavigate)
+      : [
+          {
+            id: 'home',
+            label: 'Trang chủ',
+            onClick: () =>
+              onNavigate(role === USER_ROLE.Coach ? ROUTES.COACH.HOME : ROUTES.RECEPTION.HOME),
+          },
+        ]),
+    {
+      id: 'notifications',
+      label: unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo',
+      active: true,
+      onClick: () => onNavigate(ROUTES.SHARED.NOTIFICATIONS),
+    },
+    {
+      id: 'password',
+      label: 'Đổi mật khẩu',
+      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+    },
+  ]
+
+  return (
+    <DashboardLayout
+      portalLabel={portalLabel}
+      navItems={staffNavItems}
+      userFullName={session?.user.fullName ?? portalLabel}
+      userEmail={session?.user.email ?? ''}
+      isLoggingOut={isLoggingOut}
+      onLogout={() => {
+        void logout()
+      }}
+    >
+      <div className="mb-[8px] flex flex-col gap-[6px] border-b border-border-default pb-[20px]">
+        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
+          X01 · TRUNG TÂM THÔNG BÁO
+        </p>
+        <h1 className="font-display text-[28px] font-bold uppercase leading-[1.15] text-text-primary sm:text-[34px]">
+          THÔNG BÁO CỦA TÔI
+        </h1>
+        <p className="max-w-[760px] font-sans text-[14px] leading-[1.55] text-text-secondary">
+          Cập nhật lịch dạy, lớp học, cảnh báo vận hành và các thông báo hệ thống dành cho bạn.
+        </p>
+      </div>
+      {pageBody}
+    </DashboardLayout>
   )
 }

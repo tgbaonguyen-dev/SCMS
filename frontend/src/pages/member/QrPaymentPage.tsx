@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -34,8 +36,10 @@ const POLL_INTERVAL_MS = 3000
  * UC35, BR-4, NFR-12 — Wired directly to GET /api/orders/{id} with 3s polling.
  */
 export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPageProps) {
-  const { orders, cancelPendingOrder } = useMemberPortal()
+  const { orders, cancelPendingOrder, simulateOrderExpired } = useMemberPortal()
   const { showToast } = useToast()
+
+  const useMockFlow = env.useMockApi || env.useMockPayments
 
   const resolvedOrderId =
     orderId ||
@@ -43,23 +47,29 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     orders.find((item) => item.status === ORDER_STATUS.Pending)?.id ||
     orders[0]?.id
 
-  const [order, setOrder] = useState<PaymentOrder | null>(() => {
-    if (!resolvedOrderId) return null
-    return orders.find((item) => item.id === resolvedOrderId) ?? null
-  })
-  const [isLoading, setIsLoading] = useState<boolean>(!order)
+  const mockOrder =
+    (resolvedOrderId ? orders.find((item) => item.id === resolvedOrderId) : undefined) ??
+    orders.find((item) => item.status === ORDER_STATUS.Pending) ??
+    orders[0] ??
+    null
+
+  const [apiOrder, setApiOrder] = useState<PaymentOrder | null>(null)
+  const order = useMockFlow ? mockOrder : (apiOrder ?? mockOrder)
+
+  const [isLoading, setIsLoading] = useState<boolean>(!useMockFlow && !order)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isCancelling, setIsCancelling] = useState(false)
   const prevStatusRef = useRef<PaymentOrder['status'] | null>(order?.status ?? null)
 
   const fetchOrder = useCallback(
     async (signal?: AbortSignal) => {
+      if (useMockFlow) return
       try {
         if (resolvedOrderId) {
           const dto = await getOrderDetailApi(resolvedOrderId, signal)
           if (!signal?.aborted) {
             const mapped = mapOrderDtoToUi(dto)
-            setOrder(mapped)
+            setApiOrder(mapped)
             setErrorMsg(null)
           }
           return
@@ -68,7 +78,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         const list = await getMyOrdersApi({ status: 'PENDING', page: 1, pageSize: 1 }, signal)
         if (!signal?.aborted) {
           const first = list.items[0]
-          setOrder(first ? mapOrderDtoToUi(first) : null)
+          setApiOrder(first ? mapOrderDtoToUi(first) : null)
           setErrorMsg(null)
         }
       } catch (err) {
@@ -81,11 +91,12 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [resolvedOrderId],
+    [resolvedOrderId, useMockFlow],
   )
 
-  // Initial fetch on mount / when orderId changes
+  // Initial fetch on mount / when orderId changes (real API mode)
   useEffect(() => {
+    if (useMockFlow) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void fetchOrder(controller.signal)
@@ -94,7 +105,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [fetchOrder])
+  }, [fetchOrder, useMockFlow])
 
   const isPending = order?.status === ORDER_STATUS.Pending
   const { secondsLeft, isExpired } = useOrderCountdown(order?.expiresAtMs, isPending)
@@ -119,9 +130,13 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     prevStatusRef.current = order.status
   }, [order, showToast])
 
-  // Sync one last time with GET /api/orders/{id} when countdown hits 00:00
+  // Sync one last time when countdown hits 00:00
   useEffect(() => {
     if (!order || !isPending || !isExpired) return
+    if (useMockFlow) {
+      simulateOrderExpired(order.id)
+      return
+    }
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void fetchOrder(controller.signal)
@@ -130,18 +145,18 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [fetchOrder, isExpired, isPending, order])
+  }, [fetchOrder, isExpired, isPending, order, simulateOrderExpired, useMockFlow])
 
   // Real-time polling GET /api/orders/{id} every 3 seconds while Pending (UC35, NFR-12)
   useEffect(() => {
-    if (!order || !isPending || isExpired) return
+    if (useMockFlow || !order || !isPending || isExpired) return
 
     const pollTimer = window.setInterval(() => {
       void fetchOrder()
     }, POLL_INTERVAL_MS)
 
     return () => window.clearInterval(pollTimer)
-  }, [fetchOrder, isExpired, isPending, order])
+  }, [fetchOrder, isExpired, isPending, order, useMockFlow])
 
   const handleCopyTransferContent = () => {
     if (!order) return
@@ -253,19 +268,13 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
           <div className="flex flex-col items-center gap-[32px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-6 py-8 backdrop-blur-[8px] lg:flex-row lg:px-[40px] lg:py-[36px]">
             {/* White QR Matrix Box */}
             <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
-              {order.qrCodeUrl ? (
-                <img
-                  src={order.qrCodeUrl}
-                  alt={`Mã VietQR cho đơn ${order.orderCode}`}
-                  width={190}
-                  height={190}
-                  className="block shrink-0 object-contain"
-                />
-              ) : (
-                <div className="flex h-[190px] w-[190px] items-center justify-center border border-dashed border-[#ccc] p-4 text-center font-sans text-[12px] text-[#555]">
-                  Đang chờ ảnh mã VietQR từ máy chủ
-                </div>
-              )}
+              <img
+                src={order.qrCodeUrl || vietqrSampleSvg}
+                alt={`Mã VietQR cho đơn ${order.orderCode}`}
+                width={190}
+                height={190}
+                className="block shrink-0 object-contain"
+              />
               <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-inverse">
                 VIETQR · NAPAS 24/7
               </p>

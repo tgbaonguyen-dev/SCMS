@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadInvoicePdfApi,
@@ -10,6 +11,7 @@ import {
   mapInvoiceDtoToReceiptUi,
 } from '@/features/payments/api/paymentsApi'
 import { RECEIPT_STATUS, type ReceiptRecord } from '@/features/payments/types/payment.types'
+import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
@@ -34,14 +36,24 @@ function getReceiptStatusMeta(status: ReceiptRecord['status']): {
   }
 }
 
+function buildPrintableA5Html(receipt: ReceiptRecord): string {
+  const paymentLabel =
+    receipt.paymentMethod === 'VietQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${receipt.receiptCode}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${receipt.receiptCode})</h1><p style="text-align:center;font-size:11px;color:#555">Biên nhận nội bộ, không phải hóa đơn điện tử (UC38)</p><table><tr><th>Học viên</th><td>${receipt.memberName} (${receipt.memberCode})</td></tr><tr><th>Mã đơn</th><td>${receipt.orderCode}</td></tr><tr><th>Nội dung</th><td>${receipt.itemDescription}</td></tr><tr><th>Phương thức</th><td>${paymentLabel}</td></tr><tr><th>Số tiền</th><td><strong>${formatVnd(receipt.amountVnd)}</strong></td></tr><tr><th>Ngày phát hành</th><td>${formatDateVn(receipt.issuedAtIso)}</td></tr></table></div><script>window.onload=function(){window.print();};</script></body></html>`
+}
+
 /**
  * Screen: M11 · Biên nhận của tôi (Danh sách + Xem chi tiết + Tải PDF A5 từ QuestPDF) | UC38
- * Wired directly to GET /api/invoices, GET /api/invoices/{id}, GET /api/invoices/{id}/pdf.
+ * Wired to GET /api/invoices, GET /api/invoices/{id}, GET /api/invoices/{id}/pdf
+ * (falls back to MemberPortalContext when env.useMockPayments is true before BE Flow 3 merges).
  */
 export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps) {
+  const { receipts: mockReceipts } = useMemberPortal()
   const { showToast } = useToast()
 
-  const [receipts, setReceipts] = useState<ReceiptRecord[]>([])
+  const useMockFlow = env.useMockApi || env.useMockPayments
+
+  const [apiReceipts, setApiReceipts] = useState<ReceiptRecord[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [page, setPage] = useState(1)
   const pageSize = 20
@@ -51,15 +63,19 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   const [searchQuery, setSearchQuery] = useState('')
   const [methodFilter, setMethodFilter] = useState<'all' | 'VietQR' | 'Cash'>('all')
 
-  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null)
+  const receipts = useMockFlow ? mockReceipts : apiReceipts
+  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
+    () => (useMockFlow ? mockReceipts[0]?.id ?? null : null),
+  )
   const [selectedDetail, setSelectedDetail] = useState<ReceiptRecord | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(!useMockFlow)
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const loadInvoices = useCallback(
     async (signal?: AbortSignal) => {
+      if (useMockFlow) return
       if (fromDate && toDate && fromDate > toDate) {
         setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
         return
@@ -78,7 +94,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         )
         if (!signal?.aborted) {
           const mapped = (res.items ?? []).map(mapInvoiceDtoToReceiptUi)
-          setReceipts(mapped)
+          setApiReceipts(mapped)
           setTotalCount(res.totalCount ?? mapped.length)
           if (mapped.length > 0) {
             setSelectedReceiptId((prev) =>
@@ -97,10 +113,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [fromDate, toDate, page],
+    [fromDate, toDate, page, useMockFlow],
   )
 
   useEffect(() => {
+    if (useMockFlow) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void loadInvoices(controller.signal)
@@ -109,11 +126,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadInvoices])
+  }, [loadInvoices, useMockFlow])
 
-  // Fetch full detail via GET /api/invoices/{id} whenever selection changes
+  // Fetch full detail via GET /api/invoices/{id} whenever selection changes (real API mode)
   useEffect(() => {
-    if (!selectedReceiptId) return
+    if (useMockFlow || !selectedReceiptId) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setIsLoadingDetail(true)
@@ -125,7 +142,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         })
         .catch(() => {
           if (!controller.signal.aborted) {
-            const fallbackFromList = receipts.find((r) => r.id === selectedReceiptId) ?? null
+            const fallbackFromList = apiReceipts.find((r) => r.id === selectedReceiptId) ?? null
             setSelectedDetail(fallbackFromList)
           }
         })
@@ -137,11 +154,13 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [receipts, selectedReceiptId])
+  }, [apiReceipts, selectedReceiptId, useMockFlow])
 
   const filteredReceipts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return receipts.filter((r) => {
+      if (fromDate && r.issuedAtIso.slice(0, 10) < fromDate) return false
+      if (toDate && r.issuedAtIso.slice(0, 10) > toDate) return false
       if (methodFilter !== 'all' && r.paymentMethod !== methodFilter) return false
       if (
         q &&
@@ -153,17 +172,42 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       }
       return true
     })
-  }, [methodFilter, receipts, searchQuery])
+  }, [fromDate, methodFilter, receipts, searchQuery, toDate])
 
-  const selectedReceipt =
-    selectedDetail ??
-    filteredReceipts.find((r) => r.id === selectedReceiptId) ??
-    filteredReceipts[0] ??
-    null
+  const selectedReceipt = useMockFlow
+    ? (filteredReceipts.find((r) => r.id === selectedReceiptId) ?? filteredReceipts[0] ?? null)
+    : (selectedDetail ??
+      filteredReceipts.find((r) => r.id === selectedReceiptId) ??
+      filteredReceipts[0] ??
+      null)
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const totalPages = useMockFlow ? 1 : Math.max(1, Math.ceil(totalCount / pageSize))
 
   const handleDownloadPdf = async (receipt: ReceiptRecord) => {
+    if (useMockFlow) {
+      const html = buildPrintableA5Html(receipt)
+      const printWin = window.open('', '_blank', 'width=680,height=860')
+      if (printWin) {
+        printWin.document.open()
+        printWin.document.write(html)
+        printWin.document.close()
+        showToast({
+          variant: 'success',
+          title: `Đang mở bản in PDF A5 — ${receipt.receiptCode}`,
+          description: 'Chọn "Lưu dưới dạng PDF (Save as PDF)" trong hộp thoại in để tải tệp.',
+        })
+        return
+      }
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${receipt.receiptCode}.html`
+      link.click()
+      URL.revokeObjectURL(url)
+      return
+    }
+
     setDownloadingId(receipt.id)
     try {
       const result = await downloadInvoicePdfApi(receipt.id)
