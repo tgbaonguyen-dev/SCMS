@@ -3,6 +3,7 @@ import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
@@ -27,6 +28,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
   const {
     orders,
     cancelPendingOrder,
+    refreshOrderStatus,
     simulateOrderPaid,
     simulateOrderExpired,
     simulateOrderAnomaly,
@@ -41,11 +43,28 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
   const isPending = order?.status === ORDER_STATUS.Pending
   const { secondsLeft, isExpired } = useOrderCountdown(order?.expiresAtMs, isPending)
 
+  const useMockOrderFlow = env.useMockApi || env.useMockPayments
+
   useEffect(() => {
     if (order && isPending && isExpired) {
-      simulateOrderExpired(order.id)
+      if (useMockOrderFlow) {
+        simulateOrderExpired(order.id)
+      } else {
+        void refreshOrderStatus(order.id)
+      }
     }
-  }, [isExpired, isPending, order, simulateOrderExpired])
+  }, [isExpired, isPending, order, refreshOrderStatus, simulateOrderExpired, useMockOrderFlow])
+
+  // Real API mode (NFR-12): poll GET /api/orders/{id} every 3s while Pending
+  useEffect(() => {
+    if (useMockOrderFlow || !order || !isPending || isExpired) return
+
+    const pollTimer = window.setInterval(() => {
+      void refreshOrderStatus(order.id)
+    }, 3000)
+
+    return () => window.clearInterval(pollTimer)
+  }, [isExpired, isPending, order, refreshOrderStatus, useMockOrderFlow])
 
   const handleCopyTransferContent = () => {
     if (!order) return
@@ -57,9 +76,9 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     })
   }
 
-  const handleCancelOrder = () => {
+  const handleCancelOrder = async () => {
     if (!order) return
-    const result = cancelPendingOrder(order.id)
+    const result = await cancelPendingOrder(order.id)
     if (result.ok) {
       showToast({
         variant: 'info',
@@ -71,6 +90,12 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
           ? ROUTES.MEMBER.MEMBERSHIPS
           : ROUTES.MEMBER.SCHEDULE,
       )
+    } else if (result.error) {
+      showToast({
+        variant: 'error',
+        title: 'Không thể hủy đơn',
+        description: result.error,
+      })
     }
   }
 
@@ -119,7 +144,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
             {/* White QR Matrix Box (Figma 36:387) */}
             <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
               <img
-                src={vietqrSampleSvg}
+                src={order.qrCodeUrl || vietqrSampleSvg}
                 alt={`Mã VietQR cho đơn ${order.orderCode}`}
                 width={190}
                 height={190}
@@ -195,8 +220,8 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
             </div>
           </div>
 
-          {/* DEV Webhook Simulator Strip (only in DEV so team can test all 4 Figma M06 states) */}
-          {import.meta.env.DEV && (
+          {/* DEV Webhook Simulator Strip (temporary mock while /api/orders/* is not on dev) */}
+          {useMockOrderFlow && (
             <div className="flex flex-col gap-3 rounded-[4px] border border-dashed border-border-strong bg-[rgba(19,22,28,0.65)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-col gap-0.5">
                 <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-status-info">

@@ -195,20 +195,26 @@ export function MySchedulePage({
   const selectedSession: MemberClassSession | undefined =
     sessions.find((s) => s.id === selectedSessionId) ?? weekSessions[0] ?? activeSessions[0]
 
-  const handleCancelOrder = (orderId: string) => {
-    const res = cancelPendingOrder(orderId)
+  const handleCancelOrder = async (orderId: string) => {
+    const res = await cancelPendingOrder(orderId)
     if (res.ok) {
       showToast({
         variant: 'info',
         title: 'Đã hủy đơn chờ thanh toán',
         description: 'Chỗ giữ tạm đã được trả lại cho lớp học.',
       })
+    } else if (res.error) {
+      showToast({
+        variant: 'error',
+        title: 'Không thể hủy đơn',
+        description: res.error,
+      })
     }
   }
 
-  const handleConfirmCancelEnrollment = () => {
+  const handleConfirmCancelEnrollment = async () => {
     if (!enrollmentToCancel) return
-    const res = cancelPaidEnrollment(enrollmentToCancel.id)
+    const res = await cancelPaidEnrollment(enrollmentToCancel.id)
     if (!res.ok) {
       showToast({
         variant: 'error',

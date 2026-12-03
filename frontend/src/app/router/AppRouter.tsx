@@ -19,9 +19,17 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
 import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
+import { ManagerManagementLayout } from '@/pages/manager/ManagerManagementLayout'
+import { managerManagementNav } from '@/pages/manager/managerManagementNav'
+import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
+import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
+import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
 import { BuyMembershipConfirmPage } from '@/pages/member/BuyMembershipConfirmPage'
 import { CancelledClassChoicePage } from '@/pages/member/CancelledClassChoicePage'
+import { HealthMetricsPage } from '@/pages/member/HealthMetricsPage'
 import { MemberHomePage } from '@/pages/member/MemberHomePage'
+import { MemberProfilePage } from '@/pages/member/MemberProfilePage'
+import { MyClassDetailPage } from '@/pages/member/MyClassDetailPage'
 import { MyMembershipsPage } from '@/pages/member/MyMembershipsPage'
 import { MyReceiptsPage } from '@/pages/member/MyReceiptsPage'
 import { MySchedulePage } from '@/pages/member/MySchedulePage'
@@ -29,6 +37,11 @@ import { MySupportTicketsPage } from '@/pages/member/MySupportTicketsPage'
 import { QrPaymentPage } from '@/pages/member/QrPaymentPage'
 import { CatalogPage } from '@/pages/public/CatalogPage'
 import { ClassDetailPage } from '@/pages/public/ClassDetailPage'
+import { CoachDetailPage } from '@/pages/public/CoachDetailPage'
+import { CoachesPage } from '@/pages/public/CoachesPage'
+import { LandingPage } from '@/pages/public/LandingPage'
+import { MembershipPlansPage } from '@/pages/public/MembershipPlansPage'
+import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
 
 function getPortalLabel(role: AuthSession['user']['role']): string {
   switch (role) {
@@ -92,7 +105,9 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
           },
         ]
       : [
-          { id: 'home', label: 'Trang chủ', active: true },
+          ...(session.user.role === USER_ROLE.Manager
+            ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
+            : [{ id: 'home', label: 'Trang chủ', active: true }]),
           {
             id: 'password',
             label: 'Đổi mật khẩu',
@@ -194,6 +209,10 @@ export function AppRouter() {
         setRouteState(stateOrEmail)
         if (nextPath === ROUTES.PUBLIC.CLASS_DETAIL && stateOrEmail.classId) {
           resolvedPath = `/classes/${encodeURIComponent(stateOrEmail.classId)}`
+        } else if (nextPath === ROUTES.PUBLIC.COACH_DETAIL && stateOrEmail.coachId) {
+          resolvedPath = `/coaches/${encodeURIComponent(stateOrEmail.coachId)}`
+        } else if (nextPath === ROUTES.MEMBER.MY_CLASS_DETAIL && stateOrEmail.classId) {
+          resolvedPath = `/member/my-classes/${encodeURIComponent(stateOrEmail.classId)}`
         }
       } else {
         setPrefillEmail('')
@@ -211,6 +230,10 @@ export function AppRouter() {
 
   useEffect(() => {
     const titleMap: Record<string, string> = {
+      [ROUTES.PUBLIC.HOME]: 'Kinetra Sports Center — Tập luyện bứt phá | SCMS',
+      [ROUTES.PUBLIC.PLANS]: 'Kinetra — Gói thành viên | SCMS',
+      [ROUTES.PUBLIC.COACHES]: 'Kinetra — Đội ngũ Huấn luyện viên | SCMS',
+      [ROUTES.PUBLIC.SUPPORT]: 'Kinetra — Hỗ trợ & Giải đáp | SCMS',
       [ROUTES.AUTH.LOGIN]: 'Kinetra — Đăng nhập | SCMS',
       [ROUTES.AUTH.REGISTER]: 'Kinetra — Đăng ký tài khoản | SCMS',
       [ROUTES.AUTH.ACTIVATE]: 'Kinetra — Kích hoạt tài khoản | SCMS',
@@ -218,10 +241,13 @@ export function AppRouter() {
       [ROUTES.AUTH.CHANGE_PASSWORD]: 'Kinetra — Đổi mật khẩu | SCMS',
       [ROUTES.AUTH.LOGGED_OUT]: 'Kinetra — Đã đăng xuất | SCMS',
       [ROUTES.MEMBER.HOME]: 'Kinetra — Tổng quan tập luyện | SCMS',
+      [ROUTES.MEMBER.PROFILE]: 'Kinetra — Hồ sơ cá nhân & PAR-Q+ | SCMS',
       [ROUTES.MEMBER.MEMBERSHIPS]: 'Kinetra — Gói thành viên của tôi | SCMS',
       [ROUTES.MEMBER.MEMBERSHIP_CHECKOUT]: 'Kinetra — Xác nhận mua gói | SCMS',
       [ROUTES.MEMBER.PAYMENT_QR]: 'Kinetra — Thanh toán VietQR | SCMS',
       [ROUTES.MEMBER.SCHEDULE]: 'Kinetra — Lịch học của tôi | SCMS',
+      [ROUTES.MEMBER.MY_CLASSES]: 'Kinetra — Lớp của tôi & Tiến độ | SCMS',
+      [ROUTES.MEMBER.HEALTH]: 'Kinetra — Sức khỏe & Chỉ số cơ thể | SCMS',
       [ROUTES.MEMBER.CANCELLED_CHOICE]: 'Kinetra — Chọn phương án lớp bị hủy | SCMS',
       [ROUTES.MEMBER.RECEIPTS]: 'Kinetra — Biên nhận của tôi | SCMS',
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
@@ -230,10 +256,19 @@ export function AppRouter() {
       [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
+      [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
+      [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
+      [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
     }
-    document.title = pathname.startsWith('/classes/')
-      ? 'Kinetra — Chi tiết lớp học | SCMS'
-      : (titleMap[pathname] ?? 'Kinetra Sports Center | SCMS')
+    if (pathname.startsWith('/classes/')) {
+      document.title = 'Kinetra — Chi tiết lớp học | SCMS'
+    } else if (pathname.startsWith('/coaches/')) {
+      document.title = 'Kinetra — Hồ sơ Huấn luyện viên | SCMS'
+    } else if (pathname.startsWith('/member/my-classes/')) {
+      document.title = 'Kinetra — Tiến độ lớp học | SCMS'
+    } else {
+      document.title = titleMap[pathname] ?? 'Kinetra Sports Center | SCMS'
+    }
   }, [pathname])
 
   useEffect(() => {
@@ -276,6 +311,30 @@ export function AppRouter() {
     )
   }
 
+  if (pathname.startsWith('/coaches/') && pathname !== ROUTES.PUBLIC.COACHES) {
+    const coachIdFromPath = decodeURIComponent(pathname.slice('/coaches/'.length))
+    return (
+      <CoachDetailPage
+        coachId={routeState.coachId || coachIdFromPath}
+        onNavigate={navigate}
+      />
+    )
+  }
+
+  if (pathname.startsWith('/member/my-classes/') && pathname !== ROUTES.MEMBER.MY_CLASSES) {
+    if (!isAuthenticated) {
+      return <LoginPage onNavigate={navigate} />
+    }
+    const classIdFromPath = decodeURIComponent(pathname.slice('/member/my-classes/'.length))
+    return (
+      <MyClassDetailPage
+        classId={routeState.classId || classIdFromPath}
+        onNavigate={navigate}
+        onLoggedOut={handleLoggedOut}
+      />
+    )
+  }
+
   switch (pathname) {
     case ROUTES.AUTH.REGISTER:
       return <RegisterPage initialEmail={prefillEmail} onNavigate={navigate} />
@@ -298,6 +357,21 @@ export function AppRouter() {
         />
       )
 
+    case ROUTES.PUBLIC.HOME:
+      return <LandingPage onNavigate={navigate} />
+
+    case ROUTES.PUBLIC.PLANS:
+      return <MembershipPlansPage onNavigate={navigate} />
+
+    case ROUTES.PUBLIC.COACHES:
+      return <CoachesPage onNavigate={navigate} />
+
+    case ROUTES.PUBLIC.COACH_DETAIL:
+      return <CoachDetailPage coachId={routeState.coachId} onNavigate={navigate} />
+
+    case ROUTES.PUBLIC.SUPPORT:
+      return <PublicSupportPage onNavigate={navigate} />
+
     case ROUTES.PUBLIC.CLASSES:
     case ROUTES.MEMBER.CLASSES:
       return (
@@ -316,6 +390,31 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+
+    case ROUTES.MEMBER.PROFILE:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return <MemberProfilePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
+    case ROUTES.MEMBER.MY_CLASSES:
+    case ROUTES.MEMBER.MY_CLASS_DETAIL:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return (
+        <MyClassDetailPage
+          classId={routeState.classId}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
+      )
+
+    case ROUTES.MEMBER.HEALTH:
+      if (!isAuthenticated) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      return <HealthMetricsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.CANCELLED_CHOICE:
       if (!isAuthenticated) {
@@ -392,21 +491,32 @@ export function AppRouter() {
       )
 
     case ROUTES.COACH.PLANS:
-      if (!isAuthenticated) {
+    case ROUTES.COACH.AI_RECOMMENDATIONS: {
+      if (!isAuthenticated || !session) {
         return <LoginPage onNavigate={navigate} />
       }
-      return (
-        <CoachTrainingPlansPage
-          initialClassId={routeState.classId}
-          highlightPlanId={routeState.highlightPlanId}
-          onNavigate={navigate}
-          onLoggedOut={handleLoggedOut}
-        />
-      )
-
-    case ROUTES.COACH.AI_RECOMMENDATIONS:
-      if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+      if (session.user.role !== USER_ROLE.Coach && session.user.role !== USER_ROLE.Manager) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình này chỉ dành cho Huấn luyện viên hoặc Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+      if (pathname === ROUTES.COACH.PLANS) {
+        return (
+          <CoachTrainingPlansPage
+            initialClassId={routeState.classId}
+            highlightPlanId={routeState.highlightPlanId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
       }
       return (
         <CoachAiRecommendationPage
@@ -415,6 +525,40 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+    }
+
+    case ROUTES.MANAGER.MEMBERS:
+    case ROUTES.MANAGER.STAFF:
+    case ROUTES.MANAGER.PERMISSIONS: {
+      if (!isAuthenticated || !session) return <LoginPage onNavigate={navigate} />
+      if (session.user.role !== USER_ROLE.Manager) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình này chỉ dành cho Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+
+      const Page = pathname === ROUTES.MANAGER.MEMBERS ? MembersManagementPage
+        : pathname === ROUTES.MANAGER.STAFF ? StaffManagementPage : RbacPermissionsPage
+      return (
+        <ManagerManagementLayout
+          key={session.user.id}
+          path={pathname}
+          user={session.user}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        >
+          <Page />
+        </ManagerManagementLayout>
+      )
+    }
 
     case ROUTES.RECEPTION.HOME:
     case ROUTES.COACH.HOME:
@@ -428,12 +572,6 @@ export function AppRouter() {
       return <LoginPage onNavigate={navigate} />
 
     default:
-      if (isAuthenticated && pathname === ROUTES.PUBLIC.HOME) {
-        if (session?.user.role === USER_ROLE.Member) {
-          return <MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
-        }
-        return <StaffPortalPlaceholder onNavigate={navigate} onLoggedOut={handleLoggedOut} />
-      }
-      return <LoginPage onNavigate={navigate} />
+      return <LandingPage onNavigate={navigate} />
   }
 }

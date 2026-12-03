@@ -61,10 +61,10 @@ export function CancelledClassChoicePage({
   const priceDifference =
     notice && selectedTarget ? Math.max(0, selectedTarget.priceVnd - notice.paidAmountVnd) : 0
 
-  const handleConfirmRefund = () => {
+  const handleConfirmRefund = async () => {
     if (!notice) return
     setActionError(null)
-    const result = chooseCancelledClassRefund(notice.id)
+    const result = await chooseCancelledClassRefund(notice.id)
     if (!result.ok) {
       setActionError(result.error ?? 'Không thể gửi yêu cầu hoàn tiền.')
       return
@@ -77,10 +77,10 @@ export function CancelledClassChoicePage({
     setConfirmRefundStep(false)
   }
 
-  const handleConfirmTransfer = () => {
+  const handleConfirmTransfer = async () => {
     if (!notice || !selectedTarget) return
     setActionError(null)
-    const result = chooseCancelledClassTransfer(notice.id, selectedTarget.id)
+    const result = await chooseCancelledClassTransfer(notice.id, selectedTarget.id)
     if (!result.ok) {
       setActionError(result.error ?? 'Không thể chuyển sang lớp đã chọn.')
       return

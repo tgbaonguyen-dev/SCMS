@@ -387,20 +387,29 @@ export function CoachAiRecommendationPage({
       })
       setHistoryItems(historyRes.items)
 
-      showToast({
-        variant: 'info',
-        title: 'Đang tạo gợi ý bài tập',
-        description:
-          created.skippedUnconsentedCount && created.skippedUnconsentedCount > 0
-            ? `Đã bỏ qua ${created.skippedUnconsentedCount} học viên chưa đồng ý AI. Bạn sẽ được thông báo khi xong.`
-            : 'Đang tạo gợi ý, bạn sẽ được thông báo khi xong.',
-      })
-
       if (initialDetail.status === AI_RECOMMENDATION_STATUS.Pending) {
+        showToast({
+          variant: 'info',
+          title: 'Đang tạo gợi ý bài tập',
+          description:
+            created.skippedUnconsentedCount && created.skippedUnconsentedCount > 0
+              ? `Đã bỏ qua ${created.skippedUnconsentedCount} học viên chưa đồng ý AI. Bạn sẽ được thông báo khi xong.`
+              : 'Đang tạo gợi ý, bạn sẽ được thông báo khi xong.',
+        })
         startPollingRecommendation(created.id)
       } else if (initialDetail.status === AI_RECOMMENDATION_STATUS.Completed) {
         setEditableExercises(initialDetail.exercises.map((ex) => ({ ...ex })))
         hydrateApplyDefaults(initialDetail, existingPlans)
+        const latestQuota = await getAiQuotaApi()
+        setQuota(latestQuota)
+        showToast({
+          variant: 'success',
+          title: 'Gợi ý bài tập đã xong',
+          description:
+            created.skippedUnconsentedCount && created.skippedUnconsentedCount > 0
+              ? `Đã tạo ${initialDetail.exercises.length} bài tập gợi ý (bỏ qua ${created.skippedUnconsentedCount} học viên chưa đồng ý AI).`
+              : `Đã tạo ${initialDetail.exercises.length} bài tập gợi ý từ AI.`,
+        })
       }
     } catch (error) {
       setRequestError(
