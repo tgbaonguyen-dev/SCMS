@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SCMS.Business.Common.AI;
 using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
@@ -17,6 +18,8 @@ using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
 using SCMS.Business.Services.Support;
+using SCMS.Business.Services.Training.Core;
+using SCMS.Business.Services.Training.Extended;
 using SCMS.Data;
 namespace SCMS.Business;
 
@@ -53,6 +56,11 @@ public static class DependencyInjection
         services.AddScoped<IPublicPortalService, PublicPortalService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<INotificationService, NotificationService>();
+
+        // Training & AI services
+        services.AddScoped<ITrainingCoreService, TrainingCoreService>();
+        services.AddScoped<ITrainingExtendedService, TrainingExtendedService>();
+        services.AddSingleton<IAiClient, MockAiClient>();
 
         return services;
     }

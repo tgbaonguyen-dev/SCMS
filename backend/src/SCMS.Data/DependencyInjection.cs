@@ -9,6 +9,7 @@ using SCMS.Data.Repositories.Profiles;
 using SCMS.Data.Repositories.Public;
 using SCMS.Data.Repositories.Scheduling;
 using SCMS.Data.Repositories.Support;
+using SCMS.Data.Repositories.Training;
 
 namespace SCMS.Data;
 
@@ -53,6 +54,10 @@ public static class DependencyInjection
         services.AddScoped<IPublicPortalRepository, PublicPortalRepository>();
         services.AddScoped<IProfileRepository, ProfileRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        // Training repositories
+        services.AddScoped<ITrainingCoreRepository, TrainingCoreRepository>();
+        services.AddScoped<ITrainingExtendedRepository, TrainingExtendedRepository>();
 
         return services;
     }
