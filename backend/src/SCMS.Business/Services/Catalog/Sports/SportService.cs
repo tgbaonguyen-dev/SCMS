@@ -92,7 +92,7 @@ public class SportService : ISportService
     {
         await ValidationHelper.ValidateAndThrowAsync(_updateValidator, request, ct);
 
-        Sport? sport = await _sportRepository.GetByIdAsync(id, ct);
+        Sport? sport = await _sportRepository.GetByIdForUpdateAsync(id, ct);
         if (sport == null)
         {
             throw new NotFoundException($"Không tìm thấy môn học với mã {id}.");
@@ -123,7 +123,7 @@ public class SportService : ISportService
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        Sport? sport = await _sportRepository.GetByIdAsync(id, ct);
+        Sport? sport = await _sportRepository.GetByIdForUpdateAsync(id, ct);
         if (sport == null)
         {
             throw new NotFoundException($"Không tìm thấy môn học với mã {id}.");
