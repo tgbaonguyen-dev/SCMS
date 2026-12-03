@@ -92,7 +92,9 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
       <section className="px-6 py-[56px] lg:px-[80px]">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-[24px]">
           {filteredCoaches.map((coach, idx) => {
-            const coachClasses = openClasses.filter((c) => coach.openClassIds.includes(c.id))
+            const coachClasses = openClasses.filter(
+              (c) => c.coachId === coach.id || coach.openClassIds.includes(c.id),
+            )
             const showRating = coach.reviewCount >= 3 && coach.avgRating !== null
             const orderedTag = formatOrderedCoachTag(coach.indexTag, idx)
 

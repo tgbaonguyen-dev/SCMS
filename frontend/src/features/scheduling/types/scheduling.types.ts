@@ -38,6 +38,7 @@ export interface OpenClassItem {
   roomLocation: string
   roomCapacity: number
   roomEquipmentSummary: string
+  coachId?: string
   coachName: string
   coachRating: number
   coachReviewCount: number
