@@ -6,7 +6,7 @@ import { ROUTES } from '@/config/routes'
 import { completeRegisterApi, sendOtpApi } from '@/features/auth/api/authApi'
 import { OtpVerificationStep } from '@/features/auth/components/OtpVerificationStep'
 import { SetPasswordStep } from '@/features/auth/components/SetPasswordStep'
-import { useOtpStep } from '@/features/auth/hooks/useOtpStep'
+import { useOtpStep, type RegisterOtpProfile } from '@/features/auth/hooks/useOtpStep'
 import {
   validateRegisterInfo,
   validateSetPassword,
@@ -39,14 +39,21 @@ type RegisterStep = 1 | 2 | 3
 interface RegisterOtpBridgeProps {
   email: string
   otpMeta: SendOtpResponse
+  registerProfile: RegisterOtpProfile
   onVerified: (token: string) => void
 }
 
-function RegisterOtpBridge({ email, otpMeta, onVerified }: RegisterOtpBridgeProps) {
+function RegisterOtpBridge({
+  email,
+  otpMeta,
+  registerProfile,
+  onVerified,
+}: RegisterOtpBridgeProps) {
   const otpState = useOtpStep({
     email,
     purpose: OTP_PURPOSE.Register,
     initialOtpMeta: otpMeta,
+    registerProfile,
     onVerified,
   })
 
@@ -140,6 +147,10 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       const meta = await sendOtpApi({
         email: validation.normalizedEmail,
         purpose: OTP_PURPOSE.Register,
+        fullName: infoValues.fullName.trim(),
+        dateOfBirth: infoValues.dateOfBirth,
+        gender: infoValues.gender as Gender,
+        phone: validation.normalizedPhone,
       })
       setNormalizedEmail(validation.normalizedEmail)
       setNormalizedPhone(validation.normalizedPhone)
@@ -148,7 +159,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
     } catch (error) {
       if (error instanceof ApiError) {
         // UC01 Exc 3: Unactivated receptionist-created account -> redirect to UC02 with email prefilled
-        if (error.code === 'EMAIL_UNACTIVATED') {
+        if (error.code === 'ACCOUNT_UNACTIVATED' || error.code === 'EMAIL_UNACTIVATED') {
           showToast({
             variant: 'warning',
             title: 'Email đã được trung tâm đăng ký',
@@ -226,6 +237,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         gender: infoValues.gender as Gender,
         phone: normalizedPhone,
         password: passwordValues.password,
+        confirmPassword: passwordValues.confirmPassword,
         aiConsent,
       })
 
@@ -417,10 +429,16 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         </form>
       )}
 
-      {step === 2 && otpMeta && (
+      {step === 2 && otpMeta && infoValues.gender && (
         <RegisterOtpBridge
           email={normalizedEmail}
           otpMeta={otpMeta}
+          registerProfile={{
+            fullName: infoValues.fullName.trim(),
+            dateOfBirth: infoValues.dateOfBirth,
+            gender: infoValues.gender as Gender,
+            phone: normalizedPhone,
+          }}
           onVerified={handleOtpVerified}
         />
       )}

@@ -27,6 +27,7 @@ export interface PaymentOrder {
   itemSubtitle: string
   amountVnd: number
   status: OrderStatus
+  qrCodeUrl?: string
   bankName: string
   bankAccountNumber: string
   bankAccountName: string
@@ -36,6 +37,7 @@ export interface PaymentOrder {
   receiptCode?: string
   anomalyCode?: string
   anomalyReason?: string
+  enrollmentId?: string
   transferSourceNoticeId?: string
 }
 

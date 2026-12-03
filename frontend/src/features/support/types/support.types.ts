@@ -41,6 +41,8 @@ export interface CreateSupportTicketInput {
   category: TicketCategory
   title: string
   content: string
+  roomId?: string
   roomName?: string
+  equipmentId?: string
   equipmentName?: string
 }

@@ -1,8 +1,14 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { MemberPageHeader } from '@/components/domain/MemberPageHeader'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import { useLogout } from '@/features/auth/hooks/useLogout'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  getMyNotificationsApi,
+  markAllNotificationsReadApi,
+  type NotificationItemDto,
+} from '@/features/notifications/api/notificationsApi'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
@@ -33,9 +39,70 @@ export function MemberPortalLayout({
   onLoggedOut,
   children,
 }: MemberPortalLayoutProps) {
-  const { session } = useAuth()
+  const { session, isAuthenticated } = useAuth()
   const { showToast } = useToast()
   const { logout, isLoggingOut } = useLogout({ onLoggedOut })
+  const [unreadCount, setUnreadCount] = useState<number>(() => (env.useMockApi ? 2 : 0))
+  const [recentNotifications, setRecentNotifications] = useState<NotificationItemDto[]>([])
+
+  useEffect(() => {
+    if (env.useMockApi || !isAuthenticated) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void getMyNotificationsApi({ unreadOnly: false, page: 1, pageSize: 5 }, controller.signal)
+        .then((res) => {
+          setUnreadCount(res.unreadCount ?? 0)
+          setRecentNotifications(res.items ?? [])
+        })
+        .catch(() => {
+          // keep current count if offline or unauthenticated
+        })
+    }, 0)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [isAuthenticated])
+
+  const handleNotificationsClick = () => {
+    if (env.useMockApi) {
+      showToast({
+        variant: 'info',
+        title: `${unreadCount} thông báo mới`,
+        description:
+          'Nhắc buổi Boxing Nền Tảng K12 hôm nay 18:00 · Lớp Yoga Sáng K06 chờ chọn phương án.',
+      })
+      return
+    }
+
+    if (recentNotifications.length === 0) {
+      showToast({
+        variant: 'info',
+        title: 'Chưa có thông báo mới',
+        description: 'Mọi thông báo về lịch tập, gói thành viên và phiếu hỗ trợ sẽ xuất hiện tại đây.',
+      })
+      return
+    }
+
+    const latest = recentNotifications[0]
+    showToast({
+      variant: 'info',
+      title: unreadCount > 0 ? `${unreadCount} thông báo chưa đọc · ${latest.title}` : latest.title,
+      description: latest.content,
+    })
+
+    if (unreadCount > 0) {
+      void markAllNotificationsReadApi()
+        .then(() => {
+          setUnreadCount(0)
+          setRecentNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+        })
+        .catch(() => {
+          // ignore
+        })
+    }
+  }
 
   const navItems: DashboardNavItem[] = [
     {
@@ -86,8 +153,8 @@ export function MemberPortalLayout({
     <DashboardLayout
       portalLabel="Cổng Học viên"
       navItems={navItems}
-      userFullName={session?.user.fullName ?? 'Nguyễn Minh Khôi'}
-      userEmail={session?.user.email ?? 'khoi.nguyen@example.com'}
+      userFullName={session?.user.fullName ?? 'Học viên Kinetra'}
+      userEmail={session?.user.email ?? ''}
       isLoggingOut={isLoggingOut}
       onLogout={() => {
         void logout()
@@ -96,15 +163,8 @@ export function MemberPortalLayout({
       <MemberPageHeader
         title={title}
         subtitle={subtitle}
-        unreadNotifications={2}
-        onNotificationsClick={() =>
-          showToast({
-            variant: 'info',
-            title: '2 thông báo mới',
-            description:
-              'Nhắc buổi Boxing Nền Tảng K12 hôm nay 18:00 · Lớp Yoga Sáng K06 chờ chọn phương án.',
-          })
-        }
+        unreadNotifications={unreadCount}
+        onNotificationsClick={handleNotificationsClick}
         onExploreClassesClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
       />
 
