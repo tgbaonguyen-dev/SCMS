@@ -70,14 +70,10 @@ function toBackendGender(gender: Gender): 'MALE' | 'FEMALE' | 'OTHER' {
 function mapBoolArrayToParQ(arr?: boolean[] | null): Record<string, ParQAnswer> {
   const result: Record<string, ParQAnswer> = {}
   PAR_Q_QUESTIONS.forEach((q, idx) => {
-    result[q.key] = arr?.[idx] ? 'YES' : 'NO'
+    const value = arr?.[idx]
+    result[q.key] = value === true ? 'YES' : value === false ? 'NO' : ''
   })
   return result
-}
-
-function mapParQToBoolArray(answers?: Record<string, ParQAnswer>): boolean[] | undefined {
-  if (!answers) return undefined
-  return PAR_Q_QUESTIONS.map((q) => answers[q.key] === 'YES')
 }
 
 function mapBackendProfileToUi(dto: BackendMemberProfileDto): MemberProfile {
@@ -100,10 +96,6 @@ function mapBackendProfileToUi(dto: BackendMemberProfileDto): MemberProfile {
     },
     hasHealthFlag: dto.hasHealthFlag,
   }
-}
-
-function computeHasHealthFlag(answers: Record<string, ParQAnswer>): boolean {
-  return Object.values(answers).some((val) => val === 'YES')
 }
 
 function getDefaultMockProfile(): MemberProfile {
@@ -172,14 +164,17 @@ export async function getMyMemberProfileApi(signal?: AbortSignal): Promise<Membe
   return mapBackendProfileToUi(dto)
 }
 
-/** UC07 (M02) — PUT /api/members/me/profile (Authorize: MEMBER) */
+/**
+ * UC07 (M02) — PUT /api/members/me/profile (Authorize: MEMBER)
+ * The server replaces the profile fields, so send each one. healthDeclaration and healthNote are
+ * deliberately left out: without a declaration the server keeps the stored health data.
+ */
 export async function updateMyMemberProfileApi(
   payload: UpdateMemberProfilePayload,
   signal?: AbortSignal,
 ): Promise<MemberProfile> {
   if (env.useMockApi) {
     const existing = readMockProfile()
-    const answers = payload.healthDeclaration?.answers ?? existing.healthDeclaration.answers
     const updated: MemberProfile = {
       ...existing,
       fullName: payload.fullName.trim(),
@@ -192,11 +187,6 @@ export async function updateMyMemberProfileApi(
       emergencyContactName: payload.emergencyContactName?.trim() ?? '',
       emergencyContactPhone: payload.emergencyContactPhone?.trim() ?? '',
       aiConsent: payload.aiConsent,
-      healthDeclaration: {
-        answers,
-        healthNotes: payload.healthDeclaration?.healthNotes?.trim() ?? '',
-      },
-      hasHealthFlag: computeHasHealthFlag(answers),
     }
     writeMockProfile(updated)
     return updated
@@ -216,8 +206,6 @@ export async function updateMyMemberProfileApi(
       emergencyContactName: payload.emergencyContactName?.trim() || null,
       emergencyContactPhone: payload.emergencyContactPhone?.trim() || null,
       aiConsent: payload.aiConsent,
-      healthDeclaration: mapParQToBoolArray(payload.healthDeclaration?.answers),
-      healthNote: payload.healthDeclaration?.healthNotes?.trim() || null,
     },
     signal,
   })
@@ -226,7 +214,7 @@ export async function updateMyMemberProfileApi(
 
 /**
  * UC08 (M03) — POST /api/users/me/change-email/send-otp
- * Temporary mock exception: /api/users/me/change-email/* is not yet merged on dev.
+ * Not implemented by the backend yet (SCMS-20). Mocked only with VITE_USE_MOCK_API=true.
  */
 export async function sendChangeEmailOtpApi(
   payload: ChangeEmailSendOtpPayload,
@@ -234,7 +222,7 @@ export async function sendChangeEmailOtpApi(
 ): Promise<ChangeEmailSendOtpResponse> {
   const normalizedNewEmail = payload.newEmail.trim().toLowerCase()
 
-  if (env.useMockApi || env.useMockPayments) {
+  if (env.useMockApi) {
     const current = readMockProfile()
     if (!payload.currentPassword) {
       throw new ApiError({
@@ -289,13 +277,13 @@ export async function sendChangeEmailOtpApi(
 
 /**
  * UC08 (M03) — POST /api/users/me/change-email/confirm
- * Temporary mock exception: /api/users/me/change-email/* is not yet merged on dev.
+ * Not implemented by the backend yet (SCMS-20). Mocked only with VITE_USE_MOCK_API=true.
  */
 export async function confirmChangeEmailApi(
   payload: ChangeEmailConfirmPayload,
   signal?: AbortSignal,
 ): Promise<void> {
-  if (env.useMockApi || env.useMockPayments) {
+  if (env.useMockApi) {
     if (payload.otpCode.trim() !== MOCK_OTP_CODE) {
       mockEmailOtpAttempts += 1
       const remaining = Math.max(0, 5 - mockEmailOtpAttempts)

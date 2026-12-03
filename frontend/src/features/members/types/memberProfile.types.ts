@@ -8,7 +8,10 @@ export interface ParQQuestionDef {
 }
 
 /**
- * 9 PAR-Q+ Health Declaration questions per SRS v0.7 (UC07, FR-1.24).
+ * 9 PAR-Q+ Health Declaration questions (UC07), stored by position.
+ * Questions 8 and 9 differ from FR-1.24 (pregnancy/postpartum, surgery in the last 6 months).
+ * Do not reword or reorder them until the team decides how existing answers are treated.
+ * Until then the declaration is read-only and is never part of an update.
  */
 export const PAR_Q_QUESTIONS: readonly ParQQuestionDef[] = [
   {
@@ -88,7 +91,6 @@ export interface UpdateMemberProfilePayload {
   emergencyContactName?: string
   emergencyContactPhone?: string
   aiConsent: boolean
-  healthDeclaration?: MemberHealthDeclaration
 }
 
 export interface ChangeEmailSendOtpPayload {
