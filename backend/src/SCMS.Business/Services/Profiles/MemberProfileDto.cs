@@ -18,7 +18,7 @@ public class MemberProfileDto
     public string? EmergencyContactName { get; init; }
     public string? EmergencyContactPhone { get; init; }
     public bool AiConsent { get; init; }
-    public IReadOnlyList<bool>? HealthDeclaration { get; init; }
+    public IReadOnlyList<bool?>? HealthDeclaration { get; init; }
     public bool HasHealthFlag { get; init; }
     public string? HealthNote { get; init; }
     public DateTime? HealthDeclaredAt { get; init; }
@@ -26,10 +26,10 @@ public class MemberProfileDto
     public static MemberProfileDto From(User user)
     {
         MemberProfile p = user.MemberProfile!;
-        List<bool>? answers = null;
+        List<bool?>? answers = null;
         if (!string.IsNullOrWhiteSpace(p.HealthAnswers))
         {
-            answers = JsonSerializer.Deserialize<List<bool>>(p.HealthAnswers);
+            answers = JsonSerializer.Deserialize<List<bool?>>(p.HealthAnswers);
         }
 
         return new MemberProfileDto

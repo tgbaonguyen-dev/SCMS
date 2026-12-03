@@ -47,9 +47,49 @@ public class PublicAndProfileServiceTests
         var valid = validator.Validate(new UpdateMemberProfileRequest
         {
             FullName = "Nguyễn Văn A",
-            HealthDeclaration = [false, false, false, false, false, false, false, false, false]
+            HealthDeclaration = [false, null, true, false, null, false, false, null, false]
         });
         Assert.True(valid.IsValid);
+    }
+
+    [Fact]
+    public async Task UpdateMemberProfilePreservesNullableParQAnswersAndComputesHealthFlag()
+    {
+        var user = new User
+        {
+            Id = 10,
+            FullName = "Nguyễn Văn A",
+            Email = "a@example.com",
+            Role = new Role { Code = RoleCodes.Member },
+            MemberProfile = new MemberProfile { UserId = 10, DateOfBirth = new DateOnly(1995, 1, 1), MemberCode = "HV0001" }
+        };
+        var repo = new FakeProfileRepository { User = user };
+        var uow = new FakeUow();
+        var service = CreateProfileService(repo, uow, new FakeUser(10, RoleCodes.Member));
+
+        MemberProfileDto savedWithOnlyNullAndFalse = await service.UpdateMyMemberProfileAsync(new UpdateMemberProfileRequest
+        {
+            FullName = "Nguyễn Văn A",
+            HealthDeclaration = [false, null, false, null, null, false, false, null, null]
+        });
+
+        Assert.False(savedWithOnlyNullAndFalse.HasHealthFlag);
+        Assert.NotNull(savedWithOnlyNullAndFalse.HealthDeclaration);
+        Assert.Equal(9, savedWithOnlyNullAndFalse.HealthDeclaration!.Count);
+        Assert.False(savedWithOnlyNullAndFalse.HealthDeclaration[0]);
+        Assert.Null(savedWithOnlyNullAndFalse.HealthDeclaration[1]);
+        Assert.Null(savedWithOnlyNullAndFalse.HealthDeclaration[8]);
+
+        MemberProfileDto savedWithYes = await service.UpdateMyMemberProfileAsync(new UpdateMemberProfileRequest
+        {
+            FullName = "Nguyễn Văn A",
+            HealthDeclaration = [null, null, true, null, null, null, null, null, false]
+        });
+
+        Assert.True(savedWithYes.HasHealthFlag);
+        Assert.Null(savedWithYes.HealthDeclaration![0]);
+        Assert.True(savedWithYes.HealthDeclaration[2]);
+        Assert.False(savedWithYes.HealthDeclaration[8]);
     }
 
     [Fact]

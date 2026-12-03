@@ -98,7 +98,7 @@ public class ProfileService : IProfileService
         if (request.HealthDeclaration != null)
         {
             profile.HealthAnswers = JsonSerializer.Serialize(request.HealthDeclaration);
-            profile.HasHealthFlag = request.HealthDeclaration.Any(a => a);
+            profile.HasHealthFlag = request.HealthDeclaration.Any(a => a == true);
             profile.HealthNote = NormalizeOptional(request.HealthNote);
             profile.HealthDeclaredAt = now;
         }
