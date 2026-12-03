@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react'
-import { ROUTES } from '@/config/routes'
-import { useLogout } from '@/features/auth/hooks/useLogout'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
-import { useAuth } from '@/hooks/useAuth'
-import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
 
-export type CoachNavId = 'home' | 'plans' | 'ai' | 'password'
+export type CoachNavId = 'home' | 'sessions' | 'plans' | 'member-profile' | 'ai' | 'password'
 
 export interface CoachPortalLayoutProps {
   activeNav: CoachNavId
@@ -18,58 +14,20 @@ export interface CoachPortalLayoutProps {
   children: ReactNode
 }
 
+/**
+ * Page header for Coach screens. The sidebar, topbar and menu come from InternalPortalRoute,
+ * so `activeNav`, `onNavigate` and `onLoggedOut` are not read here.
+ */
 export function CoachPortalLayout({
-  activeNav,
   title,
   subtitle,
   badgeText,
-  onNavigate,
-  onLoggedOut,
   headerAction,
   children,
 }: CoachPortalLayoutProps) {
-  const { session } = useAuth()
-  const { logout, isLoggingOut } = useLogout({ onLoggedOut })
-
-  const navItems: DashboardNavItem[] = [
-    {
-      id: 'home',
-      label: 'Tổng quan HLV',
-      active: activeNav === 'home',
-      onClick: () => onNavigate(ROUTES.COACH.HOME),
-    },
-    {
-      id: 'plans',
-      label: 'Kế hoạch tập (C04)',
-      active: activeNav === 'plans',
-      onClick: () => onNavigate(ROUTES.COACH.PLANS),
-    },
-    {
-      id: 'ai',
-      label: 'Gợi ý bài tập AI (C05)',
-      active: activeNav === 'ai',
-      onClick: () => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS),
-    },
-    {
-      id: 'password',
-      label: 'Đổi mật khẩu',
-      active: activeNav === 'password',
-      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-    },
-  ]
-
   return (
-    <DashboardLayout
-      portalLabel="Cổng Huấn luyện viên"
-      navItems={navItems}
-      userFullName={session?.user.fullName ?? 'Huấn luyện viên'}
-      userEmail={session?.user.email ?? ''}
-      isLoggingOut={isLoggingOut}
-      onLogout={() => {
-        void logout()
-      }}
-    >
-      <div className="mb-[24px] flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-[16px] border-b border-border-default pb-[20px]">
         <div className="flex flex-col gap-[6px]">
           {badgeText && (
             <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
@@ -86,7 +44,7 @@ export function CoachPortalLayout({
         {headerAction && <div className="shrink-0">{headerAction}</div>}
       </div>
 
-      {children}
-    </DashboardLayout>
+      <div>{children}</div>
+    </>
   )
 }

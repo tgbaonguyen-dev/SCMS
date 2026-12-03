@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -6,8 +6,17 @@ import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import {
+  getMyOrdersApi,
+  getOrderDetailApi,
+  mapOrderDtoToUi,
+} from '@/features/payments/api/paymentsApi'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
-import { ORDER_STATUS, ORDER_TYPE } from '@/features/payments/types/payment.types'
+import {
+  ORDER_STATUS,
+  ORDER_TYPE,
+  type PaymentOrder,
+} from '@/features/payments/types/payment.types'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -20,51 +29,134 @@ export interface QrPaymentPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
+const POLL_INTERVAL_MS = 3000
+
 /**
- * Screen: M06 · Thanh toán VietQR (4 states: Pending, Paid, Expired 15m, Anomaly)
- * UC35, NFR-12 | Figma: 36:346, 79:5, 79:32, 79:54
+ * Screen: M06 · Thanh toán VietQR 15 phút (Pending, Paid, Expired 15m, Anomaly)
+ * UC35, BR-4, NFR-12 — Wired directly to GET /api/orders/{id} with 3s polling.
  */
 export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPageProps) {
-  const {
-    orders,
-    cancelPendingOrder,
-    refreshOrderStatus,
-    simulateOrderPaid,
-    simulateOrderExpired,
-    simulateOrderAnomaly,
-  } = useMemberPortal()
+  const { orders, cancelPendingOrder, simulateOrderExpired } = useMemberPortal()
   const { showToast } = useToast()
 
-  const order =
-    (orderId ? orders.find((item) => item.id === orderId) : undefined) ??
+  const useMockFlow = env.useMockApi || env.useMockPayments
+
+  const resolvedOrderId =
+    orderId ||
+    new URLSearchParams(window.location.search).get('orderId') ||
+    orders.find((item) => item.status === ORDER_STATUS.Pending)?.id ||
+    orders[0]?.id
+
+  const mockOrder =
+    (resolvedOrderId ? orders.find((item) => item.id === resolvedOrderId) : undefined) ??
     orders.find((item) => item.status === ORDER_STATUS.Pending) ??
-    orders[0]
+    orders[0] ??
+    null
+
+  const [apiOrder, setApiOrder] = useState<PaymentOrder | null>(null)
+  const order = useMockFlow ? mockOrder : (apiOrder ?? mockOrder)
+
+  const [isLoading, setIsLoading] = useState<boolean>(!useMockFlow && !order)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [isCancelling, setIsCancelling] = useState(false)
+  const prevStatusRef = useRef<PaymentOrder['status'] | null>(order?.status ?? null)
+
+  const fetchOrder = useCallback(
+    async (signal?: AbortSignal) => {
+      if (useMockFlow) return
+      try {
+        if (resolvedOrderId) {
+          const dto = await getOrderDetailApi(resolvedOrderId, signal)
+          if (!signal?.aborted) {
+            const mapped = mapOrderDtoToUi(dto)
+            setApiOrder(mapped)
+            setErrorMsg(null)
+          }
+          return
+        }
+
+        const list = await getMyOrdersApi({ status: 'PENDING', page: 1, pageSize: 1 }, signal)
+        if (!signal?.aborted) {
+          const first = list.items[0]
+          setApiOrder(first ? mapOrderDtoToUi(first) : null)
+          setErrorMsg(null)
+        }
+      } catch (err) {
+        if (!signal?.aborted) {
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Không thể tải thông tin đơn thanh toán.',
+          )
+        }
+      } finally {
+        if (!signal?.aborted) setIsLoading(false)
+      }
+    },
+    [resolvedOrderId, useMockFlow],
+  )
+
+  // Initial fetch on mount / when orderId changes (real API mode)
+  useEffect(() => {
+    if (useMockFlow) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void fetchOrder(controller.signal)
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [fetchOrder, useMockFlow])
 
   const isPending = order?.status === ORDER_STATUS.Pending
   const { secondsLeft, isExpired } = useOrderCountdown(order?.expiresAtMs, isPending)
 
-  const useMockOrderFlow = env.useMockApi || env.useMockPayments
+  // Auto-transition UI to Expired immediately when 15-minute countdown reaches 00:00 (BR-4 AC)
+  const effectiveStatus =
+    order && isPending && isExpired ? ORDER_STATUS.Expired : order?.status
 
+  // Notify user once when webhook updates status from Pending -> Paid
   useEffect(() => {
-    if (order && isPending && isExpired) {
-      if (useMockOrderFlow) {
-        simulateOrderExpired(order.id)
-      } else {
-        void refreshOrderStatus(order.id)
-      }
+    if (!order) return
+    if (
+      prevStatusRef.current === ORDER_STATUS.Pending &&
+      order.status === ORDER_STATUS.Paid
+    ) {
+      showToast({
+        variant: 'success',
+        title: 'Thanh toán thành công',
+        description: `Đơn ${order.orderCode} đã được xác nhận tự động qua VietQR.`,
+      })
     }
-  }, [isExpired, isPending, order, refreshOrderStatus, simulateOrderExpired, useMockOrderFlow])
+    prevStatusRef.current = order.status
+  }, [order, showToast])
 
-  // Real API mode (NFR-12): poll GET /api/orders/{id} every 3s while Pending
+  // Sync one last time when countdown hits 00:00
   useEffect(() => {
-    if (useMockOrderFlow || !order || !isPending || isExpired) return
+    if (!order || !isPending || !isExpired) return
+    if (useMockFlow) {
+      simulateOrderExpired(order.id)
+      return
+    }
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void fetchOrder(controller.signal)
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [fetchOrder, isExpired, isPending, order, simulateOrderExpired, useMockFlow])
+
+  // Real-time polling GET /api/orders/{id} every 3 seconds while Pending (UC35, NFR-12)
+  useEffect(() => {
+    if (useMockFlow || !order || !isPending || isExpired) return
 
     const pollTimer = window.setInterval(() => {
-      void refreshOrderStatus(order.id)
-    }, 3000)
+      void fetchOrder()
+    }, POLL_INTERVAL_MS)
 
     return () => window.clearInterval(pollTimer)
-  }, [isExpired, isPending, order, refreshOrderStatus, useMockOrderFlow])
+  }, [fetchOrder, isExpired, isPending, order, useMockFlow])
 
   const handleCopyTransferContent = () => {
     if (!order) return
@@ -78,25 +170,46 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
 
   const handleCancelOrder = async () => {
     if (!order) return
-    const result = await cancelPendingOrder(order.id)
-    if (result.ok) {
-      showToast({
-        variant: 'info',
-        title: 'Đã hủy đơn thanh toán',
-        description: `Đơn ${order.orderCode} đã được hủy và nhả chỗ giữ tạm.`,
-      })
-      onNavigate(
-        order.orderType === ORDER_TYPE.Membership
-          ? ROUTES.MEMBER.MEMBERSHIPS
-          : ROUTES.MEMBER.SCHEDULE,
-      )
-    } else if (result.error) {
-      showToast({
-        variant: 'error',
-        title: 'Không thể hủy đơn',
-        description: result.error,
-      })
+    setIsCancelling(true)
+    try {
+      const result = await cancelPendingOrder(order.id)
+      if (result.ok) {
+        showToast({
+          variant: 'info',
+          title: 'Đã hủy đơn thanh toán',
+          description: `Đơn ${order.orderCode} đã được hủy và nhả chỗ giữ tạm.`,
+        })
+        onNavigate(
+          order.orderType === ORDER_TYPE.Membership
+            ? ROUTES.MEMBER.MEMBERSHIPS
+            : ROUTES.MEMBER.SCHEDULE,
+        )
+      } else if (result.error) {
+        showToast({
+          variant: 'error',
+          title: 'Không thể hủy đơn',
+          description: result.error,
+        })
+      }
+    } finally {
+      setIsCancelling(false)
     }
+  }
+
+  if (isLoading) {
+    return (
+      <MemberPortalLayout
+        activeNav="memberships"
+        title="THANH TOÁN VIETQR"
+        subtitle="Đang tải thông tin đơn thanh toán và mã VietQR..."
+        onNavigate={onNavigate}
+        onLoggedOut={onLoggedOut}
+      >
+        <div className="rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] font-sans text-[14px] text-text-secondary">
+          Đang kết nối máy chủ thanh toán...
+        </div>
+      </MemberPortalLayout>
+    )
   }
 
   if (!order) {
@@ -109,8 +222,12 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         onLoggedOut={onLoggedOut}
       >
         <div className="flex flex-col items-start gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px]">
+          {errorMsg && (
+            <InlineBanner variant="error" title="Không tải được đơn hàng" description={errorMsg} />
+          )}
           <p className="font-sans text-[14px] text-text-secondary">
-            Bạn chưa có đơn thanh toán nào. Hãy chọn gói thành viên hoặc lớp học để tạo đơn mới.
+            Bạn chưa có đơn thanh toán nào đang chờ. Hãy chọn gói thành viên hoặc lớp học để tạo đơn
+            mới.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button type="button" onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}>
@@ -133,32 +250,40 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     <MemberPortalLayout
       activeNav={order.orderType === ORDER_TYPE.Membership ? 'memberships' : 'schedule'}
       title="THANH TOÁN VIETQR"
-      subtitle="Quét mã QR bằng ứng dụng ngân hàng. Hệ thống tự động xác nhận ngay khi tiền về."
+      subtitle="Quét mã QR bằng ứng dụng ngân hàng. Hệ thống tự động kiểm tra và xác nhận ngay khi tiền về."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* STATE 1: PENDING (Figma 36:346) */}
-      {order.status === ORDER_STATUS.Pending && (
+      {errorMsg && (
+        <InlineBanner
+          variant="warning"
+          title="Đang tạm gián đoạn kết nối kiểm tra trạng thái"
+          description={errorMsg}
+        />
+      )}
+
+      {/* STATE 1: PENDING (UC35 — 15-minute countdown, NO refresh QR button per BR-4) */}
+      {effectiveStatus === ORDER_STATUS.Pending && (
         <section className="flex flex-col gap-[20px]">
           <div className="flex flex-col items-center gap-[32px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-6 py-8 backdrop-blur-[8px] lg:flex-row lg:px-[40px] lg:py-[36px]">
-            {/* White QR Matrix Box (Figma 36:387) */}
+            {/* White QR Matrix Box */}
             <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
               <img
                 src={order.qrCodeUrl || vietqrSampleSvg}
                 alt={`Mã VietQR cho đơn ${order.orderCode}`}
                 width={190}
                 height={190}
-                className="block shrink-0"
+                className="block shrink-0 object-contain"
               />
               <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-inverse">
                 VIETQR · NAPAS 24/7
               </p>
             </div>
 
-            {/* Right QR Details (Figma 36:412) */}
+            {/* Right QR Details */}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-[16px]">
               <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                <StatusDot tone="orange" label="Đang chờ thanh toán (tự động cập nhật)" />
+                <StatusDot tone="orange" label="Đang chờ thanh toán (tự động kiểm tra mỗi 3 giây)" />
                 <p className="font-display text-[22px] font-bold leading-[1.25] text-brand-orange">
                   HẾT HẠN SAU {formatMmSs(secondsLeft)}
                 </p>
@@ -213,62 +338,25 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button type="button" variant="secondary" onClick={handleCancelOrder}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  isLoading={isCancelling}
+                  loadingText="ĐANG HỦY ĐƠN..."
+                  onClick={() => {
+                    void handleCancelOrder()
+                  }}
+                >
                   HỦY ĐƠN CHƯA THANH TOÁN
                 </Button>
               </div>
             </div>
           </div>
-
-          {/* DEV Webhook Simulator Strip (temporary mock while /api/orders/* is not on dev) */}
-          {useMockOrderFlow && (
-            <div className="flex flex-col gap-3 rounded-[4px] border border-dashed border-border-strong bg-[rgba(19,22,28,0.65)] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-status-info">
-                  Mô phỏng Webhook VietQR (DEV)
-                </span>
-                <span className="font-sans text-[12px] text-text-muted">
-                  Kiểm thử nhanh 3 trạng thái phản hồi trên Figma (79:5, 79:32, 79:54) mà không cần
-                  chuyển khoản thật.
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    simulateOrderPaid(order.id)
-                    showToast({
-                      variant: 'success',
-                      title: 'Thanh toán thành công',
-                      description: `Đơn ${order.orderCode} đã được xác nhận tự động và phát hành biên nhận.`,
-                    })
-                  }}
-                >
-                  GIẢ LẬP ĐÃ TRẢ TIỀN
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => simulateOrderExpired(order.id)}
-                >
-                  HẾT HẠN 15P
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => simulateOrderAnomaly(order.id)}
-                >
-                  BẤT THƯỜNG
-                </Button>
-              </div>
-            </div>
-          )}
         </section>
       )}
 
-      {/* STATE 2: PAID SUCCESS (Figma 79:5) */}
-      {order.status === ORDER_STATUS.Paid && (
+      {/* STATE 2: PAID SUCCESS */}
+      {effectiveStatus === ORDER_STATUS.Paid && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
           <div className="flex w-full items-center justify-between gap-2">
             <span className="font-display text-[16px] font-bold text-text-primary">
@@ -301,13 +389,14 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
                 {formatVnd(order.amountVnd)} (VietQR · {order.bankName})
               </span>
             </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-text-muted">Biên nhận thanh toán</span>
-              <span className="text-right font-semibold text-text-secondary">
-                #{order.receiptCode ?? `BN2026-${order.orderCode.slice(-6)}`} (Đã lưu tại mục Biên
-                nhận)
-              </span>
-            </div>
+            {order.receiptCode && (
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-text-muted">Biên nhận thanh toán</span>
+                <span className="text-right font-semibold text-text-secondary">
+                  #{order.receiptCode} (Đã lưu tại mục Biên nhận)
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-[12px]">
@@ -337,8 +426,8 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         </section>
       )}
 
-      {/* STATE 3: EXPIRED 15 MIN (Figma 79:32) */}
-      {order.status === ORDER_STATUS.Expired && (
+      {/* STATE 3: EXPIRED 15 MIN */}
+      {effectiveStatus === ORDER_STATUS.Expired && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
           <div className="flex w-full items-center justify-between gap-2">
             <span className="font-display text-[16px] font-bold text-text-primary">
@@ -405,8 +494,8 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         </section>
       )}
 
-      {/* STATE 4: ANOMALY / NEEDS RESOLUTION (Figma 79:54) */}
-      {order.status === ORDER_STATUS.NeedsResolution && (
+      {/* STATE 4: ANOMALY / NEEDS RESOLUTION */}
+      {effectiveStatus === ORDER_STATUS.NeedsResolution && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
           <div className="flex w-full items-center justify-between gap-2">
             <span className="font-display text-[16px] font-bold text-text-primary">
@@ -427,8 +516,8 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
 
           <InlineBanner
             variant="error"
-            title={`Tiền của bạn được bảo đảm an toàn · Mã đối soát #${order.anomalyCode ?? 'EXC-001'}`}
-            description="Lễ tân hoặc Quản lý sẽ liên hệ trong giờ mở cửa (06:00 – 22:00) để hỗ trợ hoàn tất đơn, chuyển lớp khác còn chỗ hoặc hoàn tiền 100%."
+            title={`Tiền của bạn được bảo đảm an toàn · Mã đối soát #${order.anomalyCode ?? order.orderCode}`}
+            description="Lễ tân hoặc Quản lý sẽ liên hệ trong giờ mở cửa để hỗ trợ hoàn tất đơn, chuyển lớp khác còn chỗ hoặc hoàn tiền 100%."
           />
 
           <div className="flex w-full flex-col gap-[8px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[16px] font-sans text-[13px]">
@@ -436,12 +525,14 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
               <span className="text-text-muted">Số tiền đã nhận</span>
               <span className="font-medium text-text-primary">{formatVnd(order.amountVnd)}</span>
             </div>
-            <div className="flex items-start justify-between gap-4">
-              <span className="text-text-muted">Nguyên nhân</span>
-              <span className="text-right font-medium text-text-primary">
-                {order.anomalyReason}
-              </span>
-            </div>
+            {order.anomalyReason && (
+              <div className="flex items-start justify-between gap-4">
+                <span className="text-text-muted">Nguyên nhân</span>
+                <span className="text-right font-medium text-text-primary">
+                  {order.anomalyReason}
+                </span>
+              </div>
+            )}
             <div className="flex items-start justify-between gap-4">
               <span className="text-text-muted">Hướng xử lý</span>
               <span className="text-right font-medium text-text-primary">
