@@ -3,6 +3,7 @@ import { ROUTES } from '@/config/routes'
 import { useLogout } from '@/features/auth/hooks/useLogout'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
+import { managerManagementNav } from '@/pages/manager/managerManagementNav'
 import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
 
 export type ManagerNavId = 'home' | 'reports' | 'audit-logs' | 'settings' | 'password'
@@ -18,6 +19,14 @@ export interface ManagerPortalLayoutProps {
   children: ReactNode
 }
 
+const ACTIVE_PATH_MAP: Record<ManagerNavId, string> = {
+  home: ROUTES.MANAGER.HOME,
+  reports: ROUTES.MANAGER.REPORTS,
+  'audit-logs': ROUTES.MANAGER.AUDIT_LOGS,
+  settings: ROUTES.MANAGER.SETTINGS,
+  password: ROUTES.AUTH.CHANGE_PASSWORD,
+}
+
 export function ManagerPortalLayout({
   activeNav,
   title,
@@ -31,31 +40,9 @@ export function ManagerPortalLayout({
   const { session } = useAuth()
   const { logout, isLoggingOut } = useLogout({ onLoggedOut })
 
+  const activePath = ACTIVE_PATH_MAP[activeNav]
   const navItems: DashboardNavItem[] = [
-    {
-      id: 'home',
-      label: 'Tổng quan (G01)',
-      active: activeNav === 'home',
-      onClick: () => onNavigate(ROUTES.MANAGER.HOME),
-    },
-    {
-      id: 'reports',
-      label: 'Báo cáo (G15)',
-      active: activeNav === 'reports',
-      onClick: () => onNavigate(ROUTES.MANAGER.REPORTS),
-    },
-    {
-      id: 'audit-logs',
-      label: 'Nhật ký thao tác (G16)',
-      active: activeNav === 'audit-logs',
-      onClick: () => onNavigate(ROUTES.MANAGER.AUDIT_LOGS),
-    },
-    {
-      id: 'settings',
-      label: 'Cấu hình hệ thống (G17)',
-      active: activeNav === 'settings',
-      onClick: () => onNavigate(ROUTES.MANAGER.SETTINGS),
-    },
+    ...managerManagementNav(activePath, onNavigate),
     {
       id: 'password',
       label: 'Đổi mật khẩu',
@@ -68,8 +55,8 @@ export function ManagerPortalLayout({
     <DashboardLayout
       portalLabel="Cổng Quản lý"
       navItems={navItems}
-      userFullName={session?.user.fullName ?? 'Quản lý Kinetra'}
-      userEmail={session?.user.email ?? 'manager@kinetra.local'}
+      userFullName={session?.user.fullName ?? 'Quản lý'}
+      userEmail={session?.user.email ?? ''}
       isLoggingOut={isLoggingOut}
       onLogout={() => {
         void logout()
