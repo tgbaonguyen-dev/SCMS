@@ -7,9 +7,9 @@ import { CLASS_LEVEL, type OpenClassItem } from '@/features/scheduling/types/sch
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
-import boltIcon from '@/assets/icons/kinetra-bolt.svg'
 
 export interface CatalogPageProps {
   initialSport?: string
@@ -386,31 +386,13 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
   }
 
   return (
-    <div className="min-h-screen bg-[#080808] text-text-primary">
-      <header className="flex h-[76px] items-center justify-between border-b border-border-subtle px-[24px] lg:px-[64px]">
-        <button
-          type="button"
-          onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-          className="flex items-center gap-[8px]"
-        >
-          <img src={boltIcon} alt="" className="h-[20px] w-[20px]" />
-          <span className="font-display text-[22px] font-bold text-text-primary">Kinetra</span>
-        </button>
-        <div className="flex items-center gap-[12px]">
-          <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.AUTH.LOGIN)}>
-            ĐĂNG NHẬP
-          </Button>
-          <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.AUTH.REGISTER)}>
-            ĐĂNG KÝ NGAY
-          </Button>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[1320px] px-[24px] py-[36px] lg:px-[64px]">
-        <h1 className="mb-[20px] font-display text-[36px] font-bold uppercase text-text-primary">
-          <span className="text-brand-orange">LỚP HỌC</span> & GÓI THÀNH VIÊN
+    <PublicLayout activeNav="classes" onNavigate={onNavigate}>
+      <div className="mx-auto max-w-[1320px] px-[24px] py-[44px] lg:px-[80px]">
+        <h1 className="mb-[20px] font-display text-[36px] font-bold uppercase text-text-primary sm:text-[40px]">
+          <span className="text-brand-orange">LỚP HỌC</span> &amp; GÓI THÀNH VIÊN
         </h1>
         {content}
-      </main>
-    </div>
+      </div>
+    </PublicLayout>
   )
 }

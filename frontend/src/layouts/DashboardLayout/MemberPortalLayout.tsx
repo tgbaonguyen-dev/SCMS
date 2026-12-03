@@ -16,8 +16,10 @@ import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
 export type MemberNavId =
   | 'home'
   | 'schedule'
+  | 'my-classes'
   | 'classes'
   | 'memberships'
+  | 'health'
   | 'receipts'
   | 'support'
   | 'profile'
@@ -118,6 +120,12 @@ export function MemberPortalLayout({
       onClick: () => onNavigate(ROUTES.MEMBER.SCHEDULE),
     },
     {
+      id: 'my-classes',
+      label: 'Lớp của tôi',
+      active: activeNav === 'my-classes',
+      onClick: () => onNavigate(ROUTES.MEMBER.MY_CLASSES),
+    },
+    {
       id: 'classes',
       label: 'Khám phá & Đăng ký lớp',
       active: activeNav === 'classes',
@@ -128,6 +136,12 @@ export function MemberPortalLayout({
       label: 'Gói của tôi',
       active: activeNav === 'memberships',
       onClick: () => onNavigate(ROUTES.MEMBER.MEMBERSHIPS),
+    },
+    {
+      id: 'health',
+      label: 'Sức khỏe & Chỉ số',
+      active: activeNav === 'health',
+      onClick: () => onNavigate(ROUTES.MEMBER.HEALTH),
     },
     {
       id: 'receipts',
@@ -143,9 +157,9 @@ export function MemberPortalLayout({
     },
     {
       id: 'profile',
-      label: 'Đổi mật khẩu',
+      label: 'Hồ sơ cá nhân',
       active: activeNav === 'profile',
-      onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+      onClick: () => onNavigate(ROUTES.MEMBER.PROFILE),
     },
   ]
 
