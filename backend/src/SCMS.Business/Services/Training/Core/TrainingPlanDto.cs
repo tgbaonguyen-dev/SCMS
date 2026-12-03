@@ -15,6 +15,7 @@ public class TrainingPlanDto
     public DateOnly EffectiveDate { get; init; }
     public DateOnly EffectiveTo { get; init; }
     public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; init; }
 
     public static TrainingPlanDto From(TrainingPlan plan)
     {
@@ -34,7 +35,8 @@ public class TrainingPlanDto
             Content = latest?.Content ?? string.Empty,
             EffectiveDate = latest?.EffectiveFrom ?? default,
             EffectiveTo = latest?.EffectiveTo ?? default,
-            CreatedAt = plan.CreatedAt
+            CreatedAt = plan.CreatedAt,
+            UpdatedAt = latest?.CreatedAt ?? plan.CreatedAt
         };
     }
 }

@@ -337,6 +337,8 @@ public class TrainingCoreServiceTests
         Assert.Equal(2, plan.TrainingPlanVersions.Count);
         Assert.Equal(2, response.CurrentVersionNo);
         Assert.Equal("v2", response.Title);
+        TrainingPlanVersion latestVersion = plan.TrainingPlanVersions.Single(v => v.VersionNo == 2);
+        Assert.Equal(latestVersion.CreatedAt, response.UpdatedAt);
         Assert.Equal(["GetTrainingPlanWithVersionsForUpdateAsync"], repo.PlanQueries);
     }
 
