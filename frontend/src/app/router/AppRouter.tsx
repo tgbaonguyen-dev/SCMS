@@ -18,9 +18,12 @@ import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
+import { CoachMemberProfilePage } from '@/pages/coach/CoachMemberProfilePage'
 import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
+import { SessionTrainingWorkspacePage } from '@/pages/coach/SessionTrainingWorkspacePage'
 import { ManagerManagementLayout } from '@/pages/manager/ManagerManagementLayout'
 import { managerManagementNav } from '@/pages/manager/managerManagementNav'
+import { ManagerReviewsPage } from '@/pages/manager/ManagerReviewsPage'
 import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
 import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
 import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
@@ -89,9 +92,19 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
       ? [
           { id: 'home', label: 'Tổng quan HLV', active: true },
           {
+            id: 'sessions',
+            label: 'Buổi học & Điểm danh (C03)',
+            onClick: () => onNavigate(ROUTES.COACH.SESSIONS),
+          },
+          {
             id: 'plans',
             label: 'Kế hoạch tập (C04)',
             onClick: () => onNavigate(ROUTES.COACH.PLANS),
+          },
+          {
+            id: 'member-profile',
+            label: 'Hồ sơ học viên (C06)',
+            onClick: () => onNavigate(ROUTES.COACH.MEMBER_PROFILE),
           },
           {
             id: 'ai',
@@ -104,16 +117,30 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
             onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
           },
         ]
-      : [
-          ...(session.user.role === USER_ROLE.Manager
-            ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
-            : [{ id: 'home', label: 'Trang chủ', active: true }]),
-          {
-            id: 'password',
-            label: 'Đổi mật khẩu',
-            onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
-          },
-        ]
+      : session.user.role === USER_ROLE.Receptionist
+        ? [
+            { id: 'home', label: 'Tổng quan Lễ tân', active: true },
+            {
+              id: 'attendance',
+              label: 'Điểm danh hộ (R09)',
+              onClick: () => onNavigate(ROUTES.RECEPTION.ATTENDANCE),
+            },
+            {
+              id: 'password',
+              label: 'Đổi mật khẩu',
+              onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+            },
+          ]
+        : [
+            ...(session.user.role === USER_ROLE.Manager
+              ? managerManagementNav(ROUTES.MANAGER.HOME, onNavigate)
+              : [{ id: 'home', label: 'Trang chủ', active: true }]),
+            {
+              id: 'password',
+              label: 'Đổi mật khẩu',
+              onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD),
+            },
+          ]
 
   return (
     <DashboardLayout
@@ -152,9 +179,9 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
+                onClick={() => onNavigate(ROUTES.COACH.SESSIONS)}
               >
-                GỢI Ý BÀI TẬP AI (C05)
+                BUỔI HỌC & ĐIỂM DANH (C03)
               </Button>
               <Button
                 type="button"
@@ -163,11 +190,43 @@ function StaffPortalPlaceholder({ onNavigate, onLoggedOut }: StaffPortalPlacehol
               >
                 KẾ HOẠCH TẬP LUYỆN (C04)
               </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.COACH.MEMBER_PROFILE)}
+              >
+                HỒ SƠ HỌC VIÊN (C06)
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
+              >
+                GỢI Ý BÀI TẬP AI (C05)
+              </Button>
             </>
+          )}
+          {session.user.role === USER_ROLE.Receptionist && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => onNavigate(ROUTES.RECEPTION.ATTENDANCE)}
+            >
+              ĐIỂM DANH HỘ BUỔI HỌC (R09)
+            </Button>
+          )}
+          {session.user.role === USER_ROLE.Manager && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => onNavigate(ROUTES.MANAGER.REVIEWS)}
+            >
+              ĐÁNH GIÁ LỚP & HLV (G18)
+            </Button>
           )}
           <Button
             type="button"
-            variant={session.user.role === USER_ROLE.Coach ? 'secondary' : 'primary'}
+            variant="secondary"
             onClick={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
           >
             ĐỔI MẬT KHẨU (A05)
@@ -253,12 +312,17 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
+      [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
+      [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
       [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
+      [ROUTES.COACH.SESSIONS]: 'Kinetra — Buổi học, Điểm danh & Kết quả (C03) | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
+      [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên trong lớp (C06) | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
+      [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Đánh giá lớp & HLV (G18) | SCMS',
     }
     if (pathname.startsWith('/classes/')) {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
@@ -490,7 +554,9 @@ export function AppRouter() {
         />
       )
 
+    case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
+    case ROUTES.COACH.MEMBER_PROFILE:
     case ROUTES.COACH.AI_RECOMMENDATIONS: {
       if (!isAuthenticated || !session) {
         return <LoginPage onNavigate={navigate} />
@@ -508,11 +574,31 @@ export function AppRouter() {
           </main>
         )
       }
+      if (pathname === ROUTES.COACH.SESSIONS) {
+        return (
+          <SessionTrainingWorkspacePage
+            mode="coach"
+            initialClassId={routeState.classId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      }
       if (pathname === ROUTES.COACH.PLANS) {
         return (
           <CoachTrainingPlansPage
             initialClassId={routeState.classId}
             highlightPlanId={routeState.highlightPlanId}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      }
+      if (pathname === ROUTES.COACH.MEMBER_PROFILE) {
+        return (
+          <CoachMemberProfilePage
+            initialClassId={routeState.classId}
+            initialMemberId={routeState.memberId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -525,6 +611,54 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+    }
+
+    case ROUTES.RECEPTION.ATTENDANCE: {
+      if (!isAuthenticated || !session) {
+        return <LoginPage onNavigate={navigate} />
+      }
+      if (
+        session.user.role !== USER_ROLE.Receptionist &&
+        session.user.role !== USER_ROLE.Manager
+      ) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình điểm danh hộ (R09) chỉ dành cho Lễ tân hoặc Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+      return (
+        <SessionTrainingWorkspacePage
+          mode="reception"
+          initialClassId={routeState.classId}
+          onNavigate={navigate}
+          onLoggedOut={handleLoggedOut}
+        />
+      )
+    }
+
+    case ROUTES.MANAGER.REVIEWS: {
+      if (!isAuthenticated || !session) return <LoginPage onNavigate={navigate} />
+      if (session.user.role !== USER_ROLE.Manager) {
+        return (
+          <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5">
+            <InlineBanner
+              variant="error"
+              title="Bạn không có quyền truy cập"
+              description="Màn hình đánh giá chi tiết (G18) chỉ dành cho Quản lý."
+              actionLabel="Về trang chủ"
+              onAction={() => navigate(ROUTES.PUBLIC.HOME)}
+            />
+          </main>
+        )
+      }
+      return <ManagerReviewsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
     }
 
     case ROUTES.MANAGER.MEMBERS:

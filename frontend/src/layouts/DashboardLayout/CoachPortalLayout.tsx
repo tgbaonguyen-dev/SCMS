@@ -5,7 +5,7 @@ import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
 
-export type CoachNavId = 'home' | 'plans' | 'ai' | 'password'
+export type CoachNavId = 'home' | 'sessions' | 'plans' | 'member-profile' | 'ai' | 'password'
 
 export interface CoachPortalLayoutProps {
   activeNav: CoachNavId
@@ -39,10 +39,22 @@ export function CoachPortalLayout({
       onClick: () => onNavigate(ROUTES.COACH.HOME),
     },
     {
+      id: 'sessions',
+      label: 'Buổi học & Điểm danh (C03)',
+      active: activeNav === 'sessions',
+      onClick: () => onNavigate(ROUTES.COACH.SESSIONS),
+    },
+    {
       id: 'plans',
       label: 'Kế hoạch tập (C04)',
       active: activeNav === 'plans',
       onClick: () => onNavigate(ROUTES.COACH.PLANS),
+    },
+    {
+      id: 'member-profile',
+      label: 'Hồ sơ học viên (C06)',
+      active: activeNav === 'member-profile',
+      onClick: () => onNavigate(ROUTES.COACH.MEMBER_PROFILE),
     },
     {
       id: 'ai',
