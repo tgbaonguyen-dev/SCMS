@@ -102,5 +102,5 @@ Quản lý cũng dùng được các màn hình của Lễ tân (R01–R11) và 
 
 | Mã | Màn hình | Nội dung chính |
 |---|---|---|
-| X01 | Trung tâm thông báo | Danh sách thông báo, đánh dấu đã đọc |
-| X02 | Trang lỗi ✔ trên `feat/frontend-foundation` | `/403` không có quyền, `/404` hoặc URL không khớp, `/500` và lỗi dựng trang không thể phục hồi. Có đường về trang chính hoặc hỗ trợ. |
+| X01 | Trung tâm thông báo (đã merge `#53`) | Danh sách thông báo, đánh dấu đã đọc (`GET /api/notifications/me`) |
+| X02 | Trang lỗi (đã merge `#57`) | `/403` không có quyền, `/404` hoặc URL không khớp, `/500` và lỗi dựng trang không thể phục hồi. Có đường về trang chính hoặc hỗ trợ. |
