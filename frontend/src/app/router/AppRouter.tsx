@@ -28,6 +28,7 @@ import { AuditLogsPage } from '@/pages/manager/AuditLogsPage'
 import { ManagerDashboardPage } from '@/pages/manager/ManagerDashboardPage'
 import { ManagerReportsPage } from '@/pages/manager/ManagerReportsPage'
 import { ManagerReviewsPage } from '@/pages/manager/ManagerReviewsPage'
+import { MembershipPlansManagePage } from '@/pages/manager/MembershipPlansManagePage'
 import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
 import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
 import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
@@ -53,6 +54,7 @@ import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
 import { ReceptionCashSummaryPage } from '@/pages/reception/ReceptionCashSummaryPage'
 import { ReceptionNeedsActionPage } from '@/pages/reception/ReceptionNeedsActionPage'
 import { ReceptionOrdersReceiptsPage } from '@/pages/reception/ReceptionOrdersReceiptsPage'
+import { SupportQueuePage } from '@/pages/reception/SupportQueuePage'
 import { NotificationsPage } from '@/pages/shared/NotificationsPage'
 
 type RouteState = Record<string, string>
@@ -80,6 +82,8 @@ const managementPages = {
   [ROUTES.MANAGER.MEMBERS]: MembersManagementPage,
   [ROUTES.MANAGER.STAFF]: StaffManagementPage,
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
+  [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
+  [ROUTES.RECEPTION.SUPPORT]: SupportQueuePage,
 } as const
 
 function createPreviewMemberSession(): AuthSession {
@@ -172,11 +176,13 @@ export function AppRouter() {
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên (C06) | SCMS',
       [ROUTES.COACH.PROFILE]: 'Kinetra — Hồ sơ Huấn luyện viên | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
+      [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ (R10) | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
       [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
       [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy (R07) | SCMS',
       [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền (R08) | SCMS',
       [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày (R11) | SCMS',
+      [ROUTES.MANAGER.MEMBERSHIP_PLANS]: 'Kinetra — Gói thành viên (G05) | SCMS',
       [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý (G01) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
@@ -454,12 +460,14 @@ export function AppRouter() {
     case ROUTES.MANAGER.MEMBERS:
     case ROUTES.MANAGER.STAFF:
     case ROUTES.MANAGER.PERMISSIONS:
+    case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:
     case ROUTES.MANAGER.REPORTS:
     case ROUTES.MANAGER.AUDIT_LOGS:
     case ROUTES.MANAGER.SETTINGS:
     case ROUTES.RECEPTION.HOME:
     case ROUTES.RECEPTION.ATTENDANCE:
+    case ROUTES.RECEPTION.SUPPORT:
     case ROUTES.RECEPTION.ORDERS:
     case ROUTES.RECEPTION.NEEDS_ACTION:
     case ROUTES.RECEPTION.CASH_SUMMARY:
