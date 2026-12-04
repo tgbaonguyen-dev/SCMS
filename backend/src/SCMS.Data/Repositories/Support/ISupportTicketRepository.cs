@@ -19,4 +19,6 @@ public interface ISupportTicketRepository
     void Add(SupportTicket ticket);
 
     void AddReply(SupportTicketReply reply);
+
+    void AddNotification(Notification notification);
 }

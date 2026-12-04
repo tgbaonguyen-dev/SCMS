@@ -69,7 +69,10 @@ public class SupportTicketRepository : ISupportTicketRepository
 
     public Task<SupportTicket?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
     {
-        return _db.SupportTickets.FirstOrDefaultAsync(t => t.Id == id, ct);
+        return _db.SupportTickets
+            .Include(t => t.Owner)
+                .ThenInclude(u => u.Role)
+            .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
     public void Add(SupportTicket ticket)
@@ -80,5 +83,10 @@ public class SupportTicketRepository : ISupportTicketRepository
     public void AddReply(SupportTicketReply reply)
     {
         _db.SupportTicketReplies.Add(reply);
+    }
+
+    public void AddNotification(Notification notification)
+    {
+        _db.Notifications.Add(notification);
     }
 }
