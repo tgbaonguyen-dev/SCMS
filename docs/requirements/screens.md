@@ -41,8 +41,8 @@
 | M11 | Biên nhận của tôi ✔ | Danh sách, xem chi tiết, tải PDF | UC38 |
 | M12 | Phiếu hỗ trợ của tôi ✔ | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
 
-> **Hiện trạng triển khai M02, M03 (`SCMS-24`, 03/12/2026, chưa merge vào `dev`).** Bảng trên vẫn là yêu cầu, không thay đổi.
-> - **M02:** đã có phần hồ sơ, người liên hệ khẩn cấp và đồng ý AI trên API thật. Khai báo sức khỏe **tạm thời chỉ đọc** do câu 8–9 trên giao diện cũ lệch FR-1.24; ảnh đại diện chưa có API upload.
+> **Hiện trạng triển khai M02, M03 (`SCMS-24`, PR `#63`, 04/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
+> - **M02:** hồ sơ, người liên hệ khẩn cấp, đồng ý AI và khai báo PAR-Q+ (Có / Không / Bỏ trống; câu 8 chỉ hiện với Nữ) đã nối API thật. Ảnh đại diện chưa có API upload.
 > - **M03:** đã có giao diện; **chưa đổi được Email** vì backend chưa có hai endpoint tự đổi Email (`SCMS-20`).
 > - Chi tiết và tiêu chí còn lại: `docs/HANDOFF.md` mục 3b.
 
