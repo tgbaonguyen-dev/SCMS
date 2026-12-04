@@ -190,6 +190,12 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | M12 | Phiếu hỗ trợ của tôi | `pages/member/MySupportTicketsPage.tsx` | `/member/support` | `support` | UC17 |
 | M13 | Sức khỏe & Chỉ số cơ thể *(gồm empty state)* | `pages/member/HealthMetricsPage.tsx` | `/member/health` | `members` | UC50 |
 
+**Hiện trạng M02, M03 (`SCMS-24`, PR `#63`; xem `docs/HANDOFF.md` mục 3b):**
+
+- `pages/member/MemberProfilePage.tsx` tải và lưu hồ sơ qua `features/members/api/memberProfileApi.ts` (API thật). Trạng thái tải/lỗi/rỗng ở `components/ProfileLoadState.tsx`; kiểm tra trường UC07 ở `schemas/memberProfileValidation.ts` (hàm TypeScript thuần).
+- `components/HealthDeclarationSection.tsx` sửa PAR-Q+; `schemas/healthDeclaration.ts` giữ các quy tắc: câu 8 chỉ cho Nữ, mảng 9 `boolean | null` theo vị trí, số câu hiển thị theo vị trí chuẩn, và chỉ gửi `healthDeclaration`/`healthNote` khi Học viên tự sửa khai báo (so với bản đã tải). Backend vẫn xóa index 7 của Nam/Khác khi lưu (`HANDOFF.md` mục 3b). Form bị khóa khi đang lưu vì phản hồi `PUT` ghi đè form. Mock (`VITE_USE_MOCK_API=true`) lưu hồ sơ ở khóa `scms.mock.member.profile.v2`; dữ liệu `v1` dùng khóa câu 8–9 cũ nên không đọc, không chuyển đổi và không xóa. Không tính `hasHealthFlag` ở frontend khi dùng API thật. Các trường hồ sơ khác phải gửi đủ vì `PUT` ghi đè.
+- `components/ChangeEmailModal.tsx` (M03) chờ `POST /api/users/me/change-email/send-otp` và `/confirm` (`SCMS-20`, chưa có trên backend). Chỉ giả lập khi `VITE_USE_MOCK_API=true`, không phụ thuộc `VITE_USE_MOCK_PAYMENTS`.
+
 ### 4.4. Lễ tân (Receptionist — Manager dùng chung) — `src/pages/reception/` (`DashboardLayout`)
 
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Quyền RBAC | Feature chính | Use Case |

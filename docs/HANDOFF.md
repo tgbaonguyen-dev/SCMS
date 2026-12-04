@@ -53,7 +53,62 @@ Cập nhật: 04/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth) |
 | Code .NET | **Đã merge lên `dev`:** toàn bộ 5 PR nghiệp vụ Backend của Bảo (#38–#42: Catalog, Scheduling, Memberships/CheckIns/Support/Public/Profiles/Notifications, Training Flow 4 & Health Metrics, AI Gemini 4 File Search + `docs/db/seed-dev.sql`), PR #37 của Đạt (Email OTP UC01–UC06, JWT thu hồi phiên, MailKit SMTP + Hangfire retry mã hóa OTP, Swagger UI `/swagger`), PR #44 (gắn chặt `[Authorize]` / `[Authorize(Roles = ...)]` trên toàn bộ Controller nghiệp vụ, bỏ fallback `X-Dev-User-Id`), đợt hoàn thiện Đào tạo/AI (#51 hồ sơ học viên trong lớp kèm `trainingGoal` & 9 câu PAR-Q+ cho HLV; #52 siết chặt phạm vi dữ liệu & quy tắc nghiệp vụ Đào tạo/Lịch học/AI, `AsNoTracking`, FluentValidation, `UC47` chỉ trả bản hiện hành, retry Gemini 503; #54 bổ sung `aiConsent` trên roster, `skippedUnconsentedCount` + kiểm tra `extraPrompt ≤ 500`, `updatedAt` cho kế hoạch tập), và cập nhật PAR-Q+ (#64 hỗ trợ mảng 9 `bool?` phân biệt câu bỏ trống `null`; #65 câu 8 mang thai/mới sinh chỉ áp dụng khi `gender = FEMALE` — **238/238 tests pass** gồm PostgreSQL 17 Auth & 4-role matrix). Còn lại (mảng Đạt): phân quyền động 35 quyền (`UC13` + `[RequirePermission]`), quản lý Member/Staff (`UC08`–`UC12`), Thanh toán (`UC35`–`UC38`), Báo cáo (`UC39`), Nhật ký/Cấu hình (`UC40`–`UC41`) và các job Hangfire |
-| Frontend | **Đã merge lên `dev` (PR #31, #33, #35, #43, #45, #46, #50, #53, #55, #57, #58, #59, #62):** `oxlint` 0 lỗi (144 files), `tsc -b && vite build` pass. Gồm: nền tảng `SCMS-13` (auto-refresh JWT multi-tab bằng Web Locks) và `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, trang lỗi `X02`, `PageErrorBoundary`); Auth (`A01`–`A05`); Website Công khai (`P01`–`P06`); Cổng Học viên (`M01`–`M13`, tạm giữ `useMockPayments` cho `M06`/`M11` đến khi BE xong Flow 3) & `X01` Thông báo nối BE thật; Cổng HLV (`C03`, `C04` đủ tạo/sửa/phiên bản, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV `/coach/profile` — nối 100% API thật); Quầy Lễ tân (`R09` nối API thật; `R06`–`R08`, `R11` có 404 fallback chờ BE Flow 3); Cổng Quản lý (`G02`–`G04`; `G18` nối API thật; `G01`, `G15`–`G17` có 404 fallback chờ BE Báo cáo/Audit/Cấu hình). **PR đang mở:** `#63` (củng cố `M02`/`M03` — chờ cập nhật PAR-Q+ 9 câu chuẩn `FR-1.24`, câu 8 chỉ hiển thị với Nữ và nối contract `bool?` từ `#64`/`#65`). **Các màn FE còn trống (nhóm tự chọn nhận, tránh trùng):** Lễ tân `R01`–`R05` (`R03` đang chờ BE `SCMS-17`/`SCMS-21`), `R10`; HLV `C01`, `C02`, `C09`; Quản lý `G05`–`G14`; giao diện sáng (chờ token Figma), áp `403 → X02` cho cổng Học viên, và chuyển `X01` nhân sự sang `InternalPortalLayout` |
+| Frontend | **Đã merge lên `dev` (PR #31, #33, #35, #43, #45, #46, #50, #53, #55, #57, #58, #59, #62):** `oxlint` 0 lỗi (144 files), `tsc -b && vite build` pass. Gồm: nền tảng `SCMS-13` (auto-refresh JWT multi-tab bằng Web Locks) và `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, trang lỗi `X02`, `PageErrorBoundary`); Auth (`A01`–`A05`); Website Công khai (`P01`–`P06`); Cổng Học viên (`M01`–`M13`, tạm giữ `useMockPayments` cho `M06`/`M11` đến khi BE xong Flow 3) & `X01` Thông báo nối BE thật; Cổng HLV (`C03`, `C04` đủ tạo/sửa/phiên bản, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV `/coach/profile` — nối 100% API thật); Quầy Lễ tân (`R09` nối API thật; `R06`–`R08`, `R11` có 404 fallback chờ BE Flow 3); Cổng Quản lý (`G02`–`G04`; `G18` nối API thật; `G01`, `G15`–`G17` có 404 fallback chờ BE Báo cáo/Audit/Cấu hình). **PR đang mở:** `#63` (củng cố `M02`/`M03`; PAR-Q+ 9 câu theo `FR-1.24` đã nối contract `bool?` từ `#64`/`#65`). **Các màn FE còn trống (nhóm tự chọn nhận, tránh trùng):** Lễ tân `R01`–`R05` (`R03` đang chờ BE `SCMS-17`/`SCMS-21`), `R10`; HLV `C01`, `C02`, `C09`; Quản lý `G05`–`G14`; giao diện sáng (chờ token Figma), áp `403 → X02` cho cổng Học viên, và chuyển `X01` nhân sự sang `InternalPortalLayout` |
+| `SCMS-24` Hồ sơ Member & đổi Email | **Hoàn thành một phần** (PR `#63`): M02 đã cải thiện và sửa được khai báo PAR-Q+ theo FR-1.24; đổi Email (M03) chờ backend (`SCMS-20`). Chi tiết ở mục 3b |
+
+## 3b. SCMS-24: M02 Hồ sơ của tôi và M03 Đổi Email (04/12/2026)
+
+Phần này ghi hiện trạng PR `#63`, nhánh `fix/identity-member-profile-email`, đã gộp `dev` tại `17b3216`. PR này không đổi SRS, backend hay hợp đồng API; hợp đồng PAR-Q+ đến từ `#64`/`#65`.
+
+### Đã triển khai
+
+- **M02, dùng API thật `GET`/`PUT /api/members/me/profile`:**
+  - Có trạng thái đang tải, lỗi kèm "Thử lại" và rỗng (`404`). Không hiện form khi chưa tải được hồ sơ.
+  - Kiểm tra trường theo UC07, báo lỗi tại từng trường; dưới 16 tuổi bắt buộc đủ tên và SĐT người liên hệ khẩn cấp (FR-1.5), tính theo ngày Việt Nam như backend.
+  - Bố cục theo Figma `36:105`: form bên trái, thẻ Email và Mật khẩu bên phải.
+- **M03 (giao diện theo Figma `36:186`, giữ 2 bước của UC08):**
+  - Kiểm tra mật khẩu, định dạng và Email trùng Email hiện tại ở phía giao diện; chặn gửi đúp; đóng bằng "Đóng" hoặc Escape.
+  - Khi máy chủ trả `404`/`405`, báo chức năng chưa khả dụng và giữ nguyên phiên.
+  - Không còn mượn `useMockPayments`; chỉ giả lập khi `VITE_USE_MOCK_API=true`.
+
+### Khai báo sức khỏe PAR-Q+ (FR-1.24)
+
+- 9 câu cố định theo FR-1.24, lưu theo vị trí. Mỗi câu Có / Không / Bỏ trống (`true` / `false` / `null`). Không có câu hỏi động hay phiên bản bộ câu hỏi.
+- Câu 8 (index 7, mang thai hoặc mới sinh) chỉ hiện khi giới tính là Nữ; Nam và Khác thấy câu 1–7 và câu 9 (giữ nguyên số), mảng gửi đi vẫn đủ 9 phần tử với `null` ở index 7.
+- `healthDeclaration` và `healthNote` chỉ được gửi khi Học viên tự đổi đáp án đang hiển thị hoặc ghi chú. Đổi riêng giới tính, sửa trường khác, hoặc sửa rồi trả về giá trị cũ đều không gửi hai field này. `hasHealthFlag` do backend tính.
+- Giới hạn 2.000 ký tự của ghi chú sức khỏe (UC07) chỉ áp dụng khi lần lưu có gửi khai báo. Ghi chú đã lưu dài hơn (backend không giới hạn) được giữ nguyên và không chặn việc sửa trường khác.
+- Khi đang lưu, form hồ sơ và khai báo bị khóa; lưu lỗi thì mở lại và giữ bản đang sửa.
+- Xóa khai báo: chọn "Bỏ trống" hết và xóa ghi chú, backend lưu 9 `null`. Không có cách đưa về trạng thái "chưa từng khai báo".
+
+### Ngoại lệ ở backend, cần nhóm quyết định
+
+- `ProfileService` (`#65`) xóa index 7 và tính lại `hasHealthFlag` ở **mọi lần lưu hồ sơ** mà giới tính sau khi lưu khác Nữ, kể cả khi request không có field sức khỏe và Học viên vốn đã là Nam/Khác. Vì vậy "không gửi thì giữ nguyên" **không đúng** cho index 7 của Nam/Khác. Ghi chú và `health_declared_at` được giữ ở nhánh này. Với dữ liệu cũ, sửa họ tên cũng có thể tắt cảnh báo cho Huấn luyện viên.
+- Đổi giới tính sang Nữ (không gửi khai báo): đáp án index 7 cũ được giữ nguyên và **hiện dưới câu mang thai**, dù có thể được khai theo lời câu khác. Nếu Học viên sau đó sửa khai báo mà không đổi câu 8, giá trị này được gửi lại.
+- Chưa có chuyển đổi dữ liệu, phiên bản bộ câu hỏi hay yêu cầu khai lại. Cần backend owner và leader chốt trước khi phát hành. Chưa đo số bản ghi bị ảnh hưởng.
+
+### Giới hạn của dữ liệu cũ
+
+- Giao diện trước đây lưu câu bỏ trống thành `false`; không phân biệt được với câu trả lời "Không" thật.
+- Đáp án cũ ở index 7–8 được khai theo lời câu khác (phẫu thuật hoặc chấn thương cấp tính; lý do sức khỏe khác) nay hiển thị dưới câu mang thai và phẫu thuật.
+- Lời câu 1, 4, 5, 6 đã sửa theo FR-1.24; đáp án cũ của các câu này được khai theo lời hẹp hơn hoặc khác đôi chút.
+
+### Bị chặn, chưa triển khai
+
+| Tiêu chí | Đang chờ |
+|---|---|
+| Đổi Email (UC08, FR-1.18) | Backend chưa có `POST /api/users/me/change-email/send-otp` và `/confirm` (`SCMS-20`): cần kiểm tra mật khẩu, OTP, mã lỗi, thu hồi mọi phiên và ghi nhật ký |
+| Về A01 với thông báo "đã đổi Email" | Router/auth dùng chung; hiện giao diện dùng lý do hết phiên |
+| Đánh dấu người liên hệ khẩn cấp khi chuyển từ UC15/UC27 | Router dùng chung |
+| Ảnh đại diện (UC07) | Chưa có API upload; code từ PR #43 vẫn gửi data URL vào `avatarUrl`, chưa kiểm thử |
+
+### Kiểm chứng
+
+- PAR-Q+ sau review độc lập (04/12/2026): **33/33** kiểm tra Playwright với backend sau `#65` và PostgreSQL 17 tạm, tách riêng; thêm **4/4** kiểm tra hành vi mock của adapter. Hành vi xóa index 7 ở backend được tái hiện cho cả Nam và Khác.
+- Hai lỗi của vòng review cuối: **10/10** kiểm tra Playwright (ghi chú 2.001 ký tự) và **6/6** kiểm tra mock `localStorage`.
+- Đợt trước (03/12/2026) cho phần hồ sơ và M03: **43/43** và **26/26**; không chạy lại. Các ca PAR-Q+ của hai đợt này không còn áp dụng.
+- Các bước OTP của M03 (đếm ngược, sai mã, hết số lần, thành công) chỉ được kiểm ở đợt đầu bằng phản hồi giả trong test, **chưa kiểm với backend thật**.
+- `npm run lint`, `tsc -b`, `npm run build`, `git diff --check`: đạt.
+- Script Playwright là script tạm, không nằm trong repo.
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
@@ -151,7 +206,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 2. **Backend (.NET 10):** phần của Bảo (#38–#42, #51, #52, #54, #64, #65), Auth Email OTP của Đạt (#37) và khóa JWT/Role trên toàn bộ Controller (#44) đã merge vào `dev` (**238/238 tests pass**). Đạt tiếp tục hoàn thiện Quản lý Member/Staff & phân quyền động 35 quyền (`UC08`–`UC13`), Thanh toán (`UC35`–`UC38`), Báo cáo (`UC39`), Nhật ký & Cấu hình (`UC40`–`UC41`), rồi nối các chỗ `// TODO:` (`[RequirePermission]`, `IPaymentGateway`, `IEmailSender`, `audit_logs`) và các tác vụ định kỳ Hangfire. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Frontend (React + TypeScript):**
    - **Đã xong trên `dev`:** nền tảng `SCMS-13` & `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, `X02` — #57), Auth (`A01`–`A05`), Website công khai (`P01`–`P06` — #43, #55), Cổng Học viên (`M01`–`M13`) & `X01` Thông báo (#53), Cổng HLV (`C03`, `C04` full, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV — #45, #59, #62), Lễ tân (`R06`–`R09`, `R11` — #58, #59), và Quản lý (`G01`, `G02`–`G04`, `G15`–`G18` — #46, #50, #59).
-   - **PR đang mở (`#63` — `SCMS-24` `M02`/`M03`):** cập nhật lời câu 8–9 PAR-Q+ theo `FR-1.24` (câu 8 mang thai/mới sinh chỉ hiện khi giới tính là Nữ, câu 9 phẫu thuật 6 tháng gần đây), nối mảng 9 `bool?` từ `#64`/`#65` và mở lại chỉnh sửa PAR-Q+.
+   - **PR đang mở (`#63` — `SCMS-24` `M02`/`M03`):** đã nối PAR-Q+ theo `FR-1.24` và mảng 9 `bool?` từ `#64`/`#65`; chờ review và quyết định về ngoại lệ PAR-Q+ ở backend (mục 3b).
    - **C08 (`#62`) còn phụ thuộc Backend:** PUT hiện kiểm tra vai trò và chủ hồ sơ, còn thiếu thực thi quyền động `coach_profile.edit_own`; `avatarUrl` chờ hợp đồng tải ảnh (`SCMS-38`); DTO hồ sơ chưa trả điểm trung bình và số lượt đánh giá.
    - **SCMS-27, R03 bị chặn, chưa triển khai:** `SCMS-17` cần cung cấp `POST /api/members/register-on-behalf` và xác nhận kết quả gửi thư hướng dẫn, kèm `GET /api/members/{id}` (`SCMS-21`) và route `R02` (`SCMS-33`) để mở hồ sơ `PENDING_ACTIVATION`.
    - **Các màn còn trống (thành viên FE tự do chọn task, miễn nhận trên Jira/báo nhóm trước để không làm trùng):**
@@ -159,4 +214,5 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
      - Cổng HLV: `C01`, `C02`, `C09`.
      - Cổng Quản lý: `G05`–`G14`.
      - Hoàn thiện & tích hợp: đăng ký mọi màn nội bộ mới vào `portalAccess.ts` + `InternalPortalRoute` (không tạo `<DashboardLayout>` lồng thêm); chuyển `X01` cho nhân sự sang `InternalPortalLayout`; ẩn menu `C05` theo `ai.recommend` khi bật RBAC (`UC49` ngoại lệ 5); nối API thật cho `G02`–`G03` (khi có `SCMS-21`), `G04` (khi có `SCMS-18`), `M06`/`M11`/`R06`–`R08`/`R11` (khi có BE Flow 3) và `G01`/`G15`–`G17` (khi có BE Báo cáo/Audit/Cấu hình).
+   - **`SCMS-24` còn lại (mục 3b):** nối M03 khi `SCMS-20` xong; phối hợp router/auth cho thông báo sau đổi Email và chuyển hướng bổ sung người liên hệ khẩn cấp; chốt API upload ảnh đại diện; **chốt việc backend xóa index 7 khi lưu hồ sơ Nam/Khác và cách xử lý dữ liệu PAR-Q+ cũ** (mục 3b).
 4. **Tài liệu & Báo cáo:** vẽ bổ sung 14 biểu đồ còn trống trong SRS, duyệt dần Phụ lục E khi hoàn thiện từng UC, và xuất bản SRS tiếng Anh nếu cần (`tools/build.py en`).

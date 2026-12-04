@@ -2,8 +2,10 @@ import { env } from '@/config/env'
 import { GENDER, type Gender } from '@/features/auth/types/auth.types'
 import { ApiError, httpRequest } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
+import { toHealthAnswers } from '../schemas/healthDeclaration'
 import {
   PAR_Q_QUESTIONS,
+  PREGNANCY_QUESTION_INDEX,
   type ChangeEmailConfirmPayload,
   type ChangeEmailSendOtpPayload,
   type ChangeEmailSendOtpResponse,
@@ -28,13 +30,15 @@ interface BackendMemberProfileDto {
   emergencyContactName?: string | null
   emergencyContactPhone?: string | null
   aiConsent: boolean
-  healthDeclaration?: boolean[] | null
+  healthDeclaration?: (boolean | null)[] | null
   hasHealthFlag: boolean
   healthNote?: string | null
   healthDeclaredAt?: string | null
 }
 
-const PROFILE_STORAGE_KEY = 'scms.mock.member.profile.v1'
+// Mock only. v2 starts fresh because v1 stored answers 8 and 9 under keys with another meaning;
+// they are not converted, and the v1 entry is left untouched.
+const PROFILE_STORAGE_KEY = 'scms.mock.member.profile.v2'
 const MOCK_OTP_CODE = '482913'
 const TAKEN_EMAILS = new Set([
   'hlv@kinetra.vn',
@@ -67,17 +71,13 @@ function toBackendGender(gender: Gender): 'MALE' | 'FEMALE' | 'OTHER' {
   }
 }
 
-function mapBoolArrayToParQ(arr?: boolean[] | null): Record<string, ParQAnswer> {
+function mapBoolArrayToParQ(arr?: (boolean | null)[] | null): Record<string, ParQAnswer> {
   const result: Record<string, ParQAnswer> = {}
   PAR_Q_QUESTIONS.forEach((q, idx) => {
-    result[q.key] = arr?.[idx] ? 'YES' : 'NO'
+    const value = arr?.[idx]
+    result[q.key] = value === true ? 'YES' : value === false ? 'NO' : ''
   })
   return result
-}
-
-function mapParQToBoolArray(answers?: Record<string, ParQAnswer>): boolean[] | undefined {
-  if (!answers) return undefined
-  return PAR_Q_QUESTIONS.map((q) => answers[q.key] === 'YES')
 }
 
 function mapBackendProfileToUi(dto: BackendMemberProfileDto): MemberProfile {
@@ -100,10 +100,6 @@ function mapBackendProfileToUi(dto: BackendMemberProfileDto): MemberProfile {
     },
     hasHealthFlag: dto.hasHealthFlag,
   }
-}
-
-function computeHasHealthFlag(answers: Record<string, ParQAnswer>): boolean {
-  return Object.values(answers).some((val) => val === 'YES')
 }
 
 function getDefaultMockProfile(): MemberProfile {
@@ -157,6 +153,27 @@ function writeMockProfile(profile: MemberProfile): void {
   }
 }
 
+/** Mirrors ProfileService, including what it does when the update has no health fields. */
+function applyMockHealth(profile: MemberProfile, payload: UpdateMemberProfilePayload): void {
+  const declared = payload.healthDeclaration
+  let answers: (boolean | null)[]
+  if (declared) {
+    answers = toHealthAnswers(declared, payload.gender)
+    profile.healthDeclaration = {
+      answers: mapBoolArrayToParQ(answers),
+      healthNotes: declared.healthNotes.trim(),
+    }
+  } else {
+    const key = PAR_Q_QUESTIONS[PREGNANCY_QUESTION_INDEX].key
+    const stored = profile.healthDeclaration
+    if (payload.gender === GENDER.Female || !stored.answers[key]) return
+    // A male or other member loses the stored answer at index 7 on any save; the note stays.
+    answers = toHealthAnswers(stored, payload.gender)
+    profile.healthDeclaration = { ...stored, answers: mapBoolArrayToParQ(answers) }
+  }
+  profile.hasHealthFlag = answers.includes(true)
+}
+
 /* --- REST API Functions --- */
 
 /** UC07 (M02) — GET /api/members/me/profile (Authorize: MEMBER) */
@@ -172,32 +189,32 @@ export async function getMyMemberProfileApi(signal?: AbortSignal): Promise<Membe
   return mapBackendProfileToUi(dto)
 }
 
-/** UC07 (M02) — PUT /api/members/me/profile (Authorize: MEMBER) */
+/**
+ * UC07 (M02) — PUT /api/members/me/profile (Authorize: MEMBER)
+ * The server replaces the profile fields, so send each one. healthDeclaration is the exception:
+ * without it the server keeps the stored health data (except that it clears index 7 for a member
+ * who is not female), and with it healthNote is replaced too. The server computes hasHealthFlag.
+ */
 export async function updateMyMemberProfileApi(
   payload: UpdateMemberProfilePayload,
   signal?: AbortSignal,
 ): Promise<MemberProfile> {
   if (env.useMockApi) {
     const existing = readMockProfile()
-    const answers = payload.healthDeclaration?.answers ?? existing.healthDeclaration.answers
     const updated: MemberProfile = {
       ...existing,
       fullName: payload.fullName.trim(),
       dateOfBirth: payload.dateOfBirth,
       gender: payload.gender,
       phone: payload.phone?.trim() ?? '',
-      avatarUrl: payload.avatarUrl ?? existing.avatarUrl,
+      avatarUrl: payload.avatarUrl || undefined,
       trainingGoal: payload.trainingGoal?.trim() ?? '',
       injuryNotes: payload.injuryNotes?.trim() ?? '',
       emergencyContactName: payload.emergencyContactName?.trim() ?? '',
       emergencyContactPhone: payload.emergencyContactPhone?.trim() ?? '',
       aiConsent: payload.aiConsent,
-      healthDeclaration: {
-        answers,
-        healthNotes: payload.healthDeclaration?.healthNotes?.trim() ?? '',
-      },
-      hasHealthFlag: computeHasHealthFlag(answers),
     }
+    applyMockHealth(updated, payload)
     writeMockProfile(updated)
     return updated
   }
@@ -216,8 +233,10 @@ export async function updateMyMemberProfileApi(
       emergencyContactName: payload.emergencyContactName?.trim() || null,
       emergencyContactPhone: payload.emergencyContactPhone?.trim() || null,
       aiConsent: payload.aiConsent,
-      healthDeclaration: mapParQToBoolArray(payload.healthDeclaration?.answers),
-      healthNote: payload.healthDeclaration?.healthNotes?.trim() || null,
+      ...(payload.healthDeclaration && {
+        healthDeclaration: toHealthAnswers(payload.healthDeclaration, payload.gender),
+        healthNote: payload.healthDeclaration.healthNotes.trim() || null,
+      }),
     },
     signal,
   })
@@ -226,7 +245,7 @@ export async function updateMyMemberProfileApi(
 
 /**
  * UC08 (M03) — POST /api/users/me/change-email/send-otp
- * Temporary mock exception: /api/users/me/change-email/* is not yet merged on dev.
+ * Not implemented by the backend yet (SCMS-20). Mocked only with VITE_USE_MOCK_API=true.
  */
 export async function sendChangeEmailOtpApi(
   payload: ChangeEmailSendOtpPayload,
@@ -234,7 +253,7 @@ export async function sendChangeEmailOtpApi(
 ): Promise<ChangeEmailSendOtpResponse> {
   const normalizedNewEmail = payload.newEmail.trim().toLowerCase()
 
-  if (env.useMockApi || env.useMockPayments) {
+  if (env.useMockApi) {
     const current = readMockProfile()
     if (!payload.currentPassword) {
       throw new ApiError({
@@ -289,13 +308,13 @@ export async function sendChangeEmailOtpApi(
 
 /**
  * UC08 (M03) — POST /api/users/me/change-email/confirm
- * Temporary mock exception: /api/users/me/change-email/* is not yet merged on dev.
+ * Not implemented by the backend yet (SCMS-20). Mocked only with VITE_USE_MOCK_API=true.
  */
 export async function confirmChangeEmailApi(
   payload: ChangeEmailConfirmPayload,
   signal?: AbortSignal,
 ): Promise<void> {
-  if (env.useMockApi || env.useMockPayments) {
+  if (env.useMockApi) {
     if (payload.otpCode.trim() !== MOCK_OTP_CODE) {
       mockEmailOtpAttempts += 1
       const remaining = Math.max(0, 5 - mockEmailOtpAttempts)

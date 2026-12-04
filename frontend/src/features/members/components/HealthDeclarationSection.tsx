@@ -1,0 +1,144 @@
+import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { Button } from '@/components/ui/Button'
+import type { Gender } from '@/features/auth/types/auth.types'
+import { visibleParQQuestions } from '../schemas/healthDeclaration'
+import { PROFILE_TEXT_MAX_LENGTH } from '../schemas/memberProfileValidation'
+import {
+  PAR_Q_QUESTIONS,
+  type MemberHealthDeclaration,
+  type ParQAnswer,
+} from '../types/memberProfile.types'
+
+const OPTIONS: readonly { value: ParQAnswer; label: string }[] = [
+  { value: 'YES', label: 'Có' },
+  { value: 'NO', label: 'Không' },
+  { value: '', label: 'Bỏ trống' },
+]
+
+/** PAR-Q+ editor (FR-1.24). It is saved together with the profile form named by formId. */
+export function HealthDeclarationSection({
+  formId,
+  gender,
+  value,
+  onChange,
+  hasHealthFlag,
+  noteError,
+  isSaving,
+}: {
+  formId: string
+  gender: Gender
+  value: MemberHealthDeclaration
+  onChange: (value: MemberHealthDeclaration) => void
+  /** As stored on the server; it changes only after a save. */
+  hasHealthFlag: boolean
+  noteError?: string
+  isSaving: boolean
+}) {
+  return (
+    <section
+      aria-labelledby="health-declaration-title"
+      className="flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]"
+    >
+      <div className="flex flex-col gap-1">
+        <h3
+          id="health-declaration-title"
+          className="font-display text-[20px] font-bold uppercase text-text-primary"
+        >
+          KHAI BÁO SỨC KHỎE (PAR-Q+)
+        </h3>
+        <p className="font-sans text-[13px] text-text-secondary">
+          Không bắt buộc và không chặn đăng ký lớp. Giúp Huấn luyện viên điều chỉnh cường độ an toàn
+          cho bạn.
+        </p>
+      </div>
+
+      {hasHealthFlag ? (
+        <InlineBanner
+          variant="warning"
+          title="Khuyến nghị tham khảo ý kiến bác sĩ (FR-1.24)"
+          description="Khai báo đã lưu có ít nhất một câu trả lời 'Có'. Bạn vẫn đăng ký lớp bình thường, nhưng nên hỏi ý kiến bác sĩ trước khi tập nặng."
+        />
+      ) : null}
+
+      <fieldset disabled={isSaving} className="contents">
+        <ol className="flex flex-col divide-y divide-border-divider">
+          {visibleParQQuestions(gender).map((item) => {
+            const current = value.answers[item.key] ?? ''
+            const labelId = `parq-${item.key}`
+            return (
+              <li
+                key={item.key}
+                className="flex flex-col justify-between gap-3 py-3.5 lg:flex-row lg:items-center"
+              >
+                <p id={labelId} className="font-sans text-[13px] leading-[1.55] text-text-primary">
+                  {PAR_Q_QUESTIONS.indexOf(item) + 1}. {item.question}
+                </p>
+                <div role="group" aria-labelledby={labelId} className="flex shrink-0 items-center gap-2">
+                  {OPTIONS.map((option) => {
+                    const active = current === option.value
+                    return (
+                      <button
+                        key={option.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          onChange({
+                            ...value,
+                            answers: { ...value.answers, [item.key]: option.value },
+                          })
+                        }
+                        className={`cursor-pointer rounded-[3px] border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                          active
+                            ? option.value === 'YES'
+                              ? 'border-status-warning bg-status-warning/20 text-status-warning'
+                              : 'border-brand-orange bg-brand-orange/20 text-brand-orange'
+                            : 'border-border-subtle bg-[#121212] text-text-muted hover:text-text-secondary'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="profile-health-notes" className="font-sans text-[13px] font-medium text-text-primary">
+            Ghi chú sức khỏe (mô tả thêm khi có câu trả lời Có)
+          </label>
+          <textarea
+            id="profile-health-notes"
+            name="healthNotes"
+            rows={2}
+            maxLength={PROFILE_TEXT_MAX_LENGTH}
+            aria-invalid={Boolean(noteError)}
+            aria-describedby={noteError ? 'profile-health-notes-error' : undefined}
+            value={value.healthNotes}
+            onChange={(e) => onChange({ ...value, healthNotes: e.target.value })}
+            placeholder="VD: Đang dùng thuốc huyết áp"
+            className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none disabled:opacity-60"
+          />
+          {noteError ? (
+            <p id="profile-health-notes-error" role="alert" className="font-sans text-[12px] text-status-danger">
+              {noteError}
+            </p>
+          ) : null}
+        </div>
+      </fieldset>
+
+      <Button
+        type="submit"
+        form={formId}
+        variant="primary"
+        className="self-start"
+        isLoading={isSaving}
+        loadingText="ĐANG LƯU HỒ SƠ..."
+      >
+        LƯU HỒ SƠ VÀ KHAI BÁO
+      </Button>
+    </section>
+  )
+}

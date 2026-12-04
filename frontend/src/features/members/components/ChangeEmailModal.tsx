@@ -8,6 +8,15 @@ import { isValidEmail, isValidOtp } from '@/lib/validation/common'
 import { formatMmSs } from '@/utils/format'
 import { confirmChangeEmailApi, sendChangeEmailOtpApi } from '../api/memberProfileApi'
 
+/** The endpoints are not implemented yet (SCMS-20): say so instead of showing a bare 404. */
+function describeError(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError)) return fallback
+  if (error.status === 404 || error.status === 405) {
+    return 'Chức năng đổi Email chưa khả dụng trên máy chủ. Email đăng nhập của bạn không thay đổi.'
+  }
+  return error.message
+}
+
 export interface ChangeEmailModalProps {
   open: boolean
   currentEmail: string
@@ -48,9 +57,12 @@ export function ChangeEmailModal({
     return () => window.clearInterval(timer)
   }, [cooldownLeft, open, secondsLeft, step])
 
-  if (!open) return null
-
   const resetAndClose = () => {
+    // A request in flight may still change the account, so the dialog waits for its result.
+    if (isSubmitting) return
+    setSecondsLeft(0)
+    setCooldownLeft(0)
+    setDevOtpHint(undefined)
     setStep('form')
     setCurrentPassword('')
     setNewEmail('')
@@ -59,8 +71,21 @@ export function ChangeEmailModal({
     onClose()
   }
 
+  // On window: focus drops to <body> when the focused button is disabled during a request.
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') resetAndClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
+  if (!open) return null
+
   const handleSendOtp = async (event?: FormEvent) => {
     event?.preventDefault()
+    if (isSubmitting) return
     setErrorMsg(null)
 
     if (!currentPassword) {
@@ -90,9 +115,7 @@ export function ChangeEmailModal({
       setDevOtpHint(res.devOtpHint)
       setStep('otp')
     } catch (error) {
-      setErrorMsg(
-        error instanceof ApiError ? error.message : 'Không gửi được mã xác thực, vui lòng thử lại sau.',
-      )
+      setErrorMsg(describeError(error, 'Không gửi được mã xác thực, vui lòng thử lại sau.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -100,6 +123,7 @@ export function ChangeEmailModal({
 
   const handleConfirmOtp = async (event: FormEvent) => {
     event.preventDefault()
+    if (isSubmitting) return
     setErrorMsg(null)
 
     if (secondsLeft <= 0) {
@@ -129,12 +153,10 @@ export function ChangeEmailModal({
           setAttemptsLeft(0)
           setCooldownLeft(0)
         } else if (error.code === 'OTP_INVALID') {
-          setAttemptsLeft((prev) => Math.max(0, prev - 1))
+          setAttemptsLeft((prev) => error.attemptsRemaining ?? Math.max(0, prev - 1))
         }
-        setErrorMsg(error.message)
-      } else {
-        setErrorMsg('Xác minh OTP không thành công. Vui lòng thử lại.')
       }
+      setErrorMsg(describeError(error, 'Xác minh OTP không thành công. Vui lòng thử lại.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -147,28 +169,28 @@ export function ChangeEmailModal({
       aria-modal="true"
       aria-labelledby="change-email-modal-title"
     >
-      <div className="flex w-full max-w-[480px] flex-col gap-[18px] rounded-[4px] border border-border-strong bg-[#121212] p-[28px] shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-              UC08 · BẢO MẬT TÀI KHOẢN
-            </span>
-            <h2
-              id="change-email-modal-title"
-              className="font-display text-[22px] font-bold uppercase text-text-primary"
-            >
-              ĐỔI EMAIL ĐĂNG NHẬP
-            </h2>
-          </div>
+      <div className="flex max-h-full w-full max-w-[520px] flex-col gap-[20px] overflow-y-auto rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[36px] py-[32px] shadow-2xl backdrop-blur-[8px]">
+        <div className="flex items-center justify-between gap-3">
+          <h2
+            id="change-email-modal-title"
+            className="font-display text-[22px] leading-[1.25] font-bold uppercase text-text-primary"
+          >
+            ĐỔI EMAIL
+          </h2>
           <button
             type="button"
             onClick={resetAndClose}
+            disabled={isSubmitting}
             aria-label="Đóng hộp thoại"
-            className="cursor-pointer font-sans text-[18px] text-text-muted hover:text-text-primary"
+            className="cursor-pointer font-sans text-[13px] font-medium text-text-muted hover:text-text-primary disabled:cursor-not-allowed"
           >
-            ✕
+            Đóng
           </button>
         </div>
+
+        <p className="font-sans text-[13px] leading-[1.5] font-medium text-brand-orange">
+          * Thông tin bắt buộc · Email mới phải chưa từng đăng ký trên hệ thống.
+        </p>
 
         {errorMsg ? (
           <InlineBanner variant="error" title="Không thể tiếp tục" description={errorMsg} />
@@ -176,40 +198,36 @@ export function ChangeEmailModal({
 
         {step === 'form' ? (
           <form onSubmit={(e) => void handleSendOtp(e)} className="flex flex-col gap-[16px]" noValidate>
-            <p className="font-sans text-[13px] leading-[1.55] text-text-secondary">
-              Email hiện tại: <strong className="text-text-primary">{currentEmail}</strong>. Mã OTP 6
-              số sẽ được gửi tới Email mới để xác minh quyền sở hữu (FR-1.18).
-            </p>
-
             <TextField
               id="change-email-password"
+              autoFocus
               name="currentPassword"
               type="password"
               label="Mật khẩu hiện tại"
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Nhập mật khẩu đăng nhập hiện tại"
+              placeholder="Nhập mật khẩu để xác nhận chính chủ"
             />
 
             <TextField
               id="change-email-new"
               name="newEmail"
               type="email"
-              label="Email đăng nhập mới"
+              label="Email mới"
               required
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="nhap.email.moi@example.com"
+              placeholder="Nhập email mới (ví dụ: moi@example.com)"
             />
 
             <p className="rounded-[4px] border border-border-subtle bg-[#0c0c0c] p-3 font-sans text-[12px] leading-[1.5] text-text-muted">
-              Lưu ý (NFR-14): Ngay khi đổi Email thành công, mọi phiên đăng nhập hiện tại sẽ bị thu
+              Lưu ý: Ngay khi đổi Email thành công, mọi phiên đăng nhập hiện tại sẽ bị thu
               hồi và bạn cần đăng nhập lại bằng Email mới.
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-1">
-              <Button type="button" variant="secondary" onClick={resetAndClose}>
+              <Button type="button" variant="secondary" onClick={resetAndClose} disabled={isSubmitting}>
                 HỦY
               </Button>
               <Button
@@ -242,7 +260,7 @@ export function ChangeEmailModal({
               <span>Số lần thử còn lại: {attemptsLeft}/5</span>
               <button
                 type="button"
-                disabled={cooldownLeft > 0 && secondsLeft > 0 && attemptsLeft > 0}
+                disabled={isSubmitting || (cooldownLeft > 0 && secondsLeft > 0 && attemptsLeft > 0)}
                 onClick={() => void handleSendOtp()}
                 className="cursor-pointer font-semibold text-brand-orange disabled:cursor-not-allowed disabled:text-text-muted"
               >
@@ -253,7 +271,15 @@ export function ChangeEmailModal({
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-2">
-              <Button type="button" variant="secondary" onClick={() => setStep('form')}>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setErrorMsg(null)
+                  setStep('form')
+                }}
+              >
                 ĐỔI ĐỊA CHỈ KHÁC
               </Button>
               <Button
