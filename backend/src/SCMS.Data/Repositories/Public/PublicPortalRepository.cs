@@ -130,7 +130,6 @@ public class PublicPortalRepository : IPublicPortalRepository
         int totalCount = await query.CountAsync(ct);
 
         var rows = await query
-            .Include(u => u.CoachProfile)
             .OrderBy(u => u.FullName)
             .ThenBy(u => u.Id)
             .Skip((page - 1) * pageSize)
@@ -138,12 +137,17 @@ public class PublicPortalRepository : IPublicPortalRepository
             .Select(u => new
             {
                 Coach = u,
+                Profile = u.CoachProfile,
                 ReviewCount = u.ClassReviewCoaches.Count(),
                 AvgRating = u.ClassReviewCoaches.Average(r => (double?)r.CoachRating)
             })
             .ToListAsync(ct);
 
-        var items = rows.Select(r => (r.Coach, r.ReviewCount, r.AvgRating)).ToList();
+        var items = rows.Select(r =>
+        {
+            r.Coach.CoachProfile = r.Profile;
+            return (r.Coach, r.ReviewCount, r.AvgRating);
+        }).ToList();
         return (items, totalCount);
     }
 
@@ -153,11 +157,11 @@ public class PublicPortalRepository : IPublicPortalRepository
     {
         var row = await _db.Users
             .AsNoTracking()
-            .Include(u => u.CoachProfile)
             .Where(u => u.Id == id && u.Status == ActiveStatuses.Active && u.Role.Code == RoleCodes.Coach)
             .Select(u => new
             {
                 Coach = u,
+                Profile = u.CoachProfile,
                 ReviewCount = u.ClassReviewCoaches.Count(),
                 AvgRating = u.ClassReviewCoaches.Average(r => (double?)r.CoachRating)
             })
@@ -167,6 +171,8 @@ public class PublicPortalRepository : IPublicPortalRepository
         {
             return null;
         }
+
+        row.Coach.CoachProfile = row.Profile;
 
         List<Class> openClasses = await _db.Classes
             .AsNoTracking()

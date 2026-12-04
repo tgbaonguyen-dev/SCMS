@@ -110,7 +110,17 @@ public class GlobalExceptionMiddleware
                 context.Request.Path);
         }
 
+        var preservedCorsHeaders = context.Response.Headers
+            .Where(h => h.Key.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(h.Key, "Vary", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
         context.Response.Clear();
+        foreach (var header in preservedCorsHeaders)
+        {
+            context.Response.Headers[header.Key] = header.Value;
+        }
+
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json; charset=utf-8";
         var authError = exception as AuthException;
@@ -167,6 +177,22 @@ public class GlobalExceptionMiddleware
                 StatusCodes.Status409Conflict,
                 "REFERENCE_CONFLICT",
                 "Không thể thực hiện thao tác do dữ liệu đang được liên kết.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.CheckViolation)
+        {
+            return (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Dữ liệu không thỏa mãn ràng buộc hợp lệ của hệ thống.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.StringDataRightTruncation)
+        {
+            return (
+                StatusCodes.Status400BadRequest,
+                "VALIDATION_ERROR",
+                "Một trường dữ liệu vượt quá độ dài cho phép.");
         }
 
         return (

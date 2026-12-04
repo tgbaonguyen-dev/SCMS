@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SCMS.Business.Common.AI;
+using SCMS.Business.Common.Json;
 using SCMS.Domain.Entities;
 
 namespace SCMS.Business.Services.Training.Extended;
@@ -21,7 +22,7 @@ public class AiRecommendationDto
     public static AiRecommendationDto From(AiRecommendation rec)
     {
         List<AiExerciseSuggestion> exercises = !string.IsNullOrWhiteSpace(rec.Result)
-            ? JsonSerializer.Deserialize<List<AiExerciseSuggestion>>(rec.Result) ?? []
+            ? JsonSerializer.Deserialize<List<AiExerciseSuggestion>>(rec.Result, ScmsJsonOptions.Default) ?? []
             : [];
 
         return new AiRecommendationDto

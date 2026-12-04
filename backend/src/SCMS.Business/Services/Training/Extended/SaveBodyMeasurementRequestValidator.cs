@@ -1,4 +1,5 @@
 using FluentValidation;
+using SCMS.Business.Common.Time;
 using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Services.Training.Extended;
@@ -7,6 +8,11 @@ public class SaveBodyMeasurementRequestValidator : AbstractValidator<SaveBodyMea
 {
     public SaveBodyMeasurementRequestValidator()
     {
+        RuleFor(x => x.MeasuredOn)
+            .Must(date => date <= ScheduleTimeHelper.TodayVietnam())
+            .WithMessage("Ngày đo chỉ số không được nằm trong tương lai.")
+            .When(x => x.MeasuredOn != default);
+
         RuleFor(x => x.Method)
             .Must(m => MeasurementMethods.IsValid(m!.Trim().ToUpperInvariant()))
             .WithMessage("Phương pháp đo chỉ nhận SCALE, BODY_COMPOSITION, TAPE hoặc OTHER.")
@@ -30,6 +36,11 @@ public class SaveBodyMeasurementRequestValidator : AbstractValidator<SaveBodyMea
         RuleFor(x => x)
             .Must(x => x.BpSystolic.HasValue == x.BpDiastolic.HasValue)
             .WithMessage("Huyết áp tâm thu (bpSystolic) và tâm trương (bpDiastolic) phải nhập thành cặp.");
+
+        RuleFor(x => x)
+            .Must(x => x.BpDiastolic!.Value < x.BpSystolic!.Value)
+            .WithMessage("Huyết áp tâm trương (bpDiastolic) phải nhỏ hơn huyết áp tâm thu (bpSystolic).")
+            .When(x => x.BpSystolic.HasValue && x.BpDiastolic.HasValue);
 
         RuleFor(x => x)
             .Must(HasAtLeastOneMetric)

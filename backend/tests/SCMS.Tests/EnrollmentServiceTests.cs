@@ -406,5 +406,6 @@ public class EnrollmentServiceTests
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);
         public void Add(Class cls) { }
         public void AddNotifications(IEnumerable<Notification> notifications) { }
+        public void AddAuditLog(AuditLog log) { }
     }
 }

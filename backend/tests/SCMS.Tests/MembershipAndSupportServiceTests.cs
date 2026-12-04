@@ -400,6 +400,11 @@ public class MembershipAndSupportServiceTests
         public Task<SupportTicket?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) =>
             Task.FromResult(_existing?.Id == id ? _existing : null);
 
+        public Task<bool> UserExistsAsync(int userId, CancellationToken ct = default) => Task.FromResult(true);
+
+        public Task<SupportTicketReply?> GetReplyDetailAsync(int replyId, CancellationToken ct = default) =>
+            Task.FromResult<SupportTicketReply?>(null);
+
         public void Add(SupportTicket ticket) => AddedTickets.Add(ticket);
 
         public void AddReply(SupportTicketReply reply) => AddedReplies.Add(reply);
