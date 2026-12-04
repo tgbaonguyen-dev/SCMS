@@ -11,6 +11,8 @@ export interface MemberProfileFormValues {
   injuryNotes: string
   emergencyContactName: string
   emergencyContactPhone: string
+  /** Left out when the update does not send the declaration, so a stored note is not checked. */
+  healthNotes?: string
 }
 
 export type MemberProfileFieldErrors = Partial<Record<keyof MemberProfileFormValues, string>>
@@ -44,8 +46,8 @@ export function validateMemberProfile(values: MemberProfileFormValues): MemberPr
   if (values.phone.trim() && !isValidVietnamPhone(values.phone)) {
     errors.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'
   }
-  for (const field of ['trainingGoal', 'injuryNotes'] as const) {
-    if (values[field].length > PROFILE_TEXT_MAX_LENGTH) errors[field] = 'Tối đa 2.000 ký tự.'
+  for (const field of ['trainingGoal', 'injuryNotes', 'healthNotes'] as const) {
+    if ((values[field]?.length ?? 0) > PROFILE_TEXT_MAX_LENGTH) errors[field] = 'Tối đa 2.000 ký tự.'
   }
 
   const under16 = isUnder16(values.dateOfBirth)

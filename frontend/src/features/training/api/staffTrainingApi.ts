@@ -124,7 +124,7 @@ export interface ClassMemberProfileDto {
   trainingGoal?: string | null
   injuryNote?: string | null
   hasHealthFlag: boolean
-  healthDeclaration?: boolean[] | null
+  healthDeclaration?: (boolean | null)[] | null
   healthNote?: string | null
 }
 

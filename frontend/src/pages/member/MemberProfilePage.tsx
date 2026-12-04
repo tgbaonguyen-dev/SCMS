@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -14,11 +14,12 @@ import {
   updateMyMemberProfileApi,
 } from '@/features/members/api/memberProfileApi'
 import { ChangeEmailModal } from '@/features/members/components/ChangeEmailModal'
-import { HealthDeclarationSummary } from '@/features/members/components/HealthDeclarationSummary'
+import { HealthDeclarationSection } from '@/features/members/components/HealthDeclarationSection'
 import {
   ProfileLoadState,
   type ProfileLoadStatus,
 } from '@/features/members/components/ProfileLoadState'
+import { isHealthDeclarationChanged } from '@/features/members/schemas/healthDeclaration'
 import {
   isUnder16,
   PROFILE_TEXT_MAX_LENGTH,
@@ -26,7 +27,10 @@ import {
   validateMemberProfile,
   type MemberProfileFieldErrors,
 } from '@/features/members/schemas/memberProfileValidation'
-import type { MemberProfile } from '@/features/members/types/memberProfile.types'
+import type {
+  MemberHealthDeclaration,
+  MemberProfile,
+} from '@/features/members/types/memberProfile.types'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -40,6 +44,7 @@ export interface MemberProfilePageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
+const PROFILE_FORM_ID = 'member-profile-form'
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
@@ -53,7 +58,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 /**
- * Screen: M02 · Hồ sơ của tôi (Thông tin, Liên hệ khẩn cấp, AI Consent, PAR-Q+ chỉ đọc)
+ * Screen: M02 · Hồ sơ của tôi (Thông tin, Liên hệ khẩn cấp, AI Consent, PAR-Q+)
  * UC07, UC08 (Modal M03) | Figma: 04 · Role — Member (36:105)
  */
 export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePageProps) {
@@ -72,6 +77,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
   const [emergencyContactName, setEmergencyContactName] = useState('')
   const [emergencyContactPhone, setEmergencyContactPhone] = useState('')
   const [aiConsent, setAiConsent] = useState(false)
+  const [health, setHealth] = useState<MemberHealthDeclaration>({ answers: {}, healthNotes: '' })
 
   const [isSaving, setIsSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -79,6 +85,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
   const [loadStatus, setLoadStatus] = useState<ProfileLoadStatus>({ kind: 'loading' })
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false)
+  const formErrorRef = useRef<HTMLDivElement>(null)
 
   const applyProfile = useCallback((data: MemberProfile) => {
     setProfile(data)
@@ -92,6 +99,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
     setEmergencyContactName(data.emergencyContactName)
     setEmergencyContactPhone(data.emergencyContactPhone)
     setAiConsent(data.aiConsent)
+    setHealth(data.healthDeclaration)
   }, [])
 
   useEffect(() => {
@@ -120,6 +128,11 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
     setLoadStatus({ kind: 'loading' })
     setLoadAttempt((attempt) => attempt + 1)
   }
+
+  // The health section saves from below the fold, so bring a save error into view.
+  useEffect(() => {
+    if (formError) formErrorRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [formError])
 
   const under16 = isUnder16(dateOfBirth)
   const missingContact =
@@ -152,6 +165,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
     if (!profile || isSaving) return
     setFormError(null)
 
+    const healthChanged = isHealthDeclarationChanged(health, profile.healthDeclaration, gender)
     const errors = validateMemberProfile({
       fullName,
       dateOfBirth,
@@ -160,6 +174,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       injuryNotes,
       emergencyContactName,
       emergencyContactPhone,
+      healthNotes: healthChanged ? health.healthNotes : undefined,
     })
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) {
@@ -180,6 +195,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         emergencyContactName: emergencyContactName.trim().normalize('NFC'),
         emergencyContactPhone: normalizePhoneNumber(emergencyContactPhone),
         aiConsent,
+        healthDeclaration: healthChanged ? health : undefined,
       })
       applyProfile(updated)
 
@@ -285,6 +301,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             ĐỔI ẢNH ĐẠI DIỆN
             <input
               type="file"
+              disabled={isSaving}
               accept="image/jpeg,image/png,image/webp"
               onChange={handleAvatarChange}
               className="hidden"
@@ -301,11 +318,13 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       </section>
 
       {formError ? (
-        <InlineBanner
-          variant="error"
-          title="Vui lòng kiểm tra lại thông tin"
-          description={formError}
-        />
+        <div ref={formErrorRef}>
+          <InlineBanner
+            variant="error"
+            title="Vui lòng kiểm tra lại thông tin"
+            description={formError}
+          />
+        </div>
       ) : null}
 
       {missingContact ? (
@@ -318,213 +337,217 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
       <div className="grid grid-cols-1 items-start gap-[28px] xl:grid-cols-[minmax(0,680fr)_minmax(0,396fr)]">
         <form
+          id={PROFILE_FORM_ID}
           onSubmit={(e) => void handleSave(e)}
           className="flex flex-col items-stretch gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] backdrop-blur-[8px] p-[28px]"
           noValidate
         >
-          <p className="font-sans text-[13px] font-medium text-text-muted">
-            <span className="text-brand-orange">*</span> Thông tin bắt buộc
-          </p>
-
-          <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="profile-fullname" className="font-sans text-[13px] font-medium text-text-primary">
-                Họ và tên <span className="text-brand-orange">*</span>
-              </label>
-              <input
-                id="profile-fullname"
-                aria-invalid={Boolean(fieldErrors.fullName)}
-                aria-describedby={fieldErrors.fullName ? 'profile-fullname-error' : undefined}
-                name="fullName"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
-              />
-              <FieldError id="profile-fullname" message={fieldErrors.fullName} />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="profile-phone" className="font-sans text-[13px] font-medium text-text-primary">
-                Số điện thoại liên hệ (tùy chọn)
-              </label>
-              <input
-                id="profile-phone"
-                aria-invalid={Boolean(fieldErrors.phone)}
-                aria-describedby={fieldErrors.phone ? 'profile-phone-error' : undefined}
-                name="phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="0912345678"
-                className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
-              />
-              <FieldError id="profile-phone" message={fieldErrors.phone} />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="profile-dob" className="font-sans text-[13px] font-medium text-text-primary">
-                Ngày sinh <span className="text-brand-orange">*</span>
-              </label>
-              <input
-                id="profile-dob"
-                aria-invalid={Boolean(fieldErrors.dateOfBirth)}
-                aria-describedby={fieldErrors.dateOfBirth ? 'profile-dob-error' : undefined}
-                name="dateOfBirth"
-                type="date"
-                max={todayVietnamIso()}
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
-              />
-              <FieldError id="profile-dob" message={fieldErrors.dateOfBirth} />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="profile-gender" className="font-sans text-[13px] font-medium text-text-primary">
-                Giới tính <span className="text-brand-orange">*</span>
-              </label>
-              <select
-                id="profile-gender"
-                name="gender"
-                value={gender}
-                onChange={(e) => setGender(e.target.value as Gender)}
-                className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
-              >
-                <option value={GENDER.Male}>Nam</option>
-                <option value={GENDER.Female}>Nữ</option>
-                <option value={GENDER.Other}>Khác</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="profile-goal" className="font-sans text-[13px] font-medium text-text-primary">
-              Mục tiêu tập luyện
-            </label>
-            <textarea
-              id="profile-goal"
-              aria-invalid={Boolean(fieldErrors.trainingGoal)}
-              aria-describedby={fieldErrors.trainingGoal ? 'profile-goal-error' : undefined}
-              name="trainingGoal"
-              maxLength={PROFILE_TEXT_MAX_LENGTH}
-              rows={2}
-              value={trainingGoal}
-              onChange={(e) => setTrainingGoal(e.target.value)}
-              placeholder="VD: Giảm 5 kg trong 3 tháng, cải thiện sức bền tim mạch..."
-              className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
-            />
-            <FieldError id="profile-goal" message={fieldErrors.trainingGoal} />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="profile-injury" className="font-sans text-[13px] font-medium text-text-primary">
-              Ghi chú chấn thương
-            </label>
-            <textarea
-              id="profile-injury"
-              aria-invalid={Boolean(fieldErrors.injuryNotes)}
-              aria-describedby={fieldErrors.injuryNotes ? 'profile-injury-error' : undefined}
-              name="injuryNotes"
-              maxLength={PROFILE_TEXT_MAX_LENGTH}
-              rows={2}
-              value={injuryNotes}
-              onChange={(e) => setInjuryNotes(e.target.value)}
-              placeholder="VD: Đau gối phải khi chạy nhanh, cần tránh bài nhảy cao..."
-              className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
-            />
-            <FieldError id="profile-injury" message={fieldErrors.injuryNotes} />
-            <p className="font-sans text-[11px] text-text-muted">
-              Bảo mật: Chỉ Huấn luyện viên phụ trách lớp của bạn và Quản lý xem được;
-              Lễ tân hoàn toàn không xem được.
+          {/* Locked while saving: the response replaces the form, which would drop later edits. */}
+          <fieldset disabled={isSaving} className="contents">
+            <p className="font-sans text-[13px] font-medium text-text-muted">
+              <span className="text-brand-orange">*</span> Thông tin bắt buộc
             </p>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <p className="font-sans text-[13px] font-medium text-text-primary">
-              Người liên hệ khẩn cấp{under16 ? ' (bắt buộc vì dưới 16 tuổi)' : ''}
-            </p>
-            <p className="font-sans text-[12px] text-text-muted">
-              Trung tâm chỉ liên hệ trong tình huống y tế khẩn cấp tại phòng tập.
-            </p>
-          </div>
+            <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="profile-fullname" className="font-sans text-[13px] font-medium text-text-primary">
+                  Họ và tên <span className="text-brand-orange">*</span>
+                </label>
+                <input
+                  id="profile-fullname"
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName ? 'profile-fullname-error' : undefined}
+                  name="fullName"
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                />
+                <FieldError id="profile-fullname" message={fieldErrors.fullName} />
+              </div>
 
-          <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="profile-em-name" className="font-sans text-[13px] font-medium text-text-primary">
-                Tên người liên hệ {under16 ? <span className="text-brand-orange">*</span> : null}
-              </label>
-              <input
-                id="profile-em-name"
-                aria-invalid={Boolean(fieldErrors.emergencyContactName)}
-                aria-describedby={fieldErrors.emergencyContactName ? 'profile-em-name-error' : undefined}
-                name="emergencyContactName"
-                type="text"
-                value={emergencyContactName}
-                onChange={(e) => setEmergencyContactName(e.target.value)}
-                placeholder="VD: Nguyễn Thị Mai"
-                className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${
-                  under16 && !emergencyContactName.trim()
-                    ? 'border-status-warning'
-                    : 'border-border-subtle focus:border-brand-orange'
-                }`}
-              />
-              <FieldError id="profile-em-name" message={fieldErrors.emergencyContactName} />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="profile-phone" className="font-sans text-[13px] font-medium text-text-primary">
+                  Số điện thoại liên hệ (tùy chọn)
+                </label>
+                <input
+                  id="profile-phone"
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={fieldErrors.phone ? 'profile-phone-error' : undefined}
+                  name="phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0912345678"
+                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                />
+                <FieldError id="profile-phone" message={fieldErrors.phone} />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="profile-dob" className="font-sans text-[13px] font-medium text-text-primary">
+                  Ngày sinh <span className="text-brand-orange">*</span>
+                </label>
+                <input
+                  id="profile-dob"
+                  aria-invalid={Boolean(fieldErrors.dateOfBirth)}
+                  aria-describedby={fieldErrors.dateOfBirth ? 'profile-dob-error' : undefined}
+                  name="dateOfBirth"
+                  type="date"
+                  max={todayVietnamIso()}
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                />
+                <FieldError id="profile-dob" message={fieldErrors.dateOfBirth} />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="profile-gender" className="font-sans text-[13px] font-medium text-text-primary">
+                  Giới tính <span className="text-brand-orange">*</span>
+                </label>
+                <select
+                  id="profile-gender"
+                  name="gender"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as Gender)}
+                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                >
+                  <option value={GENDER.Male}>Nam</option>
+                  <option value={GENDER.Female}>Nữ</option>
+                  <option value={GENDER.Other}>Khác</option>
+                </select>
+              </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="profile-em-phone" className="font-sans text-[13px] font-medium text-text-primary">
-                SĐT khẩn cấp {under16 ? <span className="text-brand-orange">*</span> : null}
+              <label htmlFor="profile-goal" className="font-sans text-[13px] font-medium text-text-primary">
+                Mục tiêu tập luyện
               </label>
-              <input
-                id="profile-em-phone"
-                aria-invalid={Boolean(fieldErrors.emergencyContactPhone)}
-                aria-describedby={fieldErrors.emergencyContactPhone ? 'profile-em-phone-error' : undefined}
-                name="emergencyContactPhone"
-                type="tel"
-                value={emergencyContactPhone}
-                onChange={(e) => setEmergencyContactPhone(e.target.value)}
-                placeholder="0987654321"
-                className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${
-                  under16 && !emergencyContactPhone.trim()
-                    ? 'border-status-warning'
-                    : 'border-border-subtle focus:border-brand-orange'
-                }`}
+              <textarea
+                id="profile-goal"
+                aria-invalid={Boolean(fieldErrors.trainingGoal)}
+                aria-describedby={fieldErrors.trainingGoal ? 'profile-goal-error' : undefined}
+                name="trainingGoal"
+                maxLength={PROFILE_TEXT_MAX_LENGTH}
+                rows={2}
+                value={trainingGoal}
+                onChange={(e) => setTrainingGoal(e.target.value)}
+                placeholder="VD: Giảm 5 kg trong 3 tháng, cải thiện sức bền tim mạch..."
+                className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
-              <FieldError id="profile-em-phone" message={fieldErrors.emergencyContactPhone} />
+              <FieldError id="profile-goal" message={fieldErrors.trainingGoal} />
             </div>
-          </div>
 
-          {/* AI Consent (FR-1.6, FR-5.7, NFR-4) */}
-          <label className="flex cursor-pointer items-start gap-[12px] pt-[6px]">
-            <input
-              type="checkbox"
-              name="aiConsent"
-              checked={aiConsent}
-              onChange={(e) => setAiConsent(e.target.checked)}
-              className="mt-[2px] h-[18px] w-[18px] shrink-0 accent-brand-orange"
-            />
-            <span className="flex flex-col gap-1 font-sans text-[13px] leading-[1.5] font-medium text-text-secondary">
-              <span className="text-text-primary">
-                Đồng ý dùng dữ liệu tập luyện cho gợi ý bài tập AI
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="profile-injury" className="font-sans text-[13px] font-medium text-text-primary">
+                Ghi chú chấn thương
+              </label>
+              <textarea
+                id="profile-injury"
+                aria-invalid={Boolean(fieldErrors.injuryNotes)}
+                aria-describedby={fieldErrors.injuryNotes ? 'profile-injury-error' : undefined}
+                name="injuryNotes"
+                maxLength={PROFILE_TEXT_MAX_LENGTH}
+                rows={2}
+                value={injuryNotes}
+                onChange={(e) => setInjuryNotes(e.target.value)}
+                placeholder="VD: Đau gối phải khi chạy nhanh, cần tránh bài nhảy cao..."
+                className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+              />
+              <FieldError id="profile-injury" message={fieldErrors.injuryNotes} />
+              <p className="font-sans text-[11px] text-text-muted">
+                Bảo mật: Chỉ Huấn luyện viên phụ trách lớp của bạn và Quản lý xem được;
+                Lễ tân hoàn toàn không xem được.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <p className="font-sans text-[13px] font-medium text-text-primary">
+                Người liên hệ khẩn cấp{under16 ? ' (bắt buộc vì dưới 16 tuổi)' : ''}
+              </p>
+              <p className="font-sans text-[12px] text-text-muted">
+                Trung tâm chỉ liên hệ trong tình huống y tế khẩn cấp tại phòng tập.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="profile-em-name" className="font-sans text-[13px] font-medium text-text-primary">
+                  Tên người liên hệ {under16 ? <span className="text-brand-orange">*</span> : null}
+                </label>
+                <input
+                  id="profile-em-name"
+                  aria-invalid={Boolean(fieldErrors.emergencyContactName)}
+                  aria-describedby={fieldErrors.emergencyContactName ? 'profile-em-name-error' : undefined}
+                  name="emergencyContactName"
+                  type="text"
+                  value={emergencyContactName}
+                  onChange={(e) => setEmergencyContactName(e.target.value)}
+                  placeholder="VD: Nguyễn Thị Mai"
+                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${
+                    under16 && !emergencyContactName.trim()
+                      ? 'border-status-warning'
+                      : 'border-border-subtle focus:border-brand-orange'
+                  }`}
+                />
+                <FieldError id="profile-em-name" message={fieldErrors.emergencyContactName} />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="profile-em-phone" className="font-sans text-[13px] font-medium text-text-primary">
+                  SĐT khẩn cấp {under16 ? <span className="text-brand-orange">*</span> : null}
+                </label>
+                <input
+                  id="profile-em-phone"
+                  aria-invalid={Boolean(fieldErrors.emergencyContactPhone)}
+                  aria-describedby={fieldErrors.emergencyContactPhone ? 'profile-em-phone-error' : undefined}
+                  name="emergencyContactPhone"
+                  type="tel"
+                  value={emergencyContactPhone}
+                  onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                  placeholder="0987654321"
+                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${
+                    under16 && !emergencyContactPhone.trim()
+                      ? 'border-status-warning'
+                      : 'border-border-subtle focus:border-brand-orange'
+                  }`}
+                />
+                <FieldError id="profile-em-phone" message={fieldErrors.emergencyContactPhone} />
+              </div>
+            </div>
+
+            {/* AI Consent (FR-1.6, FR-5.7, NFR-4) */}
+            <label className="flex cursor-pointer items-start gap-[12px] pt-[6px]">
+              <input
+                type="checkbox"
+                name="aiConsent"
+                checked={aiConsent}
+                onChange={(e) => setAiConsent(e.target.checked)}
+                className="mt-[2px] h-[18px] w-[18px] shrink-0 accent-brand-orange"
+              />
+              <span className="flex flex-col gap-1 font-sans text-[13px] leading-[1.5] font-medium text-text-secondary">
+                <span className="text-text-primary">
+                  Đồng ý dùng dữ liệu tập luyện cho gợi ý bài tập AI
+                </span>
+                <span>
+                  Cho phép Huấn luyện viên sử dụng chỉ số cơ thể và kết quả buổi tập đã ẩn danh để
+                  tạo gợi ý bài tập hỗ trợ. Khai báo sức khỏe PAR-Q+ và sinh hiệu tuyệt đối không
+                  bao giờ gửi cho AI.
+                </span>
               </span>
-              <span>
-                Cho phép Huấn luyện viên sử dụng chỉ số cơ thể và kết quả buổi tập đã ẩn danh để
-                tạo gợi ý bài tập hỗ trợ. Khai báo sức khỏe PAR-Q+ và sinh hiệu tuyệt đối không
-                bao giờ gửi cho AI.
-              </span>
-            </span>
-          </label>
+            </label>
 
-          <Button
-            type="submit"
-            variant="primary"
-            className="self-start"
-            isLoading={isSaving}
-            loadingText="ĐANG LƯU HỒ SƠ..."
-          >
-            LƯU THAY ĐỔI HỒ SƠ
-          </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="self-start"
+              isLoading={isSaving}
+              loadingText="ĐANG LƯU HỒ SƠ..."
+            >
+              LƯU THAY ĐỔI HỒ SƠ
+            </Button>
+          </fieldset>
         </form>
 
         <div className="flex flex-col gap-[20px]">
@@ -559,9 +582,14 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         </div>
       </div>
 
-      <HealthDeclarationSummary
-        declaration={profile.healthDeclaration}
+      <HealthDeclarationSection
+        formId={PROFILE_FORM_ID}
+        gender={gender}
+        value={health}
+        onChange={setHealth}
         hasHealthFlag={profile.hasHealthFlag}
+        noteError={fieldErrors.healthNotes}
+        isSaving={isSaving}
       />
 
       <ChangeEmailModal
