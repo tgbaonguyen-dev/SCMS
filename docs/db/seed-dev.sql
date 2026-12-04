@@ -462,19 +462,19 @@ BEGIN
         VALUES (v_ticket_1, v_reception, 'Đã tiếp nhận và chuyển bộ phận kỹ thuật thay khóa mới trong hôm nay.', 'IN_PROGRESS');
     END IF;
 
-    -- Ticket 2: GENERAL (RESOLVED)
+    -- Ticket 2: CLASS (DONE)
     SELECT id INTO v_ticket_2 FROM support_tickets WHERE title = 'Hỏi lịch mở lớp Yoga buổi sáng' LIMIT 1;
     IF v_ticket_2 IS NULL THEN
         INSERT INTO support_tickets (owner_id, created_by, category, title, content, status)
         VALUES (
-            v_member_linh, v_member_linh, 'GENERAL',
+            v_member_linh, v_member_linh, 'CLASS',
             'Hỏi lịch mở lớp Yoga buổi sáng',
             'Trung tâm có dự kiến mở thêm lớp Yoga 6h30 sáng tháng sau không ạ?',
-            'RESOLVED'
+            'DONE'
         ) RETURNING id INTO v_ticket_2;
 
         INSERT INTO support_ticket_replies (ticket_id, author_id, content, status_after)
-        VALUES (v_ticket_2, v_reception, 'Có bạn nhé, trung tâm dự kiến mở lớp Yoga Sáng K02 vào tuần sau.', 'RESOLVED');
+        VALUES (v_ticket_2, v_reception, 'Có bạn nhé, trung tâm dự kiến mở lớp Yoga Sáng K02 vào tuần sau.', 'DONE');
     END IF;
 
     -- Notifications (mix of unread and read)

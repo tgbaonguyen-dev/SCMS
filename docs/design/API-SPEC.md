@@ -119,10 +119,10 @@
 | `POST` | `/api/check-ins` | `checkin.create` | `UC10` (`R01`) | `{ memberId }` | `201`: ghi nhận lượt vào (không chặn dù hết gói, `BR-13`), trả `{ checkInId, checkedInAt, membershipStatus, expiresOn }` |
 | `GET` | `/api/check-ins` | `member.view` | `UC10` (`R02`) | `?memberId=&fromDate=&toDate=&page=&pageSize=` | `200 PagedResult`: lịch sử lượt vào |
 | `GET` | `/api/support-tickets` | `MEMBER` (chỉ của mình) hoặc `ticket.handle` | `UC17` (`M12`, `R10`) | `?status=&category=&memberId=&page=&pageSize=` | `200 PagedResult`: danh sách phiếu hỗ trợ |
-| `POST` | `/api/support-tickets` | `MEMBER` / `ticket.facility` / `ticket.handle` | `UC17` (`M12`, `R10`, `C09`) | `{ ownerId?, category, title, content, roomId?, equipmentId? }` | `201`: `category = FACILITY` bắt buộc có `roomId` |
+| `POST` | `/api/support-tickets` | `MEMBER` / `ticket.facility` / `ticket.handle` | `UC17` (`M12`, `R10`, `C09`) | `{ ownerId?, category, title, content, roomId?, equipmentId? }` | `201`: tiêu đề `1–150` ký tự, nội dung `1–2.000` ký tự; `category = FACILITY` bắt buộc `roomId` và `equipmentId` thuộc phòng đó |
 | `GET` | `/api/support-tickets/{id}` | Chủ phiếu hoặc `ticket.handle` | `UC17` (`M12`, `R10`) | Path `id` | `200`: chi tiết phiếu + `replies[]` (`403` nếu HV xem phiếu người khác) |
-| `POST` | `/api/support-tickets/{id}/replies` | Chủ phiếu hoặc `ticket.handle` | `UC17` (`M12`, `R10`) | `{ content }` | `201`: thêm phản hồi |
-| `PATCH` | `/api/support-tickets/{id}/status` | `ticket.handle` | `UC17` (`R10`) | `{ status }` | `200`: đổi trạng thái `OPEN` → `IN_PROGRESS` → `RESOLVED` → `CLOSED` |
+| `POST` | `/api/support-tickets/{id}/replies` | Chủ phiếu hoặc `ticket.handle` | `UC17` (`M12`, `R10`) | `{ content }` | `201`: nội dung `1–2.000` ký tự; từ chối nếu phiếu đã `DONE`; tạo thông báo trong ứng dụng (`TICKET_REPLIED`) cho chủ phiếu khi người khác phản hồi |
+| `PATCH` | `/api/support-tickets/{id}/status` | `ticket.handle` | `UC17` (`R10`) | `{ status }` | `200`: chuyển trạng thái một chiều `NEW` → `IN_PROGRESS` → `DONE`, khóa phiếu khi `DONE`; tạo thông báo (`TICKET_UPDATED`) cho chủ phiếu |
 
 ---
 

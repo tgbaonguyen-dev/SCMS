@@ -95,9 +95,10 @@ public class SupportTicketService : ISupportTicketService
         await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
         string category = request.Category.Trim().ToUpperInvariant();
+        Room? room = null;
         if (request.RoomId.HasValue)
         {
-            Room? room = await _roomRepository.GetByIdDetailAsync(request.RoomId.Value, ct);
+            room = await _roomRepository.GetByIdDetailAsync(request.RoomId.Value, ct);
             if (room == null)
             {
                 throw new NotFoundException($"Không tìm thấy phòng với mã {request.RoomId.Value}.");
@@ -110,6 +111,15 @@ public class SupportTicketService : ISupportTicketService
             if (equipment == null)
             {
                 throw new NotFoundException($"Không tìm thấy thiết bị với mã {request.EquipmentId.Value}.");
+            }
+        }
+
+        if (room != null && request.EquipmentId.HasValue)
+        {
+            bool belongsToRoom = room.RoomEquipments.Any(re => re.EquipmentId == request.EquipmentId.Value);
+            if (!belongsToRoom)
+            {
+                throw new BusinessException("Thiết bị đã chọn không thuộc phòng này.");
             }
         }
 
@@ -171,16 +181,36 @@ public class SupportTicketService : ISupportTicketService
             throw new ForbiddenException("Bạn không có quyền phản hồi phiếu hỗ trợ của người khác.");
         }
 
+        if (ticket.Status == TicketStatuses.Done)
+        {
+            throw new BusinessException("Phiếu hỗ trợ đã hoàn tất, không thể thêm phản hồi.");
+        }
+
+        DateTime now = DateTime.UtcNow;
         var reply = new SupportTicketReply
         {
             TicketId = ticket.Id,
             AuthorId = _currentUser.UserId,
             Content = request.Content.Trim(),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = now
         };
 
-        ticket.UpdatedAt = DateTime.UtcNow;
+        ticket.UpdatedAt = now;
         _ticketRepository.AddReply(reply);
+
+        if (ticket.OwnerId != _currentUser.UserId)
+        {
+            _ticketRepository.AddNotification(new Notification
+            {
+                UserId = ticket.OwnerId,
+                EventType = "TICKET_REPLIED",
+                Title = $"Phiếu hỗ trợ HT-{ticket.Id} có phản hồi mới",
+                Content = reply.Content,
+                Link = ResolveTicketNotificationLink(ticket.Owner?.Role?.Code),
+                CreatedAt = now
+            });
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Added reply {ReplyId} to support ticket {TicketId}", reply.Id, ticket.Id);
@@ -201,12 +231,61 @@ public class SupportTicketService : ISupportTicketService
             throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
         }
 
-        ticket.Status = request.Status.Trim().ToUpperInvariant();
+        if (ticket.Status == TicketStatuses.Done)
+        {
+            throw new BusinessException("Phiếu hỗ trợ đã hoàn tất, không thể thay đổi trạng thái.");
+        }
+
+        string nextStatus = request.Status.Trim().ToUpperInvariant();
+        if (!CanTransitionStatus(ticket.Status, nextStatus))
+        {
+            throw new BusinessException("Trạng thái phiếu chỉ được chuyển một chiều từ Mới sang Đang xử lý hoặc Đã xong.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        ticket.Status = nextStatus;
+        ticket.UpdatedAt = now;
+
+        if (ticket.OwnerId != _currentUser.UserId)
+        {
+            string statusLabel = nextStatus == TicketStatuses.Done ? "Đã xong" : "Đang xử lý";
+            _ticketRepository.AddNotification(new Notification
+            {
+                UserId = ticket.OwnerId,
+                EventType = "TICKET_UPDATED",
+                Title = $"Phiếu hỗ trợ HT-{ticket.Id} đã chuyển sang trạng thái {statusLabel}",
+                Content = $"Phiếu \"{ticket.Title}\" đã được cập nhật sang trạng thái {statusLabel}.",
+                Link = ResolveTicketNotificationLink(ticket.Owner?.Role?.Code),
+                CreatedAt = now
+            });
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Updated support ticket {TicketId} status to {Status}", ticket.Id, ticket.Status);
 
         SupportTicket? detail = await _ticketRepository.GetByIdDetailAsync(ticket.Id, ct);
         return SupportTicketDetailDto.From(detail ?? ticket);
+    }
+
+    private static bool CanTransitionStatus(string currentStatus, string nextStatus)
+    {
+        return (currentStatus, nextStatus) switch
+        {
+            (TicketStatuses.New, TicketStatuses.InProgress) => true,
+            (TicketStatuses.New, TicketStatuses.Done) => true,
+            (TicketStatuses.InProgress, TicketStatuses.Done) => true,
+            _ => false
+        };
+    }
+
+    private static string? ResolveTicketNotificationLink(string? ownerRoleCode)
+    {
+        return ownerRoleCode switch
+        {
+            RoleCodes.Member => "/member/support",
+            RoleCodes.Receptionist or RoleCodes.Manager => "/reception/support",
+            _ => null
+        };
     }
 }
