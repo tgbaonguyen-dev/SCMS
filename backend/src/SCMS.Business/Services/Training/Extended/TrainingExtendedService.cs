@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
@@ -162,10 +163,11 @@ public class TrainingExtendedService : ITrainingExtendedService
             EventType = request.IsHomework ? "COACH_HOMEWORK" : "COACH_MESSAGE",
             Title = request.IsHomework ? $"[Bài tập] {message.Title}" : message.Title,
             Content = message.Content,
-            Link = $"/members/me/classes/{classId}/training-summary",
+            Link = $"/member/my-classes/{classId}",
             CreatedAt = now
         }));
 
+        // TODO: enqueue email delivery when message.SendEmail is true once shared notification email sender / Hangfire job merges.
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Coach {CoachId} sent message {MessageId} to {Count} members in class {ClassId}",
@@ -221,7 +223,7 @@ public class TrainingExtendedService : ITrainingExtendedService
                 CompletionLevel = r.CompletionLevel,
                 Notes = r.Note,
                 Metrics = !string.IsNullOrWhiteSpace(r.Metrics)
-                    ? JsonSerializer.Deserialize<List<SessionResultMetricDto>>(r.Metrics) ?? []
+                    ? JsonSerializer.Deserialize<List<SessionResultMetricDto>>(r.Metrics, ScmsJsonOptions.Default) ?? []
                     : []
             }).ToList(),
             TrainingPlans = plans,
@@ -238,6 +240,11 @@ public class TrainingExtendedService : ITrainingExtendedService
         if (request.ClassRating < 1 || request.ClassRating > 5 || request.CoachRating < 1 || request.CoachRating > 5)
         {
             throw new BusinessException("Điểm đánh giá lớp và HLV phải từ 1 đến 5 sao.");
+        }
+
+        if (request.Comment != null && request.Comment.Trim().Length > 2000)
+        {
+            throw new BusinessException("Nhận xét đánh giá không được vượt quá 2.000 ký tự.");
         }
 
         Class? cls = await _extendedRepository.GetClassForReviewAsync(classId, ct);
@@ -283,7 +290,8 @@ public class TrainingExtendedService : ITrainingExtendedService
         _extendedRepository.AddReview(review);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return ClassReviewDto.From(review);
+        ClassReview? detail = await _extendedRepository.GetReviewDetailAsync(review.Id, ct);
+        return ClassReviewDto.From(detail ?? review);
     }
 
     public async Task<PagedResult<ClassReviewDto>> GetReviewsAsync(
@@ -581,9 +589,11 @@ public class TrainingExtendedService : ITrainingExtendedService
                 ClassId = cls.Id,
                 MemberId = targetMemberId,
                 RequestNote = string.IsNullOrWhiteSpace(request.ExtraPrompt) ? null : request.ExtraPrompt.Trim(),
-                ContextSnapshot = JsonSerializer.Serialize(anonymizedContext),
+                ContextSnapshot = JsonSerializer.Serialize(anonymizedContext, ScmsJsonOptions.Default),
                 Status = AiStatuses.Failed,
-                ErrorMessage = ex.Message,
+                ErrorMessage = ex is RateLimitException || ex is ServiceUnavailableException
+                    ? ex.Message
+                    : "Không thể tạo gợi ý AI lúc này.",
                 CountsTowardLimit = false,
                 CreatedAt = startedAt,
                 CompletedAt = failedAt
@@ -609,9 +619,9 @@ public class TrainingExtendedService : ITrainingExtendedService
             ClassId = cls.Id,
             MemberId = targetMemberId,
             RequestNote = string.IsNullOrWhiteSpace(request.ExtraPrompt) ? null : request.ExtraPrompt.Trim(),
-            ContextSnapshot = JsonSerializer.Serialize(anonymizedContext),
+            ContextSnapshot = JsonSerializer.Serialize(anonymizedContext, ScmsJsonOptions.Default),
             Status = AiStatuses.Done,
-            Result = JsonSerializer.Serialize(suggestions),
+            Result = JsonSerializer.Serialize(suggestions, ScmsJsonOptions.Default),
             CountsTowardLimit = true,
             CreatedAt = startedAt,
             CompletedAt = now
@@ -679,6 +689,11 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new ForbiddenException("Bạn không có quyền áp dụng gợi ý AI của HLV khác.");
         }
 
+        if (rec.Status != AiStatuses.Done)
+        {
+            throw new BusinessException("Chỉ có thể áp dụng gợi ý AI đã hoàn tất (DONE).");
+        }
+
         string formattedContent = string.Join(
             "\n",
             request.SelectedExercises.Select((ex, idx) =>
@@ -686,6 +701,22 @@ public class TrainingExtendedService : ITrainingExtendedService
 
         if (request.TargetPlanId.HasValue)
         {
+            TrainingPlan? targetPlan = await _extendedRepository.GetTrainingPlanByIdAsync(request.TargetPlanId.Value, ct);
+            if (targetPlan == null)
+            {
+                throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {request.TargetPlanId.Value}.");
+            }
+
+            if (targetPlan.ClassId != rec.ClassId)
+            {
+                throw new BusinessException("Kế hoạch tập đích không thuộc cùng lớp học với gợi ý AI này.");
+            }
+
+            if (rec.MemberId.HasValue && targetPlan.MemberId != rec.MemberId)
+            {
+                throw new BusinessException("Kế hoạch tập đích không khớp với học viên của gợi ý AI này.");
+            }
+
             return await _coreService.UpdateTrainingPlanAsync(
                 request.TargetPlanId.Value,
                 new UpdateTrainingPlanRequest
@@ -901,6 +932,12 @@ public class TrainingExtendedService : ITrainingExtendedService
 
         if (role == RoleCodes.Manager)
         {
+            bool memberExists = await _extendedRepository.ActiveMemberExistsAsync(memberId, ct);
+            if (!memberExists)
+            {
+                throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
+            }
+
             return;
         }
 

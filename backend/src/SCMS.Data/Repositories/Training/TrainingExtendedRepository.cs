@@ -297,6 +297,30 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default)
+    {
+        return _db.Users
+            .AsNoTracking()
+            .AnyAsync(u => u.Id == memberId && u.Status == ActiveStatuses.Active && u.Role.Code == RoleCodes.Member, ct);
+    }
+
+    public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default)
+    {
+        return _db.ClassReviews
+            .AsNoTracking()
+            .Include(r => r.Class)
+            .Include(r => r.Coach)
+            .Include(r => r.Member)
+            .FirstOrDefaultAsync(r => r.Id == reviewId, ct);
+    }
+
+    public Task<TrainingPlan?> GetTrainingPlanByIdAsync(int planId, CancellationToken ct = default)
+    {
+        return _db.TrainingPlans
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == planId, ct);
+    }
+
     public void AddMessage(CoachMessage message) => _db.CoachMessages.Add(message);
 
     public void AddNotifications(IEnumerable<Notification> notifications) => _db.Notifications.AddRange(notifications);

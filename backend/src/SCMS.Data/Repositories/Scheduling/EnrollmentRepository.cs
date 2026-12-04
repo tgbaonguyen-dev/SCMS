@@ -142,7 +142,10 @@ public class EnrollmentRepository : IEnrollmentRepository
     {
         IQueryable<Session> query = _db.Sessions
             .AsNoTracking()
-            .Where(s => s.CoachId == coachId && s.Class.DeletedAt == null);
+            .Where(s =>
+                s.CoachId == coachId &&
+                s.Class.DeletedAt == null &&
+                s.Status != SessionStatuses.Draft);
 
         if (fromUtc.HasValue)
         {

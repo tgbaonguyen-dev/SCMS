@@ -75,6 +75,19 @@ public class SupportTicketRepository : ISupportTicketRepository
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    public Task<bool> UserExistsAsync(int userId, CancellationToken ct = default)
+    {
+        return _db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, ct);
+    }
+
+    public Task<SupportTicketReply?> GetReplyDetailAsync(int replyId, CancellationToken ct = default)
+    {
+        return _db.SupportTicketReplies
+            .AsNoTracking()
+            .Include(r => r.Author)
+            .FirstOrDefaultAsync(r => r.Id == replyId, ct);
+    }
+
     public void Add(SupportTicket ticket)
     {
         _db.SupportTickets.Add(ticket);

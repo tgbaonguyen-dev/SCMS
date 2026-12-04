@@ -4,6 +4,7 @@ using FluentValidation;
 using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
@@ -66,6 +67,16 @@ public class TrainingCoreService : ITrainingCoreService
         SaveAttendancesRequest request,
         CancellationToken ct = default)
     {
+        if (request.Items == null || request.Items.Count == 0)
+        {
+            throw new BusinessException("Danh sách điểm danh không được để trống.");
+        }
+
+        if (request.Items.Select(i => i.MemberId).Distinct().Count() != request.Items.Count)
+        {
+            throw new BusinessException("Danh sách điểm danh có học viên bị trùng lặp.");
+        }
+
         Session? session = await _trainingRepository.GetSessionWithRosterAndAttendanceForUpdateAsync(sessionId, ct);
         if (session == null)
         {
@@ -83,6 +94,11 @@ public class TrainingCoreService : ITrainingCoreService
 
         foreach (AttendanceItemInput item in request.Items)
         {
+            if (string.IsNullOrWhiteSpace(item.Status))
+            {
+                throw new BusinessException("Trạng thái điểm danh chỉ nhận PRESENT, LATE hoặc ABSENT.");
+            }
+
             string status = item.Status.Trim().ToUpperInvariant();
             if (!AttendanceStatuses.IsValid(status))
             {
@@ -128,8 +144,8 @@ public class TrainingCoreService : ITrainingCoreService
             AddOverrideAuditLog(
                 "ATTENDANCE_OVERRIDE",
                 sessionId,
-                JsonSerializer.Serialize(oldValues),
-                JsonSerializer.Serialize(newValues),
+                JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+                JsonSerializer.Serialize(newValues, ScmsJsonOptions.Default),
                 request.OverrideReason,
                 now);
         }
@@ -212,7 +228,9 @@ public class TrainingCoreService : ITrainingCoreService
                 : null;
             newValues[item.MemberId] = item.CompletionLevel;
 
-            string? metricsJson = item.Metrics != null ? JsonSerializer.Serialize(item.Metrics) : null;
+            string? metricsJson = item.Metrics != null
+                ? JsonSerializer.Serialize(item.Metrics, ScmsJsonOptions.Default)
+                : null;
             string? note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
 
             if (existingByMember.TryGetValue(item.MemberId, out SessionResult? existing))
@@ -250,8 +268,8 @@ public class TrainingCoreService : ITrainingCoreService
             AddOverrideAuditLog(
                 "SESSION_RESULT_OVERRIDE",
                 sessionId,
-                JsonSerializer.Serialize(oldValues),
-                JsonSerializer.Serialize(newValues),
+                JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+                JsonSerializer.Serialize(newValues, ScmsJsonOptions.Default),
                 request.OverrideReason,
                 now);
         }
@@ -709,7 +727,7 @@ public class TrainingCoreService : ITrainingCoreService
         {
             ActorId = _currentUser.UserId,
             Action = action,
-            EntityType = "Session",
+            EntityType = "SESSION",
             EntityId = sessionId.ToString(CultureInfo.InvariantCulture),
             OldValues = oldValuesJson,
             NewValues = newValuesJson,
@@ -754,7 +772,7 @@ public class TrainingCoreService : ITrainingCoreService
             {
                 map.TryGetValue(e.MemberId, out SessionResult? res);
                 List<SessionResultMetricDto> metrics = !string.IsNullOrWhiteSpace(res?.Metrics)
-                    ? JsonSerializer.Deserialize<List<SessionResultMetricDto>>(res.Metrics) ?? []
+                    ? JsonSerializer.Deserialize<List<SessionResultMetricDto>>(res.Metrics, ScmsJsonOptions.Default) ?? []
                     : [];
 
                 return new SessionResultItemDto

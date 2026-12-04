@@ -14,7 +14,31 @@ public static class ValidationHelper
         ValidationResult result = await validator.ValidateAsync(instance, ct);
         if (!result.IsValid)
         {
-            throw new ValidationException(result.ToDictionary());
+            var errors = result.ToDictionary()
+                .ToDictionary(
+                    kvp => ToCamelCaseKey(kvp.Key),
+                    kvp => kvp.Value);
+            throw new ValidationException(errors);
         }
+    }
+
+    private static string ToCamelCaseKey(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return key;
+        }
+
+        string[] parts = key.Split('.');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            string part = parts[i];
+            if (part.Length > 0 && char.IsUpper(part[0]))
+            {
+                parts[i] = char.ToLowerInvariant(part[0]) + part[1..];
+            }
+        }
+
+        return string.Join('.', parts);
     }
 }

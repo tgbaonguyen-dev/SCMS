@@ -107,6 +107,7 @@ public class RoomClosureService : IRoomClosureService
 
         DateTime now = DateTime.UtcNow;
         var notifications = new List<Notification>();
+        var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
 
         foreach (Session session in affectedSessions)
         {
@@ -144,9 +145,57 @@ public class RoomClosureService : IRoomClosureService
                     throw new BusinessException($"Thời điểm kết thúc mới của buổi #{session.SeqNo} phải sau thời điểm bắt đầu.");
                 }
 
+                if (newStart <= now)
+                {
+                    throw new BusinessException($"Thời điểm bắt đầu mới của buổi #{session.SeqNo} không được ở quá khứ.");
+                }
+
                 if (newRoomId == request.RoomId && newStart < endsAt && newEnd > startsAt)
                 {
                     throw new ConflictException($"Buổi #{session.SeqNo} đổi lịch vẫn nằm trong khung giờ chặn phòng.");
+                }
+
+                if (newRoomId != session.RoomId)
+                {
+                    Room? targetRoom = await _roomRepository.GetByIdDetailAsync(newRoomId, ct);
+                    if (targetRoom == null)
+                    {
+                        throw new NotFoundException($"Không tìm thấy phòng với mã {newRoomId}.");
+                    }
+
+                    if (targetRoom.Status != ActiveStatuses.Active)
+                    {
+                        throw new BusinessException($"Phòng '{targetRoom.Name}' không còn hoạt động.");
+                    }
+
+                    if (session.Class.Course != null &&
+                        targetRoom.Sports.Count > 0 &&
+                        !targetRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
+                    {
+                        throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của lớp.");
+                    }
+
+                    if (targetRoom.Capacity < session.Class.Capacity)
+                    {
+                        throw new BusinessException(
+                            $"Sức chứa phòng '{targetRoom.Name}' ({targetRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
+                    }
+                }
+
+                IReadOnlyList<RoomClosure> targetClosures = await _closureRepository.GetActiveOverlappingAsync(
+                    newRoomId, newStart, newEnd, ct);
+                if (targetClosures.Count > 0)
+                {
+                    throw new ConflictException($"Phòng mới của buổi #{session.SeqNo} đang có lịch chặn phòng trong khung giờ này.");
+                }
+
+                bool overlapsPlanned = plannedMoves.Any(m =>
+                    (m.RoomId == newRoomId || m.CoachId == session.CoachId) &&
+                    newStart < m.EndsAt &&
+                    newEnd > m.StartsAt);
+                if (overlapsPlanned)
+                {
+                    throw new ConflictException($"Khung giờ/phòng mới của buổi #{session.SeqNo} bị trùng với một buổi khác cùng đợt đổi lịch.");
                 }
 
                 bool hasConflict = await _closureRepository.HasSessionConflictAsync(
@@ -159,6 +208,7 @@ public class RoomClosureService : IRoomClosureService
                 session.RoomId = newRoomId;
                 session.StartsAt = newStart;
                 session.EndsAt = newEnd;
+                plannedMoves.Add((newRoomId, session.CoachId, newStart, newEnd));
 
                 AddSessionNotifications(
                     notifications,
@@ -224,8 +274,11 @@ public class RoomClosureService : IRoomClosureService
         string content,
         DateTime now)
     {
-        var recipientIds = session.Class.Enrollments
+        HashSet<int> memberIds = session.Class.Enrollments
             .Select(e => e.MemberId)
+            .ToHashSet();
+
+        var recipientIds = memberIds
             .Append(session.CoachId)
             .Distinct();
 
@@ -237,7 +290,7 @@ public class RoomClosureService : IRoomClosureService
                 EventType = eventType,
                 Title = title,
                 Content = content,
-                Link = $"/classes/{session.ClassId}",
+                Link = memberIds.Contains(userId) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
                 CreatedAt = now
             });
         }

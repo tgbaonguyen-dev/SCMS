@@ -138,6 +138,15 @@ public class SupportTicketService : ISupportTicketService
             ? request.OwnerId.Value
             : _currentUser.UserId;
 
+        if (isTicketHandler && request.OwnerId.HasValue && request.OwnerId.Value != _currentUser.UserId)
+        {
+            bool ownerExists = await _ticketRepository.UserExistsAsync(ownerId, ct);
+            if (!ownerExists)
+            {
+                throw new NotFoundException($"Không tìm thấy người dùng với mã {ownerId}.");
+            }
+        }
+
         DateTime now = DateTime.UtcNow;
         var ticket = new SupportTicket
         {
@@ -215,7 +224,8 @@ public class SupportTicketService : ISupportTicketService
 
         _logger.LogInformation("Added reply {ReplyId} to support ticket {TicketId}", reply.Id, ticket.Id);
 
-        return SupportTicketReplyDto.From(reply);
+        SupportTicketReply? detail = await _ticketRepository.GetReplyDetailAsync(reply.Id, ct);
+        return SupportTicketReplyDto.From(detail ?? reply);
     }
 
     public async Task<SupportTicketDetailDto> UpdateStatusAsync(

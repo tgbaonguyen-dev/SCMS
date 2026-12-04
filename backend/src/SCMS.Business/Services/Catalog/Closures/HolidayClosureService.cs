@@ -42,6 +42,11 @@ public class HolidayClosureService : IHolidayClosureService
 
     public async Task<IReadOnlyList<HolidayClosureDto>> GetByYearAsync(int? year, CancellationToken ct = default)
     {
+        if (year.HasValue && (year.Value < 1 || year.Value > 9999))
+        {
+            throw new BusinessException("Năm tra cứu phải nằm trong khoảng từ 1 đến 9999.");
+        }
+
         IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetByYearAsync(year, ct);
         return holidays.Select(HolidayClosureDto.From).ToList();
     }
@@ -86,6 +91,7 @@ public class HolidayClosureService : IHolidayClosureService
         IReadOnlyList<HolidayClosure> existingHolidays = await _holidayRepository.GetFromDateAsync(request.StartDate, ct);
         DateTime now = DateTime.UtcNow;
         var notifications = new List<Notification>();
+        var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
 
         foreach (Session session in affectedSessions)
         {
@@ -121,6 +127,35 @@ public class HolidayClosureService : IHolidayClosureService
                     throw new BusinessException($"Thời điểm kết thúc mới của buổi #{session.SeqNo} phải sau thời điểm bắt đầu.");
                 }
 
+                if (newStart <= now)
+                {
+                    throw new BusinessException($"Thời điểm bắt đầu mới của buổi #{session.SeqNo} không được ở quá khứ.");
+                }
+
+                DateOnly newDateVn = ScheduleTimeHelper.ToVietnamDate(newStart);
+                bool fallsOnHoliday = (newDateVn >= request.StartDate && newDateVn <= request.EndDate) ||
+                                      existingHolidays.Any(h => newDateVn >= h.StartDate && newDateVn <= h.EndDate);
+                if (fallsOnHoliday)
+                {
+                    throw new BusinessException($"Ngày mới của buổi #{session.SeqNo} vẫn trùng ngày nghỉ lễ.");
+                }
+
+                IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
+                    newRoomId, newStart, newEnd, ct);
+                if (roomClosures.Count > 0)
+                {
+                    throw new ConflictException($"Phòng mới của buổi #{session.SeqNo} đang bị chặn trong khung giờ này.");
+                }
+
+                bool overlapsPlanned = plannedMoves.Any(m =>
+                    (m.RoomId == newRoomId || m.CoachId == session.CoachId) &&
+                    newStart < m.EndsAt &&
+                    newEnd > m.StartsAt);
+                if (overlapsPlanned)
+                {
+                    throw new ConflictException($"Khung giờ/phòng mới của buổi #{session.SeqNo} bị trùng với một buổi khác cùng đợt đổi lịch.");
+                }
+
                 bool hasConflict = await _roomClosureRepository.HasSessionConflictAsync(
                     newRoomId, session.CoachId, newStart, newEnd, excludeSessionId: session.Id, ct);
                 if (hasConflict)
@@ -131,6 +166,7 @@ public class HolidayClosureService : IHolidayClosureService
                 session.RoomId = newRoomId;
                 session.StartsAt = newStart;
                 session.EndsAt = newEnd;
+                plannedMoves.Add((newRoomId, session.CoachId, newStart, newEnd));
 
                 AddNotifications(
                     notifications,
@@ -161,6 +197,24 @@ public class HolidayClosureService : IHolidayClosureService
                 DateTime newStart = ScheduleTimeHelper.ToUtcFromVietnamLocal(nextDate, cls.StartTime);
                 DateTime newEnd = ScheduleTimeHelper.ToUtcFromVietnamLocal(nextDate, cls.EndTime);
 
+                IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
+                    session.RoomId, newStart, newEnd, ct);
+                if (roomClosures.Count > 0)
+                {
+                    throw new ConflictException(
+                        $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do phòng đang bị chặn.");
+                }
+
+                bool overlapsPlanned = plannedMoves.Any(m =>
+                    (m.RoomId == session.RoomId || m.CoachId == session.CoachId) &&
+                    newStart < m.EndsAt &&
+                    newEnd > m.StartsAt);
+                if (overlapsPlanned)
+                {
+                    throw new ConflictException(
+                        $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do trùng lịch với buổi khác cùng đợt.");
+                }
+
                 bool hasConflict = await _roomClosureRepository.HasSessionConflictAsync(
                     session.RoomId, session.CoachId, newStart, newEnd, excludeSessionId: session.Id, ct);
                 if (hasConflict)
@@ -171,6 +225,7 @@ public class HolidayClosureService : IHolidayClosureService
 
                 session.StartsAt = newStart;
                 session.EndsAt = newEnd;
+                plannedMoves.Add((session.RoomId, session.CoachId, newStart, newEnd));
                 if (nextDate > cls.EndDate)
                 {
                     cls.EndDate = nextDate;
@@ -269,8 +324,11 @@ public class HolidayClosureService : IHolidayClosureService
         string content,
         DateTime now)
     {
-        var recipientIds = session.Class.Enrollments
+        HashSet<int> memberIds = session.Class.Enrollments
             .Select(e => e.MemberId)
+            .ToHashSet();
+
+        var recipientIds = memberIds
             .Append(session.CoachId)
             .Distinct();
 
@@ -282,7 +340,7 @@ public class HolidayClosureService : IHolidayClosureService
                 EventType = eventType,
                 Title = title,
                 Content = content,
-                Link = $"/classes/{session.ClassId}",
+                Link = memberIds.Contains(userId) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
                 CreatedAt = now
             });
         }

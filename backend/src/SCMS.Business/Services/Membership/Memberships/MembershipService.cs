@@ -1,8 +1,11 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Billing;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
@@ -79,6 +82,15 @@ public class MembershipService : IMembershipService
         CancellationToken ct = default)
     {
         int memberId = ResolveTargetMemberId(request.MemberId);
+        if (_currentUser.RoleCode != RoleCodes.Member)
+        {
+            User? member = await _membershipRepository.GetMemberUserAsync(memberId, ct);
+            if (member == null)
+            {
+                throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
+            }
+        }
+
         MembershipPlan plan = await LoadActivePlanAsync(request.PlanId, ct);
         return await ComputePreviewAsync(memberId, plan, ct);
     }
@@ -87,11 +99,16 @@ public class MembershipService : IMembershipService
         PurchaseMembershipRequest request,
         CancellationToken ct = default)
     {
+        if (request.PlanId <= 0)
+        {
+            throw new BusinessException("Vui lòng chọn gói thành viên hợp lệ.");
+        }
+
         int memberId = ResolveTargetMemberId(request.MemberId);
         User? member = await _membershipRepository.GetMemberUserAsync(memberId, ct);
         if (member == null)
         {
-            throw new NotFoundException($"Không tìm thấy học viên với mã {memberId}.");
+            throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
         }
 
         MembershipPlan plan = await LoadActivePlanAsync(request.PlanId, ct);
@@ -193,13 +210,26 @@ public class MembershipService : IMembershipService
             next.EndDate = next.EndDate.AddDays(request.AddedDays);
         }
 
+        DateTime now = DateTime.UtcNow;
         _membershipRepository.AddAdjustment(new MembershipAdjustment
         {
             MembershipId = membership.Id,
             Days = request.AddedDays,
             Reason = request.Reason.Trim(),
             AdjustedBy = _currentUser.UserId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = now
+        });
+
+        _membershipRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "MEMBERSHIP_DAYS_ADJUSTED",
+            EntityType = "MEMBERSHIP",
+            EntityId = membership.Id.ToString(CultureInfo.InvariantCulture),
+            OldValues = JsonSerializer.Serialize(new { endDate = oldEndDate }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { endDate = membership.EndDate, addedDays = request.AddedDays, shiftedQueuedCount = queued.Count }, ScmsJsonOptions.Default),
+            Reason = request.Reason.Trim(),
+            CreatedAt = now
         });
 
         await _unitOfWork.SaveChangesAsync(ct);

@@ -692,6 +692,12 @@ public class TrainingExtendedServiceTests
 
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<AiRecommendation?>(null);
 
+        public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
+
+        public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
+
+        public Task<TrainingPlan?> GetTrainingPlanByIdAsync(int planId, CancellationToken ct = default) => Task.FromResult<TrainingPlan?>(null);
+
         public void AddMessage(CoachMessage message) { }
 
         public void AddNotifications(IEnumerable<Notification> notifications) { }
@@ -764,6 +770,7 @@ public class TrainingExtendedServiceTests
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public void Add(Class cls) => throw new NotImplementedException();
         public void AddNotifications(IEnumerable<Notification> notifications) => throw new NotImplementedException();
+        public void AddAuditLog(AuditLog log) => throw new NotImplementedException();
     }
 
     private sealed class StubUnitOfWork : IUnitOfWork

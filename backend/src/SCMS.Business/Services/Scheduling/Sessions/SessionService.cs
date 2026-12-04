@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
@@ -24,6 +28,7 @@ public class SessionService : ISessionService
     private readonly IRoomClosureRepository _roomClosureRepository;
     private readonly IHolidayClosureRepository _holidayRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<RescheduleSessionRequest> _rescheduleValidator;
     private readonly IValidator<CancelSessionRequest> _cancelValidator;
     private readonly IValidator<SubstituteCoachRequest> _substituteValidator;
@@ -36,6 +41,7 @@ public class SessionService : ISessionService
         IRoomClosureRepository roomClosureRepository,
         IHolidayClosureRepository holidayRepository,
         IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
         IValidator<RescheduleSessionRequest> rescheduleValidator,
         IValidator<CancelSessionRequest> cancelValidator,
         IValidator<SubstituteCoachRequest> substituteValidator,
@@ -47,6 +53,7 @@ public class SessionService : ISessionService
         _roomClosureRepository = roomClosureRepository;
         _holidayRepository = holidayRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _rescheduleValidator = rescheduleValidator;
         _cancelValidator = cancelValidator;
         _substituteValidator = substituteValidator;
@@ -162,6 +169,10 @@ public class SessionService : ISessionService
             throw new ConflictException("Khung giờ hoặc phòng mới bị trùng lịch phòng hoặc huấn luyện viên.");
         }
 
+        int oldRoomId = session.RoomId;
+        DateTime oldStart = session.StartsAt;
+        DateTime oldEnd = session.EndsAt;
+
         session.RoomId = request.NewRoomId;
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
@@ -180,6 +191,18 @@ public class SessionService : ISessionService
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã đổi lịch/phòng",
             content,
             now);
+
+        _sessionRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "SESSION_RESCHEDULED",
+            EntityType = "SESSION",
+            EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
+            OldValues = JsonSerializer.Serialize(new { roomId = oldRoomId, startsAt = oldStart, endsAt = oldEnd }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { roomId = session.RoomId, startsAt = session.StartsAt, endsAt = session.EndsAt, isEmergency = request.IsEmergency }, ScmsJsonOptions.Default),
+            Reason = request.Reason.Trim(),
+            CreatedAt = now
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -226,6 +249,18 @@ public class SessionService : ISessionService
             $"Lý do: {session.CancelReason}",
             now);
 
+        _sessionRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "SESSION_CANCELLED",
+            EntityType = "SESSION",
+            EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
+            OldValues = JsonSerializer.Serialize(new { status = SessionStatuses.Scheduled }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { status = session.Status, isEmergency = session.IsEmergency }, ScmsJsonOptions.Default),
+            Reason = session.CancelReason,
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Cancelled session {SessionId} (emergency={IsEmergency})", id, request.IsEmergency);
@@ -247,7 +282,8 @@ public class SessionService : ISessionService
             throw new NotFoundException($"Không tìm thấy buổi học với mã {id}.");
         }
 
-        if (session.Status != SessionStatuses.Scheduled && session.Status != SessionStatuses.Draft)
+        DateTime now = DateTime.UtcNow;
+        if ((session.Status != SessionStatuses.Scheduled && session.Status != SessionStatuses.Draft) || session.StartsAt <= now)
         {
             throw new BusinessException("Chỉ có thể gán dạy thay cho buổi học chưa diễn ra.");
         }
@@ -265,6 +301,7 @@ public class SessionService : ISessionService
             throw new ConflictException($"Huấn luyện viên '{subCoach.FullName}' bị trùng lịch dạy trong khung giờ này.");
         }
 
+        int previousCoachId = session.CoachId;
         session.CoachId = subCoach.Id;
         session.IsSubstitute = true;
 
@@ -273,8 +310,20 @@ public class SessionService : ISessionService
             "SESSION_SUBSTITUTE_COACH",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đổi HLV dạy thay",
             $"HLV dạy thay: {subCoach.FullName}. Lý do: {request.Reason.Trim()}",
-            DateTime.UtcNow,
-            extraRecipientId: subCoach.Id);
+            now,
+            extraRecipientId: previousCoachId);
+
+        _sessionRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "SESSION_SUBSTITUTE_COACH",
+            EntityType = "SESSION",
+            EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
+            OldValues = JsonSerializer.Serialize(new { coachId = previousCoachId }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { coachId = subCoach.Id, isSubstitute = true }, ScmsJsonOptions.Default),
+            Reason = request.Reason.Trim(),
+            CreatedAt = now
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -303,8 +352,11 @@ public class SessionService : ISessionService
         DateTime now,
         int? extraRecipientId = null)
     {
-        var recipients = session.Class.Enrollments
+        HashSet<int> memberIds = session.Class.Enrollments
             .Select(e => e.MemberId)
+            .ToHashSet();
+
+        var recipients = memberIds
             .Append(session.CoachId)
             .ToList();
 
@@ -319,7 +371,7 @@ public class SessionService : ISessionService
             EventType = eventType,
             Title = title,
             Content = content,
-            Link = $"/classes/{session.ClassId}",
+            Link = memberIds.Contains(uid) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
             CreatedAt = now
         });
 

@@ -16,6 +16,10 @@ public interface ISupportTicketRepository
 
     Task<SupportTicket?> GetByIdForUpdateAsync(int id, CancellationToken ct = default);
 
+    Task<bool> UserExistsAsync(int userId, CancellationToken ct = default);
+
+    Task<SupportTicketReply?> GetReplyDetailAsync(int replyId, CancellationToken ct = default);
+
     void Add(SupportTicket ticket);
 
     void AddReply(SupportTicketReply reply);
