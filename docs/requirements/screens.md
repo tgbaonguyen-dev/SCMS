@@ -74,7 +74,7 @@
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
 | C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` trên nhánh SCMS-27. Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi đã xác minh quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có. Tải ảnh và hiển thị điểm đánh giá chờ Backend | UC18 |
-| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Chờ chốt cách lấy tiêu đề và điểm mở ở cổng HLV. | UC17 |
+| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV (chờ gắn ở PR sau). | UC17 |
 
 ## 6. Quản lý
 
