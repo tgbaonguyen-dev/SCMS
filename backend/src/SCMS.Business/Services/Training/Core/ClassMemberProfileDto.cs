@@ -21,8 +21,9 @@ public class ClassMemberProfileDto
     public string? InjuryNote { get; init; }
     public bool HasHealthFlag { get; init; }
 
-    // The 9 PAR-Q+ answers in question order (true = "Có"); null when the member has not declared yet.
-    public IReadOnlyList<bool>? HealthDeclaration { get; init; }
+    // The 9 PAR-Q+ answers in question order (true = "Có", false = "Không", null = unanswered);
+    // the array itself is null when the member has not declared yet.
+    public IReadOnlyList<bool?>? HealthDeclaration { get; init; }
     public string? HealthNote { get; init; }
 
     public static ClassMemberProfileDto From(Enrollment enrollment)
@@ -45,14 +46,14 @@ public class ClassMemberProfileDto
         };
     }
 
-    private static IReadOnlyList<bool>? ReadHealthAnswers(string? healthAnswers)
+    private static IReadOnlyList<bool?>? ReadHealthAnswers(string? healthAnswers)
     {
         if (string.IsNullOrWhiteSpace(healthAnswers))
         {
             return null;
         }
 
-        // Stored as a JSON array of booleans by ProfileService (UC07).
-        return JsonSerializer.Deserialize<List<bool>>(healthAnswers);
+        // Stored as a JSON array of nullable booleans by ProfileService (UC07).
+        return JsonSerializer.Deserialize<List<bool?>>(healthAnswers);
     }
 }

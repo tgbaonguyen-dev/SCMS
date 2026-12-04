@@ -14,6 +14,9 @@ namespace SCMS.Business.Services.Profiles;
 
 public class ProfileService : IProfileService
 {
+    // 0-based index of Q8 ("đang mang thai hoặc mới sinh", FR-1.24) in the 9-item PAR-Q+ array.
+    private const int _pregnancyQuestionIndex = 7;
+
     private readonly IProfileRepository _profileRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserAccessor _currentUser;
@@ -95,12 +98,30 @@ public class ProfileService : IProfileService
             profile.AiConsentAt = now;
         }
 
+        bool isFemale = string.Equals(profile.Gender, "FEMALE", StringComparison.OrdinalIgnoreCase);
+
         if (request.HealthDeclaration != null)
         {
-            profile.HealthAnswers = JsonSerializer.Serialize(request.HealthDeclaration);
-            profile.HasHealthFlag = request.HealthDeclaration.Any(a => a);
+            List<bool?> normalizedAnswers = [.. request.HealthDeclaration];
+            if (!isFemale && normalizedAnswers.Count > _pregnancyQuestionIndex)
+            {
+                normalizedAnswers[_pregnancyQuestionIndex] = null;
+            }
+
+            profile.HealthAnswers = JsonSerializer.Serialize(normalizedAnswers);
+            profile.HasHealthFlag = normalizedAnswers.Any(a => a == true);
             profile.HealthNote = NormalizeOptional(request.HealthNote);
             profile.HealthDeclaredAt = now;
+        }
+        else if (!isFemale && !string.IsNullOrWhiteSpace(profile.HealthAnswers))
+        {
+            List<bool?>? storedAnswers = JsonSerializer.Deserialize<List<bool?>>(profile.HealthAnswers);
+            if (storedAnswers != null && storedAnswers.Count > _pregnancyQuestionIndex && storedAnswers[_pregnancyQuestionIndex] != null)
+            {
+                storedAnswers[_pregnancyQuestionIndex] = null;
+                profile.HealthAnswers = JsonSerializer.Serialize(storedAnswers);
+                profile.HasHealthFlag = storedAnswers.Any(a => a == true);
+            }
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

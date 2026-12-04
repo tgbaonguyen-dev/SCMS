@@ -12,6 +12,6 @@ public class UpdateMemberProfileRequest
     public string? EmergencyContactName { get; set; }
     public string? EmergencyContactPhone { get; set; }
     public bool AiConsent { get; set; }
-    public List<bool>? HealthDeclaration { get; set; }
+    public List<bool?>? HealthDeclaration { get; set; }
     public string? HealthNote { get; set; }
 }

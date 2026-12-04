@@ -37,6 +37,8 @@ export const internalRoutes: readonly InternalRoute[] = [
     label: 'Hồ sơ học viên (C06)', group: 'Huấn luyện' },
   { path: ROUTES.COACH.AI_RECOMMENDATIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     label: 'Gợi ý bài tập AI (C05)', group: 'Huấn luyện' },
+  { path: ROUTES.COACH.PROFILE, role: USER_ROLE.Coach,
+    label: 'Hồ sơ Huấn luyện viên', group: 'Huấn luyện' },
   { path: ROUTES.RECEPTION.HOME, role: USER_ROLE.Receptionist, permission: 'member.view', label: 'Quầy lễ tân', group: 'Vận hành' },
   { path: ROUTES.RECEPTION.ATTENDANCE, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     label: 'Điểm danh hộ (R09)', group: 'Vận hành' },

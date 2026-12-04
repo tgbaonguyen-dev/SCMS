@@ -52,7 +52,7 @@
 |---|---|---|---|
 | R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào" | UC10 |
 | R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa | UC10, UC08, UC11, UC16 |
-| R03 | Thêm thành viên | Form đăng ký hộ | UC09 |
+| R03 | Thêm thành viên | Form đăng ký hộ. **Bị chặn, chưa triển khai** vì thiếu API đăng ký hộ và API chi tiết thành viên cho R02 | UC09 |
 | R04 | Bán gói | Chọn gói, tóm tắt ngày, chọn QR hoặc tiền mặt | UC15 |
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
@@ -73,7 +73,7 @@
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, yêu cầu thêm, trạng thái xử lý, duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
-| C08 | Hồ sơ Huấn luyện viên của tôi | Ảnh, giới thiệu, kinh nghiệm, chứng chỉ | UC18 |
+| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` trên nhánh SCMS-27. Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi đã xác minh quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có. Tải ảnh và hiển thị điểm đánh giá chờ Backend | UC18 |
 | C09 | Báo hỏng thiết bị (modal) | Phòng, thiết bị, mô tả | UC17 |
 
 ## 6. Quản lý
