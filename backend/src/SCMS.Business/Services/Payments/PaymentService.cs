@@ -1,0 +1,1136 @@
+using System.Globalization;
+using System.Text.Json;
+using FluentValidation;
+using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
+using SCMS.Business.Common.Billing;
+using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Pagination;
+using SCMS.Business.Common.Time;
+using SCMS.Business.Common.Validation;
+using SCMS.Business.Services.Interfaces;
+using SCMS.Data.Common;
+using SCMS.Data.Repositories.Identity;
+using SCMS.Data.Repositories.Payments;
+using SCMS.Data.Repositories.Scheduling;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
+
+namespace SCMS.Business.Services.Payments;
+
+public class PaymentService : IPaymentService
+{
+    private readonly IPaymentRepository _payments;
+    private readonly AccountRepository _accounts;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
+    private readonly IValidator<CashPaymentRequest> _cashValidator;
+    private readonly ILogger<PaymentService> _logger;
+    private readonly IPaymentGateway _gateway;
+    private readonly IEnrollmentRepository _enrollments;
+    private readonly IReceiptEmailQueue _receiptEmails;
+
+    public PaymentService(
+        IPaymentRepository payments,
+        AccountRepository accounts,
+        IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
+        IValidator<CashPaymentRequest> cashValidator,
+        ILogger<PaymentService> logger,
+        IPaymentGateway gateway,
+        IEnrollmentRepository enrollments,
+        IReceiptEmailQueue receiptEmails)
+    {
+        _payments = payments;
+        _accounts = accounts;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _cashValidator = cashValidator;
+        _logger = logger;
+        _gateway = gateway;
+        _enrollments = enrollments;
+        _receiptEmails = receiptEmails;
+    }
+
+    public async Task<CashPaymentResultDto> PayCashAsync(
+        int id, CashPaymentRequest request, CancellationToken ct = default)
+    {
+        await EnsureStaffPermissionAsync("payment.cash", ct);
+        await ValidationHelper.ValidateAndThrowAsync(_cashValidator, request, ct);
+
+        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+        if (order == null)
+        {
+            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= now)
+        {
+            throw new ConflictException("Đơn không còn chờ thanh toán.");
+        }
+
+        if (request.AmountReceived < order.Amount)
+        {
+            throw new BusinessException("Số tiền khách đưa chưa đủ.");
+        }
+
+        ActivateProduct(order, now);
+        order.Status = OrderStatuses.Paid;
+        order.PaidAt = now;
+
+        var payment = new Payment
+        {
+            Order = order,
+            Method = "CASH",
+            Amount = order.Amount,
+            CashReceived = request.AmountReceived,
+            CollectedBy = _currentUser.UserId,
+            Note = request.Note?.Trim(),
+            ReceivedAt = now
+        };
+        _payments.AddPayment(payment);
+
+        int receiptId = await _payments.NextInvoiceIdAsync(ct);
+        var invoice = new Invoice
+        {
+            Id = receiptId,
+            ReceiptNo = $"BN{ScheduleTimeHelper.ToVietnamDate(now).Year}-{receiptId.ToString("D6", CultureInfo.InvariantCulture)}",
+            Kind = "ORIGINAL",
+            Order = order,
+            Payment = payment,
+            PayerName = order.Member.FullName,
+            Content = GetOrderContent(order),
+            Amount = order.Amount,
+            IssuedBy = _currentUser.UserId,
+            IssuedAt = now
+        };
+        _payments.AddInvoice(invoice);
+
+        Invoice? sourceInvoice = await FinalizeSourceOrderAsync(order, now, ct);
+
+        _payments.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "PAYMENT_CASH",
+            EntityType = "ORDER",
+            EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = order.OrderCode,
+            OldValues = JsonSerializer.Serialize(new { status = OrderStatuses.Pending }),
+            NewValues = JsonSerializer.Serialize(new { status = OrderStatuses.Paid, paymentMethod = "CASH", amount = order.Amount }),
+            CreatedAt = now
+        });
+        _payments.AddNotification(new Notification
+        {
+            UserId = order.MemberId,
+            EventType = "PAYMENT_SUCCESS",
+            Title = "Thanh toán thành công",
+            Content = $"Đơn {order.OrderCode} đã thanh toán. Biên nhận {invoice.ReceiptNo}.",
+            Link = $"/invoices/{invoice.Id}",
+            CreatedAt = now
+        });
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        await QueueReceiptSafelyAsync(invoice.Id, ct);
+        if (sourceInvoice != null)
+        {
+            await QueueReceiptSafelyAsync(sourceInvoice.Id, ct);
+        }
+        if (order.ProviderRef != null)
+        {
+            try
+            {
+                await _gateway.CancelQrAsync(order.Id, ct);
+            }
+            catch (HttpRequestException exception)
+            {
+                _logger.LogWarning(exception, "Could not cancel QR for paid cash order {OrderCode}", order.OrderCode);
+            }
+        }
+        _logger.LogInformation("Paid order {OrderCode} in cash", order.OrderCode);
+
+        return new CashPaymentResultDto
+        {
+            Order = OrderDto.From(order),
+            Invoice = InvoiceDto.From(invoice, order.Member.MemberProfile?.MemberCode ?? string.Empty),
+            ChangeAmount = request.AmountReceived - order.Amount
+        };
+    }
+
+    public async Task<OrderQrDto> CreateQrAsync(int id, CancellationToken ct = default)
+    {
+        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+        if (order == null)
+        {
+            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
+        }
+
+        if (order.MemberId != _currentUser.UserId)
+        {
+            await EnsureStaffPermissionAsync("payment.qr", ct);
+        }
+
+        if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow)
+        {
+            throw new ConflictException("Đơn không còn chờ thanh toán.");
+        }
+
+        if (order.QrContent == null)
+        {
+            if (order.Amount <= 0 || order.Amount > int.MaxValue)
+            {
+                throw new BusinessException("Số tiền không phù hợp với giới hạn của cổng thanh toán.");
+            }
+
+            PaymentQr qr = await _gateway.CreateQrAsync(order.Id, order.Amount, order.ExpiresAt, ct);
+            order.ProviderRef = qr.ProviderRef;
+            order.QrContent = JsonSerializer.Serialize(qr);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        return OrderQrDto.From(order);
+    }
+
+    public async Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default)
+    {
+        if (!_gateway.TryReadWebhook(payload, out IncomingPayment? incoming) || incoming == null)
+        {
+            _logger.LogWarning("Rejected payment webhook with invalid signature or payload");
+            return false;
+        }
+
+        await RecordIncomingAsync(incoming, ct);
+        return true;
+    }
+
+    public async Task RecordIncomingAsync(IncomingPayment incoming, CancellationToken ct = default)
+    {
+        if (await _payments.GetPaymentByTransactionIdAsync(incoming.TransactionId, ct) != null)
+        {
+            return;
+        }
+
+        Order? order = await _payments.GetOrderForUpdateAsync(incoming.OrderId, ct);
+        if (order == null)
+        {
+            _logger.LogWarning("Payment transaction {TransactionId} refers to an unknown order", incoming.TransactionId);
+            return;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        var payment = new Payment
+        {
+            Order = order,
+            Method = "VIETQR",
+            Amount = incoming.Amount,
+            ProviderTxnId = incoming.TransactionId,
+            ReceivedAt = incoming.ReceivedAt,
+            RawPayload = incoming.RawPayload
+        };
+        _payments.AddPayment(payment);
+
+        Invoice? issuedInvoice = null;
+        Invoice? sourceInvoice = null;
+        if (order.Status == OrderStatuses.Paid || order.Status == OrderStatuses.Resolved ||
+            order.Status == OrderStatuses.NeedsReview)
+        {
+            payment.IsDuplicate = true;
+            AddReviewNotification(order, "Đơn đã thanh toán nhưng nhận thêm giao dịch QR.", now);
+        }
+        else if (incoming.Amount != order.Amount || order.Status == OrderStatuses.Cancelled)
+        {
+            order.Status = OrderStatuses.NeedsReview;
+            order.ReviewReason = incoming.Amount != order.Amount ? "AMOUNT_MISMATCH" : "CANCELLED_ORDER";
+            CancelPendingProduct(order);
+            AddReviewNotification(order, "Giao dịch QR cần xử lý thủ công.", now);
+        }
+        else
+        {
+            bool canActivate = await CanActivateAsync(order, ct);
+            if (canActivate)
+            {
+                if (order.Status == OrderStatuses.Expired)
+                {
+                    ReopenExpiredProduct(order, now, await GetLastMembershipEndAsync(order, ct));
+                }
+
+                ActivateProduct(order, now);
+                order.Status = OrderStatuses.Paid;
+                order.PaidAt = incoming.ReceivedAt;
+                Invoice invoice = await MakeReceiptAsync(order, payment, now, ct);
+                issuedInvoice = invoice;
+                sourceInvoice = await FinalizeSourceOrderAsync(order, now, ct);
+                _payments.AddNotification(new Notification
+                {
+                    UserId = order.MemberId,
+                    EventType = "PAYMENT_SUCCESS",
+                    Title = "Thanh toán thành công",
+                    Content = $"Đơn {order.OrderCode} đã thanh toán. Biên nhận {invoice.ReceiptNo}.",
+                    Link = $"/invoices/{invoice.Id}",
+                    CreatedAt = now
+                });
+            }
+            else
+            {
+                order.Status = OrderStatuses.NeedsReview;
+                order.ReviewReason = "LATE_NO_SEAT";
+                CancelPendingProduct(order);
+                AddReviewNotification(order, "Lớp không còn chỗ cho giao dịch QR.", now);
+            }
+        }
+
+        _payments.AddAuditLog(new AuditLog
+        {
+            Action = "PAYMENT_QR_RECEIVED",
+            EntityType = "ORDER",
+            EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = order.OrderCode,
+            NewValues = JsonSerializer.Serialize(new { order.Status, payment.ProviderTxnId, payment.Amount, payment.IsDuplicate }),
+            CreatedAt = now
+        });
+        await _unitOfWork.SaveChangesAsync(ct);
+        if (issuedInvoice != null)
+        {
+            await QueueReceiptSafelyAsync(issuedInvoice.Id, ct);
+        }
+
+        if (sourceInvoice != null)
+        {
+            await QueueReceiptSafelyAsync(sourceInvoice.Id, ct);
+        }
+    }
+
+    private async Task<bool> CanActivateAsync(Order order, CancellationToken ct)
+    {
+        if (order.OrderType == OrderTypes.ClassDifference && order.SourceOrder != null &&
+            order.SourceOrder.Status != OrderStatuses.NeedsReview)
+        {
+            return false;
+        }
+
+        if (order.OrderType == OrderTypes.Membership)
+        {
+            return order.Membership != null &&
+                (order.Membership.Status == MembershipStatuses.PendingPayment ||
+                 order.Membership.Status == MembershipStatuses.Cancelled);
+        }
+
+        Enrollment? enrollment = order.Enrollment;
+        if (enrollment == null || enrollment.Class.Status != ClassStatuses.Open ||
+            (enrollment.Status != EnrollmentStatuses.PendingPayment && enrollment.Status != EnrollmentStatuses.Expired))
+        {
+            return false;
+        }
+
+        if (enrollment.Status == EnrollmentStatuses.PendingPayment)
+        {
+            return true;
+        }
+
+        return await _payments.CountReservedSeatsAsync(enrollment.ClassId, ct) < enrollment.Class.Capacity;
+    }
+
+    private async Task<DateOnly?> GetLastMembershipEndAsync(Order order, CancellationToken ct)
+    {
+        if (order.Membership == null)
+        {
+            return null;
+        }
+
+        return await _payments.GetLastMembershipEndAsync(order.MemberId, order.Membership.Id, ct);
+    }
+
+    private static void ReopenExpiredProduct(Order order, DateTime now, DateOnly? lastEnd)
+    {
+        if (order.Membership != null)
+        {
+            DateOnly today = ScheduleTimeHelper.ToVietnamDate(now);
+            order.Membership.StartDate = lastEnd.HasValue && lastEnd.Value >= today
+                ? lastEnd.Value.AddDays(1) : today;
+            order.Membership.EndDate = order.Membership.StartDate.AddDays(order.Membership.DurationDays - 1);
+            order.Membership.Status = MembershipStatuses.PendingPayment;
+        }
+        else if (order.Enrollment != null)
+        {
+            order.Enrollment.Status = EnrollmentStatuses.PendingPayment;
+            order.Enrollment.Class.UpdatedAt = now;
+        }
+    }
+
+    private static void CancelPendingProduct(Order order)
+    {
+        if (order.Membership?.Status == MembershipStatuses.PendingPayment)
+        {
+            order.Membership.Status = MembershipStatuses.Cancelled;
+        }
+
+        if (order.Enrollment?.Status == EnrollmentStatuses.PendingPayment)
+        {
+            order.Enrollment.Status = EnrollmentStatuses.Expired;
+        }
+    }
+
+    private async Task<Invoice> MakeReceiptAsync(Order order, Payment payment, DateTime now, CancellationToken ct)
+    {
+        int id = await _payments.NextInvoiceIdAsync(ct);
+        var invoice = new Invoice
+        {
+            Id = id,
+            ReceiptNo = $"BN{ScheduleTimeHelper.ToVietnamDate(now).Year}-{id.ToString("D6", CultureInfo.InvariantCulture)}",
+            Kind = "ORIGINAL",
+            Order = order,
+            Payment = payment,
+            PayerName = order.Member.FullName,
+            Content = GetOrderContent(order),
+            Amount = payment.Amount,
+            IssuedAt = now
+        };
+        _payments.AddInvoice(invoice);
+        return invoice;
+    }
+
+    private async Task<Invoice?> FinalizeSourceOrderAsync(Order difference, DateTime now, CancellationToken ct)
+    {
+        if (difference.OrderType != OrderTypes.ClassDifference || !difference.SourceOrderId.HasValue)
+        {
+            return null;
+        }
+
+        Order? source = await _payments.GetOrderForUpdateAsync(difference.SourceOrderId.Value, ct);
+        Payment? originalPayment = await _payments.GetFirstUnresolvedPaymentAsync(difference.SourceOrderId.Value, ct);
+        if (source == null || originalPayment == null ||
+            await _payments.HasOriginalInvoiceAsync(source.Id, ct))
+        {
+            return null;
+        }
+
+        source.Status = OrderStatuses.Resolved;
+        source.Resolution = "TRANSFERRED";
+        source.ResolvedAt = now;
+        source.PaidAt = originalPayment.ReceivedAt;
+        Invoice receipt = await MakeReceiptAsync(source, originalPayment, now, ct);
+        receipt.Content = $"Chuyển học phí sang lớp {difference.Enrollment?.Class.Name}";
+        return receipt;
+    }
+
+    private async Task QueueReceiptSafelyAsync(int invoiceId, CancellationToken ct)
+    {
+        try
+        {
+            await _receiptEmails.EnqueueAsync(invoiceId, ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Could not enqueue receipt email for invoice {InvoiceId}", invoiceId);
+        }
+    }
+
+    private void AddReviewNotification(Order order, string content, DateTime now)
+    {
+        _payments.AddNotification(new Notification
+        {
+            UserId = order.MemberId,
+            EventType = "PAYMENT_REVIEW",
+            Title = "Thanh toán cần xử lý",
+            Content = content,
+            Link = $"/orders/{order.Id}",
+            CreatedAt = now
+        });
+    }
+
+    public async Task<OrderDto> GetOrderAsync(int id, CancellationToken ct = default)
+    {
+        OrderReadModel? order = await _payments.GetOrderAsync(id, ct);
+        if (order == null)
+        {
+            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
+        }
+
+        if (order.MemberId != _currentUser.UserId)
+        {
+            await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "receipt.print"], ct);
+        }
+
+        return OrderDto.From(order);
+    }
+
+    public async Task<PagedResult<OrderDto>> GetOrdersAsync(DateOnly? date, string? status,
+        string? orderType, int? memberId, int? page, int? pageSize, CancellationToken ct = default)
+    {
+        if (_currentUser.RoleCode == RoleCodes.Member)
+        {
+            if (memberId.HasValue && memberId.Value != _currentUser.UserId)
+            {
+                throw new ForbiddenException();
+            }
+
+            memberId = _currentUser.UserId;
+        }
+        else
+        {
+            await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "receipt.print"], ct);
+        }
+
+        if (status != null && status is not (OrderStatuses.Pending or OrderStatuses.Paid or
+            OrderStatuses.Expired or OrderStatuses.Cancelled or OrderStatuses.NeedsReview or OrderStatuses.Resolved))
+        {
+            throw new BusinessException("Trạng thái đơn không hợp lệ.");
+        }
+
+        if (orderType != null && orderType is not (OrderTypes.Membership or OrderTypes.Class or
+            OrderTypes.ClassDifference))
+        {
+            throw new BusinessException("Loại đơn không hợp lệ.");
+        }
+
+        var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
+        DateTime? fromUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(date.Value) : null;
+        DateTime? toUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(date.Value) : null;
+        var (items, count) = await _payments.GetOrdersAsync(memberId, fromUtc, toUtc,
+            status, orderType, safePage, safeSize, ct);
+        return new PagedResult<OrderDto>(items.Select(OrderDto.From).ToList(), safePage, safeSize, count);
+    }
+
+    public async Task<PagedResult<InvoiceDto>> GetInvoicesAsync(
+        DateOnly? fromDate, DateOnly? toDate, int? memberId, string? keyword, int? page, int? pageSize,
+        CancellationToken ct = default)
+    {
+        if (fromDate.HasValue && toDate.HasValue && fromDate > toDate)
+        {
+            throw new BusinessException("Từ ngày không được sau Đến ngày.");
+        }
+
+        if (keyword?.Length > 50)
+        {
+            throw new BusinessException("Từ khóa tối đa 50 ký tự.");
+        }
+
+        if (_currentUser.RoleCode == RoleCodes.Member)
+        {
+            if (memberId.HasValue && memberId.Value != _currentUser.UserId)
+            {
+                throw new ForbiddenException();
+            }
+
+            memberId = _currentUser.UserId;
+        }
+        else
+        {
+            await EnsureStaffPermissionAsync("receipt.print", ct);
+        }
+
+        var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
+        DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
+        DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
+        var (items, totalCount) = await _payments.GetInvoicesAsync(
+            memberId, fromUtc, toUtc, keyword, safePage, safePageSize, ct);
+        return new PagedResult<InvoiceDto>(items.Select(InvoiceDto.From).ToList(), safePage, safePageSize, totalCount);
+    }
+
+    public async Task<InvoiceDetailDto> GetInvoiceAsync(int id, CancellationToken ct = default)
+    {
+        InvoiceReadModel? invoice = await _payments.GetInvoiceAsync(id, ct);
+        if (invoice == null)
+        {
+            throw new NotFoundException($"Không tìm thấy biên nhận với mã {id}.");
+        }
+
+        if (invoice.MemberId != _currentUser.UserId)
+        {
+            await EnsureStaffPermissionAsync("receipt.print", ct);
+        }
+
+        int originalId = invoice.OriginalId ?? invoice.Id;
+        IReadOnlyList<InvoiceReadModel> revisions = await _payments.GetInvoiceRevisionsAsync(originalId, ct);
+        return new InvoiceDetailDto(InvoiceDto.From(invoice), revisions.Select(InvoiceDto.From).ToList(),
+            revisions.Any(item => item.Kind == "VOID"));
+    }
+
+    public async Task<InvoiceDto> VoidInvoiceAsync(int id, VoidInvoiceRequest request,
+        CancellationToken ct = default)
+    {
+        await EnsureStaffPermissionAsync("receipt.void", ct);
+        ValidateReason(request.Reason);
+        if (!request.Confirm)
+        {
+            throw new BusinessException("Cần xác nhận thao tác hủy biên nhận.");
+        }
+
+        Invoice original = await GetOriginalInvoiceForEditAsync(id, ct);
+        if (await _payments.HasVoidInvoiceAsync(id, ct))
+        {
+            throw new ConflictException("Biên nhận đã được hủy trước đó.");
+        }
+
+        Invoice voidInvoice = await MakeRevisionAsync(original, "VOID", request.Reason.Trim(),
+            original.PayerName, original.Content, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return InvoiceDto.From(voidInvoice, original.Order.Member.MemberProfile?.MemberCode ?? string.Empty);
+    }
+
+    public async Task<InvoiceDto> AdjustInvoiceAsync(int id, AdjustInvoiceRequest request,
+        CancellationToken ct = default)
+    {
+        await EnsureStaffPermissionAsync("receipt.void", ct);
+        ValidateReason(request.Reason);
+        Invoice original = await GetOriginalInvoiceForEditAsync(id, ct);
+        if (await _payments.HasVoidInvoiceAsync(id, ct))
+        {
+            throw new ConflictException("Biên nhận đã được hủy.");
+        }
+
+        string payer = string.IsNullOrWhiteSpace(request.PayerName) ? original.PayerName : request.PayerName.Trim();
+        string content = string.IsNullOrWhiteSpace(request.Content) ? original.Content : request.Content.Trim();
+        if (payer.Length > 100 || content.Length > 150 ||
+            (payer == original.PayerName && content == original.Content))
+        {
+            throw new BusinessException("Nội dung điều chỉnh không hợp lệ hoặc không thay đổi.");
+        }
+
+        Invoice revision = await MakeRevisionAsync(original, "ADJUSTMENT", request.Reason.Trim(),
+            payer, content, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return InvoiceDto.From(revision, original.Order.Member.MemberProfile?.MemberCode ?? string.Empty);
+    }
+
+    public async Task<byte[]> GetInvoicePdfAsync(int id, CancellationToken ct = default)
+    {
+        InvoiceDetailDto detail = await GetInvoiceAsync(id, ct);
+        return InvoicePdfRenderer.Render(detail);
+    }
+
+    public async Task<PagedResult<ReviewItemDto>> GetReviewItemsAsync(string? type, int? page,
+        int? pageSize, CancellationToken ct = default)
+    {
+        await EnsureAnyStaffPermissionAsync(["payment.resolve", "refund.record"], ct);
+        if (type != null && type is not ("ORDER" or "PAYMENT" or "ENROLLMENT"))
+        {
+            throw new BusinessException("Loại mục cần xử lý không hợp lệ.");
+        }
+
+        IReadOnlyList<ReviewItemRow> rows = await _payments.GetReviewItemsAsync(ct);
+        if (type != null)
+        {
+            rows = rows.Where(row => row.Type == type).ToList();
+        }
+
+        var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
+        return new PagedResult<ReviewItemDto>(rows.Skip((safePage - 1) * safeSize)
+            .Take(safeSize).Select(ReviewItemDto.From).ToList(), safePage, safeSize, rows.Count);
+    }
+
+    public async Task<ResolveOrderDto> ResolveOrderAsync(int id, ResolveOrderRequest request,
+        CancellationToken ct = default)
+    {
+        await EnsureStaffPermissionAsync("payment.resolve", ct);
+        if (request.Action is not ("ACCEPT" or "TRANSFER_CLASS") || request.Note?.Length > 2000)
+        {
+            throw new BusinessException("Cách xử lý hoặc ghi chú không hợp lệ.");
+        }
+
+        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+        if (order == null)
+        {
+            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
+        }
+
+        if (order.Status != OrderStatuses.NeedsReview)
+        {
+            throw new ConflictException("Mục này đã được xử lý.");
+        }
+
+        if (await _payments.HasPendingDifferenceAsync(id, ct))
+        {
+            throw new ConflictException("Đơn đang chờ thanh toán chênh lệch.");
+        }
+
+        Payment? payment = await _payments.GetFirstUnresolvedPaymentAsync(id, ct);
+        if (payment == null)
+        {
+            throw new ConflictException("Đơn chưa có giao dịch thực nhận.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        Invoice? issuedReceipt = null;
+        if (request.Action == "ACCEPT")
+        {
+            if (order.OrderType == OrderTypes.Membership)
+            {
+                ReopenExpiredProduct(order, now, await GetLastMembershipEndAsync(order, ct));
+                ActivateProduct(order, now);
+            }
+            else
+            {
+                Class target = await ValidateClassForResolutionAsync(order.MemberId,
+                    order.Enrollment?.ClassId, ct);
+                Enrollment? previous = order.Enrollment;
+                var replacement = new Enrollment
+                {
+                    Class = target,
+                    MemberId = order.MemberId,
+                    Status = EnrollmentStatuses.Enrolled,
+                    EnrolledAt = now,
+                    CreatedBy = _currentUser.UserId,
+                    CreatedAt = now
+                };
+                _enrollments.Add(replacement);
+                order.SourceEnrollment ??= previous;
+                order.Enrollment = replacement;
+                target.UpdatedAt = now;
+            }
+            order.Resolution = "ACCEPTED";
+            order.PaidAt = payment.ReceivedAt;
+            issuedReceipt = await MakeReceiptAsync(order, payment, now, ct);
+        }
+        else
+        {
+            if (order.OrderType == OrderTypes.Membership || !request.TargetClassId.HasValue)
+            {
+                throw new BusinessException("Cần chọn lớp đích cho đơn lớp.");
+            }
+
+            Class target = await ValidateClassForResolutionAsync(order.MemberId,
+                request.TargetClassId.Value, ct);
+            target.UpdatedAt = now;
+            var replacement = new Enrollment
+            {
+                Class = target,
+                MemberId = order.MemberId,
+                CreatedBy = _currentUser.UserId,
+                CreatedAt = now
+            };
+            _enrollments.Add(replacement);
+            if (target.Price > payment.Amount)
+            {
+                string orderCode = await GenerateUniqueOrderCodeAsync(ct);
+                replacement.Status = EnrollmentStatuses.PendingPayment;
+                var difference = new Order
+                {
+                    OrderCode = orderCode,
+                    MemberId = order.MemberId,
+                    Member = order.Member,
+                    OrderType = OrderTypes.ClassDifference,
+                    Enrollment = replacement,
+                    SourceOrder = order,
+                    Amount = target.Price - payment.Amount,
+                    Status = OrderStatuses.Pending,
+                    ExpiresAt = now.AddMinutes(15),
+                    CreatedBy = _currentUser.UserId,
+                    CreatedAt = now
+                };
+                _enrollments.AddOrder(difference);
+                order.ResolutionNote = "Chờ thanh toán chênh lệch để chuyển lớp.";
+                order.ResolvedBy = _currentUser.UserId;
+                _payments.AddAuditLog(new AuditLog
+                {
+                    ActorId = _currentUser.UserId,
+                    Action = "PAYMENT_TRANSFER_PENDING",
+                    EntityType = "ORDER",
+                    EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
+                    EntityCode = order.OrderCode,
+                    NewValues = JsonSerializer.Serialize(new { difference.OrderCode, targetClassId = target.Id }),
+                    CreatedAt = now
+                });
+                await _unitOfWork.SaveChangesAsync(ct);
+                return new ResolveOrderDto(OrderDto.From(order), OrderDto.From(difference));
+            }
+
+            replacement.Status = EnrollmentStatuses.Enrolled;
+            replacement.EnrolledAt = now;
+            order.Resolution = "TRANSFERRED";
+            order.PaidAt = payment.ReceivedAt;
+            Invoice invoice = await MakeReceiptAsync(order, payment, now, ct);
+            invoice.Content = $"Học phí lớp {target.Name}";
+            issuedReceipt = invoice;
+        }
+
+        order.Status = OrderStatuses.Resolved;
+        order.ResolvedBy = _currentUser.UserId;
+        order.ResolvedAt = now;
+        order.ResolutionNote = request.Note?.Trim();
+        _payments.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "PAYMENT_RESOLVE",
+            EntityType = "ORDER",
+            EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = order.OrderCode,
+            NewValues = JsonSerializer.Serialize(new { order.Resolution, order.ResolutionNote }),
+            CreatedAt = now
+        });
+        _payments.AddNotification(new Notification
+        {
+            UserId = order.MemberId,
+            EventType = "PAYMENT_SUCCESS",
+            Title = "Thanh toán đã xử lý",
+            Content = $"Đơn {order.OrderCode} đã được xử lý và hoàn tất.",
+            Link = $"/orders/{order.Id}",
+            CreatedAt = now
+        });
+        await _unitOfWork.SaveChangesAsync(ct);
+        if (issuedReceipt != null)
+        {
+            await QueueReceiptSafelyAsync(issuedReceipt.Id, ct);
+        }
+        return new ResolveOrderDto(OrderDto.From(order), null);
+    }
+
+    public async Task<RefundDto> RecordRefundAsync(RefundRequest request, CancellationToken ct = default)
+    {
+        await EnsureStaffPermissionAsync("refund.record", ct);
+        if (request.SourceId <= 0 || request.SourceType is not ("ORDER" or "PAYMENT" or "ENROLLMENT") ||
+            request.Amount <= 0 || request.TransferDate == default ||
+            request.TransferDate > ScheduleTimeHelper.TodayVietnam() ||
+            string.IsNullOrWhiteSpace(request.ReferenceCode) || request.ReferenceCode.Trim().Length > 50 ||
+            !request.ReferenceCode.Trim().All(char.IsLetterOrDigit) ||
+            request.Note?.Length > 2000)
+        {
+            throw new BusinessException("Thông tin hoàn tiền không hợp lệ.");
+        }
+
+        long received;
+        Order? order = null;
+        Payment? duplicate = null;
+        Enrollment? enrollment = null;
+        if (request.SourceType == "ORDER")
+        {
+            order = await _payments.GetOrderForUpdateAsync(request.SourceId, ct);
+            if (order == null)
+            {
+                throw new NotFoundException("Không tìm thấy đơn cần hoàn tiền.");
+            }
+
+            if (order.Status != OrderStatuses.NeedsReview)
+            {
+                throw new ConflictException("Đơn không còn cần xử lý.");
+            }
+
+            if (await _payments.HasPendingDifferenceAsync(order.Id, ct))
+            {
+                throw new ConflictException("Đơn đang chờ thanh toán chênh lệch.");
+            }
+
+            received = await _payments.GetReceivedAmountAsync(order.Id, ct);
+        }
+        else if (request.SourceType == "PAYMENT")
+        {
+            duplicate = await _payments.GetDuplicatePaymentForUpdateAsync(request.SourceId, ct);
+            if (duplicate == null)
+            {
+                throw new NotFoundException("Không tìm thấy giao dịch trả trùng.");
+            }
+
+            if (duplicate.DuplicateResolvedAt != null)
+            {
+                throw new ConflictException("Giao dịch trả trùng đã được xử lý.");
+            }
+
+            received = duplicate.Amount;
+        }
+        else
+        {
+            enrollment = await _payments.GetAwaitingRefundEnrollmentForUpdateAsync(request.SourceId, ct);
+            if (enrollment == null)
+            {
+                throw new NotFoundException("Không tìm thấy đăng ký chờ hoàn tiền.");
+            }
+
+            received = enrollment.OrderEnrollments
+                .Where(item => item.PaidAt != null ||
+                    (item.Status == OrderStatuses.Resolved && item.Resolution == "ACCEPTED"))
+                .Sum(item => item.Amount);
+        }
+
+        if (received <= 0 || request.Amount != received ||
+            await _payments.GetRefundedAmountAsync(request.SourceType, request.SourceId, ct) != 0)
+        {
+            throw new BusinessException("Số tiền hoàn phải bằng toàn bộ khoản thực nhận chưa hoàn.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        var refund = new RefundRecord
+        {
+            OrderId = order?.Id,
+            PaymentId = duplicate?.Id,
+            EnrollmentId = enrollment?.Id,
+            Amount = request.Amount,
+            TransferDate = request.TransferDate,
+            ReferenceCode = request.ReferenceCode.Trim(),
+            Note = request.Note?.Trim(),
+            RecordedBy = _currentUser.UserId,
+            CreatedAt = now
+        };
+        _payments.AddRefund(refund);
+        if (order != null)
+        {
+            order.Status = OrderStatuses.Resolved;
+            order.Resolution = "REFUNDED";
+            order.ResolvedBy = _currentUser.UserId;
+            order.ResolvedAt = now;
+            order.ResolutionNote = request.Note?.Trim();
+        }
+
+        if (duplicate != null)
+        {
+            duplicate.DuplicateResolvedBy = _currentUser.UserId;
+            duplicate.DuplicateResolvedAt = now;
+        }
+
+        if (enrollment != null)
+        {
+            enrollment.Status = EnrollmentStatuses.Refunded;
+        }
+
+        _payments.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "REFUND_RECORD",
+            EntityType = request.SourceType,
+            EntityId = request.SourceId.ToString(CultureInfo.InvariantCulture),
+            NewValues = JsonSerializer.Serialize(new
+            {
+                request.Amount,
+                refund.ReferenceCode,
+                request.TransferDate,
+                refund.Note
+            }),
+            CreatedAt = now
+        });
+        await _unitOfWork.SaveChangesAsync(ct);
+        return new RefundDto(refund.Id, request.SourceType, request.SourceId, refund.Amount,
+            refund.TransferDate, refund.ReferenceCode, refund.RecordedBy, refund.CreatedAt);
+    }
+
+    private async Task<Class> ValidateClassForResolutionAsync(int memberId, int? classId,
+        CancellationToken ct)
+    {
+        if (!classId.HasValue)
+        {
+            throw new ConflictException("Đơn không có đăng ký lớp.");
+        }
+
+        Class? target = await _enrollments.GetClassForEnrollmentAsync(classId.Value, ct);
+        if (target == null || target.Status != ClassStatuses.Open)
+        {
+            throw new ConflictException("Lớp không còn mở đăng ký.");
+        }
+
+        if (target.Enrollments.Count >= target.Capacity)
+        {
+            throw new ConflictException("Lớp đã hết chỗ.");
+        }
+
+        IReadOnlyList<Enrollment> existing = await _enrollments.GetMemberActiveEnrollmentsWithSessionsAsync(memberId, ct);
+        if (existing.Any(item => item.Class.Course.SportId == target.Course.SportId))
+        {
+            throw new ConflictException("Học viên đã có lớp cùng môn đang hiệu lực.");
+        }
+
+        foreach (Session session in target.Sessions)
+        {
+            if (existing.Any(item => item.Class.Sessions.Any(another =>
+                session.StartsAt < another.EndsAt && session.EndsAt > another.StartsAt)))
+            {
+                throw new ConflictException("Lớp đích trùng lịch học hiện có.");
+            }
+        }
+
+        return target;
+    }
+
+    private async Task<string> GenerateUniqueOrderCodeAsync(CancellationToken ct)
+    {
+        for (int attempt = 0; attempt < 10; attempt++)
+        {
+            string code = OrderCodeGenerator.Generate();
+            if (!await _enrollments.OrderCodeExistsAsync(code, ct))
+            {
+                return code;
+            }
+        }
+
+        throw new ConflictException("Không thể tạo mã đơn mới.");
+    }
+
+    private async Task EnsureAnyStaffPermissionAsync(string[] codes, CancellationToken ct)
+    {
+        if (_currentUser.RoleCode == RoleCodes.Manager)
+        {
+            return;
+        }
+
+        if (_currentUser.RoleCode != RoleCodes.Receptionist)
+        {
+            throw new ForbiddenException();
+        }
+
+        AccountIdentity? identity = await _accounts.GetIdentityAsync(_currentUser.UserId, ct);
+        if (identity == null)
+        {
+            throw new ForbiddenException();
+        }
+
+        string[] permissions = await _accounts.GetPermissionsAsync(identity.RoleId, identity.RoleCode, ct);
+        if (!codes.Any(code => permissions.Contains(code, StringComparer.Ordinal)))
+        {
+            throw new ForbiddenException();
+        }
+    }
+
+    private async Task<Invoice> GetOriginalInvoiceForEditAsync(int id, CancellationToken ct)
+    {
+        Invoice? invoice = await _payments.GetInvoiceForUpdateAsync(id, ct);
+        if (invoice == null)
+        {
+            throw new NotFoundException($"Không tìm thấy biên nhận với mã {id}.");
+        }
+
+        if (invoice.Kind != "ORIGINAL")
+        {
+            throw new ConflictException("Chỉ có thể hủy hoặc điều chỉnh biên nhận gốc.");
+        }
+
+        return invoice;
+    }
+
+    private async Task<Invoice> MakeRevisionAsync(Invoice original, string kind, string reason,
+        string payer, string content, CancellationToken ct)
+    {
+        DateTime now = DateTime.UtcNow;
+        int id = await _payments.NextInvoiceIdAsync(ct);
+        var revision = new Invoice
+        {
+            Id = id,
+            ReceiptNo = $"BN{ScheduleTimeHelper.ToVietnamDate(now).Year}-{id.ToString("D6", CultureInfo.InvariantCulture)}",
+            Kind = kind,
+            Order = original.Order,
+            Payment = original.Payment,
+            OriginalId = original.Id,
+            PayerName = payer,
+            Content = content,
+            Amount = original.Amount,
+            Reason = reason,
+            IssuedBy = _currentUser.UserId,
+            IssuedAt = now
+        };
+        _payments.AddInvoice(revision);
+        _payments.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = kind == "VOID" ? "INVOICE_VOID" : "INVOICE_ADJUSTMENT",
+            EntityType = "INVOICE",
+            EntityId = original.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = original.ReceiptNo,
+            OldValues = JsonSerializer.Serialize(new { original.PayerName, original.Content }),
+            NewValues = JsonSerializer.Serialize(new
+            {
+                revision.ReceiptNo,
+                revision.PayerName,
+                revision.Content,
+                revision.Reason
+            }),
+            CreatedAt = now
+        });
+        return revision;
+    }
+
+    private static void ValidateReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 5 or > 500)
+        {
+            throw new BusinessException("Lý do phải từ 5 đến 500 ký tự.");
+        }
+    }
+
+    private async Task EnsureStaffPermissionAsync(string code, CancellationToken ct)
+    {
+        if (_currentUser.RoleCode == RoleCodes.Manager)
+        {
+            return;
+        }
+
+        if (_currentUser.RoleCode != RoleCodes.Receptionist)
+        {
+            throw new ForbiddenException();
+        }
+
+        AccountIdentity? identity = await _accounts.GetIdentityAsync(_currentUser.UserId, ct);
+        if (identity == null)
+        {
+            throw new ForbiddenException();
+        }
+
+        string[] permissions = await _accounts.GetPermissionsAsync(identity.RoleId, identity.RoleCode, ct);
+        if (!permissions.Contains(code, StringComparer.Ordinal))
+        {
+            throw new ForbiddenException();
+        }
+    }
+
+    private static void ActivateProduct(Order order, DateTime now)
+    {
+        if (order.OrderType == OrderTypes.Membership)
+        {
+            SCMS.Domain.Entities.Membership? membership = order.Membership;
+            if (membership == null || membership.Status != MembershipStatuses.PendingPayment)
+            {
+                throw new ConflictException("Gói của đơn không còn chờ thanh toán.");
+            }
+
+            DateOnly today = ScheduleTimeHelper.ToVietnamDate(now);
+            if (membership.StartDate < today)
+            {
+                membership.StartDate = today;
+                membership.EndDate = today.AddDays(membership.DurationDays - 1);
+            }
+
+            membership.Status = membership.StartDate <= today
+                ? MembershipStatuses.Active
+                : MembershipStatuses.PendingStart;
+            return;
+        }
+
+        Enrollment? enrollment = order.Enrollment;
+        if (enrollment == null || enrollment.Status != EnrollmentStatuses.PendingPayment ||
+            enrollment.Class.Status != ClassStatuses.Open)
+        {
+            throw new ConflictException("Đăng ký lớp của đơn không còn chờ thanh toán.");
+        }
+
+        enrollment.Status = EnrollmentStatuses.Enrolled;
+        enrollment.EnrolledAt = now;
+
+        if (order.OrderType == OrderTypes.ClassDifference)
+        {
+            if (order.SourceOrder != null && order.SourceOrder.Status != OrderStatuses.NeedsReview)
+            {
+                throw new ConflictException("Đơn gốc không còn chờ chuyển lớp.");
+            }
+
+            if (order.SourceEnrollment != null)
+            {
+                order.SourceEnrollment.Status = EnrollmentStatuses.Transferred;
+                order.SourceEnrollment.TransferredToId = enrollment.Id;
+            }
+
+            if (order.SourceOrder != null)
+            {
+                order.SourceOrder.Status = OrderStatuses.Resolved;
+                order.SourceOrder.Resolution = "TRANSFERRED";
+                order.SourceOrder.ResolvedAt = now;
+            }
+        }
+    }
+
+    private static string GetOrderContent(Order order)
+    {
+        if (order.OrderType == OrderTypes.Membership)
+        {
+            return $"Gói thành viên {order.Membership?.Plan.Name}";
+        }
+
+        return order.OrderType == OrderTypes.ClassDifference
+            ? $"Chênh lệch học phí lớp {order.Enrollment?.Class.Name}"
+            : $"Học phí lớp {order.Enrollment?.Class.Name}";
+    }
+}

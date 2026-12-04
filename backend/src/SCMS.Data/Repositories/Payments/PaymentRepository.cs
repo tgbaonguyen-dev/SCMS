@@ -1,0 +1,363 @@
+using Microsoft.EntityFrameworkCore;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
+
+namespace SCMS.Data.Repositories.Payments;
+
+public class PaymentRepository : IPaymentRepository
+{
+    private readonly AppDbContext _db;
+
+    public PaymentRepository(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Orders
+            .Include(order => order.Member).ThenInclude(member => member.MemberProfile)
+            .Include(order => order.Membership).ThenInclude(membership => membership!.Plan)
+            .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class)
+            .Include(order => order.SourceEnrollment)
+            .Include(order => order.SourceOrder)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(order => order.Id == id, ct);
+    }
+
+    public Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Orders.AsNoTracking()
+            .Where(order => order.Id == id)
+            .Select(order => new OrderReadModel
+            {
+                Id = order.Id,
+                OrderCode = order.OrderCode,
+                MemberId = order.MemberId,
+                MemberName = order.Member.FullName,
+                OrderType = order.OrderType,
+                Amount = order.Amount,
+                Status = order.Status,
+                ExpiresAt = order.ExpiresAt,
+                PaidAt = order.PaidAt,
+                ProviderRef = order.ProviderRef,
+                QrContent = order.QrContent,
+                CreatedAt = order.CreatedAt
+            })
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
+        int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,
+        string? orderType, int page, int pageSize, CancellationToken ct = default)
+    {
+        IQueryable<Order> query = _db.Orders.AsNoTracking();
+        if (memberId.HasValue)
+        {
+            query = query.Where(order => order.MemberId == memberId.Value);
+        }
+
+        if (fromUtc.HasValue)
+        {
+            query = query.Where(order => order.CreatedAt >= fromUtc.Value);
+        }
+
+        if (toUtc.HasValue)
+        {
+            query = query.Where(order => order.CreatedAt < toUtc.Value);
+        }
+
+        if (status != null)
+        {
+            query = query.Where(order => order.Status == status);
+        }
+
+        if (orderType != null)
+        {
+            query = query.Where(order => order.OrderType == orderType);
+        }
+
+        int count = await query.CountAsync(ct);
+        List<OrderReadModel> items = await query.OrderByDescending(order => order.CreatedAt)
+            .ThenByDescending(order => order.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(order => new OrderReadModel
+            {
+                Id = order.Id,
+                OrderCode = order.OrderCode,
+                MemberId = order.MemberId,
+                MemberName = order.Member.FullName,
+                OrderType = order.OrderType,
+                Amount = order.Amount,
+                Status = order.Status,
+                ExpiresAt = order.ExpiresAt,
+                PaidAt = order.PaidAt,
+                ProviderRef = order.ProviderRef,
+                QrContent = order.QrContent,
+                CreatedAt = order.CreatedAt
+            }).ToListAsync(ct);
+        return (items, count);
+    }
+
+    public Task<InvoiceReadModel?> GetInvoiceAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Invoices.AsNoTracking()
+            .Where(invoice => invoice.Id == id)
+            .Select(invoice => new InvoiceReadModel
+            {
+                Id = invoice.Id,
+                ReceiptNo = invoice.ReceiptNo,
+                Kind = invoice.Kind,
+                OrderId = invoice.OrderId,
+                MemberId = invoice.Order.MemberId,
+                MemberEmail = invoice.Order.Member.Email,
+                MemberCode = invoice.Order.Member.MemberProfile == null ? string.Empty
+                    : invoice.Order.Member.MemberProfile.MemberCode,
+                PayerName = invoice.PayerName,
+                Content = invoice.Content,
+                Amount = invoice.Amount,
+                Method = invoice.Payment == null ? null : invoice.Payment.Method,
+                CollectedBy = invoice.Payment == null ? null : invoice.Payment.CollectedBy,
+                CollectedByName = invoice.Payment == null || invoice.Payment.CollectedByNavigation == null
+                    ? null : invoice.Payment.CollectedByNavigation.FullName,
+                OriginalId = invoice.OriginalId,
+                Reason = invoice.Reason,
+                IssuedAt = invoice.IssuedAt
+            }).FirstOrDefaultAsync(ct);
+    }
+
+    public Task<Invoice?> GetInvoiceForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Invoices.Include(invoice => invoice.Order)
+            .ThenInclude(order => order.Member).ThenInclude(member => member.MemberProfile)
+            .Include(invoice => invoice.Payment)
+            .FirstOrDefaultAsync(invoice => invoice.Id == id, ct);
+    }
+
+    public async Task<IReadOnlyList<InvoiceReadModel>> GetInvoiceRevisionsAsync(int originalId,
+        CancellationToken ct = default)
+    {
+        return await _db.Invoices.AsNoTracking()
+            .Where(invoice => invoice.OriginalId == originalId)
+            .OrderBy(invoice => invoice.IssuedAt)
+            .Select(invoice => new InvoiceReadModel
+            {
+                Id = invoice.Id,
+                ReceiptNo = invoice.ReceiptNo,
+                Kind = invoice.Kind,
+                OrderId = invoice.OrderId,
+                MemberId = invoice.Order.MemberId,
+                MemberEmail = invoice.Order.Member.Email,
+                MemberCode = invoice.Order.Member.MemberProfile == null ? string.Empty
+                    : invoice.Order.Member.MemberProfile.MemberCode,
+                PayerName = invoice.PayerName,
+                Content = invoice.Content,
+                Amount = invoice.Amount,
+                Method = invoice.Payment == null ? null : invoice.Payment.Method,
+                CollectedBy = invoice.Payment == null ? null : invoice.Payment.CollectedBy,
+                CollectedByName = invoice.Payment == null || invoice.Payment.CollectedByNavigation == null
+                    ? null : invoice.Payment.CollectedByNavigation.FullName,
+                OriginalId = invoice.OriginalId,
+                Reason = invoice.Reason,
+                IssuedAt = invoice.IssuedAt
+            }).ToListAsync(ct);
+    }
+
+    public Task<bool> HasVoidInvoiceAsync(int originalId, CancellationToken ct = default)
+    {
+        return _db.Invoices.AsNoTracking().AnyAsync(invoice =>
+            invoice.OriginalId == originalId && invoice.Kind == "VOID", ct);
+    }
+
+    public Task<bool> HasOriginalInvoiceAsync(int orderId, CancellationToken ct = default)
+    {
+        return _db.Invoices.AsNoTracking().AnyAsync(invoice =>
+            invoice.OrderId == orderId && invoice.Kind == "ORIGINAL", ct);
+    }
+
+    public async Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(CancellationToken ct = default)
+    {
+        List<ReviewItemRow> orders = await _db.Orders.AsNoTracking()
+            .Where(order => order.Status == OrderStatuses.NeedsReview)
+            .Select(order => new ReviewItemRow("ORDER", order.Id, order.Id, order.MemberId,
+                order.Member.FullName, order.Member.Email, order.Member.Phone, order.OrderCode,
+                order.Payments.Where(payment => !payment.IsDuplicate).Sum(payment => payment.Amount),
+                order.ReviewReason ?? string.Empty, order.CreatedAt))
+            .ToListAsync(ct);
+        List<ReviewItemRow> duplicates = await _db.Payments.AsNoTracking()
+            .Where(payment => payment.IsDuplicate && payment.DuplicateResolvedAt == null)
+            .Select(payment => new ReviewItemRow("PAYMENT", payment.Id, payment.OrderId,
+                payment.Order.MemberId, payment.Order.Member.FullName, payment.Order.Member.Email,
+                payment.Order.Member.Phone, payment.Order.OrderCode, payment.Amount,
+                "DUPLICATE", payment.ReceivedAt))
+            .ToListAsync(ct);
+        List<ReviewItemRow> refunds = await _db.Enrollments.AsNoTracking()
+            .Where(enrollment => enrollment.Status == EnrollmentStatuses.AwaitingRefund)
+            .Select(enrollment => new ReviewItemRow("ENROLLMENT", enrollment.Id, null,
+                enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
+                enrollment.Member.Phone, null,
+                enrollment.OrderEnrollments.Where(order => order.PaidAt != null)
+                    .OrderByDescending(order => order.PaidAt).Select(order => order.Amount).FirstOrDefault(),
+                "CLASS_CANCELLED", enrollment.CreatedAt))
+            .ToListAsync(ct);
+        return orders.Concat(duplicates).Concat(refunds).OrderBy(item => item.CreatedAt).ToList();
+    }
+
+    public Task<Payment?> GetDuplicatePaymentForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Payments.Include(payment => payment.Order)
+            .FirstOrDefaultAsync(payment => payment.Id == id && payment.IsDuplicate, ct);
+    }
+
+    public Task<Enrollment?> GetAwaitingRefundEnrollmentForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Enrollments.Include(enrollment => enrollment.OrderEnrollments)
+            .FirstOrDefaultAsync(enrollment => enrollment.Id == id &&
+                enrollment.Status == EnrollmentStatuses.AwaitingRefund, ct);
+    }
+
+    public Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default)
+    {
+        return _db.RefundRecords.AsNoTracking()
+            .Where(refund => (sourceType == "ORDER" && refund.OrderId == sourceId) ||
+                (sourceType == "PAYMENT" && refund.PaymentId == sourceId) ||
+                (sourceType == "ENROLLMENT" && refund.EnrollmentId == sourceId))
+            .SumAsync(refund => refund.Amount, ct);
+    }
+
+    public Task<long> GetReceivedAmountAsync(int orderId, CancellationToken ct = default)
+    {
+        return _db.Payments.AsNoTracking()
+            .Where(payment => payment.OrderId == orderId && !payment.IsDuplicate)
+            .SumAsync(payment => payment.Amount, ct);
+    }
+
+    public Task<Payment?> GetFirstUnresolvedPaymentAsync(int orderId, CancellationToken ct = default)
+    {
+        return _db.Payments
+            .Where(payment => payment.OrderId == orderId && !payment.IsDuplicate)
+            .OrderBy(payment => payment.ReceivedAt).FirstOrDefaultAsync(ct);
+    }
+
+    public Task<bool> HasPendingDifferenceAsync(int sourceOrderId, CancellationToken ct = default)
+    {
+        return _db.Orders.AsNoTracking().AnyAsync(order =>
+            order.SourceOrderId == sourceOrderId && order.Status == OrderStatuses.Pending, ct);
+    }
+
+    public Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default)
+    {
+        return _db.Payments.AsNoTracking()
+            .FirstOrDefaultAsync(payment => payment.ProviderTxnId == transactionId, ct);
+    }
+
+    public Task<int> CountReservedSeatsAsync(int classId, CancellationToken ct = default)
+    {
+        return _db.Enrollments.AsNoTracking().CountAsync(enrollment =>
+            enrollment.ClassId == classId &&
+            (enrollment.Status == EnrollmentStatuses.Enrolled ||
+             enrollment.Status == EnrollmentStatuses.PendingPayment), ct);
+    }
+
+    public Task<DateOnly?> GetLastMembershipEndAsync(int memberId, int excludeId, CancellationToken ct = default)
+    {
+        return _db.Memberships.AsNoTracking()
+            .Where(membership => membership.MemberId == memberId && membership.Id != excludeId &&
+                (membership.Status == MembershipStatuses.Active || membership.Status == MembershipStatuses.PendingStart))
+            .Select(membership => (DateOnly?)membership.EndDate)
+            .MaxAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking()
+            .Where(order => order.Status == OrderStatuses.Pending && order.ExpiresAt <= now)
+            .OrderBy(order => order.Id).Select(order => order.Id).Take(100).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime before, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking()
+            .Where(order => order.ProviderRef != null && order.ExpiresAt <= before &&
+                (order.ReconciledAt == null || order.ReconciledAt <= before))
+            .OrderBy(order => order.ReconciledAt ?? order.CreatedAt)
+            .ThenBy(order => order.Id).Select(order => order.Id).Take(100).ToListAsync(ct);
+    }
+
+    public async Task<(IReadOnlyList<InvoiceReadModel> Items, int TotalCount)> GetInvoicesAsync(
+        int? memberId, DateTime? fromUtc, DateTime? toUtc, string? keyword,
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        IQueryable<Invoice> query = _db.Invoices.AsNoTracking();
+        if (memberId.HasValue)
+        {
+            query = query.Where(invoice => invoice.Order.MemberId == memberId.Value);
+        }
+
+        if (fromUtc.HasValue)
+        {
+            query = query.Where(invoice => invoice.IssuedAt >= fromUtc.Value);
+        }
+
+        if (toUtc.HasValue)
+        {
+            query = query.Where(invoice => invoice.IssuedAt < toUtc.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            string search = $"%{keyword.Trim()}%";
+            query = query.Where(invoice =>
+                EF.Functions.ILike(invoice.ReceiptNo, search) ||
+                EF.Functions.ILike(invoice.Order.Member.Email, search) ||
+                (invoice.Order.Member.Phone != null && EF.Functions.ILike(invoice.Order.Member.Phone, search)) ||
+                (invoice.Order.Member.MemberProfile != null &&
+                 EF.Functions.ILike(invoice.Order.Member.MemberProfile.MemberCode, search)));
+        }
+
+        int totalCount = await query.CountAsync(ct);
+        List<InvoiceReadModel> items = await query
+            .OrderByDescending(invoice => invoice.IssuedAt)
+            .ThenByDescending(invoice => invoice.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(invoice => new InvoiceReadModel
+            {
+                Id = invoice.Id,
+                ReceiptNo = invoice.ReceiptNo,
+                Kind = invoice.Kind,
+                OrderId = invoice.OrderId,
+                MemberId = invoice.Order.MemberId,
+                MemberEmail = invoice.Order.Member.Email,
+                MemberCode = invoice.Order.Member.MemberProfile == null
+                    ? string.Empty
+                    : invoice.Order.Member.MemberProfile.MemberCode,
+                PayerName = invoice.PayerName,
+                Content = invoice.Content,
+                Amount = invoice.Amount,
+                Method = invoice.Payment == null ? null : invoice.Payment.Method,
+                CollectedBy = invoice.Payment == null ? null : invoice.Payment.CollectedBy,
+                CollectedByName = invoice.Payment == null || invoice.Payment.CollectedByNavigation == null
+                    ? null : invoice.Payment.CollectedByNavigation.FullName,
+                OriginalId = invoice.OriginalId,
+                Reason = invoice.Reason,
+                IssuedAt = invoice.IssuedAt
+            })
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    public Task<int> NextInvoiceIdAsync(CancellationToken ct = default)
+    {
+        return _db.Database.SqlQueryRaw<int>(
+            "SELECT nextval(pg_get_serial_sequence('invoices', 'id'))::int AS \"Value\"")
+            .SingleAsync(ct);
+    }
+
+    public void AddPayment(Payment payment) => _db.Payments.Add(payment);
+    public void AddInvoice(Invoice invoice) => _db.Invoices.Add(invoice);
+    public void AddAuditLog(AuditLog auditLog) => _db.AuditLogs.Add(auditLog);
+    public void AddNotification(Notification notification) => _db.Notifications.Add(notification);
+    public void AddRefund(RefundRecord refund) => _db.RefundRecords.Add(refund);
+}

@@ -19,6 +19,14 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 - PostgreSQL dùng khóa dòng tài khoản và khóa advisory theo email trong giao dịch để tuần tự hóa lần thử OTP, gửi lại, dùng token, cập nhật mật khẩu và xoay vòng phiên.
 - MailKit gửi OTP qua SMTP với STARTTLS. Đăng ký và kích hoạt gửi trực tiếp để phản hồi lỗi gửi. Quên mật khẩu dùng hàng đợi Hangfire khi chạy SMTP, với mã OTP được mã hóa trước khi ghi vào tham số tác vụ.
 
+### Thanh toán và báo cáo (UC35–UC39)
+
+- `POST /api/orders/{id}/qr` tạo hoặc trả lại QR cùng hạn gốc của đơn; payOS dùng ID số ở `orderCode` và nội dung chuyển khoản `DH` + ID dạng base36 (tối đa 8 ký tự). Mã đơn chính thức `DH` + 8 chữ số vẫn dùng để tra cứu và ghi biên nhận. `orders.qr_content` giữ dữ liệu QR và tài khoản nhận để trả lại đúng QR cũ.
+- `IPaymentGateway` có bản payOS (HTTP, HMAC SHA-256 cho yêu cầu tạo QR và webhook) và bản giả lập chỉ dùng khi phát triển. Môi trường không phải Development bắt buộc `PayOs:Mode=PayOs` cùng khóa và URL cấu hình ngoài Git. Webhook công khai có giới hạn tần suất, chống ghi trùng bằng `payments.provider_txn_id`; `xmin` chặn cập nhật đồng thời trên đơn. Khi lấy lại chỗ, cập nhật `classes.updated_at` để kiểm tra `xmin` của lớp.
+- Giao dịch, trạng thái đơn, gói/ghi danh, biên nhận gốc, thông báo và nhật ký được lưu cùng một lần `SaveChangesAsync`. Email biên nhận A5 được gửi sau khi lưu: Hangfire retry cho SMTP, Pickup khi phát triển. Job Hangfire hết hạn đơn chạy mỗi phút, đối soát chạy mỗi 5 phút; `PaymentJobs:Enabled` mặc định bật ngoài Development và có thể bật trong Development để thử nghiệm.
+- Báo cáo dùng ngày nghiệp vụ UTC+7, xuất Excel bằng ClosedXML và PDF A4 ngang bằng QuestPDF. Doanh thu lấy khoản đã công nhận (đơn `PAID` hoặc `RESOLVED` theo `ACCEPTED`/`TRANSFERRED`), bỏ giao dịch trùng và khoản chưa công nhận rồi hoàn; chỉ khoản hoàn đảo doanh thu đã công nhận được trừ vào doanh thu thuần. Lấp đầy tính ghi danh `ENROLLED` kể cả lớp miễn phí, chuyên cần chỉ tính buổi đã chốt điểm danh.
+- Các Controller thanh toán và báo cáo hiện dùng `[Authorize(Roles = ...)]` và truy vấn `role_permissions` trong service để thực thi quyền, vì middleware `[RequirePermission]` của UC13 chưa được triển khai. Phạm vi dữ liệu của Học viên và Huấn luyện viên được kiểm tra trong service.
+
 ---
 
 ## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.2-2026-12-02)

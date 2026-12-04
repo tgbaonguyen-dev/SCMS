@@ -25,7 +25,7 @@ Phạm vi theo các luồng của đề bài:
 |---|---|---|---|
 | Flow 1 | Quản lý người dùng và gói thành viên | Bắt buộc | Trong phạm vi |
 | Flow 2 | Đăng ký lớp và quản lý lịch | Bắt buộc | Trong phạm vi |
-| Flow 3 | Thanh toán và báo cáo | Bắt buộc | Trong phạm vi |
+| 3 | Thanh toán và báo cáo | Bắt buộc | Trong phạm vi |
 | Flow 4 | Luyện tập và điểm danh | Tùy chọn | Trong phạm vi |
 | Flow 5 | AI gợi ý bài tập | Tùy chọn | Trong phạm vi (Gemini API + File Search giáo trình, có bản giả lập dự phòng) |
 | Flow 6 | Trợ lý AI hỏi đáp | Tùy chọn | Ngoài phạm vi |
