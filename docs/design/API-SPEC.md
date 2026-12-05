@@ -116,7 +116,7 @@
 | `POST` | `/api/memberships/preview` | `MEMBER` hoặc `membership.sell` | `UC15` (`M05`, `R04`) | `{ memberId?, planId }` | `200`: `{ startDate, endDate, price, totalRemainingDays, exceeds180DayCap }` |
 | `POST` | `/api/memberships/purchase` | `MEMBER` hoặc `membership.sell` | `UC15` (`M05`, `R04`) | `{ memberId?, planId, paymentMethod }` | `201`: kiểm tra trần 180 ngày (`BR-10`), tối đa 1 đơn gói `PENDING`; tạo `Order` (hạn 15p) kèm thông tin QR nếu `VIETQR` |
 | `POST` | `/api/memberships/{id}/adjust-days` | `membership.adjust` | `UC16` (`R02`, `G02`) | `{ addedDays, reason }` | `200`: cộng bù ngày (được vượt 180 ngày), tự tịnh tiến gói `QUEUED` phía sau, lưu `membership_adjustments` + `audit_logs` |
-| `POST` | `/api/check-ins` | `checkin.create` | `UC10` (`R01`) | `{ memberId }` | `201`: ghi nhận lượt vào (không chặn dù hết gói, `BR-13`), trả `{ checkInId, checkedInAt, membershipStatus, expiresOn }` |
+| `POST` | `/api/check-ins` | `checkin.create` | `UC10` (`R01`) | `{ memberId }` | `201`: ghi nhận lượt vào cho mọi trạng thái thành viên (không chặn dù hết gói hoặc chưa kích hoạt/đã khóa, `BR-13`; tự bỏ qua gói `ACTIVE` đã quá ngày hết hạn), trả `{ checkInId, checkedInAt, membershipStatus, expiresOn }` |
 | `GET` | `/api/check-ins` | `member.view` | `UC10` (`R02`) | `?memberId=&fromDate=&toDate=&page=&pageSize=` | `200 PagedResult`: lịch sử lượt vào |
 | `GET` | `/api/support-tickets` | `MEMBER` (chỉ của mình) hoặc `ticket.handle` | `UC17` (`M12`, `R10`) | `?status=&category=&memberId=&page=&pageSize=` | `200 PagedResult`: danh sách phiếu hỗ trợ |
 | `POST` | `/api/support-tickets` | `MEMBER` / `ticket.facility` / `ticket.handle` | `UC17` (`M12`, `R10`, `C09`) | `{ ownerId?, category, title, content, roomId?, equipmentId? }` | `201`: tiêu đề `1–150` ký tự, nội dung `1–2.000` ký tự; `category = FACILITY` bắt buộc `roomId` và `equipmentId` thuộc phòng đó |
@@ -137,7 +137,7 @@
 | `GET` | `/api/rooms` | Auth | `UC21` (`G07`) | `?sportId=&status=&minCapacity=&page=&pageSize=` | `200 PagedResult`: phòng kèm `sports[]` và thiết bị |
 | `GET` | `/api/rooms/{id}` | Auth | `UC21` (`G07`) | Path `id` | `200`: chi tiết phòng, ảnh, môn phù hợp, `equipments[]`, `closures[]` |
 | `POST` | `/api/rooms` | `MANAGER` | `UC21` (`G07`) | `{ name, roomType, capacity, areaM2?, location?, description?, imageUrls?, sportIds[], status }` | `201` |
-| `PUT` | `/api/rooms/{id}` | `MANAGER` | `UC21` (`G07`) | Như `POST` | `200` |
+| `PUT` | `/api/rooms/{id}` | `MANAGER` | `UC21` (`G07`) | Như `POST` | `200`: chặn gỡ môn khỏi `sportIds` (`409`) nếu phòng còn lớp `DRAFT`/`OPEN`/`IN_PROGRESS` của môn đó (`BR-15`) + `audit_logs` |
 | `PUT` | `/api/rooms/{id}/equipment` | `MANAGER` | `UC21` (`G07`) | `{ items: [{ equipmentId, totalQty, brokenQty }] }` | `200`: kiểm tra `brokenQty <= totalQty` (`400`) |
 | `GET` | `/api/equipment` | Auth | `UC21` (`G08`) | `?page=&pageSize=` | `200 PagedResult`: danh mục thiết bị |
 | `POST` | `/api/equipment` | `MANAGER` | `UC21` (`G08`) | `{ name, category, unit }` | `201` |
@@ -180,11 +180,11 @@
 | `DELETE` | `/api/classes/{id}` | `MANAGER` | `UC24` (`G11`) | — | `204`: chỉ xóa mềm được khi `DRAFT` (`400` nếu đã `OPEN`) |
 | `POST` | `/api/classes/{id}/change-coach` | `MANAGER` | `UC31` (`G11`) | `{ newCoachId, reason }` | `200`: đổi HLV cho mọi buổi chưa diễn ra, kiểm tra trùng lịch HLV, thông báo học viên + `audit_logs` |
 | `POST` | `/api/classes/{id}/cancel` | `MANAGER` | `UC32` (`G11`) | `{ reason }` | `200`: hủy cả lớp `OPEN`, chuyển `enrollments` đã trả sang chờ chọn phương án (`BR-6`), thông báo + `audit_logs` |
-| `GET` | `/api/sessions` | `schedule.view_all` hoặc `MANAGER` | `UC30` (`G12`, `C01`) | `?fromDate=&toDate=&roomId=&coachId=&classId=` | `200`: lịch trung tâm theo phòng hoặc HLV |
+| `GET` | `/api/sessions` | `schedule.view_all` hoặc `MANAGER` | `UC30` (`G12`, `C01`) | `?fromDate=&toDate=&roomId=&coachId=&classId=` | `200`: lịch trung tâm theo phòng hoặc HLV (loại bỏ buổi của lớp `DRAFT`) |
 | `PUT` | `/api/sessions/{id}/reschedule` | `MANAGER` | `UC30` (`G12`) | `{ newStartsAt, newEndsAt, newRoomId, isEmergency, reason }` | `200`: chỉ buổi `SCHEDULED` chưa bắt đầu; giờ quy định 12 giờ (trừ `isEmergency`); thời điểm mới không ở quá khứ, thời lượng 30–240 phút, không rơi vào ngày nghỉ lễ; phòng hợp môn & đủ sức chứa (vượt được bằng `isEmergency`); không trùng phòng/HLV/chặn phòng (không vượt được); lý do 5–500 ký tự khi khẩn cấp; thông báo + `audit_logs` |
 | `POST` | `/api/sessions/{id}/cancel` | `MANAGER` | `UC30` (`G12`) | `{ isEmergency, reason }` | `200`: hủy 1 buổi + thông báo + `audit_logs` |
 | `POST` | `/api/sessions/{id}/substitute-coach` | `MANAGER` | `UC31` (`G12`) | `{ substituteCoachId, reason }` | `200`: gán dạy thay 1 buổi, kiểm tra trùng lịch HLV, thông báo + `audit_logs` |
-| `POST` | `/api/enrollments` | `MEMBER` hoặc `enrollment.create` | `UC27` (`P03`, `R05`) | `{ classId, memberId?, paymentMethod? }` | `201`: kiểm tra `BR-2` (trùng giờ), `BR-9` (cùng môn), `xmin` chống oversell; lớp `0₫` → `ENROLLED` ngay; lớp có phí → tạo `Order` 15p |
+| `POST` | `/api/enrollments` | `MEMBER` hoặc `enrollment.create` | `UC27` (`P03`, `R05`) | `{ classId, memberId?, paymentMethod? }` | `201`: hỗ trợ đăng ký hộ cho Học viên `PENDING_ACTIVATION` (`FR-1.2`), chặn khi buổi đầu đã bắt đầu, kiểm tra `BR-2` (trùng giờ), `BR-9` (cùng môn), `xmin` chống oversell; lớp `0₫` → `ENROLLED` ngay; lớp có phí → tạo `Order` 15p; ghi `audit_logs` khi đăng ký hộ |
 | `POST` | `/api/enrollments/{id}/cancel` | Chủ đơn hoặc `enrollment.cancel` | `UC28` (`M07`, `R02`) | `{ reason? }` | `200`: hủy đơn `PENDING` bất cứ lúc nào; hủy `ENROLLED` chỉ trước buổi đầu (không hoàn tiền), nhả chỗ ngay |
 | `POST` | `/api/enrollments/{id}/cancelled-class-choice` | `MEMBER` | `UC33` (`M10`) | `{ choice: "REFUND" \| "TRANSFER", targetClassId? }` | `200`: chọn hoàn tiền hoặc chuyển lớp khác (trả kèm `priceDiff` và `orderId` nếu cần đóng thêm). Quá `choiceDeadline` thì Học viên/Lễ tân nhận `400`; đăng ký `PENDING_DECISION` chỉ `MANAGER` xử lý; đang có đơn chênh lệch chưa trả thì `409` |
 | `GET` | `/api/members/me/dashboard` | `MEMBER` | `M01` | — | `200`: `{ upcomingSessions[], activeMembership?, pendingOrders[], todoItems[] }` |
@@ -244,16 +244,16 @@
 | `GET` | `/api/sessions/{sessionId}/results` | `attendance.own` / `MANAGER` | `UC43` (`C03`) | Path `sessionId` | `200`: kết quả từng học viên có mặt trong buổi |
 | `PUT` | `/api/sessions/{sessionId}/results` | `attendance.own` / `MANAGER` | `UC43` (`C03`) | `{ items: [{ memberId, completionLevel, notes?, metrics: [{ name, value, unit }] }], overrideReason? }` | `200`: cùng cửa sổ ghi với điểm danh; chỉ ghi cho học viên đã điểm danh Có mặt/Đi trễ, tối đa 10 chỉ số mỗi người; `400` nếu tên chỉ số rỗng hoặc quá 150 ký tự, thiếu giá trị, đơn vị rỗng hoặc quá 20 ký tự, ghi chú quá 2.000 ký tự |
 | `GET` | `/api/classes/{classId}/training-plans` | `plan.manage` / Học viên lớp / `MANAGER` | `UC44`, `UC47` (`C04`, `M08`) | `?memberId=` | `200`: danh sách kế hoạch cả lớp / cá nhân (lọc đúng phạm vi học viên; trả `createdAt` và `updatedAt` theo phiên bản mới nhất) |
-| `POST` | `/api/classes/{classId}/training-plans` | `plan.manage` | `UC44` (`C04`) | `{ scope: "CLASS" \| "MEMBER", memberId?, title, content, effectiveDate }` | `201`: tạo kế hoạch + bản phiên bản v1 trong `training_plan_versions` |
-| `PUT` | `/api/training-plans/{id}` | `plan.manage` | `UC44` (`C04`) | `{ title, content, effectiveDate, changeNote? }` | `200`: tăng `versionNo`, lưu bản chụp lịch sử |
+| `POST` | `/api/classes/{classId}/training-plans` | `COACH` (`plan.manage`) | `UC44` (`C04`) | `{ scope: "CLASS" \| "MEMBER", memberId?, title, content, effectiveDate }` | `201`: tạo kế hoạch + bản phiên bản v1 trong `training_plan_versions` (Quản lý chỉ xem theo `FR-4.11`) |
+| `PUT` | `/api/training-plans/{id}` | `COACH` (`plan.manage`) | `UC44` (`C04`) | `{ title, content, effectiveDate, changeNote? }` | `200`: tăng `versionNo`, lưu bản chụp lịch sử (Quản lý chỉ xem theo `FR-4.11`) |
 | `GET` | `/api/training-plans/{id}/versions` | `plan.manage` / Học viên liên quan / `MANAGER` | `UC44` (`C04`) | Path `id` | `200`: lịch sử các phiên bản (mới nhất trước); Học viên (`UC47`) chỉ nhận bản hiện hành |
 | `GET` | `/api/classes/{classId}/members/{memberId}` | `progress.note` (HLV phụ trách, HLV dạy thay trong ngày dạy) / `MANAGER` | `UC45` (`C06`) | Path `classId`, `memberId` | `200`: họ tên, mã, giới tính, năm sinh, tuổi, `trainingGoal`, `injuryNote`, `hasHealthFlag`, `healthNote`, `healthDeclaration` (mảng 9 câu PAR-Q+ theo thứ tự gồm `true` = Có, `false` = Không, `null` = Bỏ trống; cả mảng là `null` nếu chưa khai báo; không trả SĐT, email). Kiểm tra quyền lớp trước: `403` nếu không phụ trách lớp, sau đó `404` nếu học viên không có đăng ký Đã đăng ký trong lớp. Chỉ số cơ thể lấy từ `/api/members/{memberId}/body-measurements` |
 | `GET` | `/api/classes/{classId}/progress-notes` | `progress.note` / Học viên lớp / `MANAGER` | `UC45`, `UC47` (`C06`, `M08`) | `?memberId=&page=&pageSize=` | `200 PagedResult` |
-| `POST` | `/api/classes/{classId}/progress-notes` | `progress.note` | `UC45` (`C06`) | `{ memberId, content }` | `201` |
-| `PUT` | `/api/progress-notes/{id}` | `progress.note` (tác giả) | `UC45` (`C06`) | `{ content }` | `200` |
-| `DELETE` | `/api/progress-notes/{id}` | `progress.note` (tác giả) | `UC45` (`C06`) | — | `204`: xóa mềm |
+| `POST` | `/api/classes/{classId}/progress-notes` | `COACH` (`progress.note`) | `UC45` (`C06`) | `{ memberId, content }` | `201` (Quản lý chỉ xem theo `FR-4.11`) |
+| `PUT` | `/api/progress-notes/{id}` | `COACH` (`progress.note`, tác giả) | `UC45` (`C06`) | `{ content }` | `200` (Quản lý chỉ xem theo `FR-4.11`) |
+| `DELETE` | `/api/progress-notes/{id}` | `COACH` (`progress.note`, tác giả) | `UC45` (`C06`) | — | `204`: xóa mềm (Quản lý chỉ xem theo `FR-4.11`) |
 | `GET` | `/api/classes/{classId}/messages` | `message.send` / Học viên lớp / `MANAGER` | `UC46`, `UC47` (`C02`, `M08`) | `?page=&pageSize=` | `200 PagedResult`: tin nhắn & BTVN của lớp |
-| `POST` | `/api/classes/{classId}/messages` | `message.send` (+ `message.email` nếu gửi mail) | `UC46` (`C07`) | `{ recipientScope: "CLASS" \| "MEMBER", memberIds?, title, content, isHomework, dueDate?, sendEmail }` | `201`: gửi in-app + enqueue email qua Hangfire nếu `sendEmail = true` |
+| `POST` | `/api/classes/{classId}/messages` | `COACH` (`message.send`, + `message.email` nếu gửi mail) | `UC46` (`C07`) | `{ recipientScope: "CLASS" \| "MEMBER", memberIds?, title, content, isHomework, dueDate?, sendEmail }` | `201`: gửi in-app + enqueue email qua Hangfire nếu `sendEmail = true` (Quản lý chỉ xem theo `FR-4.11`) |
 | `POST` | `/api/coach-messages/{id}/mark-read` | `MEMBER` | `UC46` (`M08`) | Path `id` | `204`: học viên đánh dấu đã xem |
 | `GET` | `/api/members/me/classes/{classId}/training-summary` | `MEMBER` | `UC47` (`M08`) | Path `classId` | `200`: gộp tab điểm danh, kế hoạch, kết quả, nhận xét, tin/BTVN của lớp |
 | `POST` | `/api/classes/{classId}/reviews` | `MEMBER` | `UC48` (`M09`) | `{ classRating, coachRating, comment? }` | `201`: chỉ trong 14 ngày sau khi lớp `COMPLETED`, mỗi học viên 1 lần (`409` nếu đã đánh giá) |
@@ -266,7 +266,7 @@
 
 ---
 
-## 10. AI Gợi ý bài tập (`AI` — Bản giả lập) · `UC49` · Màn hình `C05`
+## 10. AI Gợi ý bài tập (`AI` — Gemini + `MockAiClient` dự phòng) · `UC49` · Màn hình `C05`
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|

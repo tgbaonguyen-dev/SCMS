@@ -72,7 +72,7 @@
 - UC21: Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục.
 - UC21: Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần.
 - UC22: Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình.
-- UC22: Mở lại khóa Ngừng mở không cần kiểm tra trạng thái môn.
+- UC22: Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng.
 - UC23: Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu.
 - UC23: Bản xem trước đánh dấu "Đã bỏ qua ngày nghỉ" cho các ngày bị bỏ qua.
 - UC23, UC30: Thời lượng một buổi từ 30 đến 240 phút.
