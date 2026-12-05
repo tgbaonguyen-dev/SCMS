@@ -1,7 +1,4 @@
-using System.Globalization;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 
@@ -33,7 +30,7 @@ public sealed class PayOsGateway : IPaymentGateway
             returnUrl = _options.ReturnUrl,
             cancelUrl = _options.CancelUrl,
             expiredAt = new DateTimeOffset(expiresAt).ToUnixTimeSeconds(),
-            signature = Sign(signText)
+            signature = PayOsWebhook.Sign(signText, _options.ChecksumKey)
         };
         using HttpResponseMessage response = await _client.PostAsJsonAsync("v2/payment-requests", body, ct);
         response.EnsureSuccessStatusCode();
@@ -70,7 +67,7 @@ public sealed class PayOsGateway : IPaymentGateway
             };
             foreach (JsonElement transaction in items)
             {
-                if (TryReadTransaction(orderId, transaction, out IncomingPayment? payment))
+                if (PayOsWebhook.TryReadTransaction(orderId, transaction, out IncomingPayment? payment))
                 {
                     result.Add(payment!);
                 }
@@ -81,85 +78,14 @@ public sealed class PayOsGateway : IPaymentGateway
     }
 
     public bool TryReadWebhook(JsonElement payload, out IncomingPayment? payment)
-    {
-        payment = null;
-        if (!payload.TryGetProperty("success", out JsonElement success) || !success.GetBoolean() ||
-            !payload.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object ||
-            !payload.TryGetProperty("signature", out JsonElement signature))
-        {
-            return false;
-        }
-
-        string? supplied = signature.GetString();
-        if (supplied == null || !Verify(data, supplied))
-        {
-            return false;
-        }
-
-        if (!data.TryGetProperty("orderCode", out JsonElement orderCode) || !orderCode.TryGetInt32(out int id))
-        {
-            return false;
-        }
-
-        return TryReadTransaction(id, data, out payment);
-    }
-
-    private bool TryReadTransaction(int orderId, JsonElement data, out IncomingPayment? payment)
-    {
-        payment = null;
-        if (!data.TryGetProperty("reference", out JsonElement reference) ||
-            !data.TryGetProperty("amount", out JsonElement amount) ||
-            !amount.TryGetInt64(out long value) || value <= 0)
-        {
-            return false;
-        }
-
-        string? transactionId = reference.GetString();
-        if (string.IsNullOrWhiteSpace(transactionId))
-        {
-            return false;
-        }
-
-        DateTime receivedAt = DateTime.UtcNow;
-        if (data.TryGetProperty("transactionDateTime", out JsonElement dateValue) &&
-            DateTime.TryParse(dateValue.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime local))
-        {
-            receivedAt = DateTime.SpecifyKind(local.AddHours(-7), DateTimeKind.Utc);
-        }
-
-        payment = new IncomingPayment(orderId, transactionId, value, receivedAt, data.GetRawText());
-        return true;
-    }
-
-    private bool Verify(JsonElement data, string supplied)
-    {
-        string signed = string.Join("&", data.EnumerateObject()
-            .OrderBy(property => property.Name, StringComparer.Ordinal)
-            .Select(property => $"{property.Name}={Value(property.Value)}"));
-        string expected = Sign(signed);
-        return supplied.Length == expected.Length && CryptographicOperations.FixedTimeEquals(
-            Encoding.ASCII.GetBytes(supplied.ToLowerInvariant()), Encoding.ASCII.GetBytes(expected));
-    }
-
-    private string Sign(string data)
-    {
-        byte[] digest = HMACSHA256.HashData(Encoding.UTF8.GetBytes(_options.ChecksumKey), Encoding.UTF8.GetBytes(data));
-        return Convert.ToHexStringLower(digest);
-    }
-
-    private static string Value(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.String => value.GetString() ?? string.Empty,
-        JsonValueKind.Null => string.Empty,
-        JsonValueKind.True => "true",
-        JsonValueKind.False => "false",
-        _ => value.GetRawText()
-    };
+        => PayOsWebhook.TryRead(payload, _options.ChecksumKey, out payment);
 
     private static JsonElement GetData(JsonElement root)
     {
-        if (!root.TryGetProperty("code", out JsonElement code) || code.GetString() != "00" ||
-            !root.TryGetProperty("data", out JsonElement data))
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("code", out JsonElement code) || code.ValueKind != JsonValueKind.String ||
+            code.GetString() != "00" || !root.TryGetProperty("data", out JsonElement data) ||
+            data.ValueKind != JsonValueKind.Object)
         {
             throw new HttpRequestException("payOS rejected the payment request.");
         }

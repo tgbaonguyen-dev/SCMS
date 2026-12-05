@@ -13,6 +13,8 @@ public class PaymentRepository : IPaymentRepository
         _db = db;
     }
 
+    public void ClearTracking() => _db.ChangeTracker.Clear();
+
     public Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default)
     {
         return _db.Orders
@@ -191,13 +193,14 @@ public class PaymentRepository : IPaymentRepository
                 payment.Order.Member.Phone, payment.Order.OrderCode, payment.Amount,
                 "DUPLICATE", payment.ReceivedAt))
             .ToListAsync(ct);
+        IQueryable<Payment> enrollmentPayments = GetRecognizedEnrollmentPayments();
         List<ReviewItemRow> refunds = await _db.Enrollments.AsNoTracking()
             .Where(enrollment => enrollment.Status == EnrollmentStatuses.AwaitingRefund)
             .Select(enrollment => new ReviewItemRow("ENROLLMENT", enrollment.Id, null,
                 enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
                 enrollment.Member.Phone, null,
-                enrollment.OrderEnrollments.Where(order => order.PaidAt != null)
-                    .OrderByDescending(order => order.PaidAt).Select(order => order.Amount).FirstOrDefault(),
+                enrollmentPayments.Where(payment => payment.Order.EnrollmentId == enrollment.Id)
+                    .Sum(payment => payment.Amount),
                 "CLASS_CANCELLED", enrollment.CreatedAt))
             .ToListAsync(ct);
         return orders.Concat(duplicates).Concat(refunds).OrderBy(item => item.CreatedAt).ToList();
@@ -211,9 +214,22 @@ public class PaymentRepository : IPaymentRepository
 
     public Task<Enrollment?> GetAwaitingRefundEnrollmentForUpdateAsync(int id, CancellationToken ct = default)
     {
-        return _db.Enrollments.Include(enrollment => enrollment.OrderEnrollments)
-            .FirstOrDefaultAsync(enrollment => enrollment.Id == id &&
-                enrollment.Status == EnrollmentStatuses.AwaitingRefund, ct);
+        return _db.Enrollments.FirstOrDefaultAsync(enrollment =>
+            enrollment.Id == id && enrollment.Status == EnrollmentStatuses.AwaitingRefund, ct);
+    }
+
+    private IQueryable<Payment> GetRecognizedEnrollmentPayments()
+    {
+        return _db.Payments.AsNoTracking().Where(payment => !payment.IsDuplicate &&
+            (payment.Order.PaidAt != null || (payment.Order.Status == OrderStatuses.Resolved &&
+                (payment.Order.Resolution == "ACCEPTED" || payment.Order.Resolution == "TRANSFERRED"))));
+    }
+
+    public Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default)
+    {
+        return GetRecognizedEnrollmentPayments()
+            .Where(payment => payment.Order.EnrollmentId == enrollmentId)
+            .SumAsync(payment => payment.Amount, ct);
     }
 
     public Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default)
@@ -251,12 +267,13 @@ public class PaymentRepository : IPaymentRepository
             .FirstOrDefaultAsync(payment => payment.ProviderTxnId == transactionId, ct);
     }
 
-    public Task<int> CountReservedSeatsAsync(int classId, CancellationToken ct = default)
+    public Task<List<int>> GetReviewStaffIdsAsync(CancellationToken ct = default)
     {
-        return _db.Enrollments.AsNoTracking().CountAsync(enrollment =>
-            enrollment.ClassId == classId &&
-            (enrollment.Status == EnrollmentStatuses.Enrolled ||
-             enrollment.Status == EnrollmentStatuses.PendingPayment), ct);
+        return _db.Users.AsNoTracking()
+            .Where(user => user.Status == ActiveStatuses.Active &&
+                (user.Role.Code == RoleCodes.Manager || user.Role.Code == RoleCodes.Receptionist))
+            .Select(user => user.Id)
+            .ToListAsync(ct);
     }
 
     public Task<DateOnly?> GetLastMembershipEndAsync(int memberId, int excludeId, CancellationToken ct = default)
@@ -275,11 +292,14 @@ public class PaymentRepository : IPaymentRepository
             .OrderBy(order => order.Id).Select(order => order.Id).Take(100).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime before, CancellationToken ct = default)
+    public async Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime now, DateTime retryBefore, CancellationToken ct = default)
     {
         return await _db.Orders.AsNoTracking()
-            .Where(order => order.ProviderRef != null && order.ExpiresAt <= before &&
-                (order.ReconciledAt == null || order.ReconciledAt <= before))
+            .Where(order => order.ProviderRef != null && order.ExpiresAt <= now && order.ExpiresAt >= now.AddHours(-48) &&
+                (order.Status == OrderStatuses.Pending || order.Status == OrderStatuses.Expired ||
+                 order.Status == OrderStatuses.Cancelled || order.Status == OrderStatuses.Paid) &&
+                !order.Payments.Any(payment => payment.Method == "VIETQR") &&
+                (order.ReconciledAt == null || order.ReconciledAt <= retryBefore))
             .OrderBy(order => order.ReconciledAt ?? order.CreatedAt)
             .ThenBy(order => order.Id).Select(order => order.Id).Take(100).ToListAsync(ct);
     }

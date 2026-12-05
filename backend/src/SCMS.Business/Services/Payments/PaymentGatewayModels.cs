@@ -2,7 +2,25 @@ using System.Text.Json;
 
 namespace SCMS.Business.Services.Payments;
 
-public sealed record PaymentQr(string ProviderRef, string QrContent, string AccountName, string AccountNumber);
+public sealed record PaymentQr(string ProviderRef, string QrContent, string AccountName, string AccountNumber)
+{
+    internal static PaymentQr? ReadStored(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || !value.TrimStart().StartsWith('{'))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<PaymentQr>(value);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
 
 public sealed record IncomingPayment(int OrderId, string TransactionId, long Amount, DateTime ReceivedAt, string RawPayload);
 

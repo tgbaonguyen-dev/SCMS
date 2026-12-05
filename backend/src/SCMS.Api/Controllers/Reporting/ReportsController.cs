@@ -31,8 +31,9 @@ public sealed class ReportsController : ControllerBase
     [HttpGet("members")]
     [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<MembersReportDto>> GetMembers(
-        [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate, CancellationToken ct)
-        => Ok(await _reports.GetMembersAsync(fromDate, toDate, ct));
+        [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate,
+        [FromQuery] string? status, CancellationToken ct)
+        => Ok(await _reports.GetMembersAsync(fromDate, toDate, status, ct));
 
     [HttpGet("classes")]
     [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist + "," + RoleCodes.Coach)]

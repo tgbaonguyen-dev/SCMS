@@ -27,8 +27,8 @@ public sealed class ReportService : IReportService
         EnsureManager();
         DateOnly today = ScheduleTimeHelper.TodayVietnam();
         DateOnly monthStart = new(today.Year, today.Month, 1);
-        MembersReportDto members = await GetMembersAsync(monthStart, today, ct);
-        ClassesReportDto classes = await GetClassesAsync(today, today, null, null, null, null, ct);
+        MembersReportDto members = await GetMembersAsync(monthStart, today, null, ct);
+        List<double> occupancyRates = await _reports.GetActiveClassOccupancyRatesAsync(ct);
         RevenueReportDto monthRevenue = await GetRevenueAsync(monthStart, today, null, null, null, null, ct);
         RevenueReportDto todayRevenue = await GetRevenueAsync(today, today, null, null, null, null, ct);
         AttendanceReportDto attendance = await GetAttendanceAsync(today.AddDays(-29), today,
@@ -37,8 +37,8 @@ public sealed class ReportService : IReportService
         return new DashboardDto(today, members.NewMemberCount, members.ActiveMembershipCount,
             members.ExpiringMemberships.Count, members.CheckInsByDay
                 .Where(item => item.Date == today).Sum(item => item.Count),
-            classes.Classes.Count(item => item.Status == ClassStatuses.Open || item.Status == ClassStatuses.Ongoing),
-            classes.AverageOccupancyRate, todayRevenue.NetAmount, monthRevenue.NetAmount,
+            occupancyRates.Count, occupancyRates.Count == 0 ? 0 : occupancyRates.Average(),
+            todayRevenue.NetAmount, monthRevenue.NetAmount,
             needsReview, attendance.AttendanceRate);
     }
 
@@ -53,17 +53,24 @@ public sealed class ReportService : IReportService
     }
 
     public async Task<MembersReportDto> GetMembersAsync(DateOnly? fromDate, DateOnly? toDate,
-        CancellationToken ct = default)
+        string? status, CancellationToken ct = default)
     {
         EnsureManager();
+        if (status != null && status != MembershipStatuses.Active &&
+            status != MembershipStatuses.PendingStart && status != MembershipStatuses.Expired)
+        {
+            throw new BusinessException("Trạng thái gói phải là ACTIVE, PENDING_START hoặc EXPIRED.");
+        }
+
         var (from, to) = NormalizeDates(fromDate, toDate);
         DateTime fromUtc = ScheduleTimeHelper.VietnamDayStartUtc(from);
         DateTime toUtc = ScheduleTimeHelper.VietnamDayEndExclusiveUtc(to);
-        List<MemberDailyRow> newMembers = await _reports.GetNewMembersAsync(fromUtc, toUtc, ct);
-        List<MemberDailyRow> checkIns = await _reports.GetCheckInsAsync(fromUtc, toUtc, ct);
+        List<MemberDailyRow> newMembers = await _reports.GetNewMembersAsync(fromUtc, toUtc, status, ct);
+        List<MemberDailyRow> checkIns = await _reports.GetCheckInsAsync(fromUtc, toUtc, status, ct);
         DateOnly today = ScheduleTimeHelper.TodayVietnam();
-        int active = await _reports.CountActiveMembershipsAsync(today, ct);
-        List<ExpiringMembershipRow> expiring = await _reports.GetExpiringMembershipsAsync(today, ct);
+        bool includeActive = status is null or MembershipStatuses.Active;
+        int active = includeActive ? await _reports.CountActiveMembershipsAsync(today, ct) : 0;
+        List<ExpiringMembershipRow> expiring = includeActive ? await _reports.GetExpiringMembershipsAsync(today, ct) : [];
         return new MembersReportDto(from, to, newMembers.Count, active,
             expiring.Select(item => new ExpiringMemberDto(item.MembershipId, item.MemberId,
                 item.MemberName, item.EndDate)).ToList(), checkIns.Count,
@@ -249,7 +256,7 @@ public sealed class ReportService : IReportService
                 }
             case "members":
                 {
-                    MembersReportDto report = await GetMembersAsync(fromDate, toDate, ct);
+                    MembersReportDto report = await GetMembersAsync(fromDate, toDate, status, ct);
                     if (report.NewMemberCount == 0 && report.CheckInCount == 0 &&
                         report.ActiveMembershipCount == 0 && report.ExpiringMemberships.Count == 0)
                     {

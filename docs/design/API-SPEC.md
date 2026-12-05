@@ -204,16 +204,18 @@
 | `POST` | `/api/invoices/{id}/void` | `receipt.void` | `UC38` (`R07`) | `{ reason, confirm: true }` | `201`: phát hành biên nhận `VOID` trỏ `original_id` (append-only) + `audit_logs` |
 | `POST` | `/api/invoices/{id}/adjust` | `receipt.void` | `UC38` (`R07`) | `{ reason, payerName?, content? }` | `201`: phát hành biên nhận `ADJUSTMENT`, chỉ đổi thông tin hiển thị |
 
+Job đối soát xét các đơn QR đủ điều kiện trong 48 giờ sau khi hết hạn. Webhook hợp lệ đến sau thời gian này vẫn được xử lý.
+
 ---
 
 ## 8. Báo cáo, Nhật ký, Cấu hình & Thông báo (`Reporting`, `Audit`, `System`) · `UC39`–`UC41`
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
-| `GET` | `/api/reports/dashboard` | `MANAGER` | `UC39` (`G01`) | — | `200`: thẻ số liệu thành viên, lớp, doanh thu, điểm danh theo mốc ngày Việt Nam |
+| `GET` | `/api/reports/dashboard` | `MANAGER` | `UC39` (`G01`) | — | `200`: thẻ số liệu theo ngày Việt Nam. Số lớp và tỷ lệ lấp đầy trung bình tính trên các lớp `OPEN` hoặc `ONGOING` chưa xóa, kể cả lớp chưa khai giảng |
 | `GET` | `/api/reports/cash-summary/me` | `report.cash_own` | `UC39` (`R11`) | — | `200`: tổng tiền mặt và danh sách giao dịch Lễ tân tự thu hôm nay |
-| `GET` | `/api/reports/members` | `MANAGER` | `UC39` (`G15`) | `?fromDate=&toDate=` | `200`: thành viên mới, gói đang hiệu lực, sắp hết hạn, lượt check-in |
-| `GET` | `/api/reports/classes` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&sportId=&courseId=&coachId=&status=` | `200`: tỷ lệ lấp đầy tính `ENROLLED` kể cả lớp miễn phí, lớp ít người, buổi thiếu kết quả, đánh giá |
+| `GET` | `/api/reports/members` | `MANAGER` | `UC39` (`G15`) | `?fromDate=&toDate=&status=` (`ACTIVE`, `PENDING_START`, `EXPIRED`) | `200`: thành viên mới, gói đang hiệu lực, gói sắp hết hạn và lượt vào. Bộ lọc xét trạng thái gói hiện có; mỗi học viên mới chỉ tính một lần dù có nhiều gói khớp. Trạng thái gói ngoài danh sách trả `400` |
+| `GET` | `/api/reports/classes` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&sportId=&courseId=&coachId=&status=` | `200`: các lớp chưa xóa có thời gian tổ chức giao với khoảng lọc. Tỷ lệ lấp đầy tính ghi danh `ENROLLED` kể cả lớp miễn phí, kèm lớp ít người, buổi thiếu kết quả và đánh giá |
 | `GET` | `/api/reports/revenue` | `report.revenue` | `UC39` (`G15`) | `?fromDate=&toDate=&groupBy=day\|month&orderType=&method=&collectedBy=` | `200`: doanh thu đã công nhận kể cả đơn `RESOLVED` hoàn tất, trừ khoản hoàn của doanh thu đã công nhận |
 | `GET` | `/api/reports/attendance` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&classId=&sportId=&courseId=&coachId=` | `200`: chỉ tính điểm danh của buổi đã chốt |
 | `GET` | `/api/reports/{reportType}/export` | Theo quyền báo cáo | `UC39` (`G15`) | `?format=xlsx\|pdf&fromDate=&toDate=` và bộ lọc tương ứng endpoint xem báo cáo | `200`: trả Excel (ClosedXML) hoặc PDF A4 ngang (QuestPDF), cùng dữ liệu và bộ lọc |

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SCMS.Domain.Entities;
 
 namespace SCMS.Business.Services.Payments;
@@ -16,14 +15,14 @@ public sealed class OrderQrDto
 
     public static OrderQrDto From(Order order)
     {
-        PaymentQr qr = JsonSerializer.Deserialize<PaymentQr>(order.QrContent!)!;
+        PaymentQr? qr = PaymentQr.ReadStored(order.QrContent);
         return new OrderQrDto
         {
             OrderId = order.Id,
-            QrContent = qr.QrContent,
-            ProviderRef = qr.ProviderRef,
-            AccountName = qr.AccountName,
-            AccountNumber = qr.AccountNumber,
+            QrContent = qr?.QrContent ?? order.QrContent ?? string.Empty,
+            ProviderRef = qr?.ProviderRef ?? order.ProviderRef ?? string.Empty,
+            AccountName = qr?.AccountName ?? string.Empty,
+            AccountNumber = qr?.AccountNumber ?? string.Empty,
             Amount = order.Amount,
             TransferContent = PaymentTransferCode.FromOrderId(order.Id),
             ExpiresAt = order.ExpiresAt

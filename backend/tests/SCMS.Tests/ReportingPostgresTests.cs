@@ -27,8 +27,22 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (8810, 'Reporting sport')");
         await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price) VALUES (8811, 8810, 'Reporting course', 8, 3, 'Learn', 'Practice', 0)");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (8812, 'Reporting room', 'OTHER', 20)");
-        await _fixture.ExecuteAsync("INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES (8813, 8811, 'Free Reporting class', 8803, 8812, 10, 0, current_date - 1, current_date + 30, ARRAY[1,3]::smallint[], '08:00', '09:00', 'OPEN', 8801)");
+        await _fixture.ExecuteAsync("""
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date,
+                end_date, days_of_week, start_time, end_time, status, created_by, deleted_at)
+            SELECT id, 8811, name, 8803, 8812, capacity, 0, current_date + starts_in, current_date + 30,
+                ARRAY[1,3]::smallint[], '08:00', '09:00', status, 8801, deleted_at
+            FROM (VALUES
+                (8813, 'Free reporting class', 10, -1, 'ONGOING', NULL),
+                (8850, 'Future open class',     2,  7, 'OPEN', NULL),
+                (8851, 'Draft class',           5, -1, 'DRAFT', NULL),
+                (8852, 'Cancelled class',       5, -1, 'CANCELLED', NULL),
+                (8853, 'Finished class',        5, -1, 'FINISHED', NULL),
+                (8854, 'Deleted class',         5, -1, 'OPEN', now())
+            ) AS fixture(id, name, capacity, starts_in, status, deleted_at)
+            """);
         await _fixture.ExecuteAsync("INSERT INTO enrollments (id, class_id, member_id, status) VALUES (8814, 8813, 8802, 'ENROLLED')");
+        await _fixture.ExecuteAsync("INSERT INTO enrollments (class_id, member_id, status) VALUES (8850, 8802, 'ENROLLED')");
         await _fixture.ExecuteAsync("INSERT INTO enrollments (id, class_id, member_id, status) VALUES (8815, 8813, 8802, 'CANCELLED'), (8816, 8813, 8802, 'CANCELLED')");
         await _fixture.ExecuteAsync("INSERT INTO membership_plans (id, name, price, duration_days) VALUES (8817, 'Report plan', 100000, 30)");
         await _fixture.ExecuteAsync("INSERT INTO memberships (id, member_id, plan_id, duration_days, start_date, end_date, price, status) VALUES (8818, 8802, 8817, 30, current_date, current_date + 29, 100000, 'ACTIVE')");
@@ -59,7 +73,9 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
         using var classes = await GetAsync("/api/reports/classes", token);
         Assert.Equal(HttpStatusCode.OK, classes.StatusCode);
         var classesBody = await classes.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        var firstClass = Assert.Single(classesBody.GetProperty("classes").EnumerateArray());
+        var classRows = classesBody.GetProperty("classes").EnumerateArray().ToList();
+        Assert.Equal(new[] { 8813, 8851, 8852, 8853 }, classRows.Select(item => item.GetProperty("classId").GetInt32()));
+        var firstClass = classRows[0];
         Assert.Equal(1, firstClass.GetProperty("enrolledCount").GetInt32());
         Assert.Equal(0.1, firstClass.GetProperty("occupancyRate").GetDouble());
         using var attendance = await GetAsync("/api/reports/attendance", token);
@@ -71,8 +87,25 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
 
         using var dashboard = await GetAsync("/api/reports/dashboard", token);
         Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+        var dashboardBody = await dashboard.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(2, dashboardBody.GetProperty("activeClasses").GetInt32());
+        Assert.Equal(0.3, dashboardBody.GetProperty("averageOccupancyRate").GetDouble(), 6);
         using var members = await GetAsync("/api/reports/members", token);
         Assert.Equal(HttpStatusCode.OK, members.StatusCode);
+        await _fixture.ExecuteAsync("""
+            INSERT INTO memberships (id, member_id, plan_id, duration_days, start_date, end_date, price, status)
+            VALUES (8901, 8802, 8817, 30, current_date - 90, current_date - 61, 100000, 'EXPIRED'),
+                   (8902, 8802, 8817, 30, current_date - 60, current_date - 31, 100000, 'EXPIRED');
+            """);
+        using var expiredMembers = await GetAsync("/api/reports/members?status=EXPIRED", token);
+        expiredMembers.EnsureSuccessStatusCode();
+        var expiredBody = await expiredMembers.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(1, expiredBody.GetProperty("newMemberCount").GetInt32());
+        Assert.Equal(0, expiredBody.GetProperty("activeMembershipCount").GetInt32());
+        using var activeMembers = await GetAsync("/api/reports/members?status=ACTIVE", token);
+        activeMembers.EnsureSuccessStatusCode();
+        var activeBody = await activeMembers.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(1, activeBody.GetProperty("newMemberCount").GetInt32());
         using var ownCash = await GetAsync("/api/reports/cash-summary/me", token);
         Assert.Equal(HttpStatusCode.OK, ownCash.StatusCode);
 
@@ -125,6 +158,12 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
         using var invalidFormat = await GetAsync(
             "/api/reports/revenue/export?format=csv", managerToken);
         Assert.Equal(HttpStatusCode.BadRequest, invalidFormat.StatusCode);
+        using var invalidMemberStatus = await GetAsync(
+            "/api/reports/members?status=PENDING_PAYMENT", managerToken);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidMemberStatus.StatusCode);
+        using var invalidExportStatus = await GetAsync(
+            "/api/reports/members/export?format=pdf&status=CANCELLED", managerToken);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidExportStatus.StatusCode);
         using var emptyRevenue = await GetAsync(
             "/api/reports/revenue?fromDate=2020-01-01&toDate=2020-01-02", managerToken);
         Assert.Equal(HttpStatusCode.OK, emptyRevenue.StatusCode);

@@ -86,7 +86,7 @@ public sealed class ReportingRepository
         CancellationToken ct = default)
     {
         IQueryable<Class> query = _db.Classes.AsNoTracking().Where(item =>
-            item.StartDate <= to && item.EndDate >= from);
+            item.DeletedAt == null && item.StartDate <= to && item.EndDate >= from);
         if (sportId.HasValue)
         {
             query = query.Where(item => item.Course.SportId == sportId.Value);
@@ -125,6 +125,16 @@ public sealed class ReportingRepository
             .ToListAsync(ct);
     }
 
+    public Task<List<double>> GetActiveClassOccupancyRatesAsync(CancellationToken ct = default)
+    {
+        return _db.Classes.AsNoTracking()
+            .Where(item => item.DeletedAt == null &&
+                (item.Status == ClassStatuses.Open || item.Status == ClassStatuses.Ongoing))
+            .Select(item => (double)item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled)
+                / item.Capacity)
+            .ToListAsync(ct);
+    }
+
     public Task<List<AttendanceReportRow>> GetAttendanceAsync(
         DateTime fromUtc, DateTime toUtc, int? classId, int? sportId, int? courseId, int? coachId,
         CancellationToken ct = default)
@@ -158,20 +168,22 @@ public sealed class ReportingRepository
             attendance.Status)).ToListAsync(ct);
     }
 
-    public Task<List<MemberDailyRow>> GetNewMembersAsync(DateTime fromUtc, DateTime toUtc,
+    public Task<List<MemberDailyRow>> GetNewMembersAsync(DateTime fromUtc, DateTime toUtc, string? status,
         CancellationToken ct = default)
     {
         return _db.Users.AsNoTracking()
             .Where(user => user.Role.Code == RoleCodes.Member &&
-                user.CreatedAt >= fromUtc && user.CreatedAt < toUtc)
+                user.CreatedAt >= fromUtc && user.CreatedAt < toUtc &&
+                (status == null || _db.Memberships.Any(m => m.MemberId == user.Id && m.Status == status)))
             .Select(user => new MemberDailyRow(user.CreatedAt)).ToListAsync(ct);
     }
 
-    public Task<List<MemberDailyRow>> GetCheckInsAsync(DateTime fromUtc, DateTime toUtc,
+    public Task<List<MemberDailyRow>> GetCheckInsAsync(DateTime fromUtc, DateTime toUtc, string? status,
         CancellationToken ct = default)
     {
         return _db.CheckIns.AsNoTracking()
-            .Where(checkIn => checkIn.CheckedInAt >= fromUtc && checkIn.CheckedInAt < toUtc)
+            .Where(checkIn => checkIn.CheckedInAt >= fromUtc && checkIn.CheckedInAt < toUtc &&
+                (status == null || _db.Memberships.Any(m => m.MemberId == checkIn.MemberId && m.Status == status)))
             .Select(checkIn => new MemberDailyRow(checkIn.CheckedInAt)).ToListAsync(ct);
     }
 

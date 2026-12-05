@@ -60,6 +60,7 @@ public sealed class PaymentMaintenanceService
             }
             catch (DbUpdateConcurrencyException exception)
             {
+                _payments.ClearTracking();
                 _logger.LogInformation(exception, "Order {OrderId} changed during expiry", id);
             }
             catch (HttpRequestException exception)
@@ -71,8 +72,8 @@ public sealed class PaymentMaintenanceService
 
     public async Task ReconcileOrdersAsync(CancellationToken ct = default)
     {
-        DateTime cutoff = DateTime.UtcNow.AddMinutes(-5);
-        IReadOnlyList<int> ids = await _payments.GetReconciliationOrderIdsAsync(cutoff, ct);
+        DateTime now = DateTime.UtcNow;
+        IReadOnlyList<int> ids = await _payments.GetReconciliationOrderIdsAsync(now, now.AddMinutes(-5), ct);
         foreach (int id in ids)
         {
             IReadOnlyList<IncomingPayment> incoming;

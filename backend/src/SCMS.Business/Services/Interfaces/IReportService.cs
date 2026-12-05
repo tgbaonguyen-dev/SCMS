@@ -6,7 +6,8 @@ public interface IReportService
 {
     Task<DashboardDto> GetDashboardAsync(CancellationToken ct = default);
     Task<CashSummaryDto> GetMyCashAsync(CancellationToken ct = default);
-    Task<MembersReportDto> GetMembersAsync(DateOnly? fromDate, DateOnly? toDate, CancellationToken ct = default);
+    Task<MembersReportDto> GetMembersAsync(DateOnly? fromDate, DateOnly? toDate,
+        string? status, CancellationToken ct = default);
     Task<ClassesReportDto> GetClassesAsync(DateOnly? fromDate, DateOnly? toDate,
         int? sportId, int? courseId, int? coachId, string? status, CancellationToken ct = default);
     Task<RevenueReportDto> GetRevenueAsync(DateOnly? fromDate, DateOnly? toDate,

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SCMS.Data.Repositories.Payments;
 using SCMS.Domain.Entities;
 
@@ -24,6 +23,7 @@ public class OrderDto
 
     public static OrderDto From(Order order)
     {
+        PaymentQr? qr = PaymentQr.ReadStored(order.QrContent);
         return new OrderDto
         {
             Id = order.Id,
@@ -36,16 +36,17 @@ public class OrderDto
             ExpiresAt = order.ExpiresAt,
             PaidAt = order.PaidAt,
             ProviderRef = order.ProviderRef,
-            QrContent = ReadQr(order.QrContent)?.QrContent ?? order.QrContent,
+            QrContent = qr?.QrContent ?? order.QrContent,
             TransferContent = PaymentTransferCode.FromOrderId(order.Id),
-            AccountName = ReadQr(order.QrContent)?.AccountName,
-            AccountNumber = ReadQr(order.QrContent)?.AccountNumber,
+            AccountName = qr?.AccountName,
+            AccountNumber = qr?.AccountNumber,
             CreatedAt = order.CreatedAt
         };
     }
 
     public static OrderDto From(OrderReadModel order)
     {
+        PaymentQr? qr = PaymentQr.ReadStored(order.QrContent);
         return new OrderDto
         {
             Id = order.Id,
@@ -58,28 +59,11 @@ public class OrderDto
             ExpiresAt = order.ExpiresAt,
             PaidAt = order.PaidAt,
             ProviderRef = order.ProviderRef,
-            QrContent = ReadQr(order.QrContent)?.QrContent ?? order.QrContent,
+            QrContent = qr?.QrContent ?? order.QrContent,
             TransferContent = PaymentTransferCode.FromOrderId(order.Id),
-            AccountName = ReadQr(order.QrContent)?.AccountName,
-            AccountNumber = ReadQr(order.QrContent)?.AccountNumber,
+            AccountName = qr?.AccountName,
+            AccountNumber = qr?.AccountNumber,
             CreatedAt = order.CreatedAt
         };
-    }
-
-    private static PaymentQr? ReadQr(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value) || !value.StartsWith('{'))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<PaymentQr>(value);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 }

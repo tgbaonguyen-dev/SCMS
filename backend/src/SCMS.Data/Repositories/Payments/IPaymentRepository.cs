@@ -4,6 +4,7 @@ namespace SCMS.Data.Repositories.Payments;
 
 public interface IPaymentRepository
 {
+    void ClearTracking();
     Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default);
     Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
@@ -17,15 +18,16 @@ public interface IPaymentRepository
     Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(CancellationToken ct = default);
     Task<Payment?> GetDuplicatePaymentForUpdateAsync(int id, CancellationToken ct = default);
     Task<Enrollment?> GetAwaitingRefundEnrollmentForUpdateAsync(int id, CancellationToken ct = default);
+    Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default);
     Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default);
     Task<long> GetReceivedAmountAsync(int orderId, CancellationToken ct = default);
     Task<Payment?> GetFirstUnresolvedPaymentAsync(int orderId, CancellationToken ct = default);
     Task<bool> HasPendingDifferenceAsync(int sourceOrderId, CancellationToken ct = default);
     Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default);
-    Task<int> CountReservedSeatsAsync(int classId, CancellationToken ct = default);
+    Task<List<int>> GetReviewStaffIdsAsync(CancellationToken ct = default);
     Task<DateOnly?> GetLastMembershipEndAsync(int memberId, int excludeId, CancellationToken ct = default);
     Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, CancellationToken ct = default);
-    Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime before, CancellationToken ct = default);
+    Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime now, DateTime retryBefore, CancellationToken ct = default);
     Task<(IReadOnlyList<InvoiceReadModel> Items, int TotalCount)> GetInvoicesAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? keyword,
         int page, int pageSize, CancellationToken ct = default);

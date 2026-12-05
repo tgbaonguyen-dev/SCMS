@@ -40,6 +40,7 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:Default", settings.ConnectionString);
             builder.UseSetting("Email:Mode", "Pickup");
             builder.UseSetting("Email:PickupDirectory", _mailbox);
+            builder.UseSetting("PayOs:Mode", "Fake");
             builder.UseSetting("PayOs:FakeChecksumKey", "payment-integration-checksum");
         });
         Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -64,6 +65,13 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         using IServiceScope scope = _factory!.Services.CreateScope();
         PaymentMaintenanceService job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
         await job.ExpirePendingOrdersAsync();
+    }
+
+    public async Task RunPaymentReconciliationAsync()
+    {
+        using IServiceScope scope = _factory!.Services.CreateScope();
+        PaymentMaintenanceService job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
+        await job.ReconcileOrdersAsync();
     }
 
     public async Task<int> CountAsync(string sql)

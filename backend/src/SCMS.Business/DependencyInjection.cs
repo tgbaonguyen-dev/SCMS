@@ -71,7 +71,7 @@ public static class DependencyInjection
 
         // Payment services
         services.AddOptions<PayOsOptions>().Bind(configuration.GetSection("PayOs"))
-            .Validate(options => options.Mode != "PayOs" ||
+            .Validate(options => !string.Equals(options.Mode, "PayOs", StringComparison.OrdinalIgnoreCase) ||
                 (!string.IsNullOrWhiteSpace(options.ClientId) &&
                  !string.IsNullOrWhiteSpace(options.ApiKey) &&
                  !string.IsNullOrWhiteSpace(options.ChecksumKey) &&
