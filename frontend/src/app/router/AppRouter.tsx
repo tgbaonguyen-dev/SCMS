@@ -25,6 +25,10 @@ import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
 import { SessionTrainingWorkspacePage } from '@/pages/coach/SessionTrainingWorkspacePage'
 import type { ReportTabType } from '@/features/reporting/types/manager.types'
 import { AuditLogsPage } from '@/pages/manager/AuditLogsPage'
+import { CoursesManagePage } from '@/pages/manager/CoursesManagePage'
+import { EquipmentCatalogPage } from '@/pages/manager/EquipmentCatalogPage'
+import { RoomsManagePage } from '@/pages/manager/RoomsManagePage'
+import { SportsManagePage } from '@/pages/manager/SportsManagePage'
 import { ManagerDashboardPage } from '@/pages/manager/ManagerDashboardPage'
 import { ManagerReportsPage } from '@/pages/manager/ManagerReportsPage'
 import { ManagerReviewsPage } from '@/pages/manager/ManagerReviewsPage'
@@ -80,6 +84,10 @@ function getDetailId(pathname: string, prefix: string): string | undefined {
 
 const managementPages = {
   [ROUTES.MANAGER.MEMBERS]: MembersManagementPage,
+  [ROUTES.MANAGER.SPORTS]: SportsManagePage,
+  [ROUTES.MANAGER.ROOMS]: RoomsManagePage,
+  [ROUTES.MANAGER.EQUIPMENT]: EquipmentCatalogPage,
+  [ROUTES.MANAGER.COURSES]: CoursesManagePage,
   [ROUTES.MANAGER.STAFF]: StaffManagementPage,
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
   [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
@@ -186,6 +194,10 @@ export function AppRouter() {
       [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý (G01) | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
+      [ROUTES.MANAGER.SPORTS]: 'Kinetra — Quản lý môn học (G06) | SCMS',
+      [ROUTES.MANAGER.ROOMS]: 'Kinetra — Quản lý phòng tập (G07) | SCMS',
+      [ROUTES.MANAGER.EQUIPMENT]: 'Kinetra — Danh mục thiết bị (G08) | SCMS',
+      [ROUTES.MANAGER.COURSES]: 'Kinetra — Khóa học & đề cương (G09) | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV (G18) | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý (G15) | SCMS',
@@ -459,6 +471,10 @@ export function AppRouter() {
 
     case ROUTES.MANAGER.MEMBERS:
     case ROUTES.MANAGER.STAFF:
+    case ROUTES.MANAGER.SPORTS:
+    case ROUTES.MANAGER.ROOMS:
+    case ROUTES.MANAGER.EQUIPMENT:
+    case ROUTES.MANAGER.COURSES:
     case ROUTES.MANAGER.PERMISSIONS:
     case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:

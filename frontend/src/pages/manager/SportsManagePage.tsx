@@ -1,0 +1,213 @@
+import { useCallback, useState, type FormEvent } from 'react'
+import { StatusDot } from '@/components/domain/StatusDot'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { ManagementHeading, ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
+import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { Button } from '@/components/ui/Button'
+import { TextField } from '@/components/ui/TextField'
+import { createSport, deleteSport, getSport, listSports, updateSport } from '@/features/catalog/api/catalogApi'
+import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
+import { CatalogField, CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
+import { CatalogRecordDialog } from '@/features/catalog/components/CatalogRecordDialog'
+import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
+import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
+import { useFormInstance } from '@/features/catalog/hooks/useFormInstance'
+import { isOutdated, sameSportContent, toSportInput } from '@/features/catalog/schemas/catalogRecords'
+import { validateSport, type FieldErrors, type SportDraft } from '@/features/catalog/schemas/catalogValidation'
+import type { SportDto } from '@/features/catalog/types/catalog.types'
+import { useToast } from '@/hooks/useToast'
+
+const columns = ['Tên môn học', 'Số khóa học', 'Trạng thái', 'Thao tác']
+
+interface SportFormProps {
+  onClose: () => void
+  onSaved: (message: string) => void
+  /** The list behind the dialog no longer matches the server. */
+  onOutdated: () => void
+}
+
+/** Create when `sportId` is absent; otherwise edit, starting from the sport's latest detail. */
+function SportFormDialog({ sportId, ...props }: SportFormProps & { sportId?: number }) {
+  return sportId === undefined ? <SportForm {...props} /> : <SportEditDialog sportId={sportId} {...props} />
+}
+
+function SportEditDialog({ sportId, ...props }: SportFormProps & { sportId: number }) {
+  const load = useCallback((signal: AbortSignal) => getSport(sportId, signal), [sportId])
+  return (
+    <CatalogRecordDialog title="Sửa môn học" load={load} onClose={props.onClose} onOutdated={props.onOutdated}>
+      {(sport, reload) => <SportForm sport={sport} onReload={reload} {...props} />}
+    </CatalogRecordDialog>
+  )
+}
+
+function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormProps & {
+  sport?: SportDto
+  onReload?: () => void
+}) {
+  const [stale, setStale] = useState(false)
+  const [draft, setDraft] = useState<SportDraft>({
+    name: sport?.name ?? '',
+    description: sport?.description ?? '',
+    imageUrl: sport?.imageUrl ?? '',
+  })
+  const [errors, setErrors] = useState<FieldErrors<keyof SportDraft>>({})
+  const { pending, error, run } = useCatalogMutation()
+  const set = (patch: Partial<SportDraft>) => setDraft((previous) => ({ ...previous, ...patch }))
+  const close = () => { if (!pending) onClose() }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const result = validateSport(draft, sport?.imageUrl)
+    setErrors(result.errors ?? {})
+    if (!result.value) return
+    const input = result.value
+    void run(async () => {
+      if (!sport) {
+        await createSport(input)
+        onSaved('Đã thêm môn học')
+        return
+      }
+      try {
+        const latest = await getSport(sport.id)
+        if (!sameSportContent(latest, sport)) {
+          setStale(true)
+          onOutdated()
+          return
+        }
+        // No status in the body: a status changed elsewhere stays as it is.
+        await updateSport(sport.id, input)
+        onSaved('Đã cập nhật môn học')
+      } catch (failure) {
+        if (isOutdated(failure)) onOutdated()
+        throw failure
+      }
+    })
+  }
+
+  return (
+    <ManagementDialog title={sport ? 'Sửa môn học' : 'Thêm môn học'} onClose={close}>
+      <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+        <CatalogWriteError message={error} />
+        {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
+        <TextField label="Tên môn học" required value={draft.name} maxLength={150} error={errors.name}
+          onChange={(event) => set({ name: event.target.value })} />
+        <CatalogField label="Mô tả" error={errors.description}>
+          {(field) => <textarea {...field} rows={4} maxLength={2000} value={draft.description}
+            onChange={(event) => set({ description: event.target.value })} />}
+        </CatalogField>
+        <TextField label="Đường dẫn ảnh" type="url" value={draft.imageUrl} maxLength={1000}
+          placeholder="https://…" error={errors.imageUrl}
+          onChange={(event) => set({ imageUrl: event.target.value })} />
+        <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
+      </form>
+    </ManagementDialog>
+  )
+}
+
+export function SportsManagePage() {
+  const { showToast } = useToast()
+  const list = useCatalogList(listSports, { status: '' })
+  const form = useFormInstance<{ sportId?: number }>()
+  const [confirm, setConfirm] = useState<{ sport: SportDto; action: 'deactivate' | 'delete' }>()
+  const write = useCatalogMutation()
+
+  // Page-level writes end here and leave any open form alone; a form closes only itself.
+  function saved(title: string) {
+    write.clearError()
+    showToast({ variant: 'success', title })
+    list.reload()
+  }
+
+  // After any failed write the row may be outdated (or the outcome unknown), so read the list again.
+  const writeThenRefresh = (task: () => Promise<void>) => void write.run(async () => {
+    try {
+      await task()
+    } catch (failure) {
+      list.reload()
+      throw failure
+    }
+  })
+
+  // The row only identifies the sport: the body comes from its latest detail, with status replaced.
+  const setStatus = (sport: SportDto, status: SportDto['status']) => writeThenRefresh(async () => {
+    const latest = await getSport(sport.id)
+    if (latest.status === status) {
+      saved('Môn học đã ở trạng thái này, không cần thay đổi')
+      return
+    }
+    await updateSport(latest.id, { ...toSportInput(latest), status })
+    saved(status === 'ACTIVE' ? 'Môn học đã được sử dụng lại' : 'Đã ngừng sử dụng môn học')
+  })
+
+  const remove = (sport: SportDto) => writeThenRefresh(async () => {
+    await deleteSport(sport.id)
+    saved('Đã xóa môn học')
+  })
+
+  return (
+    <>
+      <ManagementHeading title="Quản lý môn học"
+        description="Danh mục bộ môn tại trung tâm, làm cơ sở tạo khóa học và khai báo môn phù hợp cho phòng."
+        action={<Button onClick={() => form.open({})}>Thêm môn học</Button>} />
+      <CatalogFilterBar label="Tìm môn học" placeholder="Tìm theo tên môn…" searchText={list.searchText}
+        onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
+        <select aria-label="Trạng thái môn học" className={managementControl} value={list.query.status}
+          onChange={(event) => list.setFilter({ status: event.target.value })}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="ACTIVE">Đang sử dụng</option>
+          <option value="INACTIVE">Ngừng sử dụng</option>
+        </select>
+      </CatalogFilterBar>
+      <CatalogWriteError message={write.error} />
+      <ManagementTable label="Danh sách môn học" headers={columns} busy={list.resource.status === 'loading'}
+        footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
+        {list.data?.items.length ? list.data.items.map((sport) => (
+          <tr key={sport.id} className={managementRow}>
+            <td className={`${managementCell} max-w-[360px]`}>
+              <span className="block font-semibold text-text-primary">{sport.name}</span>
+              {sport.description && <span className="block truncate text-xs text-text-muted">{sport.description}</span>}
+            </td>
+            <td className={managementCell}>{sport.courseCount} khóa học</td>
+            <td className={managementCell}>
+              <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="text-text-secondary"
+                label={sport.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'} />
+            </td>
+            <td className={`${managementCell} space-x-2 whitespace-nowrap`}>
+              <Button variant="secondary" aria-label={`Sửa môn ${sport.name}`} onClick={() => form.open({ sportId: sport.id })}>Sửa</Button>
+              {sport.status === 'ACTIVE'
+                ? <Button variant="secondary" disabled={write.pending} aria-label={`Ngừng sử dụng môn ${sport.name}`}
+                    onClick={() => setConfirm({ sport, action: 'deactivate' })}>Ngừng sử dụng</Button>
+                : <Button variant="secondary" disabled={write.pending} aria-label={`Sử dụng lại môn ${sport.name}`}
+                    onClick={() => setStatus(sport, 'ACTIVE')}>Sử dụng lại</Button>}
+              <Button variant="ghost" disabled={write.pending} aria-label={`Xóa môn ${sport.name}`}
+                onClick={() => setConfirm({ sport, action: 'delete' })}>Xóa</Button>
+            </td>
+          </tr>
+        )) : (
+          <ManagementTableState columns={columns.length} resource={list.resource}
+            unavailable="Danh sách môn học chưa khả dụng." onRetry={list.reload}
+            empty={list.isFiltered ? 'Không có môn học phù hợp với bộ lọc.' : 'Chưa có môn học nào.'}
+            onClear={list.isFiltered ? list.clear : undefined} />
+        )}
+      </ManagementTable>
+      {form.current && (() => {
+        const { key, value } = form.current
+        return (
+          <SportFormDialog key={key} sportId={value.sportId} onClose={() => form.close(key)}
+            onOutdated={list.reload} onSaved={(title) => { form.close(key); saved(title) }} />
+        )
+      })()}
+      {confirm && (confirm.action === 'delete' ? (
+        <CatalogConfirm title={`Xóa môn ${confirm.sport.name}?`}
+          description="Chỉ xóa được môn chưa có khóa học. Môn đã có khóa học hãy chuyển sang Ngừng sử dụng."
+          confirmLabel="Xóa môn" onCancel={() => setConfirm(undefined)}
+          onConfirm={() => { remove(confirm.sport); setConfirm(undefined) }} />
+      ) : (
+        <CatalogConfirm eyebrow="XÁC NHẬN THAY ĐỔI TRẠNG THÁI" title={`Ngừng sử dụng môn ${confirm.sport.name}?`}
+          description="Môn sẽ không chọn được cho khóa học mới hoặc phòng. Khóa học, lớp và phòng hiện có không thay đổi."
+          confirmLabel="Ngừng sử dụng" onCancel={() => setConfirm(undefined)}
+          onConfirm={() => { setStatus(confirm.sport, 'INACTIVE'); setConfirm(undefined) }} />
+      ))}
+    </>
+  )
+}

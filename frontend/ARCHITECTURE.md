@@ -288,6 +288,21 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 - C09 dùng `facilityRoomsApi.ts` để lấy chi tiết phòng và thiết bị, dùng hàm POST từ `supportApi.ts` để gửi phiếu. Nơi gọi truyền vai trò/quyền hiện tại, `titlePolicy`, `onClose` và `onSubmitted`. Phòng và thiết bị đều bắt buộc theo UC17, validator và CHECK PostgreSQL. Backend đã kiểm tra thiết bị thuộc phòng, siết giới hạn `UC17` (`150`/`2.000` ký tự), chuyển trạng thái 1 chiều `NEW → IN_PROGRESS → DONE`, khóa phiếu `DONE` và tạo thông báo `TICKET_REPLIED`/`TICKET_UPDATED` (còn chờ thực thi quyền động `ticket.facility`/`ticket.handle` từ `SCMS-18`). Đã chốt tiêu đề C09 nhập tay (`manual`), điểm mở ở sidebar Cổng HLV và đồng bộ giới hạn `150`/`2.000` cho `C09`/`R10`/`M12` ở PR FE sau.
 - Khi ghép SCMS-40, giữ hai URL đã đăng ký và thêm route, chính sách vai trò, mục menu và page của từng danh mục đã hoạt động tại `routes.ts`, `portalAccess.ts` và `AppRouter.tsx`. Đối chiếu DTO đọc phòng với `facilityRoomsApi.ts` và kiểm tra lại điều hướng theo vai trò. Các luồng chặn phòng/ngày nghỉ chỉ gắn khi phần tương ứng đã sẵn sàng.
 
+### Danh mục Quản lý G06–G09 (SCMS-40)
+
+- Route `/manager/{sports,rooms,equipment,courses}` khai báo trong `config/routes.ts`, `portalAccess.ts` (nhóm menu "Danh mục", chỉ vai trò Quản lý) và `managementPages` của `AppRouter`.
+- `features/catalog/`: `types/catalog.types.ts` (DTO), `api/catalogApi.ts` (adapter), `schemas/catalogValidation.ts`, `hooks/{useCatalogList,useCatalogMutation}`, `components/` (form phòng, chi tiết phòng, điều khiển và hộp xác nhận). `CatalogConfirm` bọc `ConfirmDestructiveModal` trong `<dialog>` để có bẫy focus và phím Escape.
+- Bốn trang không có biến thể "chưa khả dụng"/mock: lỗi đọc hiện tại bảng, lỗi ghi (gồm 403) hiện tại biểu mẫu hoặc đầu trang và giữ dữ liệu đang nhập.
+- **Ghi danh mục (G06–G09):** không dựng `PUT` từ hàng danh sách. Đổi trạng thái: `getSport`/`getRoom` rồi `toSportInput`/`toRoomInput` (`schemas/catalogRecords.ts`) và chỉ thay `status`. Sửa: `CatalogRecordDialog` đọc chi tiết trước khi tạo form; trước khi lưu đọc lại và so `sameSportContent`/`sameRoomContent`/`sameCourseContent`/`sameEquipmentContent`; khác thì không ghi. Đây là phát hiện thay đổi phía client, không phải khóa đồng thời; khe GET–PUT vẫn còn.
+- Biểu mẫu tạo/sửa của bốn trang và dialog chi tiết phòng dùng `useFormInstance`: mỗi lần mở có `key` riêng, hoàn tất muộn chỉ đóng đúng lần mở đó. Mỗi hook đếm riêng, nên các dialog anh em trong cùng trang phải thêm tiền tố vào `key` (như `form-`, `detail-` ở trang phòng). Thao tác cấp trang (đổi trạng thái, xóa, ngừng mở) không đụng biểu mẫu. Mở tự động (chi tiết sau khi tạo phòng) dùng `openIfIdle`, không thay dialog đang giữ.
+- `RoomImage` hiển thị khung thay thế khi thiếu hoặc không tải được ảnh.
+- **Giao diện đọc phòng/thiết bị dùng lại (cho `SCMS-33`, `C09`, M12):** từ `features/catalog/api/catalogApi.ts`:
+  - `listRooms({ search?, sportId?, status?, minCapacity?, page?, pageSize? }, signal)` → `PagedResult<RoomListItemDto>`, mỗi phòng đã kèm `equipments[]`.
+  - `getRoom(id, signal)` → `RoomDetailDto` (thêm `closures[]` đang hiệu lực). Dùng `equipments[]` để chỉ cho chọn thiết bị thuộc phòng.
+  - `listEquipment({ search?, category?, page?, pageSize? }, signal)`, `getEquipment(id, signal)`.
+  - `listAll(listRooms | listEquipment, signal)` đọc hết các trang (API giới hạn 100 mỗi trang).
+  - Mọi vai trò đã đăng nhập đọc được; ID là số. `features/support/api/supportApi.ts` chưa đổi, chủ sở hữu chuyển sang adapter này khi tích hợp.
+
 > **16 frame ở trang `08 · UI States & Edge Cases` trên Figma** không phải 16 trang riêng lẻ, mà là các **trạng thái hiển thị** (`loading`, `empty`, `blocked`, `conflict`, `expired`, `anomaly`) nằm bên trong chính các màn hình tương ứng (`A01`, `A02`, `A05`, `P03`, `M01`, `M06`, `M13`, `R01`, `R05`, `R08`, `G10`, `C05`) kết hợp với bộ pattern trong `components/feedback/`.
 
 ---

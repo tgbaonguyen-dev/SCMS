@@ -201,6 +201,40 @@ Các thao tác Cổng Học viên sau có chốt bỏ kết quả khi phiên đ�
 - **Xác nhận độc lập sau khắc phục (05/12):** reviewer tự chạy `lint`, `tsc -b`, `build`, `build.py vi`, `git diff --check` (đạt), chạy lại bộ 16 ca (16/16) và 2 ca bổ sung (2/2); các bộ hồi quy khác chỉ soát bằng chứng.
 - Script kiểm thử nằm ngoài repo (`reports/scms-32/`, `reports/scms-32-delta/`, `reports/scms-32-review/`, `reports/scms-32-remediation/`).
 
+## 3d. SCMS-40: Danh mục Quản lý G06–G09 (04–05/12/2026)
+
+Nhánh `feat/catalog-manager-operations`. Chỉ sửa frontend và tài liệu.
+
+- **Review độc lập cuối (05/12): READY FOR PR**, không còn phát hiện chặn. Nhánh chưa commit, chưa tạo PR, chưa merge. Trước khi push/tạo PR cần kiểm tra lại `origin/dev` và PR #71/#72.
+- **Nghiệm thu Jira: chưa đầy đủ.** READY FOR PR chỉ nói phần mã của nhánh đủ điều kiện mở PR. Tiêu chí tạo chuỗi Môn → Phòng → Thiết bị → Khóa học từ giao diện Quản lý đã đạt; `G13`/`G14` trong mô tả task chưa làm; mở lại khóa, tải tệp ảnh và nhật ký ghi danh mục còn phụ thuộc Backend. Chưa nên chuyển `SCMS-40` sang `Done`.
+
+- **Đã làm:** `G06` Môn học (`/manager/sports`), `G07` Phòng (`/manager/rooms`, gồm môn phù hợp, ảnh bằng URL, thiết bị của phòng, lịch chặn chỉ xem), `G08` Danh mục thiết bị (`/manager/equipment`), `G09` Khóa học & đề cương (`/manager/courses`), nối 100% API thật.
+- **Theo hợp đồng hiện có:** không hiển thị số lớp đang mở và Huấn luyện viên theo môn (G06); không có tải tệp ảnh (UC20/UC21 ghi tải tệp, API chỉ nhận URL); không có xóa thiết bị, không có cột báo hỏng ở G08 (xử lý phiếu thuộc R10/`SCMS-33`); **không có "Mở lại" khóa học** (UC22 yêu cầu, API chưa có); sĩ số tối đa thuộc lớp.
+- **Lưu ý:** `PUT /api/rooms/{id}/equipment` thay toàn bộ danh sách. Giao diện đọc lại phòng trước khi gửi và từ chối ghi nếu danh sách đã đổi; đây không phải khóa đồng thời phía server.
+- **Sửa sau review độc lập (05/12), nền `178555d`:** đổi trạng thái môn/phòng đọc chi tiết mới nhất rồi chỉ thay `status`; đọc lỗi thì không gửi `PUT`; đã đúng trạng thái đích thì không ghi; ghi lỗi thì tải lại danh sách. Form sửa môn/phòng mở từ chi tiết mới nhất, đọc lại trước khi lưu và **không ghi** nếu nội dung đã đổi; trạng thái đổi ở nơi khác được giữ. `G07` bốn cột từ `1440px`, ảnh hỏng có khung thay thế ở thẻ và chi tiết.
+- **Sửa sau review cuối (05/12):** form sửa `G08` (thiết bị) và `G09` (khóa học) áp cùng cơ chế: mở từ chi tiết mới nhất, đọc lại trước khi lưu, so mọi trường sửa được và **không ghi** nếu đã khác; trạng thái khóa không nằm trong `PUT` nên được giữ. Thao tác hoàn tất muộn chỉ đóng đúng biểu mẫu đã khởi tạo nó (`G06`–`G09`), không làm mất nội dung đang nhập ở biểu mẫu mở sau.
+- **Dialog chi tiết phòng (05/12):** mỗi lần mở có định danh riêng; lưu thiết bị bị đóng cưỡng bức không còn chặn các lần mở sau, và tạo phòng hoàn tất muộn không thay dialog chi tiết hay biểu mẫu đang dùng.
+- **Trùng key dialog phòng (05/12):** biểu mẫu và dialog chi tiết dùng key có tiền tố riêng (`form-`, `detail-`), nên tạo, sửa và “Quay lại” đóng đúng biểu mẫu kể cả sau một lần đóng cưỡng bức.
+- **Nợ của component dùng chung (hoãn):** bấm Escape liên tiếp có thể đóng `ManagementDialog` khi request đang chạy; request vẫn tiếp tục, và lỗi (K1) hoặc cảnh báo xung đột (K2) của lần lưu đó không hiển thị cho người dùng.
+- **Hạn chế giao diện dialog phòng còn lại (không chặn):**
+  - P1: sau một lần đóng cưỡng bức bằng Escape, dialog ẩn vẫn được tính là đang giữ, nên phòng mới tạo sau đó không tự mở chi tiết (UC21 bước 4).
+  - P2: chi tiết phòng mới tạo có thể mở đè lên hộp xác nhận đổi trạng thái đang hiển thị; hộp xác nhận vẫn còn nguyên.
+  - Sau khi lưu thiết bị, phần thông tin phòng trong dialog không được đọc lại.
+  - Đọc danh mục thiết bị bị lỗi thì cả chi tiết phòng và lịch chặn không hiển thị.
+  - Thông báo lưu thiết bị thành công nằm dưới lớp nền của dialog nên bị mờ.
+- **Hạn chế nhỏ khác (không chặn):** `G09` ngừng mở/xóa thất bại không tải lại danh sách; xem đề cương dùng dữ liệu của hàng danh sách; ô nhập vẫn gõ được khi đang lưu.
+- **Giới hạn đồng thời còn lại:** API không có phiên bản/ETag/`If-Match`. Thay đổi do người khác lưu **giữa lần GET kiểm tra và lần PUT** vẫn bị ghi đè (người ghi sau thắng); áp dụng cho `G06`–`G09` và thiết bị của phòng. Đây là phát hiện bản cũ phía client, không phải khóa đồng thời nguyên tử; muốn chặn triệt để cần Backend kiểm tra phiên bản.
+- **Phụ thuộc Backend khác:** các thao tác ghi danh mục chưa ghi `audit_logs` (UC20–UC22), nên bản ghi bị ghi đè không khôi phục được từ nhật ký.
+- **Kiểm chứng (05/12):** `oxlint`, `tsc -b && vite build` pass; kiểm tra khắc phục 21/21 (trước khi sửa 1/21); kiểm tra `G08`/`G09` và hoàn tất muộn 34/34 (trước khi sửa 4/34); hồi quy danh mục 37/37 bước Chromium trên API thật và PostgreSQL 17 cách ly, mock off (chạy trước khi sửa hai dòng key dialog phòng, không chạy lại sau đó). Sau khi sửa key, trên cả bản dev và bản build production: ca trùng key 5/5, tạo/sửa/“Quay lại” 3/3, dialog phòng 6/6, hai ca vòng đời dialog (D1, D2) đạt. Giới hạn: chỉ Chromium headless, Escape giả lập. Một số bước thay phản hồi (500, 404, 409, 403, mất mạng, tải chậm) nên chỉ chứng minh hành vi giao diện.
+
+**`G13`/`G14` chưa triển khai, cần nhóm quyết định:**
+
+- Lỗi đã tái hiện ở `POST /api/room-closures` (`178555d`): đổi buổi sang phòng sai môn và vào ngày nghỉ lễ vẫn trả `201`.
+- Còn thiếu ở Backend so với UC25/UC26: sửa lần chặn và kỳ nghỉ; lưu lần chặn trước rồi giữ hàng đợi buổi chưa xử lý qua tải lại; lịch sử buổi đã xử lý; áp đủ chính sách UC30 (12 giờ, lý do khẩn cấp, phòng đủ chỗ và đúng môn, email, nhật ký). Hủy chặn không tự khôi phục buổi.
+- Quyết định: (a) giữ UC25/UC26 và bổ sung Backend (đề xuất), hoặc (b) chấp nhận mô hình hiện tại (tạo kèm xử lý mọi buổi trong một lần) rồi cập nhật SRS/Jira/Figma, vẫn phải chốt chính sách 12 giờ/khẩn cấp và kiểm tra phòng. Không mô phỏng sửa bằng xóa rồi tạo lại.
+
+---
+
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
 ```
@@ -303,7 +337,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
    - **Các màn còn trống (nhận task trên Jira/báo nhóm trước để tránh trùng):**
      - Quầy lễ tân: `R05`.
      - Cổng HLV: `C01`, `C02`.
-     - Cổng Quản lý: `G06`–`G14`.
+     - Cổng Quản lý: `G10`–`G14` (`G06`–`G09` đã làm ở nhánh `SCMS-40`, READY FOR PR, chưa merge; `G13`/`G14` chờ quyết định, mục 3d).
      - Hoàn thiện & tích hợp: đăng ký mọi màn nội bộ mới vào `portalAccess.ts` + `InternalPortalRoute` (không tạo `<DashboardLayout>` lồng thêm); chuyển `X01` cho nhân sự sang `InternalPortalLayout`; ẩn menu `C05` theo `ai.recommend` khi bật RBAC (`UC49` ngoại lệ 5); nối API thật cho `G02`–`G03` (khi có `SCMS-21`), `G04` (khi có `SCMS-18`), `M06`/`M11`/`R06`–`R08`/`R11` (khi có BE Flow 3) và `G01`/`G15`–`G17` (khi có BE Báo cáo/Audit/Cấu hình).
    - **`SCMS-24` còn lại (mục 3b):** nối M03 khi `SCMS-20` xong; phối hợp router/auth cho thông báo sau đổi Email và chuyển hướng bổ sung người liên hệ khẩn cấp; chốt API upload ảnh đại diện.
 4. **Tài liệu & Báo cáo:** vẽ bổ sung 14 biểu đồ còn trống trong SRS, duyệt dần Phụ lục E khi hoàn thiện từng UC, và xuất bản SRS tiếng Anh nếu cần (`tools/build.py en`).
