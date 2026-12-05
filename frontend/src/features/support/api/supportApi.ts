@@ -60,6 +60,9 @@ export interface BackendRoomEquipmentDto {
   equipmentId: number
   equipmentName: string
   quantity?: number
+  category?: string
+  totalQty?: number
+  brokenQty?: number
 }
 
 /** Matches RoomListItemDto */
@@ -97,6 +100,11 @@ export function mapUiCategoryToApiCode(
     default:
       return 'OTHER'
   }
+}
+
+export function mapUiStatusToApiCode(status: TicketStatus): 'NEW' | 'IN_PROGRESS' | 'DONE' {
+  if (status === TICKET_STATUS.InProgress) return 'IN_PROGRESS'
+  return status === TICKET_STATUS.Done ? 'DONE' : 'NEW'
 }
 
 function mapApiCategoryToUi(category: string): TicketCategory {
@@ -212,11 +220,34 @@ export function replySupportTicketApi(
 /** UC21 / UC17 — GET /api/rooms (Authorize) */
 export function getFacilityRoomsApi(
   signal?: AbortSignal,
+  page = 1,
 ): Promise<PagedResult<BackendRoomDto>> {
   return httpRequest<PagedResult<BackendRoomDto>>('/api/rooms', {
     method: 'GET',
     auth: true,
-    query: { page: 1, pageSize: 100 },
+    query: { page, pageSize: 100 },
+    signal,
+  })
+}
+
+/** Every room, following the server page size limit of 100. */
+export async function getAllFacilityRoomsApi(signal?: AbortSignal): Promise<BackendRoomDto[]> {
+  const rooms: BackendRoomDto[] = []
+  for (let page = 1; ; page += 1) {
+    const result = await getFacilityRoomsApi(signal, page)
+    rooms.push(...result.items)
+    if (result.items.length === 0 || rooms.length >= result.totalCount) return rooms
+  }
+}
+
+/** UC21 — GET /api/rooms/{id}: the equipment actually installed in one room. */
+export function getFacilityRoomDetailApi(
+  roomId: number | string,
+  signal?: AbortSignal,
+): Promise<BackendRoomDto> {
+  return httpRequest<BackendRoomDto>(`/api/rooms/${encodeURIComponent(String(roomId))}`, {
+    method: 'GET',
+    auth: true,
     signal,
   })
 }

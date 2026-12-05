@@ -1,19 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
+  formatMembershipDate,
+  isMembershipPurchaseAvailable,
   mapMembershipPreviewDtoToUi,
   previewMembershipCheckoutApi,
+  todayInVietnamIso,
+  type BackendMembershipPreviewResponse,
 } from '@/features/membership/api/membershipApi'
-import type { MembershipCheckoutPreview } from '@/features/membership/types/membership.types'
+import {
+  MEMBERSHIP_STATUS,
+  type MembershipCheckoutPreview,
+} from '@/features/membership/types/membership.types'
+import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { ApiError } from '@/lib/http/httpClient'
 import { formatVnd } from '@/utils/currency'
-import { formatDateVn } from '@/utils/date'
 
 export interface BuyMembershipConfirmPageProps {
   initialPlanId?: string
@@ -21,65 +29,139 @@ export interface BuyMembershipConfirmPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
+type PreviewRead =
+  | { key: string; status: 'loading' }
+  | { key: string; status: 'error'; message: string }
+  | { key: string; status: 'ready'; dto: BackendMembershipPreviewResponse }
+
 /**
  * Screen: M05 · Xác nhận mua gói thành viên | UC15 | Figma: 04 · Role — Member (36:282)
  */
-export function BuyMembershipConfirmPage({
+export function BuyMembershipConfirmPage(props: BuyMembershipConfirmPageProps) {
+  const { session } = useAuth()
+  // Selection, preview and errors never carry over to another account or entry.
+  return <CheckoutScreen key={`${session?.user.id}:${props.initialPlanId}`} {...props} />
+}
+
+function CheckoutScreen({
   initialPlanId,
   onNavigate,
   onLoggedOut,
 }: BuyMembershipConfirmPageProps) {
-  const { plans, membershipSummary, getMembershipCheckoutPreview, createMembershipOrder } =
-    useMemberPortal()
+  const {
+    plans,
+    plansStatus,
+    reloadPlans,
+    reloadMemberships,
+    membershipHistory,
+    getMembershipCheckoutPreview,
+    createMembershipOrder,
+  } = useMemberPortal()
   const { showToast } = useToast()
 
   const [selectedPlanId, setSelectedPlanId] = useState<string>(initialPlanId ?? '')
-  const [apiPreview, setApiPreview] = useState<MembershipCheckoutPreview | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [read, setRead] = useState<PreviewRead | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const mountedRef = useRef(true)
   const [errorState, setErrorState] = useState<{
     message: string
     existingOrderId?: string
+    conflict?: boolean
   } | null>(null)
 
-  const effectivePlanId =
-    selectedPlanId && plans.some((p) => p.id === selectedPlanId)
-      ? selectedPlanId
-      : (plans[0]?.id ?? '')
-
-  const activePlan = plans.find((p) => p.id === effectivePlanId) ?? null
-  const hasActiveOrQueued = Boolean(membershipSummary.chainEndDateIso)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
-    if (env.useMockApi || !activePlan) return
+    const timer = window.setTimeout(() => {
+      void reloadPlans()
+      void reloadMemberships()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [reloadPlans, reloadMemberships])
+
+  // A requested plan that is no longer on sale is reported, never silently replaced.
+  const activePlan = selectedPlanId
+    ? (plans.find((p) => p.id === selectedPlanId) ?? null)
+    : (plans[0] ?? null)
+  const requestedPlanMissing = Boolean(selectedPlanId) && plansStatus === 'ready' && !activePlan
+  const planId = activePlan?.id ?? ''
+  const previewKey = `${planId}:${attempt}`
+
+  useEffect(() => {
+    if (env.useMockApi || !planId) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void previewMembershipCheckoutApi({ planId: Number(activePlan.id) }, controller.signal)
-        .then((dto) => setApiPreview(mapMembershipPreviewDtoToUi(activePlan, dto, hasActiveOrQueued)))
-        .catch(() => setApiPreview(null))
+      setRead({ key: previewKey, status: 'loading' })
+      const request = () =>
+        previewMembershipCheckoutApi({ planId: Number(planId) }, controller.signal)
+      // The preview only reads, so it is safe to send once more after a token refresh.
+      void request().catch((error: unknown) => {
+        if (error instanceof ApiError && error.code === 'SESSION_REFRESHED') return request()
+        throw error
+      }).then(
+        (dto) => {
+          if (!controller.signal.aborted) setRead({ key: previewKey, status: 'ready', dto })
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted) return
+          setRead({
+            key: previewKey,
+            status: 'error',
+            message:
+              error instanceof ApiError ? error.message : 'Không thể tính ngày hiệu lực của gói.',
+          })
+        },
+      )
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [activePlan, hasActiveOrQueued])
+  }, [planId, previewKey])
 
-  const preview =
-    (!env.useMockApi && apiPreview && apiPreview.plan.id === effectivePlanId
-      ? apiPreview
-      : null) ?? getMembershipCheckoutPreview(effectivePlanId)
+  // Only a response for the plan on screen counts; real mode never estimates locally.
+  const currentRead = read?.key === previewKey ? read : null
+  let preview: MembershipCheckoutPreview | null = null
+  if (env.useMockApi) {
+    preview = planId ? getMembershipCheckoutPreview(planId) : null
+  } else if (activePlan && currentRead?.status === 'ready') {
+    preview = mapMembershipPreviewDtoToUi(
+      activePlan,
+      currentRead.dto,
+      currentRead.dto.startDate > todayInVietnamIso(),
+    )
+  }
+
+  const hasPendingPayment = membershipHistory.some(
+    (item) => item.status === MEMBERSHIP_STATUS.PendingPayment,
+  )
 
   const handleConfirmCheckout = async () => {
-    if (!preview || isSubmitting) return
+    if (!isMembershipPurchaseAvailable || !preview || preview.exceedsCap) return
+    if (submittingRef.current) return
+    submittingRef.current = true
     setErrorState(null)
     setIsSubmitting(true)
 
     try {
       const result = await createMembershipOrder(preview.plan.id)
+      if (!mountedRef.current) return
       if (!result.ok || !result.data) {
         setErrorState({
           message: result.error ?? 'Không thể tạo đơn mua gói.',
           existingOrderId: result.existingOrderId,
+          conflict: result.errorStatus === 409,
         })
+        // Plan, price or cap may have changed: require a new preview.
+        void reloadPlans()
+        setAttempt((previous) => previous + 1)
         return
       }
 
@@ -90,7 +172,8 @@ export function BuyMembershipConfirmPage({
       })
       onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
     } finally {
-      setIsSubmitting(false)
+      submittingRef.current = false
+      if (mountedRef.current) setIsSubmitting(false)
     }
   }
 
@@ -98,7 +181,7 @@ export function BuyMembershipConfirmPage({
     <MemberPortalLayout
       activeNav="memberships"
       title="XÁC NHẬN MUA GÓI THÀNH VIÊN"
-      subtitle="Kiểm tra thời hạn nối tiếp và xác nhận tạo đơn thanh toán VietQR."
+      subtitle="Kiểm tra thời hạn nối tiếp trước khi thanh toán gói thành viên."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -106,16 +189,18 @@ export function BuyMembershipConfirmPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {plans.map((plan) => {
-            const active = plan.id === preview?.plan.id
+            const active = plan.id === planId
             return (
               <button
                 key={plan.id}
                 type="button"
+                aria-pressed={active}
+                disabled={isSubmitting}
                 onClick={() => {
                   setSelectedPlanId(plan.id)
                   setErrorState(null)
                 }}
-                className={`cursor-pointer rounded-[4px] border px-4 py-2 font-sans text-[13px] font-medium transition-colors ${
+                className={`cursor-pointer rounded-[4px] border px-4 py-2 font-sans text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${
                   active
                     ? 'border-brand-orange bg-brand-orange/15 text-brand-orange'
                     : 'border-border-subtle bg-[#151413] text-text-secondary hover:border-border-strong hover:text-text-primary'
@@ -136,21 +221,76 @@ export function BuyMembershipConfirmPage({
         </button>
       </div>
 
+      {plansStatus === 'loading' && plans.length === 0 && (
+        <p role="status" className="font-sans text-[14px] text-text-secondary">
+          Đang tải danh sách gói...
+        </p>
+      )}
+      {plansStatus === 'error' && (
+        <InlineBanner
+          variant="error"
+          title="Không tải được danh sách gói"
+          description="Vui lòng thử lại."
+          actionLabel="Thử lại"
+          onAction={() => void reloadPlans()}
+        />
+      )}
+      {plansStatus === 'ready' && plans.length === 0 && (
+        <p role="status" className="font-sans text-[14px] text-text-secondary">
+          Hiện chưa có gói thành viên nào đang bán.
+        </p>
+      )}
+      {requestedPlanMissing && plans.length > 0 && (
+        <InlineBanner
+          variant="warning"
+          title="Gói bạn chọn không còn được bán"
+          description="Vui lòng chọn một gói khác trong danh sách phía trên."
+        />
+      )}
+
+      {hasPendingPayment && (
+        <InlineBanner
+          variant="warning"
+          title="Bạn đang có gói chờ thanh toán"
+          description="Mỗi học viên chỉ có một đơn mua gói chờ thanh toán."
+          actionLabel="Xem gói của tôi"
+          onAction={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}
+        />
+      )}
+
       {errorState && (
         <InlineBanner
           variant="error"
           title="Không thể tạo đơn mua gói"
           description={errorState.message}
-          actionLabel={errorState.existingOrderId ? 'Mở đơn chờ thanh toán' : undefined}
-          onAction={
+          actionLabel={
             errorState.existingOrderId
-              ? () =>
-                  onNavigate(ROUTES.MEMBER.PAYMENT_QR, {
-                    orderId: errorState.existingOrderId ?? '',
-                  })
-              : undefined
+              ? 'Mở đơn chờ thanh toán'
+              : errorState.conflict
+                ? 'Xem gói của tôi'
+                : undefined
+          }
+          onAction={() =>
+            errorState.existingOrderId
+              ? onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: errorState.existingOrderId })
+              : onNavigate(ROUTES.MEMBER.MEMBERSHIPS)
           }
         />
+      )}
+
+      {!env.useMockApi && planId && currentRead?.status === 'error' && (
+        <InlineBanner
+          variant="error"
+          title="Không thể xem trước gói đã chọn"
+          description={currentRead.message}
+          actionLabel="Thử lại"
+          onAction={() => setAttempt((previous) => previous + 1)}
+        />
+      )}
+      {!env.useMockApi && planId && (!currentRead || currentRead.status === 'loading') && (
+        <p role="status" className="font-sans text-[14px] text-text-secondary">
+          Đang tính ngày hiệu lực với máy chủ...
+        </p>
       )}
 
       {preview && (
@@ -187,7 +327,7 @@ export function BuyMembershipConfirmPage({
                   Ngày bắt đầu dự kiến
                 </span>
                 <span className="font-sans text-[14px] text-text-primary">
-                  {formatDateVn(preview.startDateIso)}
+                  {formatMembershipDate(preview.startDateIso)}
                 </span>
               </div>
 
@@ -196,7 +336,7 @@ export function BuyMembershipConfirmPage({
                   Ngày hết hạn mới
                 </span>
                 <span className="text-right font-sans text-[14px] text-text-primary">
-                  {formatDateVn(preview.endDateIso)}{' '}
+                  {formatMembershipDate(preview.endDateIso)}{' '}
                   <span className={preview.exceedsCap ? 'text-status-danger' : 'text-text-secondary'}>
                     (Tổng còn lại: {preview.totalRemainingDaysAfter} / {preview.capDays} ngày)
                   </span>
@@ -228,10 +368,18 @@ export function BuyMembershipConfirmPage({
               <h2 className="font-display text-[22px] font-bold uppercase leading-[1.25] text-text-primary">
                 PHƯƠNG THỨC THANH TOÁN
               </h2>
-              <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                VietQR (NAPAS 24/7) — Quét mã từ ứng dụng ngân hàng. Đơn giữ hiệu lực 15 phút và tự
-                động kích hoạt ngay khi nhận webhook.
-              </p>
+              {isMembershipPurchaseAvailable ? (
+                <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
+                  VietQR (NAPAS 24/7) — Quét mã từ ứng dụng ngân hàng. Đơn giữ hiệu lực 15 phút và
+                  tự động kích hoạt ngay khi nhận webhook.
+                </p>
+              ) : (
+                <InlineBanner
+                  variant="info"
+                  title="Thanh toán VietQR chưa khả dụng"
+                  description="Hệ thống chưa tạo được mã thanh toán nên chưa có đơn nào được tạo. Bạn vẫn xem được ngày hiệu lực và giá của gói."
+                />
+              )}
               <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
                 Lưu ý: Gói thành viên không hoàn tiền sau khi thanh toán và không tự động gia hạn.
               </p>
@@ -241,14 +389,16 @@ export function BuyMembershipConfirmPage({
               type="button"
               variant="primary"
               fullWidth
-              disabled={preview.exceedsCap}
+              disabled={!isMembershipPurchaseAvailable || preview.exceedsCap}
               isLoading={isSubmitting}
               loadingText="ĐANG TẠO ĐƠN VIETQR..."
               onClick={() => {
                 void handleConfirmCheckout()
               }}
             >
-              TẠO MÃ VIETQR · {formatVnd(preview.plan.priceVnd)}
+              {isMembershipPurchaseAvailable
+                ? `TẠO MÃ VIETQR · ${formatVnd(preview.plan.priceVnd)}`
+                : 'THANH TOÁN CHƯA KHẢ DỤNG'}
             </Button>
           </div>
         </section>

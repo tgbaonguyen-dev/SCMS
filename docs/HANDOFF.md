@@ -56,6 +56,7 @@ Cập nhật: 05/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Frontend | **Đã merge lên `dev` (PR #31, #33, #35, #43, #45, #46, #50, #53, #55, #57, #58, #59, #62, #63, #68):** `oxlint` 0 lỗi (154 files), `tsc -b && vite build` pass. Gồm: nền tảng `SCMS-13` (auto-refresh JWT multi-tab bằng Web Locks) và `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, trang lỗi `X02`, `PageErrorBoundary`); Auth (`A01`–`A05`); Website Công khai (`P01`–`P06`); Cổng Học viên (`M01`–`M13` — đã củng cố `M02`/`M03` & nối PAR-Q+ 9 câu chuẩn `FR-1.24` / `bool?` ở `#63`, tạm giữ `useMockPayments` cho `M06`/`M11` đến khi BE xong Flow 3) & `X01` Thông báo nối BE thật; Cổng HLV (`C03`, `C04` đủ tạo/sửa/phiên bản, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV `/coach/profile`, `C09` modal báo hỏng tái sử dụng — nối 100% API thật); Quầy Lễ tân (`R09`, `R10` chỉ đọc nối API thật; `R06`–`R08`, `R11` có 404 fallback chờ BE Flow 3); Cổng Quản lý (`G02`–`G04`; `G05`, `G18` nối API thật; `G01`, `G15`–`G17` có 404 fallback chờ BE Báo cáo/Audit/Cấu hình). **Các màn FE còn trống (nhóm tự chọn nhận, tránh trùng):** Lễ tân `R03` (chờ BE `SCMS-17`/`SCMS-21`) và `R05`; HLV `C01`, `C02`; Quản lý `G06`–`G14`; giao diện sáng (chờ token Figma), áp `403 → X02` cho cổng Học viên, và chuyển `X01` nhân sự sang `InternalPortalLayout` |
 | SCMS-33 | **Đã merge `#68` lên `dev` (`f946e19`):** G05 đã quản lý danh mục theo API thật; R10 có hàng đợi & chi tiết chỉ đọc; C09 có modal tái sử dụng. Đã chốt `UC17` (tiêu đề C09 nhập tay `1–150` ký tự, điểm mở ở sidebar Cổng HLV theo `ticket.facility`, nội dung/phản hồi `≤ 2.000` ký tự, R10 đi 1 chiều `NEW → IN_PROGRESS → DONE` khóa phiếu `DONE`) để FE hoàn thiện `C09`/`R10`/`M12` ở PR sau; R01, R02, R04 chờ BE (`SCMS-20/21/29/49/51/52`). |
 | `SCMS-24` Hồ sơ Member & đổi Email | **Đã merge `#63` lên `dev`** (xong phần M02; M03 chờ BE `SCMS-20`): M02 đã cải thiện và sửa được khai báo PAR-Q+ theo `FR-1.24`; đổi Email (M03) chờ backend (`SCMS-20`). Chi tiết ở mục 3b |
+| `SCMS-32` Gói thành viên & phiếu hỗ trợ của Học viên | **Trên nhánh `feat/membership-member-purchase-support`, chưa merge:** củng cố `P04`, `M04`, `M05`, `M12`. Mua gói bằng API thật tạm tắt chờ `SCMS-49`. Chi tiết ở mục 3c |
 
 ## 3b. SCMS-24: M02 Hồ sơ của tôi và M03 Đổi Email (04/12/2026)
 
@@ -103,6 +104,102 @@ Phần này ghi hiện trạng sau khi merge PR `#63` vào `dev` (`3ebf840`). PR
 - Các bước OTP của M03 (đếm ngược, sai mã, hết số lần, thành công) chỉ được kiểm ở đợt đầu bằng phản hồi giả trong test, **chưa kiểm với backend thật**.
 - `npm run lint`, `tsc -b`, `npm run build`, `git diff --check`: đạt.
 - Script Playwright là script tạm, không nằm trong repo.
+
+## 3c. SCMS-32: Gói thành viên và Phiếu hỗ trợ của Học viên (05/12/2026)
+
+Trên nhánh `feat/membership-member-purchase-support` (đã đồng bộ lên `178555d`), **chưa merge**. Chỉ đổi frontend; không đổi SRS, backend, hạ tầng đăng nhập hay hợp đồng thanh toán.
+
+**Review độc lập cuối (05/12/2026): sẵn sàng mở PR (READY FOR PR), không còn phát hiện chặn.** Lượt đầu cùng ngày kết luận chưa sẵn sàng vì thẻ phiếu đang mở không cập nhật khi làm mới danh sách; lỗi đó và các điểm nhỏ đi kèm đã sửa và được xác nhận lại.
+
+**Sẵn sàng mở PR không có nghĩa là `SCMS-32` đã xong.** Nghiệm thu Jira đầy đủ vẫn **chưa đạt**, chưa chuyển task sang `Done`:
+
+| Tiêu chí Jira | Tình trạng |
+|---|---|
+| Cảnh báo khi mua vượt trần 180 ngày | Đạt ở bước xem trước; chưa có đường mua thật |
+| Gửi và xem phản hồi phiếu theo thời gian thực | **Chưa đạt**: gửi và xem được, chỉ làm mới thủ công |
+| `M05` thanh toán QR sang `M06` | **Chưa đạt**, chờ `SCMS-49` |
+
+### Phát hiện còn lại, không chặn PR
+
+- Mở thẻ của phiếu vừa bị đóng từ nơi khác (chưa bấm làm mới): thẻ hiện "Đã xong", thu lại thì dòng về "Mới" theo danh sách cũ. Đã tái hiện; không thao tác sai được, làm mới là đúng.
+- Gửi phản hồi cho phiếu A rồi mở phiếu B trước khi có kết quả: chỉ đọc lại danh sách và A, không đọc lại luồng của B (đọc mã).
+- Thông báo nháp bị ẩn ghi "bỏ bộ lọc" cả khi phiếu bị ẩn do chuyển trang (đọc mã).
+- `getAllFacilityRoomsApi`/`getFacilityRoomDetailApi` trong `supportApi.ts` trùng chức năng với `facilityRoomsApi.ts` của `#68`.
+- Nhãn người trả lời suy từ chủ phiếu (`supportApi.ts`): đúng ở M12, cần xem lại khi màn khác dùng chung mapper (`R10`).
+- Các điểm khác của review (rời M12 khi đang gửi, trần 180 viết cứng, gói quá hạn kèm gói nối tiếp, ô phản hồi một dòng): xem "Giới hạn còn lại của giao diện".
+- Review chỉ chạy Chromium; không chạy `dotnet test`; chưa kiểm `M06`, `M11` và mua thật.
+
+### Đã triển khai
+
+- **P04** (`GET /api/public/membership-plans`): tải lại mỗi lần mở trang; có trạng thái đang tải, lỗi kèm "Thử lại", rỗng. Bỏ dòng "Tiết kiệm 11%/20%" viết cứng.
+- **M04** (`GET /api/memberships/me`): phân biệt `ACTIVE`, `PENDING_START`, `PENDING_PAYMENT`, `EXPIRED`, `CANCELLED`; gói chờ thanh toán không tính là đang hiệu lực hay nối tiếp; lịch sử gói thuộc đúng tài khoản; không bịa phương thức thanh toán hay lịch sử cộng bù.
+- **M05** (`POST /api/memberships/preview`): chỉ cho tiếp tục khi có kết quả xem trước của đúng gói đang chọn; trần 180 ngày theo máy chủ. Phần chặn gửi đúp và xử lý `409` thuộc luồng mua, đang tắt với API thật.
+- **M12** (`/api/support-tickets`): phân trang và lọc phía máy chủ, tải chi tiết theo từng phiếu; phiếu cơ sở vật chất lấy phòng từ `/api/rooms` và thiết bị từ `/api/rooms/{id}`. Theo `UC17` (05/12/2026): tiêu đề 1–150, nội dung và phản hồi 1–2.000 ký tự; lỗi báo tại từng trường; phiếu `DONE` chỉ đọc, nội dung chưa gửi vẫn xem và sao chép được; bản nháp được giữ khi lỗi; mọi lần làm mới (hai nút, "Thử lại", sau khi gửi) đọc lại cả danh sách lẫn phiếu đang mở mà không dựng lại thẻ; một trong hai bên báo đã xong là thẻ chuyển chỉ đọc; làm mới lỗi thì giữ dữ liệu cũ kèm thông báo; ô nhập không cắt nội dung dán quá dài mà báo lỗi tại trường và không gửi (đếm theo đơn vị UTF-16 như backend); lỗi không rõ kết quả thì nhắc kiểm tra trước khi gửi lại. Không có cập nhật theo thời gian thực.
+
+### Mua gói bằng API thật đang tắt
+
+Vì QR và trạng thái đơn chờ `SCMS-49`, M05 với API thật **chỉ xem trước, không gọi `POST /api/memberships/purchase`** (tránh tạo đơn chờ không thanh toán được). Không biến môi trường nào ghi đè được, kể cả `VITE_USE_MOCK_PAYMENTS`. Luồng giả lập đầy đủ chỉ chạy với `VITE_USE_MOCK_API=true`. Màn khác muốn tạo đơn gói (R04, `SCMS-33`) nên dùng `isMembershipPurchaseAvailable` trong `membershipApi.ts`; khi `SCMS-49` xong thì mở lại tại đó.
+
+### Sửa sau review độc lập (04/12/2026)
+
+- Bootstrap còn dở của tài khoản cũ không còn đọc dữ liệu bằng token của tài khoản mới; kết quả đọc gói gắn với đúng lần đăng nhập đã gửi yêu cầu.
+- Số ngày còn lại tính cả ngày hết hạn, theo ngày Việt Nam (gói hết hạn hôm nay còn 1 ngày). Gói đã qua ngày hết hạn không được coi là đang hiệu lực, kể cả khi trạng thái lưu vẫn là `ACTIVE`; dòng lịch sử vẫn hiển thị trạng thái do API trả.
+- Bỏ cờ thử nghiệm `VITE_ENABLE_MEMBERSHIP_PURCHASE`.
+- M12 khóa form tạo phiếu trong lúc gửi để không mất phần sửa thêm.
+
+### Trạng thái riêng theo phiên và ngày hiển thị (04/12/2026)
+
+- Khi phiên đăng nhập đổi (đăng xuất, đăng nhập lại, đổi tài khoản), `MemberPortalProvider` xóa ngay trong lúc render lịch, đăng ký, đơn, biên nhận, thông báo lớp hủy, phiếu và lịch sử gói. Bảng giá và danh sách lớp công khai được giữ. Đã kiểm chạy thử việc bỏ phản hồi đến muộn của bootstrap (lịch, đọc gói); các thao tác khác xem mục "Chưa được kiểm".
+- Mỗi lần bootstrap có số thế hệ: chỉ lần mới nhất của đúng phiên đang lưu được ghi dữ liệu, lỗi và cờ `isLoadingPortalData`, kể cả khi hai lần chạy chồng nhau trong cùng một phiên. Chưa màn nào đọc `isLoadingPortalData`/`portalDataError`. Giới hạn về lỗi HTTP: xem "Việc theo dõi tiếp".
+- Ngày của gói trên M04, M05 được định dạng thẳng từ chuỗi `yyyy-mm-dd` (`formatMembershipDate`), không phụ thuộc múi giờ trình duyệt. P04 không hiển thị ngày. `utils/date.ts` dùng chung không đổi.
+- M04 giữ nguyên trạng thái do API trả; dòng đã qua ngày hết hạn có thêm ghi chú "Đã quá ngày hết hạn".
+
+### P04: khả năng thanh toán
+
+Khi mua gói đang tắt, M04 ghi thanh toán VietQR là dự kiến và chỉ xem trước được; P04 ghi thanh toán VietQR, biên nhận PDF, thu tiền mặt và nhắc hạn là **dự kiến**, nút là "CHỌN GÓI"; mô tả gói lấy từ API giữ nguyên. M04 cũng ghi nhắc trước ngày hết hạn 7 ngày là dự kiến (backend chưa có job nhắc hạn). Chế độ mock giữ lời cũ. Chưa sửa (ngoài phạm vi): chân trang công khai và P01 còn lời tương tự.
+
+### Giới hạn còn lại của giao diện
+
+- Rời M12 khi đang gửi thì mất bản nháp, quay lại có thể gửi lần nữa.
+- Gói `ACTIVE` quá hạn cộng gói `PENDING_START` đã tới ngày thì M04 báo chưa có gói hiệu lực (hệ quả của việc thiếu job vòng đời).
+- Trần 180 ngày viết cứng ở frontend, backend đọc từ cấu hình.
+- Ô phản hồi một dòng nên trình duyệt bỏ ký tự xuống dòng khi dán.
+
+### Chưa được kiểm
+
+Các thao tác Cổng Học viên sau có chốt bỏ kết quả khi phiên đổi (hoặc dựa vào bootstrap), mới đọc mã và kiểm tra kiểu, **chưa chạy thử**: đăng ký lớp, hủy đơn chờ, hủy đăng ký đã trả, chọn hoàn tiền hoặc chuyển lớp, tra trạng thái đơn, tải PDF biên nhận, tạo đơn gói. Cũng chưa kiểm: state riêng của M06 và M11, đổi phiên từ tab khác khi đang mở hai trang đó, đăng nhập lại cùng tài khoản ngay tại M05/M12, rời M12 khi đang gửi. Chốt đổi tài khoản khi đang tạo phiếu có ca kiểm, nhưng ca đó cũng đạt trên mã cũ nên không chứng minh riêng cho chốt.
+
+### Việc theo dõi tiếp (hành vi có sẵn của `MemberPortalProvider`, chưa sửa)
+
+- **Làm mới danh sách:** trong cùng một phiên, lần tải mới không trả đơn chờ hay lớp hủy nào thì danh sách cũ của hai loại này vẫn còn (phát hiện qua đọc mã).
+- **Lỗi HTTP:** request lỗi trong bootstrap bị bỏ qua, không được đưa vào `portalDataError`; màn dùng dữ liệu này không phân biệt được lỗi với rỗng.
+
+### Bị chặn hoặc chờ nhóm quyết định
+
+| Vấn đề | Chi tiết |
+|---|---|
+| QR và trạng thái đơn | `SCMS-49` |
+| Dữ liệu mẫu khi `VITE_USE_MOCK_PAYMENTS=true` | Mặc định ở dev: tài khoản thật vẫn thấy đơn và biên nhận **mẫu**. Thuộc người phụ trách thanh toán |
+| Ngày ở màn ngoài phạm vi | M01, M02, M07 và các màn khác vẫn dùng `formatDateVn`, có thể lệch một ngày ở múi giờ âm. Cần phối hợp trước khi đổi helper dùng chung |
+| M06 dùng QR và tài khoản ngân hàng mẫu | **Vấn đề riêng cho người phụ trách thanh toán, `SCMS-32` không sửa.** Đơn chờ có thật nhưng thiếu `qrCodeUrl`/thông tin ngân hàng vẫn hiện ảnh QR mẫu và tài khoản mẫu (`QrPaymentPage.tsx`, `mapOrderDtoToUi`, `mapPendingOrderDtoToUi`). M05 không còn tạo đơn thật, nhưng đơn có sẵn vẫn mở được M06. Phát hiện qua đọc mã, chưa chạy thử |
+| Đơn chờ không hết hạn | Trên `dev` (`178555d`) đơn `PENDING` đã quá hạn vẫn chặn mua (đã tái hiện 05/12). Job hết hạn nằm ở nhánh `feat/payments-reporting-api`, chưa merge |
+| Gói quá hạn vẫn `ACTIVE` | Chưa có job vòng đời: `GET /api/memberships/me` và check-in vẫn báo `ACTIVE` (đã tái hiện 05/12). M04 tự loại kỳ đã qua khỏi phần đang hiệu lực |
+| Phiếu cơ sở vật chất | Backend bắt buộc cả phòng và thiết bị, thiết bị phải thuộc phòng (`#69`). Phòng không có thiết bị thì không gửi được phiếu loại này |
+| Phiếu hỗ trợ theo thời gian thực | Backend chỉ ghi bản ghi thông báo, không có kênh đẩy; cần chốt polling hay push (tiêu chí `SCMS-32`). Tạo phiếu hộ chờ API tra cứu Học viên |
+| Dữ liệu API chưa trả | Phương thức thanh toán, lịch sử cộng bù ngày |
+| Chữ khuyến mãi còn lại | Nhãn "Phổ biến nhất"/"Tiết kiệm nhất" ở mapper dùng chung với P01/P02; mô tả gói trong `seed-dev.sql` có "Tiết kiệm 10%/20%" |
+
+### Kiểm chứng
+
+- Đợt đầu: Playwright **19/19** trên backend thật và PostgreSQL 17 tạm (13 ca API thật, 5 ca chặn phản hồi, 1 mock).
+- Sau khi sửa theo review: **15/15** ca nhắm đúng các phát hiện (11 ca API thật, 4 ca chặn hoặc giữ phản hồi) và **11/11** ca cũ liên quan; không chạy lại cả bộ. Ca thử hợp đồng mua thật (`201` rồi `409`, chặn gửi đúp) đã bỏ cùng cờ thử nghiệm, nên các nhánh đó **chưa còn được kiểm** cho đến `SCMS-49`.
+- Trạng thái theo phiên và ngày hiển thị: **10/10** ca (4 ca chặn phản hồi, 1 mock, 5 ca API thật gồm ba múi giờ) và 4/4 ca hồi quy liên quan.
+- Vòng đời tải và P04: **8/8** (6 ca chặn phản hồi trên bản sao frontend có gắn probe, 1 API thật, 1 mock) và 11 ca hồi quy liên quan. Năm ca tải đã trượt trên mã trước khi sửa.
+- `npm run lint`, `tsc -b`, `npm run build`, `python3 tools/build.py vi`, `git diff --check`: đạt.
+- **05/12/2026, trên `178555d`** với backend thật và PostgreSQL 17 tạm, Chromium: bộ `UC17` **13/13** (9 ca API thật, 4 ca chặn hoặc giữ phản hồi; trên mã M12 trước khi sửa trượt 12/13); hồi quy: tổng hợp 18/18, trạng thái theo phiên 10/10, phát hiện review 15/15, câu chữ 3/3, vòng đời tải 8/8. `npm run lint`, `tsc -b`, `npm run build`, `python3 tools/build.py vi`, `git diff --check`: đạt. Không chạy lại `dotnet test` (không đổi backend).
+- **Sửa sau review 05/12:** ca nhắm đúng phát hiện **16/16** (trên mã trước khi sửa đạt 1/16, là ca đối chứng mock). Hồi quy: `UC17` 13/13, tổng hợp 18/18, phiên 10/10, phát hiện cũ 15/15, câu chữ 3/3, vòng đời tải 8/8; bộ của reviewer 12/15 và 4/4 (ba ca không đạt: một ca mong hành vi cắt âm thầm cũ, hai ca sai route trong script). `lint`, `tsc -b`, `build`, `build.py vi`, `git diff --check`: đạt.
+- **Xác nhận độc lập sau khắc phục (05/12):** reviewer tự chạy `lint`, `tsc -b`, `build`, `build.py vi`, `git diff --check` (đạt), chạy lại bộ 16 ca (16/16) và 2 ca bổ sung (2/2); các bộ hồi quy khác chỉ soát bằng chứng.
+- Script kiểm thử nằm ngoài repo (`reports/scms-32/`, `reports/scms-32-delta/`, `reports/scms-32-review/`, `reports/scms-32-remediation/`).
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 

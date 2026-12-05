@@ -22,10 +22,21 @@ export interface ActionResult<T = void> {
   data?: T
   error?: string
   existingOrderId?: string
+  /** HTTP status of a rejected API call, e.g. 409 for an existing pending order. */
+  errorStatus?: number
+  /** Per-field messages of a rejected API call, keyed like the request body. */
+  fieldErrors?: Record<string, string[]>
 }
+
+export type PortalReadStatus = 'loading' | 'ready' | 'error'
 
 export interface MemberPortalContextValue {
   plans: MembershipPlan[]
+  plansStatus: PortalReadStatus
+  reloadPlans: () => Promise<void>
+  /** Status of GET /api/memberships/me for the signed-in member only. */
+  membershipsStatus: PortalReadStatus
+  reloadMemberships: () => Promise<void>
   membershipHistory: MembershipHistoryItem[]
   membershipSummary: MembershipSummary
   openClasses: OpenClassItem[]
