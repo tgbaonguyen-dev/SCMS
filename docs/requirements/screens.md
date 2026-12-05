@@ -85,10 +85,10 @@
 | G03 | Nhân sự ✔ | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
 | G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Đã nối danh mục thật, tìm, phân trang, thêm, sửa, ngừng/mở bán và xóa mềm gói chưa có bản ghi thành viên. Giá là số nguyên VND dương. | UC14 |
-| G06 | Môn học | Danh mục môn | UC20 |
-| G07 | Phòng | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn) | UC21, UC25 |
-| G08 | Danh mục thiết bị | Thêm, sửa thiết bị | UC21 |
-| G09 | Khóa học | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý) | UC22 |
+| G06 | Môn học ✔ | Danh mục môn | UC20 |
+| G07 | Phòng ✔ | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn chỉ xem; tạo/xử lý chặn phòng thuộc G13, chưa làm) | UC21, UC25 |
+| G08 | Danh mục thiết bị ✔ | Thêm, sửa thiết bị | UC21 |
+| G09 | Khóa học ✔ | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý); chưa có "Mở lại" vì thiếu API | UC22 |
 | G10 | Tạo lớp | Form và bản xem trước lịch, báo xung đột | UC23 |
 | G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Huấn luyện viên, hủy lớp, xem đào tạo | UC24, UC31, UC32 |
 | G12 | Lịch trung tâm | Lịch theo phòng hoặc Huấn luyện viên; đổi giờ, đổi phòng, hủy buổi, dạy thay | UC30, UC31 |
