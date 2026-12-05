@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using MimeKit;
 using SCMS.Business.Services.Identity;
+using SCMS.Business.Services.Payments;
 
 namespace SCMS.Api.Email;
 
@@ -25,17 +26,32 @@ internal static class EmailRegistration
             .ValidateOnStart();
 
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
-        if (section["Mode"] == EmailOptions.Smtp)
+        services.AddScoped<PaymentReceiptEmailJob>();
+        bool enablePaymentJobs = configuration.GetValue<bool?>("PaymentJobs:Enabled") ?? !environment.IsDevelopment();
+        if (section["Mode"] == EmailOptions.Smtp || enablePaymentJobs)
         {
             string connectionString = configuration.GetConnectionString("Default") ??
                 throw new InvalidOperationException("The Default connection string is required for the email retry queue.");
             services.AddHangfire(config => config.UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(connectionString)));
             services.AddHangfireServer();
+        }
+
+        if (section["Mode"] == EmailOptions.Smtp)
+        {
             services.AddScoped<IOtpEmailQueue, HangfireOtpEmailQueue>();
+            services.AddScoped<IReceiptEmailQueue, HangfireReceiptEmailQueue>();
         }
         else
         {
             services.AddScoped<IOtpEmailQueue, PickupOtpEmailQueue>();
+            if (section["Mode"] == EmailOptions.Pickup)
+            {
+                services.AddScoped<IReceiptEmailQueue, PickupReceiptEmailQueue>();
+            }
+            else
+            {
+                services.AddScoped<IReceiptEmailQueue, DisabledReceiptEmailQueue>();
+            }
         }
     }
 }

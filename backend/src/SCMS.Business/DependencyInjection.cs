@@ -13,8 +13,10 @@ using SCMS.Business.Services.Membership.CheckIns;
 using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Business.Services.Membership.Memberships;
 using SCMS.Business.Services.Notifications;
+using SCMS.Business.Services.Payments;
 using SCMS.Business.Services.Profiles;
 using SCMS.Business.Services.Public;
+using SCMS.Business.Services.Reporting;
 using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
@@ -66,6 +68,29 @@ public static class DependencyInjection
         services.AddScoped<IPublicPortalService, PublicPortalService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<INotificationService, NotificationService>();
+
+        // Payment services
+        services.AddOptions<PayOsOptions>().Bind(configuration.GetSection("PayOs"))
+            .Validate(options => !string.Equals(options.Mode, "PayOs", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(options.ClientId) &&
+                 !string.IsNullOrWhiteSpace(options.ApiKey) &&
+                 !string.IsNullOrWhiteSpace(options.ChecksumKey) &&
+                 Uri.TryCreate(options.ReturnUrl, UriKind.Absolute, out _) &&
+                 Uri.TryCreate(options.CancelUrl, UriKind.Absolute, out _)),
+                "PayOs mode requires client ID, API key, checksum key and absolute return/cancel URLs.")
+            .ValidateOnStart();
+        if (string.Equals(configuration["PayOs:Mode"], "PayOs", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<IPaymentGateway, PayOsGateway>();
+        }
+        else
+        {
+            services.AddSingleton<IPaymentGateway, FakePaymentGateway>();
+        }
+        services.AddScoped<PaymentService>();
+        services.AddScoped<IPaymentService>(provider => provider.GetRequiredService<PaymentService>());
+        services.AddScoped<PaymentMaintenanceService>();
+        services.AddScoped<IReportService, ReportService>();
 
         // Training & AI services
         services.AddScoped<ITrainingCoreService, TrainingCoreService>();

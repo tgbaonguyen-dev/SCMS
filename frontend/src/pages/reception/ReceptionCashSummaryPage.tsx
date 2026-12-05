@@ -44,7 +44,7 @@ export function ReceptionCashSummaryPage({
 }: ReceptionCashSummaryPageProps) {
   const { session } = useAuth()
   const { showToast } = useToast()
-  const [date, setDate] = useState(() => todayIso())
+  const date = todayIso()
   const [summary, setSummary] = useState<ReceptionCashSummaryDto | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
@@ -55,7 +55,7 @@ export function ReceptionCashSummaryPage({
       setIsLoading(true)
       setErrorMsg(null)
       try {
-        const res = await getReceptionCashSummaryApi(date, signal)
+        const res = await getReceptionCashSummaryApi(signal)
         if (!signal?.aborted) {
           setSummary(res)
         }
@@ -67,7 +67,7 @@ export function ReceptionCashSummaryPage({
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [date],
+    [],
   )
 
   useEffect(() => {
@@ -118,8 +118,8 @@ export function ReceptionCashSummaryPage({
             <span>Ngày chốt quỹ</span>
             <input
               type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+              value={summary?.date ?? date}
+              readOnly
               className="h-[38px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
             />
           </label>

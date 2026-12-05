@@ -191,16 +191,20 @@
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
 | `GET` | `/api/orders` | `MEMBER` (chỉ của mình) hoặc `payment.cash`/`receipt.print` | `UC35`, `UC38` (`M07`, `R07`) | `?date=&status=&orderType=&memberId=&page=&pageSize=` | `200 PagedResult`: danh sách đơn hàng |
-| `GET` | `/api/orders/{id}` | Chủ đơn hoặc `payment.cash`/`payment.qr` | `UC35` (`M06`, `R07`) | Path `id` | `200`: chi tiết đơn, `qrCodeUrl`, `transferContent`, `amount`, `expiresAt`, `status` (dùng để FE polling) |
+| `GET` | `/api/orders/{id}` | Chủ đơn hoặc `payment.cash`/`payment.qr`/`receipt.print` | `UC35` (`M06`, `R07`) | Path `id` | `200`: chi tiết đơn, `qrContent`, `transferContent`, `accountName`, `accountNumber`, `amount`, `expiresAt`, `status` (dùng để FE polling) |
+| `POST` | `/api/orders/{id}/qr` | Chủ đơn hoặc `payment.qr` | `UC35` (`M06`, `R07`) | Path `id` | `200`: tạo QR hoặc trả QR cũ trong hạn đơn, không gia hạn; `transferContent` = `DH` + ID đơn dạng base36, `orderCode` trong hệ thống vẫn `DH` + 8 chữ số |
 | `POST` | `/api/orders/{id}/cash` | `payment.cash` | `UC36` (`R06`) | `{ amountReceived }` | `200`: thu tiền mặt (dùng `xmin`), chuyển `PAID`, kích hoạt gói/ghi danh, phát hành biên nhận, trả `{ order, invoice, changeAmount }` |
-| `POST` | `/api/webhooks/vietqr` | Public (HMAC Signature) | `UC35` (`FR-3.4`, `FR-3.6`) | Payload cổng thanh toán + Header chữ ký | `200`: kiểm tra chữ ký, idempotent theo `provider_txn_id`, xử lý tự động cả tiền về trễ / hết chỗ / lệch tiền (`NEEDS_ACTION`) / trả trùng (`DUPLICATE`) |
-| `GET` | `/api/billing/needs-action` | `payment.resolve` hoặc `refund.record` | `UC37` (`R08`) | `?type=&page=&pageSize=` | `200 PagedResult`: tổng hợp đơn `NEEDS_ACTION`, payment `DUPLICATE`, đăng ký chờ hoàn tiền |
-| `POST` | `/api/billing/needs-action/{id}/resolve` | `payment.resolve` | `UC37` (`R08`) | `{ action: "ACCEPT" \| "TRANSFER_CLASS" \| "MARK_REFUND", targetClassId?, referenceCode?, reason }` | `200`: xử lý mục cần xử lý + `audit_logs` |
-| `POST` | `/api/refunds` | `refund.record` | `UC37` (`R08`) | `{ sourceType, sourceId, amount, referenceCode, reason }` | `201`: ghi nhận đã hoàn tiền ngoài hệ thống + `audit_logs` |
-| `GET` | `/api/invoices` | `MEMBER` (chỉ của mình) hoặc `receipt.print` | `UC38` (`M11`, `R07`) | `?fromDate=&toDate=&memberId=&page=&pageSize=` | `200 PagedResult`: danh sách biên nhận |
+| `POST` | `/api/webhooks/vietqr` | Public (HMAC chữ ký trong JSON body) | `UC35` (`FR-3.4`, `FR-3.6`) | Payload payOS gồm `success`, `data`, `signature` | `200`: xác minh chữ ký, chống ghi trùng theo `provider_txn_id`; tiền lệch/hết chỗ/đơn hủy thành `NEEDS_REVIEW`, trả trùng là `payments.is_duplicate` |
+| `GET` | `/api/billing/needs-action` | `payment.resolve` hoặc `refund.record` | `UC37` (`R08`) | `?type=ORDER\|PAYMENT\|ENROLLMENT&page=&pageSize=` | `200 PagedResult`: tổng hợp đơn `NEEDS_REVIEW`, giao dịch trả trùng chưa xử lý, đăng ký chờ hoàn tiền |
+| `POST` | `/api/billing/needs-action/{id}/resolve` | `payment.resolve` | `UC37` (`R08`) | `{ action: "ACCEPT" \| "TRANSFER_CLASS", targetClassId?, note? }` | `200`: `{ order, differenceOrder? }`; khi lớp đích đắt hơn, trả đơn chênh lệch và giữ đơn gốc `NEEDS_REVIEW` tới khi trả xong |
+| `POST` | `/api/refunds` | `refund.record` | `UC37` (`R08`) | `{ sourceType: "ORDER"\|"PAYMENT"\|"ENROLLMENT", sourceId, amount, transferDate, referenceCode, note? }` | `201`: ghi nhận hoàn toàn bộ khoản thực nhận bằng chuyển khoản ngoài hệ thống + `audit_logs`; không thực hiện chuyển tiền |
+| `GET` | `/api/invoices` | `MEMBER` (chỉ của mình) hoặc `receipt.print` | `UC38` (`M11`, `R07`) | `?fromDate=&toDate=&memberId=&keyword=&page=&pageSize=` | `200 PagedResult`: danh sách biên nhận |
 | `GET` | `/api/invoices/{id}` | Chủ biên nhận hoặc `receipt.print` | `UC38` (`M11`, `R07`) | Path `id` | `200`: chi tiết biên nhận |
 | `GET` | `/api/invoices/{id}/pdf` | Chủ biên nhận hoặc `receipt.print` | `UC38` (`M11`, `R07`) | Path `id` | `200 application/pdf`: xuất PDF biên nhận (QuestPDF) |
-| `POST` | `/api/invoices/{id}/void` | `receipt.void` | `UC38` (`R07`) | `{ reason }` | `201`: phát hành biên nhận `VOID` trỏ `original_id` (append-only, không sửa/xóa bản cũ) + `audit_logs` |
+| `POST` | `/api/invoices/{id}/void` | `receipt.void` | `UC38` (`R07`) | `{ reason, confirm: true }` | `201`: phát hành biên nhận `VOID` trỏ `original_id` (append-only) + `audit_logs` |
+| `POST` | `/api/invoices/{id}/adjust` | `receipt.void` | `UC38` (`R07`) | `{ reason, payerName?, content? }` | `201`: phát hành biên nhận `ADJUSTMENT`, chỉ đổi thông tin hiển thị |
+
+Job đối soát xét các đơn QR đủ điều kiện trong 48 giờ sau khi hết hạn. Webhook hợp lệ đến sau thời gian này vẫn được xử lý.
 
 ---
 
@@ -208,13 +212,13 @@
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
-| `GET` | `/api/reports/dashboard` | `MANAGER` | `UC39` (`G01`) | `?fromDate=&toDate=` | `200`: thẻ số liệu (thành viên mới, doanh thu, lấp đầy, mục cần xử lý, lớp thiếu sĩ số) |
-| `GET` | `/api/reports/cash-summary/me` | `report.cash_own` | `UC39` (`R11`) | `?date=` | `200`: tổng tiền mặt và danh sách giao dịch Lễ tân tự thu trong ngày |
-| `GET` | `/api/reports/members` | `MANAGER` | `UC39` (`G15`) | `?fromDate=&toDate=` | `200`: thành viên mới, gói đang hiệu lực, sắp hết hạn, lượt check-in |
-| `GET` | `/api/reports/classes` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=` | `200`: tỷ lệ lấp đầy, lớp ít người, buổi chưa ghi kết quả, điểm đánh giá |
-| `GET` | `/api/reports/revenue` | `report.revenue` | `UC39` (`G15`) | `?fromDate=&toDate=&groupBy=day\|month` | `200`: doanh thu theo thời gian, loại, phương thức, tiền mặt theo người thu |
-| `GET` | `/api/reports/attendance` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&classId=` | `200`: tỷ lệ có mặt/đi trễ/vắng theo lớp |
-| `GET` | `/api/reports/{reportType}/export` | Theo quyền báo cáo | `UC39` (`G15`) | `?format=xlsx\|pdf&fromDate=&toDate=` | `200`: trả file Excel (ClosedXML) hoặc PDF (QuestPDF) |
+| `GET` | `/api/reports/dashboard` | `MANAGER` | `UC39` (`G01`) | — | `200`: thẻ số liệu theo ngày Việt Nam. Số lớp và tỷ lệ lấp đầy trung bình tính trên các lớp `OPEN` hoặc `ONGOING` chưa xóa, kể cả lớp chưa khai giảng |
+| `GET` | `/api/reports/cash-summary/me` | `report.cash_own` | `UC39` (`R11`) | — | `200`: tổng tiền mặt và danh sách giao dịch Lễ tân tự thu hôm nay |
+| `GET` | `/api/reports/members` | `MANAGER` | `UC39` (`G15`) | `?fromDate=&toDate=&status=` (`ACTIVE`, `PENDING_START`, `EXPIRED`) | `200`: thành viên mới, gói đang hiệu lực, gói sắp hết hạn và lượt vào. Bộ lọc xét trạng thái gói hiện có; mỗi học viên mới chỉ tính một lần dù có nhiều gói khớp. Trạng thái gói ngoài danh sách trả `400` |
+| `GET` | `/api/reports/classes` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&sportId=&courseId=&coachId=&status=` | `200`: các lớp chưa xóa có thời gian tổ chức giao với khoảng lọc. Tỷ lệ lấp đầy tính ghi danh `ENROLLED` kể cả lớp miễn phí, kèm lớp ít người, buổi thiếu kết quả và đánh giá |
+| `GET` | `/api/reports/revenue` | `report.revenue` | `UC39` (`G15`) | `?fromDate=&toDate=&groupBy=day\|month&orderType=&method=&collectedBy=` | `200`: doanh thu đã công nhận kể cả đơn `RESOLVED` hoàn tất, trừ khoản hoàn của doanh thu đã công nhận |
+| `GET` | `/api/reports/attendance` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&classId=&sportId=&courseId=&coachId=` | `200`: chỉ tính điểm danh của buổi đã chốt |
+| `GET` | `/api/reports/{reportType}/export` | Theo quyền báo cáo | `UC39` (`G15`) | `?format=xlsx\|pdf&fromDate=&toDate=` và bộ lọc tương ứng endpoint xem báo cáo | `200`: trả Excel (ClosedXML) hoặc PDF A4 ngang (QuestPDF), cùng dữ liệu và bộ lọc |
 | `GET` | `/api/audit-logs` | `MANAGER` | `UC40` (`G16`) | `?fromDate=&toDate=&actorId=&action=&entityType=&entityId=&page=&pageSize=` | `200 PagedResult`: nhật ký thao tác (chỉ đọc) |
 | `GET` | `/api/system-settings` | `MANAGER` | `UC41` (`G17`) | — | `200`: danh sách cấu hình theo nhóm + giờ mở cửa |
 | `PUT` | `/api/system-settings` | `MANAGER` | `UC41` (`G17`) | `{ items: [{ key, value }] }` | `200`: cập nhật hàng loạt (dùng `xmin`) + `audit_logs` |

@@ -24,10 +24,9 @@ export interface BackendOrderDto {
   itemSubtitle?: string | null
   amount: number
   status: string
-  qrCodeUrl?: string | null
-  bankName?: string | null
-  bankAccountNumber?: string | null
-  bankAccountName?: string | null
+  qrContent?: string | null
+  accountNumber?: string | null
+  accountName?: string | null
   createdAt: string
   expiresAt: string
   paidAt?: string | null
@@ -39,19 +38,17 @@ export interface BackendOrderDto {
 
 export interface BackendInvoiceDto {
   id: number | string
-  invoiceCode?: string
-  receiptCode?: string
-  orderCode: string
+  receiptNo: string
+  orderId: number
   issuedAt: string
-  memberName: string
+  payerName: string
   memberCode: string
-  itemDescription?: string
-  description?: string
+  content: string
   amount: number
-  paymentMethod: string
-  collectorName?: string | null
-  status: string
-  note?: string | null
+  method: string | null
+  collectedByName: string | null
+  kind: 'ORIGINAL' | 'VOID' | 'ADJUSTMENT'
+  reason: string | null
 }
 
 export interface OrdersQuery extends PaginationQuery {
@@ -74,7 +71,7 @@ function normalizeOrderStatus(status: string): OrderStatus {
   if (upper === 'PAID') return ORDER_STATUS.Paid
   if (upper === 'EXPIRED') return ORDER_STATUS.Expired
   if (upper === 'CANCELLED') return ORDER_STATUS.Cancelled
-  if (upper === 'NEEDS_ACTION' || upper === 'NEEDS_RESOLUTION' || upper === 'NEEDSRESOLUTION') {
+  if (upper === 'NEEDS_REVIEW') {
     return ORDER_STATUS.NeedsResolution
   }
   if (upper === 'RESOLVED') return ORDER_STATUS.Resolved
@@ -91,7 +88,7 @@ function normalizeOrderType(orderType: string): OrderType {
 function normalizeReceiptStatus(status: string): ReceiptStatus {
   const upper = status.toUpperCase()
   if (upper === 'VOID' || upper === 'VOIDED') return RECEIPT_STATUS.Voided
-  if (upper === 'ADJUSTED') return RECEIPT_STATUS.Adjusted
+  if (upper === 'ADJUSTMENT') return RECEIPT_STATUS.Adjusted
   return RECEIPT_STATUS.Issued
 }
 
@@ -106,10 +103,10 @@ export function mapOrderDtoToUi(dto: BackendOrderDto): PaymentOrder {
     itemSubtitle: dto.itemSubtitle ?? 'Đơn thanh toán dịch vụ Kinetra',
     amountVnd: dto.amount,
     status: normalizeOrderStatus(dto.status),
-    qrCodeUrl: dto.qrCodeUrl ?? undefined,
-    bankName: dto.bankName ?? 'MB Bank',
-    bankAccountNumber: dto.bankAccountNumber ?? '0888 6868 9999',
-    bankAccountName: dto.bankAccountName ?? 'KINETRA SPORTS CENTER',
+    qrContent: dto.qrContent ?? undefined,
+    bankName: '',
+    bankAccountNumber: dto.accountNumber ?? '',
+    bankAccountName: dto.accountName ?? '',
     createdAtIso: dto.createdAt,
     expiresAtMs: new Date(dto.expiresAt).getTime(),
     paidAtIso: dto.paidAt ?? undefined,
@@ -122,17 +119,17 @@ export function mapOrderDtoToUi(dto: BackendOrderDto): PaymentOrder {
 export function mapInvoiceDtoToReceiptUi(dto: BackendInvoiceDto): ReceiptRecord {
   return {
     id: String(dto.id),
-    receiptCode: dto.receiptCode ?? dto.invoiceCode ?? `BN-${dto.id}`,
-    orderCode: dto.orderCode,
+    receiptCode: dto.receiptNo,
+    orderCode: String(dto.orderId),
     issuedAtIso: dto.issuedAt,
-    memberName: dto.memberName,
+    memberName: dto.payerName,
     memberCode: dto.memberCode,
-    itemDescription: dto.itemDescription ?? dto.description ?? 'Thanh toán dịch vụ Kinetra',
+    itemDescription: dto.content,
     amountVnd: dto.amount,
-    paymentMethod: dto.paymentMethod.toUpperCase() === 'CASH' ? 'Cash' : 'VietQR',
-    collectorName: dto.collectorName ?? undefined,
-    status: normalizeReceiptStatus(dto.status),
-    note: dto.note ?? undefined,
+    paymentMethod: dto.method === 'CASH' ? 'Cash' : dto.method === 'VIETQR' ? 'VietQR' : null,
+    collectorName: dto.collectedByName ?? undefined,
+    status: normalizeReceiptStatus(dto.kind),
+    note: dto.reason ?? undefined,
   }
 }
 
@@ -168,7 +165,12 @@ export function getOrderDetailApi(
   })
 }
 
-/** UC38 (M11) — GET /api/invoices */
+export function createOrderQrApi(orderId: number | string, signal?: AbortSignal) {
+  return httpRequest<
+    Pick<BackendOrderDto, 'qrContent' | 'accountName' | 'accountNumber' | 'transferContent'>
+  >(`/api/orders/${encodeURIComponent(String(orderId))}/qr`, { method: 'POST', signal })
+}
+
 export function getMyInvoicesApi(
   query: InvoicesQuery = {},
   signal?: AbortSignal,
@@ -187,14 +189,18 @@ export function getMyInvoicesApi(
 }
 
 /** UC38 (M11) — GET /api/invoices/{id} */
-export function getInvoiceDetailApi(
+export async function getInvoiceDetailApi(
   invoiceId: number | string,
   signal?: AbortSignal,
 ): Promise<BackendInvoiceDto> {
-  return httpRequest<BackendInvoiceDto>(`/api/invoices/${encodeURIComponent(String(invoiceId))}`, {
-    method: 'GET',
-    signal,
-  })
+  const detail = await httpRequest<{ invoice: BackendInvoiceDto }>(
+    `/api/invoices/${encodeURIComponent(String(invoiceId))}`,
+    {
+      method: 'GET',
+      signal,
+    },
+  )
+  return detail.invoice
 }
 
 /** UC38 (M11) — GET /api/invoices/{id}/pdf (200 application/pdf from QuestPDF) */
