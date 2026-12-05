@@ -42,7 +42,7 @@
 | M12 | Phiếu hỗ trợ của tôi ✔ | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
 
 > **Hiện trạng triển khai M02, M03 (`SCMS-24`, PR `#63`, 04/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
-> - **M02:** hồ sơ, người liên hệ khẩn cấp, đồng ý AI và khai báo PAR-Q+ (Có / Không / Bỏ trống; câu 8 chỉ hiện với Nữ) đã nối API thật. Ảnh đại diện chưa có API upload.
+> - **M02:** hồ sơ, người liên hệ khẩn cấp, đồng ý AI và khai báo PAR-Q+ (Có / Không / Bỏ trống; câu 8 chỉ hiện với Nữ) đã nối API thật. Backend đã có `POST /api/uploads/images` (PR `#75`), chờ FE tích hợp ở `SCMS-72`.
 > - **M03:** đã có giao diện; **chưa đổi được Email** vì backend chưa có hai endpoint tự đổi Email (`SCMS-20`).
 > - Chi tiết và tiêu chí còn lại: `docs/HANDOFF.md` mục 3b.
 
@@ -79,7 +79,7 @@
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, yêu cầu thêm, trạng thái xử lý, duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
-| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` trên nhánh SCMS-27. Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi đã xác minh quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có. Tải ảnh và hiển thị điểm đánh giá chờ Backend | UC18 |
+| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` (đã merge `#62`). Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi có quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có; BE đã có `POST /api/uploads/images` (`#75`, FE nối ở `SCMS-72`), còn điểm đánh giá TB chờ BE bổ sung vào DTO | UC18 |
 | C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV (chờ gắn ở PR sau). | UC17 |
 
 ## 6. Quản lý
@@ -92,14 +92,14 @@
 | G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Đã nối danh mục thật, tìm, phân trang, thêm, sửa, ngừng/mở bán và xóa mềm gói chưa có bản ghi thành viên. Giá là số nguyên VND dương. | UC14 |
 | G06 | Môn học ✔ | Danh mục môn | UC20 |
-| G07 | Phòng ✔ | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn chỉ xem; tạo/xử lý chặn phòng thuộc G13, chưa làm) | UC21, UC25 |
+| G07 | Phòng ✔ | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn chỉ xem; BE 2 bước cho `G13` đã xong ở `#75`, FE `G13` thuộc `SCMS-40`, upload ảnh thật thuộc `SCMS-72`) | UC21, UC25 |
 | G08 | Danh mục thiết bị ✔ | Thêm, sửa thiết bị | UC21 |
-| G09 | Khóa học ✔ | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý); chưa có "Mở lại" vì thiếu API | UC22 |
+| G09 | Khóa học ✔ | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý); BE đã bổ sung `POST /api/courses/{id}/reopen` (`#75`), chờ FE gắn nút "Mở lại" ở `SCMS-72` | UC22 |
 | G10 | Tạo lớp | Form và bản xem trước lịch, báo xung đột | UC23 |
-| G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Huấn luyện viên, hủy lớp, xem đào tạo | UC24, UC31, UC32 |
+| G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Huấn luyện viên, hủy lớp, xem đào tạo (chỉ xem kế hoạch/nhận xét/tin theo `FR-4.11`) | UC24, UC31, UC32 |
 | G12 | Lịch trung tâm | Lịch theo phòng hoặc Huấn luyện viên; đổi giờ, đổi phòng, hủy buổi, dạy thay | UC30, UC31 |
-| G13 | Chặn phòng | Danh sách, tạo chặn, buổi cần xử lý | UC25 |
-| G14 | Ngày nghỉ lễ | Danh sách, thêm, xử lý buổi bị ảnh hưởng | UC26 |
+| G13 | Chặn phòng | Danh sách, tạo/sửa/hủy chặn, hàng đợi buổi cần xử lý (BE 2 bước `UC25` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC25 |
+| G14 | Ngày nghỉ lễ | Danh sách, thêm/sửa/xóa, xử lý buổi bị ảnh hưởng gồm dời xuống cuối khóa (BE 2 bước `UC26` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC26 |
 | G15 | Báo cáo | 4 tab: Thành viên, Lớp, Doanh thu, Điểm danh; lọc ngày; xuất Excel/PDF | UC39 |
 | G16 | Nhật ký thao tác | Lọc theo thời gian, người, loại, đối tượng | UC40 |
 | G17 | Cấu hình hệ thống | Các nhóm cấu hình, giờ mở cửa | UC41 |
