@@ -1,5 +1,5 @@
+import { env } from '@/config/env'
 import { httpRequest } from '@/lib/http/httpClient'
-import { formatDateVn } from '@/utils/date'
 import {
   MEMBERSHIP_STATUS,
   type MembershipCheckoutPreview,
@@ -73,22 +73,40 @@ export interface BackendMembershipPurchaseResponse {
   status: string
 }
 
+/**
+ * Real mode is preview-only until the backend returns a payable VietQR (SCMS-49): an unpaid
+ * PENDING order blocks every later purchase of that member. No environment variable overrides
+ * this; mock payment settings do not affect it. The fully mocked API keeps its purchase flow.
+ */
+export const isMembershipPurchaseAvailable = env.useMockApi
+
+/** Calendar date in Vietnam (yyyy-mm-dd), the clock the backend uses for membership periods. */
+export function todayInVietnamIso(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+}
+
+/**
+ * dd/mm/yyyy for a date-only value (yyyy-mm-dd). It is a Vietnam calendar date, so it is not
+ * parsed as an instant, which would show the previous day west of UTC.
+ */
+export function formatMembershipDate(isoDate: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate)
+  return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : isoDate
+}
+
 /* --- Mappers (Backend DTO -> UI Domain Model) --- */
 
-function normalizeMembershipStatus(status: string): MembershipStatus | 'Adjusted' {
-  const upper = status.trim().toUpperCase()
-  if (upper === 'ACTIVE') return MEMBERSHIP_STATUS.Active
-  if (
-    upper === 'PENDING_START' ||
-    upper === 'PENDING_PAYMENT' ||
-    upper === 'QUEUED' ||
-    upper === 'UPCOMING'
-  ) {
-    return MEMBERSHIP_STATUS.Upcoming
+// The backend lifecycle is PENDING_PAYMENT, PENDING_START, ACTIVE, EXPIRED, CANCELLED.
+// Any other value is shown as unknown and is not treated as a queued plan.
+function normalizeMembershipStatus(status: string): MembershipHistoryItem['status'] {
+  const known: Record<string, MembershipStatus> = {
+    ACTIVE: MEMBERSHIP_STATUS.Active,
+    PENDING_START: MEMBERSHIP_STATUS.Upcoming,
+    PENDING_PAYMENT: MEMBERSHIP_STATUS.PendingPayment,
+    EXPIRED: MEMBERSHIP_STATUS.Expired,
+    CANCELLED: MEMBERSHIP_STATUS.Cancelled,
   }
-  if (upper === 'ADJUSTED') return 'Adjusted'
-  if (upper === 'CANCELLED' || upper === 'VOIDED') return MEMBERSHIP_STATUS.Cancelled
-  return MEMBERSHIP_STATUS.Expired
+  return known[status.trim().toUpperCase()] ?? 'Unknown'
 }
 
 export function mapPlanDtoToUi(dto: BackendMembershipPlanDto): MembershipPlan {
@@ -111,16 +129,16 @@ export function mapPlanDtoToUi(dto: BackendMembershipPlanDto): MembershipPlan {
 export function mapMembershipRecordDtoToHistoryItem(
   dto: BackendMembershipRecordDto,
 ): MembershipHistoryItem {
-  const upper = dto.status.trim().toUpperCase()
   return {
     id: String(dto.id),
     title: dto.planName,
     periodLabel:
       dto.startDate && dto.endDate
-        ? `${formatDateVn(dto.startDate)} – ${formatDateVn(dto.endDate)}`
+        ? `${formatMembershipDate(dto.startDate)} – ${formatMembershipDate(dto.endDate)}`
         : '',
     amountVnd: dto.price ?? 0,
-    paymentNote: upper === 'PENDING_PAYMENT' ? 'Chờ thanh toán VietQR' : 'VietQR',
+    // The membership DTO does not carry a payment method.
+    paymentNote: '',
     status: normalizeMembershipStatus(dto.status),
     startDateIso: dto.startDate,
     endDateIso: dto.endDate,
@@ -153,7 +171,8 @@ export function mapMembershipPreviewDtoToUi(
   hasActiveOrQueued: boolean,
 ): MembershipCheckoutPreview {
   return {
-    plan,
+    // The preview price is the one the server will charge; the listed plan may be older.
+    plan: { ...plan, priceVnd: dto.price },
     statusAfterPayment: hasActiveOrQueued ? 'Upcoming' : 'Active',
     startDateIso: dto.startDate,
     endDateIso: dto.endDate,

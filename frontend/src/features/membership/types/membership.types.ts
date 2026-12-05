@@ -24,7 +24,8 @@ export interface MembershipHistoryItem {
   periodLabel: string
   amountVnd: number
   paymentNote: string
-  status: MembershipStatus | 'Adjusted'
+  /** 'Unknown' keeps an unrecognised server status from being shown as a real lifecycle state. */
+  status: MembershipStatus | 'Adjusted' | 'Unknown'
   startDateIso?: string
   endDateIso?: string
 }
