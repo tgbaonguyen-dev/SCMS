@@ -56,6 +56,10 @@ export const ROUTES = {
   MANAGER: {
     HOME: '/manager',
     MEMBERS: '/manager/members',
+    SPORTS: '/manager/sports',
+    ROOMS: '/manager/rooms',
+    EQUIPMENT: '/manager/equipment',
+    COURSES: '/manager/courses',
     STAFF: '/manager/staff',
     PERMISSIONS: '/manager/permissions',
     MEMBERSHIP_PLANS: '/manager/plans',
