@@ -42,17 +42,19 @@ public class CheckInService : ICheckInService
     {
         await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
-        User? member = await _membershipRepository.GetMemberUserAsync(request.MemberId, ct);
+        User? member = await _membershipRepository.GetMemberForCheckInAsync(request.MemberId, ct);
         if (member == null)
         {
             throw new NotFoundException($"Không tìm thấy học viên với mã {request.MemberId}.");
         }
 
-        // BR-13: check-in is NEVER blocked even if the member's membership is expired or absent.
+        // BR-13: check-in is NEVER blocked even if the member's membership is expired/absent or account is locked.
         IReadOnlyList<SCMS.Domain.Entities.Membership> memberships = await _membershipRepository.GetByMemberAsync(
             request.MemberId, ct);
 
-        SCMS.Domain.Entities.Membership? active = memberships.FirstOrDefault(m => m.Status == MembershipStatuses.Active);
+        DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
+        SCMS.Domain.Entities.Membership? active = memberships.FirstOrDefault(m =>
+            m.Status == MembershipStatuses.Active && m.EndDate >= todayVn);
         SCMS.Domain.Entities.Membership? latest = active ?? memberships.FirstOrDefault();
 
         DateTime now = DateTime.UtcNow;

@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
@@ -8,12 +12,14 @@ using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
+
 namespace SCMS.Business.Services.Catalog.Sports;
 
 public class SportService : ISportService
 {
     private readonly ISportRepository _sportRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<CreateSportRequest> _createValidator;
     private readonly IValidator<UpdateSportRequest> _updateValidator;
     private readonly ILogger<SportService> _logger;
@@ -21,12 +27,14 @@ public class SportService : ISportService
     public SportService(
         ISportRepository sportRepository,
         IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
         IValidator<CreateSportRequest> createValidator,
         IValidator<UpdateSportRequest> updateValidator,
         ILogger<SportService> logger)
     {
         _sportRepository = sportRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _logger = logger;
@@ -81,6 +89,16 @@ public class SportService : ISportService
         };
 
         _sportRepository.Add(sport);
+        _sportRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "SPORT_CREATED",
+            EntityType = "SPORT",
+            EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = sport.Name,
+            NewValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created sport {SportId} ({SportName})", sport.Id, sport.Name);
@@ -104,6 +122,8 @@ public class SportService : ISportService
             throw new ConflictException("Tên môn học đã tồn tại.");
         }
 
+        var oldValues = new { name = sport.Name, status = sport.Status };
+
         sport.Name = trimmedName;
         sport.Description = NormalizeOptionalText(request.Description);
         sport.ImageUrl = NormalizeOptionalText(request.ImageUrl);
@@ -112,6 +132,18 @@ public class SportService : ISportService
         {
             sport.Status = request.Status.Trim().ToUpperInvariant();
         }
+
+        _sportRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "SPORT_UPDATED",
+            EntityType = "SPORT",
+            EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = sport.Name,
+            OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -135,7 +167,19 @@ public class SportService : ISportService
             throw new ConflictException("Môn học đã có khóa học, không thể xóa. Vui lòng chuyển sang ngừng sử dụng.");
         }
 
-        sport.DeletedAt = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
+        sport.DeletedAt = now;
+        _sportRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "SPORT_DELETED",
+            EntityType = "SPORT",
+            EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = sport.Name,
+            OldValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Soft-deleted sport {SportId} ({SportName})", sport.Id, sport.Name);

@@ -71,6 +71,8 @@ public class HolidayClosureRepository : IHolidayClosureRepository
     {
         return _db.Sessions
             .Include(s => s.Class)
+                .ThenInclude(c => c.Course)
+            .Include(s => s.Class)
                 .ThenInclude(c => c.Sessions)
             .Include(s => s.Class)
                 .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
@@ -86,6 +88,21 @@ public class HolidayClosureRepository : IHolidayClosureRepository
             .ToListAsync(ct);
     }
 
+    public Task<Session?> GetSessionForPushAsync(int sessionId, CancellationToken ct = default)
+    {
+        return _db.Sessions
+            .Include(s => s.Class)
+                .ThenInclude(c => c.Course)
+            .Include(s => s.Class)
+                .ThenInclude(c => c.Sessions)
+            .Include(s => s.Class)
+                .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
+            .Include(s => s.Room)
+            .Include(s => s.Coach)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.Class.DeletedAt == null, ct);
+    }
+
     public void Add(HolidayClosure closure)
     {
         _db.HolidayClosures.Add(closure);
@@ -94,5 +111,10 @@ public class HolidayClosureRepository : IHolidayClosureRepository
     public void AddNotifications(IEnumerable<Notification> notifications)
     {
         _db.Notifications.AddRange(notifications);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
     }
 }

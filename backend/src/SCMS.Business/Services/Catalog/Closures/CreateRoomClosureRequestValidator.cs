@@ -1,4 +1,5 @@
 using FluentValidation;
+using SCMS.Business.Common.Time;
 using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Services.Catalog.Closures;
@@ -16,10 +17,12 @@ public class CreateRoomClosureRequestValidator : AbstractValidator<CreateRoomClo
 
         RuleFor(x => x.EndsAt)
             .GreaterThan(x => x.StartsAt)
-            .WithMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
+            .WithMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu.")
+            .Must(endsAt => ScheduleTimeHelper.EnsureUtc(endsAt) > DateTime.UtcNow)
+            .WithMessage("Khoảng chặn phải kết thúc sau thời điểm hiện tại.");
 
         RuleFor(x => x.Reason)
-            .MaximumLength(1000).WithMessage("Lý do không được vượt quá 1.000 ký tự.")
+            .MaximumLength(2000).WithMessage("Ghi chú không được vượt quá 2.000 ký tự.")
             .When(x => x.Reason != null);
     }
 }

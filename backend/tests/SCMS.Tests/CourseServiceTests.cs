@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Data.Common;
@@ -159,9 +160,17 @@ public class CourseServiceTests
             courseRepo,
             sportRepo,
             uow,
+            new FakeCurrentUser(),
             new CreateCourseRequestValidator(),
             new UpdateCourseRequestValidator(),
             NullLogger<CourseService>.Instance);
+    }
+
+    private sealed class FakeCurrentUser : ICurrentUserAccessor
+    {
+        public int UserId => 1;
+        public string RoleCode => "MANAGER";
+        public bool IsAuthenticated => true;
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork
@@ -212,6 +221,8 @@ public class CourseServiceTests
         {
             course.Id = 42;
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeSportRepository : ISportRepository
@@ -246,5 +257,7 @@ public class CourseServiceTests
         public void Add(Sport sport)
         {
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 }

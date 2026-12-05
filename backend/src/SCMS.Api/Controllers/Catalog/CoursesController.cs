@@ -64,6 +64,14 @@ public class CoursesController : ControllerBase
         return Ok(updated);
     }
 
+    [HttpPost("{id:int}/reopen")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<CourseDto>> Reopen(int id, CancellationToken ct)
+    {
+        CourseDto updated = await _courseService.ReopenAsync(id, ct);
+        return Ok(updated);
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)

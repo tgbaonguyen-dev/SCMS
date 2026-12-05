@@ -30,5 +30,15 @@ public interface IRoomRepository
         short newCapacity,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// BR-15: returns names of active/upcoming classes whose sport is being removed from this room.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetRemovedSportConflictClassNamesAsync(
+        int roomId,
+        IReadOnlyCollection<int> removedSportIds,
+        CancellationToken ct = default);
+
     void Add(Room room);
+
+    void AddAuditLog(AuditLog log);
 }

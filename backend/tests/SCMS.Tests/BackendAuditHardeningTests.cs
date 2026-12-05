@@ -300,10 +300,14 @@ public class BackendAuditHardeningTests : IClassFixture<AuthPostgresFixture>
         var service = new HolidayClosureService(
             null!,
             null!,
+            null!,
+            null!,
             new FakeUow(),
             new FakeUser(1, RoleCodes.Manager),
             new PreviewHolidayClosureConflictsRequestValidator(),
             new CreateHolidayClosureRequestValidator(),
+            new UpdateHolidayClosureRequestValidator(),
+            new PushHolidaySessionRequestValidator(),
             NullLogger<HolidayClosureService>.Instance);
 
         await Assert.ThrowsAsync<BusinessException>(() => service.GetByYearAsync(0));

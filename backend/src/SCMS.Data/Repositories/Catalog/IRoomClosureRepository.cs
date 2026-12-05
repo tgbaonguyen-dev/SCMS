@@ -37,4 +37,6 @@ public interface IRoomClosureRepository
     void Add(RoomClosure closure);
 
     void AddNotifications(IEnumerable<Notification> notifications);
+
+    void AddAuditLog(AuditLog log);
 }

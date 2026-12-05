@@ -13,6 +13,7 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
     private WebApplicationFactory<Program>? _factory;
 
     public HttpClient Client { get; private set; } = null!;
+    public IServiceProvider Services => _factory!.Services;
 
     public async Task InitializeAsync()
     {

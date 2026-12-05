@@ -1,8 +1,11 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Billing;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
@@ -84,6 +87,13 @@ public class EnrollmentService : IEnrollmentService
             throw new BusinessException("Lớp học hiện không ở trạng thái mở đăng ký (OPEN).");
         }
 
+        DateTime now = DateTime.UtcNow;
+        DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
+        if (firstSessionStart.HasValue && firstSessionStart.Value <= now)
+        {
+            throw new BusinessException("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
+        }
+
         if (cls.Enrollments.Count >= cls.Capacity)
         {
             throw new ConflictException($"Lớp '{cls.Name}' đã hết chỗ.");
@@ -96,7 +106,6 @@ public class EnrollmentService : IEnrollmentService
 
         await ValidateMemberClassRulesAsync(memberId, cls, ct);
 
-        DateTime now = DateTime.UtcNow;
         // Touch Class.UpdatedAt so PostgreSQL xmin RowVersion guards against concurrent last-seat overselling.
         cls.UpdatedAt = now;
 
@@ -137,6 +146,26 @@ public class EnrollmentService : IEnrollmentService
 
             _enrollmentRepository.Add(enrollment);
             _enrollmentRepository.AddOrder(order);
+        }
+
+        if (_currentUser.RoleCode != RoleCodes.Member)
+        {
+            _enrollmentRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "ENROLLMENT_CREATED_ON_BEHALF",
+                EntityType = "ENROLLMENT",
+                EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = cls.Name,
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    classId = cls.Id,
+                    memberId,
+                    status = enrollment.Status,
+                    orderCode = order?.OrderCode
+                }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -193,6 +222,7 @@ public class EnrollmentService : IEnrollmentService
             throw new BusinessException($"Không thể hủy đăng ký ở trạng thái '{enrollment.Status}'.");
         }
 
+        string previousStatus = enrollment.Status;
         if (enrollment.Status == EnrollmentStatuses.PendingPayment)
         {
             enrollment.Status = EnrollmentStatuses.Cancelled;
@@ -208,6 +238,22 @@ public class EnrollmentService : IEnrollmentService
             // UC28: ENROLLED cancellation before the first session releases the seat immediately, no refund (BR-5).
             enrollment.Status = EnrollmentStatuses.Cancelled;
             enrollment.CancelledAt = now;
+        }
+
+        if (_currentUser.RoleCode != RoleCodes.Member)
+        {
+            _enrollmentRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "ENROLLMENT_CANCELLED_ON_BEHALF",
+                EntityType = "ENROLLMENT",
+                EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = enrollment.Class.Name,
+                OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
+                NewValues = JsonSerializer.Serialize(new { status = enrollment.Status }, ScmsJsonOptions.Default),
+                Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim(),
+                CreatedAt = now
+            });
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -282,11 +328,27 @@ public class EnrollmentService : IEnrollmentService
                 "Đăng ký đang có yêu cầu chuyển lớp chờ thanh toán chênh lệch. Vui lòng thanh toán hoặc chờ đơn hết hạn.");
         }
 
+        string previousStatus = enrollment.Status;
         string choice = request.Choice.Trim().ToUpperInvariant();
 
         if (choice == "REFUND")
         {
             enrollment.Status = EnrollmentStatuses.AwaitingRefund;
+            if (isManager)
+            {
+                _enrollmentRepository.AddAuditLog(new AuditLog
+                {
+                    ActorId = _currentUser.UserId,
+                    Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                    EntityType = "ENROLLMENT",
+                    EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
+                    EntityCode = enrollment.Class.Name,
+                    OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
+                    NewValues = JsonSerializer.Serialize(new { choice = "REFUND", status = enrollment.Status }, ScmsJsonOptions.Default),
+                    CreatedAt = now
+                });
+            }
+
             await _unitOfWork.SaveChangesAsync(ct);
 
             return new EnrollmentResultDto
@@ -359,6 +421,27 @@ public class EnrollmentService : IEnrollmentService
 
             _enrollmentRepository.Add(transferredEnrollment);
             _enrollmentRepository.AddOrder(diffOrder);
+        }
+
+        if (isManager)
+        {
+            _enrollmentRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                EntityType = "ENROLLMENT",
+                EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = enrollment.Class.Name,
+                OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    choice = "TRANSFER",
+                    targetClassId = targetClass.Id,
+                    priceDiff,
+                    status = transferredEnrollment.Status
+                }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

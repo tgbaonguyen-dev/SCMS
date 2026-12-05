@@ -277,6 +277,26 @@ public class ClassService : IClassService
         }
 
         _classRepository.Add(cls);
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "CLASS_CREATED",
+            EntityType = "CLASS",
+            EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = cls.Name,
+            NewValues = JsonSerializer.Serialize(new
+            {
+                name = cls.Name,
+                courseId = cls.CourseId,
+                coachId = cls.CoachId,
+                roomId = cls.RoomId,
+                capacity = cls.Capacity,
+                price = cls.Price,
+                sessionCount = cls.Sessions.Count
+            }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
@@ -302,6 +322,8 @@ public class ClassService : IClassService
             throw new BusinessException("Không thể chỉnh sửa lớp đã kết thúc hoặc đã hủy.");
         }
 
+        var oldValues = new { name = cls.Name, price = cls.Price, capacity = cls.Capacity };
+
         if (request.Name != null)
         {
             cls.Name = request.Name.Trim();
@@ -326,6 +348,17 @@ public class ClassService : IClassService
                     $"Sĩ số tối đa ({newMax}) không được vượt sức chứa của phòng ({cls.Room.Capacity}).");
             }
 
+            // BR-14: also verify rooms of any rescheduled non-cancelled sessions can hold newMax students.
+            Session? tightSession = cls.Sessions
+                .Where(s => s.Status != SessionStatuses.Cancelled && s.Room != null && newMax > s.Room.Capacity)
+                .OrderBy(s => s.SeqNo)
+                .FirstOrDefault();
+            if (tightSession != null)
+            {
+                throw new BusinessException(
+                    $"Sĩ số tối đa ({newMax}) vượt sức chứa phòng '{tightSession.Room.Name}' ({tightSession.Room.Capacity}) của buổi #{tightSession.SeqNo}.");
+            }
+
             if (cls.Status != ClassStatuses.Draft && newMax < cls.Capacity)
             {
                 throw new BusinessException(
@@ -334,6 +367,18 @@ public class ClassService : IClassService
 
             cls.Capacity = newMax;
         }
+
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "CLASS_UPDATED",
+            EntityType = "CLASS",
+            EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = cls.Name,
+            OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { name = cls.Name, price = cls.Price, capacity = cls.Capacity }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -434,6 +479,18 @@ public class ClassService : IClassService
         {
             session.Status = SessionStatuses.Scheduled;
         }
+
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "CLASS_OPENED",
+            EntityType = "CLASS",
+            EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = cls.Name,
+            OldValues = JsonSerializer.Serialize(new { status = ClassStatuses.Draft }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { status = ClassStatuses.Open, sessionCount = draftSessions.Count }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -706,7 +763,19 @@ public class ClassService : IClassService
             throw new BusinessException("Chỉ được xóa mềm lớp đang ở trạng thái Nháp (DRAFT).");
         }
 
-        cls.DeletedAt = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
+        cls.DeletedAt = now;
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "CLASS_DELETED",
+            EntityType = "CLASS",
+            EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = cls.Name,
+            OldValues = JsonSerializer.Serialize(new { name = cls.Name, status = cls.Status }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Soft-deleted DRAFT class {ClassId}", id);

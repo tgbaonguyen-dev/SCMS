@@ -26,4 +26,6 @@ public interface ISportRepository
     Task<int> CountActiveCoursesAsync(int sportId, CancellationToken ct = default);
 
     void Add(Sport sport);
+
+    void AddAuditLog(AuditLog log);
 }

@@ -44,4 +44,6 @@ public interface IEnrollmentRepository
     void Add(Enrollment enrollment);
 
     void AddOrder(Order order);
+
+    void AddAuditLog(AuditLog log);
 }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Catalog.Rooms;
 using SCMS.Data.Common;
@@ -156,10 +157,18 @@ public class RoomServiceTests
             sportRepo,
             equipRepo,
             uow,
+            new FakeCurrentUser(),
             new CreateRoomRequestValidator(),
             new UpdateRoomRequestValidator(),
             new SyncRoomEquipmentRequestValidator(),
             NullLogger<RoomService>.Instance);
+    }
+
+    private sealed class FakeCurrentUser : ICurrentUserAccessor
+    {
+        public int UserId => 1;
+        public string RoleCode => "MANAGER";
+        public bool IsAuthenticated => true;
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork
@@ -177,6 +186,7 @@ public class RoomServiceTests
     {
         public Room? Existing { get; set; }
         public IReadOnlyList<string> CapacityConflicts { get; set; } = [];
+        public IReadOnlyList<string> RemovedSportConflicts { get; set; } = [];
         public Dictionary<int, Equipment> EquipmentsById { get; set; } = [];
 
         public Task<(IReadOnlyList<Room> Items, int TotalCount)> GetPagedAsync(
@@ -213,10 +223,15 @@ public class RoomServiceTests
         public Task<IReadOnlyList<string>> GetCapacityConflictClassNamesAsync(int roomId, short newCapacity, CancellationToken ct = default)
             => Task.FromResult(CapacityConflicts);
 
+        public Task<IReadOnlyList<string>> GetRemovedSportConflictClassNamesAsync(int roomId, IReadOnlyCollection<int> removedSportIds, CancellationToken ct = default)
+            => Task.FromResult(RemovedSportConflicts);
+
         public void Add(Room room)
         {
             room.Id = 99;
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeSportRepository : ISportRepository
@@ -251,6 +266,8 @@ public class RoomServiceTests
         public void Add(Sport sport)
         {
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeEquipmentRepository : IEquipmentRepository
@@ -276,5 +293,7 @@ public class RoomServiceTests
         public void Add(Equipment equipment)
         {
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 }

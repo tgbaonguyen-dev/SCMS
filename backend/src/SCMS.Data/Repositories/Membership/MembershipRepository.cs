@@ -61,12 +61,24 @@ public class MembershipRepository : IMembershipRepository
 
     public Task<User?> GetMemberUserAsync(int memberId, CancellationToken ct = default)
     {
+        // FR-1.2: receptionists may sell memberships to both ACTIVE and PENDING_ACTIVATION members at the counter.
         return _db.Users
             .AsNoTracking()
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u =>
                 u.Id == memberId &&
-                u.Status == ActiveStatuses.Active &&
+                (u.Status == AccountStatusCodes.Active || u.Status == AccountStatusCodes.PendingActivation) &&
+                u.Role.Code == RoleCodes.Member, ct);
+    }
+
+    public Task<User?> GetMemberForCheckInAsync(int memberId, CancellationToken ct = default)
+    {
+        // BR-13 / FR-1.15: check-in is never blocked by membership or account lock/activation status.
+        return _db.Users
+            .AsNoTracking()
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u =>
+                u.Id == memberId &&
                 u.Role.Code == RoleCodes.Member, ct);
     }
 

@@ -733,6 +733,7 @@ public class TrainingExtendedServiceTests
         public Task<ProgressNote?> GetProgressNoteForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<ProgressNote?>(null);
         public Task<Enrollment?> GetEnrolledMemberWithProfileAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult<Enrollment?>(null);
         public Task<bool> IsSubstituteCoachBetweenAsync(int classId, int coachId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<string> GetSettingStringAsync(string key, string defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);
         public void AddAttendance(Attendance attendance) { }
         public void AddSessionResult(SessionResult result) { }
         public void AddTrainingPlan(TrainingPlan plan) { }
