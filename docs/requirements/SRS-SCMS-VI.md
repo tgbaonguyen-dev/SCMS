@@ -66,7 +66,7 @@
     - [2.2 Các chức năng của hệ thống](#chuc-nang-he-thong)
         - [2.2.1 Flow 1: Tài khoản, gói thành viên và hỗ trợ](#flow-1)
         - [2.2.2 Flow 2: Môn học, khóa học, lớp, phòng và lịch](#flow-2)
-        - [2.2.3 Thanh toán, biên nhận và báo cáo](#thanh-toan-bao-cao)
+        - [2.2.3 Flow 3: Thanh toán, biên nhận và báo cáo](#flow-3)
         - [2.2.4 Flow 4: Điểm danh, kế hoạch, kết quả và giao tiếp](#flow-4)
         - [2.2.5 Flow 5: AI gợi ý bài tập](#flow-5)
         - [2.2.6 Danh sách use case](#danh-sach-uc)
@@ -187,7 +187,7 @@
 - [Bảng 2-1: Danh sách tác nhân](#table-2-1)
 - [Bảng 2-2: Yêu cầu chức năng Flow 1](#table-2-2)
 - [Bảng 2-3: Yêu cầu chức năng Flow 2](#table-2-3)
-- [Bảng 2-4: Yêu cầu chức năng thanh toán và báo cáo](#table-2-4)
+- [Bảng 2-4: Yêu cầu chức năng Flow 3](#table-2-4)
 - [Bảng 2-5: Yêu cầu chức năng Flow 4](#table-2-5)
 - [Bảng 2-6: Yêu cầu chức năng Flow 5](#table-2-6)
 - [Bảng 2-7: Danh sách use case](#table-2-7)
@@ -347,7 +347,7 @@ Phạm vi theo các luồng của đề bài:
 |---|---|---|---|
 | Flow 1 | Quản lý người dùng và gói thành viên | Bắt buộc | Trong phạm vi |
 | Flow 2 | Đăng ký lớp và quản lý lịch | Bắt buộc | Trong phạm vi |
-| 3 | Thanh toán và báo cáo | Bắt buộc | Trong phạm vi |
+| Flow 3 | Thanh toán và báo cáo | Bắt buộc | Trong phạm vi |
 | Flow 4 | Luyện tập và điểm danh | Tùy chọn | Trong phạm vi |
 | Flow 5 | AI gợi ý bài tập | Tùy chọn | Trong phạm vi (Gemini API + File Search giáo trình, có bản giả lập dự phòng) |
 | Flow 6 | Trợ lý AI hỏi đáp | Tùy chọn | Ngoài phạm vi |
@@ -562,9 +562,9 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 *Bảng 2-3: Yêu cầu chức năng Flow 2*
 
-<a id="thanh-toan-bao-cao"></a>
+<a id="flow-3"></a>
 
-### 2.2.3 Thanh toán, biên nhận và báo cáo
+### 2.2.3 Flow 3: Thanh toán, biên nhận và báo cáo
 
 | Mã | Yêu cầu |
 |---|---|
@@ -583,7 +583,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 <a id="table-2-4"></a>
 
-*Bảng 2-4: Yêu cầu chức năng thanh toán và báo cáo*
+*Bảng 2-4: Yêu cầu chức năng Flow 3*
 
 <a id="flow-4"></a>
 
@@ -4686,7 +4686,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 138 | UC39 | Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày. |
 | 139 | UC39 | Doanh thu tính theo ngày thanh toán của khoản đã công nhận, gồm đơn Đã xử lý theo phương án Chấp nhận/Chuyển lớp đã hoàn tất. Chỉ khoản hoàn của doanh thu đã công nhận trừ vào ngày ghi nhận hoàn; hoàn trả trùng/chưa công nhận không ảnh hưởng doanh thu thuần. |
 | 140 | UC39 | Tỷ lệ lấp đầy = số người `ENROLLED` kể cả lớp miễn phí / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt. |
-| 141 | UC39 | "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê. |
+| 141 | UC39 | "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người `ENROLLED` (kể cả lớp miễn phí) dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê. |
 | 142 | UC39 | Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp. |
 | 143 | UC39 | Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất. |
 | 144 | UC39, UC40 | Xem báo cáo và xem nhật ký không được ghi nhật ký. |
