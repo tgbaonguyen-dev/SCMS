@@ -46,7 +46,7 @@
 > - **M03:** đã có giao diện; **chưa đổi được Email** vì backend chưa có hai endpoint tự đổi Email (`SCMS-20`).
 > - Chi tiết và tiêu chí còn lại: `docs/HANDOFF.md` mục 3b.
 
-> **Hiện trạng triển khai P04, M04, M05, M12 (`SCMS-32`, trên nhánh, chưa merge, 05/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
+> **Hiện trạng triển khai P04, M04, M05, M12 (`SCMS-32`, PR `#72`, 05/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
 > - **P04, M04:** đọc API thật, có trạng thái tải/lỗi/rỗng.
 > - **M05:** xem trước ngày và giá bằng API thật; **chưa mua được gói bằng API thật** vì chưa có QR thanh toán (`SCMS-49`).
 > - **M12:** danh sách, tạo phiếu, chi tiết và phản hồi dùng API thật theo giới hạn `UC17`; phiếu đã xong chỉ đọc; không tự cập nhật theo thời gian thực.
