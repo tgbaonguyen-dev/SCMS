@@ -67,6 +67,7 @@ export function ReceptionNeedsActionPage({
 
   // Record Refund Modal state
   const [refundTarget, setRefundTarget] = useState<NeedsActionItemDto | null>(null)
+  const [transferDate, setTransferDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }))
   const [refundAmount, setRefundAmount] = useState('')
   const [refundReferenceCode, setRefundReferenceCode] = useState('')
   const [refundReason, setRefundReason] = useState('')
@@ -106,8 +107,8 @@ export function ReceptionNeedsActionPage({
     }
   }, [loadQueue])
 
-  const removeFromQueueLocally = (id: number) => {
-    setItems((prev) => prev.filter((item) => item.id !== id))
+  const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
+    setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
     setTotalCount((c) => Math.max(0, c - 1))
   }
 
@@ -116,7 +117,7 @@ export function ReceptionNeedsActionPage({
     setErrorMsg(null)
     try {
       await resolveNeedsActionApi(item.id, { action: 'ACCEPT' })
-      removeFromQueueLocally(item.id)
+      removeFromQueueLocally(item)
       showToast({
         variant: 'success',
         title: `Đã chấp nhận đơn ${item.referenceCode}`,
@@ -144,7 +145,7 @@ export function ReceptionNeedsActionPage({
         targetClassId: targetClassNum,
         note: transferNote.trim() || undefined,
       })
-      removeFromQueueLocally(transferTarget.id)
+      removeFromQueueLocally(transferTarget)
       showToast({
         variant: 'success',
         title: `Đã chuyển lớp cho ${transferTarget.referenceCode}`,
@@ -180,15 +181,15 @@ export function ReceptionNeedsActionPage({
     try {
       await recordRefundApi(
         {
+          transferDate,
           sourceType: refundTarget.sourceType,
           sourceId: refundTarget.sourceId,
           amount: amountNum,
           referenceCode: refundReferenceCode.trim(),
           reason: refundReason.trim(),
         },
-        refundTarget.id,
       )
-      removeFromQueueLocally(refundTarget.id)
+      removeFromQueueLocally(refundTarget)
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
@@ -264,7 +265,7 @@ export function ReceptionNeedsActionPage({
               const isBusy = processingId === item.id
               return (
                 <article
-                  key={item.id}
+                  key={`${item.sourceType}-${item.id}`}
                   className="flex flex-col gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-[12px]">
@@ -282,7 +283,7 @@ export function ReceptionNeedsActionPage({
                         Học viên: <strong className="text-text-primary">{item.memberName}</strong> (
                         {item.memberCode}) · Phải thu:{' '}
                         <strong className="text-text-primary">
-                          {formatVnd(item.expectedAmount)}
+                          {item.expectedAmount === null ? '—' : formatVnd(item.expectedAmount)}
                         </strong>{' '}
                         · Đã nhận:{' '}
                         <strong className="text-emerald-400">
@@ -330,7 +331,7 @@ export function ReceptionNeedsActionPage({
                         disabled={isBusy}
                         onClick={() => {
                           setRefundTarget(item)
-                          setRefundAmount(String(item.receivedAmount || item.expectedAmount))
+                          setRefundAmount(String(item.receivedAmount))
                           setRefundReferenceCode('')
                           setRefundReason(item.reason)
                           setErrorMsg(null)
@@ -454,11 +455,12 @@ export function ReceptionNeedsActionPage({
                   min={1000}
                   step={10000}
                   value={refundAmount}
-                  onChange={(e) => setRefundAmount(e.target.value)}
+                  readOnly
                   className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[15px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
+              <label>Ngày chuyển tiền hoàn <input type="date" required value={transferDate} onChange={e => setTransferDate(e.target.value)} /></label>
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
                   Mã tham chiếu giao dịch hoàn tiền *
