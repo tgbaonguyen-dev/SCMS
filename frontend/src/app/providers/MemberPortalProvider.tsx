@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { env } from '@/config/env'
 import {
   getMyMembershipsApi,
+  formatMembershipDate,
   getPublicMembershipPlansApi,
+  isMembershipPurchaseAvailable,
   mapMyMembershipsToHistory,
   mapPlanDtoToUi,
   purchaseMembershipApi,
+  todayInVietnamIso,
 } from '@/features/membership/api/membershipApi'
 import {
   MEMBERSHIP_STATUS,
@@ -49,7 +52,6 @@ import type {
 } from '@/features/scheduling/types/scheduling.types'
 import {
   createSupportTicketApi,
-  getSupportTicketsApi,
   mapSupportTicketDtoToUi,
   mapUiCategoryToApiCode,
 } from '@/features/support/api/supportApi'
@@ -58,9 +60,10 @@ import {
   type CreateSupportTicketInput,
   type SupportTicket,
 } from '@/features/support/types/support.types'
-import { USER_ROLE } from '@/features/auth/types/auth.types'
+import { USER_ROLE, type AuthSession } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/lib/http/httpClient'
+import { readStoredSession } from '@/lib/http/sessionStorage'
 import {
   createInitialMembershipHistory,
   createInitialOrders,
@@ -74,29 +77,51 @@ import {
   MEMBERSHIP_CAP_DAYS,
   ORDER_TTL_MS,
 } from '@/lib/mock/memberPortalSeed'
-import { addDaysIso, diffDaysFromToday, formatDateVn, todayIso } from '@/utils/date'
+import { addDaysIso, diffDaysFromToday, todayIso } from '@/utils/date'
 import {
   MemberPortalContext,
   type ActionResult,
   type MemberPortalContextValue,
+  type PortalReadStatus,
 } from './memberPortalContext'
 
+/** Identifies one sign-in; token rotation keeps it, a new login replaces it. */
+function signInKeyOf(session: AuthSession | null): string | undefined {
+  return session ? (session.signInId ?? String(session.user.id)) : undefined
+}
+
+/** Requests are sent with the stored token, so the stored sign-in decides whose data comes back. */
+function isStoredSignIn(key: string | undefined): boolean {
+  return signInKeyOf(readStoredSession()) === key
+}
+
 function computeMembershipSummary(history: MembershipHistoryItem[]): MembershipSummary {
-  const active = history.find((item) => item.status === MEMBERSHIP_STATUS.Active)
-  const upcoming = [...history]
+  // Backend dates: a period includes its end date and is counted on the Vietnam calendar.
+  const today = env.useMockApi ? '' : todayInVietnamIso()
+  const daysThrough = (endIso: string) =>
+    env.useMockApi
+      ? diffDaysFromToday(endIso)
+      : Math.round((Date.parse(endIso) - Date.parse(today)) / 86_400_000) + 1
+  // A period that has ended is ignored even if its stored status was not updated yet.
+  const current = env.useMockApi
+    ? history
+    : history.filter((item) => (item.endDateIso ?? '') >= today)
+
+  const active = current.find((item) => item.status === MEMBERSHIP_STATUS.Active)
+  const upcoming = [...current]
     .filter((item) => item.status === MEMBERSHIP_STATUS.Upcoming)
     .sort((a, b) => (a.endDateIso ?? '').localeCompare(b.endDateIso ?? ''))
     .at(-1)
 
   const chainEndIso = upcoming?.endDateIso ?? active?.endDateIso ?? null
-  const remainingDays = chainEndIso ? diffDaysFromToday(chainEndIso) : 0
+  const remainingDays = chainEndIso ? daysThrough(chainEndIso) : 0
   const maxAdditionalDays = Math.max(0, MEMBERSHIP_CAP_DAYS - remainingDays)
 
   return {
     activePlanName: active?.title ?? null,
     activeStartDateIso: active?.startDateIso ?? null,
     activeEndDateIso: active?.endDateIso ?? null,
-    remainingDays: active?.endDateIso ? diffDaysFromToday(active.endDateIso) : 0,
+    remainingDays: active?.endDateIso ? daysThrough(active.endDateIso) : 0,
     upcomingPlanName: upcoming?.title ?? null,
     upcomingStartDateIso: upcoming?.startDateIso ?? null,
     upcomingEndDateIso: upcoming?.endDateIso ?? null,
@@ -116,75 +141,151 @@ function toErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
+// Initial values of everything that belongs to one sign-in (demo data only in mock modes).
+const initialMembershipHistory = () => (env.useMockApi ? createInitialMembershipHistory() : [])
+const initialEnrollments = () => (env.useMockApi ? INITIAL_ENROLLMENTS : [])
+const initialSessions = () => (env.useMockApi ? INITIAL_SESSIONS : [])
+const initialCancelledChoices = () => (env.useMockApi ? INITIAL_CANCELLED_CHOICES : [])
+const initialOrders = () => (env.useMockApi || env.useMockPayments ? createInitialOrders() : [])
+const initialReceipts = () => (env.useMockApi || env.useMockPayments ? INITIAL_RECEIPTS : [])
+const initialTickets = () => (env.useMockApi ? INITIAL_TICKETS : [])
+
+/** Result of an action whose answer arrived after another sign-in took over. */
+const SIGN_IN_CHANGED = { ok: false, error: 'Phiên đăng nhập đã thay đổi.' } as const
+
 export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const { session, isAuthenticated } = useAuth()
   const [plans, setPlans] = useState<MembershipPlan[]>(() =>
     env.useMockApi ? INITIAL_MEMBERSHIP_PLANS : [],
   )
-  const [membershipHistory, setMembershipHistory] = useState<MembershipHistoryItem[]>(() =>
-    env.useMockApi ? createInitialMembershipHistory() : [],
+  const [storedHistory, setMembershipHistory] = useState<MembershipHistoryItem[]>(initialMembershipHistory)
+  const [plansStatus, setPlansStatus] = useState<PortalReadStatus>(
+    env.useMockApi ? 'ready' : 'loading',
   )
+  // Membership data is tagged with its owner so it is never shown to another account.
+  const [membershipsRead, setMembershipsRead] = useState<{
+    ownerId?: string
+    status: PortalReadStatus
+  }>({ status: 'loading' })
+  const plansRequest = useRef(0)
+  const membershipsRequest = useRef(0)
+  const portalLoad = useRef(0)
+  const loadedHistoryOwner = useRef<string | undefined>(undefined)
+  const memberId = session?.user.role === USER_ROLE.Member ? session.user.id : undefined
+  const signInKey = signInKeyOf(session)
+  const ownsMemberships = env.useMockApi || membershipsRead.ownerId === signInKey
+  const membershipHistory = useMemo(
+    () => (ownsMemberships ? storedHistory : []),
+    [ownsMemberships, storedHistory],
+  )
+  const membershipsStatus: PortalReadStatus = env.useMockApi
+    ? 'ready'
+    : ownsMemberships
+      ? membershipsRead.status
+      : 'loading'
   const [openClasses, setOpenClasses] = useState<OpenClassItem[]>(() =>
     env.useMockApi ? INITIAL_OPEN_CLASSES : [],
   )
-  const [enrollments, setEnrollments] = useState<MemberEnrollment[]>(() =>
-    env.useMockApi ? INITIAL_ENROLLMENTS : [],
-  )
-  const [sessions, setSessions] = useState<MemberClassSession[]>(() =>
-    env.useMockApi ? INITIAL_SESSIONS : [],
-  )
-  const [cancelledChoices, setCancelledChoices] = useState<CancelledClassChoiceItem[]>(() =>
-    env.useMockApi ? INITIAL_CANCELLED_CHOICES : [],
-  )
-  const [orders, setOrders] = useState<PaymentOrder[]>(() =>
-    env.useMockApi || env.useMockPayments ? createInitialOrders() : [],
-  )
+  const [enrollments, setEnrollments] = useState<MemberEnrollment[]>(initialEnrollments)
+  const [sessions, setSessions] = useState<MemberClassSession[]>(initialSessions)
+  const [cancelledChoices, setCancelledChoices] = useState<CancelledClassChoiceItem[]>(initialCancelledChoices)
+  const [orders, setOrders] = useState<PaymentOrder[]>(initialOrders)
   const ordersRef = useRef<PaymentOrder[]>(orders)
   useEffect(() => {
     ordersRef.current = orders
   }, [orders])
-  const [receipts, setReceipts] = useState<ReceiptRecord[]>(() =>
-    env.useMockApi || env.useMockPayments ? INITIAL_RECEIPTS : [],
-  )
-  const [tickets, setTickets] = useState<SupportTicket[]>(() =>
-    env.useMockApi ? INITIAL_TICKETS : [],
-  )
+  const [receipts, setReceipts] = useState<ReceiptRecord[]>(initialReceipts)
+  const [tickets, setTickets] = useState<SupportTicket[]>(initialTickets)
   const [isLoadingPortalData, setIsLoadingPortalData] = useState(false)
   const [portalDataError, setPortalDataError] = useState<string | null>(null)
   const [orderSeq, setOrderSeq] = useState(852)
   const [ticketSeq, setTicketSeq] = useState(189)
 
-  const refreshPortalData = useCallback(async () => {
+  // Reset during render, so no frame shows the previous sign-in's data. Public catalog
+  // data (plans, open classes) is kept.
+  const [privateOwner, setPrivateOwner] = useState(signInKey)
+  if (privateOwner !== signInKey) {
+    setPrivateOwner(signInKey)
+    setMembershipHistory(initialMembershipHistory())
+    setMembershipsRead({ status: 'loading' })
+    setEnrollments(initialEnrollments())
+    setSessions(initialSessions())
+    setCancelledChoices(initialCancelledChoices())
+    setOrders(initialOrders())
+    setReceipts(initialReceipts())
+    setTickets(initialTickets())
+    setIsLoadingPortalData(false)
+    setPortalDataError(null)
+  }
+
+  // A refresh keeps ready data on screen; after a failure it shows loading again.
+  const reloadPlans = useCallback(async () => {
     if (env.useMockApi) return
+    const request = ++plansRequest.current
+    setPlansStatus((previous) => (previous === 'ready' ? 'ready' : 'loading'))
+    try {
+      const result = await getPublicMembershipPlansApi()
+      if (request !== plansRequest.current) return
+      setPlans(result.map(mapPlanDtoToUi))
+      setPlansStatus('ready')
+    } catch {
+      if (request === plansRequest.current) setPlansStatus('error')
+    }
+  }, [])
+
+  const reloadMemberships = useCallback(async () => {
+    // A callback left over from an earlier sign-in must not read with the current token.
+    if (env.useMockApi || !memberId || !isStoredSignIn(signInKey)) return
+    const request = ++membershipsRequest.current
+    setMembershipsRead((previous) => ({
+      ownerId: previous.ownerId,
+      status: previous.status === 'ready' ? 'ready' : 'loading',
+    }))
+    try {
+      const result = await getMyMembershipsApi()
+      if (request !== membershipsRequest.current || !isStoredSignIn(signInKey)) return
+      setMembershipHistory(mapMyMembershipsToHistory(result))
+      loadedHistoryOwner.current = signInKey
+      setMembershipsRead({ ownerId: signInKey, status: 'ready' })
+    } catch {
+      if (request !== membershipsRequest.current || !isStoredSignIn(signInKey)) return
+      // Drop another account's rows before taking ownership of the failed read.
+      if (loadedHistoryOwner.current !== signInKey) setMembershipHistory([])
+      setMembershipsRead({ ownerId: signInKey, status: 'error' })
+    }
+  }, [memberId, signInKey])
+
+  const refreshPortalData = useCallback(async () => {
+    const initiator = signInKeyOf(session)
+    if (env.useMockApi || !isStoredSignIn(initiator)) return
+
+    // Only the newest load of the stored sign-in may write data, an error or the loading flag.
+    const load = ++portalLoad.current
+    const isCurrent = () => load === portalLoad.current && isStoredSignIn(initiator)
 
     setIsLoadingPortalData(true)
     setPortalDataError(null)
 
     try {
-      const [plansRes, classesRes] = await Promise.allSettled([
-        getPublicMembershipPlansApi(),
+      const [, classesRes] = await Promise.allSettled([
+        reloadPlans(),
         getPublicClassesApi({ page: 1, pageSize: 50 }),
       ])
 
-      if (plansRes.status === 'fulfilled') {
-        setPlans(plansRes.value.map(mapPlanDtoToUi))
-      }
+      if (!isCurrent()) return
       if (classesRes.status === 'fulfilled') {
         setOpenClasses(classesRes.value.items.map(mapPublicClassDtoToUi))
       }
 
       if (!isAuthenticated || session?.user.role !== USER_ROLE.Member) return
 
-      const [membershipsRes, scheduleRes, dashboardRes, ticketsRes] = await Promise.allSettled([
-        getMyMembershipsApi(),
+      const [, scheduleRes, dashboardRes] = await Promise.allSettled([
+        reloadMemberships(),
         getMemberScheduleApi(),
         getMemberDashboardApi(),
-        getSupportTicketsApi({ page: 1, pageSize: 50 }),
       ])
 
-      if (membershipsRes.status === 'fulfilled') {
-        setMembershipHistory(mapMyMembershipsToHistory(membershipsRes.value))
-      }
+      if (!isCurrent()) return
       if (scheduleRes.status === 'fulfilled') {
         const rawSessions = scheduleRes.value.sessions ?? []
         const totalByClass = new Map<number, number>()
@@ -225,9 +326,6 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           )
         }
       }
-      if (ticketsRes.status === 'fulfilled') {
-        setTickets(ticketsRes.value.items.map(mapSupportTicketDtoToUi))
-      }
 
       // Temporary mock exception: /api/orders/* and /api/invoices/* are not yet merged on dev
       if (!env.useMockPayments) {
@@ -235,6 +333,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           getMyOrdersApi({ page: 1, pageSize: 50 }),
           getMyInvoicesApi({ page: 1, pageSize: 50 }),
         ])
+        if (!isCurrent()) return
         if (ordersRes.status === 'fulfilled') {
           setOrders(ordersRes.value.items.map(mapOrderDtoToUi))
         }
@@ -243,11 +342,13 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
-      setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
+      if (isCurrent()) {
+        setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
+      }
     } finally {
-      setIsLoadingPortalData(false)
+      if (isCurrent()) setIsLoadingPortalData(false)
     }
-  }, [isAuthenticated, session])
+  }, [isAuthenticated, session, reloadPlans, reloadMemberships])
 
   useEffect(() => {
     if (env.useMockApi) return
@@ -291,11 +392,16 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const createMembershipOrder = useCallback(
     async (planId: string): Promise<ActionResult<PaymentOrder>> => {
       if (!env.useMockApi) {
+        if (!isMembershipPurchaseAvailable) {
+          return { ok: false, error: 'Thanh toán VietQR chưa khả dụng. Chưa có đơn nào được tạo.' }
+        }
         try {
+          const initiator = signInKeyOf(readStoredSession())
           const response = await purchaseMembershipApi({
             planId: Number(planId),
             paymentMethod: 'VIETQR',
           })
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
           const plan = plans.find((p) => p.id === planId)
           const mappedOrder = mapOrderDtoToUi({
             id: response.orderId,
@@ -304,18 +410,22 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             orderType: 'MEMBERSHIP',
             itemId: response.membershipId,
             itemName: plan?.name ?? 'Gói thành viên',
-            itemSubtitle: `${formatDateVn(response.startDate)} – ${formatDateVn(response.endDate)}`,
+            itemSubtitle: `${formatMembershipDate(response.startDate)} – ${formatMembershipDate(response.endDate)}`,
             amount: response.amount,
             status: response.status === 'PENDING_PAYMENT' ? 'PENDING' : response.status,
             createdAt: new Date().toISOString(),
             expiresAt: response.expiresAt,
           })
           setOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)])
+          void reloadMemberships()
           return { ok: true, data: mappedOrder }
         } catch (error) {
+          // A 409, or a lost response, can mean a pending membership now exists.
+          void reloadMemberships()
           return {
             ok: false,
             error: toErrorMessage(error, 'Không thể tạo đơn mua gói thành viên.'),
+            errorStatus: error instanceof ApiError ? error.status : undefined,
           }
         }
       }
@@ -357,7 +467,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         orderType: ORDER_TYPE.Membership,
         itemId: preview.plan.id,
         itemName: preview.plan.name,
-        itemSubtitle: `Tự tập hạ tầng · ${formatDateVn(preview.startDateIso)} – ${formatDateVn(preview.endDateIso)}`,
+        itemSubtitle: `Tự tập hạ tầng · ${formatMembershipDate(preview.startDateIso)} – ${formatMembershipDate(preview.endDateIso)}`,
         amountVnd: preview.plan.priceVnd,
         status: ORDER_STATUS.Pending,
         bankName: 'MB Bank',
@@ -370,7 +480,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       setOrders((prev) => [newOrder, ...prev])
       return { ok: true, data: newOrder }
     },
-    [getMembershipCheckoutPreview, orderSeq, orders, plans],
+    [getMembershipCheckoutPreview, orderSeq, orders, plans, reloadMemberships],
   )
 
   const validateClassEligibility = useCallback(
@@ -467,10 +577,12 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     async (classId: string): Promise<ActionResult<{ order?: PaymentOrder; freeEnrolled?: boolean }>> => {
       if (!env.useMockApi) {
         try {
+          const initiator = signInKeyOf(readStoredSession())
           const response = await createEnrollmentApi({
             classId: Number(classId),
             paymentMethod: 'VIETQR',
           })
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
           if (response.status.toUpperCase() === 'ENROLLED' || !response.orderId) {
             await refreshPortalData()
             return { ok: true, data: { freeEnrolled: true } }
@@ -581,7 +693,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             }
           }
           try {
+            const initiator = signInKeyOf(readStoredSession())
             await cancelEnrollmentApi(target.enrollmentId, 'Học viên hủy đơn chờ thanh toán')
+            if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
             setOrders((prev) =>
               prev.map((o) => (o.id === orderId ? { ...o, status: ORDER_STATUS.Cancelled } : o)),
             )
@@ -686,10 +800,12 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     ): Promise<ActionResult<{ order?: PaymentOrder }>> => {
       if (!env.useMockApi) {
         try {
+          const initiator = signInKeyOf(readStoredSession())
           const response = await submitCancelledClassChoiceApi(noticeId, {
             choice: 'TRANSFER',
             targetClassId: Number(targetClassId),
           })
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
           if (response.orderId) {
             const mappedOrder = mapOrderDtoToUi({
               id: response.orderId,
@@ -795,7 +911,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       }
 
       try {
+        const initiator = signInKeyOf(readStoredSession())
         const dto = await getOrderDetailApi(orderId)
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
         const mapped = mapOrderDtoToUi(dto)
         const previous = ordersRef.current.find((o) => o.id === orderId)
         setOrders((prev) => {
@@ -826,7 +944,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: 'MOCK_MODE_PRINT_FALLBACK' }
       }
       try {
+        const initiator = signInKeyOf(readStoredSession())
         const result = await downloadInvoicePdfApi(receiptId)
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
         return { ok: true, data: result }
       } catch (error) {
         return {
@@ -878,7 +998,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           const nextHistoryItem: MembershipHistoryItem = {
             id: `mh-${Date.now()}`,
             title: preview.plan.name,
-            periodLabel: `${formatDateVn(preview.startDateIso)} – ${formatDateVn(preview.endDateIso)}`,
+            periodLabel: `${formatMembershipDate(preview.startDateIso)} – ${formatMembershipDate(preview.endDateIso)}`,
             amountVnd: target.amountVnd,
             paymentNote: 'VietQR',
             status:
@@ -958,6 +1078,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const createSupportTicket = useCallback(
     async (input: CreateSupportTicketInput): Promise<ActionResult<SupportTicket>> => {
       if (!env.useMockApi) {
+        const initiator = signInKeyOf(readStoredSession())
         try {
           const dto = await createSupportTicketApi({
             category: mapUiCategoryToApiCode(input.category),
@@ -966,13 +1087,16 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             roomId: input.roomId ? Number(input.roomId) : undefined,
             equipmentId: input.equipmentId ? Number(input.equipmentId) : undefined,
           })
-          const mapped = mapSupportTicketDtoToUi(dto)
-          setTickets((prev) => [mapped, ...prev])
-          return { ok: true, data: mapped }
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          // M12 reads the server list itself, so real tickets are not cached here.
+          return { ok: true, data: mapSupportTicketDtoToUi(dto) }
         } catch (error) {
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
           return {
             ok: false,
             error: toErrorMessage(error, 'Không thể gửi phiếu hỗ trợ.'),
+            errorStatus: error instanceof ApiError ? error.status : undefined,
+            fieldErrors: error instanceof ApiError ? error.fieldErrors : undefined,
           }
         }
       }
@@ -1000,6 +1124,10 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const value = useMemo<MemberPortalContextValue>(
     () => ({
       plans,
+      plansStatus,
+      reloadPlans,
+      membershipsStatus,
+      reloadMemberships,
       membershipHistory,
       membershipSummary,
       openClasses,
@@ -1028,6 +1156,10 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     }),
     [
       plans,
+      plansStatus,
+      reloadPlans,
+      membershipsStatus,
+      reloadMemberships,
       membershipHistory,
       membershipSummary,
       openClasses,

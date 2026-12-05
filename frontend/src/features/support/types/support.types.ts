@@ -16,6 +16,9 @@ export const TICKET_STATUS = {
 
 export type TicketStatus = (typeof TICKET_STATUS)[keyof typeof TICKET_STATUS]
 
+/** UC17 input limits, matching the backend validators. */
+export const TICKET_LIMITS = { title: 150, content: 2000, reply: 2000 } as const
+
 export interface SupportTicketReply {
   id: string
   authorName: string
