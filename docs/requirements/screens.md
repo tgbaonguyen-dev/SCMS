@@ -46,6 +46,12 @@
 > - **M03:** đã có giao diện; **chưa đổi được Email** vì backend chưa có hai endpoint tự đổi Email (`SCMS-20`).
 > - Chi tiết và tiêu chí còn lại: `docs/HANDOFF.md` mục 3b.
 
+> **Hiện trạng triển khai P04, M04, M05, M12 (`SCMS-32`, PR `#72`, 05/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
+> - **P04, M04:** đọc API thật, có trạng thái tải/lỗi/rỗng.
+> - **M05:** xem trước ngày và giá bằng API thật; **chưa mua được gói bằng API thật** vì chưa có QR thanh toán (`SCMS-49`).
+> - **M12:** danh sách, tạo phiếu, chi tiết và phản hồi dùng API thật theo giới hạn `UC17`; phiếu đã xong chỉ đọc; không tự cập nhật theo thời gian thực.
+> - Chi tiết và phần còn lại: `docs/HANDOFF.md` mục 3c.
+
 ## 4. Lễ tân
 
 | Mã | Màn hình | Nội dung chính | Use case |
@@ -85,10 +91,10 @@
 | G03 | Nhân sự ✔ | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
 | G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Đã nối danh mục thật, tìm, phân trang, thêm, sửa, ngừng/mở bán và xóa mềm gói chưa có bản ghi thành viên. Giá là số nguyên VND dương. | UC14 |
-| G06 | Môn học | Danh mục môn | UC20 |
-| G07 | Phòng | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn) | UC21, UC25 |
-| G08 | Danh mục thiết bị | Thêm, sửa thiết bị | UC21 |
-| G09 | Khóa học | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý) | UC22 |
+| G06 | Môn học ✔ | Danh mục môn | UC20 |
+| G07 | Phòng ✔ | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn chỉ xem; tạo/xử lý chặn phòng thuộc G13, chưa làm) | UC21, UC25 |
+| G08 | Danh mục thiết bị ✔ | Thêm, sửa thiết bị | UC21 |
+| G09 | Khóa học ✔ | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý); chưa có "Mở lại" vì thiếu API | UC22 |
 | G10 | Tạo lớp | Form và bản xem trước lịch, báo xung đột | UC23 |
 | G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Huấn luyện viên, hủy lớp, xem đào tạo | UC24, UC31, UC32 |
 | G12 | Lịch trung tâm | Lịch theo phòng hoặc Huấn luyện viên; đổi giờ, đổi phòng, hủy buổi, dạy thay | UC30, UC31 |

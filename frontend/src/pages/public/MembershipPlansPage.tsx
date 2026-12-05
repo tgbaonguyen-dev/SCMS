@@ -1,6 +1,9 @@
+import { useEffect } from 'react'
+import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
+import { isMembershipPurchaseAvailable } from '@/features/membership/api/membershipApi'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
@@ -21,7 +24,9 @@ const PLAN_FAQ = [
   },
   {
     q: 'Gói thành viên có tự động trừ tiền gia hạn hàng tháng không?',
-    a: 'Không. Kinetra chỉ thu một lần qua VietQR hoặc tiền mặt tại quầy và nhắc bạn trước ngày hết hạn 7 ngày.',
+    a: isMembershipPurchaseAvailable
+      ? 'Không. Kinetra chỉ thu một lần qua VietQR hoặc tiền mặt tại quầy và nhắc bạn trước ngày hết hạn 7 ngày.'
+      : 'Không. Gói chỉ thu một lần và không tự gia hạn. Dự kiến thanh toán qua VietQR hoặc tiền mặt tại quầy, kèm nhắc trước ngày hết hạn 7 ngày.',
   },
 ] as const
 
@@ -30,7 +35,13 @@ const PLAN_FAQ = [
  */
 export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
   const { session, isAuthenticated } = useAuth()
-  const { plans } = useMemberPortal()
+  const { plans, plansStatus, reloadPlans } = useMemberPortal()
+
+  // Re-read on each visit so stopped or removed plans disappear and prices are current.
+  useEffect(() => {
+    const timer = window.setTimeout(() => void reloadPlans(), 0)
+    return () => window.clearTimeout(timer)
+  }, [reloadPlans])
 
   const isStaff = Boolean(session) && session?.user.role !== USER_ROLE.Member
 
@@ -47,24 +58,38 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
             <span className="text-text-primary">NỐI TIẾP TỐI ĐA 180 NGÀY</span>
           </h1>
           <p className="max-w-[780px] font-sans text-[15px] leading-[1.6] text-text-secondary">
-            Toàn quyền sử dụng khu tự tập Gym, Sàn Functional và Hồ bơi 25m trong suốt giờ mở cửa.
-            Thanh toán VietQR tự động kích hoạt trong vài giây và phát hành biên nhận PDF khổ A5.
+            Toàn quyền sử dụng khu tự tập Gym, Sàn Functional và Hồ bơi 25m trong suốt giờ mở cửa.{' '}
+            {isMembershipPurchaseAvailable
+              ? 'Thanh toán VietQR tự động kích hoạt trong vài giây và phát hành biên nhận PDF khổ A5.'
+              : 'Thanh toán gói trực tuyến chưa mở: thành viên xem trước được giá và ngày hiệu lực. Thanh toán VietQR và biên nhận PDF là tính năng dự kiến.'}
           </p>
         </div>
       </section>
 
       {/* Plans Grid (Figma 3:370) */}
       <section className="border-b border-border-divider px-6 py-[64px] lg:px-[80px]">
+        {plansStatus === 'loading' ? (
+          <p role="status" className="text-center font-sans text-[14px] text-text-secondary">
+            Đang tải bảng giá...
+          </p>
+        ) : plansStatus === 'error' ? (
+          <InlineBanner
+            variant="error"
+            title="Không tải được bảng giá"
+            description="Vui lòng kiểm tra kết nối mạng và thử lại."
+            actionLabel="Thử lại"
+            onAction={() => void reloadPlans()}
+            className="mx-auto max-w-[1280px]"
+          />
+        ) : plans.length === 0 ? (
+          <p role="status" className="text-center font-sans text-[14px] text-text-secondary">
+            Hiện chưa có gói thành viên nào đang bán.
+          </p>
+        ) : (
         <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-[24px] lg:grid-cols-3">
           {plans.map((plan) => {
             const isHighlighted = plan.durationDays === 90
             const perDay = Math.round(plan.priceVnd / plan.durationDays / 100) * 100
-            const saveNote =
-              plan.durationDays === 90
-                ? ' · Tiết kiệm 11%'
-                : plan.durationDays >= 180
-                  ? ' · Tiết kiệm 20%'
-                  : ''
 
             return (
               <article
@@ -88,7 +113,7 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
                     {formatVnd(plan.priceVnd)}
                   </p>
                   <p className="font-sans text-[13px] font-medium text-text-muted">
-                    ~{formatVnd(perDay)} / ngày{saveNote}
+                    Thời hạn {plan.durationDays} ngày · ~{formatVnd(perDay)} / ngày
                   </p>
 
                   <div className="my-1 h-px w-full bg-white/10" />
@@ -110,7 +135,11 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
                     </li>
                     <li className="flex items-start gap-[10px]">
                       <span className="mt-2 h-[2px] w-[8px] shrink-0 bg-brand-orange" />
-                      <span>VietQR xác nhận tức thì · Xuất biên nhận nội bộ PDF khổ A5</span>
+                      <span>
+                        {isMembershipPurchaseAvailable
+                          ? 'VietQR xác nhận tức thì · Xuất biên nhận nội bộ PDF khổ A5'
+                          : 'Dự kiến: thanh toán VietQR và biên nhận PDF khổ A5 (chưa khả dụng)'}
+                      </span>
                     </li>
                   </ul>
                 </div>
@@ -130,13 +159,14 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
                         : onNavigate(ROUTES.AUTH.LOGIN)
                     }
                   >
-                    MUA GÓI VIETQR
+                    {isMembershipPurchaseAvailable ? 'MUA GÓI VIETQR' : 'CHỌN GÓI'}
                   </Button>
                 )}
               </article>
             )
           })}
         </div>
+        )}
       </section>
 
       {/* Rules & FAQ */}

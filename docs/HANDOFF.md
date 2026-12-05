@@ -52,11 +52,12 @@ Cập nhật: 05/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | Thiết kế & API Contract | `docs/design/DESIGN.md` và `docs/design/API-SPEC.md` mô tả 156 REST endpoint cho 50 use case và 55 màn hình. Ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
 | Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
 | Jira (`SCMS`) | **Đã dựng backlog** trên `camellya.atlassian.net` (8 Epics + 59 Tasks = 67 workitems, gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth) |
-| Code .NET | **Đã merge lên `dev`:** toàn bộ 5 PR nghiệp vụ Backend của Bảo (#38–#42: Catalog, Scheduling, Memberships/CheckIns/Support/Public/Profiles/Notifications, Training Flow 4 & Health Metrics, AI Gemini 4 File Search + `docs/db/seed-dev.sql`), PR #37 của Đạt (Email OTP UC01–UC06, JWT thu hồi phiên, MailKit SMTP + Hangfire retry mã hóa OTP, Swagger UI `/swagger`), PR #44 (gắn chặt `[Authorize]` / `[Authorize(Roles = ...)]` trên toàn bộ Controller nghiệp vụ, bỏ fallback `X-Dev-User-Id`), đợt hoàn thiện Đào tạo/AI (#51 hồ sơ học viên trong lớp kèm `trainingGoal` & 9 câu PAR-Q+ cho HLV; #52 siết chặt phạm vi dữ liệu & quy tắc nghiệp vụ Đào tạo/Lịch học/AI, `AsNoTracking`, FluentValidation, `UC47` chỉ trả bản hiện hành, retry Gemini 503; #54 bổ sung `aiConsent` trên roster, `skippedUnconsentedCount` + kiểm tra `extraPrompt ≤ 500`, `updatedAt` cho kế hoạch tập), cập nhật PAR-Q+ (#64 hỗ trợ mảng 9 `bool?` phân biệt câu bỏ trống `null`; #65 câu 8 mang thai/mới sinh chỉ áp dụng khi `gender = FEMALE`), siết quy tắc `UC17` cho Phiếu hỗ trợ (#69), và đợt rà soát củng cố Backend toàn hệ thống (bảo toàn header CORS khi trả lỗi, mở `Manager` xử lý `UC33`, sửa EF projection `CoachProfile` trang công khai, chuẩn hóa `jsonb` camelCase, hủy đơn `PENDING` khi hủy lớp, đồng bộ `seed-dev.sql` `PENDING_START` + mật khẩu demo `Kinetra@2026` cho 6 tài khoản, chuẩn hóa link thông báo FE, siết validator/map mã lỗi Postgres `23514`/`22001`, bổ sung `audit_logs` cho 6 thao tác lịch/gói, lọc bỏ buổi `DRAFT` ở lịch HLV — **266/266 tests pass** gồm PostgreSQL 17 Auth, `PublicPortalRepository` & 4-role matrix). Còn lại (mảng Đạt): phân quyền động 35 quyền (`UC13` + `[RequirePermission]`), quản lý Member/Staff (`UC08`–`UC12`), Thanh toán (`UC35`–`UC38`), Báo cáo (`UC39`), Nhật ký/Cấu hình (`UC40`–`UC41`) và các job Hangfire |
-| Thanh toán và báo cáo Backend | **Đã triển khai trên `feat/payments-reporting-api`, chưa merge:** API thanh toán tiền mặt/QR, webhook payOS, hết hạn/đối soát, xử lý cần xem xét/hoàn tiền, biên nhận và báo cáo UC35–UC39; chỉ sửa Backend và tài liệu liên quan. Đã chốt QR tái dùng trong hạn, nội dung chuyển khoản base36, hoàn toàn bộ, doanh thu tính khoản được công nhận kể cả `RESOLVED`, lấp đầy tính `ENROLLED` kể cả lớp miễn phí. Build, kiểm tra định dạng, sinh SRS và 8 test thanh toán, báo cáo và quyền truy cập đều đạt. Toàn bộ test hiện còn 6 lỗi ngoài phạm vi: 1 lỗi `AuthEndpointTests` do DPAPI/EventLog trên Windows, 1 lỗi `AuthPostgresTests` chỉ xảy ra trong lần chạy toàn bộ (chạy riêng đạt), và 4 test chưa theo dõi trong Git về ghi danh/mua gói. Chưa kiểm thử với tài khoản payOS thật. |
-| Frontend | **Đã merge lên `dev` (PR #31, #33, #35, #43, #45, #46, #50, #53, #55, #57, #58, #59, #62, #63, #68):** `oxlint` 0 lỗi (154 files), `tsc -b && vite build` pass. Gồm: nền tảng `SCMS-13` (auto-refresh JWT multi-tab bằng Web Locks) và `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, trang lỗi `X02`, `PageErrorBoundary`); Auth (`A01`–`A05`); Website Công khai (`P01`–`P06`); Cổng Học viên (`M01`–`M13` — đã củng cố `M02`/`M03` & nối PAR-Q+ 9 câu chuẩn `FR-1.24` / `bool?` ở `#63`, tạm giữ `useMockPayments` cho `M06`/`M11` đến khi Backend thanh toán và báo cáo được tích hợp) & `X01` Thông báo nối BE thật; Cổng HLV (`C03`, `C04` đủ tạo/sửa/phiên bản, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV `/coach/profile`, `C09` modal báo hỏng tái sử dụng — nối 100% API thật); Quầy Lễ tân (`R09`, `R10` chỉ đọc nối API thật; `R06`–`R08`, `R11` có 404 fallback chờ Backend thanh toán và báo cáo); Cổng Quản lý (`G02`–`G04`; `G05`, `G18` nối API thật; `G01`, `G15`–`G17` có 404 fallback chờ BE Báo cáo/Audit/Cấu hình). **Các màn FE còn trống (nhóm tự chọn nhận, tránh trùng):** Lễ tân `R03` (chờ BE `SCMS-17`/`SCMS-21`) và `R05`; HLV `C01`, `C02`; Quản lý `G06`–`G14`; giao diện sáng (chờ token Figma), áp `403 → X02` cho cổng Học viên, và chuyển `X01` nhân sự sang `InternalPortalLayout` |
-| SCMS-33 | **Đã merge `#68` lên `dev` (`f946e19`):** G05 đã quản lý danh mục theo API thật; R10 có hàng đợi & chi tiết chỉ đọc; C09 có modal tái sử dụng. Đã chốt `UC17` (tiêu đề C09 nhập tay `1–150` ký tự, điểm mở ở sidebar Cổng HLV theo `ticket.facility`, nội dung/phản hồi `≤ 2.000` ký tự, R10 đi 1 chiều `NEW → IN_PROGRESS → DONE` khóa phiếu `DONE`) để FE hoàn thiện `C09`/`R10`/`M12` ở PR sau; R01, R02, R04 chờ BE (`SCMS-20/21/29/49/51/52`). |
+| Code .NET | **Đã merge lên `dev`:** toàn bộ 5 PR nghiệp vụ Backend của Bảo (#38–#42: Catalog, Scheduling, Memberships/CheckIns/Support/Public/Profiles/Notifications, Training Flow 4 & Health Metrics, AI Gemini 4 File Search + `docs/db/seed-dev.sql`), PR #37 của Đạt (Email OTP UC01–UC06, JWT thu hồi phiên, MailKit SMTP + Hangfire retry mã hóa OTP, Swagger UI `/swagger`), PR #44 (gắn chặt `[Authorize]` / `[Authorize(Roles = ...)]` trên toàn bộ Controller nghiệp vụ, bỏ fallback `X-Dev-User-Id`), đợt hoàn thiện Đào tạo/AI (#51 hồ sơ học viên trong lớp kèm `trainingGoal` & 9 câu PAR-Q+ cho HLV; #52 siết chặt phạm vi dữ liệu & quy tắc nghiệp vụ Đào tạo/Lịch học/AI, `AsNoTracking`, FluentValidation, `UC47` chỉ trả bản hiện hành, retry Gemini 503; #54 bổ sung `aiConsent` trên roster, `skippedUnconsentedCount` + kiểm tra `extraPrompt ≤ 500`, `updatedAt` cho kế hoạch tập), cập nhật PAR-Q+ (#64 hỗ trợ mảng 9 `bool?` phân biệt câu bỏ trống `null`; #65 câu 8 mang thai/mới sinh chỉ áp dụng khi `gender = FEMALE`), siết quy tắc `UC17` cho Phiếu hỗ trợ (#69), và đợt rà soát củng cố Backend toàn hệ thống (bảo toàn header CORS khi trả lỗi, mở `Manager` xử lý `UC33`, sửa EF projection `CoachProfile` trang công khai, chuẩn hóa `jsonb` camelCase, hủy đơn `PENDING` khi hủy lớp, đồng bộ `seed-dev.sql` `PENDING_START` + mật khẩu demo `Kinetra@2026` cho 6 tài khoản, chuẩn hóa link thông báo FE, siết validator/map mã lỗi Postgres `23514`/`22001`, bổ sung `audit_logs` cho 6 thao tác lịch/gói, lọc bỏ buổi `DRAFT` ở lịch HLV — **266/266 tests pass** gồm PostgreSQL 17 Auth, `PublicPortalRepository` & 4-role matrix). API thanh toán, biên nhận và báo cáo (`UC35`–`UC39`) đã triển khai. Bước tiếp theo là kiểm thử webhook trên kênh payOS thật. Còn lại (mảng Đạt): phân quyền động 35 quyền (`UC13` + `[RequirePermission]`), quản lý Member/Staff (`UC08`–`UC12`), Nhật ký/Cấu hình (`UC40`–`UC41`) và các job Hangfire |
+| Frontend | **Đã merge lên `dev` (PR #31, #33, #35, #43, #45, #46, #50, #53, #55, #57, #58, #59, #62, #63, #68, #72, #73):** `oxlint` 0 lỗi (172 files), `tsc -b && vite build` pass. Gồm: nền tảng `SCMS-13` (auto-refresh JWT multi-tab bằng Web Locks) và `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, trang lỗi `X02`, `PageErrorBoundary`); Auth (`A01`–`A05`); Website Công khai (`P01`–`P06`, đã củng cố `P04` ở `#72`); Cổng Học viên (`M01`–`M13` — đã củng cố `M02`/`M03` & nối PAR-Q+ 9 câu chuẩn `FR-1.24` / `bool?` ở `#63`, củng cố `M04`/`M05` & đồng bộ `M12` chuẩn `UC17` ở `#72`, tạm khóa mua gói thật chờ `SCMS-49` và giữ `useMockPayments` cho `M06`/`M11` đến khi tích hợp API thanh toán) & `X01` Thông báo nối BE thật; Cổng HLV (`C03`, `C04` đủ tạo/sửa/phiên bản, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV `/coach/profile`, `C09` modal báo hỏng tái sử dụng — nối 100% API thật); Quầy Lễ tân (`R09`, `R10` chỉ đọc nối API thật; `R06`–`R08`, `R11` có 404 fallback chờ API thanh toán); Cổng Quản lý (`G02`–`G04`; `G05`, `G06`–`G09` ở `#73`, `G18` nối 100% API thật; `G01`, `G15`–`G17` có 404 fallback chờ BE Báo cáo/Audit/Cấu hình). **Các màn FE còn trống (nhóm tự chọn nhận, tránh trùng):** Lễ tân `R03` (chờ BE `SCMS-17`/`SCMS-21`) và `R05`; HLV `C01`, `C02`; Quản lý `G10`–`G14` (`G13`/`G14` chờ quyết định Backend, mục 3d); giao diện sáng (chờ token Figma), áp `403 → X02` cho cổng Học viên, và chuyển `X01` nhân sự sang `InternalPortalLayout` |
+| SCMS-33 | **Đã merge `#68` lên `dev` (`f946e19`):** G05 đã quản lý danh mục theo API thật; R10 có hàng đợi & chi tiết chỉ đọc; C09 có modal tái sử dụng. Đã chốt `UC17` (tiêu đề C09 nhập tay `1–150` ký tự, điểm mở ở sidebar Cổng HLV theo `ticket.facility`, nội dung/phản hồi `≤ 2.000` ký tự, R10 đi 1 chiều `NEW → IN_PROGRESS → DONE` khóa phiếu `DONE`) — `M12` đã đồng bộ ở `#72`, còn `C09`/`R10` hoàn thiện ở PR sau; R01, R02, R04 chờ BE (`SCMS-20/21/29/49/51/52`). |
 | `SCMS-24` Hồ sơ Member & đổi Email | **Đã merge `#63` lên `dev`** (xong phần M02; M03 chờ BE `SCMS-20`): M02 đã cải thiện và sửa được khai báo PAR-Q+ theo `FR-1.24`; đổi Email (M03) chờ backend (`SCMS-20`). Chi tiết ở mục 3b |
+| `SCMS-32` Gói thành viên & phiếu hỗ trợ của Học viên | **Đã merge `#72` lên `dev` (`031c197`):** củng cố `P04`, `M04`, `M05`, `M12` (đồng bộ `UC17`). Mua gói bằng API thật tạm tắt chờ `SCMS-49` (chưa chuyển Jira sang `Done`). Chi tiết ở mục 3c |
+| `SCMS-40` Danh mục Quản lý `G06`–`G09` | **Đã merge `#73` lên `dev` (`30e574a`):** hoàn thiện `G06`–`G09` nối 100% API thật; `G13`/`G14` chờ quyết định Backend (chưa chuyển Jira sang `Done`). Chi tiết ở mục 3d |
 
 ## 3b. SCMS-24: M02 Hồ sơ của tôi và M03 Đổi Email (04/12/2026)
 
@@ -104,6 +105,136 @@ Phần này ghi hiện trạng sau khi merge PR `#63` vào `dev` (`3ebf840`). PR
 - Các bước OTP của M03 (đếm ngược, sai mã, hết số lần, thành công) chỉ được kiểm ở đợt đầu bằng phản hồi giả trong test, **chưa kiểm với backend thật**.
 - `npm run lint`, `tsc -b`, `npm run build`, `git diff --check`: đạt.
 - Script Playwright là script tạm, không nằm trong repo.
+
+## 3c. SCMS-32: Gói thành viên và Phiếu hỗ trợ của Học viên (05/12/2026)
+
+Đã merge PR `#72` vào `dev` (`031c197`). Chỉ đổi frontend; không đổi SRS, backend, hạ tầng đăng nhập hay hợp đồng thanh toán.
+
+**Review độc lập cuối (05/12/2026): sẵn sàng mở PR (READY FOR PR), không còn phát hiện chặn.** Lượt đầu cùng ngày kết luận chưa sẵn sàng vì thẻ phiếu đang mở không cập nhật khi làm mới danh sách; lỗi đó và các điểm nhỏ đi kèm đã sửa và được xác nhận lại.
+
+**Sẵn sàng mở PR không có nghĩa là `SCMS-32` đã xong.** Nghiệm thu Jira đầy đủ vẫn **chưa đạt**, chưa chuyển task sang `Done`:
+
+| Tiêu chí Jira | Tình trạng |
+|---|---|
+| Cảnh báo khi mua vượt trần 180 ngày | Đạt ở bước xem trước; chưa có đường mua thật |
+| Gửi và xem phản hồi phiếu theo thời gian thực | **Chưa đạt**: gửi và xem được, chỉ làm mới thủ công |
+| `M05` thanh toán QR sang `M06` | **Chưa đạt**, chờ `SCMS-49` |
+
+### Phát hiện còn lại, không chặn PR
+
+- Mở thẻ của phiếu vừa bị đóng từ nơi khác (chưa bấm làm mới): thẻ hiện "Đã xong", thu lại thì dòng về "Mới" theo danh sách cũ. Đã tái hiện; không thao tác sai được, làm mới là đúng.
+- Gửi phản hồi cho phiếu A rồi mở phiếu B trước khi có kết quả: chỉ đọc lại danh sách và A, không đọc lại luồng của B (đọc mã).
+- Thông báo nháp bị ẩn ghi "bỏ bộ lọc" cả khi phiếu bị ẩn do chuyển trang (đọc mã).
+- `getAllFacilityRoomsApi`/`getFacilityRoomDetailApi` trong `supportApi.ts` trùng chức năng với `facilityRoomsApi.ts` của `#68`.
+- Nhãn người trả lời suy từ chủ phiếu (`supportApi.ts`): đúng ở M12, cần xem lại khi màn khác dùng chung mapper (`R10`).
+- Các điểm khác của review (rời M12 khi đang gửi, trần 180 viết cứng, gói quá hạn kèm gói nối tiếp, ô phản hồi một dòng): xem "Giới hạn còn lại của giao diện".
+- Review chỉ chạy Chromium; không chạy `dotnet test`; chưa kiểm `M06`, `M11` và mua thật.
+
+### Đã triển khai
+
+- **P04** (`GET /api/public/membership-plans`): tải lại mỗi lần mở trang; có trạng thái đang tải, lỗi kèm "Thử lại", rỗng. Bỏ dòng "Tiết kiệm 11%/20%" viết cứng.
+- **M04** (`GET /api/memberships/me`): phân biệt `ACTIVE`, `PENDING_START`, `PENDING_PAYMENT`, `EXPIRED`, `CANCELLED`; gói chờ thanh toán không tính là đang hiệu lực hay nối tiếp; lịch sử gói thuộc đúng tài khoản; không bịa phương thức thanh toán hay lịch sử cộng bù.
+- **M05** (`POST /api/memberships/preview`): chỉ cho tiếp tục khi có kết quả xem trước của đúng gói đang chọn; trần 180 ngày theo máy chủ. Phần chặn gửi đúp và xử lý `409` thuộc luồng mua, đang tắt với API thật.
+- **M12** (`/api/support-tickets`): phân trang và lọc phía máy chủ, tải chi tiết theo từng phiếu; phiếu cơ sở vật chất lấy phòng từ `/api/rooms` và thiết bị từ `/api/rooms/{id}`. Theo `UC17` (05/12/2026): tiêu đề 1–150, nội dung và phản hồi 1–2.000 ký tự; lỗi báo tại từng trường; phiếu `DONE` chỉ đọc, nội dung chưa gửi vẫn xem và sao chép được; bản nháp được giữ khi lỗi; mọi lần làm mới (hai nút, "Thử lại", sau khi gửi) đọc lại cả danh sách lẫn phiếu đang mở mà không dựng lại thẻ; một trong hai bên báo đã xong là thẻ chuyển chỉ đọc; làm mới lỗi thì giữ dữ liệu cũ kèm thông báo; ô nhập không cắt nội dung dán quá dài mà báo lỗi tại trường và không gửi (đếm theo đơn vị UTF-16 như backend); lỗi không rõ kết quả thì nhắc kiểm tra trước khi gửi lại. Không có cập nhật theo thời gian thực.
+
+### Mua gói bằng API thật đang tắt
+
+Vì QR và trạng thái đơn chờ `SCMS-49`, M05 với API thật **chỉ xem trước, không gọi `POST /api/memberships/purchase`** (tránh tạo đơn chờ không thanh toán được). Không biến môi trường nào ghi đè được, kể cả `VITE_USE_MOCK_PAYMENTS`. Luồng giả lập đầy đủ chỉ chạy với `VITE_USE_MOCK_API=true`. Màn khác muốn tạo đơn gói (R04, `SCMS-33`) nên dùng `isMembershipPurchaseAvailable` trong `membershipApi.ts`; khi `SCMS-49` xong thì mở lại tại đó.
+
+### Sửa sau review độc lập (04/12/2026)
+
+- Bootstrap còn dở của tài khoản cũ không còn đọc dữ liệu bằng token của tài khoản mới; kết quả đọc gói gắn với đúng lần đăng nhập đã gửi yêu cầu.
+- Số ngày còn lại tính cả ngày hết hạn, theo ngày Việt Nam (gói hết hạn hôm nay còn 1 ngày). Gói đã qua ngày hết hạn không được coi là đang hiệu lực, kể cả khi trạng thái lưu vẫn là `ACTIVE`; dòng lịch sử vẫn hiển thị trạng thái do API trả.
+- Bỏ cờ thử nghiệm `VITE_ENABLE_MEMBERSHIP_PURCHASE`.
+- M12 khóa form tạo phiếu trong lúc gửi để không mất phần sửa thêm.
+
+### Trạng thái riêng theo phiên và ngày hiển thị (04/12/2026)
+
+- Khi phiên đăng nhập đổi (đăng xuất, đăng nhập lại, đổi tài khoản), `MemberPortalProvider` xóa ngay trong lúc render lịch, đăng ký, đơn, biên nhận, thông báo lớp hủy, phiếu và lịch sử gói. Bảng giá và danh sách lớp công khai được giữ. Đã kiểm chạy thử việc bỏ phản hồi đến muộn của bootstrap (lịch, đọc gói); các thao tác khác xem mục "Chưa được kiểm".
+- Mỗi lần bootstrap có số thế hệ: chỉ lần mới nhất của đúng phiên đang lưu được ghi dữ liệu, lỗi và cờ `isLoadingPortalData`, kể cả khi hai lần chạy chồng nhau trong cùng một phiên. Chưa màn nào đọc `isLoadingPortalData`/`portalDataError`. Giới hạn về lỗi HTTP: xem "Việc theo dõi tiếp".
+- Ngày của gói trên M04, M05 được định dạng thẳng từ chuỗi `yyyy-mm-dd` (`formatMembershipDate`), không phụ thuộc múi giờ trình duyệt. P04 không hiển thị ngày. `utils/date.ts` dùng chung không đổi.
+- M04 giữ nguyên trạng thái do API trả; dòng đã qua ngày hết hạn có thêm ghi chú "Đã quá ngày hết hạn".
+
+### P04: khả năng thanh toán
+
+Khi mua gói đang tắt, M04 ghi thanh toán VietQR là dự kiến và chỉ xem trước được; P04 ghi thanh toán VietQR, biên nhận PDF, thu tiền mặt và nhắc hạn là **dự kiến**, nút là "CHỌN GÓI"; mô tả gói lấy từ API giữ nguyên. M04 cũng ghi nhắc trước ngày hết hạn 7 ngày là dự kiến (backend chưa có job nhắc hạn). Chế độ mock giữ lời cũ. Chưa sửa (ngoài phạm vi): chân trang công khai và P01 còn lời tương tự.
+
+### Giới hạn còn lại của giao diện
+
+- Rời M12 khi đang gửi thì mất bản nháp, quay lại có thể gửi lần nữa.
+- Gói `ACTIVE` quá hạn cộng gói `PENDING_START` đã tới ngày thì M04 báo chưa có gói hiệu lực (hệ quả của việc thiếu job vòng đời).
+- Trần 180 ngày viết cứng ở frontend, backend đọc từ cấu hình.
+- Ô phản hồi một dòng nên trình duyệt bỏ ký tự xuống dòng khi dán.
+
+### Chưa được kiểm
+
+Các thao tác Cổng Học viên sau có chốt bỏ kết quả khi phiên đổi (hoặc dựa vào bootstrap), mới đọc mã và kiểm tra kiểu, **chưa chạy thử**: đăng ký lớp, hủy đơn chờ, hủy đăng ký đã trả, chọn hoàn tiền hoặc chuyển lớp, tra trạng thái đơn, tải PDF biên nhận, tạo đơn gói. Cũng chưa kiểm: state riêng của M06 và M11, đổi phiên từ tab khác khi đang mở hai trang đó, đăng nhập lại cùng tài khoản ngay tại M05/M12, rời M12 khi đang gửi. Chốt đổi tài khoản khi đang tạo phiếu có ca kiểm, nhưng ca đó cũng đạt trên mã cũ nên không chứng minh riêng cho chốt.
+
+### Việc theo dõi tiếp (hành vi có sẵn của `MemberPortalProvider`, chưa sửa)
+
+- **Làm mới danh sách:** trong cùng một phiên, lần tải mới không trả đơn chờ hay lớp hủy nào thì danh sách cũ của hai loại này vẫn còn (phát hiện qua đọc mã).
+- **Lỗi HTTP:** request lỗi trong bootstrap bị bỏ qua, không được đưa vào `portalDataError`; màn dùng dữ liệu này không phân biệt được lỗi với rỗng.
+
+### Bị chặn hoặc chờ nhóm quyết định
+
+| Vấn đề | Chi tiết |
+|---|---|
+| QR và trạng thái đơn | `SCMS-49` |
+| Dữ liệu mẫu khi `VITE_USE_MOCK_PAYMENTS=true` | Mặc định ở dev: tài khoản thật vẫn thấy đơn và biên nhận **mẫu**. Thuộc người phụ trách thanh toán |
+| Ngày ở màn ngoài phạm vi | M01, M02, M07 và các màn khác vẫn dùng `formatDateVn`, có thể lệch một ngày ở múi giờ âm. Cần phối hợp trước khi đổi helper dùng chung |
+| M06 dùng QR và tài khoản ngân hàng mẫu | **Vấn đề riêng cho người phụ trách thanh toán, `SCMS-32` không sửa.** Đơn chờ có thật nhưng thiếu `qrCodeUrl`/thông tin ngân hàng vẫn hiện ảnh QR mẫu và tài khoản mẫu (`QrPaymentPage.tsx`, `mapOrderDtoToUi`, `mapPendingOrderDtoToUi`). M05 không còn tạo đơn thật, nhưng đơn có sẵn vẫn mở được M06. Phát hiện qua đọc mã, chưa chạy thử |
+| Đơn chờ không hết hạn | Trên `dev` (`178555d`) đơn `PENDING` đã quá hạn vẫn chặn mua (đã tái hiện 05/12). Job hết hạn nằm ở nhánh `feat/payments-reporting-api`, chưa merge |
+| Gói quá hạn vẫn `ACTIVE` | Chưa có job vòng đời: `GET /api/memberships/me` và check-in vẫn báo `ACTIVE` (đã tái hiện 05/12). M04 tự loại kỳ đã qua khỏi phần đang hiệu lực |
+| Phiếu cơ sở vật chất | Backend bắt buộc cả phòng và thiết bị, thiết bị phải thuộc phòng (`#69`). Phòng không có thiết bị thì không gửi được phiếu loại này |
+| Phiếu hỗ trợ theo thời gian thực | Backend chỉ ghi bản ghi thông báo, không có kênh đẩy; cần chốt polling hay push (tiêu chí `SCMS-32`). Tạo phiếu hộ chờ API tra cứu Học viên |
+| Dữ liệu API chưa trả | Phương thức thanh toán, lịch sử cộng bù ngày |
+| Chữ khuyến mãi còn lại | Nhãn "Phổ biến nhất"/"Tiết kiệm nhất" ở mapper dùng chung với P01/P02; mô tả gói trong `seed-dev.sql` có "Tiết kiệm 10%/20%" |
+
+### Kiểm chứng
+
+- Đợt đầu: Playwright **19/19** trên backend thật và PostgreSQL 17 tạm (13 ca API thật, 5 ca chặn phản hồi, 1 mock).
+- Sau khi sửa theo review: **15/15** ca nhắm đúng các phát hiện (11 ca API thật, 4 ca chặn hoặc giữ phản hồi) và **11/11** ca cũ liên quan; không chạy lại cả bộ. Ca thử hợp đồng mua thật (`201` rồi `409`, chặn gửi đúp) đã bỏ cùng cờ thử nghiệm, nên các nhánh đó **chưa còn được kiểm** cho đến `SCMS-49`.
+- Trạng thái theo phiên và ngày hiển thị: **10/10** ca (4 ca chặn phản hồi, 1 mock, 5 ca API thật gồm ba múi giờ) và 4/4 ca hồi quy liên quan.
+- Vòng đời tải và P04: **8/8** (6 ca chặn phản hồi trên bản sao frontend có gắn probe, 1 API thật, 1 mock) và 11 ca hồi quy liên quan. Năm ca tải đã trượt trên mã trước khi sửa.
+- `npm run lint`, `tsc -b`, `npm run build`, `python3 tools/build.py vi`, `git diff --check`: đạt.
+- **05/12/2026, trên `178555d`** với backend thật và PostgreSQL 17 tạm, Chromium: bộ `UC17` **13/13** (9 ca API thật, 4 ca chặn hoặc giữ phản hồi; trên mã M12 trước khi sửa trượt 12/13); hồi quy: tổng hợp 18/18, trạng thái theo phiên 10/10, phát hiện review 15/15, câu chữ 3/3, vòng đời tải 8/8. `npm run lint`, `tsc -b`, `npm run build`, `python3 tools/build.py vi`, `git diff --check`: đạt. Không chạy lại `dotnet test` (không đổi backend).
+- **Sửa sau review 05/12:** ca nhắm đúng phát hiện **16/16** (trên mã trước khi sửa đạt 1/16, là ca đối chứng mock). Hồi quy: `UC17` 13/13, tổng hợp 18/18, phiên 10/10, phát hiện cũ 15/15, câu chữ 3/3, vòng đời tải 8/8; bộ của reviewer 12/15 và 4/4 (ba ca không đạt: một ca mong hành vi cắt âm thầm cũ, hai ca sai route trong script). `lint`, `tsc -b`, `build`, `build.py vi`, `git diff --check`: đạt.
+- **Xác nhận độc lập sau khắc phục (05/12):** reviewer tự chạy `lint`, `tsc -b`, `build`, `build.py vi`, `git diff --check` (đạt), chạy lại bộ 16 ca (16/16) và 2 ca bổ sung (2/2); các bộ hồi quy khác chỉ soát bằng chứng.
+- Script kiểm thử nằm ngoài repo (`reports/scms-32/`, `reports/scms-32-delta/`, `reports/scms-32-review/`, `reports/scms-32-remediation/`).
+
+## 3d. SCMS-40: Danh mục Quản lý G06–G09 (04–05/12/2026)
+
+Đã merge PR `#73` vào `dev` (`30e574a`). Chỉ sửa frontend và tài liệu.
+
+- **Review độc lập cuối (05/12): READY FOR PR**, không còn phát hiện chặn; đã merge lên `dev` cùng PR `#72`.
+- **Nghiệm thu Jira: chưa đầy đủ.** READY FOR PR chỉ nói phần mã của nhánh đủ điều kiện mở PR. Tiêu chí tạo chuỗi Môn → Phòng → Thiết bị → Khóa học từ giao diện Quản lý đã đạt; `G13`/`G14` trong mô tả task chưa làm; mở lại khóa, tải tệp ảnh và nhật ký ghi danh mục còn phụ thuộc Backend. Chưa nên chuyển `SCMS-40` sang `Done`.
+
+- **Đã làm:** `G06` Môn học (`/manager/sports`), `G07` Phòng (`/manager/rooms`, gồm môn phù hợp, ảnh bằng URL, thiết bị của phòng, lịch chặn chỉ xem), `G08` Danh mục thiết bị (`/manager/equipment`), `G09` Khóa học & đề cương (`/manager/courses`), nối 100% API thật.
+- **Theo hợp đồng hiện có:** không hiển thị số lớp đang mở và Huấn luyện viên theo môn (G06); không có tải tệp ảnh (UC20/UC21 ghi tải tệp, API chỉ nhận URL); không có xóa thiết bị, không có cột báo hỏng ở G08 (xử lý phiếu thuộc R10/`SCMS-33`); **không có "Mở lại" khóa học** (UC22 yêu cầu, API chưa có); sĩ số tối đa thuộc lớp.
+- **Lưu ý:** `PUT /api/rooms/{id}/equipment` thay toàn bộ danh sách. Giao diện đọc lại phòng trước khi gửi và từ chối ghi nếu danh sách đã đổi; đây không phải khóa đồng thời phía server.
+- **Sửa sau review độc lập (05/12), nền `178555d`:** đổi trạng thái môn/phòng đọc chi tiết mới nhất rồi chỉ thay `status`; đọc lỗi thì không gửi `PUT`; đã đúng trạng thái đích thì không ghi; ghi lỗi thì tải lại danh sách. Form sửa môn/phòng mở từ chi tiết mới nhất, đọc lại trước khi lưu và **không ghi** nếu nội dung đã đổi; trạng thái đổi ở nơi khác được giữ. `G07` bốn cột từ `1440px`, ảnh hỏng có khung thay thế ở thẻ và chi tiết.
+- **Sửa sau review cuối (05/12):** form sửa `G08` (thiết bị) và `G09` (khóa học) áp cùng cơ chế: mở từ chi tiết mới nhất, đọc lại trước khi lưu, so mọi trường sửa được và **không ghi** nếu đã khác; trạng thái khóa không nằm trong `PUT` nên được giữ. Thao tác hoàn tất muộn chỉ đóng đúng biểu mẫu đã khởi tạo nó (`G06`–`G09`), không làm mất nội dung đang nhập ở biểu mẫu mở sau.
+- **Dialog chi tiết phòng (05/12):** mỗi lần mở có định danh riêng; lưu thiết bị bị đóng cưỡng bức không còn chặn các lần mở sau, và tạo phòng hoàn tất muộn không thay dialog chi tiết hay biểu mẫu đang dùng.
+- **Trùng key dialog phòng (05/12):** biểu mẫu và dialog chi tiết dùng key có tiền tố riêng (`form-`, `detail-`), nên tạo, sửa và “Quay lại” đóng đúng biểu mẫu kể cả sau một lần đóng cưỡng bức.
+- **Nợ của component dùng chung (hoãn):** bấm Escape liên tiếp có thể đóng `ManagementDialog` khi request đang chạy; request vẫn tiếp tục, và lỗi (K1) hoặc cảnh báo xung đột (K2) của lần lưu đó không hiển thị cho người dùng.
+- **Hạn chế giao diện dialog phòng còn lại (không chặn):**
+  - P1: sau một lần đóng cưỡng bức bằng Escape, dialog ẩn vẫn được tính là đang giữ, nên phòng mới tạo sau đó không tự mở chi tiết (UC21 bước 4).
+  - P2: chi tiết phòng mới tạo có thể mở đè lên hộp xác nhận đổi trạng thái đang hiển thị; hộp xác nhận vẫn còn nguyên.
+  - Sau khi lưu thiết bị, phần thông tin phòng trong dialog không được đọc lại.
+  - Đọc danh mục thiết bị bị lỗi thì cả chi tiết phòng và lịch chặn không hiển thị.
+  - Thông báo lưu thiết bị thành công nằm dưới lớp nền của dialog nên bị mờ.
+- **Hạn chế nhỏ khác (không chặn):** `G09` ngừng mở/xóa thất bại không tải lại danh sách; xem đề cương dùng dữ liệu của hàng danh sách; ô nhập vẫn gõ được khi đang lưu.
+- **Giới hạn đồng thời còn lại:** API không có phiên bản/ETag/`If-Match`. Thay đổi do người khác lưu **giữa lần GET kiểm tra và lần PUT** vẫn bị ghi đè (người ghi sau thắng); áp dụng cho `G06`–`G09` và thiết bị của phòng. Đây là phát hiện bản cũ phía client, không phải khóa đồng thời nguyên tử; muốn chặn triệt để cần Backend kiểm tra phiên bản.
+- **Phụ thuộc Backend khác:** các thao tác ghi danh mục chưa ghi `audit_logs` (UC20–UC22), nên bản ghi bị ghi đè không khôi phục được từ nhật ký.
+- **Kiểm chứng (05/12):** `oxlint`, `tsc -b && vite build` pass; kiểm tra khắc phục 21/21 (trước khi sửa 1/21); kiểm tra `G08`/`G09` và hoàn tất muộn 34/34 (trước khi sửa 4/34); hồi quy danh mục 37/37 bước Chromium trên API thật và PostgreSQL 17 cách ly, mock off (chạy trước khi sửa hai dòng key dialog phòng, không chạy lại sau đó). Sau khi sửa key, trên cả bản dev và bản build production: ca trùng key 5/5, tạo/sửa/“Quay lại” 3/3, dialog phòng 6/6, hai ca vòng đời dialog (D1, D2) đạt. Giới hạn: chỉ Chromium headless, Escape giả lập. Một số bước thay phản hồi (500, 404, 409, 403, mất mạng, tải chậm) nên chỉ chứng minh hành vi giao diện.
+
+**`G13`/`G14` chưa triển khai, cần nhóm quyết định:**
+
+- Lỗi đã tái hiện ở `POST /api/room-closures` (`178555d`): đổi buổi sang phòng sai môn và vào ngày nghỉ lễ vẫn trả `201`.
+- Còn thiếu ở Backend so với UC25/UC26: sửa lần chặn và kỳ nghỉ; lưu lần chặn trước rồi giữ hàng đợi buổi chưa xử lý qua tải lại; lịch sử buổi đã xử lý; áp đủ chính sách UC30 (12 giờ, lý do khẩn cấp, phòng đủ chỗ và đúng môn, email, nhật ký). Hủy chặn không tự khôi phục buổi.
+- Quyết định: (a) giữ UC25/UC26 và bổ sung Backend (đề xuất), hoặc (b) chấp nhận mô hình hiện tại (tạo kèm xử lý mọi buổi trong một lần) rồi cập nhật SRS/Jira/Figma, vẫn phải chốt chính sách 12 giờ/khẩn cấp và kiểm tra phòng. Không mô phỏng sửa bằng xóa rồi tạo lại.
+
+---
 
 ## 4. Cấu trúc thư mục và cách sinh tài liệu
 
@@ -182,7 +313,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 - 3-layer `Api → Business → Data` + project `Domain`. Mẫu Controller → Service → Repository: repository riêng theo nghiệp vụ (không dùng `IRepository<T>` chung), repository không gọi `SaveChanges`, service gọi `IUnitOfWork.SaveChangesAsync()` đúng một lần cuối mỗi nghiệp vụ. `AppDbContext` chính là Unit of Work. Code dùng chung để trong thư mục `Common`. Business chia thư mục theo 10 nghiệp vụ.
 - ASP.NET Core 10, EF Core + Npgsql (**DB-First**: viết `schema.sql` → chạy lên PostgreSQL 17 → `dotnet ef dbcontext scaffold`), PostgreSQL 17, Hangfire (storage PostgreSQL, kiêm hàng đợi retry Email nên đã bỏ bảng `notification_deliveries`), JWT + refresh token, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit, Docker Compose. Không Redis.
-- Tích hợp ngoài qua interface: `IPaymentGateway`, `IEmailSender`, `IAiClient`, đều có bản giả lập (không dùng SMS).
+- Tích hợp ngoài qua interface: `IEmailSender`, `IAiClient`, đều có bản giả lập (không dùng SMS).
 - Phân quyền động dự kiến bằng `[RequirePermission("payment.cash")]` + `IAuthorizationPolicyProvider` tùy biến, bảng `role_permissions` đọc từ DB và cache (hiện đã gắn sẵn `[Authorize]` + `[Authorize(Roles = ...)]` trên toàn bộ Controller).
 - Quy ước DB `v1.2-2026-12-02`: ID phân tầng (`smallint` cho `roles`/`permissions`, `int` cho 35 bảng nghiệp vụ, `bigint` cho 5 bảng log/tần suất cao); văn bản tự do lưu `text` + validate độ dài bằng FluentValidation; enum lưu `varchar(30)` quản lý ở C# (không native enum); xóa mềm `deleted_at`; `days_of_week` theo ISO 8601 (`1=T2..7=CN`); RowVersion bằng `xmin` cho `classes`, `orders`, `payments`, `system_settings`; `btree_gist` trên `sessions` (`WHERE status IN ('SCHEDULED', 'COMPLETED')`) và `holiday_closures`; unique `LOWER(TRIM(name))` kèm `WHERE deleted_at IS NULL`; partial unique trên `enrollments`, `orders`, `invoices`; `payments.provider_txn_id` unique; trigger chặn sửa/xóa `invoices` và `audit_logs`.
 - Nhà cung cấp: VietQR (ưu tiên payOS: hủy được QR, có API tra cứu); Email (Gmail SMTP App Password hoặc Resend/Brevo free tier; mặc định dev dùng Pickup mode); LLM (Gemini API `gemini-4-hydrogen` + File Search, có `MockAiClient` dự phòng).
@@ -198,16 +329,16 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 ## 7. Việc tiếp theo (gợi ý thứ tự)
 
 1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql`, nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware`.
-2. **Backend (.NET 10):** phần của Bảo (#38–#42, #51, #52, #54, #64, #65, #69 và đợt rà soát củng cố Backend + `seed-dev.sql` mật khẩu demo `Kinetra@2026`), Auth Email OTP của Đạt (#37) và khóa JWT/Role trên toàn bộ Controller (#44) đã hoàn thiện (**266/266 tests pass**). UC35–UC39 đã triển khai trên nhánh `feat/payments-reporting-api`; tạo PR vào `dev`, sau đó cấu hình và kiểm thử payOS thật trước khi FE nối API. Các phần khác còn lại: Quản lý Member/Staff & phân quyền động 35 quyền (`UC08`–`UC13`), Nhật ký & Cấu hình (`UC40`–`UC41`) và các job ngoài UC35–UC39. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
+2. **Backend (.NET 10):** phần của Bảo (#38–#42, #51, #52, #54, #64, #65, #69 và đợt rà soát củng cố Backend + `seed-dev.sql` mật khẩu demo `Kinetra@2026`), Auth Email OTP của Đạt (#37) và khóa JWT/Role trên toàn bộ Controller (#44) đã hoàn thiện (**266/266 tests pass**). Đạt tiếp tục hoàn thiện Quản lý Member/Staff & phân quyền động 35 quyền (`UC08`–`UC13`), Nhật ký & Cấu hình (`UC40`–`UC41`), rồi nối các chỗ `// TODO:` (`[RequirePermission]`, `IEmailSender`, `audit_logs`) và các tác vụ định kỳ Hangfire. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
 3. **Frontend (React + TypeScript):**
-   - **Đã xong trên `dev`:** nền tảng `SCMS-13` & `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, `X02` — #57), Auth (`A01`–`A05`), Website công khai (`P01`–`P06` — #43, #55), Cổng Học viên (`M01`–`M13`, đã củng cố `M02`/`M03` & PAR-Q+ chuẩn `FR-1.24` — #53, #63) & `X01` Thông báo (#53), Cổng HLV (`C03`, `C04` full, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV, `C09` modal báo hỏng — #45, #59, #62, #68), Lễ tân (`R06`–`R09`, `R10` chỉ đọc, `R11` — #58, #59, #68), và Quản lý (`G01`, `G02`–`G05`, `G15`–`G18` — #46, #50, #59, #68).
+   - **Đã xong trên `dev`:** nền tảng `SCMS-13` & `SCMS-14` (`InternalPortalLayout`, `portalAccess.ts`, `X02` — #57), Auth (`A01`–`A05`), Website công khai (`P01`–`P06`, đã củng cố `P04` — #43, #55, #72), Cổng Học viên (`M01`–`M13`, đã củng cố `M02`/`M03` & PAR-Q+ chuẩn `FR-1.24` — #53, #63; củng cố `M04`/`M05` & `M12` chuẩn `UC17` — #72) & `X01` Thông báo (#53), Cổng HLV (`C03`, `C04` full, `C05` AI, `C06`, `C07`, `C08` hồ sơ HLV, `C09` modal báo hỏng — #45, #59, #62, #68), Lễ tân (`R06`–`R09`, `R10` chỉ đọc, `R11` — #58, #59, #68), và Quản lý (`G01`, `G02`–`G05`, `G06`–`G09`, `G15`–`G18` — #46, #50, #59, #68, #73).
    - **C08 (`#62`) còn phụ thuộc Backend:** PUT hiện kiểm tra vai trò và chủ hồ sơ, còn thiếu thực thi quyền động `coach_profile.edit_own`; `avatarUrl` chờ hợp đồng tải ảnh (`SCMS-38`); DTO hồ sơ chưa trả điểm trung bình và số lượt đánh giá.
    - **SCMS-27, R03 bị chặn, chưa triển khai:** `SCMS-17` cần cung cấp `POST /api/members/register-on-behalf` và xác nhận kết quả gửi thư hướng dẫn, kèm `GET /api/members/{id}` (`SCMS-21`) và route `R02` (`SCMS-33`) để mở hồ sơ `PENDING_ACTIVATION`.
-   - **SCMS-33 (tiếp theo sau `#68`):** R01 chờ tìm thành viên (`SCMS-21/29`); R02 chờ chi tiết, sửa, khóa/mở khóa (`SCMS-21`) và OTP đổi Email tại quầy (`SCMS-20`); R04 chờ chọn thành viên, VietQR, đọc đơn và xác nhận thu tiền mặt (`SCMS-49/51/52`). Phần `C09`/`R10`/`M12` theo `UC17` đã chốt (tiêu đề nhập tay `1–150`, nội dung/phản hồi `1–2.000`, nút mở `C09` ở sidebar Cổng HLV theo `ticket.facility`, luồng 1 chiều `NEW → IN_PROGRESS → DONE` khóa phiếu `DONE`, BE đã siết đồng bộ); tạo phiếu hộ & quyền động trên `R10` chờ `SCMS-18`/`SCMS-21`.
+   - **SCMS-33 (tiếp theo sau `#68`, `#72`):** R01 chờ tìm thành viên (`SCMS-21/29`); R02 chờ chi tiết, sửa, khóa/mở khóa (`SCMS-21`) và OTP đổi Email tại quầy (`SCMS-20`); R04 chờ chọn thành viên, VietQR, đọc đơn và xác nhận thu tiền mặt (`SCMS-49/51/52`). Phần `UC17` đã xong ở BE (`#69`) và `M12` (`#72`), còn đồng bộ `C09`/`R10` (tiêu đề nhập tay `1–150`, nội dung/phản hồi `1–2.000`, nút mở `C09` ở sidebar Cổng HLV theo `ticket.facility`, luồng 1 chiều `NEW → IN_PROGRESS → DONE` khóa phiếu `DONE`); tạo phiếu hộ & quyền động trên `R10` chờ `SCMS-18`/`SCMS-21`.
    - **Các màn còn trống (nhận task trên Jira/báo nhóm trước để tránh trùng):**
      - Quầy lễ tân: `R05`.
      - Cổng HLV: `C01`, `C02`.
-     - Cổng Quản lý: `G06`–`G14`.
-     - Hoàn thiện & tích hợp: đăng ký mọi màn nội bộ mới vào `portalAccess.ts` + `InternalPortalRoute` (không tạo `<DashboardLayout>` lồng thêm); chuyển `X01` cho nhân sự sang `InternalPortalLayout`; ẩn menu `C05` theo `ai.recommend` khi bật RBAC (`UC49` ngoại lệ 5); nối API thật cho `G02`–`G03` (khi có `SCMS-21`), `G04` (khi có `SCMS-18`), `M06`/`M11`/`R06`–`R08`/`R11` (khi có Backend thanh toán và báo cáo) và `G01`/`G15`–`G17` (khi có BE Báo cáo/Audit/Cấu hình).
+     - Cổng Quản lý: `G10`–`G14` (`G06`–`G09` đã merge ở `#73`; `G13`/`G14` chờ quyết định Backend, mục 3d).
+     - Hoàn thiện & tích hợp: đăng ký mọi màn nội bộ mới vào `portalAccess.ts` + `InternalPortalRoute` (không tạo `<DashboardLayout>` lồng thêm); chuyển `X01` cho nhân sự sang `InternalPortalLayout`; ẩn menu `C05` theo `ai.recommend` khi bật RBAC (`UC49` ngoại lệ 5); nối API thật cho `G02`–`G03` (khi có `SCMS-21`), `G04` (khi có `SCMS-18`), `M06`/`M11`/`R06`–`R08`/`R11` (khi có API thanh toán) và `G01`/`G15`–`G17` (khi có BE Báo cáo/Audit/Cấu hình).
    - **`SCMS-24` còn lại (mục 3b):** nối M03 khi `SCMS-20` xong; phối hợp router/auth cho thông báo sau đổi Email và chuyển hướng bổ sung người liên hệ khẩn cấp; chốt API upload ảnh đại diện.
 4. **Tài liệu & Báo cáo:** vẽ bổ sung 14 biểu đồ còn trống trong SRS, duyệt dần Phụ lục E khi hoàn thiện từng UC, và xuất bản SRS tiếng Anh nếu cần (`tools/build.py en`).
