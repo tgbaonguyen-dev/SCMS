@@ -146,16 +146,23 @@
 | `GET` | `/api/courses/{id}` | Auth | `UC22` (`G09`) | Path `id` | `200`: chi tiết khóa học (mục tiêu, đề cương, số buổi chuẩn, sĩ số tối thiểu, giá gợi ý) |
 | `POST` | `/api/courses` | `MANAGER` | `UC22` (`G09`) | `{ sportId, name, level?, standardSessions, minStudents?, learningOutcomes?, syllabus?, suggestedPrice }` | `201` |
 | `PUT` | `/api/courses/{id}` | `MANAGER` | `UC22` (`G09`) | Như `POST` | `200`. **Chặn sửa (`409`) nếu khóa đang có lớp `OPEN` hoặc `IN_PROGRESS`** (`FR-2.19`) |
-| `POST` | `/api/courses/{id}/discontinue` | `MANAGER` | `UC22` (`G09`) | — | `200`: chuyển sang `DISCONTINUED` (dùng khi khóa từng có lớp) |
-| `DELETE` | `/api/courses/{id}` | `MANAGER` | `UC22` (`G09`) | — | `204`: xóa mềm (chỉ cho khi chưa từng có lớp; nếu từng có lớp → `409`) |
+| `POST` | `/api/courses/{id}/discontinue` | `MANAGER` | `UC22` (`G09`) | — | `200`: chuyển sang `DISCONTINUED` (dùng khi khóa từng có lớp) + `audit_logs` |
+| `POST` | `/api/courses/{id}/reopen` | `MANAGER` | `UC22` (`G09`) | — | `200`: mở lại khóa từ `DISCONTINUED` → `ACTIVE` (yêu cầu môn học đang `ACTIVE`) + `audit_logs` |
+| `DELETE` | `/api/courses/{id}` | `MANAGER` | `UC22` (`G09`) | — | `204`: xóa mềm (chỉ cho khi chưa từng có lớp; nếu từng có lớp → `409`) + `audit_logs` |
 | `GET` | `/api/room-closures` | Auth | `UC25` (`G13`) | `?roomId=&fromDate=&toDate=&page=&pageSize=` | `200 PagedResult` |
 | `POST` | `/api/room-closures/preview-conflicts` | `MANAGER` | `UC25` (`G13`) | `{ roomId, startsAt, endsAt }` | `200`: `{ affectedSessions[] }` các buổi bị trùng |
-| `POST` | `/api/room-closures` | `MANAGER` | `UC25` (`G13`) | `{ roomId, closureType, startsAt, endsAt, reason, sessionActions[] }` | `201`: tạo chặn + xử lý buổi ảnh hưởng (đổi phòng / đổi giờ / hủy) + thông báo học viên |
-| `DELETE` | `/api/room-closures/{id}` | `MANAGER` | `UC25` (`G13`) | — | `204`: hủy chặn (không tự khôi phục buổi đã hủy) |
+| `POST` | `/api/room-closures` | `MANAGER` | `UC25` (`G13`) | `{ roomId, closureType, startsAt, endsAt, reason, sessionActions?[] }` | `201`: lưu lần chặn trước (`sessionActions` rỗng → giữ hàng đợi `pendingAffectedSessionCount`) hoặc xử lý inline kèm kiểm tra môn/ngày lễ/12h + `audit_logs` |
+| `PUT` | `/api/room-closures/{id}` | `MANAGER` | `UC25` (`G13`) | `{ closureType, startsAt, endsAt, reason }` | `200`: sửa lần chặn đang hiệu lực (`EndsAt > now`), ghi `audit_logs` và trả `pendingAffectedSessionCount` |
+| `GET` | `/api/room-closures/{id}/affected-sessions` | `MANAGER` | `UC25` (`G13`) | — | `200`: `{ affectedSessions[] }` hàng đợi buổi `SCHEDULED` còn trùng cần xử lý qua `UC30` |
+| `DELETE` | `/api/room-closures/{id}` | `MANAGER` | `UC25` (`G13`) | — | `204`: hủy chặn (không tự khôi phục buổi đã hủy) + `audit_logs` |
 | `GET` | `/api/holiday-closures` | Auth | `UC26` (`G14`) | `?year=` | `200`: danh sách ngày nghỉ lễ |
 | `POST` | `/api/holiday-closures/preview-conflicts` | `MANAGER` | `UC26` (`G14`) | `{ startDate, endDate }` | `200`: `{ affectedSessions[] }` |
-| `POST` | `/api/holiday-closures` | `MANAGER` | `UC26` (`G14`) | `{ name, startDate, endDate, sessionActions[] }` | `201`: hỗ trợ phương án `CANCEL`, `RESCHEDULE`, `PUSH_TO_END` (dời xuống cuối khóa) + thông báo |
-| `DELETE` | `/api/holiday-closures/{id}` | `MANAGER` | `UC26` (`G14`) | — | `204`: xóa mềm |
+| `POST` | `/api/holiday-closures` | `MANAGER` | `UC26` (`G14`) | `{ name, startDate, endDate, sessionActions?[] }` | `201`: lưu ngày nghỉ lễ trước (`sessionActions` rỗng → giữ hàng đợi `pendingAffectedSessionCount`) hoặc xử lý inline (`CANCEL`, `RESCHEDULE`, `PUSH_TO_END`) + `audit_logs` |
+| `PUT` | `/api/holiday-closures/{id}` | `MANAGER` | `UC26` (`G14`) | `{ name, startDate, endDate }` | `200`: sửa tên/khoảng ngày nghỉ lễ (chặn trùng kỳ khác) + `audit_logs` |
+| `GET` | `/api/holiday-closures/{id}/affected-sessions` | `MANAGER` | `UC26` (`G14`) | — | `200`: `{ affectedSessions[] }` hàng đợi buổi `SCHEDULED` còn rơi vào ngày nghỉ |
+| `POST` | `/api/holiday-closures/{id}/sessions/{sessionId}/push-to-end` | `MANAGER` | `UC26` (`G14`) | `{ isEmergency, reason? }` | `200`: dời 1 buổi xuống cuối khóa (áp chính sách 12h/khẩn cấp, bỏ qua ngày nghỉ & phòng chặn, cập nhật `endDate` lớp) + thông báo + `audit_logs` |
+| `DELETE` | `/api/holiday-closures/{id}` | `MANAGER` | `UC26` (`G14`) | — | `204`: xóa mềm + `audit_logs` |
+| `POST` | `/api/uploads/images` | Auth *(phân quyền theo `category`)* | `UC07`, `UC18`, `UC20`, `UC21` | `multipart/form-data`: `file` (≤ 5 MB, JPG/PNG/WEBP kiểm tra magic bytes), `category` (`avatars`\|`coaches`\|`sports`\|`rooms`\|`general`) | `201`: `{ url, contentType, sizeBytes }` phục vụ tĩnh tại `/uploads/{category}/{file}` |
 
 ---
 

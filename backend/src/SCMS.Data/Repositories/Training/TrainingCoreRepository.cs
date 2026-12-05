@@ -213,6 +213,14 @@ public class TrainingCoreRepository : ITrainingCoreRepository
             .FirstOrDefaultAsync(pn => pn.Id == id, ct);
     }
 
+    public async Task<string> GetSettingStringAsync(string key, string defaultValue, CancellationToken ct = default)
+    {
+        SystemSetting? setting = await _db.SystemSettings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Key == key, ct);
+        return string.IsNullOrWhiteSpace(setting?.Value) ? defaultValue : setting.Value.Trim();
+    }
+
     public void AddAttendance(Attendance attendance) => _db.Attendances.Add(attendance);
 
     public void AddSessionResult(SessionResult result) => _db.SessionResults.Add(result);

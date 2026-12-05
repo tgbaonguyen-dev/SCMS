@@ -12,5 +12,15 @@ public interface IHolidayClosureService
 
     Task<HolidayClosureDto> CreateAsync(CreateHolidayClosureRequest request, CancellationToken ct = default);
 
+    Task<HolidayClosureDto> UpdateAsync(int id, UpdateHolidayClosureRequest request, CancellationToken ct = default);
+
+    Task<ClosureConflictPreviewDto> GetAffectedSessionsAsync(int id, CancellationToken ct = default);
+
+    Task<AffectedSessionDto> PushSessionToEndAsync(
+        int holidayId,
+        int sessionId,
+        PushHolidaySessionRequest request,
+        CancellationToken ct = default);
+
     Task DeleteAsync(int id, CancellationToken ct = default);
 }

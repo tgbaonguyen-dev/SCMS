@@ -47,6 +47,37 @@ public class HolidayClosuresController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<HolidayClosureDto>> Update(
+        int id,
+        [FromBody] UpdateHolidayClosureRequest request,
+        CancellationToken ct)
+    {
+        HolidayClosureDto updated = await _holidayService.UpdateAsync(id, request, ct);
+        return Ok(updated);
+    }
+
+    [HttpGet("{id:int}/affected-sessions")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<ClosureConflictPreviewDto>> GetAffectedSessions(int id, CancellationToken ct)
+    {
+        ClosureConflictPreviewDto affected = await _holidayService.GetAffectedSessionsAsync(id, ct);
+        return Ok(affected);
+    }
+
+    [HttpPost("{id:int}/sessions/{sessionId:int}/push-to-end")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<AffectedSessionDto>> PushSessionToEnd(
+        int id,
+        int sessionId,
+        [FromBody] PushHolidaySessionRequest request,
+        CancellationToken ct)
+    {
+        AffectedSessionDto moved = await _holidayService.PushSessionToEndAsync(id, sessionId, request, ct);
+        return Ok(moved);
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)

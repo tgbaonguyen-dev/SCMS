@@ -135,4 +135,9 @@ public class MembershipPlanRepository : IMembershipPlanRepository
     {
         _db.MembershipPlans.Add(plan);
     }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
+    }
 }

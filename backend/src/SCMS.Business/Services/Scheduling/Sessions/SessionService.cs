@@ -200,7 +200,7 @@ public class SessionService : ISessionService
             EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
             OldValues = JsonSerializer.Serialize(new { roomId = oldRoomId, startsAt = oldStart, endsAt = oldEnd }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { roomId = session.RoomId, startsAt = session.StartsAt, endsAt = session.EndsAt, isEmergency = request.IsEmergency }, ScmsJsonOptions.Default),
-            Reason = request.Reason.Trim(),
+            Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim(),
             CreatedAt = now
         });
 

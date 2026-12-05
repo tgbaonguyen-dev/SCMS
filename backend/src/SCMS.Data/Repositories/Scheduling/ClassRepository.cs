@@ -99,7 +99,7 @@ public class ClassRepository : IClassRepository
             .Include(c => c.Course)
             .Include(c => c.Room)
             .Include(c => c.Coach)
-            .Include(c => c.Sessions)
+            .Include(c => c.Sessions).ThenInclude(s => s.Room)
             .Include(c => c.Enrollments)
                 .ThenInclude(e => e.OrderEnrollments)
             .AsSplitQuery()

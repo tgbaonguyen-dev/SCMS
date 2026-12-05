@@ -156,8 +156,56 @@ public class RoomRepository : IRoomRepository
             .ToList();
     }
 
+    public async Task<IReadOnlyList<string>> GetRemovedSportConflictClassNamesAsync(
+        int roomId,
+        IReadOnlyCollection<int> removedSportIds,
+        CancellationToken ct = default)
+    {
+        if (removedSportIds.Count == 0)
+        {
+            return [];
+        }
+
+        DateTime now = DateTime.UtcNow;
+
+        List<string> classConflicts = await _db.Classes
+            .AsNoTracking()
+            .Where(c =>
+                c.DeletedAt == null &&
+                c.RoomId == roomId &&
+                (c.Status == ClassStatuses.Open || c.Status == ClassStatuses.Ongoing) &&
+                removedSportIds.Contains(c.Course.SportId))
+            .Select(c => c.Name)
+            .Distinct()
+            .ToListAsync(ct);
+
+        List<string> sessionConflicts = await _db.Sessions
+            .AsNoTracking()
+            .Where(s =>
+                s.RoomId == roomId &&
+                s.Status == SessionStatuses.Scheduled &&
+                s.StartsAt >= now &&
+                s.Class.DeletedAt == null &&
+                (s.Class.Status == ClassStatuses.Open || s.Class.Status == ClassStatuses.Ongoing) &&
+                removedSportIds.Contains(s.Class.Course.SportId))
+            .Select(s => s.Class.Name)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return classConflicts
+            .Concat(sessionConflicts)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n)
+            .ToList();
+    }
+
     public void Add(Room room)
     {
         _db.Rooms.Add(room);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
     }
 }

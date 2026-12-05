@@ -4,6 +4,7 @@ using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
+using SCMS.Data.Repositories.Scheduling;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
 
@@ -106,10 +107,14 @@ public class ClosureServiceTests
         var service = new HolidayClosureService(
             holidayRepo,
             roomClosureRepo,
+            new FakeRoomRepo(),
+            new FakeClassRepo(),
             uow,
             new FakeCurrentUser(),
             new PreviewHolidayClosureConflictsRequestValidator(),
             new CreateHolidayClosureRequestValidator(),
+            new UpdateHolidayClosureRequestValidator(),
+            new PushHolidaySessionRequestValidator(),
             NullLogger<HolidayClosureService>.Instance);
 
         await service.CreateAsync(new CreateHolidayClosureRequest
@@ -134,10 +139,13 @@ public class ClosureServiceTests
         return new RoomClosureService(
             closureRepo,
             roomRepo,
+            new FakeHolidayRepo(),
+            new FakeClassRepo(),
             uow,
             new FakeCurrentUser(),
             new PreviewRoomClosureConflictsRequestValidator(),
             new CreateRoomClosureRequestValidator(),
+            new UpdateRoomClosureRequestValidator(),
             NullLogger<RoomClosureService>.Instance);
     }
 
@@ -180,6 +188,7 @@ public class ClosureServiceTests
 
         public void Add(RoomClosure closure) => closure.Id = 7;
         public void AddNotifications(IEnumerable<Notification> notifications) => Notifications.AddRange(notifications);
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeHolidayRepo : IHolidayClosureRepository
@@ -202,8 +211,12 @@ public class ClosureServiceTests
         public Task<List<Session>> GetAffectedScheduledSessionsAsync(DateTime startsAtUtc, DateTime endsAtUtc, CancellationToken ct = default)
             => Task.FromResult(Affected);
 
+        public Task<Session?> GetSessionForPushAsync(int sessionId, CancellationToken ct = default)
+            => Task.FromResult<Session?>(null);
+
         public void Add(HolidayClosure closure) => closure.Id = 8;
         public void AddNotifications(IEnumerable<Notification> notifications) => Notifications.AddRange(notifications);
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeRoomRepo : IRoomRepository
@@ -217,6 +230,22 @@ public class ClosureServiceTests
         public Task<Room?> GetByIdWithEquipmentsAsync(int id, CancellationToken ct = default) => Task.FromResult(Room);
         public Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default) => Task.FromResult(false);
         public Task<IReadOnlyList<string>> GetCapacityConflictClassNamesAsync(int roomId, short newCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<string>> GetRemovedSportConflictClassNamesAsync(int roomId, IReadOnlyCollection<int> removedSportIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
         public void Add(Room room) { }
+        public void AddAuditLog(AuditLog log) { }
+    }
+
+    private sealed class FakeClassRepo : IClassRepository
+    {
+        public Task<(IReadOnlyList<Class> Items, int TotalCount)> GetPagedAsync(int? sportId, int? courseId, int? coachId, string? status, string? search, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<Class>, int)>(([], 0));
+        public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
+        public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
+        public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult<User?>(null);
+        public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
+        public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);
+        public void Add(Class cls) { }
+        public void AddNotifications(IEnumerable<Notification> notifications) { }
+        public void AddAuditLog(AuditLog log) { }
     }
 }

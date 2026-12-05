@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
@@ -8,6 +12,7 @@ using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
+
 namespace SCMS.Business.Services.Catalog.Courses;
 
 public class CourseService : ICourseService
@@ -15,6 +20,7 @@ public class CourseService : ICourseService
     private readonly ICourseRepository _courseRepository;
     private readonly ISportRepository _sportRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<CreateCourseRequest> _createValidator;
     private readonly IValidator<UpdateCourseRequest> _updateValidator;
     private readonly ILogger<CourseService> _logger;
@@ -23,6 +29,7 @@ public class CourseService : ICourseService
         ICourseRepository courseRepository,
         ISportRepository sportRepository,
         IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
         IValidator<CreateCourseRequest> createValidator,
         IValidator<UpdateCourseRequest> updateValidator,
         ILogger<CourseService> logger)
@@ -30,6 +37,7 @@ public class CourseService : ICourseService
         _courseRepository = courseRepository;
         _sportRepository = sportRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _logger = logger;
@@ -101,6 +109,23 @@ public class CourseService : ICourseService
         };
 
         _courseRepository.Add(course);
+        _courseRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "COURSE_CREATED",
+            EntityType = "COURSE",
+            EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = course.Name,
+            NewValues = JsonSerializer.Serialize(new
+            {
+                sportId = course.SportId,
+                name = course.Name,
+                level = course.Level,
+                standardSessions = course.StandardSessions,
+                suggestedPrice = course.SuggestedPrice
+            }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created course {CourseId} ({CourseName}) for sport {SportId}", course.Id, course.Name, course.SportId);
@@ -144,6 +169,16 @@ public class CourseService : ICourseService
             throw new ConflictException("Tên khóa học đã tồn tại trong môn học này.");
         }
 
+        var oldValues = new
+        {
+            sportId = course.SportId,
+            name = course.Name,
+            level = course.Level,
+            standardSessions = course.StandardSessions,
+            minCapacity = course.MinCapacity,
+            suggestedPrice = course.SuggestedPrice
+        };
+
         course.SportId = request.SportId;
         course.Name = trimmedName;
         course.Level = NormalizeLevel(request.Level);
@@ -152,6 +187,26 @@ public class CourseService : ICourseService
         course.LearningOutcome = request.LearningOutcomes.Trim();
         course.Syllabus = request.Syllabus.Trim();
         course.SuggestedPrice = request.SuggestedPrice;
+
+        _courseRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "COURSE_UPDATED",
+            EntityType = "COURSE",
+            EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = course.Name,
+            OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new
+            {
+                sportId = course.SportId,
+                name = course.Name,
+                level = course.Level,
+                standardSessions = course.StandardSessions,
+                minCapacity = course.MinCapacity,
+                suggestedPrice = course.SuggestedPrice
+            }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -171,7 +226,20 @@ public class CourseService : ICourseService
             throw new NotFoundException($"Không tìm thấy khóa học với mã {id}.");
         }
 
+        string oldStatus = course.Status;
         course.Status = CourseStatuses.Discontinued;
+        _courseRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "COURSE_DISCONTINUED",
+            EntityType = "COURSE",
+            EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = course.Name,
+            OldValues = JsonSerializer.Serialize(new { status = oldStatus }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { status = course.Status }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Discontinued course {CourseId} ({CourseName})", course.Id, course.Name);
@@ -180,6 +248,48 @@ public class CourseService : ICourseService
         return refreshed != null
             ? CourseDto.From(refreshed.Value.Course, refreshed.Value.SportName, refreshed.Value.ClassCount)
             : CourseDto.From(course, string.Empty, classCount: 0);
+    }
+
+    public async Task<CourseDto> ReopenAsync(int id, CancellationToken ct = default)
+    {
+        Course? course = await _courseRepository.GetByIdForUpdateAsync(id, ct);
+        if (course == null)
+        {
+            throw new NotFoundException($"Không tìm thấy khóa học với mã {id}.");
+        }
+
+        if (course.Status != CourseStatuses.Discontinued)
+        {
+            throw new BusinessException("Chỉ có thể mở lại khóa học đang ở trạng thái Ngừng mở (DISCONTINUED).");
+        }
+
+        Sport? sport = await _sportRepository.GetByIdAsync(course.SportId, ct);
+        if (sport == null || sport.Status != ActiveStatuses.Active)
+        {
+            throw new BusinessException("Không thể mở lại khóa học khi môn học của khóa không còn hoạt động.");
+        }
+
+        course.Status = CourseStatuses.Active;
+        _courseRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "COURSE_REOPENED",
+            EntityType = "COURSE",
+            EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = course.Name,
+            OldValues = JsonSerializer.Serialize(new { status = CourseStatuses.Discontinued }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { status = CourseStatuses.Active }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Reopened course {CourseId} ({CourseName})", course.Id, course.Name);
+
+        var refreshed = await _courseRepository.GetByIdDetailAsync(id, ct);
+        return refreshed != null
+            ? CourseDto.From(refreshed.Value.Course, refreshed.Value.SportName, refreshed.Value.ClassCount)
+            : CourseDto.From(course, sport.Name, classCount: 0);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
@@ -196,7 +306,19 @@ public class CourseService : ICourseService
             throw new ConflictException("Khóa học đã có lớp, không thể xóa. Vui lòng chuyển sang ngừng mở.");
         }
 
-        course.DeletedAt = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
+        course.DeletedAt = now;
+        _courseRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "COURSE_DELETED",
+            EntityType = "COURSE",
+            EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = course.Name,
+            OldValues = JsonSerializer.Serialize(new { name = course.Name, status = course.Status }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Soft-deleted course {CourseId} ({CourseName})", course.Id, course.Name);

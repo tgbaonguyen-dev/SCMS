@@ -59,7 +59,8 @@ public class TrainingCoreService : ITrainingCoreService
         }
 
         EnsureCoachOwnsSession(session);
-        return BuildAttendanceResponse(session);
+        string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", ct);
+        return BuildAttendanceResponse(session, cutoffTime);
     }
 
     public async Task<SessionAttendanceResponse> SaveSessionAttendancesAsync(
@@ -85,7 +86,8 @@ public class TrainingCoreService : ITrainingCoreService
 
         EnsureCoachOwnsSession(session);
         DateTime now = DateTime.UtcNow;
-        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now);
+        string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", ct);
+        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now, cutoffTime);
 
         HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
         Dictionary<int, Attendance> existingByMember = session.Attendances.ToDictionary(a => a.MemberId);
@@ -154,7 +156,7 @@ public class TrainingCoreService : ITrainingCoreService
 
         _logger.LogInformation("Saved {Count} attendance records for session {SessionId}", request.Items.Count, sessionId);
 
-        return BuildAttendanceResponse(session);
+        return BuildAttendanceResponse(session, cutoffTime);
     }
 
     public async Task<SessionResultsResponse> GetSessionResultsAsync(int sessionId, CancellationToken ct = default)
@@ -166,7 +168,8 @@ public class TrainingCoreService : ITrainingCoreService
         }
 
         EnsureCoachOwnsSession(session);
-        return BuildResultsResponse(session);
+        string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", ct);
+        return BuildResultsResponse(session, cutoffTime);
     }
 
     public async Task<SessionResultsResponse> SaveSessionResultsAsync(
@@ -184,7 +187,8 @@ public class TrainingCoreService : ITrainingCoreService
 
         EnsureCoachOwnsSession(session);
         DateTime now = DateTime.UtcNow;
-        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now);
+        string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", ct);
+        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now, cutoffTime);
 
         // UC43 exception 1: results can only be recorded after attendance was taken.
         if (session.Attendances.Count == 0)
@@ -278,7 +282,7 @@ public class TrainingCoreService : ITrainingCoreService
 
         _logger.LogInformation("Saved {Count} session results for session {SessionId}", request.Items.Count, sessionId);
 
-        return BuildResultsResponse(session);
+        return BuildResultsResponse(session, cutoffTime);
     }
 
     public async Task<IReadOnlyList<TrainingPlanDto>> GetTrainingPlansAsync(
@@ -569,20 +573,26 @@ public class TrainingCoreService : ITrainingCoreService
     }
 
     /// <summary>
-    /// BR-12 cutoff: 23:59 (Vietnam time) of the day the session takes place.
+    /// BR-12 cutoff: configured time (default 23:59 Vietnam time) of the day the session takes place.
     /// Returns the first UTC instant after the cutoff.
     /// </summary>
-    public static DateTime GetRecordingCutoffUtc(Session session)
+    public static DateTime GetRecordingCutoffUtc(Session session, string cutoffTimeText = "23:59")
     {
         DateOnly sessionDateVn = ScheduleTimeHelper.ToVietnamDate(session.StartsAt);
+        if (TimeOnly.TryParseExact(cutoffTimeText.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly parsed) &&
+            parsed != new TimeOnly(23, 59))
+        {
+            return ScheduleTimeHelper.ToUtcFromVietnamLocal(sessionDateVn, parsed).AddMinutes(1);
+        }
+
         return ScheduleTimeHelper.VietnamDayEndExclusiveUtc(sessionDateVn);
     }
 
     /// <summary>
     /// UC42/UC43: attendance and results can be recorded without override only when the session
-    /// is not cancelled, has started, is not locked and the 23:59 cutoff has not passed.
+    /// is not cancelled, has started, is not locked and the configured cutoff has not passed.
     /// </summary>
-    public static bool IsSessionEditable(Session session, DateTime nowUtc)
+    public static bool IsSessionEditable(Session session, DateTime nowUtc, string cutoffTimeText = "23:59")
     {
         if (session.Status == SessionStatuses.Cancelled || session.Status == SessionStatuses.Draft)
         {
@@ -600,7 +610,7 @@ public class TrainingCoreService : ITrainingCoreService
             return false;
         }
 
-        return nowUtc < GetRecordingCutoffUtc(session);
+        return nowUtc < GetRecordingCutoffUtc(session, cutoffTimeText);
     }
 
     private async Task EnsureCanReadClassAsync(int classId, CancellationToken ct)
@@ -677,7 +687,7 @@ public class TrainingCoreService : ITrainingCoreService
     /// <summary>
     /// Applies the UC42/UC43 recording window. Returns true when this save is a MANAGER override after the cutoff.
     /// </summary>
-    private bool EnforceRecordingWindow(Session session, string? overrideReason, DateTime nowUtc)
+    private bool EnforceRecordingWindow(Session session, string? overrideReason, DateTime nowUtc, string cutoffTimeText)
     {
         if (session.Status == SessionStatuses.Cancelled)
         {
@@ -695,15 +705,15 @@ public class TrainingCoreService : ITrainingCoreService
             throw new BusinessException("Chưa đến giờ học.");
         }
 
-        if (IsSessionEditable(session, nowUtc))
+        if (IsSessionEditable(session, nowUtc, cutoffTimeText))
         {
             return false;
         }
 
-        // BR-12: after 23:59 on session day, only MANAGER may override with an explicit reason.
+        // BR-12: after cutoff on session day, only MANAGER may override with an explicit reason.
         if (_currentUser.RoleCode != RoleCodes.Manager)
         {
-            throw new ForbiddenException("Đã quá hạn chốt điểm danh/kết quả (23:59 ngày học). Chỉ Quản lý mới được sửa.");
+            throw new ForbiddenException($"Đã quá hạn chốt điểm danh/kết quả ({cutoffTimeText} ngày học). Chỉ Quản lý mới được sửa.");
         }
 
         string reason = overrideReason == null ? string.Empty : overrideReason.Trim();
@@ -736,7 +746,7 @@ public class TrainingCoreService : ITrainingCoreService
         });
     }
 
-    private static SessionAttendanceResponse BuildAttendanceResponse(Session session)
+    private static SessionAttendanceResponse BuildAttendanceResponse(Session session, string cutoffTimeText)
     {
         Dictionary<int, Attendance> map = session.Attendances.ToDictionary(a => a.MemberId);
         List<SessionAttendanceItemDto> items = session.Class.Enrollments
@@ -758,12 +768,12 @@ public class TrainingCoreService : ITrainingCoreService
         return new SessionAttendanceResponse
         {
             SessionId = session.Id,
-            IsEditable = IsSessionEditable(session, DateTime.UtcNow),
+            IsEditable = IsSessionEditable(session, DateTime.UtcNow, cutoffTimeText),
             Items = items
         };
     }
 
-    private static SessionResultsResponse BuildResultsResponse(Session session)
+    private static SessionResultsResponse BuildResultsResponse(Session session, string cutoffTimeText)
     {
         Dictionary<int, SessionResult> map = session.SessionResults.ToDictionary(r => r.MemberId);
         List<SessionResultItemDto> items = session.Class.Enrollments
@@ -790,7 +800,7 @@ public class TrainingCoreService : ITrainingCoreService
         return new SessionResultsResponse
         {
             SessionId = session.Id,
-            IsEditable = IsSessionEditable(session, DateTime.UtcNow),
+            IsEditable = IsSessionEditable(session, DateTime.UtcNow, cutoffTimeText),
             Items = items
         };
     }

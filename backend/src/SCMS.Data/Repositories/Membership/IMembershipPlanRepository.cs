@@ -28,4 +28,6 @@ public interface IMembershipPlanRepository
     Task<int> CountSoldAsync(int planId, CancellationToken ct = default);
 
     void Add(MembershipPlan plan);
+
+    void AddAuditLog(AuditLog log);
 }

@@ -437,7 +437,12 @@ public class MembershipAndSupportServiceTests
         public Task<IReadOnlyList<string>> GetCapacityConflictClassNamesAsync(int roomId, short newCapacity, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
 
+        public Task<IReadOnlyList<string>> GetRemovedSportConflictClassNamesAsync(int roomId, IReadOnlyCollection<int> removedSportIds, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+
         public void Add(Room room) { }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeEquipmentRepository : IEquipmentRepository
@@ -465,5 +470,7 @@ public class MembershipAndSupportServiceTests
         public Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default) => Task.FromResult(false);
 
         public void Add(Equipment equipment) { }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 }

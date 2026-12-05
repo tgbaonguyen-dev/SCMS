@@ -53,6 +53,25 @@ public class RoomClosuresController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<RoomClosureDto>> Update(
+        int id,
+        [FromBody] UpdateRoomClosureRequest request,
+        CancellationToken ct)
+    {
+        RoomClosureDto updated = await _closureService.UpdateAsync(id, request, ct);
+        return Ok(updated);
+    }
+
+    [HttpGet("{id:int}/affected-sessions")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<ClosureConflictPreviewDto>> GetAffectedSessions(int id, CancellationToken ct)
+    {
+        ClosureConflictPreviewDto affected = await _closureService.GetAffectedSessionsAsync(id, ct);
+        return Ok(affected);
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Cancel(int id, CancellationToken ct)

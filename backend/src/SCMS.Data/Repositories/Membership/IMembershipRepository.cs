@@ -18,6 +18,11 @@ public interface IMembershipRepository
 
     Task<User?> GetMemberUserAsync(int memberId, CancellationToken ct = default);
 
+    /// <summary>
+    /// BR-13: loads a member user regardless of account status (ACTIVE, PENDING_ACTIVATION, LOCKED) for check-in.
+    /// </summary>
+    Task<User?> GetMemberForCheckInAsync(int memberId, CancellationToken ct = default);
+
     void Add(SCMS.Domain.Entities.Membership membership);
 
     void AddOrder(Order order);

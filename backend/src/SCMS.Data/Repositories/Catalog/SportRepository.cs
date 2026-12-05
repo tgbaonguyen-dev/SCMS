@@ -130,4 +130,9 @@ public class SportRepository : ISportRepository
     {
         _db.Sports.Add(sport);
     }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
+    }
 }

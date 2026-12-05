@@ -68,9 +68,10 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.GetTrainingPlansAsync(classId, memberId, ct));
     }
 
+    // FR-4.11: only Coach writes training plans; Manager has read-only oversight.
     // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpPost("classes/{classId:int}/training-plans")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<TrainingPlanDto>> CreateTrainingPlan(
         int classId,
         [FromBody] CreateTrainingPlanRequest request,
@@ -80,9 +81,10 @@ public class TrainingCoreController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
+    // FR-4.11: only Coach updates training plans; Manager has read-only oversight.
     // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpPut("training-plans/{id:int}")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<TrainingPlanDto>> UpdateTrainingPlan(
         int id,
         [FromBody] UpdateTrainingPlanRequest request,
@@ -114,9 +116,10 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.GetProgressNotesAsync(classId, memberId, page, pageSize, ct));
     }
 
+    // FR-4.11: only Coach creates/edits/deletes progress notes; Manager has read-only oversight.
     // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpPost("classes/{classId:int}/progress-notes")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<ProgressNoteDto>> CreateProgressNote(
         int classId,
         [FromBody] CreateProgressNoteRequest request,
@@ -128,7 +131,7 @@ public class TrainingCoreController : ControllerBase
 
     // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpPut("progress-notes/{id:int}")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<ProgressNoteDto>> UpdateProgressNote(
         int id,
         [FromBody] UpdateProgressNoteRequest request,
@@ -139,7 +142,7 @@ public class TrainingCoreController : ControllerBase
 
     // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpDelete("progress-notes/{id:int}")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<IActionResult> DeleteProgressNote(int id, CancellationToken ct)
     {
         await _trainingService.DeleteProgressNoteAsync(id, ct);

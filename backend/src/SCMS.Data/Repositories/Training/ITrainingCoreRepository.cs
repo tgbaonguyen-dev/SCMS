@@ -56,6 +56,8 @@ public interface ITrainingCoreRepository
         DateTime toUtcExclusive,
         CancellationToken ct = default);
 
+    Task<string> GetSettingStringAsync(string key, string defaultValue, CancellationToken ct = default);
+
     void AddAttendance(Attendance attendance);
 
     void AddSessionResult(SessionResult result);

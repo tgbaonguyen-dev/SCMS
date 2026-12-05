@@ -31,9 +31,10 @@ public class TrainingExtendedController : ControllerBase
         return Ok(await _extendedService.GetClassMessagesAsync(classId, page, pageSize, ct));
     }
 
+    // FR-4.11: only Coach sends class messages; Manager has read-only oversight.
     // TODO: tighten Coach callers to [RequirePermission("message.send")] (+ message.email) once dynamic RBAC (UC13) merges.
     [HttpPost("classes/{classId:int}/messages")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<CoachMessageDto>> SendMessage(
         int classId,
         [FromBody] SendCoachMessageRequest request,
