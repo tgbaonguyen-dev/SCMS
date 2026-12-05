@@ -64,7 +64,10 @@ public class MembershipRepository : IMembershipRepository
         return _db.Users
             .AsNoTracking()
             .Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Id == memberId && u.Role.Code == RoleCodes.Member, ct);
+            .FirstOrDefaultAsync(u =>
+                u.Id == memberId &&
+                u.Status == ActiveStatuses.Active &&
+                u.Role.Code == RoleCodes.Member, ct);
     }
 
     public void Add(SCMS.Domain.Entities.Membership membership)
@@ -80,5 +83,10 @@ public class MembershipRepository : IMembershipRepository
     public void AddAdjustment(MembershipAdjustment adjustment)
     {
         _db.MembershipAdjustments.Add(adjustment);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
     }
 }

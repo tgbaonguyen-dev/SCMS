@@ -17,4 +17,6 @@ public interface ISessionRepository
     Task<Session?> GetByIdDetailAsync(int id, CancellationToken ct = default);
 
     void AddNotifications(IEnumerable<Notification> notifications);
+
+    void AddAuditLog(AuditLog log);
 }

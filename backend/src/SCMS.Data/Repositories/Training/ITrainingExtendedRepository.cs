@@ -75,6 +75,12 @@ public interface ITrainingExtendedRepository
 
     Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default);
 
+    Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default);
+
+    Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default);
+
+    Task<TrainingPlan?> GetTrainingPlanByIdAsync(int planId, CancellationToken ct = default);
+
     void AddMessage(CoachMessage message);
 
     void AddNotifications(IEnumerable<Notification> notifications);

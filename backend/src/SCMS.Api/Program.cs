@@ -129,7 +129,8 @@ if (args.Contains("--sync-knowledge"))
     return;
 }
 
-// Must be first so every downstream middleware and controller is protected.
+// CORS must wrap GlobalExceptionMiddleware so error responses still carry CORS headers.
+app.UseCors("Frontend");
 app.UseMiddleware<GlobalExceptionMiddleware>();
 if (!app.Environment.IsDevelopment())
 {
@@ -145,7 +146,6 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<TemporaryPasswordMiddleware>();

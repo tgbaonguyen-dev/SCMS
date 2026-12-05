@@ -98,8 +98,10 @@ public class ClassRepository : IClassRepository
         return _db.Classes
             .Include(c => c.Course)
             .Include(c => c.Room)
+            .Include(c => c.Coach)
             .Include(c => c.Sessions)
             .Include(c => c.Enrollments)
+                .ThenInclude(e => e.OrderEnrollments)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id && c.DeletedAt == null, ct);
     }
@@ -192,5 +194,10 @@ public class ClassRepository : IClassRepository
     public void AddNotifications(IEnumerable<Notification> notifications)
     {
         _db.Notifications.AddRange(notifications);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
     }
 }

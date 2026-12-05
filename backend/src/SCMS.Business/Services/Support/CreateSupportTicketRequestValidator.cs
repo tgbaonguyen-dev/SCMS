@@ -14,11 +14,11 @@ public class CreateSupportTicketRequestValidator : AbstractValidator<CreateSuppo
 
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Tiêu đề không được để trống.")
-            .MaximumLength(200).WithMessage("Tiêu đề không được vượt quá 200 ký tự.");
+            .MaximumLength(150).WithMessage("Tiêu đề không được vượt quá 150 ký tự.");
 
         RuleFor(x => x.Content)
             .NotEmpty().WithMessage("Nội dung không được để trống.")
-            .MaximumLength(5000).WithMessage("Nội dung không được vượt quá 5.000 ký tự.");
+            .MaximumLength(2000).WithMessage("Nội dung không được vượt quá 2.000 ký tự.");
 
         RuleFor(x => x.RoomId)
             .NotNull().GreaterThan(0)

@@ -204,7 +204,9 @@ public class ClassServiceTests
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);
+        public List<AuditLog> AuditLogs { get; } = [];
         public void Add(Class cls) { }
         public void AddNotifications(IEnumerable<Notification> notifications) { }
+        public void AddAuditLog(AuditLog log) => AuditLogs.Add(log);
     }
 }

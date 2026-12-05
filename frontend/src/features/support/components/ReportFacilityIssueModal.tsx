@@ -1,0 +1,161 @@
+import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
+import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { managementControl } from '@/components/management/managementPresentation'
+import { Button } from '@/components/ui/Button'
+import { TextField } from '@/components/ui/TextField'
+import { canAccessPortalRoute } from '@/config/portalAccess'
+import { USER_ROLE, type AuthUser } from '@/features/auth/types/auth.types'
+import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { ApiError } from '@/lib/http/httpClient'
+import { getFacilityReportRoom, listFacilityReportRooms } from '../api/facilityRoomsApi'
+import { createSupportTicketApi, type BackendSupportTicketDto } from '../api/supportApi'
+
+const facilityAccess = {
+  role: USER_ROLE.Coach,
+  directAccess: [USER_ROLE.Receptionist, USER_ROLE.Manager],
+  permission: 'ticket.facility',
+} as const
+
+interface FacilityReportContext {
+  roomName: string
+  equipmentName?: string
+  content: string
+}
+
+export interface ReportFacilityIssueModalProps {
+  /** Use the current portal role and permissions when mounting the dialog. */
+  role: AuthUser['role']
+  permissions: unknown
+  /** The caller decides whether staff enter a title or use an approved title builder. */
+  titlePolicy: 'manual' | ((context: FacilityReportContext) => string)
+  onClose: () => void
+  onSubmitted: (ticket: BackendSupportTicketDto) => void
+}
+
+export function ReportFacilityIssueModal(props: ReportFacilityIssueModalProps) {
+  if (!canAccessPortalRoute(facilityAccess, props.role, props.permissions)) return null
+  return <FacilityReportForm {...props} />
+}
+
+function FacilityReportForm({
+  titlePolicy, onClose, onSubmitted,
+}: ReportFacilityIssueModalProps) {
+  const [roomId, setRoomId] = useState('')
+  const [equipmentId, setEquipmentId] = useState('')
+  const [titleInput, setTitleInput] = useState('')
+  const [description, setDescription] = useState('')
+  const [submission, setSubmission] = useState<'idle' | 'pending' | 'sent'>('idle')
+  const submitting = submission === 'pending'
+  const [error, setError] = useState('')
+  const submissionLock = useRef<typeof submission>('idle')
+  const id = useId()
+  const roomsQuery = useManagementQuery(listFacilityReportRooms, { auxiliary: true })
+  const loadRoom = useCallback((signal: AbortSignal) => getFacilityReportRoom(Number(roomId), signal), [roomId])
+  const roomQuery = useManagementQuery(roomId ? loadRoom : undefined, { auxiliary: true })
+  const rooms = roomsQuery.resource.status === 'ready' ? roomsQuery.resource.data : []
+  const room = roomQuery.resource.status === 'ready' ? roomQuery.resource.data : undefined
+  const equipment = room?.equipments.find((item) => String(item.equipmentId) === equipmentId)
+
+  function close() {
+    if (submissionLock.current !== 'pending') onClose()
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submissionLock.current !== 'idle' || !room) return
+    setError('')
+    if (!equipment) {
+      setError('Vui lòng chọn thiết bị thuộc phòng này.')
+      return
+    }
+    const content = description.trim()
+    if (!content || content.length > 5000) {
+      setError('Nhập mô tả từ 1 đến 5.000 ký tự.')
+      return
+    }
+    const title = (titlePolicy === 'manual' ? titleInput : titlePolicy({
+      roomName: room.name, equipmentName: equipment?.equipmentName, content,
+    })).trim()
+    if (!title || title.length > 200) {
+      setError('Tiêu đề phiếu phải có từ 1 đến 200 ký tự.')
+      return
+    }
+
+    submissionLock.current = 'pending'
+    setSubmission('pending')
+    let ticket: BackendSupportTicketDto
+    try {
+      ticket = await createSupportTicketApi({
+        category: 'FACILITY', title, content, roomId: room.id, equipmentId: equipment.equipmentId,
+      })
+    } catch (error) {
+      setError(error instanceof ApiError
+        ? Object.values(error.fieldErrors ?? {}).flat().join(' ') || error.message
+        : 'Vui lòng thử gửi lại.')
+      submissionLock.current = 'idle'
+      setSubmission('idle')
+      return
+    }
+    submissionLock.current = 'sent'
+    setSubmission('sent')
+    onSubmitted(ticket)
+  }
+
+  return (
+    <ManagementDialog title="Báo hỏng thiết bị" onClose={close} compact>
+      <form className="space-y-4" onSubmit={(event) => void submit(event)} aria-busy={submitting}>
+        <div className="grid gap-2">
+          <label className="text-sm" htmlFor={`${id}-room`}>Phòng tập *</label>
+          <select id={`${id}-room`} className={managementControl} required value={roomId}
+            disabled={submitting || rooms.length === 0} onChange={(event) => {
+              setRoomId(event.target.value)
+              setEquipmentId('')
+              setError('')
+            }}>
+            <option value="">{roomsQuery.resource.status === 'loading' ? 'Đang tải phòng…'
+              : roomsQuery.resource.status === 'ready' && !rooms.length ? 'Chưa có phòng' : 'Chọn phòng'}</option>
+            {rooms.map((item) => <option key={item.id} value={item.id}>
+              {item.name}{item.location ? ` (${item.location})` : ''}
+            </option>)}
+          </select>
+        </div>
+        {roomsQuery.resource.status === 'error' &&
+          <InlineBanner variant="error" title="Không tải được danh sách phòng" description={roomsQuery.resource.message}
+            actionLabel="Thử lại" onAction={roomsQuery.retry} />}
+        <div className="grid gap-2">
+          <label className="text-sm" htmlFor={`${id}-equipment`}>Thiết bị gặp sự cố *</label>
+          <select id={`${id}-equipment`} className={managementControl} required
+            value={equipmentId} disabled={submitting || !room?.equipments.length}
+            onChange={(event) => setEquipmentId(event.target.value)}>
+            <option value="">{roomQuery.resource.status === 'loading' ? 'Đang tải thiết bị…'
+              : room && !room.equipments.length ? 'Phòng chưa có thiết bị' : 'Chọn thiết bị'}</option>
+            {room?.equipments.map((item) => <option key={item.equipmentId} value={item.equipmentId}>
+              {item.equipmentName} ({item.totalQty} {item.unit})
+            </option>)}
+          </select>
+        </div>
+        {roomQuery.resource.status === 'error' &&
+          <InlineBanner variant="error" title="Không tải được chi tiết phòng" description={roomQuery.resource.message}
+            actionLabel="Thử lại" onAction={roomQuery.retry} />}
+        {titlePolicy === 'manual' && (
+          <TextField label="Tiêu đề" required disabled={submitting} maxLength={200}
+            value={titleInput} onChange={(event) => setTitleInput(event.target.value)} />
+        )}
+        <div className="grid gap-2">
+          <label className="text-sm" htmlFor={`${id}-description`}>Mô tả tình trạng hư hỏng *</label>
+          <textarea id={`${id}-description`} className={managementControl} required disabled={submitting} rows={4}
+            maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </div>
+        {error && <InlineBanner variant="error" title="Không thể gửi báo hỏng" description={error} />}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" isLoading={submitting}
+            disabled={submission === 'sent' || !room || !equipment}>
+            {submission === 'sent' ? 'Đã gửi báo hỏng' : 'Gửi báo hỏng'}
+          </Button>
+          <Button variant="secondary" disabled={submitting} onClick={close}>Hủy</Button>
+        </div>
+      </form>
+    </ManagementDialog>
+  )
+}

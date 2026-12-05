@@ -8,6 +8,6 @@ public class CreateTicketReplyRequestValidator : AbstractValidator<CreateTicketR
     {
         RuleFor(x => x.Content)
             .NotEmpty().WithMessage("Nội dung phản hồi không được để trống.")
-            .MaximumLength(5000).WithMessage("Nội dung phản hồi không được vượt quá 5.000 ký tự.");
+            .MaximumLength(2000).WithMessage("Nội dung phản hồi không được vượt quá 2.000 ký tự.");
     }
 }

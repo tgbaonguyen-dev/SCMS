@@ -200,16 +200,16 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Quyền RBAC | Feature chính | Use Case |
 |---|---|---|---|---|---|---|
-| R01 | Quầy: tra cứu thành viên & ghi lượt vào | `pages/reception/MemberLookupPage.tsx` | `/reception` | `member.view`, `checkin.create` | `members` | UC10 |
-| R02 | Hồ sơ thành viên *(ẩn thông tin sức khỏe với Lễ tân)* | `pages/reception/MemberDetailPage.tsx` | `/reception/members/:memberId` | `member.view`, `member.edit`, `member.lock`, `member.change_email`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
+| R01 | Quầy: tra cứu thành viên & ghi lượt vào *(chờ API tìm thành viên)* | `pages/reception/MemberLookupPage.tsx` *(dự kiến)* | `/reception` *(khung quầy hiện có)* | `member.view`, `checkin.create` | `members` | UC10 |
+| R02 | Hồ sơ thành viên *(chờ API nghiệp vụ)* | `pages/reception/MemberDetailPage.tsx` *(dự kiến)* | `/reception/members/:memberId` *(chưa đăng ký)* | `member.view`, `member.edit`, `member.lock`, `member.change_email`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
 | R03 | Thêm thành viên (đăng ký hộ) **Bị chặn, chưa triển khai** | `pages/reception/RegisterMemberPage.tsx` *(dự kiến)* | `/reception/members/new` *(chưa đăng ký)* | `member.register` | `members` | UC09 |
-| R04 | Bán gói hộ | `pages/reception/SellMembershipPage.tsx` | `/reception/members/:memberId/sell-plan` | `membership.sell`, `payment.qr`, `payment.cash` | `membership`, `payments` | UC15 |
+| R04 | Bán gói hộ *(chờ chọn thành viên và thanh toán)* | `pages/reception/SellMembershipPage.tsx` *(dự kiến)* | `/reception/members/:memberId/sell-plan` *(chưa đăng ký)* | `membership.sell`, `payment.qr`, `payment.cash` | `membership`, `payments` | UC15 |
 | R05 | Đăng ký lớp hộ *(gồm state trùng môn/lịch)* | `pages/reception/EnrollClassOnBehalfPage.tsx` | `/reception/members/:memberId/enroll` | `enrollment.create`, `payment.qr`, `payment.cash` | `scheduling`, `payments` | UC27 |
 | R06 | Thu tiền mặt *(Modal)* | `features/payments/components/CashPaymentModal.tsx` | *(mở từ R04/R05/R07)* | `payment.cash` | `payments` | UC36 |
 | R07 | Đơn và biên nhận (in/PDF/hủy/điều chỉnh) | `pages/reception/OrdersReceiptsPage.tsx` | `/reception/receipts` | `receipt.print`, `receipt.void` | `payments` | UC38 |
 | R08 | Cần xử lý *(đơn bất thường, trả trùng, chờ hoàn)* | `pages/reception/PaymentResolutionPage.tsx` | `/reception/resolutions` | `payment.resolve`, `refund.record` | `payments`, `scheduling` | UC37 |
 | R09 | Điểm danh hộ | `pages/reception/AttendanceOnBehalfPage.tsx` | `/reception/attendance` | `attendance.on_behalf`, `schedule.view_all` | `training`, `scheduling` | UC42 |
-| R10 | Phiếu hỗ trợ (hàng đợi, phản hồi, tạo hộ) | `pages/reception/SupportQueuePage.tsx` | `/reception/support` | `ticket.handle`, `ticket.facility` | `support` | UC17 |
+| R10 | Hàng đợi và chi tiết phiếu hỗ trợ (chỉ đọc) | `pages/reception/SupportQueuePage.tsx` | `/reception/support` | `ticket.handle` | `support` | UC17 |
 | R11 | Chốt quỹ tiền mặt trong ngày | `pages/reception/DailyCashReportPage.tsx` | `/reception/cash-summary` | `report.cash_own` | `reporting` | UC39 |
 
 ### 4.5. Huấn luyện viên (Coach) — `src/pages/coach/` (`DashboardLayout`)
@@ -224,7 +224,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | C06 | Hồ sơ học viên trong lớp *(PAR-Q+, chỉ số cơ thể, nhận xét)* | `pages/coach/StudentClassProfilePage.tsx` | `/coach/classes/:classId/students/:memberId` | `progress.note`, `injury.view` | `training`, `members` | UC45, UC50 |
 | C07 | Gửi thông báo & bài tập *(Modal)* | `features/training/components/SendClassMessageModal.tsx` | *(mở từ C02)* | `message.send`, `message.email` | `training` | UC46 |
 | C08 | Hồ sơ Huấn luyện viên của tôi *(đã triển khai trên nhánh SCMS-27)* | `pages/coach/CoachProfilePage.tsx` | `/coach/profile` | Vai trò HLV để xem, `coach_profile.edit_own` để sửa | `training` | UC18 |
-| C09 | Báo hỏng thiết bị *(Modal)* | `features/support/components/ReportFacilityIssueModal.tsx` | *(mở từ C01/C02/sidebar)* | `ticket.facility` | `support` | UC17 |
+| C09 | Báo hỏng thiết bị *(Modal)* | `features/support/components/ReportFacilityIssueModal.tsx` | *(modal đã có; đã chốt mở từ sidebar Cổng HLV & tiêu đề nhập tay, chờ gắn ở PR sau)* | `ticket.facility` | `support` | UC17 |
 
 ### 4.6. Quản lý (Center Manager) — `src/pages/manager/` (`DashboardLayout`)
 
@@ -273,6 +273,13 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 - C08 kiểm tra dữ liệu chỉnh sửa theo các giới hạn UC18 và cho phép giữ giá trị cũ mà Backend đã chấp nhận. Trang hiển thị và giữ `avatarUrl` hiện có khi lưu. API chưa cung cấp tải ảnh và `CoachProfileDto` chưa trả điểm trung bình hoặc số lượt đánh giá. Bộ chọn ảnh công khai thuộc phạm vi SCMS-38.
 - Playwright đã kiểm chứng điều hướng từ menu và URL trực tiếp, 401/403, chặn ghi hồ sơ HLV khác, hủy bản nháp, kiểm tra biểu mẫu, lưu rồi tải lại và thu hồi quyền trong lúc sửa. Các ca dùng Backend thật và PostgreSQL 17 cách ly.
 - `R03` bị chặn và chưa triển khai. OpenAPI trên baseline `e6a6b01` thiếu POST `/api/members/register-on-behalf` (SCMS-17) và GET `/api/members/{id}` (SCMS-21). Bàn giao sang R02 (SCMS-33) cần định danh thống nhất giữa phản hồi đăng ký, URL R02 và API chi tiết để mở ngay hồ sơ `PENDING_ACTIVATION`.
+
+**Tích hợp SCMS-33**
+
+- G05 dùng `membershipPlanManagementApi.ts` cho danh mục quản lý. Adapter mua gói `membershipApi.ts` do SCMS-32 phụ trách. G05 dùng `isActive` để ngừng/mở bán và gọi DELETE riêng cho gói chưa có bản ghi thành viên. `soldCount` đếm các bản ghi gói. Form yêu cầu giá là số nguyên VND dương trong miền chính xác của JavaScript, phù hợp UC14 và ràng buộc giá dương ở backend. Trước khi lưu nội dung, form đọc lại gói, giữ trạng thái bán mới nhất và báo nếu nội dung đã thay đổi. API chưa có phiên bản cập nhật nguyên tử hoặc ETag, nên vẫn có thể xảy ra ghi đè nếu một cập nhật khác đến giữa GET và PUT. Khi thao tác thất bại, danh mục được làm mới.
+- R10 dùng các hàm GET và DTO hiện có trong `supportApi.ts` (SCMS-32). Lễ tân có `ticket.handle` thấy mục Phiếu hỗ trợ, Quản lý vào qua URL trực tiếp. Backend hiện giới hạn hàng đợi toàn hệ thống và quyền đọc chi tiết bằng vai trò/chủ phiếu. Cổng dùng thêm quyền động ở UI. Màn chỉ đọc có nút làm mới cả danh sách và chi tiết đang chọn. Khi chọn phiếu trên màn nhỏ, giao diện chuyển focus và cuộn tới phần chi tiết. Bản ghi seed phiếu #2 trong `docs/db/seed-dev.sql` đã đồng bộ sang `CLASS`/`DONE`.
+- C09 dùng `facilityRoomsApi.ts` để lấy chi tiết phòng và thiết bị, dùng hàm POST từ `supportApi.ts` để gửi phiếu. Nơi gọi truyền vai trò/quyền hiện tại, `titlePolicy`, `onClose` và `onSubmitted`. Phòng và thiết bị đều bắt buộc theo UC17, validator và CHECK PostgreSQL. Backend đã kiểm tra thiết bị thuộc phòng, siết giới hạn `UC17` (`150`/`2.000` ký tự), chuyển trạng thái 1 chiều `NEW → IN_PROGRESS → DONE`, khóa phiếu `DONE` và tạo thông báo `TICKET_REPLIED`/`TICKET_UPDATED` (còn chờ thực thi quyền động `ticket.facility`/`ticket.handle` từ `SCMS-18`). Đã chốt tiêu đề C09 nhập tay (`manual`), điểm mở ở sidebar Cổng HLV và đồng bộ giới hạn `150`/`2.000` cho `C09`/`R10`/`M12` ở PR FE sau.
+- Khi ghép SCMS-40, giữ hai URL đã đăng ký và thêm route, chính sách vai trò, mục menu và page của từng danh mục đã hoạt động tại `routes.ts`, `portalAccess.ts` và `AppRouter.tsx`. Đối chiếu DTO đọc phòng với `facilityRoomsApi.ts` và kiểm tra lại điều hướng theo vai trò. Các luồng chặn phòng/ngày nghỉ chỉ gắn khi phần tương ứng đã sẵn sàng.
 
 > **16 frame ở trang `08 · UI States & Edge Cases` trên Figma** không phải 16 trang riêng lẻ, mà là các **trạng thái hiển thị** (`loading`, `empty`, `blocked`, `conflict`, `expired`, `anomaly`) nằm bên trong chính các màn hình tương ứng (`A01`, `A02`, `A05`, `P03`, `M01`, `M06`, `M13`, `R01`, `R05`, `R08`, `G10`, `C05`) kết hợp với bộ pattern trong `components/feedback/`.
 

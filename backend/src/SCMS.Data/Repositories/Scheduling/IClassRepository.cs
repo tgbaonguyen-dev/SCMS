@@ -35,4 +35,6 @@ public interface IClassRepository
     void Add(Class cls);
 
     void AddNotifications(IEnumerable<Notification> notifications);
+
+    void AddAuditLog(AuditLog log);
 }

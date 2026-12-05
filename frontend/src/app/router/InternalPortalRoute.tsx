@@ -17,7 +17,7 @@ function usePortalPermissions(session: AuthSession, route: InternalRoute) {
   const { accessToken, user, mustChangePassword, signInId } = session
   const { id, role } = user
   const requiresPermissions = portalRoleFor(route, role) !== undefined &&
-    internalRoutes.some((entry) => entry.role === role && entry.permission)
+    (Boolean(route.permission) || internalRoutes.some((entry) => entry.role === role && entry.permission))
   const scope = JSON.stringify([signInId, id, role, route.path])
   const key = JSON.stringify([scope, accessToken, attempt])
 

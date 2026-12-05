@@ -91,4 +91,9 @@ public class SessionRepository : ISessionRepository
     {
         _db.Notifications.AddRange(notifications);
     }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
+    }
 }

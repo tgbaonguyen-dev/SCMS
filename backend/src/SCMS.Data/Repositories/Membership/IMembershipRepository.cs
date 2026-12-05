@@ -23,4 +23,6 @@ public interface IMembershipRepository
     void AddOrder(Order order);
 
     void AddAdjustment(MembershipAdjustment adjustment);
+
+    void AddAuditLog(AuditLog log);
 }

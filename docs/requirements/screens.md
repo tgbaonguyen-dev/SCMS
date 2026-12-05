@@ -50,16 +50,16 @@
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào" | UC10 |
-| R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa | UC10, UC08, UC11, UC16 |
+| R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào". **Chờ API tìm thành viên.** | UC10 |
+| R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa. **Chờ API hồ sơ, sửa, khóa/mở khóa và đổi Email tại quầy.** | UC10, UC08, UC11, UC16 |
 | R03 | Thêm thành viên | Form đăng ký hộ. **Bị chặn, chưa triển khai** vì thiếu API đăng ký hộ và API chi tiết thành viên cho R02 | UC09 |
-| R04 | Bán gói | Chọn gói, tóm tắt ngày, chọn QR hoặc tiền mặt | UC15 |
+| R04 | Bán gói | Chọn gói, tóm tắt ngày, chọn QR hoặc tiền mặt. **Chờ chọn thành viên thật, VietQR và xác nhận thu tiền mặt.** | UC15 |
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
 | R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; in, xuất, hủy/điều chỉnh biên nhận | UC38 |
 | R08 | Cần xử lý | Đơn cần xử lý, giao dịch trả trùng, đăng ký chờ hoàn tiền; chấp nhận, chuyển lớp, ghi nhận hoàn | UC37 |
 | R09 | Điểm danh hộ | Chọn buổi, danh sách học viên, trạng thái | UC42 |
-| R10 | Phiếu hỗ trợ | Hàng đợi phiếu, chi tiết, phản hồi, đổi trạng thái; tạo phiếu hộ | UC17 |
+| R10 | Phiếu hỗ trợ | Chỉ đọc. Hàng đợi có phân trang, lọc theo loại/trạng thái, làm mới danh sách và chi tiết đang chọn, xem lịch sử phản hồi. Xử lý phiếu và tạo hộ còn ngoài phạm vi triển khai hiện tại. | UC17 |
 | R11 | Chốt quỹ trong ngày | Tiền mặt mình thu hôm nay | UC39 |
 
 ## 5. Huấn luyện viên
@@ -74,7 +74,7 @@
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
 | C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` trên nhánh SCMS-27. Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi đã xác minh quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có. Tải ảnh và hiển thị điểm đánh giá chờ Backend | UC18 |
-| C09 | Báo hỏng thiết bị (modal) | Phòng, thiết bị, mô tả | UC17 |
+| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV (chờ gắn ở PR sau). | UC17 |
 
 ## 6. Quản lý
 
@@ -84,7 +84,7 @@
 | G02 | Thành viên ✔ | Danh sách, lọc, hồ sơ, sửa, khóa/mở khóa; xem khai báo sức khỏe và chỉ số cơ thể (chỉ xem) | UC11, UC50 |
 | G03 | Nhân sự ✔ | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
 | G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
-| G05 | Gói thành viên | Danh mục gói, thêm, sửa, ngừng bán | UC14 |
+| G05 | Gói thành viên | Đã nối danh mục thật, tìm, phân trang, thêm, sửa, ngừng/mở bán và xóa mềm gói chưa có bản ghi thành viên. Giá là số nguyên VND dương. | UC14 |
 | G06 | Môn học | Danh mục môn | UC20 |
 | G07 | Phòng | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn) | UC21, UC25 |
 | G08 | Danh mục thiết bị | Thêm, sửa thiết bị | UC21 |

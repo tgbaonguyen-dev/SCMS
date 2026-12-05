@@ -12,17 +12,31 @@
 BEGIN;
 
 -- -----------------------------------------------------------------------------
--- 1. Demo Users (Coach, Receptionist, 2 Members)
--- Note: password_hash uses a placeholder string for dev header auth (X-Dev-User-Id).
+-- 1. Demo Users (Manager password + Coach, Receptionist, 2 Members)
+-- Dev password for all 6 seeded accounts: Kinetra@2026
+-- (ASP.NET Core Identity V3 PBKDF2-SHA512, 210,000 iterations)
 -- -----------------------------------------------------------------------------
 INSERT INTO users (email, password_hash, full_name, role_id, status, phone)
 VALUES
-    ('coach.minh@kinetra.local', 'DEV_PLACEHOLDER_HASH', 'Trần Quang Minh', 2, 'ACTIVE', '0901000002'),
-    ('coach.hoa@kinetra.local',  'DEV_PLACEHOLDER_HASH', 'Nguyễn Thị Hoa',  2, 'ACTIVE', '0901000005'),
-    ('reception.lan@kinetra.local', 'DEV_PLACEHOLDER_HASH', 'Lê Thị Lan',   4, 'ACTIVE', '0901000004'),
-    ('member.an@kinetra.local',  'DEV_PLACEHOLDER_HASH', 'Nguyễn Văn An',   3, 'ACTIVE', '0901000003'),
-    ('member.linh@kinetra.local','DEV_PLACEHOLDER_HASH', 'Phạm Thùy Linh',  3, 'ACTIVE', '0901000006')
+    ('coach.minh@kinetra.local',    'AQAAAAIAAzRQAAAAEFNDTVNEZXZTZWVkU2FsdCF4RbrwlbKIfEaOsVfJ0vyAQ7dwkfSfQPeGbje3gmhUoQ==', 'Trần Quang Minh', 2, 'ACTIVE', '0901000002'),
+    ('coach.hoa@kinetra.local',     'AQAAAAIAAzRQAAAAEFNDTVNEZXZTZWVkU2FsdCF4RbrwlbKIfEaOsVfJ0vyAQ7dwkfSfQPeGbje3gmhUoQ==', 'Nguyễn Thị Hoa',  2, 'ACTIVE', '0901000005'),
+    ('reception.lan@kinetra.local', 'AQAAAAIAAzRQAAAAEFNDTVNEZXZTZWVkU2FsdCF4RbrwlbKIfEaOsVfJ0vyAQ7dwkfSfQPeGbje3gmhUoQ==', 'Lê Thị Lan',      4, 'ACTIVE', '0901000004'),
+    ('member.an@kinetra.local',     'AQAAAAIAAzRQAAAAEFNDTVNEZXZTZWVkU2FsdCF4RbrwlbKIfEaOsVfJ0vyAQ7dwkfSfQPeGbje3gmhUoQ==', 'Nguyễn Văn An',   3, 'ACTIVE', '0901000003'),
+    ('member.linh@kinetra.local',   'AQAAAAIAAzRQAAAAEFNDTVNEZXZTZWVkU2FsdCF4RbrwlbKIfEaOsVfJ0vyAQ7dwkfSfQPeGbje3gmhUoQ==', 'Phạm Thùy Linh',  3, 'ACTIVE', '0901000006')
 ON CONFLICT DO NOTHING;
+
+-- Backfill valid dev password hash for seeded accounts previously inserted with NULL / placeholder
+UPDATE users
+SET password_hash = 'AQAAAAIAAzRQAAAAEFNDTVNEZXZTZWVkU2FsdCF4RbrwlbKIfEaOsVfJ0vyAQ7dwkfSfQPeGbje3gmhUoQ=='
+WHERE email IN (
+    'manager@kinetra.local',
+    'coach.minh@kinetra.local',
+    'coach.hoa@kinetra.local',
+    'reception.lan@kinetra.local',
+    'member.an@kinetra.local',
+    'member.linh@kinetra.local'
+)
+  AND (password_hash IS NULL OR password_hash = 'DEV_PLACEHOLDER_HASH');
 
 -- Coach profiles
 INSERT INTO coach_profiles (user_id, bio, years_experience, specialties, certifications)
@@ -369,8 +383,11 @@ BEGIN
         RETURNING id INTO v_mem_linh_1;
 
         INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
-        VALUES (v_member_linh, v_plan_3m, 90, CURRENT_DATE + 20, CURRENT_DATE + 109, 1350000, 'QUEUED', v_reception);
+        VALUES (v_member_linh, v_plan_3m, 90, CURRENT_DATE + 20, CURRENT_DATE + 109, 1350000, 'PENDING_START', v_reception);
     END IF;
+
+    -- Self-heal legacy dev seed rows that used 'QUEUED' instead of 'PENDING_START'
+    UPDATE memberships SET status = 'PENDING_START' WHERE status = 'QUEUED';
 
     -- Paid Order + Cash Payment + Invoice for Member An's membership
     SELECT id INTO v_ord_1 FROM orders WHERE order_code = 'ORD0000001';
@@ -462,19 +479,19 @@ BEGIN
         VALUES (v_ticket_1, v_reception, 'Đã tiếp nhận và chuyển bộ phận kỹ thuật thay khóa mới trong hôm nay.', 'IN_PROGRESS');
     END IF;
 
-    -- Ticket 2: GENERAL (RESOLVED)
+    -- Ticket 2: CLASS (DONE)
     SELECT id INTO v_ticket_2 FROM support_tickets WHERE title = 'Hỏi lịch mở lớp Yoga buổi sáng' LIMIT 1;
     IF v_ticket_2 IS NULL THEN
         INSERT INTO support_tickets (owner_id, created_by, category, title, content, status)
         VALUES (
-            v_member_linh, v_member_linh, 'GENERAL',
+            v_member_linh, v_member_linh, 'CLASS',
             'Hỏi lịch mở lớp Yoga buổi sáng',
             'Trung tâm có dự kiến mở thêm lớp Yoga 6h30 sáng tháng sau không ạ?',
-            'RESOLVED'
+            'DONE'
         ) RETURNING id INTO v_ticket_2;
 
         INSERT INTO support_ticket_replies (ticket_id, author_id, content, status_after)
-        VALUES (v_ticket_2, v_reception, 'Có bạn nhé, trung tâm dự kiến mở lớp Yoga Sáng K02 vào tuần sau.', 'RESOLVED');
+        VALUES (v_ticket_2, v_reception, 'Có bạn nhé, trung tâm dự kiến mở lớp Yoga Sáng K02 vào tuần sau.', 'DONE');
     END IF;
 
     -- Notifications (mix of unread and read)

@@ -42,7 +42,7 @@ public class EnrollmentsController : ControllerBase
     }
 
     [HttpPost("{id:int}/cancelled-class-choice")]
-    [Authorize(Roles = RoleCodes.Member)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Manager + "," + RoleCodes.Receptionist)]
     public async Task<ActionResult<EnrollmentResultDto>> ChooseCancelledClassOption(
         int id,
         [FromBody] CancelledClassChoiceRequest request,
