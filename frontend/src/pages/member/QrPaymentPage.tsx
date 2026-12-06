@@ -270,7 +270,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
                 width={190}
                 height={190}
                 className="block shrink-0 object-contain"
-              /> : <span>Mã QR chưa sẵn sàng</span>}
+              /> : <span className="text-text-inverse">Mã QR chưa sẵn sàng</span>}
               <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-inverse">
                 VIETQR · NAPAS 24/7
               </p>
@@ -382,7 +382,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Số tiền đã thanh toán</span>
               <span className="font-semibold text-status-success">
-                {formatVnd(order.amountVnd)} (VietQR · {order.bankName})
+                {formatVnd(order.amountVnd)} (VietQR{order.bankName && ` · ${order.bankName}`})
               </span>
             </div>
             {order.receiptCode && (

@@ -460,7 +460,18 @@ export function ReceptionNeedsActionPage({
                 />
               </label>
 
-              <label>Ngày chuyển tiền hoàn <input type="date" required value={transferDate} onChange={e => setTransferDate(e.target.value)} /></label>
+              <label className="flex flex-col gap-[6px]">
+                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                  Ngày chuyển tiền hoàn *
+                </span>
+                <input
+                  type="date"
+                  required
+                  value={transferDate}
+                  onChange={(e) => setTransferDate(e.target.value)}
+                  className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
+                />
+              </label>
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
                   Mã tham chiếu giao dịch hoàn tiền *
@@ -469,7 +480,7 @@ export function ReceptionNeedsActionPage({
                   type="text"
                   value={refundReferenceCode}
                   onChange={(e) => setRefundReferenceCode(e.target.value)}
-                  placeholder="VD: FT263370918273 hoặc PHIEU-CHI-012"
+                  placeholder="VD: FT263370918273 hoặc PHIEUCHI012"
                   className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>

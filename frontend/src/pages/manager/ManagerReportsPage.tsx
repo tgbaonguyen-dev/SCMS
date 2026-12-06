@@ -292,9 +292,21 @@ export function ManagerReportsPage({
               />
             </label>
 
-             {activeTab === 'members' && <label>Trạng thái gói <select value={membershipStatus} onChange={e => setMembershipStatus(e.target.value)}>
-              <option value="">Tất cả</option><option value="ACTIVE">Đang hoạt động</option><option value="PENDING_START">Chờ bắt đầu</option><option value="EXPIRED">Hết hạn</option>
-            </select></label>}
+            {activeTab === 'members' && (
+              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+                <span>Trạng thái gói</span>
+                <select
+                  value={membershipStatus}
+                  onChange={(e) => setMembershipStatus(e.target.value)}
+                  className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                >
+                  <option value="">Tất cả</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="PENDING_START">Chờ bắt đầu</option>
+                  <option value="EXPIRED">Hết hạn</option>
+                </select>
+              </label>
+            )}
             {activeTab === 'revenue' && (
               <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
                 <span>Nhóm theo</span>
