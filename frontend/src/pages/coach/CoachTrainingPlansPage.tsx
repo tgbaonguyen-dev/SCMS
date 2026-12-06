@@ -21,24 +21,13 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
-import { formatDateVn } from '@/utils/date'
+import { formatDateTimeVn, formatDateVn } from '@/utils/date'
 
 export interface CoachTrainingPlansPageProps {
   initialClassId?: string
   highlightPlanId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function formatTimestamp(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  const dd = String(date.getDate()).padStart(2, '0')
-  const mo = String(date.getMonth() + 1).padStart(2, '0')
-  const yyyy = date.getFullYear()
-  return `${hh}:${mm} · ${dd}/${mo}/${yyyy}`
 }
 
 function toIsoDate(d: Date): string {
@@ -353,9 +342,9 @@ export function CoachTrainingPlansPage({
   return (
     <CoachPortalLayout
       activeNav="plans"
-      badgeText="UC44 · C04 · QUẢN LÝ KẾ HOẠCH TẬP LUYỆN"
+      badgeText="QUẢN LÝ KẾ HOẠCH TẬP LUYỆN"
       title="KẾ HOẠCH TẬP LUYỆN & PHIÊN BẢN"
-      subtitle="Soạn thảo, chỉnh sửa giáo án theo lớp hoặc cá nhân, theo dõi lịch sử phiên bản (v1, v2, v3...) và áp dụng đề xuất từ Gợi ý AI (C05)."
+      subtitle="Soạn thảo, chỉnh sửa giáo án theo lớp hoặc cá nhân, theo dõi lịch sử phiên bản (v1, v2, v3...) và áp dụng đề xuất từ Gợi ý AI."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
@@ -377,7 +366,7 @@ export function CoachTrainingPlansPage({
               })
             }
           >
-            GỢI Ý BÀI TẬP AI (C05)
+            GỢI Ý BÀI TẬP AI
           </Button>
         </div>
       }
@@ -448,7 +437,7 @@ export function CoachTrainingPlansPage({
                           : `Học viên: ${plan.memberName ?? plan.memberId}`}
                       </span>
                       {isHighlighted && (
-                        <StatusDot tone="success" label="CẬP NHẬT TỪ GỢI Ý AI (C05)" />
+                        <StatusDot tone="success" label="CẬP NHẬT TỪ GỢI Ý AI" />
                       )}
                     </div>
                     <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
@@ -459,7 +448,7 @@ export function CoachTrainingPlansPage({
                       <strong className="text-text-secondary">
                         {formatDateVn(plan.effectiveDate)}
                       </strong>{' '}
-                      · Cập nhật lúc {formatTimestamp(plan.updatedAt)}
+                      · Cập nhật lúc {formatDateTimeVn(plan.updatedAt)}
                     </p>
                   </div>
 
@@ -501,7 +490,7 @@ export function CoachTrainingPlansPage({
                 {isHistoryOpen && (
                   <div className="flex flex-col gap-[10px] border-t border-border-default pt-[14px]">
                     <h3 className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
-                      Lịch sử các phiên bản (training_plan_versions)
+                      Lịch sử các phiên bản
                     </h3>
                     {isVersionsLoading ? (
                       <p className="font-sans text-[12px] text-text-muted">
@@ -542,7 +531,7 @@ export function CoachTrainingPlansPage({
                                 <div className="flex items-center gap-[10px]">
                                   <span className="font-sans text-[11px] text-text-muted">
                                     Hiệu lực {formatDateVn(ver.effectiveDate)} ·{' '}
-                                    {formatTimestamp(ver.createdAt)}
+                                    {formatDateTimeVn(ver.createdAt)}
                                   </span>
                                   {ver.content && (
                                     <button
@@ -585,7 +574,7 @@ export function CoachTrainingPlansPage({
             <div className="flex items-center justify-between border-b border-border-default px-[20px] py-[16px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-brand-orange">
-                  UC44 · C04 · SOẠN GIÁO ÁN MỚI
+                  SOẠN GIÁO ÁN MỚI
                 </p>
                 <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
                   TẠO KẾ HOẠCH TẬP LUYỆN
@@ -633,8 +622,8 @@ export function CoachTrainingPlansPage({
                     onChange={(e) => setCreateScope(e.target.value as 'CLASS' | 'MEMBER')}
                     className="h-[40px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
-                    <option value="CLASS">Cả lớp (CLASS)</option>
-                    <option value="MEMBER">Cá nhân học viên (MEMBER)</option>
+                    <option value="CLASS">Cả lớp</option>
+                    <option value="MEMBER">Cá nhân học viên</option>
                   </select>
                 </label>
               </div>
@@ -750,7 +739,7 @@ export function CoachTrainingPlansPage({
             <div className="flex items-center justify-between border-b border-border-default px-[20px] py-[16px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-brand-orange">
-                  UC44 · C04 · CẬP NHẬT PHIÊN BẢN v{editingPlan.versionNo} → v
+                  CẬP NHẬT PHIÊN BẢN v{editingPlan.versionNo} → v
                   {editingPlan.versionNo + 1}
                 </p>
                 <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">

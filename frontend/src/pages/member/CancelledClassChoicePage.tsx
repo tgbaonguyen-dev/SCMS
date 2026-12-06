@@ -198,7 +198,7 @@ export function CancelledClassChoicePage({
                 </p>
                 <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
                   Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
-                  nhận hoàn trong 3–5 ngày làm việc (BR-6).
+                  nhận hoàn trong 3–5 ngày làm việc.
                 </p>
               </div>
 

@@ -266,7 +266,7 @@ export function MemberPortalLayout({
               }}
               className="w-full cursor-pointer rounded-[4px] bg-bg-elevated py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
             >
-              Xem tất cả thông báo (X01)
+              Xem tất cả thông báo
             </button>
           </div>
         </div>

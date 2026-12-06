@@ -11,27 +11,11 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { formatDateVn, formatTimeVn, todayIso } from '@/utils/date'
 
 export interface ReceptionCashSummaryPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function formatTimeVn(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 /**
@@ -107,7 +91,7 @@ export function ReceptionCashSummaryPage({
   return (
     <ReceptionPortalLayout
       activeNav="cash-summary"
-      badgeText="R11 · CHỐT QUỸ TIỀN MẶT TRONG NGÀY (UC39)"
+      badgeText="CHỐT QUỸ TIỀN MẶT TRONG NGÀY"
       title="Chốt quỹ tiền mặt cá nhân"
       subtitle="Tổng hợp số tiền mặt và danh sách toàn bộ giao dịch bạn tự thu tại quầy trong ngày để đối chiếu và bàn giao cuối ca."
       onNavigate={onNavigate}
@@ -154,7 +138,7 @@ export function ReceptionCashSummaryPage({
             <p className="mt-[8px] font-display text-[22px] font-bold text-text-primary">
               {summary?.collectorName || session?.user.fullName || 'Lễ tân'}
             </p>
-            <p className="mt-[4px] font-mono text-[12px] text-text-secondary">{date}</p>
+            <p className="mt-[4px] font-mono text-[12px] text-text-secondary">{formatDateVn(date)}</p>
           </div>
 
           <div className="rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
@@ -177,7 +161,7 @@ export function ReceptionCashSummaryPage({
               {summary ? formatVnd(summary.totalCashVnd) : '—'}
             </p>
             <p className="mt-[4px] font-sans text-[12px] text-text-secondary">
-              Khớp số liệu đối soát doanh thu tiền mặt (G15)
+              Khớp số liệu đối soát doanh thu tiền mặt
             </p>
           </div>
         </section>
@@ -194,7 +178,7 @@ export function ReceptionCashSummaryPage({
             </p>
           ) : !summary || summary.transactions.length === 0 ? (
             <p className="py-[24px] text-center font-sans text-[14px] text-text-muted">
-              Chưa ghi nhận giao dịch tiền mặt nào trong ngày {date}.
+              Chưa ghi nhận giao dịch tiền mặt nào trong ngày {formatDateVn(date)}.
             </p>
           ) : (
             <div className="overflow-x-auto">

@@ -72,9 +72,9 @@ export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
   const handlePendingHome = useCallback(() => {
     setNavNotice({
       variant: LOGIN_BANNER_VARIANT.Info,
-      title: 'Trang chủ công khai (P01) chưa được dựng',
+      title: 'Trang chủ công khai chưa được dựng',
       description:
-        'Hiện tại đã hoàn thiện toàn bộ cụm Auth (A01–A05 & Đăng xuất UC04). Trang chủ công khai sẽ được nối ở bước tiếp theo.',
+        'Hiện tại đã hoàn thiện toàn bộ cụm Auth. Trang chủ công khai sẽ được nối ở bước tiếp theo.',
     })
   }, [])
 

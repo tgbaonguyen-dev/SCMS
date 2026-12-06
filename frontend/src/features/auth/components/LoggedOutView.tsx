@@ -45,7 +45,7 @@ export function LoggedOutView({
         title={isExpired ? 'Cần xác thực lại tài khoản' : 'Đã xóa thông tin phiên cục bộ'}
         description={
           isExpired
-            ? 'Vì lý do bảo mật (NFR-14), mọi yêu cầu sử dụng phiên cũ sẽ bị máy chủ từ chối.'
+            ? 'Vì lý do bảo mật, mọi yêu cầu sử dụng phiên cũ sẽ bị máy chủ từ chối.'
             : 'Bạn có thể đăng nhập lại bất cứ lúc nào hoặc quay về trang thông tin công khai của Kinetra.'
         }
       />
@@ -68,7 +68,7 @@ export function LoggedOutView({
             onClick={onOpenSessionPreview}
             className="cursor-pointer text-brand-orange transition-opacity hover:opacity-85"
           >
-            Mở Sidebar có nút Đăng xuất (UC04)
+            Mở Sidebar có nút Đăng xuất
           </button>
         </div>
       )}

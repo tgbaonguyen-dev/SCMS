@@ -438,7 +438,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       if (preview.exceedsCap) {
         return {
           ok: false,
-          error: `Vượt trần 180 ngày (BR-10). Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
+          error: `Vượt trần 180 ngày. Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
         }
       }
 
@@ -499,7 +499,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         (e) => e.sportName === target.sportName && e.sportName !== ignoreSportName,
       )
       if (sameSport) {
-        return `Bạn đã có lớp "${sameSport.className}" cùng môn ${target.sportName} (BR-9).`
+        return `Bạn đã có lớp "${sameSport.className}" cùng môn ${target.sportName}.`
       }
 
       // BR-2: No overlapping session times
@@ -511,7 +511,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           sharedDays.length > 0 &&
           hasTimeOverlap(existingCls.startTime, existingCls.endTime, target.startTime, target.endTime)
         ) {
-          return `Lịch học bị trùng giờ với lớp "${existing.className}" (${existing.scheduleRuleLabel}) (BR-2).`
+          return `Lịch học bị trùng giờ với lớp "${existing.className}" (${existing.scheduleRuleLabel}).`
         }
       }
 
@@ -747,7 +747,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: 'Đăng ký không hợp lệ.' }
       }
       if (target.hasStarted) {
-        return { ok: false, error: 'Lớp đã khai giảng, không thể hủy đăng ký (FR-2.12).' }
+        return { ok: false, error: 'Lớp đã khai giảng, không thể hủy đăng ký.' }
       }
 
       setEnrollments((prev) =>

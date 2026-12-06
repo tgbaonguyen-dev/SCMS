@@ -22,20 +22,13 @@ import type {
   ResolveNeedsActionRequest,
   VoidInvoiceRequest,
 } from '../types/receptionBilling.types'
+import { todayIso } from '@/utils/date'
 
 const STORAGE_KEYS = {
   ORDERS: 'scms_reception_orders_v1',
   INVOICES: 'scms_reception_invoices_v1',
   NEEDS_ACTION: 'scms_reception_needs_action_v1',
 } as const
-
-function todayIso(): string {
-  const now = new Date()
-  const yyyy = now.getFullYear()
-  const mm = String(now.getMonth() + 1).padStart(2, '0')
-  const dd = String(now.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
 
 /* --- 404-only DEV fallback seed (used ONLY when Flow 3 BE controllers return 404 on dev) --- */
 
@@ -140,7 +133,7 @@ function buildSeedNeedsAction(): NeedsActionItemDto[] {
       targetName: 'Bơi Sải Cơ Bản — K15',
       expectedAmount: 2100000,
       receivedAmount: 2100000,
-      reason: 'Chuyển khoản VietQR trễ sau khi hết hạn 15 phút và lớp đã hết chỗ giữ tạm (FR-3.6).',
+      reason: 'Chuyển khoản VietQR trễ sau khi hết hạn 15 phút và lớp đã hết chỗ giữ tạm.',
       createdAt: `${today}T08:10:00Z`,
       availableTargetClasses: [
         { id: 1, name: 'Boxing Nền Tảng — K12', seatsLeft: 3 },
@@ -174,7 +167,7 @@ function buildSeedNeedsAction(): NeedsActionItemDto[] {
       targetName: 'Mat Pilates Cơ Bản — K04 (Hủy do thiếu sĩ số)',
       expectedAmount: 1800000,
       receivedAmount: 1800000,
-      reason: 'Học viên chọn phương án hoàn tiền 100% khi trung tâm hủy lớp (BR-6).',
+      reason: 'Học viên chọn phương án hoàn tiền 100% khi trung tâm hủy lớp.',
       createdAt: `${today}T09:00:00Z`,
     },
   ]
@@ -531,7 +524,7 @@ export async function downloadReceptionInvoicePdfApi(
     const code = inv?.invoiceCode ?? `BN-${invoiceId}`
     const lines = [
       `KINETRA SPORTS CENTER - BIEN NHAN NOI BO (${code})`,
-      `Khong phai hoa don dien tu (UC38)`,
+      `Khong phai hoa don dien tu`,
       `Hoc vien: ${inv?.memberName ?? ''} (${inv?.memberCode ?? ''})`,
       `Ma don: ${inv?.orderCode ?? ''}`,
       `Noi dung: ${inv?.itemDescription ?? ''}`,

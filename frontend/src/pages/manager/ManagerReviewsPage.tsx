@@ -7,6 +7,7 @@ import {
   type StaffClassDetailDto,
 } from '@/features/training/api/staffTrainingApi'
 import type { BackendClassReviewDto } from '@/features/training/api/trainingApi'
+import { formatDateTimeVn } from '@/utils/date'
 
 /**
  * Screen: G18 · Quản lý xem danh sách đánh giá chi tiết theo lớp / HLV (UC48)
@@ -103,7 +104,7 @@ export function ManagerReviewsPage() {
     <>
       <div className="mb-[20px] flex flex-col gap-[6px] border-b border-border-default pb-[16px]">
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-          G18 · QUẢN LÝ ĐÁNH GIÁ CHI TIẾT (UC48)
+          QUẢN LÝ ĐÁNH GIÁ CHI TIẾT
         </p>
         <h1 className="font-display text-[28px] font-bold uppercase text-text-primary sm:text-[34px]">
           Đánh giá lớp học &amp; Huấn luyện viên
@@ -215,7 +216,7 @@ export function ManagerReviewsPage() {
                   {reviews.map((r) => (
                     <tr key={r.id}>
                       <td className="whitespace-nowrap py-[12px] pr-[12px] font-mono text-[12px] text-text-secondary">
-                        {new Date(r.createdAt).toLocaleString('vi-VN')}
+                        {formatDateTimeVn(r.createdAt)}
                       </td>
                       <td className="py-[12px] px-[10px] font-medium text-text-primary">
                         {r.memberName}

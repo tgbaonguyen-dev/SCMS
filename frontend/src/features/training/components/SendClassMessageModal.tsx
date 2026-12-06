@@ -85,7 +85,7 @@ export function SendClassMessageModal({
         title: isHomework ? 'Đã gửi bài tập về nhà' : 'Đã gửi thông báo lớp',
         description: sendEmail
           ? 'Đã gửi trên hệ thống và xếp hàng gửi kèm email cho học viên.'
-          : 'Học viên sẽ nhận được ngay tại mục Tin nhắn & BTVN (M08).',
+          : 'Học viên sẽ nhận được ngay tại mục Tin nhắn & BTVN.',
       })
       onSent(sent)
       onClose()
@@ -112,7 +112,7 @@ export function SendClassMessageModal({
         <div className="flex items-start justify-between gap-[12px] border-b border-border-default pb-[12px]">
           <div>
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-              C07 · GỬI THÔNG BÁO / BÀI TẬP VỀ NHÀ (UC46)
+              GỬI THÔNG BÁO / BÀI TẬP VỀ NHÀ
             </p>
             <h2
               id="c07-message-modal-title"

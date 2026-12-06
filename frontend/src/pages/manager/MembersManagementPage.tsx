@@ -69,7 +69,7 @@ export function MembersManagementPage({ loadMembers, loadProfile }: MembersManag
       <ManagementHeading
         title="Quản lý thành viên"
         description="Tra cứu hồ sơ, gói thành viên, lớp đang học và thông tin sức khỏe."
-        action={<Button disabled title="Đăng ký hộ thuộc UC09">Thêm thành viên</Button>}
+        action={<Button disabled title="Tính năng đăng ký hộ tại quầy đang hoàn thiện">Thêm thành viên</Button>}
       />
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -141,7 +141,7 @@ export function MembersManagementPage({ loadMembers, loadProfile }: MembersManag
           <ManagementTableState
             columns={columns.length}
             resource={directory.resource}
-            unavailable="Danh sách thành viên chưa khả dụng. Đang chờ API quản trị (SCMS-21)."
+            unavailable="Danh sách thành viên chưa khả dụng. Đang chờ API quản trị."
             empty="Không có thành viên phù hợp với bộ lọc."
             onClear={clearFilters}
             onRetry={directory.retry}

@@ -450,7 +450,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       showToast({
         variant: 'success',
         title: 'Đã đánh dấu đã xem',
-        description: 'Huấn luyện viên sẽ thấy trạng thái đã xem của bạn (UC47).',
+        description: 'Huấn luyện viên sẽ thấy trạng thái đã xem của bạn.',
       })
     }
 
@@ -575,7 +575,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         setIsReviewModalOpen(true)
                       }}
                     >
-                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP (M09)'}
+                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP'}
                     </Button>
                   ) : null}
                 </div>

@@ -39,7 +39,7 @@ function getReceiptStatusMeta(status: ReceiptRecord['status']): {
 function buildPrintableA5Html(receipt: ReceiptRecord): string {
   const paymentLabel =
     receipt.paymentMethod === 'VietQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${receipt.receiptCode}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${receipt.receiptCode})</h1><p style="text-align:center;font-size:11px;color:#555">Biên nhận nội bộ, không phải hóa đơn điện tử (UC38)</p><table><tr><th>Học viên</th><td>${receipt.memberName} (${receipt.memberCode})</td></tr><tr><th>Mã đơn</th><td>${receipt.orderCode}</td></tr><tr><th>Nội dung</th><td>${receipt.itemDescription}</td></tr><tr><th>Phương thức</th><td>${paymentLabel}</td></tr><tr><th>Số tiền</th><td><strong>${formatVnd(receipt.amountVnd)}</strong></td></tr><tr><th>Ngày phát hành</th><td>${formatDateVn(receipt.issuedAtIso)}</td></tr></table></div><script>window.onload=function(){window.print();};</script></body></html>`
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${receipt.receiptCode}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${receipt.receiptCode})</h1><p style="text-align:center;font-size:11px;color:#555">Biên nhận nội bộ, không phải hóa đơn điện tử</p><table><tr><th>Học viên</th><td>${receipt.memberName} (${receipt.memberCode})</td></tr><tr><th>Mã đơn</th><td>${receipt.orderCode}</td></tr><tr><th>Nội dung</th><td>${receipt.itemDescription}</td></tr><tr><th>Phương thức</th><td>${paymentLabel}</td></tr><tr><th>Số tiền</th><td><strong>${formatVnd(receipt.amountVnd)}</strong></td></tr><tr><th>Ngày phát hành</th><td>${formatDateVn(receipt.issuedAtIso)}</td></tr></table></div><script>window.onload=function(){window.print();};</script></body></html>`
 }
 
 /**
@@ -415,7 +415,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               XEM TRƯỚC BIÊN NHẬN A5
             </span>
             <span className="font-sans text-[11px] text-text-muted">
-              {isLoadingDetail ? 'Đang tải chi tiết...' : 'UC38 · Nội bộ'}
+              {isLoadingDetail ? 'Đang tải chi tiết...' : 'Nội bộ'}
             </span>
           </div>
 
