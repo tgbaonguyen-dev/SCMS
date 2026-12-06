@@ -43,6 +43,7 @@ import {
   mapPublicClassDtoToUi,
   mapScheduleSessionDtoToUi,
   submitCancelledClassChoiceApi,
+  type BackendMemberTodoItemDto,
 } from '@/features/scheduling/api/schedulingApi'
 import type {
   CancelledClassChoiceItem,
@@ -146,8 +147,8 @@ const initialMembershipHistory = () => (env.useMockApi ? createInitialMembership
 const initialEnrollments = () => (env.useMockApi ? INITIAL_ENROLLMENTS : [])
 const initialSessions = () => (env.useMockApi ? INITIAL_SESSIONS : [])
 const initialCancelledChoices = () => (env.useMockApi ? INITIAL_CANCELLED_CHOICES : [])
-const initialOrders = () => (env.useMockApi || env.useMockPayments ? createInitialOrders() : [])
-const initialReceipts = () => (env.useMockApi || env.useMockPayments ? INITIAL_RECEIPTS : [])
+const initialOrders = () => (env.useMockApi ? createInitialOrders() : [])
+const initialReceipts = () => (env.useMockApi ? INITIAL_RECEIPTS : [])
 const initialTickets = () => (env.useMockApi ? INITIAL_TICKETS : [])
 
 /** Result of an action whose answer arrived after another sign-in took over. */
@@ -189,6 +190,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [enrollments, setEnrollments] = useState<MemberEnrollment[]>(initialEnrollments)
   const [sessions, setSessions] = useState<MemberClassSession[]>(initialSessions)
   const [cancelledChoices, setCancelledChoices] = useState<CancelledClassChoiceItem[]>(initialCancelledChoices)
+  const [todoItems, setTodoItems] = useState<BackendMemberTodoItemDto[]>([])
   const [orders, setOrders] = useState<PaymentOrder[]>(initialOrders)
   const ordersRef = useRef<PaymentOrder[]>(orders)
   useEffect(() => {
@@ -211,6 +213,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     setEnrollments(initialEnrollments())
     setSessions(initialSessions())
     setCancelledChoices(initialCancelledChoices())
+    setTodoItems([])
     setOrders(initialOrders())
     setReceipts(initialReceipts())
     setTickets(initialTickets())
@@ -286,6 +289,14 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       ])
 
       if (!isCurrent()) return
+      if (scheduleRes.status === 'rejected' && dashboardRes.status === 'rejected') {
+        setPortalDataError(
+          toErrorMessage(
+            dashboardRes.reason ?? scheduleRes.reason,
+            'Không thể tải dữ liệu Cổng Học viên từ máy chủ.',
+          ),
+        )
+      }
       if (scheduleRes.status === 'fulfilled') {
         const rawSessions = scheduleRes.value.sessions ?? []
         const totalByClass = new Map<number, number>()
@@ -298,32 +309,33 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         const realPendingOrders = (scheduleRes.value.pendingOrders ?? []).map(
           mapPendingOrderDtoToUi,
         )
-        if (realPendingOrders.length > 0) {
-          setOrders((prev) => {
-            const realIds = new Set(realPendingOrders.map((o) => o.id))
-            return [...realPendingOrders, ...prev.filter((o) => !realIds.has(o.id))]
-          })
-        }
+        setOrders((prev) => {
+          const realIds = new Set(realPendingOrders.map((o) => o.id))
+          return [...realPendingOrders, ...prev.filter((o) => !realIds.has(o.id) && o.status !== ORDER_STATUS.Pending)]
+        })
       }
       if (dashboardRes.status === 'fulfilled') {
-        const cancelledTodos = (dashboardRes.value.todoItems ?? []).filter((item) =>
+        const rawTodos = dashboardRes.value.todoItems ?? []
+        setTodoItems(rawTodos)
+        const cancelledTodos = rawTodos.filter((item) =>
           item.type.toUpperCase().includes('CANCELLED'),
         )
-        if (cancelledTodos.length > 0) {
-          setCancelledChoices(
-            cancelledTodos.map((todo) => ({
-              id: String(todo.referenceId),
-              className: todo.title,
-              sportName: 'Kinetra',
-              courseName: todo.title,
-              paidAmountVnd: 0,
-              daysLeftToChoose: todo.deadline
-                ? Math.max(0, diffDaysFromToday(todo.deadline.slice(0, 10)))
-                : 7,
-              cancelledReason: 'Lớp đã bị trung tâm hủy — vui lòng chọn chuyển lớp hoặc hoàn tiền.',
-              status: 'PendingChoice',
-            })),
-          )
+        setCancelledChoices(
+          cancelledTodos.map((todo) => ({
+            id: String(todo.referenceId),
+            className: todo.title,
+            sportName: 'Kinetra',
+            courseName: todo.title,
+            paidAmountVnd: 0,
+            daysLeftToChoose: todo.deadline
+              ? Math.max(0, diffDaysFromToday(todo.deadline.slice(0, 10)))
+              : 7,
+            cancelledReason: 'Lớp đã bị trung tâm hủy — vui lòng chọn chuyển lớp hoặc hoàn tiền.',
+            status: 'PendingChoice',
+          })),
+        )
+        if (scheduleRes.status !== 'fulfilled' && dashboardRes.value.pendingOrders?.length) {
+          setOrders(dashboardRes.value.pendingOrders.map(mapPendingOrderDtoToUi))
         }
       }
 
@@ -1134,6 +1146,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       enrollments,
       sessions,
       cancelledChoices,
+      todoItems,
       orders,
       receipts,
       tickets,
@@ -1166,6 +1179,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       enrollments,
       sessions,
       cancelledChoices,
+      todoItems,
       orders,
       receipts,
       tickets,

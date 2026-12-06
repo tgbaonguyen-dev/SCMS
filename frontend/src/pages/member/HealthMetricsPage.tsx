@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateVn, todayIso } from '@/utils/date'
+import { addDaysIso, formatDateVn, todayIso } from '@/utils/date'
 
 export interface HealthMetricsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -26,6 +26,14 @@ export interface HealthMetricsPageProps {
 
 type MeasurementMethod = 'InBody' | 'Cân thông thường' | 'Thước dây' | 'Khác'
 type ChartMetricKey = 'weightKg' | 'bmi' | 'bodyFatPct' | 'skeletalMuscleKg' | 'waistCm'
+type DateRangeKey = '30d' | '90d' | '180d' | 'all'
+
+const DATE_RANGE_OPTIONS: ReadonlyArray<{ id: DateRangeKey; label: string; days?: number }> = [
+  { id: '30d', label: '30N', days: 30 },
+  { id: '90d', label: '90N', days: 90 },
+  { id: '180d', label: '6T', days: 180 },
+  { id: 'all', label: 'Tất cả' },
+]
 
 interface BodyMeasurementRecord {
   id: string
@@ -280,6 +288,8 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
     env.useMockApi ? INITIAL_MEASUREMENTS : [],
   )
   const [selectedMetric, setSelectedMetric] = useState<ChartMetricKey>('weightKg')
+  const [dateRange, setDateRange] = useState<DateRangeKey>('all')
+  const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
   const [form, setForm] = useState<MeasurementFormState>(() =>
@@ -288,12 +298,23 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
   const [formError, setFormError] = useState<string | null>(null)
   const [recordToDelete, setRecordToDelete] = useState<BodyMeasurementRecord | null>(null)
   const [referenceNowMs] = useState(() => Date.now())
+  const formSectionRef = useRef<HTMLElement>(null)
+
+  const rangeFromDate = useMemo(() => {
+    const opt = DATE_RANGE_OPTIONS.find((o) => o.id === dateRange)
+    if (!opt?.days) return undefined
+    return addDaysIso(todayIso(), -opt.days)
+  }, [dateRange])
 
   useEffect(() => {
     if (env.useMockApi || !session?.user.id) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void getBodyMeasurementsApi(session.user.id, undefined, controller.signal)
+      void getBodyMeasurementsApi(
+        session.user.id,
+        rangeFromDate ? { fromDate: rangeFromDate } : undefined,
+        controller.signal,
+      )
         .then((dtos) => {
           setRecords(
             (dtos ?? []).map((dto) =>
@@ -309,22 +330,47 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [session?.user.fullName, session?.user.id])
+  }, [rangeFromDate, session?.user.fullName, session?.user.id])
 
-  const sortedRecords = useMemo(
-    () => [...records].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)),
-    [records],
-  )
+  const sortedRecords = useMemo(() => {
+    const filtered = rangeFromDate
+      ? records.filter((r) => r.measuredOn >= rangeFromDate)
+      : records
+    return [...filtered].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn))
+  }, [rangeFromDate, records])
   const latest = sortedRecords[0]
+
+  const liveBmi = useMemo(() => {
+    const w = parseOptionalNumber(form.weightKg)
+    const h = parseOptionalNumber(form.heightCm)
+    return w !== undefined && !Number.isNaN(w) && h !== undefined && !Number.isNaN(h)
+      ? computeBmi(w, h)
+      : undefined
+  }, [form.heightCm, form.weightKg])
+
+  const liveWhr = useMemo(() => {
+    const waist = parseOptionalNumber(form.waistCm)
+    const hip = parseOptionalNumber(form.hipCm)
+    return waist !== undefined && !Number.isNaN(waist) && hip !== undefined && !Number.isNaN(hip)
+      ? computeWhr(waist, hip)
+      : undefined
+  }, [form.hipCm, form.waistCm])
 
   const chartPoints = useMemo(() => {
     const asc = [...sortedRecords].reverse()
     return asc
       .map((rec) => ({
+        dateIso: rec.measuredOn,
+        fullDateLabel: formatDateVn(rec.measuredOn),
         dateLabel: formatDateVn(rec.measuredOn).slice(0, 5),
         value: rec[selectedMetric],
       }))
-      .filter((p): p is { dateLabel: string; value: number } => typeof p.value === 'number')
+      .filter(
+        (
+          p,
+        ): p is { dateIso: string; fullDateLabel: string; dateLabel: string; value: number } =>
+          typeof p.value === 'number',
+      )
   }, [selectedMetric, sortedRecords])
 
   const activeMetricMeta =
@@ -335,11 +381,19 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       ? rec.canEditFromApi
       : rec.enteredBy === 'MEMBER' && referenceNowMs - rec.createdAtMs <= TWENTY_FOUR_HOURS_MS
 
+  const scrollToForm = () => {
+    window.setTimeout(() => {
+      formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById('bm-weight')?.focus()
+    }, 60)
+  }
+
   const openAddForm = () => {
     setEditingRecordId(null)
     setForm(createEmptyForm(latest?.heightCm))
     setFormError(null)
     setIsFormOpen(true)
+    scrollToForm()
   }
 
   const openEditForm = (rec: BodyMeasurementRecord) => {
@@ -347,6 +401,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
     setForm(recordToForm(rec))
     setFormError(null)
     setIsFormOpen(true)
+    scrollToForm()
   }
 
   const handleSaveMeasurement = (event: FormEvent<HTMLFormElement>) => {
@@ -399,7 +454,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       return
     }
 
-    // Range validations per UC50 data table
+    // Range validations for all 14 numeric input fields per UC50 data table
     if (weightKg !== undefined && (weightKg < 20 || weightKg > 300)) {
       setFormError('Cân nặng phải nằm trong khoảng 20 – 300 kg.')
       return
@@ -412,6 +467,48 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       setFormError('% mỡ cơ thể phải nằm trong khoảng 3 – 70%.')
       return
     }
+    if (skeletalMuscleKg !== undefined && (skeletalMuscleKg < 5 || skeletalMuscleKg > 100)) {
+      setFormError('Khối cơ xương phải nằm trong khoảng 5 – 100 kg.')
+      return
+    }
+    if (
+      visceralFat !== undefined &&
+      (!Number.isInteger(visceralFat) || visceralFat < 1 || visceralFat > 30)
+    ) {
+      setFormError('Mỡ nội tạng phải là số nguyên trong khoảng 1 – 30.')
+      return
+    }
+    if (bmrKcal !== undefined && (!Number.isInteger(bmrKcal) || bmrKcal < 500 || bmrKcal > 5000)) {
+      setFormError('BMR phải là số nguyên trong khoảng 500 – 5.000 kcal/ngày.')
+      return
+    }
+    if (waistCm !== undefined && (waistCm < 30 || waistCm > 200)) {
+      setFormError('Vòng eo phải nằm trong khoảng 30 – 200 cm.')
+      return
+    }
+    if (hipCm !== undefined && (hipCm < 40 || hipCm > 200)) {
+      setFormError('Vòng hông phải nằm trong khoảng 40 – 200 cm.')
+      return
+    }
+    if (chestCm !== undefined && (chestCm < 40 || chestCm > 200)) {
+      setFormError('Vòng ngực phải nằm trong khoảng 40 – 200 cm.')
+      return
+    }
+    if (bicepCm !== undefined && (bicepCm < 15 || bicepCm > 80)) {
+      setFormError('Vòng bắp tay phải nằm trong khoảng 15 – 80 cm.')
+      return
+    }
+    if (thighCm !== undefined && (thighCm < 25 || thighCm > 120)) {
+      setFormError('Vòng đùi phải nằm trong khoảng 25 – 120 cm.')
+      return
+    }
+    if (
+      restingHr !== undefined &&
+      (!Number.isInteger(restingHr) || restingHr < 30 || restingHr > 220)
+    ) {
+      setFormError('Nhịp tim nghỉ phải là số nguyên trong khoảng 30 – 220 bpm.')
+      return
+    }
     if ((systolicBp !== undefined) !== (diastolicBp !== undefined)) {
       setFormError('Vui lòng nhập đồng thời cả huyết áp tâm thu và tâm trương.')
       return
@@ -419,13 +516,15 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
     if (
       systolicBp !== undefined &&
       diastolicBp !== undefined &&
-      (systolicBp < 60 ||
+      (!Number.isInteger(systolicBp) ||
+        !Number.isInteger(diastolicBp) ||
+        systolicBp < 60 ||
         systolicBp > 260 ||
         diastolicBp < 30 ||
         diastolicBp > 160 ||
         diastolicBp >= systolicBp)
     ) {
-      setFormError('Huyết áp tâm trương phải nhỏ hơn tâm thu và nằm trong khoảng hợp lệ.')
+      setFormError('Huyết áp tâm trương phải nhỏ hơn tâm thu và nằm trong khoảng hợp lệ (60–260 / 30–160).')
       return
     }
 
@@ -586,24 +685,32 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       })
   }
 
-  // SVG Trend Chart Geometry
-  const svgWidth = 640
-  const svgHeight = 200
-  const padX = 42
-  const padY = 24
-  const minVal = chartPoints.length > 0 ? Math.min(...chartPoints.map((p) => p.value)) : 0
-  const maxVal = chartPoints.length > 0 ? Math.max(...chartPoints.map((p) => p.value)) : 100
-  const span = Math.max(1, maxVal - minVal)
+  // SVG Trend Chart Geometry (with Y-axis ticks & interactive tooltip)
+  const svgWidth = 660
+  const svgHeight = 220
+  const padLeft = 56
+  const padRight = 32
+  const padTop = 30
+  const padBottom = 30
+  const rawMin = chartPoints.length > 0 ? Math.min(...chartPoints.map((p) => p.value)) : 0
+  const rawMax = chartPoints.length > 0 ? Math.max(...chartPoints.map((p) => p.value)) : 100
+  const minVal = rawMin === rawMax ? Math.max(0, rawMin - 1) : rawMin
+  const maxVal = rawMin === rawMax ? rawMax + 1 : rawMax
+  const midVal = (minVal + maxVal) / 2
+  const span = Math.max(0.1, maxVal - minVal)
 
   const plotted = chartPoints.map((pt, idx) => {
     const x =
       chartPoints.length === 1
-        ? svgWidth / 2
-        : padX + (idx / (chartPoints.length - 1)) * (svgWidth - padX * 2)
-    const y = svgHeight - padY - ((pt.value - minVal) / span) * (svgHeight - padY * 2)
+        ? padLeft + (svgWidth - padLeft - padRight) / 2
+        : padLeft + (idx / (chartPoints.length - 1)) * (svgWidth - padLeft - padRight)
+    const y =
+      svgHeight - padBottom - ((pt.value - minVal) / span) * (svgHeight - padTop - padBottom)
     return { ...pt, x, y }
   })
   const polylinePoints = plotted.map((p) => `${p.x},${p.y}`).join(' ')
+  const hoveredPoint =
+    hoveredPointIdx !== null && plotted[hoveredPointIdx] ? plotted[hoveredPointIdx] : null
 
   return (
     <MemberPortalLayout
@@ -668,13 +775,16 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
 
       {/* Trend Chart + Add Button */}
       <section className="flex flex-col gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-2">
             {CHART_METRICS.map((m) => (
               <button
                 key={m.key}
                 type="button"
-                onClick={() => setSelectedMetric(m.key)}
+                onClick={() => {
+                  setSelectedMetric(m.key)
+                  setHoveredPointIdx(null)
+                }}
                 className={`cursor-pointer rounded-[4px] border px-3 py-1.5 font-sans text-[12px] font-semibold uppercase transition-colors ${
                   selectedMetric === m.key
                     ? 'border-brand-orange bg-brand-orange text-text-inverse'
@@ -685,31 +795,78 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               </button>
             ))}
           </div>
-          <Button type="button" variant="primary" onClick={openAddForm}>
-            + THÊM LẦN ĐO MỚI
-          </Button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-[4px] border border-border-subtle bg-[#121212] p-1">
+              {DATE_RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDateRange(opt.id)}
+                  className={`cursor-pointer rounded-[3px] px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors ${
+                    dateRange === opt.id
+                      ? 'bg-brand-orange text-text-inverse'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <Button type="button" variant="primary" onClick={openAddForm}>
+              + THÊM LẦN ĐO MỚI
+            </Button>
+          </div>
         </div>
 
         {plotted.length === 0 ? (
           <div className="rounded-[4px] border border-border-subtle bg-[#0d0d0d] p-8 text-center">
             <p className="font-sans text-[14px] text-text-secondary">
-              Chưa có dữ liệu cho chỉ số {activeMetricMeta.label}.
+              Chưa có dữ liệu cho chỉ số {activeMetricMeta.label} trong khoảng thời gian đã chọn.
             </p>
           </div>
         ) : (
           <div className="w-full overflow-x-auto rounded-[4px] border border-border-subtle bg-[#0c0c0c] p-4">
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-              className="h-[210px] w-full min-w-[420px]"
+              className="h-[230px] w-full min-w-[440px]"
               role="img"
               aria-label={`Biểu đồ ${activeMetricMeta.label}`}
+              onMouseLeave={() => setHoveredPointIdx(null)}
             >
+              {/* Y-axis gridlines & labels */}
+              {[
+                { val: maxVal, y: padTop },
+                { val: midVal, y: padTop + (svgHeight - padTop - padBottom) / 2 },
+                { val: minVal, y: svgHeight - padBottom },
+              ].map((tick, idx) => (
+                <g key={idx}>
+                  <line
+                    x1={padLeft}
+                    y1={tick.y}
+                    x2={svgWidth - padRight}
+                    y2={tick.y}
+                    stroke="#262626"
+                    strokeDasharray={idx === 2 ? undefined : '3 3'}
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={padLeft - 8}
+                    y={tick.y + 4}
+                    textAnchor="end"
+                    fill="#949494"
+                    fontSize="10"
+                  >
+                    {Number.isInteger(tick.val) ? tick.val : tick.val.toFixed(1)}
+                  </text>
+                </g>
+              ))}
               <line
-                x1={padX}
-                y1={svgHeight - padY}
-                x2={svgWidth - padX}
-                y2={svgHeight - padY}
-                stroke="#262626"
+                x1={padLeft}
+                y1={padTop}
+                x2={padLeft}
+                y2={svgHeight - padBottom}
+                stroke="#333333"
                 strokeWidth="1"
               />
               {plotted.length > 1 ? (
@@ -720,31 +877,73 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   points={polylinePoints}
                 />
               ) : null}
-              {plotted.map((pt) => (
-                <g key={pt.dateLabel}>
-                  <circle cx={pt.x} cy={pt.y} r="5" fill="#ff7a00" stroke="#080808" strokeWidth="2" />
+              {plotted.map((pt, idx) => {
+                const isHovered = hoveredPointIdx === idx
+                return (
+                  <g
+                    key={`${pt.dateIso}-${idx}`}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredPointIdx(idx)}
+                  >
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isHovered ? 7 : 5}
+                      fill="#ff7a00"
+                      stroke="#080808"
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={pt.x}
+                      y={pt.y - 12}
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      {pt.value}
+                      {activeMetricMeta.unit ? ` ${activeMetricMeta.unit}` : ''}
+                    </text>
+                    <text
+                      x={pt.x}
+                      y={svgHeight - 8}
+                      textAnchor="middle"
+                      fill="#949494"
+                      fontSize="11"
+                    >
+                      {pt.dateLabel}
+                    </text>
+                  </g>
+                )
+              })}
+              {hoveredPoint ? (
+                <g pointerEvents="none">
+                  <rect
+                    x={Math.min(Math.max(hoveredPoint.x - 68, padLeft), svgWidth - padRight - 136)}
+                    y={Math.max(4, hoveredPoint.y - 46)}
+                    width="136"
+                    height="28"
+                    rx="4"
+                    fill="#1a1a1a"
+                    stroke="#ff7a00"
+                    strokeWidth="1"
+                  />
                   <text
-                    x={pt.x}
-                    y={pt.y - 12}
+                    x={
+                      Math.min(Math.max(hoveredPoint.x - 68, padLeft), svgWidth - padRight - 136) +
+                      68
+                    }
+                    y={Math.max(4, hoveredPoint.y - 46) + 18}
                     textAnchor="middle"
                     fill="#ffffff"
                     fontSize="11"
                     fontWeight="600"
                   >
-                    {pt.value}
+                    {hoveredPoint.fullDateLabel} · {hoveredPoint.value}
                     {activeMetricMeta.unit ? ` ${activeMetricMeta.unit}` : ''}
                   </text>
-                  <text
-                    x={pt.x}
-                    y={svgHeight - 6}
-                    textAnchor="middle"
-                    fill="#949494"
-                    fontSize="11"
-                  >
-                    {pt.dateLabel}
-                  </text>
                 </g>
-              ))}
+              ) : null}
             </svg>
           </div>
         )}
@@ -752,7 +951,10 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
 
       {/* Add / Edit Measurement Form (4 Groups, 15 Optional Metrics) */}
       {isFormOpen ? (
-        <section className="flex flex-col gap-[18px] rounded-[4px] border border-brand-orange/60 bg-[#111] p-[26px]">
+        <section
+          ref={formSectionRef}
+          className="flex flex-col gap-[18px] rounded-[4px] border border-brand-orange/60 bg-[#111] p-[26px]"
+        >
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
@@ -987,6 +1189,23 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               />
             </div>
 
+            {/* Live calculated BMI & WHR preview */}
+            <div className="flex flex-wrap items-center gap-4 rounded-[4px] border border-border-subtle bg-[#181716] px-4 py-2.5 font-sans text-[12px]">
+              <span className="text-text-muted">Tự động tính trực tiếp:</span>
+              <span className="text-text-primary">
+                BMI:{' '}
+                <strong className="text-brand-orange">
+                  {liveBmi !== undefined ? liveBmi.toFixed(1) : '—'}
+                </strong>
+              </span>
+              <span className="text-text-primary">
+                Tỷ lệ Eo/Hông (WHR):{' '}
+                <strong className="text-brand-orange">
+                  {liveWhr !== undefined ? liveWhr.toFixed(2) : '—'}
+                </strong>
+              </span>
+            </div>
+
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="secondary" onClick={() => setIsFormOpen(false)}>
                 HỦY
@@ -1030,13 +1249,83 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                       Người nhập: {rec.enteredByName}
                     </span>
                   </div>
-                  <p className="font-sans text-[13px] text-text-primary">
-                    {rec.weightKg !== undefined ? `Cân nặng: ${rec.weightKg} kg · ` : ''}
-                    {rec.bmi !== undefined ? `BMI: ${rec.bmi.toFixed(1)} · ` : ''}
-                    {rec.bodyFatPct !== undefined ? `Mỡ: ${rec.bodyFatPct}% · ` : ''}
-                    {rec.skeletalMuscleKg !== undefined ? `Cơ: ${rec.skeletalMuscleKg} kg · ` : ''}
-                    {rec.waistHipRatio !== undefined ? `WHR: ${rec.waistHipRatio.toFixed(2)}` : ''}
-                  </p>
+                  <div className="mt-1 flex flex-wrap gap-1.5 font-sans text-[12px]">
+                    {rec.weightKg !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Cân nặng: <strong>{rec.weightKg} kg</strong>
+                      </span>
+                    )}
+                    {rec.heightCm !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Chiều cao: <strong>{rec.heightCm} cm</strong>
+                      </span>
+                    )}
+                    {rec.bmi !== undefined && (
+                      <span className="rounded-[3px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
+                        BMI: <strong>{rec.bmi.toFixed(1)}</strong>
+                      </span>
+                    )}
+                    {rec.bodyFatPct !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        % Mỡ: <strong>{rec.bodyFatPct}%</strong>
+                      </span>
+                    )}
+                    {rec.skeletalMuscleKg !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Cơ xương: <strong>{rec.skeletalMuscleKg} kg</strong>
+                      </span>
+                    )}
+                    {rec.visceralFat !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Mỡ nội tạng: <strong>{rec.visceralFat}</strong>
+                      </span>
+                    )}
+                    {rec.bmrKcal !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        BMR: <strong>{rec.bmrKcal} kcal</strong>
+                      </span>
+                    )}
+                    {rec.waistCm !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Eo: <strong>{rec.waistCm} cm</strong>
+                      </span>
+                    )}
+                    {rec.hipCm !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Hông: <strong>{rec.hipCm} cm</strong>
+                      </span>
+                    )}
+                    {rec.waistHipRatio !== undefined && (
+                      <span className="rounded-[3px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
+                        WHR: <strong>{rec.waistHipRatio.toFixed(2)}</strong>
+                      </span>
+                    )}
+                    {rec.chestCm !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Ngực: <strong>{rec.chestCm} cm</strong>
+                      </span>
+                    )}
+                    {rec.bicepCm !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Bắp tay: <strong>{rec.bicepCm} cm</strong>
+                      </span>
+                    )}
+                    {rec.thighCm !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Đùi: <strong>{rec.thighCm} cm</strong>
+                      </span>
+                    )}
+                    {rec.restingHr !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Nhịp tim nghỉ: <strong>{rec.restingHr} bpm</strong>
+                      </span>
+                    )}
+                    {rec.systolicBp !== undefined && rec.diastolicBp !== undefined && (
+                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                        Huyết áp: <strong>{rec.systolicBp}/{rec.diastolicBp} mmHg</strong>
+                      </span>
+                    )}
+                  </div>
                   {rec.note ? (
                     <p className="font-sans text-[12px] text-text-muted">{rec.note}</p>
                   ) : null}

@@ -76,6 +76,7 @@ export interface MemberProfile {
   aiConsent: boolean
   healthDeclaration: MemberHealthDeclaration
   hasHealthFlag: boolean
+  healthDeclaredAt?: string
 }
 
 export interface UpdateMemberProfilePayload {
