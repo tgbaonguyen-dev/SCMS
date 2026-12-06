@@ -66,12 +66,12 @@ exc:
     actor: Người dùng không có quyền báo cáo nào tìm cách mở trang báo cáo.
     system: Mục "Báo cáo" không hiển thị trên menu, API trả lỗi 403. Use case kết thúc.
 rules:
-  - Doanh thu chỉ tính đơn Đã thanh toán, trừ các khoản đã ghi nhận hoàn (BR-5, FR-3.10).
-  - Doanh thu tính theo ngày thanh toán. Khoản hoàn trừ vào ngày ghi nhận hoàn.
+  - Doanh thu tính các khoản thực nhận của đơn Đã thanh toán và đơn Đã xử lý theo phương án Chấp nhận hoặc Chuyển lớp đã hoàn tất. Không tính giao dịch Trả trùng hoặc khoản chưa được công nhận rồi hoàn (BR-5, FR-3.10).
+  - Doanh thu tính theo ngày thanh toán. Chỉ khoản hoàn của doanh thu đã công nhận mới trừ vào ngày ghi nhận hoàn; khoản hoàn giao dịch Trả trùng hoặc đơn chưa công nhận không trừ doanh thu thuần.
   - Lễ tân có `report.cash_own` chỉ xem tiền mặt do chính mình thu trong ngày.
   - Huấn luyện viên chỉ xem số liệu lớp mình phụ trách (NFR-1).
-  - Tỷ lệ lấp đầy bằng số người đã thanh toán chia sĩ số lớp.
-  - Lớp ít người là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa (FR-2.22).
+  - Tỷ lệ lấp đầy bằng số người ghi danh còn hiệu lực (`ENROLLED`), kể cả lớp miễn phí, chia sĩ số lớp.
+  - Lớp ít người là lớp Mở đăng ký hoặc Đang diễn ra có số người ghi danh còn hiệu lực dưới sĩ số tối thiểu của khóa (FR-2.22).
   - Tỷ lệ có mặt bằng số lượt Có mặt và Đi trễ chia tổng số lượt điểm danh đã chốt.
   - Báo cáo chỉ đọc, không thay đổi dữ liệu. Ngày, giờ, tiền hiển thị theo NFR-8.
 data:

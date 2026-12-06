@@ -499,7 +499,7 @@ export function ReceptionOrdersReceiptsPage({
                               {formatVnd(inv.amount)}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {inv.paymentMethod.toUpperCase() === 'CASH' ? 'Tiền mặt' : 'VietQR'}
+                              {inv.paymentMethod === 'CASH' ? 'Tiền mặt' : inv.paymentMethod || '—'}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">

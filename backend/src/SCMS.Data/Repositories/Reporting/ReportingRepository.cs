@@ -1,0 +1,224 @@
+using Microsoft.EntityFrameworkCore;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
+
+namespace SCMS.Data.Repositories.Reporting;
+
+public sealed class ReportingRepository
+{
+    private readonly AppDbContext _db;
+
+    public ReportingRepository(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public Task<List<RevenuePaymentRow>> GetRevenuePaymentsAsync(
+        DateTime fromUtc, DateTime toUtc, string? orderType, string? method, int? collectedBy,
+        CancellationToken ct = default)
+    {
+        IQueryable<Payment> query = _db.Payments.AsNoTracking().Where(payment =>
+            payment.ReceivedAt >= fromUtc && payment.ReceivedAt < toUtc &&
+            !payment.IsDuplicate &&
+            (payment.Order.PaidAt != null ||
+             (payment.Order.Status == OrderStatuses.Resolved &&
+              (payment.Order.Resolution == "ACCEPTED" || payment.Order.Resolution == "TRANSFERRED"))));
+        if (orderType != null)
+        {
+            query = query.Where(payment => payment.Order.OrderType == orderType ||
+                (orderType == OrderTypes.Class && payment.Order.OrderType == OrderTypes.ClassDifference));
+        }
+
+        if (method != null)
+        {
+            query = query.Where(payment => payment.Method == method);
+        }
+
+        if (collectedBy.HasValue)
+        {
+            query = query.Where(payment => payment.CollectedBy == collectedBy.Value);
+        }
+
+        return query.Select(payment => new RevenuePaymentRow(
+                payment.ReceivedAt,
+                payment.Amount,
+                payment.Method,
+                payment.Order.OrderType,
+                payment.CollectedBy,
+                payment.CollectedByNavigation == null ? null : payment.CollectedByNavigation.FullName,
+                payment.OrderId))
+            .ToListAsync(ct);
+    }
+
+    public Task<List<RevenueRefundRow>> GetRefundsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        return _db.RefundRecords.AsNoTracking()
+            .Where(refund => refund.TransferDate >= from && refund.TransferDate <= to &&
+                ((refund.OrderId != null && refund.Order!.PaidAt != null) ||
+                 (refund.PaymentId != null && !refund.Payment!.IsDuplicate &&
+                  refund.Payment.Order.PaidAt != null) ||
+                 (refund.EnrollmentId != null && refund.Enrollment!.OrderEnrollments
+                    .Any(order => order.PaidAt != null))))
+            .Select(refund => new RevenueRefundRow(
+                refund.TransferDate,
+                refund.Amount,
+                refund.OrderId != null ? refund.Order!.OrderType :
+                    refund.PaymentId != null ? refund.Payment!.Order.OrderType :
+                    refund.Enrollment!.OrderEnrollments.Where(order => order.PaidAt != null)
+                        .Select(order => order.OrderType).FirstOrDefault(),
+                refund.PaymentId != null ? refund.Payment!.Method :
+                    refund.OrderId != null ? refund.Order!.Payments.Where(payment => !payment.IsDuplicate)
+                        .Select(payment => payment.Method).FirstOrDefault() :
+                    refund.Enrollment!.OrderEnrollments.Where(order => order.PaidAt != null)
+                        .SelectMany(order => order.Payments).Where(payment => !payment.IsDuplicate)
+                        .Select(payment => payment.Method).FirstOrDefault(),
+                refund.PaymentId != null ? refund.Payment!.CollectedBy :
+                    refund.OrderId != null ? refund.Order!.Payments.Where(payment => !payment.IsDuplicate)
+                        .Select(payment => payment.CollectedBy).FirstOrDefault() :
+                    refund.Enrollment!.OrderEnrollments.Where(order => order.PaidAt != null)
+                        .SelectMany(order => order.Payments).Where(payment => !payment.IsDuplicate)
+                        .Select(payment => payment.CollectedBy).FirstOrDefault()))
+            .ToListAsync(ct);
+    }
+
+    public Task<List<ClassReportRow>> GetClassesAsync(
+        DateOnly from, DateOnly to, int? sportId, int? courseId, int? coachId, string? status,
+        CancellationToken ct = default)
+    {
+        IQueryable<Class> query = _db.Classes.AsNoTracking().Where(item =>
+            item.DeletedAt == null && item.StartDate <= to && item.EndDate >= from);
+        if (sportId.HasValue)
+        {
+            query = query.Where(item => item.Course.SportId == sportId.Value);
+        }
+
+        if (courseId.HasValue)
+        {
+            query = query.Where(item => item.CourseId == courseId.Value);
+        }
+
+        if (coachId.HasValue)
+        {
+            query = query.Where(item => item.CoachId == coachId.Value);
+        }
+
+        if (status != null)
+        {
+            query = query.Where(item => item.Status == status);
+        }
+
+        return query.OrderBy(item => item.StartDate).ThenBy(item => item.Id)
+            .Select(item => new ClassReportRow(
+                item.Id,
+                item.Name,
+                item.Course.SportId,
+                item.CourseId,
+                item.CoachId,
+                item.Status,
+                item.Capacity,
+                item.Course.MinCapacity,
+                item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled),
+                item.Sessions.Count(session => session.Status == SessionStatuses.Completed &&
+                    !session.SessionResults.Any()),
+                item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.ClassRating) : null,
+                item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null))
+            .ToListAsync(ct);
+    }
+
+    public Task<List<double>> GetActiveClassOccupancyRatesAsync(CancellationToken ct = default)
+    {
+        return _db.Classes.AsNoTracking()
+            .Where(item => item.DeletedAt == null &&
+                (item.Status == ClassStatuses.Open || item.Status == ClassStatuses.Ongoing))
+            .Select(item => (double)item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled)
+                / item.Capacity)
+            .ToListAsync(ct);
+    }
+
+    public Task<List<AttendanceReportRow>> GetAttendanceAsync(
+        DateTime fromUtc, DateTime toUtc, int? classId, int? sportId, int? courseId, int? coachId,
+        CancellationToken ct = default)
+    {
+        IQueryable<Attendance> query = _db.Attendances.AsNoTracking().Where(attendance =>
+            attendance.Session.StartsAt >= fromUtc && attendance.Session.StartsAt < toUtc &&
+            attendance.Session.AttendanceLockedAt != null);
+        if (classId.HasValue)
+        {
+            query = query.Where(attendance => attendance.Session.ClassId == classId.Value);
+        }
+
+        if (sportId.HasValue)
+        {
+            query = query.Where(attendance => attendance.Session.Class.Course.SportId == sportId.Value);
+        }
+
+        if (courseId.HasValue)
+        {
+            query = query.Where(attendance => attendance.Session.Class.CourseId == courseId.Value);
+        }
+
+        if (coachId.HasValue)
+        {
+            query = query.Where(attendance => attendance.Session.Class.CoachId == coachId.Value);
+        }
+
+        return query.Select(attendance => new AttendanceReportRow(
+            attendance.Session.ClassId,
+            attendance.Session.Class.Name,
+            attendance.Status)).ToListAsync(ct);
+    }
+
+    public Task<List<MemberDailyRow>> GetNewMembersAsync(DateTime fromUtc, DateTime toUtc, string? status,
+        CancellationToken ct = default)
+    {
+        return _db.Users.AsNoTracking()
+            .Where(user => user.Role.Code == RoleCodes.Member &&
+                user.CreatedAt >= fromUtc && user.CreatedAt < toUtc &&
+                (status == null || _db.Memberships.Any(m => m.MemberId == user.Id && m.Status == status)))
+            .Select(user => new MemberDailyRow(user.CreatedAt)).ToListAsync(ct);
+    }
+
+    public Task<List<MemberDailyRow>> GetCheckInsAsync(DateTime fromUtc, DateTime toUtc, string? status,
+        CancellationToken ct = default)
+    {
+        return _db.CheckIns.AsNoTracking()
+            .Where(checkIn => checkIn.CheckedInAt >= fromUtc && checkIn.CheckedInAt < toUtc &&
+                (status == null || _db.Memberships.Any(m => m.MemberId == checkIn.MemberId && m.Status == status)))
+            .Select(checkIn => new MemberDailyRow(checkIn.CheckedInAt)).ToListAsync(ct);
+    }
+
+    public Task<int> CountActiveMembershipsAsync(DateOnly today, CancellationToken ct = default)
+    {
+        return _db.Memberships.AsNoTracking().CountAsync(membership =>
+            membership.Status == MembershipStatuses.Active &&
+            membership.StartDate <= today && membership.EndDate >= today, ct);
+    }
+
+    public Task<List<ExpiringMembershipRow>> GetExpiringMembershipsAsync(DateOnly today, CancellationToken ct = default)
+    {
+        DateOnly through = today.AddDays(7);
+        return _db.Memberships.AsNoTracking()
+            .Where(membership => membership.Status == MembershipStatuses.Active &&
+                membership.EndDate >= today && membership.EndDate <= through)
+            .OrderBy(membership => membership.EndDate)
+            .Select(membership => new ExpiringMembershipRow(
+                membership.Id, membership.MemberId, membership.Member.FullName, membership.EndDate))
+            .ToListAsync(ct);
+    }
+
+    public Task<List<OwnCashRow>> GetOwnCashAsync(int collectedBy, DateTime fromUtc, DateTime toUtc,
+        CancellationToken ct = default)
+    {
+        return _db.Payments.AsNoTracking()
+            .Where(payment => payment.CollectedBy == collectedBy && payment.Method == "CASH" &&
+                payment.ReceivedAt >= fromUtc && payment.ReceivedAt < toUtc)
+            .OrderByDescending(payment => payment.ReceivedAt)
+            .Select(payment => new OwnCashRow(payment.Id, payment.OrderId, payment.Order.OrderCode,
+                payment.Amount, payment.ReceivedAt)).ToListAsync(ct);
+    }
+
+    public Task<int> CountNeedsReviewAsync(CancellationToken ct = default)
+    {
+        return _db.Orders.AsNoTracking().CountAsync(order => order.Status == OrderStatuses.NeedsReview, ct);
+    }
+}
