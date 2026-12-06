@@ -208,7 +208,7 @@ export function ActivateAccountPage({
         description:
           'Gói thành viên và lớp đã đăng ký tại quầy vẫn được giữ nguyên. Hãy bổ sung thêm thông tin trong Hồ sơ của tôi.',
       })
-      onNavigate(ROUTES.MEMBER.HOME)
+      onNavigate(ROUTES.MEMBER.PROFILE)
     } catch (error) {
       setStep3Banner({
         variant: LOGIN_BANNER_VARIANT.Error,
@@ -225,7 +225,7 @@ export function ActivateAccountPage({
       ? { label: 'Quay lại Đăng nhập', action: () => onNavigate(ROUTES.AUTH.LOGIN) }
       : step === 2
         ? { label: 'Đổi email', action: () => setStep(1) }
-        : { label: 'Quay lại', action: () => setStep(2) }
+        : { label: 'Quay lại', action: () => setStep(1) }
 
   return (
     <AuthCardLayout topRightLabel={topRightConfig.label} onTopRightClick={topRightConfig.action}>

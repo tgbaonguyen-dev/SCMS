@@ -110,6 +110,7 @@ export function OtpInput({
           value={digit}
           disabled={disabled}
           aria-label={`Chữ số OTP thứ ${index + 1}`}
+          onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => updateAt(index, event.target.value)}
           onKeyDown={(event) => handleKeyDown(index, event)}
           onPaste={handlePaste}

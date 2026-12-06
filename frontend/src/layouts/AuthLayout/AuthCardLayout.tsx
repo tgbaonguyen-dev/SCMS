@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import kinetraBoltIcon from '@/assets/icons/kinetra-bolt.svg'
 import authPatternBg from '@/assets/images/auth-pattern-bg.png'
 
 export interface AuthCardLayoutProps {
@@ -33,9 +34,18 @@ export function AuthCardLayout({
       {/* Centered Glass Auth Card */}
       <main className="relative z-10 flex w-full max-w-[540px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] px-6 py-8 backdrop-blur-[8px] sm:px-[44px] sm:py-[40px]">
         <header className="flex w-full items-center justify-between gap-4">
-          <span className="font-display text-[22px] font-bold leading-[1.25] text-brand-orange">
-            Kinetra
-          </span>
+          <div className="flex items-center gap-[8px]">
+            <img
+              src={kinetraBoltIcon}
+              alt=""
+              width={20}
+              height={20}
+              className="block shrink-0"
+            />
+            <span className="font-display text-[22px] font-bold leading-[1.25] text-text-primary">
+              Kinetra
+            </span>
+          </div>
 
           {topRightLabel && onTopRightClick ? (
             <button

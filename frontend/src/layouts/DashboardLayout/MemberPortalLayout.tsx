@@ -69,6 +69,17 @@ export function MemberPortalLayout({
   }, [isAuthenticated])
 
   useEffect(() => {
+    const handleUnreadSync = (event: Event) => {
+      const detail = (event as CustomEvent<number>).detail
+      if (typeof detail === 'number' && Number.isFinite(detail)) {
+        setUnreadCount(Math.max(0, detail))
+      }
+    }
+    window.addEventListener('scms:notifications-unread', handleUnreadSync)
+    return () => window.removeEventListener('scms:notifications-unread', handleUnreadSync)
+  }, [])
+
+  useEffect(() => {
     if (!isBellOpen) return
     const handleClickOutside = (event: MouseEvent) => {
       if (bellRef.current && !bellRef.current.contains(event.target as Node)) {
@@ -83,7 +94,11 @@ export function MemberPortalLayout({
     if (!item.isRead) {
       void markNotificationReadApi(item.id)
         .then(() => {
-          setUnreadCount((c) => Math.max(0, c - 1))
+          setUnreadCount((c) => {
+            const next = Math.max(0, c - 1)
+            window.dispatchEvent(new CustomEvent<number>('scms:notifications-unread', { detail: next }))
+            return next
+          })
           setRecentNotifications((prev) =>
             prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
           )
@@ -105,6 +120,7 @@ export function MemberPortalLayout({
     void markAllNotificationsReadApi()
       .then(() => {
         setUnreadCount(0)
+        window.dispatchEvent(new CustomEvent<number>('scms:notifications-unread', { detail: 0 }))
         setRecentNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
       })
       .catch(() => {
