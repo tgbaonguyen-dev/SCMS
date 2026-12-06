@@ -15,6 +15,8 @@ public partial class TrainingPlan
 
     public DateTime CreatedAt { get; set; }
 
+    public DateTime? DeletedAt { get; set; }
+
     public virtual Class Class { get; set; } = null!;
 
     public virtual User CreatedByNavigation { get; set; } = null!;

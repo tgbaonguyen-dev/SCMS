@@ -1557,7 +1557,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
             entity.ToTable("training_plans");
 
-            entity.HasIndex(e => new { e.ClassId, e.MemberId }, "idx_training_plans_class_member");
+            entity.HasIndex(e => new { e.ClassId, e.MemberId }, "idx_training_plans_class_member")
+                .HasFilter("(deleted_at IS NULL)");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.ClassId).HasColumnName("class_id");
@@ -1565,6 +1566,7 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
             entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.MemberId).HasColumnName("member_id");
 
             entity.HasOne(d => d.Class).WithMany(p => p.TrainingPlans)

@@ -92,6 +92,7 @@ public class AppDbContextModelTests : IClassFixture<WebApplicationFactory<Progra
     [InlineData(typeof(Course), false)]
     [InlineData(typeof(MembershipPlan), false)]
     [InlineData(typeof(Class), false)]
+    [InlineData(typeof(TrainingPlan), false)]
     public void SoftDeleteGlobalQueryFiltersOnlyApplyToLeafEntities(Type entityType, bool expectedHasFilter)
     {
         using var scope = _factory.Services.CreateScope();

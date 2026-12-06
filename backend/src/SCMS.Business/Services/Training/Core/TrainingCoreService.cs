@@ -418,6 +418,23 @@ public class TrainingCoreService : ITrainingCoreService
         return result;
     }
 
+    public async Task DeleteTrainingPlanAsync(int planId, CancellationToken ct = default)
+    {
+        TrainingPlan? plan = await _trainingRepository.GetTrainingPlanWithVersionsForUpdateAsync(planId, ct);
+        if (plan == null)
+        {
+            throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {planId}.");
+        }
+
+        EnsureCoachOwnsClass(plan.Class);
+        EnsureClassAllowsPlanChanges(plan.Class);
+
+        plan.DeletedAt = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Soft-deleted training plan {PlanId} in class {ClassId}", plan.Id, plan.ClassId);
+    }
+
     public async Task<IReadOnlyList<TrainingPlanVersionDto>> GetTrainingPlanVersionsAsync(
         int planId,
         CancellationToken ct = default)

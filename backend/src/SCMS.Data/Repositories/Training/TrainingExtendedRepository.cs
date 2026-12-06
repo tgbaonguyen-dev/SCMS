@@ -323,7 +323,7 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
     {
         return _db.TrainingPlans
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == planId, ct);
+            .FirstOrDefaultAsync(p => p.Id == planId && p.DeletedAt == null && p.Class.DeletedAt == null, ct);
     }
 
     public void AddMessage(CoachMessage message) => _db.CoachMessages.Add(message);

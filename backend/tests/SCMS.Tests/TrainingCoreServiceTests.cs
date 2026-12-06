@@ -448,6 +448,61 @@ public class TrainingCoreServiceTests
     }
 
     [Fact]
+    public async Task DeleteTrainingPlanSoftDeletesForClassOwner()
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        var repo = new FakeTrainingCoreRepository { Plan = plan };
+        var uow = new StubUnitOfWork();
+        var service = new TrainingCoreService(
+            repo,
+            uow,
+            new StubCurrentUser(1, RoleCodes.Coach),
+            new CreateTrainingPlanRequestValidator(),
+            new UpdateTrainingPlanRequestValidator(),
+            new CreateProgressNoteRequestValidator(),
+            new UpdateProgressNoteRequestValidator(),
+            new SaveSessionResultsRequestValidator(),
+            NullLogger<TrainingCoreService>.Instance);
+
+        await service.DeleteTrainingPlanAsync(7);
+
+        Assert.NotNull(plan.DeletedAt);
+        Assert.Equal(1, uow.SaveChangesCalls);
+    }
+
+    [Fact]
+    public async Task DeleteTrainingPlanThrowsNotFoundWhenMissing()
+    {
+        var service = CreateService(new FakeTrainingCoreRepository { Plan = null });
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.DeleteTrainingPlanAsync(7));
+    }
+
+    [Fact]
+    public async Task DeleteTrainingPlanRejectsNonOwnerCoach()
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        plan.Class.CoachId = 99;
+        var service = CreateService(new FakeTrainingCoreRepository { Plan = plan });
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.DeleteTrainingPlanAsync(7));
+        Assert.Null(plan.DeletedAt);
+    }
+
+    [Theory]
+    [InlineData(ClassStatuses.Finished)]
+    [InlineData(ClassStatuses.Cancelled)]
+    public async Task DeleteTrainingPlanRejectsFinishedOrCancelledClass(string status)
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        plan.Class.Status = status;
+        var service = CreateService(new FakeTrainingCoreRepository { Plan = plan });
+
+        await Assert.ThrowsAsync<BusinessException>(() => service.DeleteTrainingPlanAsync(7));
+        Assert.Null(plan.DeletedAt);
+    }
+
+    [Fact]
     public async Task GetTrainingPlansRejectsMemberWhoIsNotEnrolled()
     {
         var repo = new FakeTrainingCoreRepository { ClassCoachId = 1 };
@@ -946,7 +1001,13 @@ public class TrainingCoreServiceTests
 
     private sealed class StubUnitOfWork : IUnitOfWork
     {
-        public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);
+        public int SaveChangesCalls { get; private set; }
+
+        public Task<int> SaveChangesAsync(CancellationToken ct = default)
+        {
+            SaveChangesCalls++;
+            return Task.FromResult(1);
+        }
     }
 
     private sealed class StubCurrentUser : ICurrentUserAccessor

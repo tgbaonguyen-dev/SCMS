@@ -93,6 +93,16 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.UpdateTrainingPlanAsync(id, request, ct));
     }
 
+    // FR-4.11: only Coach deletes training plans; Manager has read-only oversight.
+    // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
+    [HttpDelete("training-plans/{id:int}")]
+    [Authorize(Roles = RoleCodes.Coach)]
+    public async Task<IActionResult> DeleteTrainingPlan(int id, CancellationToken ct)
+    {
+        await _trainingService.DeleteTrainingPlanAsync(id, ct);
+        return NoContent();
+    }
+
     // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpGet("training-plans/{id:int}/versions")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]

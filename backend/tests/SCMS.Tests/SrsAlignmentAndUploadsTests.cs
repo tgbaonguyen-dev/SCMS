@@ -321,6 +321,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
     {
         AssertSingleRole(typeof(TrainingCoreController), nameof(TrainingCoreController.CreateTrainingPlan), RoleCodes.Coach);
         AssertSingleRole(typeof(TrainingCoreController), nameof(TrainingCoreController.UpdateTrainingPlan), RoleCodes.Coach);
+        AssertSingleRole(typeof(TrainingCoreController), nameof(TrainingCoreController.DeleteTrainingPlan), RoleCodes.Coach);
         AssertSingleRole(typeof(TrainingCoreController), nameof(TrainingCoreController.CreateProgressNote), RoleCodes.Coach);
         AssertSingleRole(typeof(TrainingCoreController), nameof(TrainingCoreController.UpdateProgressNote), RoleCodes.Coach);
         AssertSingleRole(typeof(TrainingCoreController), nameof(TrainingCoreController.DeleteProgressNote), RoleCodes.Coach);
