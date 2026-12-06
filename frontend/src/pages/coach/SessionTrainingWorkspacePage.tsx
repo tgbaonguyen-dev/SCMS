@@ -22,6 +22,8 @@ import { SendClassMessageModal } from '@/features/training/components/SendClassM
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
+import { formatDateTimeVn } from '@/utils/date'
+import { formatSessionStatusVn } from '@/utils/enumLabels'
 
 export interface SessionTrainingWorkspacePageProps {
   mode?: 'coach' | 'reception'
@@ -47,17 +49,6 @@ interface ResultDraftRow {
   completionLevel: number
   notes: string
   metrics: BackendSessionResultMetricDto[]
-}
-
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 /**
@@ -224,7 +215,7 @@ export function SessionTrainingWorkspacePage({
   const handleSaveAttendance = async () => {
     if (!selectedSessionId) return
     if (!attendanceEditable && isManager && !attendanceOverrideReason.trim()) {
-      setErrorMsg('Quá hạn chốt 23:59 ngày học (BR-12): Quản lý bắt buộc nhập lý do sửa điểm danh.')
+      setErrorMsg('Quá hạn chốt 23:59 ngày học: Quản lý bắt buộc nhập lý do sửa điểm danh.')
       return
     }
     setIsSavingAttendance(true)
@@ -267,7 +258,7 @@ export function SessionTrainingWorkspacePage({
   const handleSaveResults = async () => {
     if (!selectedSessionId) return
     if (!resultsEditable && isManager && !resultsOverrideReason.trim()) {
-      setErrorMsg('Quá hạn chốt 23:59 ngày học (BR-12): Quản lý bắt buộc nhập lý do sửa kết quả.')
+      setErrorMsg('Quá hạn chốt 23:59 ngày học: Quản lý bắt buộc nhập lý do sửa kết quả.')
       return
     }
     setIsSavingResults(true)
@@ -333,7 +324,7 @@ export function SessionTrainingWorkspacePage({
               ) : (
                 (selectedClass?.sessions ?? []).map((ses) => (
                   <option key={ses.id} value={String(ses.id)}>
-                    Buổi #{ses.seqNo} · {formatVnDateTime(ses.startsAt)} ({ses.status})
+                    Buổi #{ses.seqNo} · {formatDateTimeVn(ses.startsAt)} ({formatSessionStatusVn(ses.status)})
                   </option>
                 ))
               )}
@@ -413,7 +404,7 @@ export function SessionTrainingWorkspacePage({
             <span className="text-text-muted">({reviewSummary.reviewCount} lượt đánh giá)</span>
           </div>
           <span className="font-sans text-[11px] text-text-muted">
-            Danh tính học viên đánh giá được ẩn hoàn toàn (UC48).
+            Danh tính học viên đánh giá được ẩn hoàn toàn.
           </span>
         </section>
       )}
@@ -424,14 +415,14 @@ export function SessionTrainingWorkspacePage({
           <div className="flex flex-wrap items-center justify-between gap-[10px]">
             <div>
               <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                Điểm danh buổi học (UC42 · Hạn chốt 23:59 ngày học)
+                Điểm danh buổi học
               </h2>
               <p className="font-sans text-[12px] text-text-muted">
                 {attendanceEditable
                   ? 'Đang trong thời gian điểm danh hợp lệ.'
                   : isManager
-                    ? 'Đã quá 23:59 ngày học (BR-12) — Quản lý cần nhập lý do ghi đè để chỉnh sửa.'
-                    : 'Đã quá hạn chốt 23:59 ngày học (BR-12). Chỉ Quản lý mới có quyền sửa bổ sung.'}
+                    ? 'Đã quá 23:59 ngày học — Quản lý cần nhập lý do ghi đè để chỉnh sửa.'
+                    : 'Đã quá hạn chốt 23:59 ngày học. Chỉ Quản lý mới có quyền sửa bổ sung.'}
               </p>
             </div>
             {!isReceptionOnly && (
@@ -527,7 +518,7 @@ export function SessionTrainingWorkspacePage({
                               })
                             }
                           >
-                            Hồ sơ HV (C06)
+                            Hồ sơ HV
                           </Button>
                         </td>
                       )}
@@ -541,7 +532,7 @@ export function SessionTrainingWorkspacePage({
           {!attendanceEditable && isManager && (
             <label className="flex flex-col gap-[6px]">
               <span className="font-sans text-[12px] font-semibold uppercase text-amber-400">
-                Lý do Quản lý sửa sau 23:59 (bắt buộc — BR-12) *
+                Lý do Quản lý sửa sau 23:59 (bắt buộc) *
               </span>
               <input
                 type="text"
@@ -576,7 +567,7 @@ export function SessionTrainingWorkspacePage({
           <div className="flex flex-wrap items-center justify-between gap-[10px]">
             <div>
               <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                Ghi kết quả từng học viên (UC43)
+                Ghi kết quả từng học viên
               </h2>
               <p className="font-sans text-[12px] text-text-muted">
                 Chấm mức hoàn thành (1–5) và nhập danh sách chỉ số động (tốc độ, mức tạ, số hiệp...) cho học viên có mặt.
@@ -589,7 +580,7 @@ export function SessionTrainingWorkspacePage({
                 onClick={() => setIsMessageModalOpen(true)}
                 disabled={!selectedClass}
               >
-                Gửi BTVN / Thông báo (C07)
+                Gửi BTVN / Thông báo
               </Button>
             </div>
           </div>
@@ -620,7 +611,7 @@ export function SessionTrainingWorkspacePage({
                           })
                         }
                       >
-                        Mở C06
+                        Hồ sơ HV
                       </Button>
                     </div>
 
@@ -786,7 +777,7 @@ export function SessionTrainingWorkspacePage({
           {!resultsEditable && isManager && (
             <label className="flex flex-col gap-[6px]">
               <span className="font-sans text-[12px] font-semibold uppercase text-amber-400">
-                Lý do Quản lý sửa kết quả sau 23:59 (BR-12) *
+                Lý do Quản lý sửa kết quả sau 23:59 *
               </span>
               <input
                 type="text"
@@ -823,7 +814,7 @@ export function SessionTrainingWorkspacePage({
           <div className="flex flex-wrap items-center justify-between gap-[10px]">
             <div>
               <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                Tin nhắn &amp; Bài tập về nhà của lớp (C07 · UC46)
+                Tin nhắn &amp; Bài tập về nhà của lớp
               </h2>
               <p className="font-sans text-[12px] text-text-muted">
                 Gửi thông báo hoặc bài tập về nhà ngay sau buổi tập (tùy chọn gửi kèm email).
@@ -835,7 +826,7 @@ export function SessionTrainingWorkspacePage({
               disabled={!selectedClass}
               onClick={() => setIsMessageModalOpen(true)}
             >
-              + GỬI THÔNG BÁO / BTVN (C07)
+              + GỬI THÔNG BÁO / BTVN
             </Button>
           </div>
 
@@ -866,7 +857,7 @@ export function SessionTrainingWorkspacePage({
                       </strong>
                     </div>
                     <span className="font-mono text-[11px] text-text-muted">
-                      {formatVnDateTime(msg.sentAt)}
+                      {formatDateTimeVn(msg.sentAt)}
                     </span>
                   </div>
                   <p className="whitespace-pre-wrap font-sans text-[13px] text-text-secondary">
@@ -900,9 +891,9 @@ export function SessionTrainingWorkspacePage({
     return (
       <CoachPortalLayout
         activeNav="sessions"
-        badgeText="C03 · ĐIỂM DANH, KẾT QUẢ & BTVN (UC42, UC43, UC46)"
+        badgeText="ĐIỂM DANH, KẾT QUẢ & BTVN"
         title="Điều hành buổi học liền mạch"
-        subtitle="Điểm danh học viên, chấm mức hoàn thành 1–5 kèm chỉ số động và gửi bài tập về nhà (C07) ngay trên cùng một màn hình."
+        subtitle="Điểm danh học viên, chấm mức hoàn thành 1–5 kèm chỉ số động và gửi bài tập về nhà ngay trên cùng một màn hình."
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
@@ -912,7 +903,7 @@ export function SessionTrainingWorkspacePage({
               variant="primary"
               onClick={() => setIsMessageModalOpen(true)}
             >
-              + GỬI BTVN / TIN NHẮN (C07)
+              + GỬI BTVN / TIN NHẮN
             </Button>
           ) : undefined
         }
@@ -926,7 +917,7 @@ export function SessionTrainingWorkspacePage({
     <>
       <div className="mb-[20px] flex flex-col gap-[6px] border-b border-border-default pb-[16px]">
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-          {isReceptionOnly ? 'R09 · LỄ TÂN ĐIỂM DANH HỘ (UC42)' : 'C03 · ĐIỂM DANH & KẾT QUẢ'}
+          {isReceptionOnly ? 'LỄ TÂN ĐIỂM DANH HỘ' : 'ĐIỂM DANH & KẾT QUẢ'}
         </p>
         <h1 className="font-display text-[28px] font-bold uppercase text-text-primary sm:text-[34px]">
           {isReceptionOnly ? 'Điểm danh hộ buổi học' : 'Điểm danh & Kết quả buổi học'}

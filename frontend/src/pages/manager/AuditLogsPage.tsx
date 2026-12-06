@@ -5,6 +5,7 @@ import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getAuditLogsApi } from '@/features/reporting/api/managerApi'
 import type { AuditLogItemDto } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { formatDateTimeVn } from '@/utils/date'
 
 export interface AuditLogsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -28,17 +29,6 @@ const ENTITY_OPTIONS = [
   { value: 'User', label: 'User' },
   { value: 'Class', label: 'Class' },
 ]
-
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'medium',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
 
 function formatDiffValue(val: unknown): string {
   if (val === undefined || val === null) return '(trống)'
@@ -134,9 +124,9 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   return (
     <ManagerPortalLayout
       activeNav="audit-logs"
-      badgeText="G16 · NHẬT KÝ THAO TÁC (UC40 · CHỈ ĐỌC)"
+      badgeText="NHẬT KÝ THAO TÁC"
       title="Nhật ký thao tác hệ thống"
-      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (append-only, không thể sửa hoặc xóa theo NFR-3). Nhấn vào từng dòng để xem chi tiết so sánh old_values / new_values."
+      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (append-only, không thể sửa hoặc xóa). Nhấn vào từng dòng để xem chi tiết so sánh old_values / new_values."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -283,7 +273,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                       className="cursor-pointer transition-colors hover:bg-bg-elevated/75"
                     >
                       <td className="whitespace-nowrap py-[12px] pr-[12px] font-mono text-[12px] text-text-secondary">
-                        {formatVnDateTime(log.occurredAt)}
+                        {formatDateTimeVn(log.occurredAt)}
                       </td>
                       <td className="py-[12px] px-[10px]">
                         <p className="font-medium text-text-primary">{log.actorName}</p>
@@ -384,7 +374,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 <div>
                   <span className="text-text-muted">Thời gian: </span>
                   <strong className="text-text-primary">
-                    {formatVnDateTime(selectedLog.occurredAt)}
+                    {formatDateTimeVn(selectedLog.occurredAt)}
                   </strong>
                 </div>
                 <div>

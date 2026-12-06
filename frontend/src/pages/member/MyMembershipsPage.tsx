@@ -168,7 +168,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             </h2>
             <p className="font-sans text-[13px] font-normal leading-[1.55] text-text-secondary">
               Tổng thời hạn từ hôm nay đến ngày hết hạn cuối không vượt quá{' '}
-              {membershipSummary.capDays} ngày (BR-10).
+              {membershipSummary.capDays} ngày.
               {nextStartIso
                 ? ` Gói mua mới sẽ tự động nối tiếp từ ${formatMembershipDate(nextStartIso)}.`
                 : ' Gói mua mới sẽ có hiệu lực ngay từ hôm nay.'}
@@ -183,8 +183,8 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           </div>
           <p className="font-sans text-[12px] font-medium text-text-muted">
             {isMembershipPurchaseAvailable
-              ? 'Nhắc hết hạn tự động trước 7 ngày qua ứng dụng và email (FR-1.13).'
-              : 'Nhắc trước ngày hết hạn 7 ngày (FR-1.13) là tính năng dự kiến, chưa khả dụng.'}
+              ? 'Nhắc hết hạn tự động trước 7 ngày qua ứng dụng và email.'
+              : 'Nhắc trước ngày hết hạn 7 ngày là tính năng dự kiến, chưa khả dụng.'}
           </p>
         </div>
       </section>
@@ -196,7 +196,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             CHỌN GÓI THÀNH VIÊN ĐANG BÁN
           </h2>
           <p className="font-sans text-[13px] text-text-secondary">
-            Đăng ký gói tự tập độc lập với lớp học (BR-1).{' '}
+            Đăng ký gói tự tập độc lập với lớp học.{' '}
             {isMembershipPurchaseAvailable
               ? 'Thanh toán tự động qua VietQR 24/7.'
               : 'Thanh toán VietQR là tính năng dự kiến, chưa khả dụng; hiện chỉ xem trước được giá và ngày hiệu lực.'}

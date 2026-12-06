@@ -9,6 +9,7 @@ import type {
   ManagerPendingActionItem,
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { formatVnd } from '@/utils/currency'
 
 export interface ManagerDashboardPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -22,10 +23,6 @@ function getDefaultDateRange(): { fromDate: string; toDate: string } {
     fromDate: firstDay.toISOString().slice(0, 10),
     toDate: now.toISOString().slice(0, 10),
   }
-}
-
-function formatVnd(value: number): string {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.round(value))} đ`
 }
 
 function getActionTab(action: ManagerPendingActionItem): Record<string, string> {
@@ -90,7 +87,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
   return (
     <ManagerPortalLayout
       activeNav="home"
-      badgeText="G01 · TỔNG QUAN QUẢN LÝ (UC39)"
+      badgeText="TỔNG QUAN QUẢN LÝ"
       title="Dashboard vận hành trung tâm"
       subtitle="Theo dõi nhanh chỉ số thành viên, doanh thu, tỷ lệ lấp đầy lớp học, các mục cần xử lý ngoại lệ và cảnh báo lớp thiếu sĩ số."
       onNavigate={onNavigate}
@@ -131,7 +128,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
             variant="primary"
             onClick={() => onNavigate(ROUTES.MANAGER.REPORTS)}
           >
-            Xem báo cáo chi tiết (G15)
+            Xem báo cáo chi tiết
           </Button>
         </div>
       }
@@ -326,14 +323,14 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
                 variant="secondary"
                 onClick={() => onNavigate(ROUTES.MANAGER.AUDIT_LOGS)}
               >
-                Nhật ký thao tác (G16)
+                Nhật ký thao tác
               </Button>
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => onNavigate(ROUTES.MANAGER.SETTINGS)}
               >
-                Cấu hình hệ thống (G17)
+                Cấu hình hệ thống
               </Button>
             </div>
           </section>
@@ -343,7 +340,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
             <div className="flex flex-wrap items-center justify-between gap-[10px] border-b border-border-default pb-[12px]">
               <div>
                 <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                  Cảnh báo lớp thiếu sĩ số (FR-2.22)
+                  Cảnh báo lớp thiếu sĩ số
                 </h2>
                 <p className="font-sans text-[12px] text-text-muted">
                   Các lớp sắp khai giảng nhưng chưa đạt sĩ số tối thiểu

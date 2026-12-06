@@ -25,17 +25,14 @@ import { SendClassMessageModal } from '@/features/training/components/SendClassM
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
+import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
+import { formatGenderVn } from '@/utils/enumLabels'
 
 export interface CoachMemberProfilePageProps {
   initialClassId?: string
   initialMemberId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
 /**
@@ -236,7 +233,7 @@ export function CoachMemberProfilePage({
       payload.waistCm === undefined &&
       payload.hipCm === undefined
     ) {
-      setErrorMsg('Cần nhập ít nhất 1 chỉ số cơ thể (UC50).')
+      setErrorMsg('Cần nhập ít nhất 1 chỉ số cơ thể.')
       return
     }
     setIsSavingMeasure(true)
@@ -274,15 +271,15 @@ export function CoachMemberProfilePage({
   return (
     <CoachPortalLayout
       activeNav="member-profile"
-      badgeText="C06 · HỒ SƠ HỌC VIÊN TRONG LỚP (UC45, UC50)"
+      badgeText="HỒ SƠ HỌC VIÊN TRONG LỚP"
       title="Hồ sơ học viên & Theo dõi tiến độ"
-      subtitle="Xem mục tiêu, cảnh báo sức khỏe PAR-Q+ (ẩn email/SĐT theo FR-4.8), viết nhận xét tiến độ và ghi nhận chỉ số cơ thể cho học viên."
+      subtitle="Xem mục tiêu, cảnh báo sức khỏe PAR-Q+ (ẩn email/SĐT), viết nhận xét tiến độ và ghi nhận chỉ số cơ thể cho học viên."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
         selectedClass && selectedMemberId ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
-            Gửi tin / BTVN riêng (C07)
+            Gửi tin / BTVN riêng
           </Button>
         ) : undefined
       }
@@ -340,7 +337,7 @@ export function CoachMemberProfilePage({
                   </span>
                 </h2>
                 <p className="mt-[4px] font-sans text-[13px] text-text-secondary">
-                  {profile.gender ?? '—'} · {profile.age ? `${profile.age} tuổi` : '—'} · Mục tiêu:{' '}
+                  {formatGenderVn(profile.gender)} · {profile.age ? `${profile.age} tuổi` : '—'} · Mục tiêu:{' '}
                   <strong className="text-text-primary">
                     {profile.trainingGoal ?? 'Chưa cập nhật'}
                   </strong>
@@ -367,7 +364,7 @@ export function CoachMemberProfilePage({
             {profile.hasHealthFlag ? (
               <InlineBanner
                 variant="warning"
-                title="CẢNH BÁO SỨC KHỎE PAR-Q+ (FR-4.8)"
+                title="CẢNH BÁO SỨC KHỎE PAR-Q+"
                 description={`${profile.healthNote || 'Học viên có câu trả lời "Có" trong bảng sàng lọc PAR-Q+.'}${profile.injuryNote ? ` Ghi chú chấn thương: ${profile.injuryNote}` : ''}`}
               />
             ) : profile.injuryNote ? (
@@ -480,7 +477,7 @@ export function CoachMemberProfilePage({
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-[8px] text-[11px] text-text-muted">
                           <span>
-                            {n.coachName} · {new Date(n.createdAt).toLocaleString('vi-VN')}
+                            {n.coachName} · {formatDateTimeVn(n.createdAt)}
                           </span>
                           <div className="flex gap-[8px]">
                             <button
@@ -642,7 +639,7 @@ export function CoachMemberProfilePage({
                     {measurements.map((m) => (
                       <tr key={m.id}>
                         <td className="py-[10px] pr-[10px] font-mono text-text-primary">
-                          {m.measuredOn}
+                          {formatDateVn(m.measuredOn)}
                         </td>
                         <td className="py-[10px] px-[8px] text-text-secondary">
                           {m.weightKg ? `${m.weightKg} kg` : '—'}

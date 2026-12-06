@@ -478,10 +478,10 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           )}
 
           <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
-            Không cần mua gói thành viên (BR-1).{' '}
+            Không cần mua gói thành viên.{' '}
             {cls.priceVnd === 0
-              ? 'Lớp 0 ₫ được xác nhận ghi danh ngay lập tức (FR-3.9).'
-              : 'Thanh toán VietQR giữ chỗ 15 phút. Không hoàn tiền khi học viên tự hủy (BR-5).'}
+              ? 'Lớp 0 ₫ được xác nhận ghi danh ngay lập tức.'
+              : 'Thanh toán VietQR giữ chỗ 15 phút. Không hoàn tiền khi học viên tự hủy.'}
           </p>
         </aside>
       </div>

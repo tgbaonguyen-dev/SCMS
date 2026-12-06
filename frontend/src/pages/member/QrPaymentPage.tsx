@@ -333,7 +333,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
               </div>
 
               <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-                Mã QR chỉ có hiệu lực 15 phút và không làm mới (BR-4). Nếu quá hạn, vui lòng tạo lại
+                Mã QR chỉ có hiệu lực 15 phút và không làm mới. Nếu quá hạn, vui lòng tạo lại
                 đơn mới.
               </p>
 
@@ -463,7 +463,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
               </p>
               <p className="font-sans text-[12px] leading-[1.45] text-text-muted">
                 Nếu bạn lỡ chuyển khoản sau khi hết giờ, giao dịch sẽ tự động chuyển sang mục Cần xử
-                lý để trung tâm đối soát (FR-3.6).
+                lý để trung tâm đối soát.
               </p>
             </div>
           </div>
@@ -510,7 +510,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
             </h2>
             <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
               Hệ thống đã ghi nhận tiền chuyển khoản của bạn cho {order.itemName}, nhưng giao dịch
-              cần nhân viên kiểm tra thủ công theo quy tắc FR-3.6.
+              cần nhân viên kiểm tra thủ công.
             </p>
           </div>
 

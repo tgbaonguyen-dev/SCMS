@@ -10,7 +10,7 @@ import type {
   ReceptionOrderDto,
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
-import { formatVnd } from '@/utils/currency'
+import { formatVnd, formatVndInput, parseVndInput } from '@/utils/currency'
 
 export interface CashCollectionModalProps {
   order: ReceptionOrderDto
@@ -25,13 +25,14 @@ export interface CashCollectionModalProps {
  */
 export function CashCollectionModal({ order, onClose, onCollected }: CashCollectionModalProps) {
   const { showToast } = useToast()
-  const [amountInput, setAmountInput] = useState<string>(String(order.amount))
+  const [amountInput, setAmountInput] = useState<string>(() => formatVndInput(String(order.amount)))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [result, setResult] = useState<CollectCashResponse | null>(null)
 
-  const amountReceived = Number(amountInput.replace(/[^\d]/g, '')) || 0
+  const parsedAmount = parseVndInput(amountInput)
+  const amountReceived = Number.isNaN(parsedAmount) ? 0 : parsedAmount
   const changeAmount = amountReceived - order.amount
   const isInsufficient = amountReceived < order.amount
 
@@ -57,7 +58,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
       showToast({
         variant: 'success',
         title: `Thu tiền mặt thành công · ${res.invoice.invoiceCode}`,
-        description: `Đơn ${order.orderCode} đã chuyển PAID và phát hành biên nhận.`,
+        description: `Đơn ${order.orderCode} đã thanh toán và phát hành biên nhận.`,
       })
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể thu tiền mặt lúc này.')
@@ -102,7 +103,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
         <div className="flex items-start justify-between gap-[12px] border-b border-border-default pb-[14px]">
           <div>
             <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-              R06 · THU TIỀN MẶT TẠI QUẦY (UC36)
+              THU TIỀN MẶT TẠI QUẦY
             </p>
             <h2
               id="r06-cash-modal-title"
@@ -148,14 +149,14 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
                   Tiền khách đưa (VND) *
                 </span>
                 <input
-                  type="number"
-                  min={0}
-                  step={10000}
+                  type="text"
+                  inputMode="numeric"
                   value={amountInput}
                   onChange={(e) => {
-                    setAmountInput(e.target.value)
+                    setAmountInput(formatVndInput(e.target.value))
                     setErrorMsg(null)
                   }}
+                  placeholder="VD: 1.500.000"
                   className="h-[44px] rounded-[6px] border border-border-strong bg-bg-elevated px-[14px] font-mono text-[18px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
@@ -167,7 +168,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
                     key={preset}
                     type="button"
                     onClick={() => {
-                      setAmountInput(String(preset))
+                      setAmountInput(formatVndInput(String(preset)))
                       setErrorMsg(null)
                     }}
                     className="cursor-pointer rounded-[4px] border border-border-default bg-bg-elevated px-[10px] py-[5px] font-mono text-[12px] text-text-secondary transition-colors hover:border-brand-orange hover:text-brand-orange"

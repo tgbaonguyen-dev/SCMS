@@ -182,7 +182,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
         }
         if (row.close <= row.open) {
           setErrorMsg(
-            `${DAY_LABELS[row.day]}: Giờ đóng cửa (${row.close}) phải sau giờ mở cửa (${row.open}) (UC41).`,
+            `${DAY_LABELS[row.day]}: Giờ đóng cửa (${row.close}) phải sau giờ mở cửa (${row.open}).`,
           )
           return
         }
@@ -201,7 +201,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       previews: [
         {
           key: 'center.opening_hours',
-          label: 'Giờ mở cửa trung tâm (hiển thị ngay trên Landing P01)',
+          label: 'Giờ mở cửa trung tâm (hiển thị ngay trên Trang chủ)',
           oldValue: formatOpeningHoursSummary(openingHours),
           newValue: formatOpeningHoursSummary(draftHours),
         },
@@ -229,7 +229,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       setIsEditingHours(false)
       setPendingConfirm(null)
       setSuccessMsg(
-        'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác (G16). Giờ mở cửa mới đã đồng bộ cho Landing P01.',
+        'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác. Giờ mở cửa mới đã đồng bộ lên Trang chủ.',
       )
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu cấu hình hệ thống.')
@@ -241,9 +241,9 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
   return (
     <ManagerPortalLayout
       activeNav="settings"
-      badgeText="G17 · CẤU HÌNH HỆ THỐNG (UC41)"
+      badgeText="CẤU HÌNH HỆ THỐNG"
       title="Cấu hình tham số & Giờ mở cửa"
-      subtitle="Quản lý các tham số vận hành theo nhóm và lịch mở cửa trung tâm theo thứ. Mọi thay đổi đều yêu cầu xác nhận, được ghi nhận vào nhật ký (G16) và không áp ngược cho đơn, gói, lớp đã tạo."
+      subtitle="Quản lý các tham số vận hành theo nhóm và lịch mở cửa trung tâm theo thứ. Mọi thay đổi đều yêu cầu xác nhận, được ghi nhận vào nhật ký và không áp ngược cho đơn, gói, lớp đã tạo."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -258,7 +258,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           <div className="mb-[16px] flex flex-wrap items-center justify-between gap-[12px] border-b border-border-default pb-[14px]">
             <div>
               <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-                TRUNG TÂM · center.opening_hours
+                TRUNG TÂM · GIỜ HOẠT ĐỘNG
               </p>
               <h2 className="mt-[2px] font-display text-[22px] font-bold uppercase text-text-primary">
                 Bảng giờ mở cửa theo thứ trong tuần
@@ -394,7 +394,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
             <aside className="flex flex-col justify-between rounded-[8px] border border-border-default bg-bg-elevated p-[16px] xl:col-span-4">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-emerald-400">
-                  XEM TRƯỚC TRANG CHỦ CÔNG KHAI (P01)
+                  XEM TRƯỚC TRANG CHỦ CÔNG KHAI
                 </p>
                 <h3 className="mt-[4px] font-display text-[18px] font-bold uppercase text-text-primary">
                   Giờ hoạt động Kinetra
@@ -420,8 +420,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                 </ul>
               </div>
               <p className="mt-[12px] font-sans text-[11px] text-text-muted">
-                Đồng bộ tức thời qua API <code>/api/system-settings</code> & khóa công khai{' '}
-                <code>scms_opening_hours_v1</code> cho Landing P01.
+                Thay đổi giờ mở cửa sẽ được cập nhật trực tiếp lên Trang chủ công khai.
               </p>
             </aside>
           </div>
@@ -484,11 +483,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                         <span className="font-sans text-[13px] font-medium text-text-primary">
                           {item.description}
                         </span>
-                        <span className="font-mono text-[11px] text-text-muted">
-                          {item.key} · Mặc định: {item.defaultValue}
+                        <span className="font-sans text-[11px] text-text-muted">
+                          Mặc định: {item.defaultValue}
                           {item.unit ? ` ${item.unit}` : ''}
                           {item.min !== undefined && item.max !== undefined
-                            ? ` (${item.min}–${item.max})`
+                            ? ` (Cho phép: ${item.min}–${item.max})`
                             : ''}
                         </span>
                       </div>
@@ -532,7 +531,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
             <div className="flex w-full max-w-[640px] flex-col gap-[16px] rounded-[10px] border border-border-default bg-bg-surface p-[24px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-                  XÁC NHẬN CẬP NHẬT CẤU HÌNH (UC41)
+                  XÁC NHẬN CẬP NHẬT CẤU HÌNH
                 </p>
                 <h2
                   id="settings-confirm-title"
@@ -545,7 +544,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
               <InlineBanner
                 variant="warning"
                 title="Lưu ý phạm vi áp dụng"
-                description="Giá trị mới không áp ngược cho đơn, gói, lớp đã tạo trước thời điểm cập nhật. Thay đổi sẽ được ghi vào Nhật ký thao tác (G16)."
+                description="Giá trị mới không áp ngược cho đơn, gói, lớp đã tạo trước thời điểm cập nhật. Thay đổi sẽ được ghi vào Nhật ký thao tác."
               />
 
               <div className="overflow-x-auto rounded-[6px] border border-border-default">

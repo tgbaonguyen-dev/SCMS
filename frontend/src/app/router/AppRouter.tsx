@@ -179,30 +179,30 @@ export function AppRouter() {
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
-      [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN (C03) | SCMS',
-      [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện (C04) | SCMS',
-      [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên (C06) | SCMS',
+      [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN | SCMS',
+      [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện | SCMS',
+      [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên | SCMS',
       [ROUTES.COACH.PROFILE]: 'Kinetra — Hồ sơ Huấn luyện viên | SCMS',
-      [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
-      [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ (R10) | SCMS',
+      [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI | SCMS',
+      [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
-      [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
-      [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy (R07) | SCMS',
-      [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền (R08) | SCMS',
-      [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày (R11) | SCMS',
-      [ROUTES.MANAGER.MEMBERSHIP_PLANS]: 'Kinetra — Gói thành viên (G05) | SCMS',
-      [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý (G01) | SCMS',
+      [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học | SCMS',
+      [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy | SCMS',
+      [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền | SCMS',
+      [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày | SCMS',
+      [ROUTES.MANAGER.MEMBERSHIP_PLANS]: 'Kinetra — Gói thành viên | SCMS',
+      [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý | SCMS',
       [ROUTES.MANAGER.MEMBERS]: 'Kinetra — Quản lý Thành viên | SCMS',
       [ROUTES.MANAGER.STAFF]: 'Kinetra — Quản lý Nhân sự | SCMS',
-      [ROUTES.MANAGER.SPORTS]: 'Kinetra — Quản lý môn học (G06) | SCMS',
-      [ROUTES.MANAGER.ROOMS]: 'Kinetra — Quản lý phòng tập (G07) | SCMS',
-      [ROUTES.MANAGER.EQUIPMENT]: 'Kinetra — Danh mục thiết bị (G08) | SCMS',
-      [ROUTES.MANAGER.COURSES]: 'Kinetra — Khóa học & đề cương (G09) | SCMS',
+      [ROUTES.MANAGER.SPORTS]: 'Kinetra — Quản lý môn học | SCMS',
+      [ROUTES.MANAGER.ROOMS]: 'Kinetra — Quản lý phòng tập | SCMS',
+      [ROUTES.MANAGER.EQUIPMENT]: 'Kinetra — Danh mục thiết bị | SCMS',
+      [ROUTES.MANAGER.COURSES]: 'Kinetra — Khóa học & đề cương | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
-      [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV (G18) | SCMS',
-      [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý (G15) | SCMS',
-      [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác (G16) | SCMS',
-      [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống (G17) | SCMS',
+      [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
+      [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
+      [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
+      [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống | SCMS',
     }
     if (pathname.startsWith('/classes/')) {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
@@ -510,19 +510,19 @@ export function AppRouter() {
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant="primary"
                 onClick={() => navigate(ROUTES.COACH.SESSIONS)}>
-                ĐIỂM DANH &amp; KẾT QUẢ (C03)
+                ĐIỂM DANH &amp; KẾT QUẢ
               </Button>
               <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.COACH.PLANS)}>
-                KẾ HOẠCH TẬP LUYỆN (C04)
+                KẾ HOẠCH TẬP LUYỆN
               </Button>
               <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.COACH.MEMBER_PROFILE)}>
-                HỒ SƠ HỌC VIÊN (C06)
+                HỒ SƠ HỌC VIÊN
               </Button>
               <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.COACH.AI_RECOMMENDATIONS)}>
-                GỢI Ý BÀI TẬP AI (C05)
+                GỢI Ý BÀI TẬP AI
               </Button>
             </div>
           </>
@@ -534,19 +534,19 @@ export function AppRouter() {
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant="primary"
                 onClick={() => navigate(ROUTES.RECEPTION.ORDERS)}>
-                ĐƠN &amp; BIÊN NHẬN (R07)
+                ĐƠN &amp; BIÊN NHẬN
               </Button>
               <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.RECEPTION.NEEDS_ACTION)}>
-                CẦN XỬ LÝ / HOÀN TIỀN (R08)
+                CẦN XỬ LÝ / HOÀN TIỀN
               </Button>
               <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.RECEPTION.CASH_SUMMARY)}>
-                CHỐT QUỸ NGÀY (R11)
+                CHỐT QUỸ NGÀY
               </Button>
               <Button type="button" variant="secondary"
                 onClick={() => navigate(ROUTES.RECEPTION.ATTENDANCE)}>
-                ĐIỂM DANH HỘ (R09)
+                ĐIỂM DANH HỘ
               </Button>
             </div>
           </>

@@ -18,27 +18,12 @@ import type {
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { formatDateTimeVn, todayIso } from '@/utils/date'
 
 export interface ReceptionOrdersReceiptsPageProps {
   initialTab?: 'orders' | 'invoices'
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 function getOrderStatusMeta(status: string): {
@@ -250,7 +235,7 @@ export function ReceptionOrdersReceiptsPage({
   return (
     <ReceptionPortalLayout
       activeNav="orders"
-      badgeText="R06 · R07 · ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN (UC36, UC38)"
+      badgeText="ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN"
       title="Đơn hàng & Biên nhận tại quầy"
       subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy (VOID) theo nguyên tắc append-only."
       onNavigate={onNavigate}
@@ -385,7 +370,7 @@ export function ReceptionOrdersReceiptsPage({
                               {order.orderCode}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {formatVnDateTime(order.createdAt)}
+                              {formatDateTimeVn(order.createdAt)}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -416,7 +401,7 @@ export function ReceptionOrdersReceiptsPage({
                                   variant="primary"
                                   onClick={() => setCashModalOrder(order)}
                                 >
-                                  Thu tiền mặt (R06)
+                                  Thu tiền mặt
                                 </Button>
                               )}
                               {order.status === 'PAID' && order.invoiceId && (
@@ -478,7 +463,7 @@ export function ReceptionOrdersReceiptsPage({
                               {inv.invoiceCode}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {formatVnDateTime(inv.issuedAt)}
+                              {formatDateTimeVn(inv.issuedAt)}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -582,7 +567,7 @@ export function ReceptionOrdersReceiptsPage({
                     {detailInvoice.invoiceCode}
                   </p>
                   <h2 className="mt-[2px] font-display text-[20px] font-bold uppercase text-text-primary">
-                    Chi tiết biên nhận nội bộ (UC38)
+                    Chi tiết biên nhận nội bộ
                   </h2>
                 </div>
                 <Button type="button" variant="secondary" onClick={() => setDetailInvoice(null)}>
@@ -613,7 +598,7 @@ export function ReceptionOrdersReceiptsPage({
                 <div className="flex justify-between gap-4">
                   <dt className="text-text-muted">Ngày phát hành</dt>
                   <dd className="text-text-secondary">
-                    {formatVnDateTime(detailInvoice.issuedAt)}
+                    {formatDateTimeVn(detailInvoice.issuedAt)}
                   </dd>
                 </div>
               </dl>
@@ -653,7 +638,7 @@ export function ReceptionOrdersReceiptsPage({
 
               <InlineBanner
                 variant="warning"
-                title="Nguyên tắc kế toán nội bộ (UC38)"
+                title="Nguyên tắc kế toán nội bộ"
                 description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo bản ghi VOID mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
               />
 

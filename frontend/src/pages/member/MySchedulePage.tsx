@@ -227,7 +227,7 @@ export function MySchedulePage({
     showToast({
       variant: 'info',
       title: `Đã hủy lớp ${enrollmentToCancel.className}`,
-      description: 'Các buổi học sắp tới đã được gỡ khỏi lịch của bạn (không hoàn tiền — BR-5).',
+      description: 'Các buổi học sắp tới đã được gỡ khỏi lịch của bạn (không hoàn tiền).',
     })
     setEnrollmentToCancel(null)
   }
@@ -556,7 +556,7 @@ export function MySchedulePage({
               ))}
             </div>
             <p className="font-sans text-[12px] text-[#858c99]">
-              {weekSessions.length} buổi trong tuần · Không trùng lịch (BR-2)
+              {weekSessions.length} buổi trong tuần · Không trùng lịch
             </p>
           </div>
         </div>
@@ -633,7 +633,7 @@ export function MySchedulePage({
               LỚP HỌC ĐÃ ĐĂNG KÝ ({enrollments.filter((e) => e.status === 'Enrolled').length})
             </p>
             <span className="font-sans text-[11px] text-text-muted">
-              Hủy trước khai giảng · Không hoàn tiền (BR-5)
+              Hủy trước khai giảng · Không hoàn tiền
             </span>
           </div>
 
@@ -686,7 +686,7 @@ export function MySchedulePage({
         open={Boolean(enrollmentToCancel)}
         title={`Hủy đăng ký lớp ${enrollmentToCancel?.className ?? ''}?`}
         description="Khi xác nhận hủy, chỗ học của bạn sẽ được mở lại cho học viên khác và toàn bộ các buổi học sắp tới của lớp này sẽ bị xóa khỏi lịch cá nhân."
-        warningNote="Lưu ý chính sách (BR-5): Học viên tự hủy trước ngày khai giảng sẽ KHÔNG ĐƯỢC HOÀN TIỀN. Bạn chỉ được hoàn tiền khi trung tâm hủy lớp."
+        warningNote="Lưu ý chính sách: Học viên tự hủy trước ngày khai giảng sẽ KHÔNG ĐƯỢC HOÀN TIỀN. Bạn chỉ được hoàn tiền khi trung tâm hủy lớp."
         confirmLabel="XÁC NHẬN HỦY (KHÔNG HOÀN TIỀN)"
         onConfirm={handleConfirmCancelEnrollment}
         onCancel={() => setEnrollmentToCancel(null)}

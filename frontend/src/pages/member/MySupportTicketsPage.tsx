@@ -814,7 +814,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
               {isFacilityCategory ? (
                 <div className="flex flex-col gap-[12px] rounded-[4px] border border-brand-orange/35 bg-brand-orange/5 p-[14px]">
                   <p className="font-sans text-[11px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                    Thông tin cơ sở vật chất (UC17)
+                    Thông tin cơ sở vật chất
                   </p>
 
                   {rooms.resource.status === 'error' && (

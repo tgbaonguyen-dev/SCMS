@@ -105,11 +105,11 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
       {/* Intro & Mode Tabs (Figma 3:224) */}
       <div className="flex flex-col gap-[14px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
         <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-          Đăng ký độc lập · Không yêu cầu gói thành viên (BR-1)
+          Đăng ký độc lập · Không yêu cầu gói thành viên
         </p>
         <p className="max-w-[780px] font-sans text-[14px] leading-[1.55] text-text-secondary">
           Lọc lớp theo bộ môn, cấp độ và tình trạng chỗ trống. Mỗi môn học tối đa 1 lớp đang học
-          hoặc sắp học (BR-9). Thanh toán VietQR tự động xác nhận trong 15 phút.
+          hoặc sắp học. Thanh toán VietQR tự động xác nhận trong 15 phút.
         </p>
 
         <div className="flex flex-wrap items-center gap-[28px] border-t border-border-subtle pt-[14px]">
