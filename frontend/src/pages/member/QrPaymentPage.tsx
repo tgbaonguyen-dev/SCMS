@@ -36,7 +36,7 @@ const POLL_INTERVAL_MS = 3000
  * UC35, BR-4, NFR-12 — Wired directly to GET /api/orders/{id} with 3s polling.
  */
 export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPageProps) {
-  const { orders, cancelPendingOrder, simulateOrderExpired } = useMemberPortal()
+  const { orders, cancelPendingOrder, simulateOrderExpired, refreshPortalData } = useMemberPortal()
   const { showToast } = useToast()
 
   const useMockFlow = env.useMockApi || env.useMockPayments
@@ -114,13 +114,14 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
   const effectiveStatus =
     order && isPending && isExpired ? ORDER_STATUS.Expired : order?.status
 
-  // Notify user once when webhook updates status from Pending -> Paid
+  // Notify user once when webhook updates status from Pending -> Paid and refresh portal data
   useEffect(() => {
     if (!order) return
     if (
       prevStatusRef.current === ORDER_STATUS.Pending &&
       order.status === ORDER_STATUS.Paid
     ) {
+      void refreshPortalData()
       showToast({
         variant: 'success',
         title: 'Thanh toán thành công',
@@ -128,7 +129,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       })
     }
     prevStatusRef.current = order.status
-  }, [order, showToast])
+  }, [order, refreshPortalData, showToast])
 
   // Sync one last time when countdown hits 00:00
   useEffect(() => {
@@ -158,13 +159,12 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     return () => window.clearInterval(pollTimer)
   }, [fetchOrder, isExpired, isPending, order, useMockFlow])
 
-  const handleCopyTransferContent = () => {
-    if (!order) return
-    void navigator.clipboard?.writeText(order.transferContent)
+  const handleCopyText = (label: string, value: string) => {
+    void navigator.clipboard?.writeText(value)
     showToast({
       variant: 'success',
-      title: 'Đã sao chép nội dung chuyển khoản',
-      description: `Nội dung: ${order.transferContent}`,
+      title: `Đã sao chép ${label}`,
+      description: value,
     })
   }
 
@@ -268,13 +268,24 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
           <div className="flex flex-col items-center gap-[32px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-6 py-8 backdrop-blur-[8px] lg:flex-row lg:px-[40px] lg:py-[36px]">
             {/* White QR Matrix Box */}
             <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
-              <img
-                src={order.qrCodeUrl || vietqrSampleSvg}
-                alt={`Mã VietQR cho đơn ${order.orderCode}`}
-                width={190}
-                height={190}
-                className="block shrink-0 object-contain"
-              />
+              {order.qrCodeUrl || useMockFlow ? (
+                <img
+                  src={order.qrCodeUrl || vietqrSampleSvg}
+                  alt={`Mã VietQR cho đơn ${order.orderCode}`}
+                  width={190}
+                  height={190}
+                  className="block shrink-0 object-contain"
+                />
+              ) : (
+                <div className="flex h-[190px] w-[190px] flex-col items-center justify-center rounded-[4px] border border-dashed border-neutral-400 bg-neutral-100 p-3 text-center">
+                  <span className="font-sans text-[12px] font-semibold text-neutral-700">
+                    Chưa nhận được ảnh QR từ hệ thống
+                  </span>
+                  <span className="mt-1 font-sans text-[11px] text-neutral-500">
+                    Bạn có thể chuyển khoản thủ công bằng thông tin bên cạnh.
+                  </span>
+                </div>
+              )}
               <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-inverse">
                 VIETQR · NAPAS 24/7
               </p>
@@ -289,9 +300,18 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
                 </p>
               </div>
 
-              <p className="font-display text-[36px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[40px]">
-                {formatVnd(order.amountVnd)}
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="font-display text-[36px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[40px]">
+                  {formatVnd(order.amountVnd)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText('số tiền', String(order.amountVnd))}
+                  className="cursor-pointer rounded-[3px] border border-border-strong px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange"
+                >
+                  Sao chép số tiền
+                </button>
+              </div>
 
               <div className="flex flex-col gap-[2px]">
                 <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted">
@@ -302,13 +322,26 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
                 </p>
               </div>
 
-              <div className="flex flex-col gap-[2px]">
+              <div className="flex flex-col gap-[4px]">
                 <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted">
                   Ngân hàng thụ hưởng
                 </span>
-                <p className="font-sans text-[14px] text-text-primary">
-                  {order.bankName} · {order.bankAccountNumber} · {order.bankAccountName}
-                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="font-sans text-[14px] text-text-primary">
+                    {order.bankName} ·{' '}
+                    <span className="font-semibold">{order.bankAccountNumber}</span> ·{' '}
+                    {order.bankAccountName}
+                  </p>
+                  {order.bankAccountNumber && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText('số tài khoản', order.bankAccountNumber)}
+                      className="cursor-pointer rounded-[3px] border border-border-strong px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange"
+                    >
+                      Sao chép STK
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-col gap-[4px]">
@@ -324,7 +357,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
                   </p>
                   <button
                     type="button"
-                    onClick={handleCopyTransferContent}
+                    onClick={() => handleCopyText('nội dung chuyển khoản', order.transferContent)}
                     className="cursor-pointer rounded-[3px] border border-border-strong px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange"
                   >
                     Sao chép
@@ -548,6 +581,92 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
               onClick={() => onNavigate(ROUTES.MEMBER.SUPPORT)}
             >
               GỬI PHIẾU HỖ TRỢ NGAY
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onNavigate(ROUTES.MEMBER.HOME)}
+            >
+              VỀ TRANG CHỦ MEMBER
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* STATE 5: CANCELLED */}
+      {effectiveStatus === ORDER_STATUS.Cancelled && (
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="font-display text-[16px] font-bold text-text-primary">
+              Kinetra · Thanh toán VietQR
+            </span>
+            <StatusDot tone="muted" label="ĐÃ HỦY ĐƠN" />
+          </div>
+
+          <div className="flex flex-col gap-[6px]">
+            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
+              ĐƠN THANH TOÁN ĐÃ ĐƯỢC HỦY
+            </h2>
+            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+              Đơn #{order.orderCode} ({order.itemName} · {formatVnd(order.amountVnd)}) đã bị hủy và
+              chỗ giữ tạm đã được giải phóng. Vui lòng không chuyển khoản vào mã QR cũ.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-[12px]">
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() =>
+                onNavigate(
+                  order.orderType === ORDER_TYPE.Membership
+                    ? ROUTES.MEMBER.MEMBERSHIP_CHECKOUT
+                    : ROUTES.PUBLIC.CLASSES,
+                  order.orderType === ORDER_TYPE.Membership ? { planId: order.itemId } : undefined,
+                )
+              }
+            >
+              TẠO ĐƠN MỚI
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onNavigate(ROUTES.MEMBER.HOME)}
+            >
+              VỀ TRANG CHỦ MEMBER
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* STATE 6: RESOLVED */}
+      {effectiveStatus === ORDER_STATUS.Resolved && (
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="font-display text-[16px] font-bold text-text-primary">
+              Kinetra · Thanh toán VietQR
+            </span>
+            <StatusDot tone="success" label="ĐÃ ĐỐI SOÁT & XỬ LÝ" />
+          </div>
+
+          <div className="flex flex-col gap-[6px]">
+            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
+              GIAO DỊCH ĐÃ ĐƯỢC XỬ LÝ XONG
+            </h2>
+            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+              Trung tâm đã hoàn tất đối soát đơn #{order.orderCode} ({order.itemName} ·{' '}
+              {formatVnd(order.amountVnd)}). Vui lòng kiểm tra gói thành viên, lịch học hoặc mục
+              Biên nhận của bạn.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-[12px]">
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => onNavigate(ROUTES.MEMBER.RECEIPTS)}
+            >
+              XEM BIÊN NHẬN
             </Button>
             <Button
               type="button"

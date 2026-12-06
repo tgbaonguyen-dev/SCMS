@@ -250,7 +250,12 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-[8px]">
+                <div className="flex flex-col gap-[8px] pt-[8px]">
+                  <p className="min-h-[32px] font-sans text-[12px] text-status-warning">
+                    {exceedsCap
+                      ? `Bạn chỉ có thể mua thêm tối đa ${membershipSummary.maxAdditionalDays} ngày.`
+                      : ''}
+                  </p>
                   <Button
                     type="button"
                     variant={exceedsCap ? 'secondary' : 'primary'}
@@ -262,11 +267,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
                   >
                     {exceedsCap ? `VƯỢT TRẦN ${membershipSummary.capDays} NGÀY` : 'CHỌN MUA GÓI'}
                   </Button>
-                  {exceedsCap && (
-                    <p className="font-sans text-[12px] text-status-warning">
-                      Bạn chỉ có thể mua thêm tối đa {membershipSummary.maxAdditionalDays} ngày.
-                    </p>
-                  )}
                 </div>
               </div>
             )

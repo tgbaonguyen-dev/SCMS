@@ -149,6 +149,8 @@ export interface SubmitCancelledClassChoiceRequest {
 
 /* --- Helpers & Mappers --- */
 
+const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+
 const DAY_SHORT: Record<number, string> = {
   1: 'Thứ 2',
   2: 'Thứ 3',
@@ -161,19 +163,52 @@ const DAY_SHORT: Record<number, string> = {
 
 function normalizeTimeShort(raw?: string | null): string {
   if (!raw) return '18:00'
-  // Handles TimeOnly "18:00:00" or ISO DateTime "2026-12-05T18:00:00"
+  // Pure TimeOnly like "18:00:00" or "08:00"
+  if (!raw.includes('T')) {
+    return raw.slice(0, 5)
+  }
+  // ISO DateTime (timestamptz UTC from PostgreSQL) -> convert to Vietnam time (UTC+7)
+  const parsed = new Date(raw)
+  if (!Number.isNaN(parsed.getTime())) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: VN_TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(parsed)
+    const hour = parts.find((p) => p.type === 'hour')?.value ?? '18'
+    const minute = parts.find((p) => p.type === 'minute')?.value ?? '00'
+    return `${hour === '24' ? '00' : hour}:${minute}`
+  }
   const tIndex = raw.indexOf('T')
-  const timePart = tIndex >= 0 ? raw.slice(tIndex + 1) : raw
-  return timePart.slice(0, 5)
+  return raw.slice(tIndex + 1, tIndex + 6)
 }
 
 function extractIsoDate(isoDateTime: string): string {
   if (!isoDateTime) return ''
+  if (!isoDateTime.includes('T')) {
+    return isoDateTime.slice(0, 10)
+  }
+  const parsed = new Date(isoDateTime)
+  if (!Number.isNaN(parsed.getTime())) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: VN_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(parsed)
+    const y = parts.find((p) => p.type === 'year')?.value
+    const m = parts.find((p) => p.type === 'month')?.value
+    const d = parts.find((p) => p.type === 'day')?.value
+    if (y && m && d) return `${y}-${m}-${d}`
+  }
   return isoDateTime.slice(0, 10)
 }
 
 function getIsoDayOfWeek(dateIso: string): number {
-  const raw = new Date(`${dateIso}T00:00:00`).getDay()
+  const [y, m, d] = dateIso.split('-').map(Number)
+  if (!y || !m || !d) return 1
+  const raw = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
   return raw === 0 ? 7 : raw
 }
 
