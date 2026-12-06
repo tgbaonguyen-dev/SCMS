@@ -694,6 +694,10 @@ public class TrainingExtendedServiceTests
 
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<AiRecommendation?>(null);
 
+        public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<AiRecommendation?>(null);
+
+        public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
+
         public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
 
         public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
@@ -725,6 +729,7 @@ public class TrainingExtendedServiceTests
         public Task<Class?> GetClassForTrainingAsync(int classId, CancellationToken ct = default) => Task.FromResult(ClassForTraining);
         public Task<int?> GetClassCoachIdAsync(int classId, CancellationToken ct = default) => Task.FromResult(ClassCoachId);
         public Task<bool> IsMemberEnrolledAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult(EnrolledMemberIds.Contains(memberId));
+        public Task<IReadOnlyList<int>> GetEnrolledMemberIdsAsync(int classId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<int>>(EnrolledMemberIds.ToList());
         public Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default) => Task.FromResult(IsSubstituteOfClass);
         public Task<IReadOnlyList<TrainingPlan>> GetTrainingPlansAsync(int classId, int? memberId, bool restrictToMemberId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<TrainingPlan>>([]);
@@ -741,6 +746,7 @@ public class TrainingExtendedServiceTests
         public void AddTrainingPlan(TrainingPlan plan) { }
         public void AddTrainingPlanVersion(TrainingPlanVersion version) { }
         public void AddProgressNote(ProgressNote note) { }
+        public void AddNotifications(IEnumerable<Notification> notifications) { }
         public void AddAuditLog(AuditLog entry) { }
     }
 

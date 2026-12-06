@@ -302,6 +302,22 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.AiRecommendations
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    }
+
+    public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default)
+    {
+        return _db.ClassReviews
+            .AsNoTracking()
+            .Include(r => r.Class)
+            .Include(r => r.Coach)
+            .Include(r => r.Member)
+            .FirstOrDefaultAsync(r => r.ClassId == classId && r.MemberId == memberId, ct);
+    }
+
     public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default)
     {
         return _db.Users

@@ -23,5 +23,7 @@ public partial class TrainingPlan
 
     public virtual User? Member { get; set; }
 
+    public virtual ICollection<AiRecommendation> AiRecommendations { get; set; } = new List<AiRecommendation>();
+
     public virtual ICollection<TrainingPlanVersion> TrainingPlanVersions { get; set; } = new List<TrainingPlanVersion>();
 }

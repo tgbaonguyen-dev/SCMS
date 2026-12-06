@@ -23,6 +23,8 @@ public interface ITrainingCoreRepository
 
     Task<bool> IsMemberEnrolledAsync(int classId, int memberId, CancellationToken ct = default);
 
+    Task<IReadOnlyList<int>> GetEnrolledMemberIdsAsync(int classId, CancellationToken ct = default);
+
     // True when the coach is assigned (as substitute) to any non-cancelled session of the class.
     Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default);
 
@@ -67,6 +69,8 @@ public interface ITrainingCoreRepository
     void AddTrainingPlanVersion(TrainingPlanVersion version);
 
     void AddProgressNote(ProgressNote note);
+
+    void AddNotifications(IEnumerable<Notification> notifications);
 
     void AddAuditLog(AuditLog entry);
 }

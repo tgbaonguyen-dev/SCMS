@@ -148,4 +148,42 @@ public class EquipmentService : IEquipmentService
 
         return EquipmentDto.From(equipment);
     }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        Equipment? equipment = await _equipmentRepository.GetByIdAsync(id, ct);
+        if (equipment == null)
+        {
+            throw new NotFoundException($"Không tìm thấy thiết bị với mã {id}.");
+        }
+
+        // Prevent deleting equipment that is still assigned to a room or referenced by a support ticket.
+        if (await _equipmentRepository.IsAssignedToAnyRoomAsync(id, ct))
+        {
+            throw new ConflictException("Thiết bị đang được gán trong phòng tập, không thể xóa. Vui lòng gỡ khỏi phòng trước.");
+        }
+
+        if (await _equipmentRepository.HasSupportTicketsAsync(id, ct))
+        {
+            throw new ConflictException("Thiết bị đã có phiếu báo hỏng liên quan, không thể xóa.");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        equipment.DeletedAt = now;
+
+        _equipmentRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "EQUIPMENT_DELETED",
+            EntityType = "EQUIPMENT",
+            EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = equipment.Name,
+            OldValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Soft-deleted equipment {EquipmentId} ({EquipmentName})", equipment.Id, equipment.Name);
+    }
 }

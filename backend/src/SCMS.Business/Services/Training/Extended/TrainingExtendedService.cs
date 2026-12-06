@@ -109,6 +109,11 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new ForbiddenException("Bạn chỉ có quyền gửi tin nhắn cho lớp học mình phụ trách.");
         }
 
+        if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft)
+        {
+            throw new BusinessException("Không thể gửi tin nhắn cho lớp ở trạng thái Nháp hoặc Đã hủy.");
+        }
+
         // UC46 exception 3: the class must have at least one paid (ENROLLED) member.
         if (cls.Enrollments.Count == 0)
         {
@@ -209,6 +214,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         IReadOnlyList<SessionResult> results = await _extendedRepository.GetMemberClassResultsAsync(classId, memberId, ct);
         PagedResult<ProgressNoteDto> notes = await _coreService.GetProgressNotesAsync(classId, memberId, 1, 50, ct);
         PagedResult<CoachMessageDto> messages = await GetClassMessagesAsync(classId, 1, 50, ct);
+        ClassReview? myReview = await _extendedRepository.GetMemberClassReviewAsync(classId, memberId, ct);
 
         return new MemberClassTrainingSummaryDto
         {
@@ -233,7 +239,8 @@ public class TrainingExtendedService : ITrainingExtendedService
             }).ToList(),
             TrainingPlans = plans,
             ProgressNotes = notes.Items,
-            Messages = messages.Items
+            Messages = messages.Items,
+            MyReview = myReview == null ? null : ClassReviewDto.From(myReview)
         };
     }
 
@@ -737,27 +744,25 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new ForbiddenException("Chỉ huấn luyện viên mới được áp dụng gợi ý AI vào kế hoạch tập.");
         }
 
-        AiRecommendation? rec = await _extendedRepository.GetAiRecommendationByIdAsync(id, ct);
-        if (rec == null)
+        AiRecommendation? recommendation = await _extendedRepository.GetAiRecommendationForUpdateAsync(id, ct);
+        if (recommendation == null)
         {
             throw new NotFoundException($"Không tìm thấy gợi ý AI với mã {id}.");
         }
 
-        if (rec.CoachId != _currentUser.UserId)
+        if (recommendation.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền áp dụng gợi ý AI của HLV khác.");
         }
 
-        if (rec.Status != AiStatuses.Done)
+        if (recommendation.Status != AiStatuses.Done)
         {
             throw new BusinessException("Chỉ có thể áp dụng gợi ý AI đã hoàn tất.");
         }
 
-        string formattedContent = string.Join(
-            "\n",
-            request.SelectedExercises.Select((ex, idx) =>
-                $"{idx + 1}. {ex.Name.Trim()} ({ex.SetsReps?.Trim()}) — {ex.Notes?.Trim()}"));
+        string formattedContent = FormatSelectedExercises(request.SelectedExercises);
 
+        TrainingPlanDto savedPlan;
         if (request.TargetPlanId.HasValue)
         {
             TrainingPlan? targetPlan = await _extendedRepository.GetTrainingPlanByIdAsync(request.TargetPlanId.Value, ct);
@@ -766,17 +771,17 @@ public class TrainingExtendedService : ITrainingExtendedService
                 throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {request.TargetPlanId.Value}.");
             }
 
-            if (targetPlan.ClassId != rec.ClassId)
+            if (targetPlan.ClassId != recommendation.ClassId)
             {
                 throw new BusinessException("Kế hoạch tập đích không thuộc cùng lớp học với gợi ý AI này.");
             }
 
-            if (targetPlan.MemberId != rec.MemberId)
+            if (targetPlan.MemberId != recommendation.MemberId)
             {
                 throw new BusinessException("Kế hoạch tập đích không khớp phạm vi lớp/học viên của gợi ý AI này.");
             }
 
-            return await _coreService.UpdateTrainingPlanAsync(
+            savedPlan = await _coreService.UpdateTrainingPlanAsync(
                 request.TargetPlanId.Value,
                 new UpdateTrainingPlanRequest
                 {
@@ -787,19 +792,44 @@ public class TrainingExtendedService : ITrainingExtendedService
                 },
                 ct);
         }
+        else
+        {
+            string scope = recommendation.MemberId.HasValue ? "MEMBER" : "CLASS";
+            savedPlan = await _coreService.CreateTrainingPlanAsync(
+                recommendation.ClassId,
+                new CreateTrainingPlanRequest
+                {
+                    Scope = scope,
+                    MemberId = recommendation.MemberId,
+                    Title = request.Title,
+                    Content = formattedContent,
+                    EffectiveDate = request.EffectiveDate,
+                    EffectiveTo = request.EffectiveTo
+                },
+                ct);
+        }
 
-        return await _coreService.CreateTrainingPlanAsync(
-            rec.ClassId,
-            new CreateTrainingPlanRequest
-            {
-                Scope = rec.MemberId.HasValue ? "MEMBER" : "CLASS",
-                MemberId = rec.MemberId,
-                Title = request.Title,
-                Content = formattedContent,
-                EffectiveDate = request.EffectiveDate,
-                EffectiveTo = request.EffectiveTo
-            },
-            ct);
+        // Record which plan this AI recommendation was applied to for coach history visibility.
+        recommendation.AppliedPlanId = savedPlan.Id;
+        recommendation.AppliedAt = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return savedPlan;
+    }
+
+    private static string FormatSelectedExercises(IReadOnlyList<AiExerciseSuggestion> selectedExercises)
+    {
+        var lines = new List<string>(selectedExercises.Count);
+        for (int index = 0; index < selectedExercises.Count; index++)
+        {
+            AiExerciseSuggestion exercise = selectedExercises[index];
+            string name = exercise.Name.Trim();
+            string setsReps = exercise.SetsReps?.Trim() ?? string.Empty;
+            string notes = exercise.Notes?.Trim() ?? string.Empty;
+            lines.Add($"{index + 1}. {name} ({setsReps}) — {notes}");
+        }
+
+        return string.Join("\n", lines);
     }
 
     /// <summary>

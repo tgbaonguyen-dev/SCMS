@@ -205,6 +205,11 @@ public class EnrollmentRepository : IEnrollmentRepository
         _db.Orders.Add(order);
     }
 
+    public void AddNotification(Notification notification)
+    {
+        _db.Notifications.Add(notification);
+    }
+
     public void AddAuditLog(AuditLog log)
     {
         _db.AuditLogs.Add(log);

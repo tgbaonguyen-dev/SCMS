@@ -17,4 +17,6 @@ public interface IEquipmentService
     Task<EquipmentDto> CreateAsync(CreateEquipmentRequest request, CancellationToken ct = default);
 
     Task<EquipmentDto> UpdateAsync(int id, UpdateEquipmentRequest request, CancellationToken ct = default);
+
+    Task DeleteAsync(int id, CancellationToken ct = default);
 }

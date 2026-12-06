@@ -23,6 +23,8 @@ public interface ITrainingExtendedRepository
 
     Task<bool> HasMemberReviewedClassAsync(int classId, int memberId, CancellationToken ct = default);
 
+    Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default);
+
     Task<(IReadOnlyList<ClassReview> Items, int TotalCount)> GetReviewsPagedAsync(
         int? classId,
         int? coachId,
@@ -74,6 +76,8 @@ public interface ITrainingExtendedRepository
         CancellationToken ct = default);
 
     Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default);
+
+    Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default);
 
     Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default);
 

@@ -108,6 +108,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.HasIndex(e => new { e.CoachId, e.CreatedAt }, "idx_ai_recommendations_coach_created");
 
             entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.AppliedAt).HasColumnName("applied_at");
+            entity.Property(e => e.AppliedPlanId).HasColumnName("applied_plan_id");
             entity.Property(e => e.ClassId).HasColumnName("class_id");
             entity.Property(e => e.CoachId).HasColumnName("coach_id");
             entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
@@ -130,6 +132,11 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasMaxLength(30)
                 .HasDefaultValueSql("'PROCESSING'::character varying")
                 .HasColumnName("status");
+
+            entity.HasOne(d => d.AppliedPlan).WithMany(p => p.AiRecommendations)
+                .HasForeignKey(d => d.AppliedPlanId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("ai_recommendations_applied_plan_id_fkey");
 
             entity.HasOne(d => d.Class).WithMany(p => p.AiRecommendations)
                 .HasForeignKey(d => d.ClassId)
@@ -607,6 +614,7 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.GroupName).HasColumnName("group_name");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Unit).HasColumnName("unit");

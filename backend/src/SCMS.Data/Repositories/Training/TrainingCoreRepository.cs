@@ -87,6 +87,16 @@ public class TrainingCoreRepository : ITrainingCoreRepository
                 && e.Status == EnrollmentStatuses.Enrolled, ct);
     }
 
+    public async Task<IReadOnlyList<int>> GetEnrolledMemberIdsAsync(int classId, CancellationToken ct = default)
+    {
+        return await _db.Enrollments
+            .AsNoTracking()
+            .Where(e => e.ClassId == classId && e.Status == EnrollmentStatuses.Enrolled)
+            .Select(e => e.MemberId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
     public Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default)
     {
         return _db.Sessions
@@ -230,6 +240,8 @@ public class TrainingCoreRepository : ITrainingCoreRepository
     public void AddTrainingPlanVersion(TrainingPlanVersion version) => _db.TrainingPlanVersions.Add(version);
 
     public void AddProgressNote(ProgressNote note) => _db.ProgressNotes.Add(note);
+
+    public void AddNotifications(IEnumerable<Notification> notifications) => _db.Notifications.AddRange(notifications);
 
     public void AddAuditLog(AuditLog entry) => _db.AuditLogs.Add(entry);
 }

@@ -900,6 +900,7 @@ public class TrainingCoreServiceTests
         public List<string> PlanQueries { get; } = [];
         public List<AuditLog> AuditLogs { get; } = [];
         public List<ProgressNote> AddedNotes { get; } = [];
+        public List<Notification> AddedNotifications { get; } = [];
         public int? LastPlansMemberId { get; private set; }
         public bool LastPlansRestrictToMember { get; private set; }
         public int? LastNotesMemberId { get; private set; }
@@ -944,6 +945,9 @@ public class TrainingCoreServiceTests
 
         public Task<bool> IsMemberEnrolledAsync(int classId, int memberId, CancellationToken ct = default)
             => Task.FromResult(EnrolledMemberIds.Contains(memberId));
+
+        public Task<IReadOnlyList<int>> GetEnrolledMemberIdsAsync(int classId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<int>>(EnrolledMemberIds.ToList());
 
         public Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default)
             => Task.FromResult(IsSubstituteOfClass);
@@ -995,6 +999,8 @@ public class TrainingCoreServiceTests
         public void AddTrainingPlanVersion(TrainingPlanVersion version) => Plan?.TrainingPlanVersions.Add(version);
 
         public void AddProgressNote(ProgressNote note) => AddedNotes.Add(note);
+
+        public void AddNotifications(IEnumerable<Notification> notifications) => AddedNotifications.AddRange(notifications);
 
         public void AddAuditLog(AuditLog entry) => AuditLogs.Add(entry);
     }

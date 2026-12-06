@@ -357,6 +357,11 @@ public class TrainingCoreService : ITrainingCoreService
         });
 
         _trainingRepository.AddTrainingPlan(plan);
+
+        // UC44: notify enrolled members who are allowed to view this new training plan.
+        List<int> recipientIds = BuildPlanNotificationRecipients(cls.Enrollments, targetMemberId);
+        AddTrainingPlanNotifications(recipientIds, classId, request.Title.Trim(), isUpdate: false, now);
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created training plan {PlanId} (v1) for class {ClassId}", plan.Id, classId);
@@ -391,16 +396,18 @@ public class TrainingCoreService : ITrainingCoreService
             DateOnly effectiveTo = request.EffectiveTo ?? (plan.Class.EndDate >= effectiveFrom ? plan.Class.EndDate : effectiveFrom);
             EnsureEffectiveRangeInsideClass(plan.Class, effectiveFrom, effectiveTo);
 
+            DateTime now = DateTime.UtcNow;
+            string trimmedTitle = request.Title.Trim();
             var version = new TrainingPlanVersion
             {
                 PlanId = plan.Id,
                 VersionNo = nextVersion,
-                Title = request.Title.Trim(),
+                Title = trimmedTitle,
                 Content = request.Content.Trim(),
                 EffectiveFrom = effectiveFrom,
                 EffectiveTo = effectiveTo,
                 CreatedBy = _currentUser.UserId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = now
             };
 
             _trainingRepository.AddTrainingPlanVersion(version);
@@ -408,6 +415,13 @@ public class TrainingCoreService : ITrainingCoreService
             {
                 plan.TrainingPlanVersions.Add(version);
             }
+
+            // UC44: notify members who can see this plan that a new version was published.
+            IReadOnlyList<int> recipientIds = plan.MemberId.HasValue
+                ? [plan.MemberId.Value]
+                : await _trainingRepository.GetEnrolledMemberIdsAsync(plan.ClassId, innerCt);
+            AddTrainingPlanNotifications(recipientIds, plan.ClassId, trimmedTitle, isUpdate: true, now);
+
             await _unitOfWork.SaveChangesAsync(innerCt);
 
             _logger.LogInformation("Created training plan {PlanId} version v{VersionNo}", plan.Id, nextVersion);
@@ -501,22 +515,42 @@ public class TrainingCoreService : ITrainingCoreService
 
         EnsureCoachOwnsClass(cls);
 
+        if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft)
+        {
+            throw new BusinessException("Không thể thêm nhận xét cho lớp ở trạng thái Nháp hoặc Đã hủy.");
+        }
+
         // UC45 precondition: the member must have a paid (ENROLLED) enrollment in this class.
         if (!cls.Enrollments.Any(e => e.MemberId == request.MemberId))
         {
             throw new BusinessException($"Học viên mã {request.MemberId} chưa ghi danh vào lớp này.");
         }
 
+        DateTime now = DateTime.UtcNow;
+        string trimmedContent = request.Content.Trim();
         var note = new ProgressNote
         {
             ClassId = classId,
             MemberId = request.MemberId,
             CoachId = _currentUser.UserId,
-            Content = request.Content.Trim(),
-            CreatedAt = DateTime.UtcNow
+            Content = trimmedContent,
+            CreatedAt = now
         };
 
         _trainingRepository.AddProgressNote(note);
+
+        // UC45: send an in-app notification to the member about the new progress note.
+        var notification = new Notification
+        {
+            UserId = request.MemberId,
+            EventType = "PROGRESS_NOTE_CREATED",
+            Title = "Nhận xét tiến độ mới",
+            Content = BuildNotificationPreview(trimmedContent, 200),
+            Link = $"/member/my-classes/{classId}",
+            CreatedAt = now
+        };
+        _trainingRepository.AddNotifications([notification]);
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         ProgressNote? refreshed = await _trainingRepository.GetProgressNoteForUpdateAsync(note.Id, ct);
@@ -536,9 +570,10 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy nhận xét tiến độ với mã {id}.");
         }
 
-        if (_currentUser.RoleCode != RoleCodes.Manager && note.CoachId != _currentUser.UserId)
+        // FR-4.11: only the coach who wrote the progress note may edit it.
+        if (note.CoachId != _currentUser.UserId)
         {
-            throw new ForbiddenException("Chỉ tác giả hoặc Quản lý mới được sửa nhận xét này.");
+            throw new ForbiddenException("Chỉ huấn luyện viên tạo nhận xét mới được sửa nhận xét này.");
         }
 
         EnsureProgressNoteStillEditable(note);
@@ -558,9 +593,10 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy nhận xét tiến độ với mã {id}.");
         }
 
-        if (_currentUser.RoleCode != RoleCodes.Manager && note.CoachId != _currentUser.UserId)
+        // FR-4.11: only the coach who wrote the progress note may delete it.
+        if (note.CoachId != _currentUser.UserId)
         {
-            throw new ForbiddenException("Chỉ tác giả hoặc Quản lý mới được xóa nhận xét này.");
+            throw new ForbiddenException("Chỉ huấn luyện viên tạo nhận xét mới được xóa nhận xét này.");
         }
 
         EnsureProgressNoteStillEditable(note);
@@ -844,5 +880,66 @@ public class TrainingCoreService : ITrainingCoreService
             IsEditable = IsSessionEditable(session, DateTime.UtcNow, cutoffTimeText),
             Items = items
         };
+    }
+
+    private static List<int> BuildPlanNotificationRecipients(
+        ICollection<Enrollment> enrollments,
+        int? targetMemberId)
+    {
+        if (targetMemberId.HasValue)
+        {
+            return [targetMemberId.Value];
+        }
+
+        var recipientIds = new HashSet<int>();
+        foreach (Enrollment enrollment in enrollments)
+        {
+            recipientIds.Add(enrollment.MemberId);
+        }
+
+        return recipientIds.ToList();
+    }
+
+    private void AddTrainingPlanNotifications(
+        IEnumerable<int> recipientIds,
+        int classId,
+        string planTitle,
+        bool isUpdate,
+        DateTime nowUtc)
+    {
+        string eventType = isUpdate ? "TRAINING_PLAN_UPDATED" : "TRAINING_PLAN_CREATED";
+        string notificationTitle = isUpdate ? "Kế hoạch tập được cập nhật" : "Kế hoạch tập mới";
+        string notificationContent = isUpdate
+            ? $"Kế hoạch \"{planTitle}\" vừa được cập nhật."
+            : $"Huấn luyện viên vừa tạo kế hoạch \"{planTitle}\".";
+
+        var notifications = new List<Notification>();
+        foreach (int memberId in recipientIds)
+        {
+            notifications.Add(new Notification
+            {
+                UserId = memberId,
+                EventType = eventType,
+                Title = notificationTitle,
+                Content = notificationContent,
+                Link = $"/member/my-classes/{classId}",
+                CreatedAt = nowUtc
+            });
+        }
+
+        if (notifications.Count > 0)
+        {
+            _trainingRepository.AddNotifications(notifications);
+        }
+    }
+
+    private static string BuildNotificationPreview(string text, int maxLength)
+    {
+        if (text.Length <= maxLength)
+        {
+            return text;
+        }
+
+        return text[..maxLength] + "...";
     }
 }

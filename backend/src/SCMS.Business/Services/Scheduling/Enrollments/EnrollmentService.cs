@@ -129,6 +129,18 @@ public class EnrollmentService : IEnrollmentService
                 enrollment.Status = EnrollmentStatuses.Enrolled;
                 enrollment.EnrolledAt = now;
                 _enrollmentRepository.Add(enrollment);
+
+                // SRS notifications table: free class enrollment sends an in-app confirmation.
+                var freeClassNotification = new Notification
+                {
+                    UserId = memberId,
+                    EventType = "FREE_CLASS_ENROLLED",
+                    Title = "Đăng ký lớp miễn phí thành công",
+                    Content = $"Bạn đã đăng ký thành công lớp {cls.Name}.",
+                    Link = $"/member/my-classes/{cls.Id}",
+                    CreatedAt = now
+                };
+                _enrollmentRepository.AddNotification(freeClassNotification);
             }
             else
             {

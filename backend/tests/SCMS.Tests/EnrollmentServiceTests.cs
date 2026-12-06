@@ -376,6 +376,7 @@ public class EnrollmentServiceTests
         public User? Member { get; set; }
         public List<Enrollment> ExistingEnrollments { get; set; } = [];
         public List<Order> Orders { get; } = [];
+        public List<Notification> Notifications { get; } = [];
         public Enrollment? Enrollment { get; set; }
         public List<Session> MemberSessions { get; set; } = [];
         public Dictionary<int, DateTime> FirstSessionStarts { get; set; } = [];
@@ -395,6 +396,7 @@ public class EnrollmentServiceTests
         public Task<IReadOnlyList<Session>> GetCoachSessionsAsync(int coachId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public void Add(Enrollment enrollment) => enrollment.Id = 77;
         public void AddOrder(Order order) { order.Id = 88; Orders.Add(order); }
+        public void AddNotification(Notification notification) => Notifications.Add(notification);
         public void AddAuditLog(AuditLog log) { }
     }
 
