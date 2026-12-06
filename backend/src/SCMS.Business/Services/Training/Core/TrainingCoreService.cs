@@ -196,11 +196,20 @@ public class TrainingCoreService : ITrainingCoreService
             throw new BusinessException("Vui lòng điểm danh trước khi ghi kết quả.");
         }
 
+        var seenMembers = new HashSet<int>();
+        foreach (SessionResultItemInput item in request.Items)
+        {
+            if (!seenMembers.Add(item.MemberId))
+            {
+                throw new BusinessException($"Học viên mã {item.MemberId} bị trùng trong danh sách kết quả.");
+            }
+        }
+
         HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
         Dictionary<int, Attendance> attendanceByMember = session.Attendances.ToDictionary(a => a.MemberId);
         Dictionary<int, SessionResult> existingByMember = session.SessionResults.ToDictionary(r => r.MemberId);
-        var oldValues = new Dictionary<int, short?>();
-        var newValues = new Dictionary<int, short>();
+        var oldValues = new Dictionary<int, object?>();
+        var newValues = new Dictionary<int, object>();
 
         foreach (SessionResultItemInput item in request.Items)
         {
@@ -227,15 +236,15 @@ public class TrainingCoreService : ITrainingCoreService
                 throw new BusinessException("Mỗi học viên có tối đa 10 chỉ số trong một buổi.");
             }
 
-            oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out SessionResult? old)
-                ? old.CompletionLevel
-                : null;
-            newValues[item.MemberId] = item.CompletionLevel;
-
             string? metricsJson = item.Metrics != null
                 ? JsonSerializer.Serialize(item.Metrics, ScmsJsonOptions.Default)
                 : null;
             string? note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
+
+            oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out SessionResult? old)
+                ? new { completionLevel = old.CompletionLevel, note = old.Note, metrics = old.Metrics }
+                : null;
+            newValues[item.MemberId] = new { completionLevel = item.CompletionLevel, note, metrics = metricsJson };
 
             if (existingByMember.TryGetValue(item.MemberId, out SessionResult? existing))
             {
@@ -363,42 +372,50 @@ public class TrainingCoreService : ITrainingCoreService
     {
         await ValidationHelper.ValidateAndThrowAsync(_updatePlanValidator, request, ct);
 
-        TrainingPlan? plan = await _trainingRepository.GetTrainingPlanWithVersionsForUpdateAsync(planId, ct);
-        if (plan == null)
+        TrainingPlanDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {planId}.");
-        }
+            await _unitOfWork.AcquireAdvisoryLockAsync($"training-plan:{planId}", innerCt);
 
-        EnsureCoachOwnsClass(plan.Class);
-        EnsureClassAllowsPlanChanges(plan.Class);
+            TrainingPlan? plan = await _trainingRepository.GetTrainingPlanWithVersionsForUpdateAsync(planId, innerCt);
+            if (plan == null)
+            {
+                throw new NotFoundException($"Không tìm thấy kế hoạch tập với mã {planId}.");
+            }
 
-        int nextVersion = plan.TrainingPlanVersions.Select(v => v.VersionNo).DefaultIfEmpty(0).Max() + 1;
-        DateOnly effectiveFrom = request.EffectiveDate;
-        DateOnly effectiveTo = request.EffectiveTo ?? (plan.Class.EndDate >= effectiveFrom ? plan.Class.EndDate : effectiveFrom);
-        EnsureEffectiveRangeInsideClass(plan.Class, effectiveFrom, effectiveTo);
+            EnsureCoachOwnsClass(plan.Class);
+            EnsureClassAllowsPlanChanges(plan.Class);
 
-        var version = new TrainingPlanVersion
-        {
-            PlanId = plan.Id,
-            VersionNo = nextVersion,
-            Title = request.Title.Trim(),
-            Content = request.Content.Trim(),
-            EffectiveFrom = effectiveFrom,
-            EffectiveTo = effectiveTo,
-            CreatedBy = _currentUser.UserId,
-            CreatedAt = DateTime.UtcNow
-        };
+            int nextVersion = plan.TrainingPlanVersions.Select(v => v.VersionNo).DefaultIfEmpty(0).Max() + 1;
+            DateOnly effectiveFrom = request.EffectiveDate;
+            DateOnly effectiveTo = request.EffectiveTo ?? (plan.Class.EndDate >= effectiveFrom ? plan.Class.EndDate : effectiveFrom);
+            EnsureEffectiveRangeInsideClass(plan.Class, effectiveFrom, effectiveTo);
 
-        _trainingRepository.AddTrainingPlanVersion(version);
-        if (!plan.TrainingPlanVersions.Contains(version))
-        {
-            plan.TrainingPlanVersions.Add(version);
-        }
-        await _unitOfWork.SaveChangesAsync(ct);
+            var version = new TrainingPlanVersion
+            {
+                PlanId = plan.Id,
+                VersionNo = nextVersion,
+                Title = request.Title.Trim(),
+                Content = request.Content.Trim(),
+                EffectiveFrom = effectiveFrom,
+                EffectiveTo = effectiveTo,
+                CreatedBy = _currentUser.UserId,
+                CreatedAt = DateTime.UtcNow
+            };
 
-        _logger.LogInformation("Created training plan {PlanId} version v{VersionNo}", plan.Id, nextVersion);
+            _trainingRepository.AddTrainingPlanVersion(version);
+            if (!plan.TrainingPlanVersions.Contains(version))
+            {
+                plan.TrainingPlanVersions.Add(version);
+            }
+            await _unitOfWork.SaveChangesAsync(innerCt);
 
-        return TrainingPlanDto.From(plan);
+            _logger.LogInformation("Created training plan {PlanId} version v{VersionNo}", plan.Id, nextVersion);
+
+            result = TrainingPlanDto.From(plan);
+        }, ct);
+
+        return result;
     }
 
     public async Task<IReadOnlyList<TrainingPlanVersionDto>> GetTrainingPlanVersionsAsync(
@@ -510,6 +527,7 @@ public class TrainingCoreService : ITrainingCoreService
         EnsureProgressNoteStillEditable(note);
 
         note.Content = request.Content.Trim();
+        note.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
 
         return ProgressNoteDto.From(note);
@@ -707,6 +725,12 @@ public class TrainingCoreService : ITrainingCoreService
 
         if (IsSessionEditable(session, nowUtc, cutoffTimeText))
         {
+            // FR-4.11 / UC42 / UC43: Manager only edits after cutoff (override), not before cutoff.
+            if (_currentUser.RoleCode == RoleCodes.Manager)
+            {
+                throw new ForbiddenException("Quản lý chỉ được chỉnh sửa điểm danh/kết quả sau hạn chốt cuối ngày học.");
+            }
+
             return false;
         }
 

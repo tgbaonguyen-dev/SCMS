@@ -72,7 +72,7 @@ Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.2-20
   - **Custom `AppDbContext.cs` rules (preserve if re-scaffolding with `--force`):** all hand-written `AppDbContext` code is kept in the single `SCMS.Data/AppDbContext.cs` file (no `.Custom.cs` partial file). If anyone re-runs `dotnet ef dbcontext scaffold --force`, restore these 6 items (guarded by `SCMS.Tests/AppDbContextModelTests.cs`):
     1. `AppDbContext : DbContext, IUnitOfWork` (with `using SCMS.Data.Common;`).
     2. `User` → `Membership` (`member_id`), `User` → `Order` (`member_id`), and `Invoice` → `Original` (`original_id`) must be **1:N** (`WithMany` + `ICollection<...>`), because EF scaffolder misreads their partial unique indexes as 1:1 (`WithOne`).
-    3. `xmin` optimistic concurrency (`Property<uint>("xmin").IsRowVersion()`) on `Class`, `Order`, `Payment`, `SystemSetting`.
+    3. `xmin` optimistic concurrency (`Property<uint>("xmin").IsRowVersion()`) on `Class`, `Order`, `Payment`, `SystemSetting`, `Enrollment`, `Membership`, `SupportTicket`, `Room`.
     4. Leaf-only Global Query Filters (`DeletedAt == null`) on `HolidayClosure`, `ProgressNote`, `BodyMeasurement`.
     5. `SaveChangesAsync` override that auto-updates `UpdatedAt = DateTime.UtcNow` on `EntityState.Modified` entities.
     6. Keep the 41 entity files organized in the 7 module folders under `SCMS.Domain/Entities/<Module>/` (`Identity`, `Catalog`, `Scheduling`, `Membership`, `Billing`, `Training`, `SupportSystem`) with shared `namespace SCMS.Domain.Entities;`.

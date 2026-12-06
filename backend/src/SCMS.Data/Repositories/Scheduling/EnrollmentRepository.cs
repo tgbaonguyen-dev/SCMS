@@ -17,7 +17,7 @@ public class EnrollmentRepository : IEnrollmentRepository
     {
         return _db.Classes
             .Include(c => c.Course)
-            .Include(c => c.Sessions.Where(s => s.Status == SessionStatuses.Scheduled))
+            .Include(c => c.Sessions.Where(s => s.Status != SessionStatuses.Cancelled))
             .Include(c => c.Enrollments.Where(e =>
                 e.Status == EnrollmentStatuses.Enrolled || e.Status == EnrollmentStatuses.PendingPayment))
             .AsSplitQuery()
@@ -79,6 +79,7 @@ public class EnrollmentRepository : IEnrollmentRepository
             .AsNoTracking()
             .Where(s =>
                 s.Class.DeletedAt == null &&
+                s.Status != SessionStatuses.Draft &&
                 s.Class.Enrollments.Any(e =>
                     e.MemberId == memberId && e.Status == EnrollmentStatuses.Enrolled));
 

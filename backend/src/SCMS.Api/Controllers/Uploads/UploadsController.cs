@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SCMS.Api.Authentication;
 using SCMS.Api.Uploads;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Interfaces;
@@ -12,6 +14,8 @@ namespace SCMS.Api.Controllers.Uploads;
 [Route("api/uploads")]
 public class UploadsController : ControllerBase
 {
+    // Extra 64 KB buffer for multipart form headers/boundaries; the file itself is strictly capped at 5 MB.
+    private const long _multipartBufferBytes = 64 * 1024;
     private readonly IImageUploadService _uploadService;
 
     public UploadsController(IImageUploadService uploadService)
@@ -21,7 +25,8 @@ public class UploadsController : ControllerBase
 
     [HttpPost("images")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(LocalImageUploadService.MaxFileSizeBytes)]
+    [EnableRateLimiting(AuthRegistration.UploadLimit)]
+    [RequestSizeLimit(LocalImageUploadService.MaxFileSizeBytes + _multipartBufferBytes)]
     public async Task<ActionResult<UploadedImageDto>> UploadImage(
         IFormFile? file,
         [FromForm] string? category,

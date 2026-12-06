@@ -262,15 +262,20 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
     }
 
     public async Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(
-        int coachId,
+        int? coachId,
         int? classId,
         int page,
         int pageSize,
         CancellationToken ct = default)
     {
         IQueryable<AiRecommendation> query = _db.AiRecommendations
-            .AsNoTracking()
-            .Where(a => a.CoachId == coachId);
+            .AsNoTracking();
+
+        if (coachId.HasValue)
+        {
+            int targetCoach = coachId.Value;
+            query = query.Where(a => a.CoachId == targetCoach);
+        }
 
         if (classId.HasValue)
         {

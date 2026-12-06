@@ -67,7 +67,7 @@ public interface ITrainingExtendedRepository
     Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default);
 
     Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(
-        int coachId,
+        int? coachId,
         int? classId,
         int page,
         int pageSize,

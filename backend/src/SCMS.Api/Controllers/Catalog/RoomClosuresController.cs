@@ -20,6 +20,7 @@ public class RoomClosuresController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist + "," + RoleCodes.Coach)]
     public async Task<ActionResult<PagedResult<RoomClosureDto>>> GetList(
         [FromQuery] int? roomId,
         [FromQuery] DateOnly? fromDate,

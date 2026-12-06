@@ -88,18 +88,23 @@ public class SportService : ISportService
             UpdatedAt = now
         };
 
-        _sportRepository.Add(sport);
-        _sportRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "SPORT_CREATED",
-            EntityType = "SPORT",
-            EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = sport.Name,
-            NewValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
-        await _unitOfWork.SaveChangesAsync(ct);
+            _sportRepository.Add(sport);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _sportRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "SPORT_CREATED",
+                EntityType = "SPORT",
+                EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = sport.Name,
+                NewValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation("Created sport {SportId} ({SportName})", sport.Id, sport.Name);
 

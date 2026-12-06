@@ -66,7 +66,7 @@ INSERT INTO member_profiles (
     emergency_contact_name, emergency_contact_phone, ai_consent, ai_consent_at
 )
 SELECT u.id, 'HV00001', DATE '1999-05-15', 'MALE', 'Tăng sức bền tim mạch và bơi ếch đúng kỹ thuật',
-       '[false,false,false,false,false,false,false,false,false]'::jsonb, FALSE, NOW(),
+       '[false,false,false,false,false,false,false,null,false]'::jsonb, FALSE, NOW(),
        'Nguyễn Văn Bình', '0909111222', TRUE, NOW()
 FROM users u
 WHERE u.email = 'member.an@kinetra.local'
@@ -494,14 +494,23 @@ BEGIN
         VALUES (v_ticket_2, v_reception, 'Có bạn nhé, trung tâm dự kiến mở lớp Yoga Sáng K02 vào tuần sau.', 'DONE');
     END IF;
 
+    -- Self-heal old dev databases that still hold pre-PR#69 enum strings or broken notification links.
+    UPDATE support_tickets SET category = 'CLASS' WHERE category = 'GENERAL';
+    UPDATE support_tickets SET status = 'DONE' WHERE status = 'RESOLVED';
+    UPDATE support_ticket_replies SET status_after = 'DONE' WHERE status_after = 'RESOLVED';
+
     -- Notifications (mix of unread and read)
     IF NOT EXISTS (SELECT 1 FROM notifications WHERE user_id = v_member_an) THEN
         INSERT INTO notifications (user_id, event_type, title, content, link, read_at)
         VALUES
-            (v_member_an,  'PAYMENT_SUCCESS',      'Thanh toán thành công',       'Đơn ORD0000002 lớp Bơi Ếch Cơ Bản K01 đã hoàn tất.', '/member/classes', NOW() - INTERVAL '2 days'),
-            (v_member_an,  'TRAINING_PLAN_UPDATED','Kế hoạch tập mới',            'HLV Trần Quang Minh vừa cập nhật giáo án tuần 1-4 cho lớp Bơi.', '/member/classes', NULL),
-            (v_coach_minh, 'TICKET_UPDATED',       'Phiếu hỗ trợ đang xử lý',     'Phiếu báo hỏng phao lưng hồ bơi B1 đã chuyển trạng thái Đang xử lý.', '/coach/tickets', NULL),
-            (1,            'LOW_ENROLLMENT_ALERT', 'Nhắc kiểm tra sĩ số lớp',     'Lớp Bơi Ếch Cơ Bản K01 hiện chưa đạt sĩ số tối thiểu.', '/manager/classes', NULL);
+            (v_member_an,  'PAYMENT_SUCCESS',      'Thanh toán thành công',       'Đơn ORD0000002 lớp Bơi Ếch Cơ Bản K01 đã hoàn tất.', '/member/my-classes', NOW() - INTERVAL '2 days'),
+            (v_member_an,  'TRAINING_PLAN_UPDATED','Kế hoạch tập mới',            'HLV Trần Quang Minh vừa cập nhật giáo án tuần 1-4 cho lớp Bơi.', '/member/my-classes', NULL),
+            (v_coach_minh, 'TICKET_UPDATED',       'Phiếu hỗ trợ đang xử lý',     'Phiếu báo hỏng phao lưng hồ bơi B1 đã chuyển trạng thái Đang xử lý.', '/coach/sessions', NULL),
+            (1,            'LOW_ENROLLMENT_ALERT', 'Nhắc kiểm tra sĩ số lớp',     'Lớp Bơi Ếch Cơ Bản K01 hiện chưa đạt sĩ số tối thiểu.', '/manager/courses', NULL);
+    ELSE
+        UPDATE notifications SET link = '/member/my-classes' WHERE link = '/member/classes';
+        UPDATE notifications SET link = '/coach/sessions' WHERE link = '/coach/tickets';
+        UPDATE notifications SET link = '/manager/courses' WHERE link = '/manager/classes';
     END IF;
 END $$;
 
@@ -599,10 +608,10 @@ BEGIN
         INSERT INTO training_plan_versions (plan_id, version_no, title, content, effective_from, effective_to, created_by)
         VALUES
             (v_plan_class, 1, 'Giáo án Bơi Ếch Tuần 1-2',
-             '1. Khởi động trên cạn 10 phút\n2. Thở bóng dưới nước 15 phút\n3. Đập chân ếch bám thành 20 phút',
+             E'1. Khởi động trên cạn 10 phút\n2. Thở bóng dưới nước 15 phút\n3. Đập chân ếch bám thành 20 phút',
              CURRENT_DATE, CURRENT_DATE + 14, v_coach_minh),
             (v_plan_class, 2, 'Giáo án Bơi Ếch Tuần 1-2 (Cập nhật)',
-             '1. Khởi động trên cạn 10 phút\n2. Thở bóng + nổi sấp 15 phút\n3. Đập chân ếch với ván 4x25m\n4. Giãn cơ 8 phút',
+             E'1. Khởi động trên cạn 10 phút\n2. Thở bóng + nổi sấp 15 phút\n3. Đập chân ếch với ván 4x25m\n4. Giãn cơ 8 phút',
              CURRENT_DATE, CURRENT_DATE + 14, v_coach_minh);
 
         INSERT INTO training_plans (class_id, member_id, created_by)
@@ -615,6 +624,19 @@ BEGIN
              'Tập nhịp thở 3 giây hít vào - 5 giây thở ra dưới nước, lặp 3 hiệp x 10 lần.',
              CURRENT_DATE, CURRENT_DATE + 14, v_coach_minh);
     END IF;
+
+    -- Self-heal literal "\n" sequences in existing dev DB training_plan_versions rows.
+    UPDATE training_plan_versions
+    SET content = REPLACE(content, '\n', CHR(10))
+    WHERE content LIKE '%\n%';
+
+    -- Self-heal male PAR-Q+ Q8 (pregnancy) to null per FR-1.24.
+    UPDATE member_profiles
+    SET health_answers = jsonb_set(health_answers, '{7}', 'null'::jsonb)
+    WHERE gender <> 'FEMALE'
+      AND jsonb_typeof(health_answers) = 'array'
+      AND jsonb_array_length(health_answers) > 7
+      AND health_answers->7 <> 'null'::jsonb;
 
     -- Progress Notes
     IF v_cls_swim IS NOT NULL AND NOT EXISTS (SELECT 1 FROM progress_notes WHERE class_id = v_cls_swim) THEN

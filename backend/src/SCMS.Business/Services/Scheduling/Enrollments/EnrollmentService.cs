@@ -76,116 +76,126 @@ public class EnrollmentService : IEnrollmentService
             throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
         }
 
-        Class? cls = await _enrollmentRepository.GetClassForEnrollmentAsync(request.ClassId, ct);
-        if (cls == null)
+        EnrollmentResultDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy lớp học với mã {request.ClassId}.");
-        }
+            // Serialize per-member enrollments to prevent concurrent BR-2 (overlap) and BR-9 (same sport) bypasses.
+            await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{memberId}", innerCt);
 
-        if (cls.Status != ClassStatuses.Open)
-        {
-            throw new BusinessException("Lớp học hiện không ở trạng thái mở đăng ký (OPEN).");
-        }
-
-        DateTime now = DateTime.UtcNow;
-        DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
-        if (firstSessionStart.HasValue && firstSessionStart.Value <= now)
-        {
-            throw new BusinessException("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
-        }
-
-        if (cls.Enrollments.Count >= cls.Capacity)
-        {
-            throw new ConflictException($"Lớp '{cls.Name}' đã hết chỗ.");
-        }
-
-        if (cls.Enrollments.Any(e => e.MemberId == memberId))
-        {
-            throw new ConflictException("Học viên đã đăng ký hoặc đang có đơn chờ thanh toán cho lớp này.");
-        }
-
-        await ValidateMemberClassRulesAsync(memberId, cls, ct);
-
-        // Touch Class.UpdatedAt so PostgreSQL xmin RowVersion guards against concurrent last-seat overselling.
-        cls.UpdatedAt = now;
-
-        var enrollment = new Enrollment
-        {
-            ClassId = cls.Id,
-            MemberId = memberId,
-            CreatedBy = _currentUser.UserId,
-            CreatedAt = now
-        };
-
-        Order? order = null;
-        if (cls.Price == 0)
-        {
-            enrollment.Status = EnrollmentStatuses.Enrolled;
-            enrollment.EnrolledAt = now;
-            _enrollmentRepository.Add(enrollment);
-        }
-        else
-        {
-            int expiryMinutes = await _classRepository.GetSettingIntAsync("payment.order_expiry_minutes", 15, ct);
-            string orderCode = await GenerateUniqueOrderCodeAsync(ct);
-
-            enrollment.Status = EnrollmentStatuses.PendingPayment;
-            order = new Order
+            Class? cls = await _enrollmentRepository.GetClassForEnrollmentAsync(request.ClassId, innerCt);
+            if (cls == null)
             {
-                OrderCode = orderCode,
+                throw new NotFoundException($"Không tìm thấy lớp học với mã {request.ClassId}.");
+            }
+
+            if (cls.Status != ClassStatuses.Open)
+            {
+                throw new BusinessException("Lớp học hiện không ở trạng thái mở đăng ký.");
+            }
+
+            DateTime now = DateTime.UtcNow;
+            DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
+            if (firstSessionStart.HasValue && firstSessionStart.Value <= now)
+            {
+                throw new BusinessException("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
+            }
+
+            if (cls.Enrollments.Count >= cls.Capacity)
+            {
+                throw new ConflictException($"Lớp '{cls.Name}' đã hết chỗ.");
+            }
+
+            if (cls.Enrollments.Any(e => e.MemberId == memberId))
+            {
+                throw new ConflictException("Học viên đã đăng ký hoặc đang có đơn chờ thanh toán cho lớp này.");
+            }
+
+            await ValidateMemberClassRulesAsync(memberId, cls, innerCt);
+
+            // Touch Class.UpdatedAt so PostgreSQL xmin RowVersion guards against concurrent last-seat overselling.
+            cls.UpdatedAt = now;
+
+            var enrollment = new Enrollment
+            {
+                ClassId = cls.Id,
                 MemberId = memberId,
-                OrderType = OrderTypes.Class,
-                Enrollment = enrollment,
-                Amount = cls.Price,
-                Status = OrderStatuses.Pending,
-                ExpiresAt = now.AddMinutes(expiryMinutes),
-                // TODO: populate QrContent/ProviderRef via IPaymentGateway once Payments module merges.
                 CreatedBy = _currentUser.UserId,
                 CreatedAt = now
             };
 
-            _enrollmentRepository.Add(enrollment);
-            _enrollmentRepository.AddOrder(order);
-        }
-
-        if (_currentUser.RoleCode != RoleCodes.Member)
-        {
-            _enrollmentRepository.AddAuditLog(new AuditLog
+            Order? order = null;
+            if (cls.Price == 0)
             {
-                ActorId = _currentUser.UserId,
-                Action = "ENROLLMENT_CREATED_ON_BEHALF",
-                EntityType = "ENROLLMENT",
-                EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = cls.Name,
-                NewValues = JsonSerializer.Serialize(new
+                enrollment.Status = EnrollmentStatuses.Enrolled;
+                enrollment.EnrolledAt = now;
+                _enrollmentRepository.Add(enrollment);
+            }
+            else
+            {
+                int expiryMinutes = await _classRepository.GetSettingIntAsync("payment.order_expiry_minutes", 15, innerCt);
+                string orderCode = await GenerateUniqueOrderCodeAsync(innerCt);
+
+                enrollment.Status = EnrollmentStatuses.PendingPayment;
+                order = new Order
                 {
-                    classId = cls.Id,
-                    memberId,
-                    status = enrollment.Status,
-                    orderCode = order?.OrderCode
-                }, ScmsJsonOptions.Default),
-                CreatedAt = now
-            });
-        }
+                    OrderCode = orderCode,
+                    MemberId = memberId,
+                    OrderType = OrderTypes.Class,
+                    Enrollment = enrollment,
+                    Amount = cls.Price,
+                    Status = OrderStatuses.Pending,
+                    ExpiresAt = now.AddMinutes(expiryMinutes),
+                    // TODO: populate QrContent/ProviderRef via IPaymentGateway once Payments module merges.
+                    CreatedBy = _currentUser.UserId,
+                    CreatedAt = now
+                };
 
-        await _unitOfWork.SaveChangesAsync(ct);
+                _enrollmentRepository.Add(enrollment);
+                _enrollmentRepository.AddOrder(order);
+            }
 
-        _logger.LogInformation(
-            "Created enrollment {EnrollmentId} for member {MemberId} in class {ClassId} (status={Status})",
-            enrollment.Id, memberId, cls.Id, enrollment.Status);
+            if (_currentUser.RoleCode != RoleCodes.Member)
+            {
+                await _unitOfWork.SaveChangesAsync(innerCt);
+                _enrollmentRepository.AddAuditLog(new AuditLog
+                {
+                    ActorId = _currentUser.UserId,
+                    Action = "ENROLLMENT_CREATED_ON_BEHALF",
+                    EntityType = "ENROLLMENT",
+                    EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
+                    EntityCode = cls.Name,
+                    NewValues = JsonSerializer.Serialize(new
+                    {
+                        classId = cls.Id,
+                        memberId,
+                        status = enrollment.Status,
+                        orderCode = order?.OrderCode
+                    }, ScmsJsonOptions.Default),
+                    CreatedAt = now
+                });
+            }
 
-        return new EnrollmentResultDto
-        {
-            EnrollmentId = enrollment.Id,
-            ClassId = cls.Id,
-            ClassName = cls.Name,
-            MemberId = memberId,
-            Status = enrollment.Status,
-            OrderId = order?.Id,
-            OrderCode = order?.OrderCode,
-            Amount = order?.Amount,
-            ExpiresAt = order?.ExpiresAt
-        };
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _logger.LogInformation(
+                "Created enrollment {EnrollmentId} for member {MemberId} in class {ClassId} (status={Status})",
+                enrollment.Id, memberId, cls.Id, enrollment.Status);
+
+            result = new EnrollmentResultDto
+            {
+                EnrollmentId = enrollment.Id,
+                ClassId = cls.Id,
+                ClassName = cls.Name,
+                MemberId = memberId,
+                Status = enrollment.Status,
+                OrderId = order?.Id,
+                OrderCode = order?.OrderCode,
+                Amount = order?.Amount,
+                ExpiresAt = order?.ExpiresAt
+            };
+        }, ct);
+
+        return result;
     }
 
     public async Task<EnrollmentResultDto> CancelAsync(
@@ -210,6 +220,15 @@ public class EnrollmentService : IEnrollmentService
         if (enrollment.Status == EnrollmentStatuses.AwaitingChoice)
         {
             throw new BusinessException("Lớp đã bị hủy, vui lòng chọn phương án.");
+        }
+
+        if (enrollment.Status == EnrollmentStatuses.Enrolled &&
+            (enrollment.Class.Status == ClassStatuses.Ongoing ||
+             enrollment.Class.Status == ClassStatuses.Finished ||
+             enrollment.Class.Status == ClassStatuses.Cancelled ||
+             (firstSessionStart.HasValue && firstSessionStart.Value <= now)))
+        {
+            throw new BusinessException("Lớp đã khai giảng, không thể hủy đăng ký.");
         }
 
         if (!CanCancelEnrollment(enrollment.Status, firstSessionStart, now))
@@ -277,63 +296,165 @@ public class EnrollmentService : IEnrollmentService
     {
         await ValidationHelper.ValidateAndThrowAsync(_choiceValidator, request, ct);
 
-        Enrollment? enrollment = await _enrollmentRepository.GetByIdForUpdateAsync(id, ct);
-        if (enrollment == null)
+        EnrollmentResultDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
-        }
-
-        if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
-        {
-            throw new ForbiddenException("Bạn không có quyền chọn phương án cho đăng ký của người khác.");
-        }
-
-        DateTime now = DateTime.UtcNow;
-        bool isManager = _currentUser.RoleCode == RoleCodes.Manager;
-
-        // UC33 / BR-6: after 7 days the enrollment becomes PENDING_DECISION and only the Manager may decide.
-        if (enrollment.Status == EnrollmentStatuses.PendingDecision)
-        {
-            if (!isManager)
+            Enrollment? enrollment = await _enrollmentRepository.GetByIdForUpdateAsync(id, innerCt);
+            if (enrollment == null)
             {
-                if (_currentUser.RoleCode == RoleCodes.Receptionist)
+                throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
+            }
+
+            // Serialize per-member choices to prevent simultaneous REFUND + TRANSFER or double TRANSFER.
+            await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{enrollment.MemberId}", innerCt);
+
+            if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
+            {
+                throw new ForbiddenException("Bạn không có quyền chọn phương án cho đăng ký của người khác.");
+            }
+
+            DateTime now = DateTime.UtcNow;
+            bool isManager = _currentUser.RoleCode == RoleCodes.Manager;
+
+            // UC33 / BR-6: after 7 days the enrollment becomes PENDING_DECISION and only the Manager may decide.
+            if (enrollment.Status == EnrollmentStatuses.PendingDecision)
+            {
+                if (!isManager)
                 {
-                    throw new BusinessException("Đăng ký quá hạn chọn do Quản lý xử lý.");
+                    if (_currentUser.RoleCode == RoleCodes.Receptionist)
+                    {
+                        throw new BusinessException("Đăng ký quá hạn chọn do Quản lý xử lý.");
+                    }
+
+                    throw new BusinessException("Đăng ký này không còn chờ chọn.");
+                }
+            }
+            else if (enrollment.Status != EnrollmentStatuses.AwaitingChoice)
+            {
+                throw new BusinessException(
+                    $"Đăng ký này không còn chờ chọn (trạng thái hiện tại: {enrollment.Status}).");
+            }
+
+            // The daily job may not have moved an expired AWAITING_CHOICE yet; members and receptionists are still blocked.
+            if (!isManager &&
+                enrollment.Status == EnrollmentStatuses.AwaitingChoice &&
+                enrollment.ChoiceDeadline.HasValue &&
+                now > enrollment.ChoiceDeadline.Value)
+            {
+                throw new BusinessException("Đã quá hạn chọn phương án, vui lòng liên hệ trung tâm");
+            }
+
+            // Pay-the-difference transfer keeps the source enrollment waiting; block a second choice meanwhile.
+            bool hasPendingTransfer = enrollment.OrderSourceEnrollments.Any(o =>
+                o.Enrollment != null && o.Enrollment.Status == EnrollmentStatuses.PendingPayment);
+            if (hasPendingTransfer)
+            {
+                throw new ConflictException(
+                    "Đăng ký đang có yêu cầu chuyển lớp chờ thanh toán chênh lệch. Vui lòng thanh toán hoặc chờ đơn hết hạn.");
+            }
+
+            string previousStatus = enrollment.Status;
+            string choice = request.Choice.Trim().ToUpperInvariant();
+
+            if (choice == "REFUND")
+            {
+                enrollment.Status = EnrollmentStatuses.AwaitingRefund;
+                if (isManager)
+                {
+                    _enrollmentRepository.AddAuditLog(new AuditLog
+                    {
+                        ActorId = _currentUser.UserId,
+                        Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                        EntityType = "ENROLLMENT",
+                        EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
+                        EntityCode = enrollment.Class.Name,
+                        OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
+                        NewValues = JsonSerializer.Serialize(new { choice = "REFUND", status = enrollment.Status }, ScmsJsonOptions.Default),
+                        CreatedAt = now
+                    });
                 }
 
-                throw new BusinessException("Đăng ký này không còn chờ chọn.");
+                await _unitOfWork.SaveChangesAsync(innerCt);
+
+                result = new EnrollmentResultDto
+                {
+                    EnrollmentId = enrollment.Id,
+                    ClassId = enrollment.ClassId,
+                    ClassName = enrollment.Class.Name,
+                    MemberId = enrollment.MemberId,
+                    Status = enrollment.Status
+                };
+                return;
             }
-        }
-        else if (enrollment.Status != EnrollmentStatuses.AwaitingChoice)
-        {
-            throw new BusinessException(
-                $"Đăng ký này không còn chờ chọn (trạng thái hiện tại: {enrollment.Status}).");
-        }
 
-        // The daily job may not have moved an expired AWAITING_CHOICE yet; members and receptionists are still blocked.
-        if (!isManager &&
-            enrollment.Status == EnrollmentStatuses.AwaitingChoice &&
-            enrollment.ChoiceDeadline.HasValue &&
-            now > enrollment.ChoiceDeadline.Value)
-        {
-            throw new BusinessException("Đã quá hạn chọn phương án, vui lòng liên hệ trung tâm");
-        }
+            Class? targetClass = await _enrollmentRepository.GetClassForEnrollmentAsync(request.TargetClassId!.Value, innerCt);
+            if (targetClass == null)
+            {
+                throw new NotFoundException($"Không tìm thấy lớp đích với mã {request.TargetClassId}.");
+            }
 
-        // Pay-the-difference transfer keeps the source enrollment waiting; block a second choice meanwhile.
-        bool hasPendingTransfer = enrollment.OrderSourceEnrollments.Any(o =>
-            o.Enrollment != null && o.Enrollment.Status == EnrollmentStatuses.PendingPayment);
-        if (hasPendingTransfer)
-        {
-            throw new ConflictException(
-                "Đăng ký đang có yêu cầu chuyển lớp chờ thanh toán chênh lệch. Vui lòng thanh toán hoặc chờ đơn hết hạn.");
-        }
+            if (targetClass.Status != ClassStatuses.Open)
+            {
+                throw new BusinessException("Lớp đích không ở trạng thái mở đăng ký.");
+            }
 
-        string previousStatus = enrollment.Status;
-        string choice = request.Choice.Trim().ToUpperInvariant();
+            DateTime? targetFirstSession = GetFirstActiveSessionStart(targetClass.Sessions);
+            if (targetFirstSession.HasValue && targetFirstSession.Value <= now)
+            {
+                throw new BusinessException("Lớp đích đã bắt đầu buổi đầu tiên, không thể chuyển sang.");
+            }
 
-        if (choice == "REFUND")
-        {
-            enrollment.Status = EnrollmentStatuses.AwaitingRefund;
+            if (targetClass.Enrollments.Count >= targetClass.Capacity)
+            {
+                throw new ConflictException($"Lớp '{targetClass.Name}' đã hết chỗ.");
+            }
+
+            await ValidateMemberClassRulesAsync(enrollment.MemberId, targetClass, innerCt);
+
+            long priceDiff = targetClass.Price - enrollment.Class.Price;
+            targetClass.UpdatedAt = now;
+
+            var transferredEnrollment = new Enrollment
+            {
+                ClassId = targetClass.Id,
+                MemberId = enrollment.MemberId,
+                CreatedBy = _currentUser.UserId,
+                CreatedAt = now
+            };
+
+            Order? diffOrder = null;
+            if (priceDiff <= 0)
+            {
+                transferredEnrollment.Status = EnrollmentStatuses.Enrolled;
+                transferredEnrollment.EnrolledAt = now;
+                enrollment.Status = EnrollmentStatuses.Transferred;
+                enrollment.TransferredTo = transferredEnrollment;
+                _enrollmentRepository.Add(transferredEnrollment);
+            }
+            else
+            {
+                int expiryMinutes = await _classRepository.GetSettingIntAsync("payment.order_expiry_minutes", 15, innerCt);
+                string orderCode = await GenerateUniqueOrderCodeAsync(innerCt);
+
+                transferredEnrollment.Status = EnrollmentStatuses.PendingPayment;
+                diffOrder = new Order
+                {
+                    OrderCode = orderCode,
+                    MemberId = enrollment.MemberId,
+                    OrderType = OrderTypes.ClassDifference,
+                    Enrollment = transferredEnrollment,
+                    SourceEnrollmentId = enrollment.Id,
+                    Amount = priceDiff,
+                    Status = OrderStatuses.Pending,
+                    ExpiresAt = now.AddMinutes(expiryMinutes),
+                    CreatedBy = _currentUser.UserId,
+                    CreatedAt = now
+                };
+
+                _enrollmentRepository.Add(transferredEnrollment);
+                _enrollmentRepository.AddOrder(diffOrder);
+            }
+
             if (isManager)
             {
                 _enrollmentRepository.AddAuditLog(new AuditLog
@@ -344,122 +465,36 @@ public class EnrollmentService : IEnrollmentService
                     EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
                     EntityCode = enrollment.Class.Name,
                     OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
-                    NewValues = JsonSerializer.Serialize(new { choice = "REFUND", status = enrollment.Status }, ScmsJsonOptions.Default),
+                    NewValues = JsonSerializer.Serialize(new
+                    {
+                        choice = "TRANSFER",
+                        targetClassId = targetClass.Id,
+                        priceDiff,
+                        status = transferredEnrollment.Status
+                    }, ScmsJsonOptions.Default),
                     CreatedAt = now
                 });
             }
 
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(innerCt);
 
-            return new EnrollmentResultDto
+            result = new EnrollmentResultDto
             {
                 EnrollmentId = enrollment.Id,
-                ClassId = enrollment.ClassId,
-                ClassName = enrollment.Class.Name,
+                ClassId = targetClass.Id,
+                ClassName = targetClass.Name,
                 MemberId = enrollment.MemberId,
-                Status = enrollment.Status
+                Status = transferredEnrollment.Status,
+                OrderId = diffOrder?.Id,
+                OrderCode = diffOrder?.OrderCode,
+                Amount = diffOrder?.Amount,
+                ExpiresAt = diffOrder?.ExpiresAt,
+                PriceDiff = priceDiff,
+                TransferredToEnrollmentId = transferredEnrollment.Id
             };
-        }
+        }, ct);
 
-        Class? targetClass = await _enrollmentRepository.GetClassForEnrollmentAsync(request.TargetClassId!.Value, ct);
-        if (targetClass == null)
-        {
-            throw new NotFoundException($"Không tìm thấy lớp đích với mã {request.TargetClassId}.");
-        }
-
-        if (targetClass.Status != ClassStatuses.Open)
-        {
-            throw new BusinessException("Lớp đích không ở trạng thái mở đăng ký (OPEN).");
-        }
-
-        if (targetClass.Enrollments.Count >= targetClass.Capacity)
-        {
-            throw new ConflictException($"Lớp '{targetClass.Name}' đã hết chỗ.");
-        }
-
-        await ValidateMemberClassRulesAsync(enrollment.MemberId, targetClass, ct);
-
-        long priceDiff = targetClass.Price - enrollment.Class.Price;
-        targetClass.UpdatedAt = now;
-
-        var transferredEnrollment = new Enrollment
-        {
-            ClassId = targetClass.Id,
-            MemberId = enrollment.MemberId,
-            CreatedBy = _currentUser.UserId,
-            CreatedAt = now
-        };
-
-        Order? diffOrder = null;
-        if (priceDiff <= 0)
-        {
-            transferredEnrollment.Status = EnrollmentStatuses.Enrolled;
-            transferredEnrollment.EnrolledAt = now;
-            enrollment.Status = EnrollmentStatuses.Transferred;
-            enrollment.TransferredTo = transferredEnrollment;
-            _enrollmentRepository.Add(transferredEnrollment);
-        }
-        else
-        {
-            int expiryMinutes = await _classRepository.GetSettingIntAsync("payment.order_expiry_minutes", 15, ct);
-            string orderCode = await GenerateUniqueOrderCodeAsync(ct);
-
-            transferredEnrollment.Status = EnrollmentStatuses.PendingPayment;
-            diffOrder = new Order
-            {
-                OrderCode = orderCode,
-                MemberId = enrollment.MemberId,
-                OrderType = OrderTypes.ClassDifference,
-                Enrollment = transferredEnrollment,
-                SourceEnrollmentId = enrollment.Id,
-                Amount = priceDiff,
-                Status = OrderStatuses.Pending,
-                ExpiresAt = now.AddMinutes(expiryMinutes),
-                CreatedBy = _currentUser.UserId,
-                CreatedAt = now
-            };
-
-            _enrollmentRepository.Add(transferredEnrollment);
-            _enrollmentRepository.AddOrder(diffOrder);
-        }
-
-        if (isManager)
-        {
-            _enrollmentRepository.AddAuditLog(new AuditLog
-            {
-                ActorId = _currentUser.UserId,
-                Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
-                EntityType = "ENROLLMENT",
-                EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = enrollment.Class.Name,
-                OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
-                NewValues = JsonSerializer.Serialize(new
-                {
-                    choice = "TRANSFER",
-                    targetClassId = targetClass.Id,
-                    priceDiff,
-                    status = transferredEnrollment.Status
-                }, ScmsJsonOptions.Default),
-                CreatedAt = now
-            });
-        }
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return new EnrollmentResultDto
-        {
-            EnrollmentId = enrollment.Id,
-            ClassId = targetClass.Id,
-            ClassName = targetClass.Name,
-            MemberId = enrollment.MemberId,
-            Status = transferredEnrollment.Status,
-            OrderId = diffOrder?.Id,
-            OrderCode = diffOrder?.OrderCode,
-            Amount = diffOrder?.Amount,
-            ExpiresAt = diffOrder?.ExpiresAt,
-            PriceDiff = priceDiff,
-            TransferredToEnrollmentId = transferredEnrollment.Id
-        };
+        return result;
     }
 
     public async Task<MemberDashboardDto> GetMyDashboardAsync(CancellationToken ct = default)
@@ -476,13 +511,14 @@ public class EnrollmentService : IEnrollmentService
         IReadOnlyDictionary<int, DateTime> firstSessionStarts = await _enrollmentRepository.GetFirstActiveSessionStartsAsync(
             sessions.Select(s => s.ClassId).Distinct().ToList(), ct);
 
+        CultureInfo viCulture = CultureInfo.GetCultureInfo("vi-VN");
         var todos = new List<MemberTodoItemDto>();
         foreach (Order order in pendingOrders)
         {
             todos.Add(new MemberTodoItemDto
             {
                 Type = "PENDING_ORDER",
-                Title = $"Thanh toán đơn {order.OrderCode} ({order.Amount:N0} đ)",
+                Title = $"Thanh toán đơn {order.OrderCode} ({order.Amount.ToString("N0", viCulture)} ₫)",
                 ReferenceId = order.Id,
                 Deadline = order.ExpiresAt
             });
@@ -501,7 +537,11 @@ public class EnrollmentService : IEnrollmentService
 
         return new MemberDashboardDto
         {
-            UpcomingSessions = sessions.Take(10).Select(s => MapMemberSession(s, now, firstSessionStarts)).ToList(),
+            UpcomingSessions = sessions
+                .Where(s => s.Status == SessionStatuses.Scheduled)
+                .Take(10)
+                .Select(s => MapMemberSession(s, now, firstSessionStarts))
+                .ToList(),
             ActiveMembership = activeMembership == null
                 ? null
                 : new MemberActiveMembershipSummaryDto

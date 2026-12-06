@@ -30,4 +30,6 @@ public interface IMembershipRepository
     void AddAdjustment(MembershipAdjustment adjustment);
 
     void AddAuditLog(AuditLog log);
+
+    void AddNotification(Notification notification) { }
 }

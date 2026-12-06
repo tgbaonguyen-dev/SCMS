@@ -49,8 +49,9 @@ public class MembershipsController : ControllerBase
     }
 
     // TODO: tighten to [RequirePermission("membership.adjust")] once dynamic RBAC (UC13) merges.
+    // SRS defaults membership.adjust OFF for Receptionist, so keep Manager-only until dynamic RBAC is active.
     [HttpPost("{id:int}/adjust-days")]
-    [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Receptionist)]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<MembershipItemDto>> AdjustDays(
         int id,
         [FromBody] AdjustMembershipDaysRequest request,

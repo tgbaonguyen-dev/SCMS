@@ -53,7 +53,7 @@ public class SportServiceTests
         Assert.Equal("Yoga", result.Name);
         Assert.Equal("Lớp yoga cơ bản", result.Description);
         Assert.Equal(ActiveStatuses.Active, result.Status);
-        Assert.Equal(1, uow.SaveCalls);
+        Assert.Equal(2, uow.SaveCalls);
     }
 
     [Fact]

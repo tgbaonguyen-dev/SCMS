@@ -309,7 +309,9 @@ public class TrainingExtendedServiceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => service.CreateAiRecommendationAsync(new CreateAiRecommendationRequest { ClassId = 3, Scope = "CLASS" }, cts.Token));
 
-        Assert.Empty(repo.AddedRecommendations);
+        AiRecommendation cancelled = Assert.Single(repo.AddedRecommendations);
+        Assert.Equal(AiStatuses.Failed, cancelled.Status);
+        Assert.False(cancelled.CountsTowardLimit);
     }
 
     [Fact]
@@ -341,7 +343,7 @@ public class TrainingExtendedServiceTests
         var otherRepo = new FakeExtendedRepository { ClassForAi = CreateAiClass(consent: true) };
         var otherService = CreateService(otherRepo, new StubCurrentUser(1, RoleCodes.Coach),
             aiClient: new FakeAiClient { ExceptionToThrow = new InvalidOperationException("bad json") });
-        await Assert.ThrowsAsync<BusinessException>(
+        await Assert.ThrowsAsync<ServiceUnavailableException>(
             () => otherService.CreateAiRecommendationAsync(new CreateAiRecommendationRequest { ClassId = 3, Scope = "CLASS" }));
 
         Assert.Equal(AiStatuses.Failed, Assert.Single(rateRepo.AddedRecommendations).Status);
@@ -687,7 +689,7 @@ public class TrainingExtendedServiceTests
 
         public Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default) => Task.FromResult(ClassForAi);
 
-        public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int coachId, int? classId, int page, int pageSize, CancellationToken ct = default)
+        public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int? coachId, int? classId, int page, int pageSize, CancellationToken ct = default)
             => Task.FromResult<(IReadOnlyList<AiRecommendation>, int)>(([], 0));
 
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<AiRecommendation?>(null);

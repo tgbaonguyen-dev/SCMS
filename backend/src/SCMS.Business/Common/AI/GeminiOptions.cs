@@ -28,4 +28,10 @@ public class GeminiOptions
 
     /// <summary>Minimum delay in seconds between consecutive calls to Gemini on the shared key.</summary>
     public int MinDelayBetweenCallsSeconds { get; set; } = 5;
+
+    /// <summary>Thinking effort level for Gemini Interactions API (default: "low" to stay well under 60s timeout).</summary>
+    public string ThinkingLevel { get; set; } = "low";
+
+    /// <summary>Upper bound for generated tokens to keep responses fast and bounded.</summary>
+    public int MaxOutputTokens { get; set; } = 2048;
 }

@@ -157,6 +157,7 @@ public class EnrollmentServiceTests
     public async Task CancelAsyncRejectsEnrolledAfterFirstActiveSessionStarted()
     {
         Enrollment enrollment = BuildEnrollment(EnrollmentStatuses.Enrolled, memberId: 10);
+        enrollment.Class.Status = ClassStatuses.Open;
         enrollment.Class.Sessions =
         [
             new Session { Id = 1, StartsAt = DateTime.UtcNow.AddDays(-2), Status = SessionStatuses.Cancelled },
@@ -175,6 +176,7 @@ public class EnrollmentServiceTests
     public async Task CancelAsyncAllowsEnrolledWhenOnlyCancelledSessionHasStarted()
     {
         Enrollment enrollment = BuildEnrollment(EnrollmentStatuses.Enrolled, memberId: 10);
+        enrollment.Class.Status = ClassStatuses.Open;
         enrollment.Class.Sessions =
         [
             new Session { Id = 1, StartsAt = DateTime.UtcNow.AddDays(-2), Status = SessionStatuses.Cancelled },

@@ -1675,6 +1675,10 @@ public partial class AppDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<Order>().Property<uint>("xmin").IsRowVersion();
         modelBuilder.Entity<Payment>().Property<uint>("xmin").IsRowVersion();
         modelBuilder.Entity<SystemSetting>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<Enrollment>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<Membership>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<SupportTicket>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<Room>().Property<uint>("xmin").IsRowVersion();
 
         // Global soft-delete filters only for leaf entities (no required child FKs).
         // Parent catalog tables (Sport, Course, MembershipPlan, Class) intentionally filter
@@ -1707,5 +1711,41 @@ public partial class AppDbContext : DbContext, IUnitOfWork
         }
 
         return base.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs multi-step writes atomically inside a PostgreSQL transaction.
+    /// Participates in an ambient transaction if one is already open.
+    /// </summary>
+    public async Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> action,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational() || Database.CurrentTransaction != null)
+        {
+            await action(cancellationToken);
+            return;
+        }
+
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await action(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Acquires a PostgreSQL transaction-scoped advisory lock keyed by lockKey.
+    /// </summary>
+    public async Task AcquireAdvisoryLockAsync(
+        string lockKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational())
+        {
+            return;
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))",
+            cancellationToken);
     }
 }

@@ -86,18 +86,23 @@ public class EquipmentService : IEquipmentService
             UpdatedAt = now
         };
 
-        _equipmentRepository.Add(equipment);
-        _equipmentRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "EQUIPMENT_CREATED",
-            EntityType = "EQUIPMENT",
-            EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = equipment.Name,
-            NewValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
-        await _unitOfWork.SaveChangesAsync(ct);
+            _equipmentRepository.Add(equipment);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _equipmentRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "EQUIPMENT_CREATED",
+                EntityType = "EQUIPMENT",
+                EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = equipment.Name,
+                NewValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation("Created equipment {EquipmentId} ({EquipmentName})", equipment.Id, equipment.Name);
 

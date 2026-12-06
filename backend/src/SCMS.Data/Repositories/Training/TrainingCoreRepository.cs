@@ -132,7 +132,7 @@ public class TrainingCoreRepository : ITrainingCoreRepository
     {
         IQueryable<TrainingPlan> query = _db.TrainingPlans
             .AsNoTracking()
-            .Where(tp => tp.ClassId == classId);
+            .Where(tp => tp.ClassId == classId && tp.Class.DeletedAt == null);
 
         if (restrictToMemberId && memberId.HasValue)
         {
@@ -161,7 +161,7 @@ public class TrainingCoreRepository : ITrainingCoreRepository
             .Include(tp => tp.Member)
             .Include(tp => tp.TrainingPlanVersions)
             .AsSplitQuery()
-            .FirstOrDefaultAsync(tp => tp.Id == id, ct);
+            .FirstOrDefaultAsync(tp => tp.Id == id && tp.Class.DeletedAt == null, ct);
     }
 
     public Task<TrainingPlan?> GetTrainingPlanWithVersionsForUpdateAsync(int id, CancellationToken ct = default)
@@ -171,7 +171,7 @@ public class TrainingCoreRepository : ITrainingCoreRepository
             .Include(tp => tp.Member)
             .Include(tp => tp.TrainingPlanVersions)
             .AsSplitQuery()
-            .FirstOrDefaultAsync(tp => tp.Id == id, ct);
+            .FirstOrDefaultAsync(tp => tp.Id == id && tp.Class.DeletedAt == null, ct);
     }
 
     public async Task<(IReadOnlyList<ProgressNote> Items, int TotalCount)> GetProgressNotesPagedAsync(

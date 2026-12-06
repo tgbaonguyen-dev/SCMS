@@ -75,8 +75,13 @@ public class ClassService : IClassService
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
+        // UC34: coaches only see classes they own or substitute in (ignore any other coachId filter).
+        int? effectiveCoachId = _currentUser.RoleCode == RoleCodes.Coach
+            ? _currentUser.UserId
+            : coachId;
+
         var (items, totalCount) = await _classRepository.GetPagedAsync(
-            sportId, courseId, coachId, status, search, safePage, safePageSize, ct);
+            sportId, courseId, effectiveCoachId, status, search, safePage, safePageSize, ct);
 
         var dtos = items.Select(ClassListItemDto.From).ToList();
         return new PagedResult<ClassListItemDto>(dtos, safePage, safePageSize, totalCount);
@@ -97,7 +102,8 @@ public class ClassService : IClassService
         // Managers and receptionists (class.roster_all) keep access to every class.
         if (_currentUser.RoleCode == RoleCodes.Coach && !isClassCoach)
         {
-            bool isSubstituteCoach = cls.Sessions.Any(s => s.CoachId == _currentUser.UserId);
+            bool isSubstituteCoach = cls.Sessions.Any(s =>
+                s.CoachId == _currentUser.UserId && s.Status != SessionStatuses.Cancelled);
             if (!isSubstituteCoach)
             {
                 throw new ForbiddenException("Bạn không có quyền xem lớp này");
@@ -276,28 +282,33 @@ public class ClassService : IClassService
             });
         }
 
-        _classRepository.Add(cls);
-        _classRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "CLASS_CREATED",
-            EntityType = "CLASS",
-            EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = cls.Name,
-            NewValues = JsonSerializer.Serialize(new
-            {
-                name = cls.Name,
-                courseId = cls.CourseId,
-                coachId = cls.CoachId,
-                roomId = cls.RoomId,
-                capacity = cls.Capacity,
-                price = cls.Price,
-                sessionCount = cls.Sessions.Count
-            }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
+            _classRepository.Add(cls);
+            await _unitOfWork.SaveChangesAsync(innerCt);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            _classRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "CLASS_CREATED",
+                EntityType = "CLASS",
+                EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = cls.Name,
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    name = cls.Name,
+                    courseId = cls.CourseId,
+                    coachId = cls.CoachId,
+                    roomId = cls.RoomId,
+                    capacity = cls.Capacity,
+                    price = cls.Price,
+                    sessionCount = cls.Sessions.Count
+                }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation(
             "Created DRAFT class {ClassId} ({ClassName}) with {SessionCount} sessions",
@@ -548,7 +559,7 @@ public class ClassService : IClassService
                 if (busy.Any(b => future.StartsAt < b.EndsAt && future.EndsAt > b.StartsAt))
                 {
                     throw new ConflictException(
-                        $"HLV '{newCoach.FullName}' bị trùng lịch ở buổi #{future.SeqNo} ({future.StartsAt:yyyy-MM-dd HH:mm} UTC).");
+                        $"HLV '{newCoach.FullName}' bị trùng lịch ở buổi #{future.SeqNo} ({ScheduleTimeHelper.FormatVietnamDateTime(future.StartsAt)}).");
                 }
             }
         }
@@ -613,9 +624,10 @@ public class ClassService : IClassService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
         }
 
-        if (cls.Status != ClassStatuses.Open && !(request.IsEmergency && cls.Status == ClassStatuses.Ongoing))
+        // UC32 / BR-6: once a class has started (ONGOING or first session started), it cannot be cancelled as a whole.
+        if (cls.Status != ClassStatuses.Open)
         {
-            throw new BusinessException("Chỉ có thể hủy lớp đang ở trạng thái Mở đăng ký (OPEN).");
+            throw new BusinessException("Chỉ có thể hủy lớp đang ở trạng thái Mở đăng ký (chưa khai giảng).");
         }
 
         DateTime now = DateTime.UtcNow;
@@ -626,6 +638,11 @@ public class ClassService : IClassService
             .Select(s => (DateTime?)s.StartsAt)
             .FirstOrDefault();
 
+        if (firstSessionStart.HasValue && firstSessionStart.Value <= now)
+        {
+            throw new BusinessException("Lớp học đã bắt đầu buổi đầu tiên, không thể hủy cả lớp.");
+        }
+
         if (!request.IsEmergency && firstSessionStart.HasValue && firstSessionStart.Value < now.AddHours(minHours))
         {
             throw new BusinessException(
@@ -633,16 +650,19 @@ public class ClassService : IClassService
         }
 
         int choiceDays = await _classRepository.GetSettingIntAsync("class.cancel_choice_deadline_days", 7, ct);
+        string previousStatus = cls.Status;
 
         cls.Status = ClassStatuses.Cancelled;
         cls.CancelReason = request.Reason.Trim();
         cls.IsEmergency = request.IsEmergency;
         cls.CancelledAt = now;
 
+        var affectedCoachIds = new HashSet<int> { cls.CoachId };
         foreach (Session session in cls.Sessions)
         {
             if (session.Status == SessionStatuses.Scheduled || session.Status == SessionStatuses.Draft)
             {
+                affectedCoachIds.Add(session.CoachId);
                 session.Status = SessionStatuses.Cancelled;
                 session.CancelReason = cls.CancelReason;
                 session.IsEmergency = request.IsEmergency;
@@ -651,17 +671,28 @@ public class ClassService : IClassService
 
         var notifications = new List<Notification>();
         var awaitingChoiceByMember = new Dictionary<int, int>();
+        var cancelledFreeMemberIds = new HashSet<int>();
         var cancelledPendingMemberIds = new HashSet<int>();
         int cancelledOrdersCount = 0;
 
         // BR-6: paid enrollments move to AWAITING_CHOICE with a 7-day window to pick REFUND or TRANSFER.
+        // Free classes (Price == 0) cancel directly without refund/transfer choice.
         foreach (Enrollment enrollment in cls.Enrollments)
         {
             if (enrollment.Status == EnrollmentStatuses.Enrolled)
             {
-                enrollment.Status = EnrollmentStatuses.AwaitingChoice;
-                enrollment.ChoiceDeadline = now.AddDays(choiceDays);
-                awaitingChoiceByMember[enrollment.MemberId] = enrollment.Id;
+                if (cls.Price == 0)
+                {
+                    enrollment.Status = EnrollmentStatuses.Cancelled;
+                    enrollment.CancelledAt = now;
+                    cancelledFreeMemberIds.Add(enrollment.MemberId);
+                }
+                else
+                {
+                    enrollment.Status = EnrollmentStatuses.AwaitingChoice;
+                    enrollment.ChoiceDeadline = now.AddDays(choiceDays);
+                    awaitingChoiceByMember[enrollment.MemberId] = enrollment.Id;
+                }
             }
             else if (enrollment.Status == EnrollmentStatuses.PendingPayment)
             {
@@ -677,19 +708,22 @@ public class ClassService : IClassService
             }
         }
 
-        notifications.Add(new Notification
+        foreach (int coachUserId in affectedCoachIds)
         {
-            UserId = cls.CoachId,
-            EventType = "CLASS_CANCELLED",
-            Title = $"Lớp {cls.Name} đã bị hủy",
-            Content = $"Lý do: {cls.CancelReason}.",
-            Link = "/coach/sessions",
-            CreatedAt = now
-        });
+            notifications.Add(new Notification
+            {
+                UserId = coachUserId,
+                EventType = "CLASS_CANCELLED",
+                Title = $"Lớp {cls.Name} đã bị hủy",
+                Content = $"Lý do: {cls.CancelReason}.",
+                Link = "/coach/sessions",
+                CreatedAt = now
+            });
+        }
 
         foreach ((int memberId, int enrollmentId) in awaitingChoiceByMember)
         {
-            if (memberId == cls.CoachId)
+            if (affectedCoachIds.Contains(memberId))
             {
                 continue;
             }
@@ -705,9 +739,27 @@ public class ClassService : IClassService
             });
         }
 
+        foreach (int memberId in cancelledFreeMemberIds)
+        {
+            if (affectedCoachIds.Contains(memberId) || awaitingChoiceByMember.ContainsKey(memberId))
+            {
+                continue;
+            }
+
+            notifications.Add(new Notification
+            {
+                UserId = memberId,
+                EventType = "CLASS_CANCELLED",
+                Title = $"Lớp {cls.Name} đã bị hủy",
+                Content = $"Lý do: {cls.CancelReason}. Đăng ký lớp miễn phí của bạn đã được hủy.",
+                Link = "/member/schedule",
+                CreatedAt = now
+            });
+        }
+
         foreach (int memberId in cancelledPendingMemberIds)
         {
-            if (memberId == cls.CoachId || awaitingChoiceByMember.ContainsKey(memberId))
+            if (affectedCoachIds.Contains(memberId) || awaitingChoiceByMember.ContainsKey(memberId) || cancelledFreeMemberIds.Contains(memberId))
             {
                 continue;
             }
@@ -730,7 +782,7 @@ public class ClassService : IClassService
             Action = "CLASS_CANCELLED",
             EntityType = "CLASS",
             EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
-            OldValues = null,
+            OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new
             {
                 status = cls.Status,

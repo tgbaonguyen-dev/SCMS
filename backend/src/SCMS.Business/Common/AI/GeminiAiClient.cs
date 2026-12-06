@@ -106,49 +106,69 @@ public class GeminiAiClient : IAiClient
                     metadataFilter);
 
                 _lastCallUtc = DateTime.UtcNow;
-                using HttpResponseMessage response = await _httpClient.SendAsync(httpRequest, ct);
-                string responseText = await response.Content.ReadAsStringAsync(ct);
-
-                if (response.IsSuccessStatusCode)
+                HttpResponseMessage response;
+                try
                 {
-                    return responseText;
+                    response = await _httpClient.SendAsync(httpRequest, ct);
                 }
-
-                bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
-                bool isUnavailable = response.StatusCode == HttpStatusCode.ServiceUnavailable;
-                if (isRateLimited || isUnavailable)
+                catch (TaskCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    if (attempt == 1)
-                    {
-                        // Wait for Retry-After (or the configured spacing, 5s by default) and retry once.
-                        int retryDelaySec = ResolveRetryDelaySeconds(response);
-                        _logger.LogWarning(
-                            "Gemini API returned HTTP {StatusCode}. Waiting {Delay}s before 1 retry.",
-                            (int)response.StatusCode,
-                            retryDelaySec);
-                        if (retryDelaySec > 0)
-                        {
-                            await Task.Delay(TimeSpan.FromSeconds(retryDelaySec), ct);
-                        }
-                        continue;
-                    }
-
-                    _logger.LogWarning("Gemini API returned HTTP {StatusCode} again after retry.", (int)response.StatusCode);
-                    if (isRateLimited)
-                    {
-                        throw new RateLimitException(
-                            "Dịch vụ AI Google đang chạm giới hạn tạm thời (429). Lượt này không bị trừ hạn mức, vui lòng thử lại sau 1 phút.");
-                    }
-
+                    _logger.LogWarning("Gemini API timed out on attempt {Attempt} after {TimeoutSeconds}s.", attempt, _options.TimeoutSeconds);
                     throw new ServiceUnavailableException(
-                        "Dịch vụ AI đang quá tải, vui lòng thử lại sau ít phút. Lượt này không bị trừ vào hạn mức ngày.");
+                        "Dịch vụ AI phản hồi quá thời gian quy định. Lượt này không bị trừ vào hạn mức ngày, vui lòng thử lại sau.");
                 }
 
-                _logger.LogWarning(
-                    "Gemini API returned HTTP {StatusCode}: {Body}",
-                    (int)response.StatusCode,
-                    responseText.Length > 500 ? responseText[..500] : responseText);
-                throw new InvalidOperationException($"Gemini API lỗi HTTP {(int)response.StatusCode}.");
+                using (response)
+                {
+                    string responseText = await response.Content.ReadAsStringAsync(ct);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        return responseText;
+                    }
+
+                    string truncatedBody = responseText.Length > 500 ? responseText[..500] : responseText;
+                    bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
+                    bool isUnavailable = response.StatusCode == HttpStatusCode.ServiceUnavailable;
+                    if (isRateLimited || isUnavailable)
+                    {
+                        if (attempt == 1)
+                        {
+                            // Wait for Retry-After (or the configured spacing, 5s by default) and retry once.
+                            int retryDelaySec = ResolveRetryDelaySeconds(response);
+                            _logger.LogWarning(
+                                "Gemini API returned HTTP {StatusCode}. Waiting {Delay}s before 1 retry. Body: {Body}",
+                                (int)response.StatusCode,
+                                retryDelaySec,
+                                truncatedBody);
+                            if (retryDelaySec > 0)
+                            {
+                                await Task.Delay(TimeSpan.FromSeconds(retryDelaySec), ct);
+                            }
+                            continue;
+                        }
+
+                        _logger.LogWarning(
+                            "Gemini API returned HTTP {StatusCode} again after retry. Body: {Body}",
+                            (int)response.StatusCode,
+                            truncatedBody);
+                        if (isRateLimited)
+                        {
+                            throw new RateLimitException(
+                                "Dịch vụ AI Google đang chạm giới hạn tạm thời (429). Lượt này không bị trừ hạn mức, vui lòng thử lại sau 1 phút.");
+                        }
+
+                        throw new ServiceUnavailableException(
+                            "Dịch vụ AI đang quá tải, vui lòng thử lại sau ít phút. Lượt này không bị trừ vào hạn mức ngày.");
+                    }
+
+                    _logger.LogWarning(
+                        "Gemini API returned HTTP {StatusCode}: {Body}",
+                        (int)response.StatusCode,
+                        truncatedBody);
+                    throw new ServiceUnavailableException(
+                        "Không thể kết nối dịch vụ AI lúc này. Lượt này không bị trừ vào hạn mức ngày, vui lòng thử lại sau.");
+                }
             }
 
             throw new RateLimitException("Dịch vụ AI đang bận, vui lòng thử lại sau ít phút.");
@@ -176,12 +196,20 @@ public class GeminiAiClient : IAiClient
         string userPrompt,
         string metadataFilter)
     {
+        string thinkingLevel = string.IsNullOrWhiteSpace(_options.ThinkingLevel) ? "low" : _options.ThinkingLevel.Trim();
+        int maxOutputTokens = _options.MaxOutputTokens > 0 ? _options.MaxOutputTokens : 2048;
+
         var payload = new Dictionary<string, object>
         {
             ["model"] = string.IsNullOrWhiteSpace(_options.Model) ? "gemini-4-hydrogen" : _options.Model.Trim(),
             ["system_instruction"] = systemInstruction,
             ["input"] = userPrompt,
             ["store"] = false,
+            ["generation_config"] = new Dictionary<string, object>
+            {
+                ["thinking_level"] = thinkingLevel,
+                ["max_output_tokens"] = maxOutputTokens
+            },
             ["response_format"] = BuildResponseFormatSchema()
         };
 

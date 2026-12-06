@@ -42,7 +42,9 @@ public class ClassRepository : IClassRepository
         if (coachId.HasValue)
         {
             int targetCoach = coachId.Value;
-            query = query.Where(c => c.CoachId == targetCoach);
+            query = query.Where(c =>
+                c.CoachId == targetCoach ||
+                c.Sessions.Any(s => s.CoachId == targetCoach && s.Status != SessionStatuses.Cancelled));
         }
 
         if (!string.IsNullOrWhiteSpace(status))

@@ -113,14 +113,22 @@ public class ProfileService : IProfileService
             profile.HealthNote = NormalizeOptional(request.HealthNote);
             profile.HealthDeclaredAt = now;
         }
-        else if (!isFemale && !string.IsNullOrWhiteSpace(profile.HealthAnswers))
+        else
         {
-            List<bool?>? storedAnswers = JsonSerializer.Deserialize<List<bool?>>(profile.HealthAnswers);
-            if (storedAnswers != null && storedAnswers.Count > _pregnancyQuestionIndex && storedAnswers[_pregnancyQuestionIndex] != null)
+            if (request.HealthNote != null)
             {
-                storedAnswers[_pregnancyQuestionIndex] = null;
-                profile.HealthAnswers = JsonSerializer.Serialize(storedAnswers);
-                profile.HasHealthFlag = storedAnswers.Any(a => a == true);
+                profile.HealthNote = NormalizeOptional(request.HealthNote);
+            }
+
+            if (!isFemale && !string.IsNullOrWhiteSpace(profile.HealthAnswers))
+            {
+                List<bool?>? storedAnswers = JsonSerializer.Deserialize<List<bool?>>(profile.HealthAnswers);
+                if (storedAnswers != null && storedAnswers.Count > _pregnancyQuestionIndex && storedAnswers[_pregnancyQuestionIndex] != null)
+                {
+                    storedAnswers[_pregnancyQuestionIndex] = null;
+                    profile.HealthAnswers = JsonSerializer.Serialize(storedAnswers);
+                    profile.HasHealthFlag = storedAnswers.Any(a => a == true);
+                }
             }
         }
 

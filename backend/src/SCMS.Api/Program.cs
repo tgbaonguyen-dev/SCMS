@@ -63,7 +63,20 @@ builder.Services.AddControllers()
                 .ToDictionary(
                     entry => entry.Key,
                     entry => entry.Value!.Errors
-                        .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
+                        .Select(e =>
+                        {
+                            if (e.Exception != null ||
+                                string.IsNullOrWhiteSpace(e.ErrorMessage) ||
+                                e.ErrorMessage.Contains("System.", StringComparison.Ordinal) ||
+                                e.ErrorMessage.Contains("JSON value could not be converted", StringComparison.OrdinalIgnoreCase) ||
+                                e.ErrorMessage.Contains("Path: $.", StringComparison.Ordinal))
+                            {
+                                return "Định dạng dữ liệu không hợp lệ.";
+                            }
+
+                            return e.ErrorMessage;
+                        })
+                        .Distinct()
                         .ToArray());
 
             var payload = new ErrorResponse
@@ -121,7 +134,17 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (ctx.Context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        }
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -132,10 +155,10 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<TemporaryPasswordMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 // /health: the API process is running (does not touch the database).
