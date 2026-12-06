@@ -78,7 +78,7 @@ public static class DependencyInjection
         {
             ApiKey = configuration["Gemini:ApiKey"] ?? string.Empty,
             Model = string.IsNullOrWhiteSpace(configuration["Gemini:Model"])
-                ? "gemini-4-hydrogen"
+                ? "gemini-3.5-flash-lite"
                 : configuration["Gemini:Model"]!,
             FileSearchStoreName = configuration["Gemini:FileSearchStoreName"] ?? string.Empty,
             TimeoutSeconds = int.TryParse(configuration["Gemini:TimeoutSeconds"], out int seconds) && seconds > 0
@@ -94,7 +94,7 @@ public static class DependencyInjection
                 ? delay
                 : 5,
             ThinkingLevel = string.IsNullOrWhiteSpace(configuration["Gemini:ThinkingLevel"])
-                ? "low"
+                ? "minimal"
                 : configuration["Gemini:ThinkingLevel"]!.Trim().ToLowerInvariant(),
             MaxOutputTokens = int.TryParse(configuration["Gemini:MaxOutputTokens"], out int maxTokens) && maxTokens > 0
                 ? maxTokens

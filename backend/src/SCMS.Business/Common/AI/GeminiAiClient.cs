@@ -8,7 +8,7 @@ using SCMS.Business.Common.Exceptions;
 namespace SCMS.Business.Common.AI;
 
 /// <summary>
-/// Calls Google Gemini Interactions API (gemini-4-hydrogen) with File Search grounding
+/// Calls Google Gemini Interactions API (gemini-3.5-flash-lite) with File Search grounding
 /// over the center's official sports coaching PDF manuals.
 /// Includes single-key concurrency pacing and 1x automatic retry on HTTP 429 / 503.
 /// </summary>
@@ -196,12 +196,12 @@ public class GeminiAiClient : IAiClient
         string userPrompt,
         string metadataFilter)
     {
-        string thinkingLevel = string.IsNullOrWhiteSpace(_options.ThinkingLevel) ? "low" : _options.ThinkingLevel.Trim();
+        string thinkingLevel = string.IsNullOrWhiteSpace(_options.ThinkingLevel) ? "minimal" : _options.ThinkingLevel.Trim();
         int maxOutputTokens = _options.MaxOutputTokens > 0 ? _options.MaxOutputTokens : 2048;
 
         var payload = new Dictionary<string, object>
         {
-            ["model"] = string.IsNullOrWhiteSpace(_options.Model) ? "gemini-4-hydrogen" : _options.Model.Trim(),
+            ["model"] = string.IsNullOrWhiteSpace(_options.Model) ? "gemini-3.5-flash-lite" : _options.Model.Trim(),
             ["system_instruction"] = systemInstruction,
             ["input"] = userPrompt,
             ["store"] = false,
