@@ -98,8 +98,9 @@ internal static class AuthInputValidator
         validator.RuleFor(value => value.FullName).Must(name =>
             name is not null && System.Text.RegularExpressions.Regex.IsMatch(name.Trim(), @"\A[\p{L}\p{M} ]{2,100}\z"))
             .WithMessage("Họ tên phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.");
-        validator.RuleFor(value => value.DateOfBirth).Must(date => date.HasValue && date.Value <= today)
-            .WithMessage("Ngày sinh là bắt buộc và không được ở tương lai.");
+        validator.RuleFor(value => value.DateOfBirth).Must(date =>
+                date.HasValue && date.Value >= Common.Time.ScheduleTimeHelper.MinSupportedDate && date.Value <= today && date.Value >= today.AddYears(-120))
+            .WithMessage("Ngày sinh là bắt buộc, không được ở tương lai và phải nằm trong phạm vi hợp lệ.");
         validator.RuleFor(value => value.Gender).Must(gender => gender?.Trim().ToUpperInvariant() is "MALE" or "FEMALE" or "OTHER")
             .WithMessage("Giới tính phải là MALE, FEMALE hoặc OTHER.");
         validator.RuleFor(value => value.Phone).Must(phone =>

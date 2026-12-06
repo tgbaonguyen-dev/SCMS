@@ -31,6 +31,7 @@ public static class DependencyInjection
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddData(configuration);
+        ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         // Identity & authentication services
@@ -77,7 +78,7 @@ public static class DependencyInjection
         {
             ApiKey = configuration["Gemini:ApiKey"] ?? string.Empty,
             Model = string.IsNullOrWhiteSpace(configuration["Gemini:Model"])
-                ? "gemini-4-hydrogen"
+                ? "gemini-3.5-flash-lite"
                 : configuration["Gemini:Model"]!,
             FileSearchStoreName = configuration["Gemini:FileSearchStoreName"] ?? string.Empty,
             TimeoutSeconds = int.TryParse(configuration["Gemini:TimeoutSeconds"], out int seconds) && seconds > 0
@@ -91,7 +92,13 @@ public static class DependencyInjection
                 : 40,
             MinDelayBetweenCallsSeconds = int.TryParse(configuration["Gemini:MinDelayBetweenCallsSeconds"], out int delay) && delay >= 0
                 ? delay
-                : 5
+                : 5,
+            ThinkingLevel = string.IsNullOrWhiteSpace(configuration["Gemini:ThinkingLevel"])
+                ? "minimal"
+                : configuration["Gemini:ThinkingLevel"]!.Trim().ToLowerInvariant(),
+            MaxOutputTokens = int.TryParse(configuration["Gemini:MaxOutputTokens"], out int maxTokens) && maxTokens > 0
+                ? maxTokens
+                : 2048
         };
         services.AddSingleton(geminiOptions);
 

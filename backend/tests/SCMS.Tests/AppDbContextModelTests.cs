@@ -68,6 +68,10 @@ public class AppDbContextModelTests : IClassFixture<WebApplicationFactory<Progra
     [InlineData(typeof(Order))]
     [InlineData(typeof(Payment))]
     [InlineData(typeof(SystemSetting))]
+    [InlineData(typeof(Enrollment))]
+    [InlineData(typeof(Membership))]
+    [InlineData(typeof(SupportTicket))]
+    [InlineData(typeof(Room))]
     public void OptimisticConcurrencyEntitiesConfigureXminRowVersion(Type entityType)
     {
         using var scope = _factory.Services.CreateScope();
@@ -88,6 +92,8 @@ public class AppDbContextModelTests : IClassFixture<WebApplicationFactory<Progra
     [InlineData(typeof(Course), false)]
     [InlineData(typeof(MembershipPlan), false)]
     [InlineData(typeof(Class), false)]
+    [InlineData(typeof(TrainingPlan), false)]
+    [InlineData(typeof(Equipment), false)]
     public void SoftDeleteGlobalQueryFiltersOnlyApplyToLeafEntities(Type entityType, bool expectedHasFilter)
     {
         using var scope = _factory.Services.CreateScope();

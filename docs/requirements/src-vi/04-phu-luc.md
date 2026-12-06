@@ -69,7 +69,7 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 
 # Phụ lục C – Dữ liệu chính {.appendix #phu-luc-c}
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.2-2026-12-02/scms.dbml`), mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.3-2026-12-06/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
@@ -98,7 +98,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 |:-:|---|---|
 | 1 | Nhà cung cấp VietQR có webhook | Ưu tiên nhà cung cấp hủy được QR khi hết hạn và có API tra cứu giao dịch. Giao diện tích hợp thanh toán giữ nguyên |
 | 2 | Nhà cung cấp Email SMTP/API gửi OTP thật khi demo | Đề xuất Gmail SMTP (App Password) hoặc Resend/Brevo free tier (miễn phí, chạy thật ngay khi demo) |
-| 3 | Nhà cung cấp và khóa API của LLM | Đã chốt dùng Gemini API (`gemini-4-hydrogen` + File Search Store trên 10 giáo trình PDF chính thống); khóa API cấu hình ở `appsettings.Local.json` (có `MockAiClient` dự phòng) |
+| 3 | Nhà cung cấp và khóa API của LLM | Đã chốt dùng Gemini API (`gemini-3.5-flash-lite` + File Search Store trên 10 giáo trình PDF chính thống); khóa API cấu hình ở `appsettings.Local.json` (có `MockAiClient` dự phòng) |
 | 4 | Biểu đồ use case, biểu đồ hoạt động, biểu đồ trạng thái | Đang để chỗ trống, nhóm bổ sung sau |
 | 5 | Các giả định thiết kế ở Phụ lục E | Cần nhóm duyệt. Giả định nào bị bác thì sửa use case tương ứng |
 

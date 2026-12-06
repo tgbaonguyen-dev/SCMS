@@ -112,70 +112,79 @@ public class MembershipService : IMembershipService
         }
 
         MembershipPlan plan = await LoadActivePlanAsync(request.PlanId, ct);
-        MembershipPreviewDto preview = await ComputePreviewAsync(memberId, plan, ct);
+        PurchaseMembershipResultDto result = null!;
 
-        if (preview.Exceeds180DayCap)
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new BusinessException(
-                $"Tổng số ngày còn lại ({preview.TotalRemainingDays} ngày) vượt quá trần 180 ngày (BR-10).");
-        }
+            await _unitOfWork.AcquireAdvisoryLockAsync($"membership:member:{memberId}", innerCt);
 
-        if (await _membershipRepository.HasPendingMembershipOrderAsync(memberId, ct))
-        {
-            throw new ConflictException("Học viên đang có một đơn mua gói thành viên chờ thanh toán.");
-        }
+            if (await _membershipRepository.HasPendingMembershipOrderAsync(memberId, innerCt))
+            {
+                throw new ConflictException("Học viên đang có một đơn mua gói thành viên chờ thanh toán.");
+            }
 
-        DateTime now = DateTime.UtcNow;
-        int expiryMinutes = await _classRepository.GetSettingIntAsync("payment.order_expiry_minutes", 15, ct);
-        string orderCode = await GenerateUniqueOrderCodeAsync(ct);
+            MembershipPreviewDto preview = await ComputePreviewAsync(memberId, plan, innerCt);
 
-        var membership = new SCMS.Domain.Entities.Membership
-        {
-            MemberId = memberId,
-            PlanId = plan.Id,
-            DurationDays = plan.DurationDays,
-            StartDate = preview.StartDate,
-            EndDate = preview.EndDate,
-            Price = plan.Price,
-            Status = MembershipStatuses.PendingPayment,
-            CreatedBy = _currentUser.UserId,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
+            if (preview.Exceeds180DayCap)
+            {
+                throw new BusinessException(
+                    $"Tổng số ngày còn lại ({preview.TotalRemainingDays} ngày) vượt quá trần 180 ngày (BR-10).");
+            }
 
-        var order = new Order
-        {
-            OrderCode = orderCode,
-            MemberId = memberId,
-            OrderType = OrderTypes.Membership,
-            Membership = membership,
-            Amount = plan.Price,
-            Status = OrderStatuses.Pending,
-            ExpiresAt = now.AddMinutes(expiryMinutes),
-            // TODO: populate QrContent/ProviderRef via IPaymentGateway once Payments module merges.
-            CreatedBy = _currentUser.UserId,
-            CreatedAt = now
-        };
+            DateTime now = DateTime.UtcNow;
+            int expiryMinutes = await _classRepository.GetSettingIntAsync("payment.order_expiry_minutes", 15, innerCt);
+            string orderCode = await GenerateUniqueOrderCodeAsync(innerCt);
 
-        _membershipRepository.Add(membership);
-        _membershipRepository.AddOrder(order);
-        await _unitOfWork.SaveChangesAsync(ct);
+            var membership = new SCMS.Domain.Entities.Membership
+            {
+                MemberId = memberId,
+                PlanId = plan.Id,
+                DurationDays = plan.DurationDays,
+                StartDate = preview.StartDate,
+                EndDate = preview.EndDate,
+                Price = plan.Price,
+                Status = MembershipStatuses.PendingPayment,
+                CreatedBy = _currentUser.UserId,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
 
-        _logger.LogInformation(
-            "Created pending membership {MembershipId} and order {OrderCode} for member {MemberId}",
-            membership.Id, order.OrderCode, memberId);
+            var order = new Order
+            {
+                OrderCode = orderCode,
+                MemberId = memberId,
+                OrderType = OrderTypes.Membership,
+                Membership = membership,
+                Amount = plan.Price,
+                Status = OrderStatuses.Pending,
+                ExpiresAt = now.AddMinutes(expiryMinutes),
+                // TODO: populate QrContent/ProviderRef via IPaymentGateway once Payments module merges.
+                CreatedBy = _currentUser.UserId,
+                CreatedAt = now
+            };
 
-        return new PurchaseMembershipResultDto
-        {
-            MembershipId = membership.Id,
-            OrderId = order.Id,
-            OrderCode = order.OrderCode,
-            Amount = order.Amount,
-            StartDate = membership.StartDate,
-            EndDate = membership.EndDate,
-            ExpiresAt = order.ExpiresAt,
-            Status = membership.Status
-        };
+            _membershipRepository.Add(membership);
+            _membershipRepository.AddOrder(order);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _logger.LogInformation(
+                "Created pending membership {MembershipId} and order {OrderCode} for member {MemberId}",
+                membership.Id, order.OrderCode, memberId);
+
+            result = new PurchaseMembershipResultDto
+            {
+                MembershipId = membership.Id,
+                OrderId = order.Id,
+                OrderCode = order.OrderCode,
+                Amount = order.Amount,
+                StartDate = membership.StartDate,
+                EndDate = membership.EndDate,
+                ExpiresAt = order.ExpiresAt,
+                Status = membership.Status
+            };
+        }, ct);
+
+        return result;
     }
 
     public async Task<MembershipItemDto> AdjustDaysAsync(
@@ -185,60 +194,81 @@ public class MembershipService : IMembershipService
     {
         await ValidationHelper.ValidateAndThrowAsync(_adjustValidator, request, ct);
 
-        SCMS.Domain.Entities.Membership? membership = await _membershipRepository.GetByIdForUpdateAsync(id, ct);
-        if (membership == null)
+        MembershipItemDto result = null!;
+
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy gói thành viên với mã {id}.");
-        }
+            SCMS.Domain.Entities.Membership? membership = await _membershipRepository.GetByIdForUpdateAsync(id, innerCt);
+            if (membership == null)
+            {
+                throw new NotFoundException($"Không tìm thấy gói thành viên với mã {id}.");
+            }
 
-        if (membership.Status != MembershipStatuses.Active && membership.Status != MembershipStatuses.PendingStart)
-        {
-            throw new BusinessException("Chỉ được cộng bù ngày cho gói đang hiệu lực hoặc chờ hiệu lực.");
-        }
+            await _unitOfWork.AcquireAdvisoryLockAsync($"membership:member:{membership.MemberId}", innerCt);
 
-        DateOnly oldEndDate = membership.EndDate;
-        // UC16: manual compensation is explicitly allowed to exceed the 180-day purchase cap.
-        membership.EndDate = membership.EndDate.AddDays(request.AddedDays);
+            if (membership.Status != MembershipStatuses.Active && membership.Status != MembershipStatuses.PendingStart)
+            {
+                throw new BusinessException("Chỉ được cộng bù ngày cho gói đang hiệu lực hoặc chờ hiệu lực.");
+            }
 
-        // Shift all queued PENDING_START memberships forward by addedDays so dates remain contiguous.
-        List<SCMS.Domain.Entities.Membership> queued = await _membershipRepository.GetQueuedAfterAsync(
-            membership.MemberId, oldEndDate, excludeId: membership.Id, ct);
+            DateOnly oldEndDate = membership.EndDate;
+            // UC16: manual compensation is explicitly allowed to exceed the 180-day purchase cap.
+            membership.EndDate = membership.EndDate.AddDays(request.AddedDays);
+            membership.ExpiryRemindedAt = null;
 
-        foreach (SCMS.Domain.Entities.Membership next in queued)
-        {
-            next.StartDate = next.StartDate.AddDays(request.AddedDays);
-            next.EndDate = next.EndDate.AddDays(request.AddedDays);
-        }
+            // Shift all queued PENDING_START / PENDING_PAYMENT memberships forward by addedDays so dates remain contiguous.
+            List<SCMS.Domain.Entities.Membership> queued = await _membershipRepository.GetQueuedAfterAsync(
+                membership.MemberId, oldEndDate, excludeId: membership.Id, innerCt);
 
-        DateTime now = DateTime.UtcNow;
-        _membershipRepository.AddAdjustment(new MembershipAdjustment
-        {
-            MembershipId = membership.Id,
-            Days = request.AddedDays,
-            Reason = request.Reason.Trim(),
-            AdjustedBy = _currentUser.UserId,
-            CreatedAt = now
-        });
+            foreach (SCMS.Domain.Entities.Membership next in queued)
+            {
+                next.StartDate = next.StartDate.AddDays(request.AddedDays);
+                next.EndDate = next.EndDate.AddDays(request.AddedDays);
+                next.ExpiryRemindedAt = null;
+            }
 
-        _membershipRepository.AddAuditLog(new AuditLog
-        {
-            ActorId = _currentUser.UserId,
-            Action = "MEMBERSHIP_DAYS_ADJUSTED",
-            EntityType = "MEMBERSHIP",
-            EntityId = membership.Id.ToString(CultureInfo.InvariantCulture),
-            OldValues = JsonSerializer.Serialize(new { endDate = oldEndDate }, ScmsJsonOptions.Default),
-            NewValues = JsonSerializer.Serialize(new { endDate = membership.EndDate, addedDays = request.AddedDays, shiftedQueuedCount = queued.Count }, ScmsJsonOptions.Default),
-            Reason = request.Reason.Trim(),
-            CreatedAt = now
-        });
+            DateTime now = DateTime.UtcNow;
+            _membershipRepository.AddAdjustment(new MembershipAdjustment
+            {
+                MembershipId = membership.Id,
+                Days = request.AddedDays,
+                Reason = request.Reason.Trim(),
+                AdjustedBy = _currentUser.UserId,
+                CreatedAt = now
+            });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            _membershipRepository.AddNotification(new Notification
+            {
+                UserId = membership.MemberId,
+                EventType = "MEMBERSHIP_DAYS_ADJUSTED",
+                Title = $"Gói thành viên được cộng bù {request.AddedDays} ngày",
+                Content = $"Gói của bạn đã được gia hạn đến ngày {membership.EndDate:dd/MM/yyyy}. Lý do: {request.Reason.Trim()}",
+                Link = "/member/memberships",
+                CreatedAt = now
+            });
 
-        _logger.LogInformation(
-            "Adjusted membership {MembershipId} by +{Days} days (shifted {QueuedCount} queued plans)",
-            membership.Id, request.AddedDays, queued.Count);
+            _membershipRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "MEMBERSHIP_DAYS_ADJUSTED",
+                EntityType = "MEMBERSHIP",
+                EntityId = membership.Id.ToString(CultureInfo.InvariantCulture),
+                OldValues = JsonSerializer.Serialize(new { endDate = oldEndDate }, ScmsJsonOptions.Default),
+                NewValues = JsonSerializer.Serialize(new { endDate = membership.EndDate, addedDays = request.AddedDays, shiftedQueuedCount = queued.Count }, ScmsJsonOptions.Default),
+                Reason = request.Reason.Trim(),
+                CreatedAt = now
+            });
 
-        return MembershipItemDto.From(membership);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _logger.LogInformation(
+                "Adjusted membership {MembershipId} by +{Days} days (shifted {QueuedCount} queued plans)",
+                membership.Id, request.AddedDays, queued.Count);
+
+            result = MembershipItemDto.From(membership);
+        }, ct);
+
+        return result;
     }
 
     private int ResolveTargetMemberId(int? requestedMemberId)

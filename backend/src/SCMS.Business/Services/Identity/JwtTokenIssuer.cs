@@ -64,13 +64,25 @@ public sealed class JwtTokenIssuer
         return _handler.WriteToken(token);
     }
 
-    public static bool HasValidKey(string signingKey)
+    public static bool HasValidKey(string? signingKey)
     {
+        if (string.IsNullOrWhiteSpace(signingKey))
+        {
+            return false;
+        }
+
         return Convert.TryFromBase64String(signingKey, new byte[signingKey.Length], out int count) && count >= 32;
     }
 
     public static bool MatchesSessionVersion(string tokenHash, string version)
     {
-        return version.Length == SessionVersionLength && tokenHash.StartsWith(version, StringComparison.Ordinal);
+        if (string.IsNullOrEmpty(tokenHash) || version.Length != SessionVersionLength || tokenHash.Length < SessionVersionLength)
+        {
+            return false;
+        }
+
+        byte[] expected = Encoding.UTF8.GetBytes(tokenHash[..SessionVersionLength]);
+        byte[] actual = Encoding.UTF8.GetBytes(version);
+        return expected.Length == actual.Length && CryptographicOperations.FixedTimeEquals(expected, actual);
     }
 }

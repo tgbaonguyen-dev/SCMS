@@ -8,8 +8,8 @@ public class GeminiOptions
 {
     public string ApiKey { get; set; } = string.Empty;
 
-    /// <summary>Gemini model ID (default: gemini-4-hydrogen).</summary>
-    public string Model { get; set; } = "gemini-4-hydrogen";
+    /// <summary>Gemini model ID (default: gemini-3.5-flash-lite).</summary>
+    public string Model { get; set; } = "gemini-3.5-flash-lite";
 
     /// <summary>
     /// Full resource name of the Gemini File Search Store holding the 10 official PDF manuals,
@@ -28,4 +28,10 @@ public class GeminiOptions
 
     /// <summary>Minimum delay in seconds between consecutive calls to Gemini on the shared key.</summary>
     public int MinDelayBetweenCallsSeconds { get; set; } = 5;
+
+    /// <summary>Thinking effort level for Gemini Interactions API (default: "minimal" for fast low-latency responses).</summary>
+    public string ThinkingLevel { get; set; } = "minimal";
+
+    /// <summary>Upper bound for generated tokens to keep responses fast and bounded.</summary>
+    public int MaxOutputTokens { get; set; } = 2048;
 }

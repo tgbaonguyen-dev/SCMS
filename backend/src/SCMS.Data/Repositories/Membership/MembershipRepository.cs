@@ -43,7 +43,7 @@ public class MembershipRepository : IMembershipRepository
             .Where(m =>
                 m.MemberId == memberId &&
                 m.Id != excludeId &&
-                m.Status == MembershipStatuses.PendingStart &&
+                (m.Status == MembershipStatuses.PendingStart || m.Status == MembershipStatuses.PendingPayment) &&
                 m.StartDate >= afterDate)
             .OrderBy(m => m.StartDate)
             .ToListAsync(ct);
@@ -100,5 +100,10 @@ public class MembershipRepository : IMembershipRepository
     public void AddAuditLog(AuditLog log)
     {
         _db.AuditLogs.Add(log);
+    }
+
+    public void AddNotification(Notification notification)
+    {
+        _db.Notifications.Add(notification);
     }
 }

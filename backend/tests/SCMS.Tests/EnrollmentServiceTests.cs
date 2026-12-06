@@ -157,6 +157,7 @@ public class EnrollmentServiceTests
     public async Task CancelAsyncRejectsEnrolledAfterFirstActiveSessionStarted()
     {
         Enrollment enrollment = BuildEnrollment(EnrollmentStatuses.Enrolled, memberId: 10);
+        enrollment.Class.Status = ClassStatuses.Open;
         enrollment.Class.Sessions =
         [
             new Session { Id = 1, StartsAt = DateTime.UtcNow.AddDays(-2), Status = SessionStatuses.Cancelled },
@@ -175,6 +176,7 @@ public class EnrollmentServiceTests
     public async Task CancelAsyncAllowsEnrolledWhenOnlyCancelledSessionHasStarted()
     {
         Enrollment enrollment = BuildEnrollment(EnrollmentStatuses.Enrolled, memberId: 10);
+        enrollment.Class.Status = ClassStatuses.Open;
         enrollment.Class.Sessions =
         [
             new Session { Id = 1, StartsAt = DateTime.UtcNow.AddDays(-2), Status = SessionStatuses.Cancelled },
@@ -374,6 +376,7 @@ public class EnrollmentServiceTests
         public User? Member { get; set; }
         public List<Enrollment> ExistingEnrollments { get; set; } = [];
         public List<Order> Orders { get; } = [];
+        public List<Notification> Notifications { get; } = [];
         public Enrollment? Enrollment { get; set; }
         public List<Session> MemberSessions { get; set; } = [];
         public Dictionary<int, DateTime> FirstSessionStarts { get; set; } = [];
@@ -393,6 +396,7 @@ public class EnrollmentServiceTests
         public Task<IReadOnlyList<Session>> GetCoachSessionsAsync(int coachId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public void Add(Enrollment enrollment) => enrollment.Id = 77;
         public void AddOrder(Order order) { order.Id = 88; Orders.Add(order); }
+        public void AddNotification(Notification notification) => Notifications.Add(notification);
         public void AddAuditLog(AuditLog log) { }
     }
 

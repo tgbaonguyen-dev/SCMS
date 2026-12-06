@@ -121,9 +121,10 @@ public class RoomClosureService : IRoomClosureService
         // UC25 2-step flow: when SessionActions is empty, save the closure immediately and keep
         // overlapping SCHEDULED sessions in GET /api/room-closures/{id}/affected-sessions for UC30 handling.
         // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
-        if (request.SessionActions.Count > 0)
+        var sessionActions = request.SessionActions ?? [];
+        if (sessionActions.Count > 0)
         {
-            Dictionary<int, SessionClosureActionInput> actionsBySession = request.SessionActions
+            Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
                 .GroupBy(a => a.SessionId)
                 .ToDictionary(g => g.Key, g => g.Last());
 
@@ -169,32 +170,37 @@ public class RoomClosureService : IRoomClosureService
             CreatedAt = now
         };
 
-        _closureRepository.Add(closure);
-        if (notifications.Count > 0)
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            _closureRepository.AddNotifications(notifications);
-        }
-
-        _closureRepository.AddAuditLog(new AuditLog
-        {
-            ActorId = _currentUser.UserId,
-            Action = "ROOM_CLOSURE_CREATED",
-            EntityType = "ROOM_CLOSURE",
-            EntityId = closure.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = room.Name,
-            NewValues = JsonSerializer.Serialize(new
+            _closureRepository.Add(closure);
+            if (notifications.Count > 0)
             {
-                roomId = closure.RoomId,
-                closureType = closure.ClosureType,
-                startsAt = closure.StartsAt,
-                endsAt = closure.EndsAt,
-                pendingAffectedSessions = affectedSessions.Count - resolvedCount
-            }, ScmsJsonOptions.Default),
-            Reason = closure.Note,
-            CreatedAt = now
-        });
+                _closureRepository.AddNotifications(notifications);
+            }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _closureRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "ROOM_CLOSURE_CREATED",
+                EntityType = "ROOM_CLOSURE",
+                EntityId = closure.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = room.Name,
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    roomId = closure.RoomId,
+                    closureType = closure.ClosureType,
+                    startsAt = closure.StartsAt,
+                    endsAt = closure.EndsAt,
+                    pendingAffectedSessions = affectedSessions.Count - resolvedCount
+                }, ScmsJsonOptions.Default),
+                Reason = closure.Note,
+                CreatedAt = now
+            });
+
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         int pendingCount = Math.Max(0, affectedSessions.Count - resolvedCount);
         _logger.LogInformation(
@@ -347,6 +353,11 @@ public class RoomClosureService : IRoomClosureService
         DateTime now,
         CancellationToken ct)
     {
+        if (session.StartsAt <= now)
+        {
+            throw new BusinessException($"Buổi #{session.SeqNo} đã bắt đầu, không thể hủy hoặc đổi lịch.");
+        }
+
         // Enforce UC30 12-hour policy and emergency reason when modifying a session within minHours.
         bool withinCutoff = session.StartsAt < now.AddHours(minHours);
         if (withinCutoff && !actionInput.IsEmergency)

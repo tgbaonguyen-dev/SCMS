@@ -448,6 +448,61 @@ public class TrainingCoreServiceTests
     }
 
     [Fact]
+    public async Task DeleteTrainingPlanSoftDeletesForClassOwner()
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        var repo = new FakeTrainingCoreRepository { Plan = plan };
+        var uow = new StubUnitOfWork();
+        var service = new TrainingCoreService(
+            repo,
+            uow,
+            new StubCurrentUser(1, RoleCodes.Coach),
+            new CreateTrainingPlanRequestValidator(),
+            new UpdateTrainingPlanRequestValidator(),
+            new CreateProgressNoteRequestValidator(),
+            new UpdateProgressNoteRequestValidator(),
+            new SaveSessionResultsRequestValidator(),
+            NullLogger<TrainingCoreService>.Instance);
+
+        await service.DeleteTrainingPlanAsync(7);
+
+        Assert.NotNull(plan.DeletedAt);
+        Assert.Equal(1, uow.SaveChangesCalls);
+    }
+
+    [Fact]
+    public async Task DeleteTrainingPlanThrowsNotFoundWhenMissing()
+    {
+        var service = CreateService(new FakeTrainingCoreRepository { Plan = null });
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.DeleteTrainingPlanAsync(7));
+    }
+
+    [Fact]
+    public async Task DeleteTrainingPlanRejectsNonOwnerCoach()
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        plan.Class.CoachId = 99;
+        var service = CreateService(new FakeTrainingCoreRepository { Plan = plan });
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.DeleteTrainingPlanAsync(7));
+        Assert.Null(plan.DeletedAt);
+    }
+
+    [Theory]
+    [InlineData(ClassStatuses.Finished)]
+    [InlineData(ClassStatuses.Cancelled)]
+    public async Task DeleteTrainingPlanRejectsFinishedOrCancelledClass(string status)
+    {
+        TrainingPlan plan = CreatePlan(memberId: null);
+        plan.Class.Status = status;
+        var service = CreateService(new FakeTrainingCoreRepository { Plan = plan });
+
+        await Assert.ThrowsAsync<BusinessException>(() => service.DeleteTrainingPlanAsync(7));
+        Assert.Null(plan.DeletedAt);
+    }
+
+    [Fact]
     public async Task GetTrainingPlansRejectsMemberWhoIsNotEnrolled()
     {
         var repo = new FakeTrainingCoreRepository { ClassCoachId = 1 };
@@ -845,6 +900,7 @@ public class TrainingCoreServiceTests
         public List<string> PlanQueries { get; } = [];
         public List<AuditLog> AuditLogs { get; } = [];
         public List<ProgressNote> AddedNotes { get; } = [];
+        public List<Notification> AddedNotifications { get; } = [];
         public int? LastPlansMemberId { get; private set; }
         public bool LastPlansRestrictToMember { get; private set; }
         public int? LastNotesMemberId { get; private set; }
@@ -889,6 +945,9 @@ public class TrainingCoreServiceTests
 
         public Task<bool> IsMemberEnrolledAsync(int classId, int memberId, CancellationToken ct = default)
             => Task.FromResult(EnrolledMemberIds.Contains(memberId));
+
+        public Task<IReadOnlyList<int>> GetEnrolledMemberIdsAsync(int classId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<int>>(EnrolledMemberIds.ToList());
 
         public Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default)
             => Task.FromResult(IsSubstituteOfClass);
@@ -941,12 +1000,20 @@ public class TrainingCoreServiceTests
 
         public void AddProgressNote(ProgressNote note) => AddedNotes.Add(note);
 
+        public void AddNotifications(IEnumerable<Notification> notifications) => AddedNotifications.AddRange(notifications);
+
         public void AddAuditLog(AuditLog entry) => AuditLogs.Add(entry);
     }
 
     private sealed class StubUnitOfWork : IUnitOfWork
     {
-        public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);
+        public int SaveChangesCalls { get; private set; }
+
+        public Task<int> SaveChangesAsync(CancellationToken ct = default)
+        {
+            SaveChangesCalls++;
+            return Task.FromResult(1);
+        }
     }
 
     private sealed class StubCurrentUser : ICurrentUserAccessor

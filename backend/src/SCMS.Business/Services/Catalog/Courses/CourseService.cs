@@ -108,25 +108,30 @@ public class CourseService : ICourseService
             UpdatedAt = now
         };
 
-        _courseRepository.Add(course);
-        _courseRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "COURSE_CREATED",
-            EntityType = "COURSE",
-            EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = course.Name,
-            NewValues = JsonSerializer.Serialize(new
+            _courseRepository.Add(course);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _courseRepository.AddAuditLog(new AuditLog
             {
-                sportId = course.SportId,
-                name = course.Name,
-                level = course.Level,
-                standardSessions = course.StandardSessions,
-                suggestedPrice = course.SuggestedPrice
-            }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
-        await _unitOfWork.SaveChangesAsync(ct);
+                ActorId = _currentUser.UserId,
+                Action = "COURSE_CREATED",
+                EntityType = "COURSE",
+                EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = course.Name,
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    sportId = course.SportId,
+                    name = course.Name,
+                    level = course.Level,
+                    standardSessions = course.StandardSessions,
+                    suggestedPrice = course.SuggestedPrice
+                }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation("Created course {CourseId} ({CourseName}) for sport {SportId}", course.Id, course.Name, course.SportId);
 

@@ -17,6 +17,8 @@ public partial class Equipment
 
     public DateTime UpdatedAt { get; set; }
 
+    public DateTime? DeletedAt { get; set; }
+
     public virtual ICollection<RoomEquipment> RoomEquipments { get; set; } = new List<RoomEquipment>();
 
     public virtual ICollection<SupportTicket> SupportTickets { get; set; } = new List<SupportTicket>();

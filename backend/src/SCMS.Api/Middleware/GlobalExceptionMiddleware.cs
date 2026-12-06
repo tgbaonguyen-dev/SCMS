@@ -35,6 +35,14 @@ public class GlobalExceptionMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogDebug(
+                "Request {Method} {Path} was cancelled by client",
+                context.Request.Method,
+                context.Request.Path);
+            return;
+        }
         catch (Exception ex)
         {
             if (context.Response.HasStarted)
@@ -82,6 +90,45 @@ public class GlobalExceptionMiddleware
 
             _logger.LogWarning(
                 "Concurrency conflict on {Method} {Path}",
+                context.Request.Method,
+                context.Request.Path);
+        }
+        else if (exception is BadHttpRequestException badHttpException)
+        {
+            if (badHttpException.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                statusCode = StatusCodes.Status413PayloadTooLarge;
+                code = "PAYLOAD_TOO_LARGE";
+                message = "Dữ liệu tải lên vượt quá giới hạn cho phép.";
+            }
+            else if (badHttpException.StatusCode == StatusCodes.Status408RequestTimeout)
+            {
+                statusCode = StatusCodes.Status408RequestTimeout;
+                code = "REQUEST_TIMEOUT";
+                message = "Yêu cầu bị hết thời gian chờ. Vui lòng thử lại.";
+            }
+            else
+            {
+                statusCode = StatusCodes.Status400BadRequest;
+                code = "BAD_REQUEST";
+                message = "Yêu cầu không hợp lệ.";
+            }
+
+            _logger.LogWarning(
+                "Bad HTTP request ({StatusCode}) on {Method} {Path}: {Message}",
+                statusCode,
+                context.Request.Method,
+                context.Request.Path,
+                badHttpException.Message);
+        }
+        else if (exception is PostgresException directPgException)
+        {
+            (statusCode, code, message) = MapPostgresException(directPgException);
+
+            _logger.LogWarning(
+                "Database error ({SqlState}, {Constraint}) on {Method} {Path}",
+                directPgException.SqlState,
+                directPgException.ConstraintName,
                 context.Request.Method,
                 context.Request.Path);
         }
@@ -193,6 +240,14 @@ public class GlobalExceptionMiddleware
                 StatusCodes.Status400BadRequest,
                 "VALIDATION_ERROR",
                 "Một trường dữ liệu vượt quá độ dài cho phép.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.NumericValueOutOfRange)
+        {
+            return (
+                StatusCodes.Status400BadRequest,
+                "VALIDATION_ERROR",
+                "Giá trị số vượt quá giới hạn cho phép.");
         }
 
         return (

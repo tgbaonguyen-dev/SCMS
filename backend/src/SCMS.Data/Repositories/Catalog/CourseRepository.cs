@@ -142,7 +142,7 @@ public class CourseRepository : ICourseRepository
     {
         return _db.Classes
             .AsNoTracking()
-            .AnyAsync(cl => cl.CourseId == courseId, ct);
+            .AnyAsync(cl => cl.CourseId == courseId && cl.DeletedAt == null, ct);
     }
 
     public void Add(Course course)

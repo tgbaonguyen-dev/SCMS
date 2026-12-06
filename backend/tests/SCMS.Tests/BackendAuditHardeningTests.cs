@@ -220,6 +220,7 @@ public class BackendAuditHardeningTests : IClassFixture<AuthPostgresFixture>
             Name = "Yoga Sáng",
             Status = ClassStatuses.Open,
             CoachId = 2,
+            Price = 1_500_000,
             Sessions = [new Session { Id = 1, SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(5), EndsAt = DateTime.UtcNow.AddDays(5).AddHours(1), Status = SessionStatuses.Scheduled }],
             Enrollments =
             [
@@ -543,6 +544,7 @@ public class BackendAuditHardeningTests : IClassFixture<AuthPostgresFixture>
         public Task<IReadOnlyList<SessionResult>> GetMemberClassResultsAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<SessionResult>>([]);
         public Task<Class?> GetClassForReviewAsync(int classId, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<bool> HasMemberReviewedClassAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
         public Task<(IReadOnlyList<ClassReview> Items, int TotalCount)> GetReviewsPagedAsync(int? classId, int? coachId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<ClassReview>, int)>(([], 0));
         public Task<IReadOnlyList<ClassReview>> GetCoachReviewsAsync(int coachId, int? classId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ClassReview>>([]);
         public Task<IReadOnlyList<BodyMeasurement>> GetBodyMeasurementsAsync(int memberId, DateOnly? fromDate, DateOnly? toDate, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<BodyMeasurement>>([]);
@@ -553,8 +555,9 @@ public class BackendAuditHardeningTests : IClassFixture<AuthPostgresFixture>
         public Task<int> CountCoachAiRequestsSinceAsync(int coachId, DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(0);
         public Task<int> CountAllAiRequestsSinceAsync(DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(0);
         public Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default) => Task.FromResult<Class?>(null);
-        public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int coachId, int? classId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<AiRecommendation>, int)>(([], 0));
+        public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int? coachId, int? classId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<AiRecommendation>, int)>(([], 0));
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult(Recommendation);
+        public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult(Recommendation);
         public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(false);
         public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
         public Task<TrainingPlan?> GetTrainingPlanByIdAsync(int planId, CancellationToken ct = default) => Task.FromResult(TargetPlan);

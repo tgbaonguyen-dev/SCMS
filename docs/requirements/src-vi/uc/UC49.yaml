@@ -59,7 +59,7 @@ rules:
   - AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).
   - Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).
   - Mỗi Huấn luyện viên có tối đa 20 lần gợi ý mỗi ngày, cấu hình được ở Phụ lục B. Lần lỗi không tính (FR-5.6).
-  - Dịch vụ AI tích hợp Gemini API (`gemini-4-hydrogen`) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).
+  - Dịch vụ AI tích hợp Gemini API (`gemini-3.5-flash-lite`) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).
 data:
   - [Phạm vi, "", Có, Cả lớp hoặc một học viên đã thanh toán của lớp, Một học viên]
   - [Yêu cầu thêm, Gợi ý hướng cho AI, Không, Tối đa 500 ký tự, Tập trung sức bền]

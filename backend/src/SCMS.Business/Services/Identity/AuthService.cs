@@ -184,9 +184,12 @@ public sealed class AuthService
         RefreshToken current = RequireCurrentSession(await _sessions.GetByHashAsync(hash, ct), now);
 
         // Rotate credentials on the same session so concurrent logout also revokes the new credentials.
+        // Cap sliding expiration at 2x RefreshTokenDays from session creation to prevent infinite sessions.
         string refreshToken = NewRefreshToken();
+        DateTime absoluteMaxExpiry = current.CreatedAt.AddDays(_options.RefreshTokenDays * 2);
+        DateTime slidingExpiry = now.AddDays(_options.RefreshTokenDays);
         current.TokenHash = HashRefreshToken(refreshToken);
-        current.ExpiresAt = now.AddDays(_options.RefreshTokenDays);
+        current.ExpiresAt = slidingExpiry <= absoluteMaxExpiry ? slidingExpiry : absoluteMaxExpiry;
         current.DeviceInfo = deviceInfo ?? current.DeviceInfo;
         await _unitOfWork.SaveChangesAsync(ct);
         var identity = await _accounts.GetIdentityAsync(user.Id, ct) ?? throw InvalidSession();
@@ -199,7 +202,8 @@ public sealed class AuthService
         int userId, long sessionId, string sessionVersion, RefreshRequest request, CancellationToken ct = default)
     {
         AuthInputValidator.Validate(request);
-        if (!JwtTokenIssuer.MatchesSessionVersion(HashRefreshToken(request.RefreshToken!), sessionVersion))
+        string providedHash = HashRefreshToken(request.RefreshToken!);
+        if (!JwtTokenIssuer.MatchesSessionVersion(providedHash, sessionVersion))
         {
             throw InvalidSession();
         }

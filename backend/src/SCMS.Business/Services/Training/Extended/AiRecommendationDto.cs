@@ -18,26 +18,38 @@ public class AiRecommendationDto
     public string? ErrorMessage { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? CompletedAt { get; init; }
+    public int? AppliedPlanId { get; init; }
+    public DateTime? AppliedAt { get; init; }
 
-    public static AiRecommendationDto From(AiRecommendation rec)
+    public static AiRecommendationDto From(AiRecommendation recommendation)
     {
-        List<AiExerciseSuggestion> exercises = !string.IsNullOrWhiteSpace(rec.Result)
-            ? JsonSerializer.Deserialize<List<AiExerciseSuggestion>>(rec.Result, ScmsJsonOptions.Default) ?? []
-            : [];
+        List<AiExerciseSuggestion> exercises = [];
+        if (!string.IsNullOrWhiteSpace(recommendation.Result))
+        {
+            List<AiExerciseSuggestion>? parsed = JsonSerializer.Deserialize<List<AiExerciseSuggestion>>(
+                recommendation.Result,
+                ScmsJsonOptions.Default);
+            if (parsed != null)
+            {
+                exercises = parsed;
+            }
+        }
 
         return new AiRecommendationDto
         {
-            Id = rec.Id,
-            CoachId = rec.CoachId,
-            ClassId = rec.ClassId,
-            MemberId = rec.MemberId,
-            ExtraPrompt = rec.RequestNote,
-            Status = rec.Status,
+            Id = recommendation.Id,
+            CoachId = recommendation.CoachId,
+            ClassId = recommendation.ClassId,
+            MemberId = recommendation.MemberId,
+            ExtraPrompt = recommendation.RequestNote,
+            Status = recommendation.Status,
             Exercises = exercises,
-            SkippedUnconsentedCount = ReadSkippedUnconsentedCount(rec.ContextSnapshot),
-            ErrorMessage = rec.ErrorMessage,
-            CreatedAt = rec.CreatedAt,
-            CompletedAt = rec.CompletedAt
+            SkippedUnconsentedCount = ReadSkippedUnconsentedCount(recommendation.ContextSnapshot),
+            ErrorMessage = recommendation.ErrorMessage,
+            CreatedAt = recommendation.CreatedAt,
+            CompletedAt = recommendation.CompletedAt,
+            AppliedPlanId = recommendation.AppliedPlanId,
+            AppliedAt = recommendation.AppliedAt
         };
     }
 
