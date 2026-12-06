@@ -577,7 +577,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-3.7 | Thanh toán thành công thì hệ thống phát hành **biên nhận thanh toán**. Lễ tân in hoặc xuất PDF, Học viên xem của mình |
 | FR-3.8 | Biên nhận đã phát hành không sửa, không xóa. Chỉ hủy hoặc điều chỉnh kèm lý do và ghi nhật ký |
 | FR-3.9 | Lớp có giá bằng 0 thì đăng ký thành công ngay, không tạo đơn |
-| FR-3.10 | Hoàn tiền (trung tâm hủy lớp hoặc đơn "Cần xử lý"): chuyển khoản **ngoài hệ thống**, hệ thống ghi nhận "Đã hoàn" kèm mã tham chiếu |
+| FR-3.10 | Hoàn tiền (trung tâm hủy lớp hoặc đơn "Cần xử lý"): chuyển khoản **ngoài hệ thống** toàn bộ khoản thực nhận của mục, hệ thống ghi nhận "Đã hoàn" kèm mã tham chiếu; không hoàn một phần |
 | FR-3.11 | **Báo cáo** cho Quản lý, lọc theo khoảng ngày, xuất Excel hoặc PDF: **Thành viên** (mới, gói đang hiệu lực, sắp hết hạn, lượt vào), **Lớp** (tỷ lệ lấp đầy, lớp ít người, buổi chưa ghi kết quả, điểm đánh giá), **Doanh thu** (theo ngày hoặc tháng, theo loại, theo phương thức, tiền mặt theo người thu theo ngày), **Điểm danh** (tỷ lệ có mặt theo lớp). Kèm màn hình tổng quan dạng thẻ số liệu |
 | FR-3.12 | **Nhật ký thao tác** chỉ thêm, chỉ Quản lý xem (mục <a href="#nhat-ky">2.11</a>) |
 
@@ -3065,7 +3065,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-3.1, FR-3.2, FR-3.3, FR-3.4, FR-3.5, FR-3.6, FR-3.7, BR-3, BR-4, BR-11, NFR-2, NFR-12, NFR-15, NFR-20</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Thanh toán bằng QR&quot; trên đơn vừa tạo.</td><td>Kiểm tra đơn còn Chờ thanh toán và còn hạn. Gọi Dịch vụ thanh toán tạo QR với số tiền, mã đơn và hạn bằng hạn của đơn.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn &quot;Thanh toán bằng QR&quot; trên đơn vừa tạo.</td><td>Kiểm tra đơn còn Chờ thanh toán và còn hạn. Nếu đơn đã có QR thì trả lại QR cũ; nếu chưa có thì gọi Dịch vụ thanh toán tạo QR với số tiền, ID đơn và hạn bằng hạn của đơn.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Hiển thị mã QR, số tiền, nội dung chuyển khoản (mã đơn), tên tài khoản nhận và đồng hồ đếm ngược tới hạn đơn. Không có nút làm mới.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khách quét QR bằng ứng dụng ngân hàng và chuyển khoản đúng số tiền.</td><td>Màn hình giữ trạng thái &quot;Đang chờ thanh toán&quot; và tự cập nhật khi có kết quả, không cần tải lại trang.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Dịch vụ thanh toán gọi webhook báo giao dịch thành công, kèm mã giao dịch, mã đơn, số tiền, thời điểm và chữ ký.</td></tr>
@@ -3091,17 +3091,18 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2"></td><td>Khi nhận webhook hoặc kết quả đối soát, đơn đã Đã thanh toán bằng một giao dịch khác, ví dụ Lễ tân đã thu tiền mặt (UC36) rồi tiền QR khách chuyển trước đó vẫn về. Đơn, gói và đăng ký giữ nguyên, không phát hành thêm biên nhận. Lưu giao dịch, đánh dấu Trả trùng và đưa vào danh sách cần xử lý. Thông báo cho Quản lý và Lễ tân qua ứng dụng. Trả kết quả thành công cho Dịch vụ thanh toán. Xử lý tiếp ở UC37. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi webhook tới đúng lúc Học viên hủy đơn (UC28) hoặc Lễ tân xác nhận thu tiền mặt (UC36), hệ thống khóa đơn và giữ thao tác ghi trước. Webhook ghi trước thì đơn Đã thanh toán, thao tác hủy hoặc thu tiền mặt bị từ chối. Hủy ghi trước thì khoản tiền xử lý như tiền về khi đơn đã hủy (đơn chuyển Cần xử lý). Thu tiền mặt ghi trước thì khoản tiền QR xử lý như trả trùng (giao dịch Trả trùng). Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Đơn hết hạn sau 15 phút, không làm mới. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R8</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R9</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
-<tr><td style="text-align:center">R10</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
-<tr><td style="text-align:center">R11</td><td colspan="3">Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Mã đơn chính thức vẫn là &quot;DH&quot; + 8 chữ số. Với payOS, <code>orderCode</code> là ID số của đơn; nội dung chuyển khoản là &quot;DH&quot; + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống ánh xạ ID này về mã đơn chính thức.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R9</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R10</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
+<tr><td style="text-align:center">R11</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
+<tr><td style="text-align:center">R12</td><td colspan="3">Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).</td></tr>
 </table>
 
 <a id="table-2-76"></a>
@@ -3204,7 +3205,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thanh toán &gt; Cần xử lý&quot;.</td><td>Hiển thị hai thẻ &quot;Cần xử lý&quot; và &quot;Chờ hoàn tiền&quot;. Thẻ &quot;Cần xử lý&quot; gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, Email/SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một mục ở thẻ &quot;Cần xử lý&quot;.</td><td>Hiển thị thông tin khách, đơn, giao dịch (mã giao dịch, số tiền, thời điểm) và lý do. Hiển thị các cách xử lý áp dụng được cho mục đó. &quot;Chấp nhận và hoàn tất&quot; chỉ có cho đơn Cần xử lý. &quot;Chuyển lớp&quot; chỉ có cho đơn lớp Cần xử lý. &quot;Hoàn tiền&quot; có cho mọi mục.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Liên hệ khách ngoài hệ thống, thống nhất phương án hoàn tiền và chọn &quot;Hoàn tiền&quot;.</td><td>Kiểm tra người thao tác có quyền <code>refund.record</code>. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đã nhận của giao dịch), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào và kiểm tra mục vẫn chưa được xử lý.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra số tiền hoàn bằng toàn bộ số tiền thực nhận của mục, các dữ liệu khác theo bảng dữ liệu đầu vào và mục vẫn chưa được xử lý.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Tạo bản ghi hoàn tiền. Đơn Cần xử lý chuyển Đã xử lý, hoặc giao dịch Trả trùng được đánh dấu đã xử lý, kèm cách xử lý Hoàn tiền, số tiền, mã tham chiếu, người xử lý.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Ghi nhật ký &quot;Xử lý đơn Cần xử lý&quot; và &quot;Ghi nhận hoàn tiền&quot;. Cập nhật danh sách và báo &quot;Đã xử lý&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
@@ -3222,7 +3223,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi chọn &quot;Chuyển lớp&quot;, người thao tác chọn lớp hết chỗ, trùng giờ hoặc trùng môn với lớp khác của khách.</td><td>Báo lý do cụ thể và không chuyển. Người thao tác chọn lớp khác hoặc chọn &quot;Hoàn tiền&quot;. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết hạn mà chưa trả. Đơn chênh lệch chuyển Hết hạn, nhả chỗ ở lớp mới. Đơn Cần xử lý giữ nguyên. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác bỏ trống mã tham chiếu.</td><td>Báo &quot;Vui lòng nhập mã tham chiếu chuyển khoản&quot; tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác nhập số tiền hoàn bằng 0, lớn hơn số tiền đã nhận, hoặc ngày chuyển khoản ở tương lai.</td><td>Báo lỗi tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác nhập số tiền hoàn khác toàn bộ số tiền đã nhận, hoặc ngày chuyển khoản ở tương lai.</td><td>Báo lỗi tại trường đó nếu số tiền hoàn không bằng toàn bộ số tiền thực nhận hoặc ngày chuyển khoản ở tương lai; không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi lưu, mục đã được người khác xử lý trong lúc đang nhập. Báo &quot;Mục này đã được xử lý&quot; kèm người xử lý, không tạo bản ghi hoàn tiền. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Mục cần xử lý gồm đơn Cần xử lý (lớp hết chỗ khi tiền về trễ, đơn đã bị hủy, số tiền không khớp) và giao dịch Trả trùng (FR-3.6).</td></tr>
@@ -3231,9 +3232,10 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R4</td><td colspan="3">Chuyển lớp từ đơn Cần xử lý áp quy tắc chênh lệch giá như BR-6. Mỗi khoản thanh toán gắn với đúng một đơn, không có số dư (BR-11).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Chỉ hoàn tiền khi trung tâm hủy lớp hoặc khi đơn ở trạng thái Cần xử lý (BR-5), kể cả khoản Trả trùng.</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Hoàn tiền thực hiện ngoài hệ thống bằng chuyển khoản. Hệ thống chỉ ghi nhận, không tự chuyển tiền (FR-3.10). Mã tham chiếu chuyển khoản bắt buộc khi ghi nhận hoàn tiền.</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Xử lý mục cần xử lý và ghi nhận hoàn tiền luôn được ghi nhật ký kèm kết quả và mã tham chiếu (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R8</td><td colspan="3">Lễ tân cần <code>payment.resolve</code> để xử lý mục cần xử lý và <code>refund.record</code> để ghi nhận hoàn tiền. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Quản lý không cần hai quyền này.</td></tr>
-<tr><td style="text-align:center">R9</td><td colspan="3">Đăng ký Chờ xử lý (quá 7 ngày chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Mỗi mục chỉ được kết thúc bằng một phương án. Khi chọn hoàn tiền, ghi nhận toàn bộ số tiền thực nhận của mục; không ghi nhận hoàn một phần.</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Xử lý mục cần xử lý và ghi nhận hoàn tiền luôn được ghi nhật ký kèm kết quả và mã tham chiếu (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R9</td><td colspan="3">Lễ tân cần <code>payment.resolve</code> để xử lý mục cần xử lý và <code>refund.record</code> để ghi nhận hoàn tiền. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Quản lý không cần hai quyền này.</td></tr>
+<tr><td style="text-align:center">R10</td><td colspan="3">Đăng ký Chờ xử lý (quá 7 ngày chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.</td></tr>
 </table>
 
 <a id="table-2-80"></a>
@@ -3244,7 +3246,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 |:-:|---|---|:-:|---|---|
 | 1 | Cách xử lý |  | Có | Chấp nhận và hoàn tất (chỉ đơn Cần xử lý), Chuyển lớp (chỉ đơn lớp Cần xử lý), hoặc Hoàn tiền | Hoàn tiền |
 | 2 | Lớp chuyển đến |  | Có nếu chọn Chuyển lớp | Lớp Mở đăng ký, còn chỗ, không trùng giờ, không trùng môn | Bơi cơ bản 12 buổi – lớp tối 3-5-7 |
-| 3 | Số tiền hoàn |  | Có nếu chọn Hoàn tiền | Theo quy tắc Tiền, lớn hơn 0, không vượt số tiền đã nhận | 1.200.000 ₫ |
+| 3 | Số tiền hoàn |  | Có nếu chọn Hoàn tiền | Theo quy tắc Tiền, bằng toàn bộ số tiền thực nhận của mục | 1.200.000 ₫ |
 | 4 | Ngày chuyển khoản |  | Có nếu chọn Hoàn tiền | dd/mm/yyyy, không ở tương lai | 30/11/2026 |
 | 5 | Mã tham chiếu | Mã giao dịch chuyển khoản hoàn tiền | Có nếu chọn Hoàn tiền | 1–50 ký tự, chữ và số | FT26334XYZ789 |
 | 6 | Ghi chú |  | Không | Tối đa 2.000 ký tự | Đã gọi điện xác nhận với khách |
@@ -3353,12 +3355,12 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi tính báo cáo, không có dữ liệu trong khoảng đã chọn. Báo &quot;Không có dữ liệu trong khoảng đã chọn&quot; và khóa nút xuất. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi xuất Excel hoặc PDF, tạo tệp bị lỗi. Báo &quot;Không xuất được báo cáo, vui lòng thử lại&quot;. Quay lại bước 5 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Doanh thu chỉ tính đơn Đã thanh toán, trừ các khoản đã ghi nhận hoàn (BR-5, FR-3.10).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Doanh thu tính theo ngày thanh toán. Khoản hoàn trừ vào ngày ghi nhận hoàn.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Doanh thu tính các khoản thực nhận của đơn Đã thanh toán và đơn Đã xử lý theo phương án Chấp nhận hoặc Chuyển lớp đã hoàn tất. Không tính giao dịch Trả trùng hoặc khoản chưa được công nhận rồi hoàn (BR-5, FR-3.10).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Doanh thu tính theo ngày thanh toán. Chỉ khoản hoàn của doanh thu đã công nhận mới trừ vào ngày ghi nhận hoàn; khoản hoàn giao dịch Trả trùng hoặc đơn chưa công nhận không trừ doanh thu thuần.</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Lễ tân có <code>report.cash_own</code> chỉ xem tiền mặt do chính mình thu trong ngày.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Huấn luyện viên chỉ xem số liệu lớp mình phụ trách (NFR-1).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Tỷ lệ lấp đầy bằng số người đã thanh toán chia sĩ số lớp.</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Lớp ít người là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa (FR-2.22).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Tỷ lệ lấp đầy bằng số người ghi danh còn hiệu lực (<code>ENROLLED</code>), kể cả lớp miễn phí, chia sĩ số lớp.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Lớp ít người là lớp Mở đăng ký hoặc Đang diễn ra có số người ghi danh còn hiệu lực dưới sĩ số tối thiểu của khóa (FR-2.22).</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Tỷ lệ có mặt bằng số lượt Có mặt và Đi trễ chia tổng số lượt điểm danh đã chốt.</td></tr>
 <tr><td style="text-align:center">R8</td><td colspan="3">Báo cáo chỉ đọc, không thay đổi dữ liệu. Ngày, giờ, tiền hiển thị theo NFR-8.</td></tr>
 </table>
@@ -4661,7 +4663,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 113 | UC33 | Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký. |
 | 114 | UC34 | Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email. |
 | 115 | UC34 | Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác. |
-| 116 | UC35 | Mã đơn có dạng "DH" + 8 chữ số và được dùng làm nội dung chuyển khoản. |
+| 116 | UC35 | Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng ID số; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn. |
 | 117 | UC35 | Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm. |
 | 118 | UC35 | Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ. |
 | 119 | UC35 | Webhook sai chữ ký chỉ ghi log kỹ thuật, không ghi nhật ký thao tác. |
@@ -4674,7 +4676,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 126 | UC37 | Chấp nhận đơn có số tiền không khớp thì ghi số tiền thực nhận. Phần chênh do nhân viên thống nhất với khách ngoài hệ thống. |
 | 127 | UC37 | "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần 180 ngày, giống trường hợp tiền về trễ tự hoàn tất. |
 | 128 | UC37 | Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi. |
-| 129 | UC37 | Số tiền hoàn lớn hơn 0, không vượt số tiền đã nhận, mặc định bằng số tiền đã nhận. Có thêm trường Ngày chuyển khoản, không được ở tương lai. |
+| 129 | UC37 | Số tiền hoàn bằng toàn bộ số tiền thực nhận của mục; không hoàn một phần. Ngày chuyển khoản không được ở tương lai. |
 | 130 | UC37 | Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số. |
 | 131 | UC37 | Ghi nhận hoàn tiền không gửi thông báo cho Học viên. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công. |
 | 132 | UC38 | Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng. |
@@ -4684,9 +4686,9 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 136 | UC38 | Học viên chỉ có "Tải PDF", không có "In". |
 | 137 | UC39 | Các thẻ số liệu trên màn hình tổng quan là đề xuất, SRS chỉ yêu cầu "dạng thẻ số liệu". |
 | 138 | UC39 | Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày. |
-| 139 | UC39 | Doanh thu tính theo ngày thanh toán. Khoản hoàn trừ vào ngày ghi nhận hoàn. |
-| 140 | UC39 | Tỷ lệ lấp đầy = số người đã thanh toán / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt. |
-| 141 | UC39 | "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê. |
+| 139 | UC39 | Doanh thu tính theo ngày thanh toán của khoản đã công nhận, gồm đơn Đã xử lý theo phương án Chấp nhận/Chuyển lớp đã hoàn tất. Chỉ khoản hoàn của doanh thu đã công nhận trừ vào ngày ghi nhận hoàn; hoàn trả trùng/chưa công nhận không ảnh hưởng doanh thu thuần. |
+| 140 | UC39 | Tỷ lệ lấp đầy = số người `ENROLLED` kể cả lớp miễn phí / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt. |
+| 141 | UC39 | "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người `ENROLLED` (kể cả lớp miễn phí) dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê. |
 | 142 | UC39 | Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp. |
 | 143 | UC39 | Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất. |
 | 144 | UC39, UC40 | Xem báo cáo và xem nhật ký không được ghi nhật ký. |
