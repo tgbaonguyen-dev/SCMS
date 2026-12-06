@@ -20,7 +20,11 @@ export interface LoginPageProps {
 }
 
 function isSafeInternalPath(path?: string): path is string {
-  return Boolean(path && path.startsWith('/') && !path.startsWith('//') && path !== ROUTES.AUTH.LOGIN)
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) {
+    return false
+  }
+  const pathname = path.split(/[?#]/)[0]
+  return pathname !== ROUTES.AUTH.LOGIN
 }
 
 function getHomeRouteByRole(role: LoginResponse['user']['role']): string {

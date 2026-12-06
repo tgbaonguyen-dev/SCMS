@@ -47,7 +47,7 @@ const HOW_IT_WORKS_STEPS = [
     num: '02',
     tag: 'ĐỘC LẬP · KHÔNG ÉP GÓI',
     title: 'Chọn Gói hoặc Lớp phù hợp',
-    desc: 'Lọc lớp theo môn, cấp độ, lịch khai giảng hoặc chọn gói thành viên tự tập 30 / 90 / 180 ngày (BR-1).',
+    desc: 'Lọc lớp theo môn, cấp độ, lịch khai giảng hoặc chọn gói thành viên tự tập 30 / 90 / 180 ngày.',
   },
   {
     num: '03',
@@ -297,7 +297,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                       {cls.name}
                     </h3>
                     <p className="line-clamp-2 font-sans text-[14px] leading-[1.55] text-text-secondary">
-                      {cls.totalSessions} buổi · {cls.outcome}
+                      {cls.totalSessions > 0 ? `${cls.totalSessions} buổi · ` : ''}
+                      {cls.outcome}
                     </p>
                     <div className="flex flex-col gap-1 font-sans text-[13px] font-medium">
                       <p className="text-text-primary">
@@ -333,7 +334,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           <div className="grid grid-cols-1 gap-[20px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] lg:grid-cols-[1fr_2fr] lg:items-center lg:p-[28px]">
             <div className="flex flex-col gap-1.5">
               <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                Lịch hoạt động trung tâm (FR-2.9)
+                Lịch hoạt động trung tâm
               </span>
               <h3 className="font-display text-[22px] font-bold uppercase text-text-primary">
                 GIỜ MỞ CỬA 7 NGÀY TRONG TUẦN
@@ -445,7 +446,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                       onClick={() =>
                         isAuthenticated
                           ? onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
-                          : onNavigate(ROUTES.AUTH.LOGIN)
+                          : onNavigate(
+                              `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(`${ROUTES.MEMBER.MEMBERSHIP_CHECKOUT}?planId=${plan.id}`)}`,
+                            )
                       }
                     >
                       MUA GÓI VIETQR

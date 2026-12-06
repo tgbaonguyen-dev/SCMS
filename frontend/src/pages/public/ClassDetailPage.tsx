@@ -562,7 +562,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
 
           {isStaff ? (
             <p className="rounded-[3px] border border-border-subtle bg-bg-elevated px-3 py-2.5 text-center font-sans text-[12px] text-text-muted">
-              Nhân sự chỉ xem thông tin lớp học (UC19)
+              Nhân sự chỉ xem thông tin lớp học
             </p>
           ) : isAlreadyEnrolled ? (
             <Button
@@ -588,10 +588,10 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           )}
 
           <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
-            Không cần mua gói thành viên (BR-1).{' '}
+            Không cần mua gói thành viên.{' '}
             {cls.priceVnd === 0
-              ? 'Lớp 0 ₫ được xác nhận ghi danh ngay lập tức (FR-3.9).'
-              : 'Thanh toán VietQR giữ chỗ 15 phút. Không hoàn tiền khi học viên tự hủy (BR-5).'}
+              ? 'Lớp 0 ₫ được xác nhận ghi danh ngay lập tức.'
+              : 'Thanh toán VietQR giữ chỗ 15 phút. Không hoàn tiền khi học viên tự hủy.'}
           </p>
         </aside>
       </div>
@@ -607,14 +607,14 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           <div className="flex w-full max-w-[480px] flex-col gap-[16px] rounded-[6px] border border-border-strong bg-bg-elevated p-[24px]">
             <div>
               <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-brand-orange">
-                UC27 · XÁC NHẬN ĐĂNG KÝ LỚP HỌC
+                XÁC NHẬN ĐĂNG KÝ LỚP HỌC
               </p>
               <h3 className="mt-1 font-display text-[22px] font-bold uppercase text-text-primary">
                 {cls.name}
               </h3>
             </div>
 
-            <div className="flex flex-col gap-[8px] rounded-[4px] border border-border-default bg-bg-surface p-[14px] font-sans text-[13px]">
+            <div className="flex flex-col gap-[8px] rounded-[4px] border border-border-subtle bg-bg-surface p-[14px] font-sans text-[13px]">
               <p className="text-text-secondary">
                 Lịch học: <strong className="text-text-primary">{cls.scheduleRuleLabel}</strong>
               </p>
@@ -632,11 +632,11 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
 
             <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
               {cls.priceVnd === 0
-                ? 'Bạn sẽ được ghi danh chính thức ngay sau khi xác nhận (FR-3.9).'
-                : 'Hệ thống sẽ tạo đơn thanh toán VietQR giữ chỗ trong 15 phút. Lưu ý: không hoàn tiền khi học viên tự hủy sau khi đã thanh toán (BR-5).'}
+                ? 'Bạn sẽ được ghi danh chính thức ngay sau khi xác nhận.'
+                : 'Hệ thống sẽ tạo đơn thanh toán VietQR giữ chỗ trong 15 phút. Lưu ý: không hoàn tiền khi học viên tự hủy sau khi đã thanh toán.'}
             </p>
 
-            <div className="flex items-center justify-end gap-[10px] border-t border-border-default pt-[12px]">
+            <div className="flex items-center justify-end gap-[10px] border-t border-border-divider pt-[12px]">
               <Button
                 type="button"
                 variant="secondary"

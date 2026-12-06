@@ -104,7 +104,7 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
           </h1>
           <p className="max-w-[780px] font-sans text-[15px] leading-[1.6] text-text-secondary">
             Mỗi huấn luyện viên phụ trách giảng dạy theo đề cương chuẩn hóa. Điểm đánh giá trung bình
-            công khai khi có tối thiểu 3 lượt đánh giá từ học viên hoàn thành khóa học (FR-1.19).
+            công khai khi có tối thiểu 3 lượt đánh giá từ học viên hoàn thành khóa học.
           </p>
 
           <div className="flex flex-wrap items-center gap-[8px] pt-2">
@@ -154,7 +154,7 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
               Đang tải danh sách Huấn luyện viên...
             </p>
           ) : sortedCoaches.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-[4px] border border-border-default bg-bg-surface p-[36px] text-center">
+            <div className="flex flex-col items-center gap-3 rounded-[4px] border border-border-subtle bg-bg-surface p-[36px] text-center">
               <p className="font-sans text-[14px] text-text-secondary">
                 Chưa có Huấn luyện viên phù hợp với bộ môn đã chọn.
               </p>
@@ -207,7 +207,7 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
                           </span>
                         ) : (
                           <span className="font-sans text-[11px] text-text-muted">
-                            Chưa đủ 3 lượt đánh giá (FR-1.19)
+                            Chưa đủ 3 lượt đánh giá
                           </span>
                         )}
                       </div>

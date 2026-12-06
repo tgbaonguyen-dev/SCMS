@@ -279,6 +279,26 @@ export function AppRouter() {
     )
   }
 
+  const enrollmentResolveMatch = pathname.match(/^\/member\/enrollments\/([^/]+)\/resolve$/)
+  if (enrollmentResolveMatch) {
+    if (!isAuthenticated) {
+      return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
+    }
+    let resolvedNoticeId = enrollmentResolveMatch[1]
+    try {
+      resolvedNoticeId = decodeURIComponent(enrollmentResolveMatch[1])
+    } catch {
+      // keep raw segment
+    }
+    return (
+      <CancelledClassChoicePage
+        noticeId={resolvedNoticeId}
+        onNavigate={navigate}
+        onLoggedOut={handleLoggedOut}
+      />
+    )
+  }
+
   switch (pathname) {
     case ROUTES.SHARED.FORBIDDEN:
       return <ErrorPage status={403} onNavigate={navigate} />

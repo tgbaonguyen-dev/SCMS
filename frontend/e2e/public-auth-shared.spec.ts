@@ -70,16 +70,26 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
     await page.goto('/')
     await expect(page.getByText('ĐĂNG KÝ NHẬN TƯ VẤN')).toHaveCount(0)
     await expect(page.getByText('KINETRA CENTER · 5 KHU CHUYÊN BIỆT')).toHaveCount(0)
+    await expect(page.getByText('0 buổi ·')).toHaveCount(0)
 
     await page.goto('/plans')
     await expect(page.getByText(/tính năng dự kiến/i)).toHaveCount(0)
     await expect(page.getByText(/chưa khả dụng/i)).toHaveCount(0)
 
-    // P02 filters: courseId, fromDate, toDate present
+    // P02 filters: courseId, fromDate, toDate present + Cơ bản level sends BASIC (not BEGINNER)
     await page.goto('/classes')
     await expect(page.getByLabel('Lọc theo khóa học')).toBeVisible()
     await expect(page.getByLabel('Khai giảng từ ngày')).toBeVisible()
     await expect(page.getByLabel('Khai giảng đến ngày')).toBeVisible()
+
+    const basicRequestPromise = page.waitForRequest(
+      (req) => req.url().includes('/api/public/classes') && req.url().includes('level=BASIC'),
+      { timeout: 5_000 },
+    )
+    await page.getByLabel('Lọc theo cấp độ').selectOption({ label: 'Cơ bản' })
+    const basicReq = await basicRequestPromise
+    expect(basicReq.url()).toContain('level=BASIC')
+    expect(basicReq.url()).not.toContain('level=BEGINNER')
 
     // P03 no fake 4,8 / 5,0 (0 đánh giá)
     const detailBtn = page.getByRole('button', { name: /XEM CHI TIẾT|XEM GỢI Ý/i }).first()
@@ -136,11 +146,40 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
     await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
     await expect(page.getByText('Cổng Học viên')).toHaveCount(0)
 
+    // Staff visiting /support sees Staff support queue CTA (not Member /member/support 403)
+    await page.goto('/support')
+    await expect(page.getByRole('button', { name: 'MỞ HÀNG ĐỢI PHIẾU HỖ TRỢ' })).toBeVisible()
+
+    // Staff internal portal has Thông báo button to open /notifications
+    await page.goto('/manager/sports')
+    await page.getByRole('button', { name: 'Thông báo' }).click()
+    await expect(page).toHaveURL(/\/notifications(\/|$)/)
+
     // X02 404 returns Manager to /manager
     await page.goto('/route-khong-ton-tai-e2e')
     await expect(page.getByText('MÃ LỖI 404')).toBeVisible()
     await page.getByRole('button', { name: 'QUAY VỀ CỔNG CỦA BẠN' }).click()
     await expect(page).toHaveURL(/\/manager(\/|$)/)
+
+    expect(pageErrors).toEqual([])
+    await context.close()
+  })
+
+  test('Member notification deep link /member/enrollments/:id/resolve opens without 404', async ({
+    browser,
+    request,
+  }) => {
+    const backendUp = await isBackendReady(request)
+    test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
+
+    const context = await browser.newContext({ locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })
+    const page = await context.newPage()
+    const pageErrors = trackPageErrors(page)
+
+    await loginViaUi(page, SEEDED_ACCOUNTS.member)
+    await page.goto('/member/enrollments/1/resolve')
+    await expect(page.getByText('MÃ LỖI 404')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /CHỌN PHƯƠNG ÁN LỚP BỊ HỦY/i })).toBeVisible()
 
     expect(pageErrors).toEqual([])
     await context.close()

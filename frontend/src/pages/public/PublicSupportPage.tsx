@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
+import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 
@@ -11,22 +12,22 @@ const SUPPORT_TOPICS = [
   {
     tag: 'THANH TOÁN VIETQR',
     title: 'Chuyển khoản quá hạn 15 phút hoặc sai nội dung',
-    body: 'Hệ thống tự động đối soát (FR-3.6). Nếu lớp còn chỗ, đơn vẫn được hoàn tất; nếu hết chỗ hoặc lệch số tiền, đơn chuyển sang trạng thái "Cần xử lý" để Lễ tân liên hệ hoàn tiền 100% hoặc chuyển lớp.',
+    body: 'Hệ thống tự động đối soát. Nếu lớp còn chỗ, đơn vẫn được hoàn tất; nếu hết chỗ hoặc lệch số tiền, đơn chuyển sang trạng thái "Cần xử lý" để Lễ tân liên hệ hoàn tiền 100% hoặc chuyển lớp.',
   },
   {
     tag: 'LỚP HỌC & LỊCH TẬP',
     title: 'Chính sách hủy đăng ký lớp & lớp bị trung tâm hủy',
-    body: 'Học viên tự hủy trước ngày khai giảng sẽ nhả chỗ ngay và không hoàn tiền (BR-5). Khi trung tâm hủy lớp (BR-6), học viên được chọn Hoàn tiền 100% hoặc Chuyển sang lớp khác trong 7 ngày.',
+    body: 'Học viên tự hủy trước ngày khai giảng sẽ nhả chỗ ngay và không hoàn tiền. Khi trung tâm hủy lớp, học viên được chọn Hoàn tiền 100% hoặc Chuyển sang lớp khác trong 7 ngày.',
   },
   {
     tag: 'TÀI KHOẢN & EMAIL OTP',
     title: 'Kích hoạt tài khoản đăng ký tại quầy hoặc đổi Email',
-    body: 'Nếu bạn đăng ký trực tiếp tại quầy lễ tân, chọn "Kích hoạt tài khoản" để nhận mã OTP 6 chữ số qua Email và đặt mật khẩu cá nhân (UC02).',
+    body: 'Nếu bạn đăng ký trực tiếp tại quầy lễ tân, chọn "Kích hoạt tài khoản" để nhận mã OTP 6 chữ số qua Email và đặt mật khẩu cá nhân.',
   },
   {
     tag: 'CƠ SỞ VẬT CHẤT',
     title: 'Báo hỏng thiết bị phòng tập',
-    body: 'Học viên có thể gửi phiếu hỗ trợ loại "Cơ sở vật chất" kèm tên phòng và thiết bị trong Cổng Học viên để bộ phận kỹ thuật xử lý kịp thời (UC17).',
+    body: 'Học viên có thể gửi phiếu hỗ trợ loại "Cơ sở vật chất" kèm tên phòng và thiết bị trong Cổng Học viên để bộ phận kỹ thuật xử lý kịp thời.',
   },
 ] as const
 
@@ -34,7 +35,8 @@ const SUPPORT_TOPICS = [
  * Screen: Hỗ trợ công khai | Figma: 03 · Website Screens (25:123)
  */
 export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
-  const { isAuthenticated } = useAuth()
+  const { session, isAuthenticated } = useAuth()
+  const isStaff = Boolean(isAuthenticated && session && session.user.role !== USER_ROLE.Member)
 
   return (
     <PublicLayout activeNav="support" onNavigate={onNavigate}>
@@ -76,14 +78,15 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
 
           <aside className="flex flex-col gap-[16px] rounded-[4px] border border-brand-orange bg-[#0e0e0e] p-[28px]">
             <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-              GỬI PHIẾU HỖ TRỢ TRỰC TUYẾN (UC17)
+              GỬI PHIẾU HỖ TRỢ TRỰC TUYẾN
             </span>
             <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
               CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
             </h2>
             <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-              Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo
-              dõi phản hồi theo thời gian thực.
+              {isStaff
+                ? 'Bạn đang đăng nhập bằng tài khoản nhân sự. Mở hàng đợi phiếu hỗ trợ để tra cứu yêu cầu từ học viên.'
+                : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo dõi phản hồi theo thời gian thực.'}
             </p>
 
             <Button
@@ -91,10 +94,20 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
               variant="primary"
               fullWidth
               onClick={() =>
-                onNavigate(isAuthenticated ? ROUTES.MEMBER.SUPPORT : ROUTES.AUTH.LOGIN)
+                onNavigate(
+                  isStaff
+                    ? ROUTES.RECEPTION.SUPPORT
+                    : isAuthenticated
+                      ? ROUTES.MEMBER.SUPPORT
+                      : `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(ROUTES.MEMBER.SUPPORT)}`,
+                )
               }
             >
-              {isAuthenticated ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI' : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
+              {isStaff
+                ? 'MỞ HÀNG ĐỢI PHIẾU HỖ TRỢ'
+                : isAuthenticated
+                  ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI'
+                  : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
             </Button>
 
             <Button

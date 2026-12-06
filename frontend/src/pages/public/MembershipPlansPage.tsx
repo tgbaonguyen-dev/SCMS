@@ -16,7 +16,7 @@ export interface MembershipPlansPageProps {
 const PLAN_FAQ = [
   {
     q: 'Mua gói thành viên có bắt buộc khi muốn đăng ký lớp học theo khóa không?',
-    a: 'Không (BR-1). Gói thành viên tự tập và lớp học trọn khóa cùng Coach hoàn toàn độc lập — bạn chỉ mua đúng dịch vụ mình cần.',
+    a: 'Không. Gói thành viên tự tập và lớp học trọn khóa cùng Coach hoàn toàn độc lập — bạn chỉ mua đúng dịch vụ mình cần.',
   },
   {
     q: 'Mua thêm gói khi gói cũ chưa hết hạn thì tính ngày như thế nào?',
@@ -140,7 +140,7 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
 
                 {isStaff ? (
                   <p className="rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-2.5 text-center font-sans text-[12px] text-text-muted">
-                    Nhân sự chỉ xem bảng giá (UC19)
+                    Nhân sự chỉ xem bảng giá
                   </p>
                 ) : (
                   <Button

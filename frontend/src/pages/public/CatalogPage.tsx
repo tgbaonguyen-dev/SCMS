@@ -69,7 +69,7 @@ function getCapacityStatus(cls: OpenClassItem): {
 function mapLevelFilterToApi(level: string): string | undefined {
   switch (level) {
     case CLASS_LEVEL.Basic:
-      return 'BEGINNER'
+      return 'BASIC'
     case CLASS_LEVEL.Intermediate:
       return 'INTERMEDIATE'
     case CLASS_LEVEL.Advanced:
@@ -277,11 +277,11 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
       {/* Intro & Mode Tabs (Figma 3:224) */}
       <div className="flex flex-col gap-[14px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
         <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-          Đăng ký độc lập · Không yêu cầu gói thành viên (BR-1)
+          Đăng ký độc lập · Không yêu cầu gói thành viên
         </p>
         <p className="max-w-[780px] font-sans text-[14px] leading-[1.55] text-text-secondary">
           Lọc lớp theo bộ môn, khóa học, cấp độ, ngày khai giảng và tình trạng chỗ trống. Mỗi môn
-          học tối đa 1 lớp đang học hoặc sắp học (BR-9). Thanh toán VietQR tự động xác nhận trong
+          học tối đa 1 lớp đang học hoặc sắp học. Thanh toán VietQR tự động xác nhận trong
           15 phút.
         </p>
 
@@ -606,7 +606,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
               </div>
               {isStaff ? (
                 <p className="rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-2 text-center font-sans text-[12px] text-text-muted">
-                  Nhân sự chỉ xem bảng giá (UC19)
+                  Nhân sự chỉ xem bảng giá
                 </p>
               ) : (
                 <Button
