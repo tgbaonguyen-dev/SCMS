@@ -21,6 +21,14 @@ npm run test:e2e:ui  # interactive Playwright UI runner
 
 The pre-push hook runs `oxlint` and `tsc -b` when files under `frontend/` change; a type error blocks the push.
 
+## Mandatory Playwright E2E verification
+
+After completing any frontend feature, UI/style fix, or bugfix, every contributor and coding agent **MUST**:
+
+1. Run Playwright E2E tests (`cd frontend && npm run test:e2e`) against the local running stack (`http://localhost:5012` + `http://localhost:5173`) and confirm they pass before claiming the task is done, pushing, or opening a PR.
+2. Add or update Playwright E2E specs in `frontend/e2e/` to cover the screens, user flows, and responsive/UI behaviors changed in the task.
+3. Never skip E2E verification or mark frontend work as complete based solely on `npm run lint` and `npm run build`.
+
 ## Environment variables
 
 - Copy `.env.example` to `.env.local` (git-ignored) and adjust.
