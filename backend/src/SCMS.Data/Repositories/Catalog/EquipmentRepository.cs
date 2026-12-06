@@ -90,4 +90,9 @@ public class EquipmentRepository : IEquipmentRepository
     {
         _db.Equipment.Add(equipment);
     }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
+    }
 }

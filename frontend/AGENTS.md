@@ -14,6 +14,9 @@ npm install          # first time and after package.json changes
 npm run dev          # http://localhost:5173
 npm run lint         # oxlint
 npm run build        # tsc -b + vite build
+npx playwright install chromium  # first time on a new machine
+npm run test:e2e     # headless Chromium E2E tests (e2e/)
+npm run test:e2e:ui  # interactive Playwright UI runner
 ```
 
 The pre-push hook runs `oxlint` and `tsc -b` when files under `frontend/` change; a type error blocks the push.

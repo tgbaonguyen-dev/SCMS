@@ -12,6 +12,18 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 - **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test (không dùng SMS). Riêng `IAiClient` đã có bản thật `GeminiAiClient` gọi REST Interactions API (`gemini-4-hydrogen` + File Search Store lọc metadata theo môn trên 10 giáo trình PDF chính thống + Structured Output, `store: false`), tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey`.
 - **Biểu đồ kiến trúc:** Lưu tại `docs/design/diagrams/` (C4 C1–C3, ERD xuất PNG, biểu đồ hoạt động/trạng thái).
 
+### Lưu trữ ảnh nội bộ (`POST /api/uploads/images`)
+
+- Ảnh đại diện Học viên (`M02`), ảnh Huấn luyện viên (`C08`), ảnh môn học (`G06`) và ảnh phòng (`G07`) đi qua endpoint dùng chung `POST /api/uploads/images` (`multipart/form-data`, `IImageUploadService` / `LocalImageUploadService` trong `SCMS.Api/Uploads/`).
+- Kiểm tra tệp ở phía máy chủ: giới hạn tối đa **5 MB**, chỉ chấp nhận `JPG`/`PNG`/`WEBP` xác thực bằng **magic bytes** (không tin `Content-Type` hay đuôi tệp từ client), đổi tên tệp sang GUID ngẫu nhiên và phân quyền theo `category` (`avatars` cho mọi tài khoản đăng nhập; `coaches` cho `COACH`/`MANAGER`; `sports`, `rooms`, `general` chỉ cho `MANAGER`).
+- Ảnh được lưu dưới `wwwroot/uploads/{category}/{file}` và phục vụ tĩnh qua `app.UseStaticFiles()` tại đường dẫn tương đối `/uploads/{category}/{file}` để gán thẳng vào các trường `avatarUrl` / `imageUrl` / `imageUrls`.
+
+### Quy tắc đồng bộ triển khai nghiệp vụ đã chốt (06/12/2026)
+
+- **Chặn phòng & ngày nghỉ lễ 2 bước (`UC25`/`UC26`):** `POST /api/room-closures` và `POST /api/holiday-closures` cho phép lưu lịch chặn/nghỉ trước với `sessionActions` rỗng, giữ hàng đợi `GET /api/{room,holiday}-closures/{id}/affected-sessions` để Quản lý xử lý từng buổi (`UC30` hoặc `POST /api/holiday-closures/{id}/sessions/{sessionId}/push-to-end`), hỗ trợ sửa `PUT` và ghi đầy đủ `audit_logs`.
+- **Giám sát đào tạo của Quản lý (`FR-4.11`):** Quản lý chỉ xem (không tạo/sửa/xóa) kế hoạch tập, nhận xét tiến độ và tin nhắn của Huấn luyện viên; giữ nguyên quyền xem và ghi đè điểm danh/kết quả sau giờ chốt (`FR-4.1`/`FR-4.6`).
+- **Mở lại khóa học (`UC22`):** `POST /api/courses/{id}/reopen` chuyển khóa từ `DISCONTINUED` về `ACTIVE` (yêu cầu môn học đang `ACTIVE`) và ghi `audit_logs`.
+
 ### Xác thực bằng email (UC01–UC06)
 
 - OTP lưu dưới dạng HMAC có salt. Xác minh thành công cấp token được bảo vệ bằng ASP.NET Core Data Protection. Token gắn với bản ghi OTP, bị thay thế khi gửi mã mới và được tiêu thụ trong giao dịch hoàn tất nghiệp vụ.

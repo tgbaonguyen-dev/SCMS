@@ -393,6 +393,7 @@ public class EnrollmentServiceTests
         public Task<IReadOnlyList<Session>> GetCoachSessionsAsync(int coachId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public void Add(Enrollment enrollment) => enrollment.Id = 77;
         public void AddOrder(Order order) { order.Id = 88; Orders.Add(order); }
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeClassRepo : IClassRepository

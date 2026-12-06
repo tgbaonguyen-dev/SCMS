@@ -61,7 +61,9 @@ public class RoomClosureRepository : IRoomClosureRepository
 
     public Task<RoomClosure?> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        return _db.RoomClosures.FirstOrDefaultAsync(rc => rc.Id == id, ct);
+        return _db.RoomClosures
+            .Include(rc => rc.Room)
+            .FirstOrDefaultAsync(rc => rc.Id == id, ct);
     }
 
     public async Task<IReadOnlyList<RoomClosure>> GetActiveOverlappingAsync(
@@ -88,6 +90,8 @@ public class RoomClosureRepository : IRoomClosureRepository
         CancellationToken ct = default)
     {
         return _db.Sessions
+            .Include(s => s.Class)
+                .ThenInclude(c => c.Course)
             .Include(s => s.Class)
                 .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
             .Include(s => s.Room)
@@ -136,5 +140,10 @@ public class RoomClosureRepository : IRoomClosureRepository
     public void AddNotifications(IEnumerable<Notification> notifications)
     {
         _db.Notifications.AddRange(notifications);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
     }
 }

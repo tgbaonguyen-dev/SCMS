@@ -23,7 +23,7 @@ public class SessionRepository : ISessionRepository
     {
         IQueryable<Session> query = _db.Sessions
             .AsNoTracking()
-            .Where(s => s.Class.DeletedAt == null);
+            .Where(s => s.Class.DeletedAt == null && s.Status != SessionStatuses.Draft);
 
         if (fromUtc.HasValue)
         {

@@ -6,9 +6,11 @@ using SCMS.Api.Authentication;
 using SCMS.Api.Email;
 using SCMS.Api.Middleware;
 using SCMS.Api.OpenApi;
+using SCMS.Api.Uploads;
 using SCMS.Business;
 using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
+using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,6 +40,7 @@ if (!builder.Environment.IsDevelopment() &&
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
+builder.Services.AddScoped<IImageUploadService, LocalImageUploadService>();
 builder.Services.AddBusiness(builder.Configuration);
 builder.Services.AddAuthSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
@@ -136,6 +139,8 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+
+app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {

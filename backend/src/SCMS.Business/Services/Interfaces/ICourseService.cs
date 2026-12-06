@@ -21,5 +21,7 @@ public interface ICourseService
 
     Task<CourseDto> DiscontinueAsync(int id, CancellationToken ct = default);
 
+    Task<CourseDto> ReopenAsync(int id, CancellationToken ct = default);
+
     Task DeleteAsync(int id, CancellationToken ct = default);
 }

@@ -927,6 +927,9 @@ public class TrainingCoreServiceTests
         public Task<bool> IsSubstituteCoachBetweenAsync(int classId, int coachId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken ct = default)
             => Task.FromResult(IsSubstituteToday);
 
+        public Task<string> GetSettingStringAsync(string key, string defaultValue, CancellationToken ct = default)
+            => Task.FromResult(defaultValue);
+
         // Simulate EF Core relationship fix-up attaching new child entities to the tracked parent.
         public void AddAttendance(Attendance attendance) => Session?.Attendances.Add(attendance);
 

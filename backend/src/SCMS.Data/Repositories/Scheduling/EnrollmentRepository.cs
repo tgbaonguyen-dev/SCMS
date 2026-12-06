@@ -26,12 +26,13 @@ public class EnrollmentRepository : IEnrollmentRepository
 
     public Task<User?> GetActiveMemberAsync(int memberId, CancellationToken ct = default)
     {
+        // FR-1.2: receptionists may enroll PENDING_ACTIVATION members at the counter too.
         return _db.Users
             .AsNoTracking()
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u =>
                 u.Id == memberId &&
-                u.Status == ActiveStatuses.Active &&
+                (u.Status == AccountStatusCodes.Active || u.Status == AccountStatusCodes.PendingActivation) &&
                 u.Role.Code == RoleCodes.Member, ct);
     }
 
@@ -201,5 +202,10 @@ public class EnrollmentRepository : IEnrollmentRepository
     public void AddOrder(Order order)
     {
         _db.Orders.Add(order);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
     }
 }

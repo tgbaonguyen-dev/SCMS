@@ -27,7 +27,7 @@ Backend: ASP.NET Core 10 (backend/)
    ▼
 PostgreSQL 17 (chạy bằng Docker)
 
-Backend còn gọi ra ngoài: payOS (VietQR), Email (OTP + thông báo), AI (bản giả lập)
+Backend còn gọi ra ngoài: payOS (VietQR), Email (OTP + thông báo), AI (Gemini + bản giả lập dự phòng)
 ```
 
 Một request đi theo đường: **Trình duyệt → Controller → Service → Repository → Database**, rồi kết quả đi ngược lại.
@@ -385,7 +385,7 @@ Mọi dịch vụ ngoài đều đi qua **interface**, kèm một **bản giả 
 |---|---|---|
 | `IPaymentGateway` | payOS (VietQR) | Tạo mã QR giả, có API giả lập "đã nhận tiền" |
 | `IEmailSender` | MailKit gửi SMTP với STARTTLS (ví dụ Gmail App Password) | Ghi thư `.eml` vào thư mục pickup riêng trong Development |
-| `IAiClient` | Chưa chọn | Trả gợi ý bài tập mẫu (đồ án chỉ làm bản này) |
+| `IAiClient` | Gemini API (`gemini-4-hydrogen` + File Search trên 10 giáo trình PDF) | Tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey` |
 
 Đổi giữa bản thật và bản giả lập chỉ cần sửa dòng đăng ký DI. Không phải sửa service.
 

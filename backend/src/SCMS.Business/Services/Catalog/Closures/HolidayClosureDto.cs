@@ -10,8 +10,9 @@ public class HolidayClosureDto
     public DateOnly EndDate { get; init; }
     public int CreatedBy { get; init; }
     public DateTime CreatedAt { get; init; }
+    public int PendingAffectedSessionCount { get; init; }
 
-    public static HolidayClosureDto From(HolidayClosure closure)
+    public static HolidayClosureDto From(HolidayClosure closure, int pendingAffectedSessionCount = 0)
     {
         return new HolidayClosureDto
         {
@@ -20,7 +21,8 @@ public class HolidayClosureDto
             StartDate = closure.StartDate,
             EndDate = closure.EndDate,
             CreatedBy = closure.CreatedBy,
-            CreatedAt = closure.CreatedAt
+            CreatedAt = closure.CreatedAt,
+            PendingAffectedSessionCount = pendingAffectedSessionCount
         };
     }
 }

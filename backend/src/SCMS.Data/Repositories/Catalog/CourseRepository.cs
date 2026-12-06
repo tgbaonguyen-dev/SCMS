@@ -149,4 +149,9 @@ public class CourseRepository : ICourseRepository
     {
         _db.Courses.Add(course);
     }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
+    }
 }

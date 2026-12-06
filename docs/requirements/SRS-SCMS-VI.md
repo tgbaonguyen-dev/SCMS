@@ -4619,7 +4619,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 71 | UC21 | Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục. |
 | 72 | UC21 | Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần. |
 | 73 | UC22 | Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình. |
-| 74 | UC22 | Mở lại khóa Ngừng mở không cần kiểm tra trạng thái môn. |
+| 74 | UC22 | Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng. |
 | 75 | UC23 | Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu. |
 | 76 | UC23 | Bản xem trước đánh dấu "Đã bỏ qua ngày nghỉ" cho các ngày bị bỏ qua. |
 | 77 | UC23, UC30 | Thời lượng một buổi từ 30 đến 240 phút. |

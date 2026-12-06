@@ -19,5 +19,9 @@ public interface IRoomClosureService
 
     Task<RoomClosureDto> CreateAsync(CreateRoomClosureRequest request, CancellationToken ct = default);
 
+    Task<RoomClosureDto> UpdateAsync(int id, UpdateRoomClosureRequest request, CancellationToken ct = default);
+
+    Task<ClosureConflictPreviewDto> GetAffectedSessionsAsync(int id, CancellationToken ct = default);
+
     Task CancelAsync(int id, CancellationToken ct = default);
 }

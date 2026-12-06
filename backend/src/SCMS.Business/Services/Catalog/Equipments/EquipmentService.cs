@@ -1,18 +1,24 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Domain.Entities;
+
 namespace SCMS.Business.Services.Catalog.Equipments;
 
 public class EquipmentService : IEquipmentService
 {
     private readonly IEquipmentRepository _equipmentRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<CreateEquipmentRequest> _createValidator;
     private readonly IValidator<UpdateEquipmentRequest> _updateValidator;
     private readonly ILogger<EquipmentService> _logger;
@@ -20,12 +26,14 @@ public class EquipmentService : IEquipmentService
     public EquipmentService(
         IEquipmentRepository equipmentRepository,
         IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
         IValidator<CreateEquipmentRequest> createValidator,
         IValidator<UpdateEquipmentRequest> updateValidator,
         ILogger<EquipmentService> logger)
     {
         _equipmentRepository = equipmentRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _logger = logger;
@@ -79,6 +87,16 @@ public class EquipmentService : IEquipmentService
         };
 
         _equipmentRepository.Add(equipment);
+        _equipmentRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "EQUIPMENT_CREATED",
+            EntityType = "EQUIPMENT",
+            EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = equipment.Name,
+            NewValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created equipment {EquipmentId} ({EquipmentName})", equipment.Id, equipment.Name);
@@ -102,9 +120,22 @@ public class EquipmentService : IEquipmentService
             throw new ConflictException("Tên thiết bị đã tồn tại.");
         }
 
+        var oldValues = new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit };
         equipment.Name = trimmedName;
         equipment.GroupName = request.Category.Trim();
         equipment.Unit = request.Unit.Trim();
+
+        _equipmentRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "EQUIPMENT_UPDATED",
+            EntityType = "EQUIPMENT",
+            EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = equipment.Name,
+            OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 

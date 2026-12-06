@@ -1,18 +1,24 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Membership;
 using SCMS.Domain.Entities;
+
 namespace SCMS.Business.Services.Membership.MembershipPlans;
 
 public class MembershipPlanService : IMembershipPlanService
 {
     private readonly IMembershipPlanRepository _planRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<CreateMembershipPlanRequest> _createValidator;
     private readonly IValidator<UpdateMembershipPlanRequest> _updateValidator;
     private readonly ILogger<MembershipPlanService> _logger;
@@ -20,12 +26,14 @@ public class MembershipPlanService : IMembershipPlanService
     public MembershipPlanService(
         IMembershipPlanRepository planRepository,
         IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
         IValidator<CreateMembershipPlanRequest> createValidator,
         IValidator<UpdateMembershipPlanRequest> updateValidator,
         ILogger<MembershipPlanService> logger)
     {
         _planRepository = planRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _logger = logger;
@@ -87,6 +95,16 @@ public class MembershipPlanService : IMembershipPlanService
         };
 
         _planRepository.Add(plan);
+        _planRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "MEMBERSHIP_PLAN_CREATED",
+            EntityType = "MEMBERSHIP_PLAN",
+            EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = plan.Name,
+            NewValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created membership plan {PlanId} ({PlanName})", plan.Id, plan.Name);
@@ -110,11 +128,25 @@ public class MembershipPlanService : IMembershipPlanService
             throw new ConflictException("Tên gói đã tồn tại.");
         }
 
+        var oldValues = new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale };
+
         plan.Name = trimmedName;
         plan.Price = request.Price;
         plan.DurationDays = request.DurationDays;
         plan.Description = NormalizeOptionalText(request.Description);
         plan.IsOnSale = request.IsActive;
+
+        _planRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "MEMBERSHIP_PLAN_UPDATED",
+            EntityType = "MEMBERSHIP_PLAN",
+            EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = plan.Name,
+            OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -138,7 +170,19 @@ public class MembershipPlanService : IMembershipPlanService
             throw new ConflictException("Gói đã từng được bán, không thể xóa. Vui lòng chuyển sang ngừng bán.");
         }
 
-        plan.DeletedAt = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
+        plan.DeletedAt = now;
+        _planRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "MEMBERSHIP_PLAN_DELETED",
+            EntityType = "MEMBERSHIP_PLAN",
+            EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = plan.Name,
+            OldValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Soft-deleted membership plan {PlanId} ({PlanName})", plan.Id, plan.Name);

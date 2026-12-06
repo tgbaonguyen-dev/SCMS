@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
@@ -8,6 +12,7 @@ using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
+
 namespace SCMS.Business.Services.Catalog.Rooms;
 
 public class RoomService : IRoomService
@@ -16,6 +21,7 @@ public class RoomService : IRoomService
     private readonly ISportRepository _sportRepository;
     private readonly IEquipmentRepository _equipmentRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserAccessor _currentUser;
     private readonly IValidator<CreateRoomRequest> _createValidator;
     private readonly IValidator<UpdateRoomRequest> _updateValidator;
     private readonly IValidator<SyncRoomEquipmentRequest> _syncEquipmentValidator;
@@ -26,6 +32,7 @@ public class RoomService : IRoomService
         ISportRepository sportRepository,
         IEquipmentRepository equipmentRepository,
         IUnitOfWork unitOfWork,
+        ICurrentUserAccessor currentUser,
         IValidator<CreateRoomRequest> createValidator,
         IValidator<UpdateRoomRequest> updateValidator,
         IValidator<SyncRoomEquipmentRequest> syncEquipmentValidator,
@@ -35,6 +42,7 @@ public class RoomService : IRoomService
         _sportRepository = sportRepository;
         _equipmentRepository = equipmentRepository;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _syncEquipmentValidator = syncEquipmentValidator;
@@ -108,6 +116,24 @@ public class RoomService : IRoomService
         }
 
         _roomRepository.Add(room);
+        _roomRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "ROOM_CREATED",
+            EntityType = "ROOM",
+            EntityId = room.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = room.Name,
+            NewValues = JsonSerializer.Serialize(new
+            {
+                name = room.Name,
+                roomType = room.RoomType,
+                capacity = room.Capacity,
+                status = room.Status,
+                sportIds = sports.Select(s => s.Id).ToList()
+            }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created room {RoomId} ({RoomName})", room.Id, room.Name);
@@ -147,6 +173,29 @@ public class RoomService : IRoomService
         HashSet<int> existingSportIds = room.Sports.Select(s => s.Id).ToHashSet();
         List<Sport> sports = await LoadAndValidateSportsAsync(request.SportIds, existingSportIds, ct);
 
+        // BR-15: cannot remove a sport from a room while OPEN/ONGOING classes of that sport still use this room.
+        HashSet<int> nextSportIds = sports.Select(s => s.Id).ToHashSet();
+        List<int> removedSportIds = existingSportIds.Where(sid => !nextSportIds.Contains(sid)).ToList();
+        if (removedSportIds.Count > 0)
+        {
+            IReadOnlyList<string> sportConflicts = await _roomRepository.GetRemovedSportConflictClassNamesAsync(
+                id, removedSportIds, ct);
+            if (sportConflicts.Count > 0)
+            {
+                throw new ConflictException(
+                    $"Không thể gỡ môn học khỏi phòng vì đang có lớp sử dụng: {string.Join(", ", sportConflicts)}.");
+            }
+        }
+
+        var oldValues = new
+        {
+            name = room.Name,
+            roomType = room.RoomType,
+            capacity = room.Capacity,
+            status = room.Status,
+            sportIds = existingSportIds.OrderBy(sid => sid).ToList()
+        };
+
         room.Name = trimmedName;
         room.RoomType = request.RoomType.Trim();
         room.Capacity = request.Capacity;
@@ -161,6 +210,25 @@ public class RoomService : IRoomService
         {
             room.Sports.Add(sport);
         }
+
+        _roomRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "ROOM_UPDATED",
+            EntityType = "ROOM",
+            EntityId = room.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = room.Name,
+            OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new
+            {
+                name = room.Name,
+                roomType = room.RoomType,
+                capacity = room.Capacity,
+                status = room.Status,
+                sportIds = nextSportIds.OrderBy(sid => sid).ToList()
+            }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -226,6 +294,20 @@ public class RoomService : IRoomService
                 });
             }
         }
+
+        _roomRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "ROOM_EQUIPMENT_SYNCED",
+            EntityType = "ROOM",
+            EntityId = roomId.ToString(CultureInfo.InvariantCulture),
+            EntityCode = room.Name,
+            NewValues = JsonSerializer.Serialize(new
+            {
+                items = request.Items.Select(i => new { equipmentId = i.EquipmentId, totalQty = i.TotalQty, brokenQty = i.BrokenQty }).ToList()
+            }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _unitOfWork.SaveChangesAsync(ct);
 

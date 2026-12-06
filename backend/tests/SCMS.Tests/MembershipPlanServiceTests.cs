@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Data.Common;
@@ -107,9 +108,17 @@ public class MembershipPlanServiceTests
         return new MembershipPlanService(
             repo,
             uow,
+            new FakeCurrentUser(),
             new CreateMembershipPlanRequestValidator(),
             new UpdateMembershipPlanRequestValidator(),
             NullLogger<MembershipPlanService>.Instance);
+    }
+
+    private sealed class FakeCurrentUser : ICurrentUserAccessor
+    {
+        public int UserId => 1;
+        public string RoleCode => "MANAGER";
+        public bool IsAuthenticated => true;
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork
@@ -160,5 +169,7 @@ public class MembershipPlanServiceTests
             plan.Id = 77;
             Added.Add(plan);
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 }

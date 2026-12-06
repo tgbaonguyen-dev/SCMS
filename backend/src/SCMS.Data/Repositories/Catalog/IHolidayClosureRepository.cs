@@ -17,7 +17,11 @@ public interface IHolidayClosureRepository
         DateTime endsAtUtc,
         CancellationToken ct = default);
 
+    Task<Session?> GetSessionForPushAsync(int sessionId, CancellationToken ct = default);
+
     void Add(HolidayClosure closure);
 
     void AddNotifications(IEnumerable<Notification> notifications);
+
+    void AddAuditLog(AuditLog log);
 }

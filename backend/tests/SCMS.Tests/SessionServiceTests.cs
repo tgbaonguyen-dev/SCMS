@@ -352,8 +352,10 @@ public class SessionServiceTests
         public Task<HolidayClosure?> GetByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<HolidayClosure?>(null);
         public Task<bool> HasOverlapAsync(DateOnly startDate, DateOnly endDate, int? excludeId = null, CancellationToken ct = default) => Task.FromResult(HasOverlap);
         public Task<List<Session>> GetAffectedScheduledSessionsAsync(DateTime startsAtUtc, DateTime endsAtUtc, CancellationToken ct = default) => Task.FromResult(new List<Session>());
+        public Task<Session?> GetSessionForPushAsync(int sessionId, CancellationToken ct = default) => Task.FromResult<Session?>(null);
         public void Add(HolidayClosure closure) { }
         public void AddNotifications(IEnumerable<Notification> notifications) { }
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeRoomRepo : IRoomRepository
@@ -366,7 +368,9 @@ public class SessionServiceTests
         public Task<Room?> GetByIdWithEquipmentsAsync(int id, CancellationToken ct = default) => Task.FromResult<Room?>(null);
         public Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default) => Task.FromResult(false);
         public Task<IReadOnlyList<string>> GetCapacityConflictClassNamesAsync(int roomId, short newCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<string>> GetRemovedSportConflictClassNamesAsync(int roomId, IReadOnlyCollection<int> removedSportIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
         public void Add(Room room) { }
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class FakeRoomClosureRepo : IRoomClosureRepository
@@ -380,5 +384,6 @@ public class SessionServiceTests
         public Task<bool> HasSessionConflictAsync(int roomId, int coachId, DateTime startsAtUtc, DateTime endsAtUtc, int? excludeSessionId = null, CancellationToken ct = default) => Task.FromResult(false);
         public void Add(RoomClosure closure) { }
         public void AddNotifications(IEnumerable<Notification> notifications) { }
+        public void AddAuditLog(AuditLog log) { }
     }
 }

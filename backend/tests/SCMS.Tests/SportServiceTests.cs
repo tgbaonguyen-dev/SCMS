@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Catalog.Sports;
 using SCMS.Data.Common;
@@ -88,9 +89,17 @@ public class SportServiceTests
         return new SportService(
             repo,
             uow,
+            new FakeCurrentUser(),
             new CreateSportRequestValidator(),
             new UpdateSportRequestValidator(),
             NullLogger<SportService>.Instance);
+    }
+
+    private sealed class FakeCurrentUser : ICurrentUserAccessor
+    {
+        public int UserId => 1;
+        public string RoleCode => "MANAGER";
+        public bool IsAuthenticated => true;
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork
@@ -141,5 +150,7 @@ public class SportServiceTests
             sport.Id = 10;
             Added.Add(sport);
         }
+
+        public void AddAuditLog(AuditLog log) { }
     }
 }

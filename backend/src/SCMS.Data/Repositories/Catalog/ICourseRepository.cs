@@ -37,4 +37,6 @@ public interface ICourseRepository
     Task<bool> HasAnyClassAsync(int courseId, CancellationToken ct = default);
 
     void Add(Course course);
+
+    void AddAuditLog(AuditLog log);
 }
