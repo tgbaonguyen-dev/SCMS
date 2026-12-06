@@ -55,6 +55,7 @@ public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgres
             SELECT id, 'DH' || lpad(id::text, 8, '0'), 9200, 'MEMBERSHIP', 9200, 1000, status,
                    now() + expires_in, provider_ref, now() + last_checked
             FROM (VALUES
+                (9199, 'EXPIRED',      interval '-1 hour', 'qr-9199', interval '-30 minutes'),
                 (9201, 'PENDING',      interval '-1 minute', 'qr-9201', NULL),
                 (9202, 'EXPIRED',      interval '-6 minutes', 'qr-9202', interval '-6 minutes'),
                 (9203, 'CANCELLED',    interval '-1 minute', 'qr-9203', NULL),
@@ -69,10 +70,19 @@ public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgres
             ) AS orders_to_check(id, status, expires_in, provider_ref, last_checked);
             INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at)
             VALUES (9204, 'CASH', 1000, NULL, now()), (9205, 'VIETQR', 1000, 'transfer-9205', now());
+            CREATE FUNCTION skip_reconciliation_update() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RETURN NULL;
+            END;
+            $$;
+            CREATE TRIGGER skip_reconciliation BEFORE UPDATE ON orders
+            FOR EACH ROW WHEN (OLD.id = 9199) EXECUTE FUNCTION skip_reconciliation_update();
             """);
 
         await _fixture.RunPaymentReconciliationAsync();
 
+        Assert.Equal(1, await _fixture.CountAsync(
+            "SELECT count(*) FROM orders WHERE id = 9199 AND reconciled_at < now() - interval '5 minutes'"));
         Assert.Equal(4, await _fixture.CountAsync(
             "SELECT count(*) FROM orders WHERE id BETWEEN 9201 AND 9204 AND reconciled_at > now() - interval '1 minute'"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 9211 AND reconciled_at IS NULL"));

@@ -81,6 +81,13 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         return Convert.ToInt32(value);
     }
 
+    public int CountReceiptEmails(string email)
+    {
+        return Directory.EnumerateFiles(_mailbox, "*.eml").Select(File.ReadAllText)
+            .Count(message => message.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase) &&
+                message.Contains("application/pdf", StringComparison.OrdinalIgnoreCase));
+    }
+
     public string ReadOtp(string email)
     {
         var messages = Directory.EnumerateFiles(_mailbox, "*.eml")

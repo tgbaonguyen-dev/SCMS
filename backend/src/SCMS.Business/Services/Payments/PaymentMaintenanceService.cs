@@ -76,27 +76,29 @@ public sealed class PaymentMaintenanceService
         IReadOnlyList<int> ids = await _payments.GetReconciliationOrderIdsAsync(now, now.AddMinutes(-5), ct);
         foreach (int id in ids)
         {
-            IReadOnlyList<IncomingPayment> incoming;
             try
             {
-                incoming = await _gateway.GetPaymentsAsync(id, ct);
+                IReadOnlyList<IncomingPayment> incoming = await _gateway.GetPaymentsAsync(id, ct);
+                foreach (IncomingPayment payment in incoming)
+                {
+                    await _paymentService.RecordIncomingAsync(payment, ct);
+                }
+
+                Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+                if (order != null)
+                {
+                    order.ReconciledAt = DateTime.UtcNow;
+                    await _unitOfWork.SaveChangesAsync(ct);
+                }
+            }
+            catch (DbUpdateConcurrencyException exception)
+            {
+                _payments.ClearTracking();
+                _logger.LogInformation(exception, "Order {OrderId} changed during reconciliation", id);
             }
             catch (HttpRequestException exception)
             {
                 _logger.LogWarning(exception, "Could not reconcile order {OrderId}", id);
-                continue;
-            }
-
-            foreach (IncomingPayment payment in incoming)
-            {
-                await _paymentService.RecordIncomingAsync(payment, ct);
-            }
-
-            Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-            if (order != null)
-            {
-                order.ReconciledAt = DateTime.UtcNow;
-                await _unitOfWork.SaveChangesAsync(ct);
             }
         }
     }

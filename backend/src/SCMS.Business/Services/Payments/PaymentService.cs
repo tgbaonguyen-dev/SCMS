@@ -663,6 +663,7 @@ public class PaymentService : IPaymentService
 
         DateTime now = DateTime.UtcNow;
         Invoice? issuedReceipt = null;
+        Invoice? sourceInvoice = null;
         if (request.Action == "ACCEPT")
         {
             if (order.OrderType == OrderTypes.Membership)
@@ -671,6 +672,12 @@ public class PaymentService : IPaymentService
             }
             else
             {
+                bool isDifference = order.OrderType == OrderTypes.ClassDifference;
+                if (isDifference && !CanCompleteDifference(order))
+                {
+                    throw new ConflictException("Đơn hoặc đăng ký gốc không còn chờ chuyển lớp.");
+                }
+                Enrollment? transferSource = isDifference ? order.SourceEnrollment : null;
                 Class target = await ValidateClassForResolutionAsync(order.MemberId,
                     order.Enrollment?.ClassId, ct);
                 Enrollment? previous = order.Enrollment;
@@ -687,6 +694,16 @@ public class PaymentService : IPaymentService
                 order.SourceEnrollment ??= previous;
                 order.Enrollment = replacement;
                 target.UpdatedAt = now;
+                if (transferSource != null)
+                {
+                    transferSource.Status = EnrollmentStatuses.Transferred;
+                    transferSource.TransferredTo = replacement;
+                }
+                if (isDifference && order.SourceOrderId.HasValue)
+                {
+                    sourceInvoice = await FinalizeSourceOrderAsync(order, now, ct)
+                        ?? throw new ConflictException("Không thể tất toán giao dịch của đơn gốc.");
+                }
             }
             order.Resolution = "ACCEPTED";
             order.PaidAt = payment.ReceivedAt;
@@ -694,6 +711,10 @@ public class PaymentService : IPaymentService
         }
         else
         {
+            if (order.OrderType == OrderTypes.ClassDifference)
+            {
+                throw new BusinessException("Không thể chuyển lớp lần nữa từ đơn chênh lệch.");
+            }
             if (order.OrderType == OrderTypes.Membership || !request.TargetClassId.HasValue)
             {
                 throw new BusinessException("Cần chọn lớp đích cho đơn lớp.");
@@ -785,6 +806,10 @@ public class PaymentService : IPaymentService
         if (issuedReceipt != null)
         {
             await QueueReceiptSafelyAsync(issuedReceipt.Id, ct);
+        }
+        if (sourceInvoice != null)
+        {
+            await QueueReceiptSafelyAsync(sourceInvoice.Id, ct);
         }
         return new ResolveOrderDto(OrderDto.From(order), null);
     }

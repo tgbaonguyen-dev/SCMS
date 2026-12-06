@@ -156,6 +156,91 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
         Assert.Equal(HttpStatusCode.Conflict, conflicting.StatusCode);
     }
 
+    [PostgresFact]
+    public async Task AcceptDifferenceTransfersSourceEnrollmentToPersistedReplacement()
+    {
+        string token = await SeedDifferenceForReviewAsync(8400, sourceOrder: false);
+        using var response = await StaffRequestAsync(token, "/api/billing/needs-action/8412/resolve", new { action = "ACCEPT" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync("""
+            SELECT count(*) FROM orders o
+            JOIN enrollments old ON old.id = o.source_enrollment_id
+            JOIN enrollments chosen ON chosen.id = o.enrollment_id
+            WHERE o.id = 8412 AND o.status = 'RESOLVED' AND o.resolution = 'ACCEPTED'
+              AND old.id = 8411 AND old.status = 'TRANSFERRED' AND old.transferred_to_id = chosen.id
+              AND chosen.id <> 8412 AND chosen.class_id = 8402 AND chosen.status = 'ENROLLED'
+            """));
+    }
+
+    [PostgresFact]
+    public async Task AcceptDifferenceSettlesSourceOrderAndEmailsBothReceipts()
+    {
+        string token = await SeedDifferenceForReviewAsync(8500, sourceOrder: true);
+        using var response = await StaffRequestAsync(token, "/api/billing/needs-action/8512/resolve", new { action = "ACCEPT" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync("""
+            SELECT count(*) FROM orders src JOIN orders diff ON diff.source_order_id = src.id
+            JOIN enrollments chosen ON chosen.id = diff.enrollment_id
+            WHERE diff.id = 8512 AND src.enrollment_id = chosen.id AND chosen.status = 'ENROLLED'
+              AND src.status = 'RESOLVED' AND src.resolution = 'TRANSFERRED' AND src.paid_at IS NOT NULL
+              AND diff.status = 'RESOLVED' AND diff.resolution = 'ACCEPTED'
+            """));
+        Assert.Equal(2, await _fixture.CountAsync("""
+            SELECT count(*) FROM invoices i JOIN payments p ON i.payment_id = p.id
+            WHERE i.kind = 'ORIGINAL' AND i.order_id IN (8511,8512) AND i.order_id = p.order_id AND i.amount = p.amount
+            """));
+        Assert.Equal(2, _fixture.CountReceiptEmails("8500@difference.test"));
+    }
+
+    [PostgresFact]
+    public async Task AcceptDifferenceRejectsInvalidatedSourceEnrollmentAndOrder()
+    {
+        string token = await SeedDifferenceForReviewAsync(8600, sourceOrder: false);
+        await _fixture.ExecuteAsync("UPDATE enrollments SET status = 'AWAITING_REFUND' WHERE id = 8611");
+        using var enrollmentResponse = await StaffRequestAsync(token, "/api/billing/needs-action/8612/resolve", new { action = "ACCEPT" });
+        Assert.Equal(HttpStatusCode.Conflict, enrollmentResponse.StatusCode);
+
+        token = await SeedDifferenceForReviewAsync(8700, sourceOrder: true);
+        await _fixture.ExecuteAsync("UPDATE orders SET status = 'RESOLVED', resolution = 'REFUNDED' WHERE id = 8711");
+        using var orderResponse = await StaffRequestAsync(token, "/api/billing/needs-action/8712/resolve", new { action = "ACCEPT" });
+        Assert.Equal(HttpStatusCode.Conflict, orderResponse.StatusCode);
+        Assert.Equal(2, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id IN (8612,8712) AND status = 'NEEDS_REVIEW'"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id IN (8612,8712)"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE member_id IN (8610,8710) AND status = 'ENROLLED'"));
+    }
+
+    [PostgresFact]
+    public async Task TransferClassRejectsDifferenceAndPreservesOriginalCredit()
+    {
+        string token = await SeedDifferenceForReviewAsync(8800, sourceOrder: true);
+        using var response = await StaffRequestAsync(token, "/api/billing/needs-action/8812/resolve",
+            new { action = "TRANSFER_CLASS", targetClassId = 8803 });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(2, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE member_id = 8810 AND status = 'NEEDS_REVIEW'"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE source_order_id = 8812"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE member_id = 8810 AND class_id = 8803"));
+    }
+
+    private async Task<string> SeedDifferenceForReviewAsync(int groupId, bool sourceOrder)
+    {
+        await SeedClassesAsync(groupId);
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, @g || '@difference.test', 'Member', 3);
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES
+                (@g + 11, @g + 1, @g + 10, CASE WHEN @sourceOrder THEN 'EXPIRED' ELSE 'AWAITING_CHOICE' END),
+                (@g + 12, @g + 2, @g + 10, 'EXPIRED');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at)
+            SELECT @g + 11, 'DH' || lpad((@g + 11)::text, 8, '0'), @g + 10, 'CLASS', @g + 11, 80000, 'NEEDS_REVIEW', now()
+            WHERE @sourceOrder;
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, source_order_id, source_enrollment_id, amount, status, expires_at)
+            VALUES (@g + 12, 'DH' || lpad((@g + 12)::text, 8, '0'), @g + 10, 'CLASS_DIFFERENCE', @g + 12,
+                CASE WHEN @sourceOrder THEN @g + 11 END, CASE WHEN NOT @sourceOrder THEN @g + 11 END, 20000, 'NEEDS_REVIEW', now());
+            INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at)
+            SELECT id, 'VIETQR', amount, 'review-' || id, now() FROM orders WHERE id IN (@g + 11, @g + 12);
+            """, ("g", groupId), ("sourceOrder", sourceOrder));
+        return await ManagerTokenAsync(groupId);
+    }
+
     private async Task SeedClassesAsync(int groupId)
     {
         await _fixture.ExecuteAsync("""
