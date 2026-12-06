@@ -39,6 +39,7 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("register/complete")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRegistration.LoginLimit)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     public async Task<ActionResult<AuthSessionDto>> Register(RegisterCompleteRequest request, CancellationToken ct)
     {
@@ -63,6 +64,7 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("activate/complete")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRegistration.LoginLimit)]
     public async Task<ActionResult<AuthSessionDto>> Activate(ActivateAccountRequest request, CancellationToken ct)
     {
         return Ok(await _auth.ActivateAsync(request, GetDeviceInfo(), ct));
@@ -112,6 +114,7 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("forgot-password/reset")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRegistration.LoginLimit)]
     public async Task<ActionResult<AuthMessageResponse>> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
     {
         return Ok(await _auth.ResetPasswordAsync(request, ct));
@@ -119,6 +122,7 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("change-password")]
     [AllowTemporaryPassword]
+    [EnableRateLimiting(AuthRegistration.ChangePasswordLimit)]
     public async Task<ActionResult<AuthMessageResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
     {
         var identity = AuthRequestIdentity.Read(User);

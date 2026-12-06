@@ -12,7 +12,7 @@ SWP391 course project for managing a single sports center: member accounts and r
 | Tech stack guide | [docs/TECH-STACK.md](docs/TECH-STACK.md) |
 | SRS (Word / Markdown) | [SRS-SCMS-VI.docx](docs/requirements/SRS-SCMS-VI.docx) · [SRS-SCMS-VI.md](docs/requirements/SRS-SCMS-VI.md) |
 | Screen inventory (55 screens) | [docs/requirements/screens.md](docs/requirements/screens.md) |
-| Database ERD, migrations & data dictionary | [v1.2-2026-12-02/README.md](docs/db/v1.2-2026-12-02/README.md) · [CHANGELOG.md](docs/db/CHANGELOG.md) · [migrations/README.md](docs/db/migrations/README.md) |
+| Database ERD, migrations & data dictionary | [v1.3-2026-12-06/README.md](docs/db/v1.3-2026-12-06/README.md) · [CHANGELOG.md](docs/db/CHANGELOG.md) · [migrations/README.md](docs/db/migrations/README.md) |
 | Coding agent & team guidelines | [AGENTS.md](AGENTS.md) · [backend/AGENTS.md](backend/AGENTS.md) · [frontend/AGENTS.md](frontend/AGENTS.md) |
 
 ## Repository layout
@@ -61,7 +61,7 @@ cd frontend && npm run dev                    # UI on http://localhost:5173
 
 ### Run the authentication API
 
-1. Initialize a new PostgreSQL database with [schema.sql](docs/db/v1.2-2026-12-02/schema.sql). For the Docker Compose database, run `docker compose exec -T postgres psql -U scms -d scms -v ON_ERROR_STOP=1` and pipe the schema SQL to stdin.
+1. Initialize a new PostgreSQL database with [schema.sql](docs/db/v1.3-2026-12-06/schema.sql). For the Docker Compose database, run `docker compose exec -T postgres psql -U scms -d scms -v ON_ERROR_STOP=1` and pipe the schema SQL to stdin.
 2. Set `ConnectionStrings:Default` in `backend/src/SCMS.Api/appsettings.Local.json` and start the API in Development. See section 2 of the [API contract](docs/design/API-SPEC.md) for the registration, OTP and session requests.
 3. Development uses `Email:Mode=Pickup` by default. Open the generated `.eml` files under `backend/src/SCMS.Api/obj/auth-mail/` to read the OTP. For MailKit delivery, set `Email:Mode=Smtp` and configure the STARTTLS host, port, sender and credentials in the local settings. For Gmail, use `smtp.gmail.com:587`, the same Gmail address for `From` and `Username`, and a Google App Password. Password recovery email is queued in PostgreSQL through Hangfire in SMTP mode.
 4. Open [Swagger UI](http://localhost:5012/swagger) and expand `POST /api/auth/login`. Select **Try it out**, enter the credentials and execute the request. Copy the returned `accessToken` into **Authorize**, then try `GET /api/auth/me` or another protected endpoint. Swagger UI adds the `Bearer` prefix automatically.

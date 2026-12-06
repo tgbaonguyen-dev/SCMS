@@ -29,6 +29,12 @@ public partial class AiRecommendation
 
     public DateTime? CompletedAt { get; set; }
 
+    public int? AppliedPlanId { get; set; }
+
+    public DateTime? AppliedAt { get; set; }
+
+    public virtual TrainingPlan? AppliedPlan { get; set; }
+
     public virtual Class Class { get; set; } = null!;
 
     public virtual User Coach { get; set; } = null!;

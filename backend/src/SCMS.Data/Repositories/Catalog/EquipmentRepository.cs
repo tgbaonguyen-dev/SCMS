@@ -19,7 +19,9 @@ public class EquipmentRepository : IEquipmentRepository
         int pageSize,
         CancellationToken ct = default)
     {
-        IQueryable<Equipment> query = _db.Equipment.AsNoTracking();
+        IQueryable<Equipment> query = _db.Equipment
+            .AsNoTracking()
+            .Where(e => e.DeletedAt == null);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -50,19 +52,21 @@ public class EquipmentRepository : IEquipmentRepository
 
     public Task<Equipment?> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        return _db.Equipment.FirstOrDefaultAsync(e => e.Id == id, ct);
+        return _db.Equipment.FirstOrDefaultAsync(e => e.Id == id && e.DeletedAt == null, ct);
     }
 
     public Task<Equipment?> GetByIdReadOnlyAsync(int id, CancellationToken ct = default)
     {
-        return _db.Equipment.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct);
+        return _db.Equipment
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == id && e.DeletedAt == null, ct);
     }
 
     public async Task<HashSet<int>> GetExistingIdsAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
     {
         List<int> found = await _db.Equipment
             .AsNoTracking()
-            .Where(e => ids.Contains(e.Id))
+            .Where(e => e.DeletedAt == null && ids.Contains(e.Id))
             .Select(e => e.Id)
             .ToListAsync(ct);
 
@@ -75,7 +79,7 @@ public class EquipmentRepository : IEquipmentRepository
 
         IQueryable<Equipment> query = _db.Equipment
             .AsNoTracking()
-            .Where(e => e.Name.Trim().ToLower() == normalized);
+            .Where(e => e.DeletedAt == null && e.Name.Trim().ToLower() == normalized);
 
         if (excludeId.HasValue)
         {
@@ -84,6 +88,20 @@ public class EquipmentRepository : IEquipmentRepository
         }
 
         return query.AnyAsync(ct);
+    }
+
+    public Task<bool> IsAssignedToAnyRoomAsync(int id, CancellationToken ct = default)
+    {
+        return _db.RoomEquipments
+            .AsNoTracking()
+            .AnyAsync(re => re.EquipmentId == id, ct);
+    }
+
+    public Task<bool> HasSupportTicketsAsync(int id, CancellationToken ct = default)
+    {
+        return _db.SupportTickets
+            .AsNoTracking()
+            .AnyAsync(st => st.EquipmentId == id, ct);
     }
 
     public void Add(Equipment equipment)

@@ -15,7 +15,7 @@ Before writing code or changing docs, follow this exact order so nothing is miss
 
 | If you are working on… | Read these files |
 |---|---|
-| **Backend API / EF Core / DB** | `backend/AGENTS.md`, `docs/design/DESIGN.md`, `docs/db/CHANGELOG.md`, **latest** `docs/db/v*/scms.dbml` (currently `v1.2-2026-12-02`, never older backups), and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
+| **Backend API / EF Core / DB** | `backend/AGENTS.md`, `docs/design/DESIGN.md`, `docs/db/CHANGELOG.md`, **latest** `docs/db/v*/scms.dbml` (currently `v1.3-2026-12-06`, never older backups), and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
 | **Frontend UI / Screens** | `frontend/AGENTS.md`, `docs/requirements/screens.md`, `docs/TECH-STACK.md`, OpenAPI at `/openapi/v1.json`, and the specific `docs/requirements/src-vi/uc/UCnn.yaml` |
 | **Business rules / Permissions / Jobs** | `docs/requirements/src-vi/02f-quy-tac.md` and `docs/requirements/src-vi/04-phu-luc.md` |
 | **Requirements / SRS** | `docs/requirements/src-vi/` and build scripts in `docs/tools/` |
@@ -87,7 +87,7 @@ Every contributor and coding agent MUST verify and update all affected documenta
 5. **`docs/decisions/<agent>/`** *(git-ignored, never push)* — coding agents must record a summary of substantive discussions and confirmed decisions from the session.
 6. **Code & formatting checks:**
    - Backend changes: `dotnet build backend/SCMS.slnx`, `dotnet test backend/SCMS.slnx`, and `dotnet format backend/SCMS.slnx --verify-no-changes`.
-   - Frontend changes: `cd frontend && npm run lint && npm run build`.
+   - Frontend changes: `cd frontend && npm run lint && npm run build`, **and** run Playwright E2E tests (`cd frontend && npm run test:e2e`) covering the changed screens/flows against the local app (`:5012` + `:5173`) before claiming work done, pushing, or opening a PR.
 7. **Secrets & clean tree:** confirm no `.env.local`, `appsettings.Local.json`, tokens, or `docs/decisions/` files are staged.
 
 ## Documentation layout & pipeline (`docs/`)
@@ -133,7 +133,7 @@ node tools/build_docx.js vi && zip -d requirements/SRS-SCMS-VI.docx '*/'
 
 ## ERD (`docs/db/`)
 
-`docs/db/<latest-version>/scms.dbml` is the single source (currently `v1.2-2026-12-02`: 42 tables, 7 `TableGroup` modules, PostgreSQL; previous backups kept in `v1.0-2026-11-30/` and `v1.1-2026-12-02/`). Everything else inside a version folder is generated:
+`docs/db/<latest-version>/scms.dbml` is the single source (currently `v1.3-2026-12-06`: 42 tables, 7 `TableGroup` modules, PostgreSQL; previous backups kept in `v1.0-2026-11-30/`, `v1.1-2026-12-02/`, and `v1.2-2026-12-02/`). Everything else inside a version folder is generated:
 
 ```bash
 cd docs

@@ -68,7 +68,7 @@ public class ClosureServiceTests
         Assert.Equal(ClosureStatuses.Active, dto.Status);
         Assert.Equal(SessionStatuses.Cancelled, session.Status);
         Assert.Equal(2, closureRepo.Notifications.Count); // 1 member + 1 coach
-        Assert.Equal(1, uow.SaveCalls);
+        Assert.Equal(2, uow.SaveCalls);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class ClosureServiceTests
         // Next Mon/Wed/Fri after Fri 2026-12-11 is Mon 2026-12-14 (UTC+7 08:00 -> UTC 01:00)
         Assert.Equal(new DateOnly(2026, 12, 14), cls.EndDate);
         Assert.Equal(new DateTime(2026, 12, 14, 1, 0, 0, DateTimeKind.Utc), affected.StartsAt);
-        Assert.Equal(1, uow.SaveCalls);
+        Assert.Equal(2, uow.SaveCalls);
     }
 
     private static RoomClosureService CreateRoomClosureService(

@@ -1,6 +1,6 @@
 # Thiết kế hệ thống – SCMS (Kinetra)
 
-Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.2-2026-12-02/`.
+Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.3-2026-12-06/`.
 
 ---
 
@@ -9,7 +9,7 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 - **Mô hình:** Monolith 3 tầng (`SCMS.Api → SCMS.Business → SCMS.Data`) + `SCMS.Domain` dùng chung, bên trong chia thư mục theo 10 nghiệp vụ (`Identity`, `Membership`, `Scheduling`, `Payments`, `Training`, `Support`, `AI`, `Reporting`, `Notifications`, `Audit`).
 - **Luồng request:** `Frontend (React 19 + TS)` → `Controller` (HTTP + `[RequirePermission]`) → `Service` (nghiệp vụ, FluentValidation, DTO) → `Repository` (truy vấn EF Core riêng theo aggregate, **không** gọi `SaveChanges`) → `Service` gọi `_unitOfWork.SaveChangesAsync()` **đúng 1 lần** cuối mỗi nghiệp vụ → `PostgreSQL 17`.
 - **Tác vụ nền:** Hangfire lưu trực tiếp trên PostgreSQL (schema riêng), không dùng Redis. Xử lý cả 11 tác vụ định kỳ lẫn hàng đợi gửi + retry Email (`[AutomaticRetry]`).
-- **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test (không dùng SMS). Riêng `IAiClient` đã có bản thật `GeminiAiClient` gọi REST Interactions API (`gemini-4-hydrogen` + File Search Store lọc metadata theo môn trên 10 giáo trình PDF chính thống + Structured Output, `store: false`), tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey`.
+- **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test (không dùng SMS). Riêng `IAiClient` đã có bản thật `GeminiAiClient` gọi REST Interactions API (`gemini-3.5-flash-lite` với `thinking_level: "minimal"` + File Search Store lọc metadata theo môn trên 10 giáo trình PDF chính thống + Structured Output, `store: false`), tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey`.
 - **Biểu đồ kiến trúc:** Lưu tại `docs/design/diagrams/` (C4 C1–C3, ERD xuất PNG, biểu đồ hoạt động/trạng thái).
 
 ### Lưu trữ ảnh nội bộ (`POST /api/uploads/images`)
@@ -41,7 +41,7 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 
 ---
 
-## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.2-2026-12-02)
+## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.3-2026-12-06)
 
 | Hạng mục | Quy ước đã chốt | Lý do |
 |---|---|---|

@@ -129,6 +129,13 @@ public class PublicPortalService : IPublicPortalService
             return [];
         }
 
-        return JsonSerializer.Deserialize<List<OpeningHourDto>>(rawJson, _jsonOptions) ?? [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<OpeningHourDto>>(rawJson, _jsonOptions) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 }

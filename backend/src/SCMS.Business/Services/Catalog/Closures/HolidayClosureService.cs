@@ -107,9 +107,10 @@ public class HolidayClosureService : IHolidayClosureService
         // UC26 2-step flow: when SessionActions is empty, save the holiday immediately and keep
         // overlapping SCHEDULED sessions in GET /api/holiday-closures/{id}/affected-sessions.
         // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
-        if (request.SessionActions.Count > 0)
+        var sessionActions = request.SessionActions ?? [];
+        if (sessionActions.Count > 0)
         {
-            Dictionary<int, SessionClosureActionInput> actionsBySession = request.SessionActions
+            Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
                 .GroupBy(a => a.SessionId)
                 .ToDictionary(g => g.Key, g => g.Last());
 
@@ -149,31 +150,36 @@ public class HolidayClosureService : IHolidayClosureService
             CreatedAt = now
         };
 
-        _holidayRepository.Add(holiday);
-        if (notifications.Count > 0)
-        {
-            _holidayRepository.AddNotifications(notifications);
-        }
-
         int pendingCount = Math.Max(0, affectedSessions.Count - resolvedCount);
-        _holidayRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "HOLIDAY_CLOSURE_CREATED",
-            EntityType = "HOLIDAY_CLOSURE",
-            EntityId = holiday.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = holiday.Name,
-            NewValues = JsonSerializer.Serialize(new
+            _holidayRepository.Add(holiday);
+            if (notifications.Count > 0)
             {
-                name = holiday.Name,
-                startDate = holiday.StartDate,
-                endDate = holiday.EndDate,
-                pendingAffectedSessions = pendingCount
-            }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
+                _holidayRepository.AddNotifications(notifications);
+            }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _holidayRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "HOLIDAY_CLOSURE_CREATED",
+                EntityType = "HOLIDAY_CLOSURE",
+                EntityId = holiday.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = holiday.Name,
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    name = holiday.Name,
+                    startDate = holiday.StartDate,
+                    endDate = holiday.EndDate,
+                    pendingAffectedSessions = pendingCount
+                }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation(
             "Created holiday closure {HolidayId} ({HolidayName}) (affected={AffectedCount}, pending={PendingCount})",
@@ -333,7 +339,7 @@ public class HolidayClosureService : IHolidayClosureService
         if (roomClosures.Count > 0)
         {
             throw new ConflictException(
-                $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do phòng đang bị chặn.");
+                $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:dd/MM/yyyy}) do phòng đang bị chặn.");
         }
 
         bool hasConflict = await _roomClosureRepository.HasSessionConflictAsync(
@@ -341,7 +347,7 @@ public class HolidayClosureService : IHolidayClosureService
         if (hasConflict)
         {
             throw new ConflictException(
-                $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do trùng lịch phòng hoặc HLV.");
+                $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:dd/MM/yyyy}) do trùng lịch phòng hoặc HLV.");
         }
 
         session.StartsAt = newStart;
@@ -431,6 +437,11 @@ public class HolidayClosureService : IHolidayClosureService
         DateTime now,
         CancellationToken ct)
     {
+        if (session.StartsAt <= now)
+        {
+            throw new BusinessException($"Buổi #{session.SeqNo} đã bắt đầu, không thể hủy hoặc đổi lịch.");
+        }
+
         bool withinCutoff = session.StartsAt < now.AddHours(minHours);
         if (withinCutoff && !actionInput.IsEmergency)
         {
@@ -502,7 +513,8 @@ public class HolidayClosureService : IHolidayClosureService
 
             DateOnly newDateVn = ScheduleTimeHelper.ToVietnamDate(newStart);
             bool fallsOnHoliday = (newDateVn >= holidayStart && newDateVn <= holidayEnd) ||
-                                  existingHolidays.Any(h => newDateVn >= h.StartDate && newDateVn <= h.EndDate);
+                                  existingHolidays.Any(h => newDateVn >= h.StartDate && newDateVn <= h.EndDate) ||
+                                  await _holidayRepository.HasOverlapAsync(newDateVn, newDateVn, excludeId: null, ct);
             if (fallsOnHoliday)
             {
                 throw new BusinessException($"Ngày mới của buổi #{session.SeqNo} vẫn trùng ngày nghỉ lễ.");
@@ -615,7 +627,7 @@ public class HolidayClosureService : IHolidayClosureService
             if (roomClosures.Count > 0)
             {
                 throw new ConflictException(
-                    $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do phòng đang bị chặn.");
+                    $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:dd/MM/yyyy}) do phòng đang bị chặn.");
             }
 
             bool overlapsPlanned = plannedMoves.Any(m =>
@@ -625,7 +637,7 @@ public class HolidayClosureService : IHolidayClosureService
             if (overlapsPlanned)
             {
                 throw new ConflictException(
-                    $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do trùng lịch với buổi khác cùng đợt.");
+                    $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:dd/MM/yyyy}) do trùng lịch với buổi khác cùng đợt.");
             }
 
             bool hasConflict = await _roomClosureRepository.HasSessionConflictAsync(
@@ -633,7 +645,7 @@ public class HolidayClosureService : IHolidayClosureService
             if (hasConflict)
             {
                 throw new ConflictException(
-                    $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:yyyy-MM-dd}) do trùng lịch phòng hoặc HLV.");
+                    $"Không thể dời buổi #{session.SeqNo} xuống cuối khóa ({nextDate:dd/MM/yyyy}) do trùng lịch phòng hoặc HLV.");
             }
 
             session.StartsAt = newStart;

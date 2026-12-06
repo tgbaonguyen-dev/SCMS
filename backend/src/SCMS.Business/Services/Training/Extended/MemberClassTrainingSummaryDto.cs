@@ -10,4 +10,5 @@ public class MemberClassTrainingSummaryDto
     public IReadOnlyList<TrainingPlanDto> TrainingPlans { get; init; } = [];
     public IReadOnlyList<ProgressNoteDto> ProgressNotes { get; init; } = [];
     public IReadOnlyList<CoachMessageDto> Messages { get; init; } = [];
+    public ClassReviewDto? MyReview { get; init; }
 }

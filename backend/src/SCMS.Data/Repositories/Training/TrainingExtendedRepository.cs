@@ -262,15 +262,20 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
     }
 
     public async Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(
-        int coachId,
+        int? coachId,
         int? classId,
         int page,
         int pageSize,
         CancellationToken ct = default)
     {
         IQueryable<AiRecommendation> query = _db.AiRecommendations
-            .AsNoTracking()
-            .Where(a => a.CoachId == coachId);
+            .AsNoTracking();
+
+        if (coachId.HasValue)
+        {
+            int targetCoach = coachId.Value;
+            query = query.Where(a => a.CoachId == targetCoach);
+        }
 
         if (classId.HasValue)
         {
@@ -297,6 +302,22 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.AiRecommendations
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    }
+
+    public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default)
+    {
+        return _db.ClassReviews
+            .AsNoTracking()
+            .Include(r => r.Class)
+            .Include(r => r.Coach)
+            .Include(r => r.Member)
+            .FirstOrDefaultAsync(r => r.ClassId == classId && r.MemberId == memberId, ct);
+    }
+
     public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default)
     {
         return _db.Users
@@ -318,7 +339,7 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
     {
         return _db.TrainingPlans
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == planId, ct);
+            .FirstOrDefaultAsync(p => p.Id == planId && p.DeletedAt == null && p.Class.DeletedAt == null, ct);
     }
 
     public void AddMessage(CoachMessage message) => _db.CoachMessages.Add(message);

@@ -83,7 +83,7 @@ public class RoomRepository : IRoomRepository
     public Task<Room?> GetByIdWithSportsAsync(int id, CancellationToken ct = default)
     {
         return _db.Rooms
-            .Include(r => r.Sports)
+            .Include(r => r.Sports.Where(s => s.DeletedAt == null))
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
@@ -202,6 +202,23 @@ public class RoomRepository : IRoomRepository
     public void Add(Room room)
     {
         _db.Rooms.Add(room);
+    }
+
+    public async Task<IReadOnlyList<string>> GetActiveClassNamesInRoomAsync(int roomId, CancellationToken ct = default)
+    {
+        DateTime now = DateTime.UtcNow;
+        return await _db.Classes
+            .AsNoTracking()
+            .Where(c =>
+                c.DeletedAt == null &&
+                (
+                    (c.RoomId == roomId && (c.Status == ClassStatuses.Open || c.Status == ClassStatuses.Ongoing)) ||
+                    c.Sessions.Any(s => s.RoomId == roomId && s.Status == SessionStatuses.Scheduled && s.EndsAt > now)
+                ))
+            .OrderBy(c => c.Name)
+            .Select(c => c.Name)
+            .Distinct()
+            .ToListAsync(ct);
     }
 
     public void AddAuditLog(AuditLog log)

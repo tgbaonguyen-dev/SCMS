@@ -19,6 +19,10 @@ public interface IEquipmentRepository
 
     Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default);
 
+    Task<bool> IsAssignedToAnyRoomAsync(int id, CancellationToken ct = default);
+
+    Task<bool> HasSupportTicketsAsync(int id, CancellationToken ct = default);
+
     void Add(Equipment equipment);
 
     void AddAuditLog(AuditLog log);
