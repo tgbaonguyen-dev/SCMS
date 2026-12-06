@@ -143,7 +143,7 @@ public class PaymentService : IPaymentService
         {
             try
             {
-                await _gateway.CancelQrAsync(order.Id, ct);
+                await _gateway.CancelQrAsync(order.ProviderRef, ct);
             }
             catch (HttpRequestException exception)
             {
@@ -162,36 +162,41 @@ public class PaymentService : IPaymentService
 
     public async Task<OrderQrDto> CreateQrAsync(int id, CancellationToken ct = default)
     {
-        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-        if (order == null)
+        OrderQrDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
-        }
-
-        if (order.MemberId != _currentUser.UserId)
-        {
-            await EnsureStaffPermissionAsync("payment.qr", ct);
-        }
-
-        if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow)
-        {
-            throw new ConflictException("Đơn không còn chờ thanh toán.");
-        }
-
-        if (order.QrContent == null)
-        {
-            if (order.Amount <= 0 || order.Amount > int.MaxValue)
+            await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{id}", innerCt);
+            Order? order = await _payments.GetOrderForUpdateAsync(id, innerCt);
+            if (order == null)
             {
-                throw new BusinessException("Số tiền không phù hợp với giới hạn của cổng thanh toán.");
+                throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
             }
 
-            PaymentQr qr = await _gateway.CreateQrAsync(order.Id, order.Amount, order.ExpiresAt, ct);
-            order.ProviderRef = qr.ProviderRef;
-            order.QrContent = JsonSerializer.Serialize(qr);
-            await _unitOfWork.SaveChangesAsync(ct);
-        }
+            if (order.MemberId != _currentUser.UserId)
+            {
+                await EnsureStaffPermissionAsync("payment.qr", innerCt);
+            }
 
-        return OrderQrDto.From(order);
+            if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow)
+            {
+                throw new ConflictException("Đơn không còn chờ thanh toán.");
+            }
+
+            if (order.QrContent == null)
+            {
+                if (order.Amount <= 0 || order.Amount > int.MaxValue)
+                {
+                    throw new BusinessException("Số tiền không phù hợp với giới hạn của cổng thanh toán.");
+                }
+
+                PaymentQr qr = await _gateway.CreateQrAsync(order.Id, order.Amount, order.ExpiresAt, innerCt);
+                order.ProviderRef = qr.ProviderRef;
+                order.QrContent = JsonSerializer.Serialize(qr);
+                await _unitOfWork.SaveChangesAsync(innerCt);
+            }
+            result = OrderQrDto.From(order);
+        }, ct);
+        return result;
     }
 
     public async Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default)
@@ -208,19 +213,27 @@ public class PaymentService : IPaymentService
 
     public async Task RecordIncomingAsync(IncomingPayment incoming, CancellationToken ct = default)
     {
-        if (await HasRecordedIncomingAsync(incoming, ct))
+        // Only the development gateway accepts a signed payload without a payment link.
+        Order? order = null;
+        if (incoming.ProviderRef != null)
         {
-            return;
+            order = await _payments.GetOrderByProviderRefAsync(incoming.ProviderRef, ct);
         }
-
-        Order? order = await _payments.GetOrderForUpdateAsync(incoming.OrderId, ct);
-        if (order == null)
+        else if (incoming.OrderCode is > 0 and <= int.MaxValue)
+        {
+            order = await _payments.GetOrderForUpdateAsync((int)incoming.OrderCode, ct);
+        }
+        if (order == null || incoming.OrderCode != (PaymentQr.ReadStored(order.QrContent)?.ProviderOrderCode ?? order.Id))
         {
             _logger.LogWarning("Payment transaction {TransactionId} refers to an unknown order", incoming.TransactionId);
             return;
         }
 
         DateTime now = DateTime.UtcNow;
+        if (await HasRecordedIncomingAsync(order.Id, incoming, ct))
+        {
+            return;
+        }
         var payment = new Payment
         {
             Order = order,
@@ -294,7 +307,7 @@ public class PaymentService : IPaymentService
             exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "payments_provider_txn_id_key" })
         {
             _payments.ClearTracking();
-            if (await HasRecordedIncomingAsync(incoming, ct))
+            if (await HasRecordedIncomingAsync(order.Id, incoming, ct))
             {
                 return;
             }
@@ -311,14 +324,14 @@ public class PaymentService : IPaymentService
         }
     }
 
-    private async Task<bool> HasRecordedIncomingAsync(IncomingPayment incoming, CancellationToken ct)
+    private async Task<bool> HasRecordedIncomingAsync(int orderId, IncomingPayment incoming, CancellationToken ct)
     {
         Payment? recorded = await _payments.GetPaymentByTransactionIdAsync(incoming.TransactionId, ct);
         if (recorded == null)
         {
             return false;
         }
-        if (recorded.OrderId != incoming.OrderId || recorded.Amount != incoming.Amount)
+        if (recorded.OrderId != orderId || recorded.Amount != incoming.Amount)
         {
             throw new ConflictException("Mã giao dịch đã được ghi nhận với đơn hoặc số tiền khác.");
         }

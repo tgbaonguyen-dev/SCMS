@@ -16,6 +16,12 @@ public class PaymentRepository : IPaymentRepository
     public void ClearTracking() => _db.ChangeTracker.Clear();
 
     public Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default)
+        => OrdersForUpdate().FirstOrDefaultAsync(order => order.Id == id, ct);
+
+    public Task<Order?> GetOrderByProviderRefAsync(string providerRef, CancellationToken ct)
+        => OrdersForUpdate().SingleOrDefaultAsync(order => order.ProviderRef == providerRef, ct);
+
+    private IQueryable<Order> OrdersForUpdate()
     {
         return _db.Orders
             .Include(order => order.Member).ThenInclude(member => member.MemberProfile)
@@ -23,8 +29,7 @@ public class PaymentRepository : IPaymentRepository
             .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class)
             .Include(order => order.SourceEnrollment)
             .Include(order => order.SourceOrder)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(order => order.Id == id, ct);
+            .AsSplitQuery();
     }
 
     public Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default)

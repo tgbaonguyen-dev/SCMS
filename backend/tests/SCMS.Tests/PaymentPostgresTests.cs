@@ -146,6 +146,40 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(0, reviewAfterBody.GetProperty("totalCount").GetInt32());
     }
 
+    [PostgresFact]
+    public async Task SignedWebhookRequiresBothStoredLinkAndCodeForNewAndLegacyQr()
+    {
+        await SeedMembershipOrderAsync();
+        const long code = 7800000000000123L;
+        var qr = new SCMS.Business.Services.Payments.PaymentQr("issued-link", "qr", "Test", "123", code);
+        await _fixture.ExecuteAsync("""
+            insert into orders (id, order_code, member_id, order_type, membership_id, amount, status, expires_at, provider_ref, qr_content)
+            values (9930, 'DH00009930', 9902, 'MEMBERSHIP', 9904, 20000, 'CANCELLED', now(), 'issued-link', @qr),
+                   (9931, 'DH00009931', 9902, 'MEMBERSHIP', 9904, 20000, 'CANCELLED', now(), 'legacy-link', 'old-qr')
+            """, ("qr", System.Text.Json.JsonSerializer.Serialize(qr)));
+
+        async Task Send(long orderCode, string link, string reference)
+        {
+            const int amount = 20000;
+            string signed = $"amount={amount}&orderCode={orderCode}&paymentLinkId={link}&reference={reference}";
+            string signature = Convert.ToHexStringLower(HMACSHA256.HashData(
+                Encoding.UTF8.GetBytes("payment-integration-checksum"), Encoding.UTF8.GetBytes(signed)));
+            using var response = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr",
+                new { success = true, data = new { amount, orderCode, paymentLinkId = link, reference }, signature });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await Send(9930, "issued-link", "wrong-code");
+        await Send(code, "foreign-link", "wrong-link");
+        await Send(9931, "foreign-link", "legacy-id-collision");
+        Assert.Equal(0, await _fixture.CountAsync("select count(*) from payments where order_id in (9930, 9931)"));
+        await Send(code, "issued-link", "new-code");
+        await Send(code, "issued-link", "new-code");
+        await Send(9931, "legacy-link", "legacy-code");
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from payments where order_id = 9930 and provider_txn_id = 'new-code'"));
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from payments where order_id = 9931 and provider_txn_id = 'legacy-code'"));
+    }
+
     private static object SignWebhook(int orderId, long amount, string reference)
     {
         string data = $"amount={amount}&orderCode={orderId}&reference={reference}";

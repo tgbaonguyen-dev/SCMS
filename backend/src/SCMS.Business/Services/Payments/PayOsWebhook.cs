@@ -15,7 +15,7 @@ internal static class PayOsWebhook
             !payload.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object ||
             !payload.TryGetProperty("signature", out JsonElement signature) || signature.ValueKind != JsonValueKind.String ||
             !data.TryGetProperty("orderCode", out JsonElement orderCode) || orderCode.ValueKind != JsonValueKind.Number ||
-            !orderCode.TryGetInt32(out int orderId) || orderId <= 0)
+            !orderCode.TryGetInt64(out long orderId) || orderId <= 0)
         {
             return false;
         }
@@ -31,10 +31,19 @@ internal static class PayOsWebhook
             return false;
         }
 
-        return TryReadTransaction(orderId, data, out payment);
+        string? providerRef = null;
+        if (data.TryGetProperty("paymentLinkId", out JsonElement link))
+        {
+            if (link.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(link.GetString()))
+            {
+                return false;
+            }
+            providerRef = link.GetString();
+        }
+        return TryReadTransaction(orderId, data, out payment, providerRef);
     }
 
-    internal static bool TryReadTransaction(int orderId, JsonElement data, out IncomingPayment? payment)
+    internal static bool TryReadTransaction(long orderId, JsonElement data, out IncomingPayment? payment, string? providerRef = null)
     {
         payment = null;
         if (data.ValueKind != JsonValueKind.Object ||
@@ -71,7 +80,7 @@ internal static class PayOsWebhook
             }
         }
 
-        payment = new IncomingPayment(orderId, reference.GetString()!, value, receivedAt, data.GetRawText());
+        payment = new IncomingPayment(orderId, reference.GetString()!, value, receivedAt, data.GetRawText(), providerRef);
         return true;
     }
 

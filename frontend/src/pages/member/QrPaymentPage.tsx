@@ -27,6 +27,7 @@ import { formatMmSs } from '@/utils/format'
 
 export interface QrPaymentPageProps {
   orderId?: string
+  membershipOnly?: boolean
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -37,7 +38,7 @@ const POLL_INTERVAL_MS = 3000
  * Screen: M06 · Thanh toán VietQR 15 phút (Pending, Paid, Expired 15m, Anomaly)
  * UC35, BR-4, NFR-12 — Wired directly to GET /api/orders/{id} with 3s polling.
  */
-export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPageProps) {
+export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut }: QrPaymentPageProps) {
   const { orders, cancelPendingOrder, simulateOrderExpired } = useMemberPortal()
   const { showToast } = useToast()
 
@@ -47,10 +48,13 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     orderId ||
     new URLSearchParams(window.location.search).get('orderId')
 
+  const eligibleOrders = membershipOnly
+    ? orders.filter(item => item.orderType === ORDER_TYPE.Membership)
+    : orders
   const mockOrder =
-    (resolvedOrderId ? orders.find((item) => item.id === resolvedOrderId) : undefined) ??
-    orders.find((item) => item.status === ORDER_STATUS.Pending) ??
-    orders[0] ??
+    (resolvedOrderId ? eligibleOrders.find((item) => item.id === resolvedOrderId) : undefined) ??
+    eligibleOrders.find((item) => item.status === ORDER_STATUS.Pending) ??
+    (membershipOnly ? null : orders[0]) ??
     null
 
   const [apiOrder, setApiOrder] = useState<PaymentOrder | null>(null)
@@ -58,20 +62,36 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
 
   const [isLoading, setIsLoading] = useState<boolean>(!useMockPayments && !order)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [qrError, setQrError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setIsLoading(true)
+    setAttempt(value => value + 1)
+  }
   const [isCancelling, setIsCancelling] = useState(false)
   const prevStatusRef = useRef<PaymentOrder['status'] | null>(order?.status ?? null)
 
   const fetchOrder = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, currentOrderId = resolvedOrderId, createQr = true) => {
       if (useMockPayments) return
       try {
-        let dto = resolvedOrderId
-          ? await getOrderDetailApi(resolvedOrderId, signal)
-          : (await getMyOrdersApi({ status: 'PENDING', pageSize: 1 }, signal)).items[0]
-        if (dto?.status === 'PENDING' && !dto.qrContent && Date.parse(dto.expiresAt) > Date.now()) {
-          dto = { ...dto, ...await createOrderQrApi(dto.id, signal) }
+        let dto = currentOrderId
+          ? await getOrderDetailApi(currentOrderId, signal)
+          : (await getMyOrdersApi({ status: 'PENDING', orderType: membershipOnly ? 'MEMBERSHIP' : undefined, pageSize: 1 }, signal)).items[0]
+        if (createQr && dto?.status === 'PENDING' && !dto.qrContent && Date.parse(dto.expiresAt) > Date.now()) {
+          try {
+            dto = { ...dto, ...await createOrderQrApi(dto.id, signal) }
+          } catch {
+            if (!signal?.aborted) {
+              setApiOrder(mapOrderDtoToUi(dto))
+              setQrError(true)
+              setErrorMsg(null)
+            }
+            return
+          }
         }
         if (!signal?.aborted) {
+          setQrError(false)
           setApiOrder(dto ? mapOrderDtoToUi(dto) : null)
           setErrorMsg(null)
         }
@@ -85,7 +105,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [resolvedOrderId, useMockPayments],
+    [resolvedOrderId, membershipOnly, useMockPayments],
   )
 
   // Initial fetch on mount / when orderId changes (real API mode)
@@ -99,7 +119,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [fetchOrder, useMockPayments])
+  }, [fetchOrder, useMockPayments, attempt])
 
   const currentId = order?.id
   const isPending = order?.status === ORDER_STATUS.Pending
@@ -134,7 +154,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     }
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void fetchOrder(controller.signal)
+      void fetchOrder(controller.signal, currentId, false)
     }, 0)
     return () => {
       window.clearTimeout(timer)
@@ -144,15 +164,15 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
 
   // Real-time polling GET /api/orders/{id} every 3 seconds while Pending (UC35, NFR-12)
   useEffect(() => {
-    if (useMockPayments || !currentId || !isPending || isExpired) return
+    if (useMockPayments || !currentId || !isPending || isExpired || qrError) return
 
     const controller = new AbortController()
     const pollTimer = window.setInterval(() => {
-      void fetchOrder(controller.signal)
+      void fetchOrder(controller.signal, currentId, false)
     }, POLL_INTERVAL_MS)
 
     return () => { controller.abort(); window.clearInterval(pollTimer) }
-  }, [fetchOrder, isExpired, isPending, currentId, useMockPayments])
+  }, [fetchOrder, isExpired, isPending, currentId, useMockPayments, qrError])
 
   const handleCopyTransferContent = () => {
     if (!order) return
@@ -213,30 +233,33 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       <MemberPortalLayout
         activeNav="memberships"
         title="THANH TOÁN VIETQR"
-        subtitle="Không tìm thấy đơn hàng nào đang chờ thanh toán."
+        subtitle={errorMsg ? "Kiểm tra thông tin đơn thanh toán." : "Không tìm thấy đơn hàng nào đang chờ thanh toán."}
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
       >
         <div className="flex flex-col items-start gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px]">
-          {errorMsg && (
-            <InlineBanner variant="error" title="Không tải được đơn hàng" description={errorMsg} />
+          {errorMsg ? (
+            <InlineBanner variant="error" title="Không tải được đơn hàng" description={errorMsg} actionLabel="Thử lại" onAction={retry} />
+          ) : (
+            <>
+              <p className="font-sans text-[14px] text-text-secondary">
+                Bạn chưa có đơn thanh toán nào đang chờ. Hãy chọn gói thành viên hoặc lớp học để tạo đơn
+                mới.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button type="button" onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}>
+                  MUA GÓI THÀNH VIÊN
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
+                >
+                  KHÁM PHÁ LỚP HỌC
+                </Button>
+              </div>
+            </>
           )}
-          <p className="font-sans text-[14px] text-text-secondary">
-            Bạn chưa có đơn thanh toán nào đang chờ. Hãy chọn gói thành viên hoặc lớp học để tạo đơn
-            mới.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}>
-              MUA GÓI THÀNH VIÊN
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-            >
-              KHÁM PHÁ LỚP HỌC
-            </Button>
-          </div>
         </div>
       </MemberPortalLayout>
     )
@@ -258,13 +281,23 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         />
       )}
 
+      {qrError && effectiveStatus === ORDER_STATUS.Pending && (
+        <InlineBanner
+          variant="error"
+          title="Chưa tạo được mã VietQR"
+          description="Đơn vẫn đang chờ thanh toán. Bạn có thể thử lại trước khi đơn hết hạn."
+          actionLabel="Thử tạo lại mã QR"
+          onAction={retry}
+        />
+      )}
+
       {/* STATE 1: PENDING (UC35 — 15-minute countdown, NO refresh QR button per BR-4) */}
       {effectiveStatus === ORDER_STATUS.Pending && (
         <section className="flex flex-col gap-[20px]">
           <div className="flex flex-col items-center gap-[32px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-6 py-8 backdrop-blur-[8px] lg:flex-row lg:px-[40px] lg:py-[36px]">
             {/* White QR Matrix Box */}
             <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
-              {order.qrContent ? <QRCodeSVG value={order.qrContent} size={190} marginSize={4} /> : useMockPayments ? <img
+              {order.qrContent ? <QRCodeSVG role="img" aria-label={`Mã VietQR cho đơn ${order.orderCode}`} value={order.qrContent} size={190} marginSize={4} /> : useMockPayments ? <img
                 src={order.qrCodeUrl || vietqrSampleSvg}
                 alt={`Mã VietQR cho đơn ${order.orderCode}`}
                 width={190}

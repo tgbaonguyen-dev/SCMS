@@ -89,6 +89,72 @@ public sealed class PaymentGatewayTests
         Assert.Equal(string.Empty, qr.AccountNumber);
     }
 
+    [Fact]
+    public async Task ReusingLocalIdSendsDistinctProviderCodesAndKeepsTransferDescription()
+    {
+        var handler = new CapturePaymentLinks();
+        using var client = new HttpClient(handler);
+        var gateway = new PayOsGateway(client, Options.Create(new PayOsOptions { ChecksumKey = _testKey }));
+        for (int i = 0; i < 2; i++)
+        {
+            await gateway.CreateQrAsync(3, 20000, DateTime.UtcNow.AddMinutes(15));
+        }
+        Assert.Equal(2, handler.Codes.Distinct().Count());
+        Assert.All(handler.Codes, code => Assert.InRange(code, 2147483648L, 9007199254740991L));
+    }
+
+    [Fact]
+    public async Task ReconcileAndCancelUseTheIssuedPaymentLink()
+    {
+        var handler = new ExistingPaymentLink();
+        using var client = new HttpClient(handler);
+        var gateway = new PayOsGateway(client, Options.Create(new PayOsOptions()));
+        IncomingPayment payment = Assert.Single(await gateway.GetPaymentsAsync("issued-link"));
+        Assert.Equal(5100000000000042L, payment.OrderCode);
+        Assert.Equal("issued-link", payment.ProviderRef);
+        await gateway.CancelQrAsync("issued-link");
+        Assert.Equal(new[] { "GET /v2/payment-requests/issued-link", "POST /v2/payment-requests/issued-link/cancel" }, handler.Requests);
+    }
+
+    private sealed class ExistingPaymentLink : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath}");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new
+                {
+                    code = "00",
+                    data = new { id = "issued-link", orderCode = 5100000000000042L, transactions = new[] { new { reference = "bank-ref", amount = 20000 } } }
+                })
+            });
+        }
+    }
+
+    private sealed class CapturePaymentLinks : HttpMessageHandler
+    {
+        public List<long> Codes { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            JsonElement body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            long code = body.GetProperty("orderCode").GetInt64();
+            Codes.Add(code);
+            Assert.Equal("DH3", body.GetProperty("description").GetString());
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new
+                {
+                    code = "00",
+                    data = new { orderCode = code, paymentLinkId = "test-link", qrCode = "qr", accountName = "test", accountNumber = "123" }
+                })
+            };
+        }
+    }
+
     private static object SignWith(string field, object value)
     {
         var data = new SortedDictionary<string, object>(StringComparer.Ordinal)

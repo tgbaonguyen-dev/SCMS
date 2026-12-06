@@ -6,6 +6,7 @@ public interface IPaymentRepository
 {
     void ClearTracking();
     Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default);
+    Task<Order?> GetOrderByProviderRefAsync(string providerRef, CancellationToken ct);
     Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,

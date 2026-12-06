@@ -73,12 +73,8 @@ export interface BackendMembershipPurchaseResponse {
   status: string
 }
 
-/**
- * Real mode is preview-only until the backend returns a payable VietQR (SCMS-49): an unpaid
- * PENDING order blocks every later purchase of that member. No environment variable overrides
- * this; mock payment settings do not affect it. The fully mocked API keeps its purchase flow.
- */
-export const isMembershipPurchaseAvailable = env.useMockApi
+// Creating a real order requires the checkout to use the real payments API as well.
+export const isMembershipPurchaseAvailable = env.useMockApi || !env.useMockPayments
 
 /** Calendar date in Vietnam (yyyy-mm-dd), the clock the backend uses for membership periods. */
 export function todayInVietnamIso(): string {

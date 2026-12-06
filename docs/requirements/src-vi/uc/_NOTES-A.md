@@ -114,7 +114,7 @@
 - UC33: Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký.
 - UC34: Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email.
 - UC34: Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác.
-- UC35: Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng ID số; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn.
+- UC35: Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng mã số riêng được lưu cùng QR; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn.
 - UC35: Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm.
 - UC35: Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ.
 - UC35: Webhook sai chữ ký chỉ ghi log kỹ thuật, không ghi nhật ký thao tác.

@@ -18,9 +18,9 @@ public sealed class FakePaymentGateway : IPaymentGateway
             "SCMS DEVELOPMENT", "0000000000"));
     }
 
-    public Task CancelQrAsync(int orderId, CancellationToken ct = default) => Task.CompletedTask;
+    public Task CancelQrAsync(string providerRef, CancellationToken ct = default) => Task.CompletedTask;
 
-    public Task<IReadOnlyList<IncomingPayment>> GetPaymentsAsync(int orderId, CancellationToken ct = default)
+    public Task<IReadOnlyList<IncomingPayment>> GetPaymentsAsync(string providerRef, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<IncomingPayment>>([]);
 
     public bool TryReadWebhook(JsonElement payload, out IncomingPayment? payment)

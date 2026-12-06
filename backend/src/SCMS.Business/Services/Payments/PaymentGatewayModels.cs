@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SCMS.Business.Services.Payments;
 
-public sealed record PaymentQr(string ProviderRef, string QrContent, string AccountName, string AccountNumber)
+public sealed record PaymentQr(string ProviderRef, string QrContent, string AccountName, string AccountNumber, long? ProviderOrderCode = null)
 {
     internal static PaymentQr? ReadStored(string? value)
     {
@@ -22,12 +22,12 @@ public sealed record PaymentQr(string ProviderRef, string QrContent, string Acco
     }
 }
 
-public sealed record IncomingPayment(int OrderId, string TransactionId, long Amount, DateTime ReceivedAt, string RawPayload);
+public sealed record IncomingPayment(long OrderCode, string TransactionId, long Amount, DateTime ReceivedAt, string RawPayload, string? ProviderRef = null);
 
 public interface IPaymentGateway
 {
     Task<PaymentQr> CreateQrAsync(int orderId, long amount, DateTime expiresAt, CancellationToken ct = default);
-    Task CancelQrAsync(int orderId, CancellationToken ct = default);
-    Task<IReadOnlyList<IncomingPayment>> GetPaymentsAsync(int orderId, CancellationToken ct = default);
+    Task CancelQrAsync(string providerRef, CancellationToken ct = default);
+    Task<IReadOnlyList<IncomingPayment>> GetPaymentsAsync(string providerRef, CancellationToken ct = default);
     bool TryReadWebhook(JsonElement payload, out IncomingPayment? payment);
 }

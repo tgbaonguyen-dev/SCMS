@@ -55,7 +55,7 @@ public sealed class PaymentMaintenanceService
                 await _unitOfWork.SaveChangesAsync(ct);
                 if (order.ProviderRef != null)
                 {
-                    await _gateway.CancelQrAsync(order.Id, ct);
+                    await _gateway.CancelQrAsync(order.ProviderRef, ct);
                 }
             }
             catch (DbUpdateConcurrencyException exception)
@@ -78,18 +78,19 @@ public sealed class PaymentMaintenanceService
         {
             try
             {
-                IReadOnlyList<IncomingPayment> incoming = await _gateway.GetPaymentsAsync(id, ct);
+                Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+                if (order?.ProviderRef == null)
+                {
+                    continue;
+                }
+                IReadOnlyList<IncomingPayment> incoming = await _gateway.GetPaymentsAsync(order.ProviderRef, ct);
                 foreach (IncomingPayment payment in incoming)
                 {
                     await _paymentService.RecordIncomingAsync(payment, ct);
                 }
 
-                Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-                if (order != null)
-                {
-                    order.ReconciledAt = DateTime.UtcNow;
-                    await _unitOfWork.SaveChangesAsync(ct);
-                }
+                order.ReconciledAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException exception)
             {

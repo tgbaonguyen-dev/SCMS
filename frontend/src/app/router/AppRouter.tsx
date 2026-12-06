@@ -464,6 +464,7 @@ export function AppRouter() {
       return (
         <QrPaymentPage
           orderId={routeState.orderId}
+          membershipOnly={routeState.orderType === 'MEMBERSHIP'}
           onNavigate={navigate}
           onLoggedOut={handleLoggedOut}
         />
