@@ -4,7 +4,17 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
-## `v1.2-2026-12-02` (Bản hiện hành – 42 bảng, 7 module)
+## `v1.3-2026-12-06` (Bản hiện hành – 42 bảng, 7 module)
+
+Bổ sung xóa mềm cho kế hoạch tập luyện của Huấn luyện viên (`UC44`):
+
+- **`training_plans`**: thêm cột `deleted_at TIMESTAMPTZ` (nullable) để Huấn luyện viên xóa mềm kế hoạch tập luyện của lớp mình phụ trách khi lớp chưa Kết thúc/Hủy mà vẫn giữ nguyên lịch sử phiên bản trong DB.
+- **Chỉ mục `idx_training_plans_class_member`**: chuyển thành partial index `ON training_plans (class_id, member_id) WHERE deleted_at IS NULL`.
+- **Nâng cấp không mất dữ liệu cho máy đang chạy v1.2:** chạy `docs/db/migrations/002_v1.2_to_v1.3_training_plan_soft_delete.sql` (idempotent, chạy lại nhiều lần vẫn an toàn).
+
+---
+
+## `v1.2-2026-12-02` (Bản lưu – 42 bảng, 7 module)
 
 Chuyển hoàn toàn luồng định danh tài khoản và gửi OTP từ **SMS (SĐT)** sang **Email**, đồng thời đồng bộ 2 điểm từ review v1.1:
 

@@ -3668,8 +3668,9 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Trên danh sách kế hoạch của lớp, Huấn luyện viên chọn một kế hoạch đã có và chọn &quot;Sửa&quot;.</td><td>Điền sẵn nội dung phiên bản hiện hành. Quay lại bước 3 của luồng cơ bản. Khi lưu, tạo phiên bản kế tiếp, giữ nguyên phiên bản cũ và gửi thông báo &quot;Kế hoạch tập được cập nhật&quot; qua ứng dụng cho học viên được phép xem.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Trên danh sách kế hoạch của lớp, Huấn luyện viên chọn &quot;Lịch sử phiên bản&quot; của một kế hoạch.</td><td>Hiển thị danh sách phiên bản gồm số phiên bản, người lưu, thời điểm. Mở từng phiên bản ở chế độ chỉ xem. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Huấn luyện viên không có quyền <code>injury.view</code> tạo kế hoạch cho một học viên.</td><td>Chỉ hiển thị mục tiêu tập luyện, ẩn ghi chú chấn thương. Quay lại bước 3 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi đang soạn kế hoạch, Huấn luyện viên chọn &quot;Gợi ý bài tập&quot;.</td><td>Chuyển sang UC49. Bài tập Huấn luyện viên đã duyệt được chèn vào cuối nội dung. Quay lại bước 3 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi trên danh sách kế hoạch của lớp, Huấn luyện viên chọn &quot;Xóa&quot; trên một kế hoạch và xác nhận xóa.</td><td>Đánh dấu xóa mềm kế hoạch tập (<code>deleted_at</code>), ẩn khỏi danh sách của Huấn luyện viên và Học viên nhưng vẫn giữ lịch sử phiên bản trong cơ sở dữ liệu. Báo &quot;Đã xóa kế hoạch&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Huấn luyện viên không có quyền <code>injury.view</code> tạo kế hoạch cho một học viên.</td><td>Chỉ hiển thị mục tiêu tập luyện, ẩn ghi chú chấn thương. Quay lại bước 3 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi đang soạn kế hoạch, Huấn luyện viên chọn &quot;Gợi ý bài tập&quot;.</td><td>Chuyển sang UC49. Bài tập Huấn luyện viên đã duyệt được chèn vào cuối nội dung. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Huấn luyện viên mở kế hoạch của lớp không phụ trách, hoặc của lớp đã Kết thúc hay Đã hủy.</td><td>Lớp không phụ trách thì API trả lỗi 403. Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem, không có nút &quot;Tạo kế hoạch&quot; và &quot;Sửa&quot;. Use case kết thúc.</td></tr>
@@ -3682,6 +3683,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R3</td><td colspan="3">Kế hoạch cả lớp thì mọi học viên đã thanh toán của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Ghi chú chấn thương chỉ hiển thị khi Huấn luyện viên có quyền <code>injury.view</code> (FR-4.8, NFR-21).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Gợi ý AI chỉ vào kế hoạch khi Huấn luyện viên đã duyệt. AI không tự lưu (FR-5.4).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Huấn luyện viên chỉ xóa mềm được kế hoạch của lớp mình phụ trách khi lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra; Quản lý chỉ xem (FR-4.11).</td></tr>
 </table>
 
 <a id="table-2-94"></a>
