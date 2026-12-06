@@ -43,8 +43,8 @@ export function InternalPortalLayout({ role, user, permissions, path, onNavigate
       portalLabel={brand.label}
       backgroundImage={brand.pattern}
       navGroups={[...groups.values()]}
-      navItems={[{ id: ROUTES.AUTH.CHANGE_PASSWORD, label: 'Đổi mật khẩu',
-        onClick: () => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD) }]}
+      navItems={[]}
+      onChangePassword={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
       topbar={(
         <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border-divider pb-4">
           <p className="text-xs font-semibold tracking-wide text-text-muted">{brand.label}</p>
