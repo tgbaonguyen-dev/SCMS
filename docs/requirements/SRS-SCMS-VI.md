@@ -621,7 +621,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-5.5 | Gọi AI chạy nền với trạng thái `Đang xử lý → Xong` hoặc `Lỗi`. Mỗi lần gợi ý được lưu để đối chiếu |
 | FR-5.6 | Giới hạn số lần gợi ý của mỗi Huấn luyện viên mỗi ngày |
 | FR-5.7 | Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-1.6) |
-| FR-5.8 | Tích hợp **Gemini API (`gemini-4-hydrogen`) + File Search** trên bộ giáo trình thể thao chính thống (lọc theo môn và khung an toàn chung), có bản giả lập dự phòng khi chưa cấu hình khóa API |
+| FR-5.8 | Tích hợp **Gemini API (`gemini-3.5-flash-lite`) + File Search** trên bộ giáo trình thể thao chính thống (lọc theo môn và khung an toàn chung), có bản giả lập dự phòng khi chưa cấu hình khóa API |
 
 <a id="table-2-6"></a>
 
@@ -3976,7 +3976,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R3</td><td colspan="3">AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Mỗi Huấn luyện viên có tối đa 20 lần gợi ý mỗi ngày, cấu hình được ở Phụ lục B. Lần lỗi không tính (FR-5.6).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Dịch vụ AI tích hợp Gemini API (<code>gemini-4-hydrogen</code>) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Dịch vụ AI tích hợp Gemini API (<code>gemini-3.5-flash-lite</code>) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).</td></tr>
 </table>
 
 <a id="table-2-104"></a>
@@ -4497,7 +4497,7 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 
 # Phụ lục C – Dữ liệu chính
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.2-2026-12-02/scms.dbml`), mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.3-2026-12-06/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
@@ -4530,7 +4530,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 |:-:|---|---|
 | 1 | Nhà cung cấp VietQR có webhook | Ưu tiên nhà cung cấp hủy được QR khi hết hạn và có API tra cứu giao dịch. Giao diện tích hợp thanh toán giữ nguyên |
 | 2 | Nhà cung cấp Email SMTP/API gửi OTP thật khi demo | Đề xuất Gmail SMTP (App Password) hoặc Resend/Brevo free tier (miễn phí, chạy thật ngay khi demo) |
-| 3 | Nhà cung cấp và khóa API của LLM | Đã chốt dùng Gemini API (`gemini-4-hydrogen` + File Search Store trên 10 giáo trình PDF chính thống); khóa API cấu hình ở `appsettings.Local.json` (có `MockAiClient` dự phòng) |
+| 3 | Nhà cung cấp và khóa API của LLM | Đã chốt dùng Gemini API (`gemini-3.5-flash-lite` + File Search Store trên 10 giáo trình PDF chính thống); khóa API cấu hình ở `appsettings.Local.json` (có `MockAiClient` dự phòng) |
 | 4 | Biểu đồ use case, biểu đồ hoạt động, biểu đồ trạng thái | Đang để chỗ trống, nhóm bổ sung sau |
 | 5 | Các giả định thiết kế ở Phụ lục E | Cần nhóm duyệt. Giả định nào bị bác thì sửa use case tương ứng |
 
