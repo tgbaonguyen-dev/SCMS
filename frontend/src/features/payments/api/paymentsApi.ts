@@ -165,6 +165,10 @@ export function getOrderDetailApi(
   })
 }
 
+export function cancelMembershipOrderApi(orderId: string): Promise<void> {
+  return httpRequest<void>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' })
+}
+
 export function createOrderQrApi(orderId: number | string, signal?: AbortSignal) {
   return httpRequest<
     Pick<BackendOrderDto, 'qrContent' | 'accountName' | 'accountNumber' | 'transferContent'>

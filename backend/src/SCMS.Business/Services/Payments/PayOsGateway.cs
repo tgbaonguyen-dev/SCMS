@@ -52,9 +52,38 @@ public sealed class PayOsGateway : IPaymentGateway
 
     public async Task CancelQrAsync(string providerRef, CancellationToken ct = default)
     {
+        string path = $"v2/payment-requests/{Uri.EscapeDataString(providerRef)}";
         using HttpResponseMessage response = await _client.PostAsJsonAsync(
-            $"v2/payment-requests/{Uri.EscapeDataString(providerRef)}/cancel", new { cancellationReason = "Order closed" }, ct);
-        response.EnsureSuccessStatusCode();
+            $"{path}/cancel", new { cancellationReason = "Order closed" }, ct);
+        if (await ConfirmsCancellationAsync(response, providerRef, ct))
+        {
+            return;
+        }
+        // A previous attempt may have closed the link before its response was received.
+        using HttpResponseMessage current = await _client.GetAsync(path, ct);
+        if (!await ConfirmsCancellationAsync(current, providerRef, ct))
+        {
+            throw new HttpRequestException("payOS did not confirm cancellation of the payment link.");
+        }
+    }
+
+    private static async Task<bool> ConfirmsCancellationAsync(HttpResponseMessage response, string providerRef, CancellationToken ct)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            return false;
+        }
+        try
+        {
+            using JsonDocument document = await ReadJsonAsync(response, ct);
+            JsonElement data = GetData(document.RootElement);
+            return data.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() == providerRef &&
+                data.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String && status.GetString() == "CANCELLED";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            return false;
+        }
     }
 
     public async Task<IReadOnlyList<IncomingPayment>> GetPaymentsAsync(string providerRef, CancellationToken ct = default)

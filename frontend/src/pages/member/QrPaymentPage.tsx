@@ -188,12 +188,12 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
     if (!order) return
     setIsCancelling(true)
     try {
-      const result = await cancelPendingOrder(order.id)
+      const result = await cancelPendingOrder(order)
       if (result.ok) {
         showToast({
           variant: 'info',
           title: 'Đã hủy đơn thanh toán',
-          description: `Đơn ${order.orderCode} đã được hủy và nhả chỗ giữ tạm.`,
+          description: `Đã hủy đơn ${order.orderCode}.`,
         })
         onNavigate(
           order.orderType === ORDER_TYPE.Membership
@@ -382,6 +382,16 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             </div>
           </div>
         </section>
+      )}
+
+      {effectiveStatus === ORDER_STATUS.Cancelled && order.orderType === ORDER_TYPE.Membership && (
+        <InlineBanner
+          variant="info"
+          title="Đơn mua gói đã hủy"
+          description={`Đơn ${order.orderCode} đã đóng. Bạn có thể chọn mua gói mới.`}
+          actionLabel="Quay lại gói của tôi"
+          onAction={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}
+        />
       )}
 
       {/* STATE 2: PAID SUCCESS */}

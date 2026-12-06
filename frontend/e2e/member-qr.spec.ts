@@ -37,3 +37,28 @@ test('a failed QR request keeps the order and lets the member retry', async ({ p
   await expect(page.getByText('Chưa tạo được mã VietQR', { exact: true })).toHaveCount(0)
   expect(attempts).toBe(2)
 })
+
+test('member can retry a failed cancellation from a direct membership QR link', async ({ page }) => {
+  await loginViaUi(page, SEEDED_ACCOUNTS.member)
+  await page.route('**/api/orders/99701', route => route.fulfill({ json: {
+    id: 99701, orderCode: 'DH00099701', orderType: 'MEMBERSHIP', amount: 20000,
+    status: 'PENDING', qrContent: 'qr-test', createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 900000).toISOString(),
+  } }))
+  let attempts = 0
+  await page.route('**/api/orders/99701/cancel', route => {
+    expect(route.request().method()).toBe('POST')
+    attempts += 1
+    return attempts === 1
+      ? route.fulfill({ status: 503, json: { message: 'Chưa thể hủy mã QR.' } })
+      : route.fulfill({ status: 204 })
+  })
+  await page.goto('/member/payments/qr?orderId=99701')
+  const cancel = page.getByRole('button', { name: 'HỦY ĐƠN CHƯA THANH TOÁN' })
+  await cancel.click()
+  await expect(page.getByText('Không thể hủy đơn', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/payments\/qr/)
+  await cancel.click()
+  await expect(page).toHaveURL(/\/member\/memberships$/)
+  expect(attempts).toBe(2)
+})

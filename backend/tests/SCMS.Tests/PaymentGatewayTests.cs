@@ -116,19 +116,48 @@ public sealed class PaymentGatewayTests
         Assert.Equal(new[] { "GET /v2/payment-requests/issued-link", "POST /v2/payment-requests/issued-link/cancel" }, handler.Requests);
     }
 
+    [Theory]
+    [InlineData("CANCELLED", true)]
+    [InlineData("PAID", false)]
+    [InlineData("PENDING", false)]
+    public async Task CancelChecksLinkStatusWhenProviderRejectsTheRequest(string remoteStatus, bool alreadyCancelled)
+    {
+        var handler = new ExistingPaymentLink { RejectCancellation = true, Status = remoteStatus };
+        using var client = new HttpClient(handler);
+        var gateway = new PayOsGateway(client, Options.Create(new PayOsOptions()));
+        if (alreadyCancelled)
+        {
+            await gateway.CancelQrAsync("issued-link");
+        }
+        else
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => gateway.CancelQrAsync("issued-link"));
+        }
+        Assert.Equal(new[] { "POST /v2/payment-requests/issued-link/cancel", "GET /v2/payment-requests/issued-link" }, handler.Requests);
+    }
+
     private sealed class ExistingPaymentLink : HttpMessageHandler
     {
+        public bool RejectCancellation { get; init; }
+        public string Status { get; init; } = "PENDING";
         public List<string> Requests { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath}");
+            if (RejectCancellation && request.Method == HttpMethod.Post)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { code = "20", desc = "Cannot cancel" })
+                });
+            }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new
                 {
                     code = "00",
-                    data = new { id = "issued-link", orderCode = 5100000000000042L, transactions = new[] { new { reference = "bank-ref", amount = 20000 } } }
+                    data = new { id = "issued-link", status = request.Method == HttpMethod.Post ? "CANCELLED" : Status, orderCode = 5100000000000042L, transactions = new[] { new { reference = "bank-ref", amount = 20000 } } }
                 })
             });
         }

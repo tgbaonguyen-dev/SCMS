@@ -18,6 +18,7 @@ import {
   type MembershipSummary,
 } from '@/features/membership/types/membership.types'
 import {
+  cancelMembershipOrderApi,
   downloadInvoicePdfApi,
   getMyInvoicesApi,
   getMyOrdersApi,
@@ -678,15 +679,18 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   )
 
   const cancelPendingOrder = useCallback(
-    async (orderId: string): Promise<ActionResult> => {
-      const target = ordersRef.current.find((o) => o.id === orderId)
+    async (order: string | PaymentOrder): Promise<ActionResult> => {
+      const orderId = typeof order === 'string' ? order : order.id
+      const cached = ordersRef.current.find((o) => o.id === orderId)
+      const target = typeof order === 'string' ? cached : order
       if (!target || target.status !== ORDER_STATUS.Pending) {
         return { ok: false, error: 'Đơn không còn ở trạng thái Chờ thanh toán.' }
       }
 
       if (!env.useMockApi) {
         if (target.orderType === ORDER_TYPE.ClassEnrollment) {
-          if (!target.enrollmentId) {
+          const enrollmentId = target.enrollmentId ?? cached?.enrollmentId
+          if (!enrollmentId) {
             return {
               ok: false,
               error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Đơn sẽ tự hủy sau 15 phút.',
@@ -694,7 +698,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           }
           try {
             const initiator = signInKeyOf(readStoredSession())
-            await cancelEnrollmentApi(target.enrollmentId, 'Học viên hủy đơn chờ thanh toán')
+            await cancelEnrollmentApi(enrollmentId, 'Học viên hủy đơn chờ thanh toán')
             if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
             setOrders((prev) =>
               prev.map((o) => (o.id === orderId ? { ...o, status: ORDER_STATUS.Cancelled } : o)),
@@ -709,12 +713,18 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // Membership / Transfer-diff orders do not have an enrollmentId; wait for Payments cancel endpoint
         if (!env.useMockPayments) {
-          return {
-            ok: false,
-            error:
-              'Tính năng hủy đơn mua gói đang chờ API từ module Thanh toán. Đơn sẽ tự hủy sau 15 phút.',
+          if (target.orderType !== ORDER_TYPE.Membership) {
+            return { ok: false, error: 'Chưa hỗ trợ hủy đơn chênh lệch chuyển lớp.' }
+          }
+          const initiator = signInKeyOf(readStoredSession())
+          try {
+            await cancelMembershipOrderApi(orderId)
+            if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+            await refreshPortalData()
+            return isStoredSignIn(initiator) ? { ok: true } : SIGN_IN_CHANGED
+          } catch (error) {
+            return { ok: false, error: toErrorMessage(error, 'Không thể hủy đơn mua gói.') }
           }
         }
       }

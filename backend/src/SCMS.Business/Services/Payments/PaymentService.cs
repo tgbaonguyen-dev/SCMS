@@ -160,6 +160,54 @@ public class PaymentService : IPaymentService
         };
     }
 
+    public Task CancelMembershipOrderAsync(int id, CancellationToken ct = default)
+    {
+        return _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{id}", innerCt);
+            Order order = await _payments.GetOrderForUpdateAsync(id, innerCt)
+                ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+            if (order.MemberId != _currentUser.UserId)
+            {
+                throw new ForbiddenException();
+            }
+            if (order.OrderType != OrderTypes.Membership)
+            {
+                throw new BusinessException("Chỉ có thể hủy đơn mua gói thành viên tại đây.");
+            }
+            if (order.Status == OrderStatuses.Cancelled)
+            {
+                return;
+            }
+            if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow ||
+                order.Membership?.Status != MembershipStatuses.PendingPayment)
+            {
+                throw new ConflictException("Đơn hoặc gói không còn chờ thanh toán trong hạn.");
+            }
+
+            order.Status = OrderStatuses.Cancelled;
+            order.Membership.Status = MembershipStatuses.Cancelled;
+            // The xmin check and row locks take effect before contacting the provider.
+            // A failed QR cancellation rolls back both local state changes.
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            if (order.ProviderRef != null)
+            {
+                try
+                {
+                    await _gateway.CancelQrAsync(order.ProviderRef, innerCt);
+                }
+                catch (Exception ex) when (ex is HttpRequestException ||
+                    (ex is OperationCanceledException && !innerCt.IsCancellationRequested))
+                {
+                    _logger.LogWarning(ex, "Could not confirm QR cancellation for order {OrderId}", id);
+                    throw new ServiceUnavailableException(
+                        "Chưa xác nhận được việc hủy mã VietQR. Vui lòng kiểm tra trạng thái đơn rồi thử lại.",
+                        "QR_CANCELLATION_UNCONFIRMED");
+                }
+            }
+        }, ct);
+    }
+
     public async Task<OrderQrDto> CreateQrAsync(int id, CancellationToken ct = default)
     {
         OrderQrDto result = null!;
@@ -207,7 +255,16 @@ public class PaymentService : IPaymentService
             return false;
         }
 
-        await RecordIncomingAsync(incoming, ct);
+        try
+        {
+            await RecordIncomingAsync(incoming, ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // RecordIncomingAsync cleared tracking after a concurrent write. Read the
+            // winning state so money arriving during cancellation is recorded for review.
+            await RecordIncomingAsync(incoming, ct);
+        }
         return true;
     }
 

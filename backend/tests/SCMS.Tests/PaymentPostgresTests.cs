@@ -109,6 +109,7 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         object webhook = SignWebhook(9906, 100000, "payment-qr-1");
         using var paid = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", webhook);
         Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, "/api/orders/9906/cancel", token)).StatusCode);
         using var duplicateDelivery = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", webhook);
         Assert.Equal(HttpStatusCode.OK, duplicateDelivery.StatusCode);
 
@@ -178,6 +179,56 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         await Send(9931, "legacy-link", "legacy-code");
         Assert.Equal(1, await _fixture.CountAsync("select count(*) from payments where order_id = 9930 and provider_txn_id = 'new-code'"));
         Assert.Equal(1, await _fixture.CountAsync("select count(*) from payments where order_id = 9931 and provider_txn_id = 'legacy-code'"));
+    }
+
+    [PostgresFact]
+    public async Task MemberCancelsOnlyTheirPendingMembershipAndLatePaymentRequiresReview()
+    {
+        await SeedMembershipOrderAsync();
+        var member = new User { Email = "cancel-member@example.test", FullName = "Cancel Member" };
+        string hash = new PasswordHasher<User>().HashPassword(member, "Passphrase12");
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id, password_hash)
+            VALUES (9940, @email, 'Cancel Member', (SELECT id FROM roles WHERE code='MEMBER'), @hash);
+            INSERT INTO memberships (id,member_id,plan_id,duration_days,start_date,end_date,price,status)
+            VALUES (9941,9940,9903,30,current_date,current_date+29,100000,'PENDING_PAYMENT');
+            INSERT INTO orders (id,order_code,member_id,order_type,membership_id,amount,status,expires_at)
+            VALUES (9942,'DH00009942',9940,'MEMBERSHIP',9941,100000,'PENDING',now()+interval '10 minutes');
+            """, ("email", member.Email), ("hash", hash));
+        string owner = await LoginAsync(member.Email);
+        string other = await LoginAsync("payment-member@example.test");
+        const string route = "/api/orders/9942/cancel";
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, route, other)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, "/api/orders/9942/qr", owner)).StatusCode);
+        var cancellations = await Task.WhenAll(SendAsync(HttpMethod.Post, route, owner), SendAsync(HttpMethod.Post, route, owner));
+        Assert.All(cancellations, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from orders o join memberships m on m.id=o.membership_id where o.id=9942 and o.status='CANCELLED' and m.status='CANCELLED'"));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, "/api/orders/9942/qr", owner)).StatusCode);
+
+        using var webhook = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", SignWebhook(9942, 100000, "after-member-cancel"));
+        Assert.Equal(HttpStatusCode.OK, webhook.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from orders o join memberships m on m.id=o.membership_id where o.id=9942 and o.status='NEEDS_REVIEW' and m.status='CANCELLED'"));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, route, owner)).StatusCode);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO memberships (id,member_id,plan_id,duration_days,start_date,end_date,price,status)
+            VALUES (9943,9940,9903,30,current_date,current_date+29,100000,'PENDING_PAYMENT');
+            INSERT INTO orders (id,order_code,member_id,order_type,membership_id,amount,status,expires_at)
+            VALUES (9944,'DH00009944',9940,'MEMBERSHIP',9943,100000,'PENDING',now()-interval '1 second');
+            """);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, "/api/orders/9944/cancel", owner)).StatusCode);
+        await _fixture.ExecuteAsync("update orders set expires_at=now()+interval '5 minutes' where id=9944");
+        var race = await Task.WhenAll(
+            SendAsync(HttpMethod.Post, "/api/orders/9944/cancel", owner),
+            _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", SignWebhook(9944, 100000, "concurrent-cancel")));
+        Assert.Equal(HttpStatusCode.OK, race[1].StatusCode);
+        Assert.Contains(race[0].StatusCode, new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict });
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from payments where order_id=9944"));
+        bool cancelled = race[0].StatusCode == HttpStatusCode.NoContent;
+        Assert.Equal(1, await _fixture.CountAsync(cancelled
+            ? "select count(*) from orders o join memberships m on m.id=o.membership_id where o.id=9944 and o.status='NEEDS_REVIEW' and m.status='CANCELLED'"
+            : "select count(*) from orders o join memberships m on m.id=o.membership_id where o.id=9944 and o.status='PAID' and m.status='ACTIVE'"));
+        Assert.Equal(cancelled ? 0 : 1, await _fixture.CountAsync("select count(*) from invoices where order_id=9944"));
     }
 
     private static object SignWebhook(int orderId, long amount, string reference)

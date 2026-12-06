@@ -200,6 +200,7 @@
 |---|---|---|---|---|---|
 | `GET` | `/api/orders` | `MEMBER` (chỉ của mình) hoặc `payment.cash`/`receipt.print` | `UC35`, `UC38` (`M07`, `R07`) | `?date=&status=&orderType=&memberId=&page=&pageSize=` | `200 PagedResult`: danh sách đơn hàng |
 | `GET` | `/api/orders/{id}` | Chủ đơn hoặc `payment.cash`/`payment.qr`/`receipt.print` | `UC35` (`M06`, `R07`) | Path `id` | `200`: chi tiết đơn, `qrContent`, `transferContent`, `accountName`, `accountNumber`, `amount`, `expiresAt`, `status` (dùng để FE polling) |
+| `POST` | `/api/orders/{id}/cancel` | Học viên sở hữu đơn | `UC15`, `UC35` | ID đơn mua gói, không cần body | `204`: đơn và gói đã hủy; gửi lại an toàn. `409`: đã hết hạn hoặc đã xử lý. `503`: chưa xác nhận hủy QR với payOS. |
 | `POST` | `/api/orders/{id}/qr` | Chủ đơn hoặc `payment.qr` | `UC35` (`M06`, `R07`) | Path `id` | `200`: tạo QR hoặc trả QR cũ trong hạn đơn, không gia hạn; `transferContent` = `DH` + ID đơn dạng base36, `orderCode` trong hệ thống vẫn `DH` + 8 chữ số |
 | `POST` | `/api/orders/{id}/cash` | `payment.cash` | `UC36` (`R06`) | `{ amountReceived }` | `200`: thu tiền mặt (dùng `xmin`), chuyển `PAID`, kích hoạt gói/ghi danh, phát hành biên nhận, trả `{ order, invoice, changeAmount }` |
 | `POST` | `/api/webhooks/vietqr` | Public (HMAC chữ ký trong JSON body) | `UC35` (`FR-3.4`, `FR-3.6`) | Payload payOS gồm `success`, `data`, `signature` | `200`: xác minh chữ ký, chống ghi trùng theo `provider_txn_id`; tiền lệch/hết chỗ/đơn hủy thành `NEEDS_REVIEW`, trả trùng là `payments.is_duplicate` |

@@ -45,6 +45,14 @@ public class OrdersController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("{id:int}/cancel")]
+    [Authorize(Roles = RoleCodes.Member)]
+    public async Task<IActionResult> CancelMembershipOrder(int id, CancellationToken ct)
+    {
+        await _payments.CancelMembershipOrderAsync(id, ct);
+        return NoContent();
+    }
+
     [HttpPost("{id:int}/qr")]
     [EnableRateLimiting(AuthRegistration.PaymentQrLimit)]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
