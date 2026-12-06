@@ -344,8 +344,12 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         {/* Left Details Column (Figma 29:184) */}
         <div className="flex flex-col gap-[24px]">
           {/* Banner (Figma 29:186) */}
-          <div className="relative h-[240px] w-full overflow-hidden rounded-[4px] border border-border-subtle sm:h-[260px]">
-            <img src={bannerImage} alt={cls.name} className="h-full w-full object-cover" />
+          <div className="relative h-[240px] w-full overflow-hidden rounded-[4px] border border-border-subtle bg-[#0a0a0a] sm:h-[260px]">
+            <img
+              src={bannerImage}
+              alt={cls.name}
+              className="h-full w-full scale-[1.03] object-cover object-center"
+            />
             <div className="absolute inset-0 bg-gradient-to-b from-[rgba(8,8,8,0.25)] to-[rgba(8,8,8,0.95)]" />
             <div className="absolute inset-x-[24px] bottom-[24px] flex flex-col gap-[8px]">
               <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
@@ -426,8 +430,24 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             )}
           </section>
 
-          {/* Coach Mini Card (Figma 29:207) */}
-          <section className="flex flex-col justify-between gap-[16px] rounded-[4px] border border-border-subtle bg-bg-surface p-[20px] sm:flex-row sm:items-center">
+          {/* Coach Mini Card (Figma 29:207) — clickable to open P05 Coach Detail */}
+          <section
+            role="button"
+            tabIndex={0}
+            onClick={() =>
+              cls.coachId
+                ? onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId })
+                : onNavigate(ROUTES.PUBLIC.COACHES)
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                if (cls.coachId) onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId })
+                else onNavigate(ROUTES.PUBLIC.COACHES)
+              }
+            }}
+            className="flex cursor-pointer flex-col justify-between gap-[16px] rounded-[4px] border border-border-subtle bg-bg-surface p-[20px] transition-colors hover:border-brand-orange/60 sm:flex-row sm:items-center"
+          >
             <div className="flex items-center gap-[16px]">
               <img
                 src={coachAvatar}
@@ -447,15 +467,17 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                 <p className="font-sans text-[13px] text-text-secondary">{cls.coachBio}</p>
               </div>
             </div>
-            {cls.coachId && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId! })}
-              >
-                XEM HỒ SƠ HLV
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={(e) => {
+                e.stopPropagation()
+                if (cls.coachId) onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId })
+                else onNavigate(ROUTES.PUBLIC.COACHES)
+              }}
+            >
+              XEM HỒ SƠ HLV
+            </Button>
           </section>
         </div>
 

@@ -151,6 +151,7 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
                 <Button
                   type="button"
                   variant="primary"
+                  className="whitespace-nowrap"
                   onClick={() => onNavigate(getRolePortalPath(session.user.role))}
                 >
                   VÀO CỔNG CỦA TÔI
@@ -168,6 +169,7 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
                 <Button
                   type="button"
                   variant="primary"
+                  className="whitespace-nowrap"
                   onClick={() => onNavigate(ROUTES.AUTH.REGISTER)}
                 >
                   ĐĂNG KÝ NGAY
@@ -182,6 +184,7 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
               <Button
                 type="button"
                 variant="primary"
+                className="whitespace-nowrap"
                 onClick={() => handleMobileNav(getRolePortalPath(session.user.role))}
               >
                 VÀO CỔNG
@@ -190,6 +193,7 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
               <Button
                 type="button"
                 variant="primary"
+                className="whitespace-nowrap"
                 onClick={() => handleMobileNav(ROUTES.AUTH.LOGIN)}
               >
                 ĐĂNG NHẬP

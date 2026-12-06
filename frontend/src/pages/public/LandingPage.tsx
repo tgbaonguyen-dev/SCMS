@@ -166,7 +166,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               Không ràng buộc · Tập đúng lộ trình
             </p>
 
-            <h1 className="flex flex-col font-display text-[38px] leading-[1.08] uppercase sm:text-[52px] lg:text-[58px]">
+            <h1 className="flex flex-col font-display text-[38px] leading-[1.22] uppercase sm:text-[52px] lg:text-[58px]">
               <span className="font-medium text-text-primary">TẬP LUYỆN BÀI BẢN</span>
               <span className="font-bold text-brand-orange">CHẠM ĐỈNH HIỆU SUẤT</span>
             </h1>
