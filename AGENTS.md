@@ -87,7 +87,7 @@ Every contributor and coding agent MUST verify and update all affected documenta
 5. **`docs/decisions/<agent>/`** *(git-ignored, never push)* — coding agents must record a summary of substantive discussions and confirmed decisions from the session.
 6. **Code & formatting checks:**
    - Backend changes: `dotnet build backend/SCMS.slnx`, `dotnet test backend/SCMS.slnx`, and `dotnet format backend/SCMS.slnx --verify-no-changes`.
-   - Frontend changes: `cd frontend && npm run lint && npm run build`.
+   - Frontend changes: `cd frontend && npm run lint && npm run build`, **and** run Playwright E2E tests (`cd frontend && npm run test:e2e`) covering the changed screens/flows against the local app (`:5012` + `:5173`) before claiming work done, pushing, or opening a PR.
 7. **Secrets & clean tree:** confirm no `.env.local`, `appsettings.Local.json`, tokens, or `docs/decisions/` files are staged.
 
 ## Documentation layout & pipeline (`docs/`)
