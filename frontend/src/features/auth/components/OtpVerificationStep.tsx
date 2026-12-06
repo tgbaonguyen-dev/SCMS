@@ -56,7 +56,7 @@ export function OtpVerificationStep({
   }
 
   const formattedTime = formatMmSs(secondsLeft)
-  const canResendNow = isLocked || resendCooldown <= 0
+  const canResendNow = resendCooldown <= 0
 
   const effectiveBanner: LoginBannerState | null =
     errorBanner ??
@@ -165,11 +165,12 @@ export function OtpVerificationStep({
             type="button"
             variant="primary"
             fullWidth
+            disabled={!canResendNow}
             isLoading={isResending}
             loadingText="ĐANG GỬI MÃ MỚI..."
             onClick={onResend}
           >
-            GỬI LẠI MÃ OTP MỚI
+            {canResendNow ? 'GỬI LẠI MÃ OTP MỚI' : `GỬI LẠI MÃ SAU ${resendCooldown} GIÂY`}
           </Button>
         </div>
       ) : (

@@ -4,8 +4,14 @@ import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
 import type { PublicCoachCardItem } from '@/features/catalog/api/publicApi'
 
 export function resolveCoachAvatar(
-  coach: Pick<PublicCoachCardItem, 'fullName' | 'indexTag' | 'sports'>,
+  coach: Pick<PublicCoachCardItem, 'fullName' | 'indexTag' | 'sports'> & {
+    avatarUrl?: string | null
+  },
 ): string {
+  const realUrl = coach.avatarUrl?.trim()
+  if (realUrl) {
+    return realUrl
+  }
   const haystack = `${coach.indexTag} ${coach.sports.join(' ')} ${coach.fullName}`.toLowerCase()
   if (haystack.includes('yoga') || haystack.includes('pilates')) {
     return coachYogaPilates

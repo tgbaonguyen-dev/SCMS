@@ -22,13 +22,16 @@ export interface ClassPreviewSession {
 export interface OpenClassItem {
   id: string
   name: string
+  sportId?: string
   sportName: string
+  courseId?: string
   courseName: string
   level: ClassLevel
   totalSessions: number
   priceVnd: number
   capacity: number
   enrolledCount: number
+  seatBadge?: 'AVAILABLE' | 'ALMOST_FULL' | 'FULL' | string
   startDateIso: string
   scheduleRuleLabel: string
   daysOfWeek: number[]
@@ -36,11 +39,11 @@ export interface OpenClassItem {
   endTime: string
   roomName: string
   roomLocation: string
-  roomCapacity: number
+  roomCapacity?: number
   roomEquipmentSummary: string
   coachId?: string
   coachName: string
-  coachRating: number
+  coachRating: number | null
   coachReviewCount: number
   coachBio: string
   outcome: string
