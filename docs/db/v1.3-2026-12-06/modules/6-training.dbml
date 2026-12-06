@@ -191,6 +191,8 @@ Table ai_recommendations [headercolor: #00ACC1] {
   counts_toward_limit boolean [not null, default: true, note: 'Lần lỗi được hoàn lượt']
   created_at timestamptz [not null, default: `now()`]
   completed_at timestamptz
+  applied_plan_id int [ref: > training_plans.id, note: 'Kế hoạch tập đã áp dụng gợi ý (nếu có)']
+  applied_at timestamptz [note: 'Thời điểm HLV áp dụng gợi ý vào kế hoạch']
   Indexes {
     (coach_id, created_at)
   }

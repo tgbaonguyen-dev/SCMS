@@ -2,7 +2,7 @@
 
 Tài liệu này sinh tự động từ `db/v1.3-2026-12-06/scms.dbml` bằng `tools/gen_db_readme.js`. Không sửa tay; sửa file gốc rồi chạy lại.
 
-Tổng cộng **42 bảng**, **89 quan hệ**, **23 enum**, chia **7 module**.
+Tổng cộng **42 bảng**, **90 quan hệ**, **23 enum**, chia **7 module**.
 
 ## 1. Các file
 
@@ -295,16 +295,17 @@ Môn phù hợp của từng phòng (nhiều–nhiều). Lớp chỉ xếp vào 
 
 #### `equipment`
 
-Danh mục loại thiết bị (tạ, thảm, máy cardio…). Dùng ở UC21.
+Danh mục loại thiết bị (tạ, thảm, máy cardio…). Hỗ trợ xóa mềm (deleted_at). Dùng ở UC21.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|
 | `id` | int | PK | Có | Tự tăng. |
-| `name` | text |  | Có | Unique không phân biệt hoa thường |
+| `name` | text |  | Có | Unique không phân biệt hoa thường khi chưa xóa mềm |
 | `group_name` | text |  | Có |  |
 | `unit` | text |  | Có |  |
 | `created_at` | timestamptz |  | Có | Mặc định now().  |
 | `updated_at` | timestamptz |  | Có | Mặc định now().  |
+| `deleted_at` | timestamptz |  |  | Xóa mềm thiết bị chưa gắn phòng/phiếu hỗ trợ (UC21) |
 
 
 
@@ -779,6 +780,8 @@ Mỗi lần Huấn luyện viên yêu cầu gợi ý bài tập: ngữ cảnh đ
 | `counts_toward_limit` | boolean |  | Có | Mặc định true. Lần lỗi được hoàn lượt |
 | `created_at` | timestamptz |  | Có | Mặc định now().  |
 | `completed_at` | timestamptz |  |  |  |
+| `applied_plan_id` | int | FK → `training_plans.id` |  | Kế hoạch tập đã áp dụng gợi ý (nếu có) |
+| `applied_at` | timestamptz |  |  | Thời điểm HLV áp dụng gợi ý vào kế hoạch |
 
 Chỉ mục: `(coach_id, created_at)`.
 

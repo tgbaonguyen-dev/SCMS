@@ -142,6 +142,7 @@
 | `GET` | `/api/equipment` | Auth | `UC21` (`G08`) | `?page=&pageSize=` | `200 PagedResult`: danh mục thiết bị |
 | `POST` | `/api/equipment` | `MANAGER` | `UC21` (`G08`) | `{ name, category, unit }` | `201` |
 | `PUT` | `/api/equipment/{id}` | `MANAGER` | `UC21` (`G08`) | `{ name, category, unit }` | `200` |
+| `DELETE` | `/api/equipment/{id}` | `MANAGER` | `UC21` (`G08`) | — | `204`: xóa mềm (`deleted_at`); trả `409` nếu thiết bị đang gắn trong phòng hoặc đã có phiếu báo hỏng |
 | `GET` | `/api/courses` | Auth | `UC22` (`G09`) | `?sportId=&status=&page=&pageSize=` | `200 PagedResult`: khóa học (`DeletedAt == null`) |
 | `GET` | `/api/courses/{id}` | Auth | `UC22` (`G09`) | Path `id` | `200`: chi tiết khóa học (mục tiêu, đề cương, số buổi chuẩn, sĩ số tối thiểu, giá gợi ý) |
 | `POST` | `/api/courses` | `MANAGER` | `UC22` (`G09`) | `{ sportId, name, level?, standardSessions, minStudents?, learningOutcomes?, syllabus?, suggestedPrice }` | `201` |
@@ -256,7 +257,7 @@
 | `GET` | `/api/classes/{classId}/messages` | `message.send` / Học viên lớp / `MANAGER` | `UC46`, `UC47` (`C02`, `M08`) | `?page=&pageSize=` | `200 PagedResult`: tin nhắn & BTVN của lớp |
 | `POST` | `/api/classes/{classId}/messages` | `COACH` (`message.send`, + `message.email` nếu gửi mail) | `UC46` (`C07`) | `{ recipientScope: "CLASS" \| "MEMBER", memberIds?, title, content, isHomework, dueDate?, sendEmail }` | `201`: gửi in-app + enqueue email qua Hangfire nếu `sendEmail = true` (Quản lý chỉ xem theo `FR-4.11`) |
 | `POST` | `/api/coach-messages/{id}/mark-read` | `MEMBER` | `UC46` (`M08`) | Path `id` | `204`: học viên đánh dấu đã xem |
-| `GET` | `/api/members/me/classes/{classId}/training-summary` | `MEMBER` | `UC47` (`M08`) | Path `classId` | `200`: gộp tab điểm danh, kế hoạch, kết quả, nhận xét, tin/BTVN của lớp |
+| `GET` | `/api/members/me/classes/{classId}/training-summary` | `MEMBER` | `UC47` (`M08`) | Path `classId` | `200`: gộp tab điểm danh, kế hoạch, kết quả, nhận xét, tin/BTVN và `myReview` (đánh giá lớp của chính học viên, `null` nếu chưa gửi) |
 | `POST` | `/api/classes/{classId}/reviews` | `MEMBER` | `UC48` (`M09`) | `{ classRating, coachRating, comment? }` | `201`: chỉ trong 14 ngày sau khi lớp `COMPLETED`, mỗi học viên 1 lần (`409` nếu đã đánh giá) |
 | `GET` | `/api/reviews` | `MANAGER` | `UC48` (`G18`) | `?classId=&coachId=&page=&pageSize=` | `200 PagedResult`: chi tiết đánh giá (kèm người chấm — chỉ Quản lý xem) |
 | `GET` | `/api/coaches/me/reviews/summary` | `review.view_own` | `UC48` (`C02`) | `?classId=` | `200`: điểm TB lớp & HLV — **tuyệt đối ẩn danh tính học viên** |
@@ -275,4 +276,4 @@
 | `POST` | `/api/ai/recommendations` | `ai.recommend` | `UC49` (`C05`) | `{ classId, scope: "CLASS" \| "MEMBER", memberId?, extraPrompt? }` | `202 Accepted`: kiểm tra `aiConsent` (`FR-1.6`), `extraPrompt` ≤ 500 ký tự và hạn mức 20 lượt/ngày, gọi `IAiClient` (ẩn danh, không gửi PII/PAR-Q+/sinh hiệu), trả `AiRecommendationDto` gồm `exercises[]` và `skippedUnconsentedCount` (số học viên bị bỏ qua khi `scope = "CLASS"`). Ngữ cảnh gồm mục tiêu, cấp độ, đề cương, lịch sử tập gần nhất (5 buổi) và chỉ số cơ thể gần nhất của học viên đã đồng ý. Gemini quá tải (`503`) thì thử lại 1 lần rồi trả `503 AI_UNAVAILABLE`, không trừ hạn mức |
 | `GET` | `/api/ai/recommendations` | `ai.recommend` | `UC49` (`C05`) | `?classId=&page=&pageSize=` | `200 PagedResult`: lịch sử gợi ý của HLV |
 | `GET` | `/api/ai/recommendations/{id}` | `ai.recommend` (chủ yêu cầu) | `UC49` (`C05`) | Path `id` | `200`: trạng thái `PENDING` / `COMPLETED` / `FAILED` + danh sách bài tập `exercises[]` |
-| `POST` | `/api/ai/recommendations/{id}/apply` | `ai.recommend` + `plan.manage` | `UC49` (`C05`) | `{ selectedExercises[], targetPlanId?, title, effectiveDate }` | `200`: HLV duyệt các bài đã chọn/sửa rồi lưu vào `training_plans` (AI không tự lưu) |
+| `POST` | `/api/ai/recommendations/{id}/apply` | `ai.recommend` + `plan.manage` | `UC49` (`C05`) | `{ selectedExercises[], targetPlanId?, title, effectiveDate }` | `200`: HLV duyệt các bài đã chọn/sửa rồi lưu vào `training_plans` (AI không tự lưu) và ghi `appliedPlanId` + `appliedAt` lên bản ghi gợi ý |

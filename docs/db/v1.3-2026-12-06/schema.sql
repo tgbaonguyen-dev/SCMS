@@ -199,10 +199,11 @@ CREATE TABLE equipment (
     group_name TEXT        NOT NULL,
     unit       TEXT        NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
 );
 
-CREATE UNIQUE INDEX uq_equipment_name_ci ON equipment (LOWER(BTRIM(name)));
+CREATE UNIQUE INDEX uq_equipment_name_ci ON equipment (LOWER(BTRIM(name))) WHERE deleted_at IS NULL;
 
 CREATE TABLE room_equipment (
     room_id      INT NOT NULL REFERENCES rooms(id)     ON DELETE CASCADE,
@@ -672,7 +673,9 @@ CREATE TABLE ai_recommendations (
     error_message       TEXT,
     counts_toward_limit BOOLEAN     NOT NULL DEFAULT TRUE,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    completed_at        TIMESTAMPTZ
+    completed_at        TIMESTAMPTZ,
+    applied_plan_id     INT         REFERENCES training_plans(id) ON DELETE SET NULL,
+    applied_at          TIMESTAMPTZ
 );
 
 CREATE INDEX idx_ai_recommendations_coach_created ON ai_recommendations(coach_id, created_at);
