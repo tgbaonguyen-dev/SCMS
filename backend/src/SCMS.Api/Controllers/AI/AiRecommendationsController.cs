@@ -29,7 +29,9 @@ public class AiRecommendationsController : ControllerBase
     }
 
     // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
+    // FR-4.11: Manager is read-only on training/AI writes.
     [HttpPost]
+    [Authorize(Roles = RoleCodes.Coach)]
     [EnableRateLimiting("ai")]
     public async Task<ActionResult<AiRecommendationDto>> Create(
         [FromBody] CreateAiRecommendationRequest request,
@@ -58,7 +60,9 @@ public class AiRecommendationsController : ControllerBase
     }
 
     // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] + [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
+    // FR-4.11: Manager is read-only on training plans.
     [HttpPost("{id:int}/apply")]
+    [Authorize(Roles = RoleCodes.Coach)]
     public async Task<ActionResult<TrainingPlanDto>> Apply(
         int id,
         [FromBody] ApplyAiRecommendationRequest request,

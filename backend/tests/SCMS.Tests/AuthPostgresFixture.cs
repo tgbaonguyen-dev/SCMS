@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
+using SCMS.Business.Services.Payments;
 
 namespace SCMS.Tests;
 
@@ -34,9 +37,12 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         // so values from ConfigureAppConfiguration would arrive too late.
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.ConfigureLogging(logging => logging.ClearProviders());
             builder.UseSetting("ConnectionStrings:Default", settings.ConnectionString);
             builder.UseSetting("Email:Mode", "Pickup");
             builder.UseSetting("Email:PickupDirectory", _mailbox);
+            builder.UseSetting("PayOs:Mode", "Fake");
+            builder.UseSetting("PayOs:FakeChecksumKey", "payment-integration-checksum");
         });
         Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -53,6 +59,34 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         }
 
         await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task RunPaymentExpiryAsync()
+    {
+        using IServiceScope scope = _factory!.Services.CreateScope();
+        PaymentMaintenanceService job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
+        await job.ExpirePendingOrdersAsync();
+    }
+
+    public async Task RunPaymentReconciliationAsync()
+    {
+        using IServiceScope scope = _factory!.Services.CreateScope();
+        PaymentMaintenanceService job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
+        await job.ReconcileOrdersAsync();
+    }
+
+    public async Task<int> CountAsync(string sql)
+    {
+        await using var command = _database!.CreateCommand(sql);
+        object? value = await command.ExecuteScalarAsync();
+        return Convert.ToInt32(value);
+    }
+
+    public int CountReceiptEmails(string email)
+    {
+        return Directory.EnumerateFiles(_mailbox, "*.eml").Select(File.ReadAllText)
+            .Count(message => message.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase) &&
+                message.Contains("application/pdf", StringComparison.OrdinalIgnoreCase));
     }
 
     public string ReadOtp(string email)

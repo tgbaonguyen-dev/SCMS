@@ -469,6 +469,10 @@ public class MembershipAndSupportServiceTests
 
         public Task<bool> ExistsByNameAsync(string name, int? excludeId = null, CancellationToken ct = default) => Task.FromResult(false);
 
+        public Task<bool> IsAssignedToAnyRoomAsync(int id, CancellationToken ct = default) => Task.FromResult(false);
+
+        public Task<bool> HasSupportTicketsAsync(int id, CancellationToken ct = default) => Task.FromResult(false);
+
         public void Add(Equipment equipment) { }
 
         public void AddAuditLog(AuditLog log) { }

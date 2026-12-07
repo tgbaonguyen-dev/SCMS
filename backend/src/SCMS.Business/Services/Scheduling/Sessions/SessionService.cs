@@ -71,8 +71,13 @@ public class SessionService : ISessionService
         DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
         DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
 
+        // Coaches only see their own sessions (ignore arbitrary coachId query parameter).
+        int? effectiveCoachId = _currentUser.RoleCode == RoleCodes.Coach
+            ? _currentUser.UserId
+            : coachId;
+
         IReadOnlyList<Session> sessions = await _sessionRepository.GetCalendarAsync(
-            fromUtc, toUtc, roomId, coachId, classId, ct);
+            fromUtc, toUtc, roomId, effectiveCoachId, classId, ct);
 
         return sessions.Select(SessionCalendarItemDto.From).ToList();
     }

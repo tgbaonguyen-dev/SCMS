@@ -1,0 +1,205 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Identity;
+using SCMS.Domain.Entities;
+
+namespace SCMS.Tests;
+
+public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
+{
+    private readonly AuthPostgresFixture _fixture;
+
+    public PaymentPostgresTests(AuthPostgresFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    [PostgresFact]
+    public async Task CashPaymentActivatesMembershipAndIssuesOneReceipt()
+    {
+        await SeedMembershipOrderAsync();
+        string token = await LoginAsync("payment-manager@example.test");
+
+        using var paid = await SendCashAsync(token);
+        Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
+        var paidBody = await paid.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("PAID", paidBody.GetProperty("order").GetProperty("status").GetString());
+        Assert.Equal(50000, paidBody.GetProperty("changeAmount").GetInt64());
+        Assert.Equal("ORIGINAL", paidBody.GetProperty("invoice").GetProperty("kind").GetString());
+        int invoiceId = paidBody.GetProperty("invoice").GetProperty("id").GetInt32();
+
+        using var repeated = await SendCashAsync(token);
+        Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
+
+        using var receipts = await SendAsync(HttpMethod.Get, "/api/invoices?memberId=9902", token);
+        Assert.Equal(HttpStatusCode.OK, receipts.StatusCode);
+        var receiptBody = await receipts.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(1, receiptBody.GetProperty("totalCount").GetInt32());
+
+        using var order = await SendAsync(HttpMethod.Get, "/api/orders/9905", token);
+        Assert.Equal(HttpStatusCode.OK, order.StatusCode);
+        var orderBody = await order.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("PAID", orderBody.GetProperty("status").GetString());
+
+        using var pdf = await SendAsync(HttpMethod.Get, $"/api/invoices/{invoiceId}/pdf", token);
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        byte[] bytes = await pdf.Content.ReadAsByteArrayAsync();
+        Assert.Equal("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
+
+        using var adjustment = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/adjust", token,
+            new { reason = "Correct payer display", payerName = "Corrected Payer" });
+        Assert.Equal(HttpStatusCode.Created, adjustment.StatusCode);
+        using var voided = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/void", token,
+            new { reason = "Issued in error", confirm = true });
+        Assert.Equal(HttpStatusCode.Created, voided.StatusCode);
+        using var secondVoid = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/void", token,
+            new { reason = "Issued in error", confirm = true });
+        Assert.Equal(HttpStatusCode.Conflict, secondVoid.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task MemberCannotRecordCashPayment()
+    {
+        await SeedMembershipOrderAsync();
+        string token = await LoginAsync("payment-member@example.test");
+
+        using var response = await SendCashAsync(token);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task QrReuseAndSignedWebhookCreateOneReceipt()
+    {
+        await SeedMembershipOrderAsync();
+        var qrMember = new User { Email = "payment-qr-member@example.test", FullName = "Payment QR Member" };
+        string qrHash = new PasswordHasher<User>().HashPassword(qrMember, "Passphrase12");
+        await _fixture.ExecuteAsync(
+            "INSERT INTO users (id, email, full_name, role_id, password_hash) VALUES (9908, @email, @name, (SELECT id FROM roles WHERE code = 'MEMBER'), @hash) ON CONFLICT DO NOTHING",
+            ("email", qrMember.Email), ("name", qrMember.FullName), ("hash", qrHash));
+        await _fixture.ExecuteAsync(
+            "INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (9908, 'M009908', '2000-01-01', 'FEMALE') ON CONFLICT DO NOTHING");
+        await _fixture.ExecuteAsync(
+            "INSERT INTO memberships (id, member_id, plan_id, duration_days, start_date, end_date, price, status) VALUES (9907, 9908, 9903, 30, current_date, current_date + 29, 100000, 'PENDING_PAYMENT') ON CONFLICT DO NOTHING");
+        await _fixture.ExecuteAsync(
+            "INSERT INTO orders (id, order_code, member_id, order_type, membership_id, amount, status, expires_at, created_by) VALUES (9906, 'DH00009906', 9908, 'MEMBERSHIP', 9907, 100000, 'PENDING', now() + interval '10 minutes', 9901) ON CONFLICT DO NOTHING");
+        string token = await LoginAsync("payment-qr-member@example.test");
+
+        using var first = await SendAsync(HttpMethod.Post, "/api/orders/9906/qr", token);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var firstBody = await first.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("DH7N6", firstBody.GetProperty("transferContent").GetString());
+        using var second = await SendAsync(HttpMethod.Post, "/api/orders/9906/qr", token);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var secondBody = await second.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(firstBody.GetProperty("qrContent").GetString(), secondBody.GetProperty("qrContent").GetString());
+        Assert.Equal(firstBody.GetProperty("expiresAt").GetString(), secondBody.GetProperty("expiresAt").GetString());
+
+        using var invalid = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", new
+        {
+            success = true,
+            data = new { orderCode = 9906, amount = 100000, reference = "payment-qr-1" },
+            signature = "invalid"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        object webhook = SignWebhook(9906, 100000, "payment-qr-1");
+        using var paid = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", webhook);
+        Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
+        using var duplicateDelivery = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", webhook);
+        Assert.Equal(HttpStatusCode.OK, duplicateDelivery.StatusCode);
+
+        using var order = await SendAsync(HttpMethod.Get, "/api/orders/9906", token);
+        var orderBody = await order.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("PAID", orderBody.GetProperty("status").GetString());
+        using var receipts = await SendAsync(HttpMethod.Get, "/api/invoices?memberId=9908", token);
+        var receiptsBody = await receipts.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Single(receiptsBody.GetProperty("items").EnumerateArray(), item =>
+            item.GetProperty("orderId").GetInt32() == 9906);
+
+        using var secondTransfer = await _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr",
+            SignWebhook(9906, 100000, "payment-qr-2"));
+        Assert.Equal(HttpStatusCode.OK, secondTransfer.StatusCode);
+        string managerToken = await LoginAsync("payment-manager@example.test");
+        using var review = await SendAsync(HttpMethod.Get,
+            "/api/billing/needs-action?type=PAYMENT", managerToken);
+        Assert.Equal(HttpStatusCode.OK, review.StatusCode);
+        var reviewBody = await review.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        int duplicateId = Assert.Single(reviewBody.GetProperty("items").EnumerateArray())
+            .GetProperty("id").GetInt32();
+        using var refund = await SendAsync(HttpMethod.Post, "/api/refunds", managerToken,
+            new
+            {
+                sourceType = "PAYMENT",
+                sourceId = duplicateId,
+                amount = 100000,
+                transferDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)),
+                referenceCode = "FTPAYMENTQR2"
+            });
+        Assert.Equal(HttpStatusCode.Created, refund.StatusCode);
+        using var reviewAfter = await SendAsync(HttpMethod.Get,
+            "/api/billing/needs-action?type=PAYMENT", managerToken);
+        var reviewAfterBody = await reviewAfter.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(0, reviewAfterBody.GetProperty("totalCount").GetInt32());
+    }
+
+    private static object SignWebhook(int orderId, long amount, string reference)
+    {
+        string data = $"amount={amount}&orderCode={orderId}&reference={reference}";
+        string signature = Convert.ToHexStringLower(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes("payment-integration-checksum"), Encoding.UTF8.GetBytes(data)));
+        return new { success = true, data = new { orderCode = orderId, amount, reference }, signature };
+    }
+
+    private async Task SeedMembershipOrderAsync()
+    {
+        var manager = new User { Email = "payment-manager@example.test", FullName = "Payment Manager" };
+        var member = new User { Email = "payment-member@example.test", FullName = "Payment Member" };
+        var hasher = new PasswordHasher<User>();
+        string managerHash = hasher.HashPassword(manager, "Passphrase12");
+        string memberHash = hasher.HashPassword(member, "Passphrase12");
+
+        await _fixture.ExecuteAsync(
+            "INSERT INTO users (id, email, full_name, role_id, password_hash) VALUES (9901, @managerEmail, @managerName, (SELECT id FROM roles WHERE code = 'MANAGER'), @managerHash), (9902, @memberEmail, @memberName, (SELECT id FROM roles WHERE code = 'MEMBER'), @memberHash) ON CONFLICT DO NOTHING",
+            ("managerEmail", manager.Email), ("managerName", manager.FullName), ("managerHash", managerHash),
+            ("memberEmail", member.Email), ("memberName", member.FullName), ("memberHash", memberHash));
+        await _fixture.ExecuteAsync(
+            "INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (9902, 'M009902', '2000-01-01', 'FEMALE') ON CONFLICT DO NOTHING");
+        await _fixture.ExecuteAsync(
+            "INSERT INTO membership_plans (id, name, price, duration_days) VALUES (9903, 'Payment plan', 100000, 30) ON CONFLICT DO NOTHING");
+        await _fixture.ExecuteAsync(
+            "INSERT INTO memberships (id, member_id, plan_id, duration_days, start_date, end_date, price, status) VALUES (9904, 9902, 9903, 30, current_date, current_date + 29, 100000, 'PENDING_PAYMENT') ON CONFLICT DO NOTHING");
+        await _fixture.ExecuteAsync(
+            "INSERT INTO orders (id, order_code, member_id, order_type, membership_id, amount, status, expires_at, created_by) VALUES (9905, 'DH00009905', 9902, 'MEMBERSHIP', 9904, 100000, 'PENDING', now() + interval '10 minutes', 9901) ON CONFLICT DO NOTHING");
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        using var response = await _fixture.Client.PostAsJsonAsync("/api/auth/login",
+            new { email, password = "Passphrase12" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        return body.GetProperty("accessToken").GetString()!;
+    }
+
+    private Task<HttpResponseMessage> SendCashAsync(string token)
+    {
+        return SendAsync(HttpMethod.Post, "/api/orders/9905/cash", token,
+            new { amountReceived = 150000, note = "Paid at desk" });
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string route, string token, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, route);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body != null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        return await _fixture.Client.SendAsync(request);
+    }
+}

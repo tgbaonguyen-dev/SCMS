@@ -94,18 +94,23 @@ public class MembershipPlanService : IMembershipPlanService
             UpdatedAt = now
         };
 
-        _planRepository.Add(plan);
-        _planRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "MEMBERSHIP_PLAN_CREATED",
-            EntityType = "MEMBERSHIP_PLAN",
-            EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = plan.Name,
-            NewValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
-        await _unitOfWork.SaveChangesAsync(ct);
+            _planRepository.Add(plan);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+
+            _planRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "MEMBERSHIP_PLAN_CREATED",
+                EntityType = "MEMBERSHIP_PLAN",
+                EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = plan.Name,
+                NewValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation("Created membership plan {PlanId} ({PlanName})", plan.Id, plan.Name);
 

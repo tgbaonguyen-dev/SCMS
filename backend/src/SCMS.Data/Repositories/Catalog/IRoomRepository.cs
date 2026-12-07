@@ -38,6 +38,12 @@ public interface IRoomRepository
         IReadOnlyCollection<int> removedSportIds,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Returns names of active OPEN/ONGOING classes or classes with upcoming SCHEDULED sessions in this room.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetActiveClassNamesInRoomAsync(int roomId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<string>>([]);
+
     void Add(Room room);
 
     void AddAuditLog(AuditLog log);

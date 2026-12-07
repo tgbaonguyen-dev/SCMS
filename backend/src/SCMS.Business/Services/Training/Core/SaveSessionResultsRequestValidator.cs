@@ -33,7 +33,9 @@ public class SaveSessionResultsRequestValidator : AbstractValidator<SaveSessionR
                     .MaximumLength(150).WithMessage("Tên chỉ số không được vượt quá 150 ký tự.");
 
                 metric.RuleFor(m => m.Value)
-                    .Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Vui lòng nhập giá trị chỉ số.");
+                    .Must(v => !string.IsNullOrWhiteSpace(v) &&
+                               System.Text.RegularExpressions.Regex.IsMatch(v.Trim(), @"^\d+(\.\d{1,2})?$"))
+                    .WithMessage("Giá trị chỉ số phải là số không âm, tối đa 2 chữ số thập phân.");
 
                 metric.RuleFor(m => m.Unit)
                     .Must(u => !string.IsNullOrWhiteSpace(u)).WithMessage("Vui lòng nhập đơn vị chỉ số.")

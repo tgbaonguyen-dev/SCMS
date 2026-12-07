@@ -53,4 +53,12 @@ public class EquipmentController : ControllerBase
         EquipmentDto updated = await _equipmentService.UpdateAsync(id, request, ct);
         return Ok(updated);
     }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        await _equipmentService.DeleteAsync(id, ct);
+        return NoContent();
+    }
 }

@@ -29,6 +29,9 @@ alt:
   - from: 1
     actor: Trên danh sách kế hoạch của lớp, Huấn luyện viên chọn "Lịch sử phiên bản" của một kế hoạch.
     system: Hiển thị danh sách phiên bản gồm số phiên bản, người lưu, thời điểm. Mở từng phiên bản ở chế độ chỉ xem. Use case kết thúc.
+  - from: 1
+    actor: Khi trên danh sách kế hoạch của lớp, Huấn luyện viên chọn "Xóa" trên một kế hoạch và xác nhận xóa.
+    system: Đánh dấu xóa mềm kế hoạch tập (`deleted_at`), ẩn khỏi danh sách của Huấn luyện viên và Học viên nhưng vẫn giữ lịch sử phiên bản trong cơ sở dữ liệu. Báo "Đã xóa kế hoạch". Use case kết thúc.
   - from: 3
     actor: Khi đang soạn kế hoạch, Huấn luyện viên chọn "Gợi ý bài tập".
     system: Chuyển sang UC49. Bài tập Huấn luyện viên đã duyệt được chèn vào cuối nội dung. Quay lại bước 3 của luồng cơ bản.
@@ -54,6 +57,7 @@ rules:
   - Kế hoạch cả lớp thì mọi học viên đã thanh toán của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).
   - Ghi chú chấn thương chỉ hiển thị khi Huấn luyện viên có quyền `injury.view` (FR-4.8, NFR-21).
   - Gợi ý AI chỉ vào kế hoạch khi Huấn luyện viên đã duyệt. AI không tự lưu (FR-5.4).
+  - Huấn luyện viên chỉ xóa mềm được kế hoạch của lớp mình phụ trách khi lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra; Quản lý chỉ xem (FR-4.11).
 data:
   - [Phạm vi, Cả lớp hoặc một học viên của lớp, Có, "Cả lớp, hoặc học viên đã thanh toán", Cả lớp]
   - [Học viên, "", Có nếu phạm vi là một học viên, Học viên đã thanh toán của lớp, Nguyễn Thị Lan (M000123)]

@@ -52,7 +52,7 @@ public class MembershipPlanServiceTests
         Assert.True(dto.IsActive);
         Assert.Single(repo.Added);
         Assert.True(repo.Added[0].IsOnSale);
-        Assert.Equal(1, uow.SaveCalls);
+        Assert.Equal(2, uow.SaveCalls);
     }
 
     [Fact]

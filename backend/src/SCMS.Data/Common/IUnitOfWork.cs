@@ -8,4 +8,23 @@ namespace SCMS.Data.Common;
 public interface IUnitOfWork
 {
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs an action inside a database transaction (when backed by a real relational DB)
+    /// and commits once the action completes without throwing.
+    /// Default implementation runs the action directly so lightweight unit-test fakes keep working.
+    /// </summary>
+    Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> action,
+        CancellationToken cancellationToken = default)
+        => action(cancellationToken);
+
+    /// <summary>
+    /// Acquires a PostgreSQL transaction-scoped advisory lock (pg_advisory_xact_lock)
+    /// when running inside a real PostgreSQL transaction; no-op in fake unit tests.
+    /// </summary>
+    Task AcquireAdvisoryLockAsync(
+        string lockKey,
+        CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 }

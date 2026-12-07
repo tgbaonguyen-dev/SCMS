@@ -1,3 +1,4 @@
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using SCMS.Api.Auth;
@@ -10,6 +11,7 @@ using SCMS.Business;
 using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +31,12 @@ if (builder.Environment.IsDevelopment())
 // has Email:Mode=Smtp in their User Secrets.
 builder.Configuration.AddEnvironmentVariables();
 builder.Configuration.AddCommandLine(args);
+
+if (!builder.Environment.IsDevelopment() &&
+    !string.Equals(builder.Configuration["PayOs:Mode"], "PayOs", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("PayOs:Mode must be PayOs outside Development.");
+}
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
@@ -63,7 +71,20 @@ builder.Services.AddControllers()
                 .ToDictionary(
                     entry => entry.Key,
                     entry => entry.Value!.Errors
-                        .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
+                        .Select(e =>
+                        {
+                            if (e.Exception != null ||
+                                string.IsNullOrWhiteSpace(e.ErrorMessage) ||
+                                e.ErrorMessage.Contains("System.", StringComparison.Ordinal) ||
+                                e.ErrorMessage.Contains("JSON value could not be converted", StringComparison.OrdinalIgnoreCase) ||
+                                e.ErrorMessage.Contains("Path: $.", StringComparison.Ordinal))
+                            {
+                                return "Định dạng dữ liệu không hợp lệ.";
+                            }
+
+                            return e.ErrorMessage;
+                        })
+                        .Distinct()
                         .ToArray());
 
             var payload = new ErrorResponse
@@ -81,6 +102,17 @@ builder.Services.AddApiDocumentation();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+bool enablePaymentJobs = builder.Configuration.GetValue<bool?>("PaymentJobs:Enabled") ??
+    !builder.Environment.IsDevelopment();
+if (enablePaymentJobs)
+{
+    IRecurringJobManager recurring = app.Services.GetRequiredService<IRecurringJobManager>();
+    recurring.AddOrUpdate<PaymentMaintenanceService>("expire-payment-orders",
+        job => job.ExpirePendingOrdersAsync(CancellationToken.None), Cron.Minutely);
+    recurring.AddOrUpdate<PaymentMaintenanceService>("reconcile-payment-orders",
+        job => job.ReconcileOrdersAsync(CancellationToken.None), Cron.MinuteInterval(5));
+}
 
 // One-time CLI helpers for Gemini File Search (100% C#):
 //   dotnet run --project backend/src/SCMS.Api -- --manage-knowledge
@@ -121,7 +153,17 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (ctx.Context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        }
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -132,10 +174,10 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<TemporaryPasswordMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 // /health: the API process is running (does not touch the database).

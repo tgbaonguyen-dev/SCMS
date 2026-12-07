@@ -13,8 +13,10 @@ using SCMS.Business.Services.Membership.CheckIns;
 using SCMS.Business.Services.Membership.MembershipPlans;
 using SCMS.Business.Services.Membership.Memberships;
 using SCMS.Business.Services.Notifications;
+using SCMS.Business.Services.Payments;
 using SCMS.Business.Services.Profiles;
 using SCMS.Business.Services.Public;
+using SCMS.Business.Services.Reporting;
 using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Business.Services.Scheduling.Sessions;
@@ -31,6 +33,7 @@ public static class DependencyInjection
     public static IServiceCollection AddBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddData(configuration);
+        ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         // Identity & authentication services
@@ -67,6 +70,29 @@ public static class DependencyInjection
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<INotificationService, NotificationService>();
 
+        // Payment services
+        services.AddOptions<PayOsOptions>().Bind(configuration.GetSection("PayOs"))
+            .Validate(options => !string.Equals(options.Mode, "PayOs", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(options.ClientId) &&
+                 !string.IsNullOrWhiteSpace(options.ApiKey) &&
+                 !string.IsNullOrWhiteSpace(options.ChecksumKey) &&
+                 Uri.TryCreate(options.ReturnUrl, UriKind.Absolute, out _) &&
+                 Uri.TryCreate(options.CancelUrl, UriKind.Absolute, out _)),
+                "PayOs mode requires client ID, API key, checksum key and absolute return/cancel URLs.")
+            .ValidateOnStart();
+        if (string.Equals(configuration["PayOs:Mode"], "PayOs", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<IPaymentGateway, PayOsGateway>();
+        }
+        else
+        {
+            services.AddSingleton<IPaymentGateway, FakePaymentGateway>();
+        }
+        services.AddScoped<PaymentService>();
+        services.AddScoped<IPaymentService>(provider => provider.GetRequiredService<PaymentService>());
+        services.AddScoped<PaymentMaintenanceService>();
+        services.AddScoped<IReportService, ReportService>();
+
         // Training & AI services
         services.AddScoped<ITrainingCoreService, TrainingCoreService>();
         services.AddScoped<ITrainingExtendedService, TrainingExtendedService>();
@@ -77,7 +103,7 @@ public static class DependencyInjection
         {
             ApiKey = configuration["Gemini:ApiKey"] ?? string.Empty,
             Model = string.IsNullOrWhiteSpace(configuration["Gemini:Model"])
-                ? "gemini-4-hydrogen"
+                ? "gemini-3.5-flash-lite"
                 : configuration["Gemini:Model"]!,
             FileSearchStoreName = configuration["Gemini:FileSearchStoreName"] ?? string.Empty,
             TimeoutSeconds = int.TryParse(configuration["Gemini:TimeoutSeconds"], out int seconds) && seconds > 0
@@ -91,7 +117,13 @@ public static class DependencyInjection
                 : 40,
             MinDelayBetweenCallsSeconds = int.TryParse(configuration["Gemini:MinDelayBetweenCallsSeconds"], out int delay) && delay >= 0
                 ? delay
-                : 5
+                : 5,
+            ThinkingLevel = string.IsNullOrWhiteSpace(configuration["Gemini:ThinkingLevel"])
+                ? "minimal"
+                : configuration["Gemini:ThinkingLevel"]!.Trim().ToLowerInvariant(),
+            MaxOutputTokens = int.TryParse(configuration["Gemini:MaxOutputTokens"], out int maxTokens) && maxTokens > 0
+                ? maxTokens
+                : 2048
         };
         services.AddSingleton(geminiOptions);
 

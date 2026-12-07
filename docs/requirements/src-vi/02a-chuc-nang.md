@@ -97,7 +97,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-3.7 | Thanh toán thành công thì hệ thống phát hành **biên nhận thanh toán**. Lễ tân in hoặc xuất PDF, Học viên xem của mình |
 | FR-3.8 | Biên nhận đã phát hành không sửa, không xóa. Chỉ hủy hoặc điều chỉnh kèm lý do và ghi nhật ký |
 | FR-3.9 | Lớp có giá bằng 0 thì đăng ký thành công ngay, không tạo đơn |
-| FR-3.10 | Hoàn tiền (trung tâm hủy lớp hoặc đơn "Cần xử lý"): chuyển khoản **ngoài hệ thống**, hệ thống ghi nhận "Đã hoàn" kèm mã tham chiếu |
+| FR-3.10 | Hoàn tiền (trung tâm hủy lớp hoặc đơn "Cần xử lý"): chuyển khoản **ngoài hệ thống** toàn bộ khoản thực nhận của mục, hệ thống ghi nhận "Đã hoàn" kèm mã tham chiếu; không hoàn một phần |
 | FR-3.11 | **Báo cáo** cho Quản lý, lọc theo khoảng ngày, xuất Excel hoặc PDF: **Thành viên** (mới, gói đang hiệu lực, sắp hết hạn, lượt vào), **Lớp** (tỷ lệ lấp đầy, lớp ít người, buổi chưa ghi kết quả, điểm đánh giá), **Doanh thu** (theo ngày hoặc tháng, theo loại, theo phương thức, tiền mặt theo người thu theo ngày), **Điểm danh** (tỷ lệ có mặt theo lớp). Kèm màn hình tổng quan dạng thẻ số liệu |
 | FR-3.12 | **Nhật ký thao tác** chỉ thêm, chỉ Quản lý xem (mục {{REF:nhat-ky}}) |
 
@@ -133,7 +133,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-5.5 | Gọi AI chạy nền với trạng thái `Đang xử lý → Xong` hoặc `Lỗi`. Mỗi lần gợi ý được lưu để đối chiếu |
 | FR-5.6 | Giới hạn số lần gợi ý của mỗi Huấn luyện viên mỗi ngày |
 | FR-5.7 | Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-1.6) |
-| FR-5.8 | Tích hợp **Gemini API (`gemini-4-hydrogen`) + File Search** trên bộ giáo trình thể thao chính thống (lọc theo môn và khung an toàn chung), có bản giả lập dự phòng khi chưa cấu hình khóa API |
+| FR-5.8 | Tích hợp **Gemini API (`gemini-3.5-flash-lite`) + File Search** trên bộ giáo trình thể thao chính thống (lọc theo môn và khung an toàn chung), có bản giả lập dự phòng khi chưa cấu hình khóa API |
 
 {{BANG:Yêu cầu chức năng Flow 5}}
 

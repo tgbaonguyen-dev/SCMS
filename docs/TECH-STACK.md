@@ -226,7 +226,7 @@ services.AddScoped<IClassService, ClassService>();         // trong AddBusiness
 | Entity | Lớp C# ứng với một bảng | `Class` ↔ bảng `classes` (41 entity trong `SCMS.Domain/Entities/`) |
 | `DbContext` | Cửa vào database, theo dõi thay đổi | `AppDbContext` (gồm cả `IUnitOfWork`) |
 | `DbSet<T>` | Một bảng trong `DbContext` | `public DbSet<Class> Classes { get; set; }` |
-| Schema & Migration | Thiết kế **DB-First**: sửa `schema.sql` + viết SQL nâng cấp | `docs/db/v1.2-2026-12-02/schema.sql` & `docs/db/migrations/` |
+| Schema & Migration | Thiết kế **DB-First**: sửa `schema.sql` + viết SQL nâng cấp | `docs/db/v1.3-2026-12-06/schema.sql` & `docs/db/migrations/` |
 
 **Truy vấn mẫu trong repository:**
 
@@ -243,7 +243,7 @@ public async Task<List<ClassListItem>> GetOpenClassesAsync(int sportId)
 
 **Cập nhật database theo quy trình DB-First:**
 
-- **Máy mới cài lần đầu:** nạp thẳng `docs/db/v1.2-2026-12-02/schema.sql` vào PostgreSQL 17.
+- **Máy mới cài lần đầu:** nạp thẳng `docs/db/v1.3-2026-12-06/schema.sql` vào PostgreSQL 17.
 - **Máy đã có bản DB cũ:** chạy script nâng cấp idempotent trong `docs/db/migrations/` (xem `docs/db/migrations/README.md`).
 - Khi cần đồng bộ lại Entity/`AppDbContext` sau khi đổi schema, chạy `dotnet ef dbcontext scaffold` và giữ nguyên 6 quy tắc tùy biến trong `AppDbContext.cs` (đã có `AppDbContextModelTests` bảo vệ, xem `backend/AGENTS.md`).
 
@@ -353,7 +353,7 @@ Nhóm **không dùng AutoMapper** để tránh lỗi ẩn lúc chạy và giữ 
 
 ## 4. Cơ sở dữ liệu: PostgreSQL 17 · Đã cài (qua Docker)
 
-**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.2-2026-12-02/scms.dbml` và `docs/db/v1.2-2026-12-02/README.md`).
+**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.3-2026-12-06/scms.dbml` và `docs/db/v1.3-2026-12-06/README.md`).
 
 **Chạy:**
 
@@ -385,7 +385,7 @@ Mọi dịch vụ ngoài đều đi qua **interface**, kèm một **bản giả 
 |---|---|---|
 | `IPaymentGateway` | payOS (VietQR) | Tạo mã QR giả, có API giả lập "đã nhận tiền" |
 | `IEmailSender` | MailKit gửi SMTP với STARTTLS (ví dụ Gmail App Password) | Ghi thư `.eml` vào thư mục pickup riêng trong Development |
-| `IAiClient` | Gemini API (`gemini-4-hydrogen` + File Search trên 10 giáo trình PDF) | Tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey` |
+| `IAiClient` | Gemini API (`gemini-3.5-flash-lite` + File Search trên 10 giáo trình PDF) | Tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey` |
 
 Đổi giữa bản thật và bản giả lập chỉ cần sửa dòng đăng ký DI. Không phải sửa service.
 

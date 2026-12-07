@@ -31,6 +31,8 @@ public interface ITrainingCoreService
         UpdateTrainingPlanRequest request,
         CancellationToken ct = default);
 
+    Task DeleteTrainingPlanAsync(int planId, CancellationToken ct = default);
+
     Task<IReadOnlyList<TrainingPlanVersionDto>> GetTrainingPlanVersionsAsync(int planId, CancellationToken ct = default);
 
     Task<PagedResult<ProgressNoteDto>> GetProgressNotesAsync(

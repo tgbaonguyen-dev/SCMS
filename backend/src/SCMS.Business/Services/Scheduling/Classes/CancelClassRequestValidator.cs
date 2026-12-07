@@ -8,6 +8,7 @@ public class CancelClassRequestValidator : AbstractValidator<CancelClassRequest>
     {
         RuleFor(x => x.Reason)
             .NotEmpty().WithMessage("Vui lòng nhập lý do hủy lớp.")
-            .MaximumLength(1000).WithMessage("Lý do không được vượt quá 1.000 ký tự.");
+            .Must(r => !string.IsNullOrWhiteSpace(r) && r.Trim().Length >= 5 && r.Trim().Length <= 500)
+            .WithMessage("Lý do hủy lớp phải từ 5 đến 500 ký tự.");
     }
 }

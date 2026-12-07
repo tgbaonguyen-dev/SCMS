@@ -108,7 +108,8 @@ public class PublicPortalRepository : IPublicPortalRepository
             .FirstOrDefaultAsync(c =>
                 c.Id == id &&
                 c.DeletedAt == null &&
-                c.Status != ClassStatuses.Draft, ct);
+                c.Status != ClassStatuses.Draft &&
+                c.Status != ClassStatuses.Cancelled, ct);
     }
 
     public async Task<(IReadOnlyList<(User Coach, int ReviewCount, double? AvgRating)> Items, int TotalCount)> GetPublicCoachesPagedAsync(
@@ -124,7 +125,11 @@ public class PublicPortalRepository : IPublicPortalRepository
         if (sportId.HasValue)
         {
             int sId = sportId.Value;
-            query = query.Where(u => u.ClassCoaches.Any(c => c.DeletedAt == null && c.Course.SportId == sId));
+            query = query.Where(u => u.ClassCoaches.Any(c =>
+                c.DeletedAt == null &&
+                c.Status != ClassStatuses.Draft &&
+                c.Status != ClassStatuses.Cancelled &&
+                c.Course.SportId == sId));
         }
 
         int totalCount = await query.CountAsync(ct);

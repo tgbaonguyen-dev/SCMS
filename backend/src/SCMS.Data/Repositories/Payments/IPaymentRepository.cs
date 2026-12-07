@@ -1,0 +1,40 @@
+using SCMS.Domain.Entities;
+
+namespace SCMS.Data.Repositories.Payments;
+
+public interface IPaymentRepository
+{
+    void ClearTracking();
+    Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default);
+    Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default);
+    Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
+        int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,
+        string? orderType, int page, int pageSize, CancellationToken ct = default);
+    Task<InvoiceReadModel?> GetInvoiceAsync(int id, CancellationToken ct = default);
+    Task<Invoice?> GetInvoiceForUpdateAsync(int id, CancellationToken ct = default);
+    Task<IReadOnlyList<InvoiceReadModel>> GetInvoiceRevisionsAsync(int originalId, CancellationToken ct = default);
+    Task<bool> HasVoidInvoiceAsync(int originalId, CancellationToken ct = default);
+    Task<bool> HasOriginalInvoiceAsync(int orderId, CancellationToken ct = default);
+    Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(CancellationToken ct = default);
+    Task<Payment?> GetDuplicatePaymentForUpdateAsync(int id, CancellationToken ct = default);
+    Task<Enrollment?> GetAwaitingRefundEnrollmentForUpdateAsync(int id, CancellationToken ct = default);
+    Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default);
+    Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default);
+    Task<long> GetReceivedAmountAsync(int orderId, CancellationToken ct = default);
+    Task<Payment?> GetFirstUnresolvedPaymentAsync(int orderId, CancellationToken ct = default);
+    Task<bool> HasPendingDifferenceAsync(int sourceOrderId, CancellationToken ct = default);
+    Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default);
+    Task<List<int>> GetReviewStaffIdsAsync(CancellationToken ct = default);
+    Task<DateOnly?> GetLastMembershipEndAsync(int memberId, int excludeId, CancellationToken ct = default);
+    Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, CancellationToken ct = default);
+    Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime now, DateTime retryBefore, CancellationToken ct = default);
+    Task<(IReadOnlyList<InvoiceReadModel> Items, int TotalCount)> GetInvoicesAsync(
+        int? memberId, DateTime? fromUtc, DateTime? toUtc, string? keyword,
+        int page, int pageSize, CancellationToken ct = default);
+    Task<int> NextInvoiceIdAsync(CancellationToken ct = default);
+    void AddPayment(Payment payment);
+    void AddInvoice(Invoice invoice);
+    void AddAuditLog(AuditLog auditLog);
+    void AddNotification(Notification notification);
+    void AddRefund(RefundRecord refund);
+}

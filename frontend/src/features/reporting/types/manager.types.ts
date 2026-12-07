@@ -95,7 +95,7 @@ export interface ClassesReportDto {
     coachName: string
     status: string
     enrolledCount: number
-    minStudents: number
+    isLowEnrollment: boolean
     maxStudents: number
     fillRatePct: number
     avgClassRating: number | null
@@ -127,7 +127,7 @@ export interface RevenueReportDto {
   cashByCollector: Array<{
     date: string
     collectorName: string
-    transactionCount: number
+    transactionCount?: number
     cashAmountVnd: number
   }>
 }

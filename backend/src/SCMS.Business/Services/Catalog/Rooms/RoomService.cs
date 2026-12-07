@@ -115,26 +115,31 @@ public class RoomService : IRoomService
             room.Sports.Add(sport);
         }
 
-        _roomRepository.Add(room);
-        _roomRepository.AddAuditLog(new AuditLog
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            ActorId = _currentUser.UserId,
-            Action = "ROOM_CREATED",
-            EntityType = "ROOM",
-            EntityId = room.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = room.Name,
-            NewValues = JsonSerializer.Serialize(new
-            {
-                name = room.Name,
-                roomType = room.RoomType,
-                capacity = room.Capacity,
-                status = room.Status,
-                sportIds = sports.Select(s => s.Id).ToList()
-            }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
+            _roomRepository.Add(room);
+            await _unitOfWork.SaveChangesAsync(innerCt);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            _roomRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "ROOM_CREATED",
+                EntityType = "ROOM",
+                EntityId = room.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = room.Name,
+                NewValues = JsonSerializer.Serialize(new
+                {
+                    name = room.Name,
+                    roomType = room.RoomType,
+                    capacity = room.Capacity,
+                    status = room.Status,
+                    sportIds = sports.Select(s => s.Id).ToList()
+                }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+
+            await _unitOfWork.SaveChangesAsync(innerCt);
+        }, ct);
 
         _logger.LogInformation("Created room {RoomId} ({RoomName})", room.Id, room.Name);
 
@@ -184,6 +189,17 @@ public class RoomService : IRoomService
             {
                 throw new ConflictException(
                     $"Không thể gỡ môn học khỏi phòng vì đang có lớp sử dụng: {string.Join(", ", sportConflicts)}.");
+            }
+        }
+
+        string nextStatus = request.Status.Trim().ToUpperInvariant();
+        if (room.Status == ActiveStatuses.Active && nextStatus == ActiveStatuses.Inactive)
+        {
+            IReadOnlyList<string> activeClasses = await _roomRepository.GetActiveClassNamesInRoomAsync(id, ct);
+            if (activeClasses.Count > 0)
+            {
+                throw new ConflictException(
+                    $"Không thể ngừng hoạt động phòng vì đang có lớp hoặc buổi học sắp tới sử dụng: {string.Join(", ", activeClasses)}.");
             }
         }
 

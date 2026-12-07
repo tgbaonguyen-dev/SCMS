@@ -12,7 +12,11 @@ internal static class AuthRegistration
 {
     public const string LoginLimit = "AuthLogin";
     public const string OtpLimit = "AuthOtp";
+    public const string ChangePasswordLimit = "AuthChangePassword";
+    public const string UploadLimit = "Uploads";
     public const string AiLimit = "ai";
+    public const string PaymentWebhookLimit = "payment-webhook";
+    public const string PaymentQrLimit = "payment-qr";
 
     public static void AddAuthSecurity(
         this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment environment)
@@ -61,6 +65,10 @@ internal static class AuthRegistration
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(LoginLimit, context => PerIp(context, 30));
             options.AddPolicy(OtpLimit, context => PerIp(context, 60));
+            options.AddPolicy(PaymentWebhookLimit, context => PerIp(context, 120));
+            options.AddPolicy(PaymentQrLimit, context => PerIp(context, 30));
+            options.AddPolicy(ChangePasswordLimit, context => PerUserOrIp(context, 10));
+            options.AddPolicy(UploadLimit, context => PerUserOrIp(context, 15));
             options.AddFixedWindowLimiter(AiLimit, limiter =>
             {
                 limiter.PermitLimit = aiRpm;
@@ -104,6 +112,21 @@ internal static class AuthRegistration
     {
         string ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    }
+
+    private static RateLimitPartition<string> PerUserOrIp(HttpContext context, int limit)
+    {
+        string? sub = context.User.FindFirst(JwtTokenIssuer.UserIdClaim)?.Value;
+        string key = !string.IsNullOrWhiteSpace(sub)
+            ? "user:" + sub
+            : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = limit,
             Window = TimeSpan.FromMinutes(1),

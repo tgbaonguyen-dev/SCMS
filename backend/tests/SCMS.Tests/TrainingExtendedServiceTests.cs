@@ -309,7 +309,9 @@ public class TrainingExtendedServiceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => service.CreateAiRecommendationAsync(new CreateAiRecommendationRequest { ClassId = 3, Scope = "CLASS" }, cts.Token));
 
-        Assert.Empty(repo.AddedRecommendations);
+        AiRecommendation cancelled = Assert.Single(repo.AddedRecommendations);
+        Assert.Equal(AiStatuses.Failed, cancelled.Status);
+        Assert.False(cancelled.CountsTowardLimit);
     }
 
     [Fact]
@@ -341,7 +343,7 @@ public class TrainingExtendedServiceTests
         var otherRepo = new FakeExtendedRepository { ClassForAi = CreateAiClass(consent: true) };
         var otherService = CreateService(otherRepo, new StubCurrentUser(1, RoleCodes.Coach),
             aiClient: new FakeAiClient { ExceptionToThrow = new InvalidOperationException("bad json") });
-        await Assert.ThrowsAsync<BusinessException>(
+        await Assert.ThrowsAsync<ServiceUnavailableException>(
             () => otherService.CreateAiRecommendationAsync(new CreateAiRecommendationRequest { ClassId = 3, Scope = "CLASS" }));
 
         Assert.Equal(AiStatuses.Failed, Assert.Single(rateRepo.AddedRecommendations).Status);
@@ -687,10 +689,14 @@ public class TrainingExtendedServiceTests
 
         public Task<Class?> GetClassForAiAsync(int classId, CancellationToken ct = default) => Task.FromResult(ClassForAi);
 
-        public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int coachId, int? classId, int page, int pageSize, CancellationToken ct = default)
+        public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int? coachId, int? classId, int page, int pageSize, CancellationToken ct = default)
             => Task.FromResult<(IReadOnlyList<AiRecommendation>, int)>(([], 0));
 
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<AiRecommendation?>(null);
+
+        public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<AiRecommendation?>(null);
+
+        public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
 
         public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
 
@@ -723,6 +729,7 @@ public class TrainingExtendedServiceTests
         public Task<Class?> GetClassForTrainingAsync(int classId, CancellationToken ct = default) => Task.FromResult(ClassForTraining);
         public Task<int?> GetClassCoachIdAsync(int classId, CancellationToken ct = default) => Task.FromResult(ClassCoachId);
         public Task<bool> IsMemberEnrolledAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult(EnrolledMemberIds.Contains(memberId));
+        public Task<IReadOnlyList<int>> GetEnrolledMemberIdsAsync(int classId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<int>>(EnrolledMemberIds.ToList());
         public Task<bool> IsSubstituteCoachOfClassAsync(int classId, int coachId, CancellationToken ct = default) => Task.FromResult(IsSubstituteOfClass);
         public Task<IReadOnlyList<TrainingPlan>> GetTrainingPlansAsync(int classId, int? memberId, bool restrictToMemberId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<TrainingPlan>>([]);
@@ -739,6 +746,7 @@ public class TrainingExtendedServiceTests
         public void AddTrainingPlan(TrainingPlan plan) { }
         public void AddTrainingPlanVersion(TrainingPlanVersion version) { }
         public void AddProgressNote(ProgressNote note) { }
+        public void AddNotifications(IEnumerable<Notification> notifications) { }
         public void AddAuditLog(AuditLog entry) { }
     }
 
@@ -751,6 +759,7 @@ public class TrainingExtendedServiceTests
         public Task<IReadOnlyList<TrainingPlanDto>> GetTrainingPlansAsync(int classId, int? memberId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<TrainingPlanDto> CreateTrainingPlanAsync(int classId, CreateTrainingPlanRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<TrainingPlanDto> UpdateTrainingPlanAsync(int planId, UpdateTrainingPlanRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task DeleteTrainingPlanAsync(int planId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<TrainingPlanVersionDto>> GetTrainingPlanVersionsAsync(int planId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<PagedResult<ProgressNoteDto>> GetProgressNotesAsync(int classId, int? memberId, int? page, int? pageSize, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ProgressNoteDto> CreateProgressNoteAsync(int classId, CreateProgressNoteRequest request, CancellationToken ct = default) => throw new NotImplementedException();
