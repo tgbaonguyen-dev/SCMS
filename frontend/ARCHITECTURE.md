@@ -233,6 +233,12 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | C08 | Hồ sơ Huấn luyện viên của tôi *(đã triển khai trên nhánh SCMS-27)* | `pages/coach/CoachProfilePage.tsx` | `/coach/profile` | Vai trò HLV để xem, `coach_profile.edit_own` để sửa | `training` | UC18 |
 | C09 | Báo hỏng thiết bị *(Modal)* | `features/support/components/ReportFacilityIssueModal.tsx` | *(modal đã có; đã chốt mở từ sidebar Cổng HLV & tiêu đề nhập tay, chờ gắn ở PR sau)* | `ticket.facility` | `support` | UC17 |
 
+### Cổng HLV sau SCMS-78 (07/12/2026)
+
+- Quy tắc thuần của `C03`/`R09` nằm ở `features/training/utils/sessionRecording.ts` (giới hạn kết quả khớp validator backend, lý do khóa buổi, buổi mặc định). Định nghĩa 14 chỉ số cơ thể và hàm dựng payload nằm ở `features/training/utils/bodyMeasurementForm.ts`; `PUT /api/body-measurements/{id}` thay thế toàn bộ bản ghi nên mọi form sửa chỉ số phải mang đủ 14 trường.
+- Nút "Báo hỏng thiết bị" của Coach được dựng trong `layouts/DashboardLayout/InternalPortalLayout.tsx` và dùng `ReportFacilityIssueModal`.
+- E2E: `e2e/helpers/auth.ts` có `getApiToken` và `loginCached` (giới hạn đăng nhập 30 lần/phút/IP của backend); bộ SCMS-78 nằm riêng ở `e2e/scms78/` và chỉ chạy qua `npm run test:e2e:scms78` (script tự dựng DB/backend dùng một lần, fixture SQL ở `e2e/scms78/fixtures/` có chốt từ chối DB không thuộc lần chạy); `npm run test:e2e` chỉ chạy các spec dùng chung, không đổi dữ liệu. `npm run test:e2e:all` chạy cả hai bộ trên một stack do runner sở hữu.
+
 ### 4.6. Quản lý (Center Manager) — `src/pages/manager/` (`DashboardLayout`)
 
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Feature chính | Use Case |
