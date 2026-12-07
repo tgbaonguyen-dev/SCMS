@@ -45,6 +45,7 @@ import { MemberProfilePage } from '@/pages/member/MemberProfilePage'
 import { MyClassDetailPage } from '@/pages/member/MyClassDetailPage'
 import { MyMembershipsPage } from '@/pages/member/MyMembershipsPage'
 import { MyReceiptsPage } from '@/pages/member/MyReceiptsPage'
+import { TransactionHistoryPage } from '@/pages/shared/TransactionHistoryPage'
 import { MySchedulePage } from '@/pages/member/MySchedulePage'
 import { MySupportTicketsPage } from '@/pages/member/MySupportTicketsPage'
 import { QrPaymentPage } from '@/pages/member/QrPaymentPage'
@@ -58,6 +59,7 @@ import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
 import { ReceptionCashSummaryPage } from '@/pages/reception/ReceptionCashSummaryPage'
 import { ReceptionNeedsActionPage } from '@/pages/reception/ReceptionNeedsActionPage'
 import { ReceptionOrdersReceiptsPage } from '@/pages/reception/ReceptionOrdersReceiptsPage'
+import { CounterPage, DeskOrderDetail } from '@/pages/reception/CounterPage'
 import { SupportQueuePage } from '@/pages/reception/SupportQueuePage'
 import { NotificationsPage } from '@/pages/shared/NotificationsPage'
 
@@ -174,6 +176,7 @@ export function AppRouter() {
       [ROUTES.MEMBER.HEALTH]: 'Kinetra — Sức khỏe & Chỉ số cơ thể | SCMS',
       [ROUTES.MEMBER.CANCELLED_CHOICE]: 'Kinetra — Chọn phương án lớp bị hủy | SCMS',
       [ROUTES.MEMBER.RECEIPTS]: 'Kinetra — Biên nhận của tôi | SCMS',
+      [ROUTES.MEMBER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.SHARED.NOTIFICATIONS]: 'Kinetra — Thông báo của tôi | SCMS',
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
@@ -186,6 +189,7 @@ export function AppRouter() {
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI (C05) | SCMS',
       [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ (R10) | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
+      [ROUTES.RECEPTION.COUNTER]: 'Kinetra — Phục vụ tại quầy',
       [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học (R09) | SCMS',
       [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy (R07) | SCMS',
       [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền (R08) | SCMS',
@@ -201,6 +205,7 @@ export function AppRouter() {
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV (G18) | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý (G15) | SCMS',
+      [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác (G16) | SCMS',
       [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống (G17) | SCMS',
     }
@@ -421,6 +426,10 @@ export function AppRouter() {
       }
       return <MyReceiptsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
+    case ROUTES.MEMBER.TRANSACTIONS:
+      if (!session) return <LoginPage onNavigate={navigate} />
+      return <TransactionHistoryPage key={session.signInId} portal="member" onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
     case ROUTES.SHARED.NOTIFICATIONS:
       if (!isAuthenticated) {
         return <LoginPage onNavigate={navigate} />
@@ -480,9 +489,11 @@ export function AppRouter() {
     case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:
     case ROUTES.MANAGER.REPORTS:
+    case ROUTES.MANAGER.TRANSACTIONS:
     case ROUTES.MANAGER.AUDIT_LOGS:
     case ROUTES.MANAGER.SETTINGS:
     case ROUTES.RECEPTION.HOME:
+    case ROUTES.RECEPTION.COUNTER:
     case ROUTES.RECEPTION.ATTENDANCE:
     case ROUTES.RECEPTION.SUPPORT:
     case ROUTES.RECEPTION.ORDERS:
@@ -552,6 +563,11 @@ export function AppRouter() {
             </div>
           </>
         )
+      } else if (pathname === ROUTES.RECEPTION.COUNTER) {
+        content = <CounterPage permissions={session.user.permissions} onNavigate={navigate} />
+      } else if (pathname === ROUTES.RECEPTION.ORDERS && routeState.orderId) {
+        content = <DeskOrderDetail key={routeState.orderId} id={routeState.orderId}
+          canIssue={session.user.role === USER_ROLE.Manager || session.user.permissions.includes('payment.qr')} />
       } else if (pathname === ROUTES.RECEPTION.ORDERS) {
         content = (
           <ReceptionOrdersReceiptsPage
@@ -629,6 +645,8 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.MANAGER.TRANSACTIONS) {
+        content = <TransactionHistoryPage key={session.signInId} portal="manager" onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.MANAGER.REPORTS) {
         const tabParam = routeState.tab
         const initialTab: ReportTabType =

@@ -11,6 +11,15 @@ export function formatDateVn(isoOrDate: string | Date): string {
   return `${day}/${month}/${year}`
 }
 
+const vnDateTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
+  day: '2-digit', month: '2-digit', year: 'numeric', hourCycle: 'h23',
+})
+
+export function formatDateTimeVn(iso: string): string {
+  return vnDateTime.format(new Date(iso))
+}
+
 export function addDaysIso(isoDate: string, days: number): string {
   const date = new Date(`${isoDate}T00:00:00`)
   date.setDate(date.getDate() + days)

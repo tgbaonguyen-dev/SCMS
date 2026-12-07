@@ -27,6 +27,7 @@ export const ROUTES = {
     PAYMENT_QR: '/member/payments/qr',
     CANCELLED_CHOICE: '/member/enrollments/resolve',
     RECEIPTS: '/member/receipts',
+    TRANSACTIONS: '/member/transactions',
     SUPPORT: '/member/support',
     PROFILE: '/member/profile',
     HEALTH: '/member/health',
@@ -39,6 +40,7 @@ export const ROUTES = {
   },
   RECEPTION: {
     HOME: '/reception',
+    COUNTER: '/reception/counter',
     ATTENDANCE: '/reception/attendance',
     ORDERS: '/reception/orders',
     NEEDS_ACTION: '/reception/needs-action',
@@ -65,6 +67,7 @@ export const ROUTES = {
     MEMBERSHIP_PLANS: '/manager/plans',
     REVIEWS: '/manager/reviews',
     REPORTS: '/manager/reports',
+    TRANSACTIONS: '/manager/transactions',
     AUDIT_LOGS: '/manager/audit-logs',
     SETTINGS: '/manager/settings',
   },

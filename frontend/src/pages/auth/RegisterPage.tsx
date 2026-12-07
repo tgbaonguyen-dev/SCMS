@@ -1,18 +1,16 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import { TextField } from '@/components/ui/TextField'
+import { RegistrationFields } from '@/features/auth/components/RegistrationFields'
 import { ROUTES } from '@/config/routes'
 import { completeRegisterApi, sendOtpApi } from '@/features/auth/api/authApi'
-import { OtpVerificationStep } from '@/features/auth/components/OtpVerificationStep'
+import { RegistrationOtpStep } from '@/features/auth/components/RegistrationOtpStep'
 import { SetPasswordStep } from '@/features/auth/components/SetPasswordStep'
-import { useOtpStep, type RegisterOtpProfile } from '@/features/auth/hooks/useOtpStep'
 import {
   validateRegisterInfo,
   validateSetPassword,
 } from '@/features/auth/schemas/authFlowSchemas'
 import {
-  GENDER,
   LOGIN_BANNER_VARIANT,
   OTP_PURPOSE,
   type Gender,
@@ -27,7 +25,6 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { AuthCardLayout } from '@/layouts/AuthLayout/AuthCardLayout'
 import { ApiError } from '@/lib/http/httpClient'
-import { cn } from '@/utils/cn'
 
 export interface RegisterPageProps {
   initialEmail?: string
@@ -35,54 +32,6 @@ export interface RegisterPageProps {
 }
 
 type RegisterStep = 1 | 2 | 3
-
-interface RegisterOtpBridgeProps {
-  email: string
-  otpMeta: SendOtpResponse
-  registerProfile: RegisterOtpProfile
-  onVerified: (token: string) => void
-}
-
-function RegisterOtpBridge({
-  email,
-  otpMeta,
-  registerProfile,
-  onVerified,
-}: RegisterOtpBridgeProps) {
-  const otpState = useOtpStep({
-    email,
-    purpose: OTP_PURPOSE.Register,
-    initialOtpMeta: otpMeta,
-    registerProfile,
-    onVerified,
-  })
-
-  return (
-    <OtpVerificationStep
-      email={email}
-      otp={otpState.otp}
-      secondsLeft={otpState.secondsLeft}
-      resendCooldown={otpState.resendCooldown}
-      attemptsLeft={otpState.attemptsLeft}
-      maxAttempts={otpState.maxAttempts}
-      isExpired={otpState.isExpired}
-      isExhausted={otpState.isExhausted}
-      isLocked={otpState.isLocked}
-      isVerifying={otpState.isVerifying}
-      isResending={otpState.isResending}
-      inlineError={otpState.inlineError}
-      errorBanner={otpState.errorBanner}
-      devOtpHint={otpState.devOtpHint}
-      onOtpChange={otpState.handleOtpChange}
-      onVerify={() => {
-        void otpState.handleVerify()
-      }}
-      onResend={() => {
-        void otpState.handleResend()
-      }}
-    />
-  )
-}
 
 /**
  * Screen: A02 · Đăng ký tài khoản (3 steps) | UC01 | Figma: 31:208, 31:241, 31:280, 79:104
@@ -324,94 +273,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
             />
           )}
 
-          <TextField
-            label="Họ và tên"
-            required
-            autoComplete="name"
-            placeholder="Nguyễn Văn A"
-            value={infoValues.fullName}
-            error={infoErrors.fullName}
-            disabled={isSendingOtp}
-            onChange={(event) => handleInfoChange('fullName', event.target.value)}
-          />
-
-          <TextField
-            label="Email (định danh duy nhất)"
-            required
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder="Nhập email (ví dụ: ten@example.com)"
-            value={infoValues.email}
-            error={infoErrors.email}
-            disabled={isSendingOtp}
-            onChange={(event) => handleInfoChange('email', event.target.value)}
-          />
-
-          {/* SRS UC01 Table 2-10 required fields: Date of Birth & Gender */}
-          <div className="grid w-full grid-cols-1 gap-[16px] sm:grid-cols-2">
-            <TextField
-              label="Ngày sinh"
-              required
-              type="date"
-              value={infoValues.dateOfBirth}
-              error={infoErrors.dateOfBirth}
-              disabled={isSendingOtp}
-              className="[color-scheme:dark]"
-              onChange={(event) => handleInfoChange('dateOfBirth', event.target.value)}
-            />
-
-            <div className="flex w-full flex-col items-start gap-[8px]">
-              <label
-                htmlFor="register-gender"
-                className="font-sans text-[13px] font-medium leading-[1.5] text-text-primary"
-              >
-                Giới tính
-                <span aria-hidden="true" className="text-brand-orange">
-                  {' '}
-                  *
-                </span>
-              </label>
-              <select
-                id="register-gender"
-                value={infoValues.gender}
-                disabled={isSendingOtp}
-                aria-invalid={Boolean(infoErrors.gender)}
-                onChange={(event) =>
-                  handleInfoChange('gender', event.target.value as RegisterInfoValues['gender'])
-                }
-                className={cn(
-                  'w-full rounded-[4px] border bg-bg-surface px-[16px] py-[12px] font-sans text-[14px] leading-[1.55] transition-colors focus:outline-none',
-                  infoValues.gender ? 'text-text-primary' : 'text-text-muted',
-                  infoErrors.gender
-                    ? 'border-status-danger focus:border-status-danger'
-                    : 'border-border-strong focus:border-brand-orange',
-                )}
-              >
-                <option value="">Chọn giới tính</option>
-                <option value={GENDER.Male}>Nam</option>
-                <option value={GENDER.Female}>Nữ</option>
-                <option value={GENDER.Other}>Khác</option>
-              </select>
-              {infoErrors.gender && (
-                <p role="alert" className="font-sans text-[12px] leading-[1.45] text-status-danger">
-                  {infoErrors.gender}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <TextField
-            label="Số điện thoại liên hệ (tùy chọn)"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="Ví dụ: 0912 345 678 (để lễ tân liên hệ khi cần)"
-            value={infoValues.phone}
-            error={infoErrors.phone}
-            disabled={isSendingOtp}
-            onChange={(event) => handleInfoChange('phone', event.target.value)}
-          />
+          <RegistrationFields values={infoValues} errors={infoErrors} disabled={isSendingOtp} onChange={handleInfoChange} />
 
           <Button
             type="submit"
@@ -430,7 +292,8 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       )}
 
       {step === 2 && otpMeta && infoValues.gender && (
-        <RegisterOtpBridge
+        <RegistrationOtpStep
+          showDevHint
           email={normalizedEmail}
           otpMeta={otpMeta}
           registerProfile={{

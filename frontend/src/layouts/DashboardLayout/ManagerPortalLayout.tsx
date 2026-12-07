@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 
-export type ManagerNavId = 'home' | 'reports' | 'audit-logs' | 'settings' | 'password'
+export type ManagerNavId = 'home' | 'reports' | 'transactions' | 'audit-logs' | 'settings' | 'password'
 
 export interface ManagerPortalLayoutProps {
   activeNav: ManagerNavId

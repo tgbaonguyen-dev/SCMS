@@ -10,11 +10,12 @@ test('a failed QR request keeps the order and lets the member retry', async ({ p
   }
   await page.route('**/api/orders/3', route => route.fulfill({ json: order }))
   let attempts = 0
+  const quotaMessage = 'Bạn đã đạt giới hạn 3 mã VietQR trong 15 phút. Vui lòng thử lại sau 300 giây.'
   await page.route('**/api/orders/3/qr', route => {
     attempts += 1
-    return attempts === 1
-      ? route.fulfill({ status: 503, json: { message: 'Chưa tạo được mã QR.' } })
-      : route.fulfill({ json: { orderId: 3, qrContent: 'test-qr', amount: order.amount, expiresAt: order.expiresAt } })
+    if (attempts === 1) return route.fulfill({ status: 503, json: { message: 'Chưa tạo được mã QR.' } })
+    if (attempts === 2) return route.fulfill({ status: 429, json: { message: quotaMessage, retryAfterSeconds: 300 } })
+    return route.fulfill({ json: { orderId: 3, qrContent: 'test-qr', amount: order.amount, expiresAt: order.expiresAt } })
   })
   await page.route('**/api/memberships/me', route => route.fulfill({
     json: { history: [{
@@ -33,9 +34,11 @@ test('a failed QR request keeps the order and lets the member retry', async ({ p
   await expect(page.getByText(/#DH00000003/)).toBeVisible()
   await expect(page.getByText(/Bạn chưa có đơn thanh toán/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Thử tạo lại mã QR' }).click()
+  await expect(page.getByText(quotaMessage, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Thử tạo lại mã QR' }).click()
   await expect(page.getByRole('img', { name: 'Mã VietQR cho đơn DH00000003' })).toBeVisible()
   await expect(page.getByText('Chưa tạo được mã VietQR', { exact: true })).toHaveCount(0)
-  expect(attempts).toBe(2)
+  expect(attempts).toBe(3)
 })
 
 test('member can retry a failed cancellation from a direct membership QR link', async ({ page }) => {

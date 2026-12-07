@@ -21,6 +21,7 @@ import {
 } from '@/features/payments/types/payment.types'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
+import { ApiError } from '@/lib/http/httpClient'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatMmSs } from '@/utils/format'
@@ -62,7 +63,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
   const [isLoading, setIsLoading] = useState<boolean>(!useMockPayments && !order)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [qrError, setQrError] = useState(false)
+  const [qrError, setQrError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const retry = () => {
     setIsLoading(true)
@@ -81,17 +82,19 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         if (createQr && dto?.status === 'PENDING' && !dto.qrContent && Date.parse(dto.expiresAt) > Date.now()) {
           try {
             dto = { ...dto, ...await createOrderQrApi(dto.id, signal) }
-          } catch {
+          } catch (error) {
             if (!signal?.aborted) {
               setApiOrder(mapOrderDtoToUi(dto))
-              setQrError(true)
+              setQrError(error instanceof ApiError && error.status === 429
+                ? error.message
+                : 'Đơn vẫn đang chờ thanh toán. Bạn có thể thử lại trước khi đơn hết hạn.')
               setErrorMsg(null)
             }
             return
           }
         }
         if (!signal?.aborted) {
-          setQrError(false)
+          setQrError(null)
           setApiOrder(dto ? mapOrderDtoToUi(dto) : null)
           setErrorMsg(null)
         }
@@ -285,7 +288,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         <InlineBanner
           variant="error"
           title="Chưa tạo được mã VietQR"
-          description="Đơn vẫn đang chờ thanh toán. Bạn có thể thử lại trước khi đơn hết hạn."
+          description={qrError}
           actionLabel="Thử tạo lại mã QR"
           onAction={retry}
         />

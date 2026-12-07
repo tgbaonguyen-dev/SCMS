@@ -15,6 +15,7 @@ import { httpDownloadBlob, type BlobDownloadResult } from '@/lib/http/httpClient
 /* --- Backend DTO Contracts (docs/design/API-SPEC.md Section 7) --- */
 
 export interface BackendOrderDto {
+  memberName?: string
   id: number | string
   orderCode: string
   transferContent?: string | null
@@ -62,6 +63,22 @@ export interface InvoicesQuery extends PaginationQuery {
   fromDate?: string
   toDate?: string
   memberId?: number | string
+}
+
+export interface TransactionHistoryItem {
+  orderCode: string
+  transactionCode: string | null
+  method: 'VIETQR' | 'CASH'
+  amount: number
+  qrCreatedAt: string | null
+  paidAt: string | null
+  status: string
+}
+
+export function getTransactionHistory(page: number, pageSize: number, signal: AbortSignal) {
+  return httpRequest<PagedResult<TransactionHistoryItem>>('/api/transactions', {
+    method: 'GET', query: { page, pageSize }, signal,
+  })
 }
 
 /* --- Mappers --- */

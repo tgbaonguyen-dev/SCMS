@@ -17,6 +17,7 @@ import type {
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
+import { transactionStatuses } from '@/utils/enumLabels'
 import { formatVnd } from '@/utils/currency'
 
 export interface ReceptionOrdersReceiptsPageProps {
@@ -41,22 +42,9 @@ function formatVnDateTime(iso: string): string {
   }
 }
 
-function getOrderStatusMeta(status: string): {
-  tone: 'success' | 'warning' | 'danger' | 'orange'
-  label: string
-} {
-  switch (status.toUpperCase()) {
-    case 'PAID':
-      return { tone: 'success', label: 'Đã thanh toán' }
-    case 'PENDING':
-      return { tone: 'orange', label: 'Chờ thanh toán' }
-    case 'EXPIRED':
-      return { tone: 'warning', label: 'Hết hạn' }
-    case 'NEEDS_ACTION':
-      return { tone: 'danger', label: 'Cần xử lý' }
-    default:
-      return { tone: 'warning', label: status }
-  }
+function getOrderStatusMeta(status: string) {
+  return transactionStatuses[status === 'NEEDS_ACTION' ? 'NEEDS_REVIEW' : status]
+    ?? { tone: 'muted' as const, label: 'Chưa xác định' }
 }
 
 function getInvoiceStatusMeta(status: string): {
@@ -88,6 +76,7 @@ export function ReceptionOrdersReceiptsPage({
   // Orders state
   const [orderDate, setOrderDate] = useState('')
   const [orderStatus, setOrderStatus] = useState('')
+  const [orderPage, setOrderPage] = useState(1)
   const [orders, setOrders] = useState<ReceptionOrderDto[]>([])
   const [ordersTotal, setOrdersTotal] = useState(0)
   const [isLoadingOrders, setIsLoadingOrders] = useState(true)
@@ -116,7 +105,7 @@ export function ReceptionOrdersReceiptsPage({
           {
             date: orderDate || undefined,
             status: orderStatus || undefined,
-            page: 1,
+            page: orderPage,
             pageSize: 50,
           },
           signal,
@@ -133,7 +122,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingOrders(false)
       }
     },
-    [orderDate, orderStatus],
+    [orderDate, orderStatus, orderPage],
   )
 
   const loadInvoices = useCallback(
@@ -295,7 +284,7 @@ export function ReceptionOrdersReceiptsPage({
                 <input
                   type="date"
                   value={orderDate}
-                  onChange={(e) => setOrderDate(e.target.value)}
+                  onChange={(e) => { setOrderDate(e.target.value); setOrderPage(1) }}
                   className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
@@ -303,15 +292,12 @@ export function ReceptionOrdersReceiptsPage({
                 <span>Trạng thái</span>
                 <select
                   value={orderStatus}
-                  onChange={(e) => setOrderStatus(e.target.value)}
+                  onChange={(e) => { setOrderStatus(e.target.value); setOrderPage(1) }}
                   className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value="">Tất cả trạng thái</option>
-                  <option value="PENDING">Chờ thanh toán (PENDING)</option>
-                  <option value="PAID">Đã thanh toán (PAID)</option>
-                  <option value="NEEDS_ACTION">Cần xử lý (NEEDS_ACTION)</option>
-                  <option value="EXPIRED">Hết hạn (EXPIRED)</option>
-                  <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+                  {(['PENDING', 'PAID', 'NEEDS_ACTION', 'EXPIRED', 'CANCELLED', 'RESOLVED'] as const).map(status =>
+                    <option key={status} value={status}>{getOrderStatusMeta(status).label}</option>)}
                 </select>
               </label>
               <Button
@@ -319,6 +305,7 @@ export function ReceptionOrdersReceiptsPage({
                 variant="secondary"
                 onClick={() => {
                   setOrderDate(todayIso())
+                  setOrderPage(1)
                   setOrderStatus('')
                 }}
               >
@@ -381,9 +368,9 @@ export function ReceptionOrdersReceiptsPage({
                       return (
                         <tr key={order.id} className="hover:bg-bg-elevated/60">
                           <td className="py-[12px] pr-[12px]">
-                            <p className="font-mono font-semibold text-brand-orange">
+                              <button className="font-mono font-semibold text-brand-orange underline" onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}>
                               {order.orderCode}
-                            </p>
+                              </button>
                             <p className="text-[11px] text-text-muted">
                               {formatVnDateTime(order.createdAt)}
                             </p>
@@ -444,6 +431,11 @@ export function ReceptionOrdersReceiptsPage({
           </section>
         )}
 
+        {activeTab === 'orders' && (ordersTotal > 50 || orderPage > 1) && <nav aria-label="Phân trang đơn hàng" className="flex items-center gap-3">
+          <Button variant="secondary" disabled={isLoadingOrders || orderPage === 1} onClick={() => setOrderPage(orderPage - 1)}>Trang trước</Button>
+          <span>Trang {orderPage}</span>
+          <Button variant="secondary" disabled={isLoadingOrders || orderPage * 50 >= ordersTotal} onClick={() => setOrderPage(orderPage + 1)}>Trang sau</Button>
+        </nav>}
         {/* TAB 2: INVOICES */}
         {activeTab === 'invoices' && (
           <section className="rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
