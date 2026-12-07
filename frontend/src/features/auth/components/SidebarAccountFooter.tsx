@@ -23,7 +23,7 @@ export function SidebarAccountFooter({
         <p className="w-full truncate font-sans text-[13px] font-semibold leading-[1.4] text-text-primary">
           {fullName}
         </p>
-        <p className="w-full truncate font-sans text-[11px] font-medium leading-[1.35] text-text-muted">
+        <p className="w-full truncate font-sans text-xs font-medium leading-[1.35] text-text-muted">
           {email}
         </p>
       </div>
@@ -33,7 +33,7 @@ export function SidebarAccountFooter({
           <button
             type="button"
             onClick={onChangePassword}
-            className="flex w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] border border-border-default bg-bg-elevated px-[10px] py-[7px] font-sans text-[12px] font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary focus-visible:border-brand-orange focus-visible:outline-none"
+            className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] border border-border-default bg-bg-elevated px-[10px] py-[8px] font-sans text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
           >
             <svg
               aria-hidden="true"
@@ -54,7 +54,7 @@ export function SidebarAccountFooter({
           type="button"
           onClick={onLogout}
           disabled={isLoggingOut}
-          className="flex w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] border border-border-default bg-bg-surface px-[10px] py-[8px] font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange hover:bg-[rgba(255,122,0,0.12)] hover:text-brand-orange focus-visible:border-brand-orange focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] border border-border-default bg-bg-surface px-[10px] py-[8px] font-sans text-xs font-semibold text-text-primary transition-colors hover:border-brand-orange hover:bg-[rgba(255,122,0,0.12)] hover:text-brand-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange disabled:cursor-not-allowed disabled:opacity-60"
         >
           <svg
             aria-hidden="true"
