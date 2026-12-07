@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateTimeVn, todayIso } from '@/utils/date'
+import { getEnumMeta, PAYMENT_METHOD_META } from '@/utils/enumLabels'
 
 export interface ReceptionOrdersReceiptsPageProps {
   initialTab?: 'orders' | 'invoices'
@@ -226,7 +227,7 @@ export function ReceptionOrdersReceiptsPage({
       showToast({
         variant: 'success',
         title: `Đã phát hành biên nhận hủy ${voided.invoiceCode}`,
-        description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (append-only, không xóa bản cũ).`,
+        description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (chỉ ghi mới, không xóa bản cũ).`,
       })
       setVoidTarget(null)
       setVoidReason('')
@@ -490,7 +491,7 @@ export function ReceptionOrdersReceiptsPage({
                               {formatVnd(inv.amount)}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {inv.paymentMethod === 'CASH' ? 'Tiền mặt' : inv.paymentMethod || '—'}
+                              {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -635,17 +636,17 @@ export function ReceptionOrdersReceiptsPage({
             <div className="flex w-full max-w-[520px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-rose-400">
-                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN (APPEND-ONLY)
+                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN
                 </p>
                 <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
-                  Phát hành biên nhận VOID cho {voidTarget.invoiceCode}
+                  Phát hành biên nhận hủy cho {voidTarget.invoiceCode}
                 </h2>
               </div>
 
               <InlineBanner
                 variant="warning"
                 title="Nguyên tắc kế toán nội bộ"
-                description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo bản ghi VOID mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
+                description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo biên nhận hủy mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
               />
 
               <label className="flex flex-col gap-[6px]">
@@ -674,7 +675,7 @@ export function ReceptionOrdersReceiptsPage({
                   type="button"
                   variant="primary"
                   isLoading={isVoiding}
-                  loadingText="Đang phát hành VOID..."
+                  loadingText="Đang phát hành biên nhận hủy..."
                   onClick={() => {
                     void handleConfirmVoid()
                   }}
