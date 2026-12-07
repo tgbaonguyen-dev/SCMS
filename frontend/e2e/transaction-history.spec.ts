@@ -104,6 +104,8 @@ test('mobile history recovers from an error and renders empty and unpaid states'
 for (const role of ['manager', 'member'] as const) {
   test(role + ' transaction history uses the counter status colors', async ({ page }) => {
     const account = SEEDED_ACCOUNTS[role]
+    // Keep unrelated dashboard requests from sending the fixture token to the real API.
+    await page.route(url => url.pathname.startsWith('/api/'), route => route.abort())
     const user = { id: 1, fullName: 'Demo', email: account.email, roleCode: role.toUpperCase(), permissions: [] }
     await page.route('**/api/auth/login', route => route.fulfill({ json: {
       user, accessToken: 'test-session', expiresAt: new Date(Date.now() + 3600000).toISOString(),
