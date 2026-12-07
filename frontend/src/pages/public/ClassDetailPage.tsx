@@ -430,24 +430,8 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             )}
           </section>
 
-          {/* Coach Mini Card (Figma 29:207) — clickable to open P05 Coach Detail */}
-          <section
-            role="button"
-            tabIndex={0}
-            onClick={() =>
-              cls.coachId
-                ? onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId })
-                : onNavigate(ROUTES.PUBLIC.COACHES)
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                if (cls.coachId) onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId })
-                else onNavigate(ROUTES.PUBLIC.COACHES)
-              }
-            }}
-            className="flex cursor-pointer flex-col justify-between gap-[16px] rounded-[4px] border border-border-subtle bg-bg-surface p-[20px] transition-colors hover:border-brand-orange/60 sm:flex-row sm:items-center"
-          >
+          {/* Coach Mini Card (Figma 29:207) */}
+          <section className="flex flex-col justify-between gap-[16px] rounded-[4px] border border-border-subtle bg-bg-surface p-[20px] transition-colors hover:border-brand-orange/60 sm:flex-row sm:items-center">
             <div className="flex items-center gap-[16px]">
               <img
                 src={coachAvatar}

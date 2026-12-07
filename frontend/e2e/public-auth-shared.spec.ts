@@ -155,6 +155,10 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
     await page.getByRole('button', { name: 'Thông báo' }).click()
     await expect(page).toHaveURL(/\/notifications(\/|$)/)
 
+    // Staff visiting /member/enrollments/1/resolve gets 403 (RBAC guard)
+    await page.goto('/member/enrollments/1/resolve')
+    await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
+
     // X02 404 returns Manager to /manager
     await page.goto('/route-khong-ton-tai-e2e')
     await expect(page.getByText('MÃ LỖI 404')).toBeVisible()
@@ -163,6 +167,19 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
 
     expect(pageErrors).toEqual([])
     await context.close()
+
+    // Coach visiting /support routes to /coach (not /reception/support 403)
+    const coachCtx = await browser.newContext({ locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })
+    const coachPage = await coachCtx.newPage()
+    const coachErrors = trackPageErrors(coachPage)
+    await loginViaUi(coachPage, SEEDED_ACCOUNTS.coach)
+    await coachPage.goto('/support')
+    const coachBtn = coachPage.getByRole('button', { name: 'VỀ CỔNG HUẤN LUYỆN VIÊN' })
+    await expect(coachBtn).toBeVisible()
+    await coachBtn.click()
+    await expect(coachPage).toHaveURL(/\/coach(\/|$)/)
+    expect(coachErrors).toEqual([])
+    await coachCtx.close()
   })
 
   test('Member notification deep link /member/enrollments/:id/resolve opens without 404', async ({

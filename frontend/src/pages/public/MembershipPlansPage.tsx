@@ -20,7 +20,7 @@ const PLAN_FAQ = [
   },
   {
     q: 'Mua thêm gói khi gói cũ chưa hết hạn thì tính ngày như thế nào?',
-    a: 'Gói mới tự động nối tiếp bắt đầu từ ngày kế tiếp ngày hết hạn của gói hiện tại, với tổng thời hạn còn lại tối đa không vượt quá 180 ngày (BR-10).',
+    a: 'Gói mới tự động nối tiếp bắt đầu từ ngày kế tiếp ngày hết hạn của gói hiện tại, với tổng thời hạn còn lại tối đa không vượt quá 180 ngày.',
   },
   {
     q: 'Gói thành viên có tự động trừ tiền gia hạn hàng tháng không?',

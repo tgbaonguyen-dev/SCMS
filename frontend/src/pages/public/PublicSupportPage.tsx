@@ -36,7 +36,10 @@ const SUPPORT_TOPICS = [
  */
 export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
   const { session, isAuthenticated } = useAuth()
-  const isStaff = Boolean(isAuthenticated && session && session.user.role !== USER_ROLE.Member)
+  const role = isAuthenticated && session ? session.user.role : null
+  const isSupportQueueStaff =
+    role === USER_ROLE.Receptionist || role === USER_ROLE.Manager
+  const isCoach = role === USER_ROLE.Coach
 
   return (
     <PublicLayout activeNav="support" onNavigate={onNavigate}>
@@ -84,9 +87,11 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
               CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
             </h2>
             <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-              {isStaff
-                ? 'Bạn đang đăng nhập bằng tài khoản nhân sự. Mở hàng đợi phiếu hỗ trợ để tra cứu yêu cầu từ học viên.'
-                : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo dõi phản hồi theo thời gian thực.'}
+              {isSupportQueueStaff
+                ? 'Bạn đang đăng nhập bằng tài khoản nhân sự vận hành. Mở hàng đợi phiếu hỗ trợ để tra cứu và phản hồi yêu cầu từ học viên.'
+                : isCoach
+                  ? 'Bạn đang đăng nhập bằng tài khoản Huấn luyện viên. Quay về Cổng Huấn luyện viên để theo dõi lớp dạy và học viên.'
+                  : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo dõi phản hồi theo thời gian thực.'}
             </p>
 
             <Button
@@ -95,19 +100,23 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
               fullWidth
               onClick={() =>
                 onNavigate(
-                  isStaff
+                  isSupportQueueStaff
                     ? ROUTES.RECEPTION.SUPPORT
-                    : isAuthenticated
-                      ? ROUTES.MEMBER.SUPPORT
-                      : `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(ROUTES.MEMBER.SUPPORT)}`,
+                    : isCoach
+                      ? ROUTES.COACH.HOME
+                      : isAuthenticated
+                        ? ROUTES.MEMBER.SUPPORT
+                        : `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(ROUTES.MEMBER.SUPPORT)}`,
                 )
               }
             >
-              {isStaff
+              {isSupportQueueStaff
                 ? 'MỞ HÀNG ĐỢI PHIẾU HỖ TRỢ'
-                : isAuthenticated
-                  ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI'
-                  : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
+                : isCoach
+                  ? 'VỀ CỔNG HUẤN LUYỆN VIÊN'
+                  : isAuthenticated
+                    ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI'
+                    : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
             </Button>
 
             <Button

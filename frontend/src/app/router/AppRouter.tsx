@@ -260,8 +260,9 @@ export function AppRouter() {
   }
 
   const memberClassId = getDetailId(pathname, '/member/my-classes/')
+  const enrollmentResolveMatch = pathname.match(/^\/member\/enrollments\/([^/]+)\/resolve$/)
   const isMemberRoute = pathname !== ROUTES.MEMBER.CLASSES &&
-    (Boolean(memberClassId) || Object.values<string>(ROUTES.MEMBER).includes(pathname))
+    (Boolean(memberClassId) || Boolean(enrollmentResolveMatch) || Object.values<string>(ROUTES.MEMBER).includes(pathname))
   if (session && isMemberRoute && session.user.role !== USER_ROLE.Member) {
     return <ErrorPage status={403} onNavigate={navigate} />
   }
@@ -279,7 +280,6 @@ export function AppRouter() {
     )
   }
 
-  const enrollmentResolveMatch = pathname.match(/^\/member\/enrollments\/([^/]+)\/resolve$/)
   if (enrollmentResolveMatch) {
     if (!isAuthenticated) {
       return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
