@@ -94,7 +94,7 @@ export interface NeedsActionItemDto {
   memberName: string
   memberCode: string
   targetName: string
-  expectedAmount: number
+  expectedAmount: number | null
   receivedAmount: number
   reason: string
   createdAt: string
@@ -114,6 +114,7 @@ export interface ResolveNeedsActionRequest {
 }
 
 export interface RecordRefundRequest {
+  transferDate: string
   sourceType: string
   sourceId: number
   amount: number

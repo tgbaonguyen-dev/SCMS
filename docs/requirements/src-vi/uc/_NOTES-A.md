@@ -114,7 +114,7 @@
 - UC33: Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký.
 - UC34: Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email.
 - UC34: Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác.
-- UC35: Mã đơn có dạng "DH" + 8 chữ số và được dùng làm nội dung chuyển khoản.
+- UC35: Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng ID số; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn.
 - UC35: Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm.
 - UC35: Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ.
 - UC35: Webhook sai chữ ký chỉ ghi log kỹ thuật, không ghi nhật ký thao tác.
@@ -127,7 +127,7 @@
 - UC37: Chấp nhận đơn có số tiền không khớp thì ghi số tiền thực nhận. Phần chênh do nhân viên thống nhất với khách ngoài hệ thống.
 - UC37: "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần 180 ngày, giống trường hợp tiền về trễ tự hoàn tất.
 - UC37: Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi.
-- UC37: Số tiền hoàn lớn hơn 0, không vượt số tiền đã nhận, mặc định bằng số tiền đã nhận. Có thêm trường Ngày chuyển khoản, không được ở tương lai.
+- UC37: Số tiền hoàn bằng toàn bộ số tiền thực nhận của mục; không hoàn một phần. Ngày chuyển khoản không được ở tương lai.
 - UC37: Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số.
 - UC37: Ghi nhận hoàn tiền không gửi thông báo cho Học viên. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công.
 - UC38: Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng.
@@ -137,9 +137,9 @@
 - UC38: Học viên chỉ có "Tải PDF", không có "In".
 - UC39: Các thẻ số liệu trên màn hình tổng quan là đề xuất, SRS chỉ yêu cầu "dạng thẻ số liệu".
 - UC39: Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày.
-- UC39: Doanh thu tính theo ngày thanh toán. Khoản hoàn trừ vào ngày ghi nhận hoàn.
-- UC39: Tỷ lệ lấp đầy = số người đã thanh toán / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt.
-- UC39: "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê.
+- UC39: Doanh thu tính theo ngày thanh toán của khoản đã công nhận, gồm đơn Đã xử lý theo phương án Chấp nhận/Chuyển lớp đã hoàn tất. Chỉ khoản hoàn của doanh thu đã công nhận trừ vào ngày ghi nhận hoàn; hoàn trả trùng/chưa công nhận không ảnh hưởng doanh thu thuần.
+- UC39: Tỷ lệ lấp đầy = số người `ENROLLED` kể cả lớp miễn phí / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt.
+- UC39: "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người `ENROLLED` (kể cả lớp miễn phí) dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê.
 - UC39: Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp.
 - UC39: Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất.
 - UC39, UC40: Xem báo cáo và xem nhật ký không được ghi nhật ký.

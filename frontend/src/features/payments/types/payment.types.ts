@@ -28,6 +28,7 @@ export interface PaymentOrder {
   amountVnd: number
   status: OrderStatus
   qrCodeUrl?: string
+  qrContent?: string
   bankName: string
   bankAccountNumber: string
   bankAccountName: string
@@ -58,7 +59,7 @@ export interface ReceiptRecord {
   memberCode: string
   itemDescription: string
   amountVnd: number
-  paymentMethod: 'VietQR' | 'Cash'
+  paymentMethod: 'VietQR' | 'Cash' | null
   collectorName?: string
   status: ReceiptStatus
   note?: string

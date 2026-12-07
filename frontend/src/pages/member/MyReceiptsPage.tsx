@@ -45,26 +45,29 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;')
 }
 
+function methodLabel(method: ReceiptRecord['paymentMethod']) {
+  return method === 'VietQR' ? 'Chuyển khoản VietQR' : method === 'Cash' ? 'Tiền mặt tại quầy' : '—'
+}
+
 function buildPrintableA5Html(receipt: ReceiptRecord): string {
-  const paymentLabel =
-    receipt.paymentMethod === 'VietQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'
+  const paymentLabel = methodLabel(receipt.paymentMethod)
   const statusMeta = getReceiptStatusMeta(receipt.status)
   const noteRow = receipt.note
     ? `<tr><th>Ghi chú</th><td>${escapeHtml(receipt.note)}</td></tr>`
     : ''
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử (UC38) · Trạng thái: ${escapeHtml(statusMeta.label)}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử · Trạng thái: ${escapeHtml(statusMeta.label)}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
 }
 
 /**
  * Screen: M11 · Biên nhận của tôi (Danh sách + Xem chi tiết + Tải PDF A5 từ QuestPDF) | UC38
  * Wired to GET /api/invoices, GET /api/invoices/{id}, GET /api/invoices/{id}/pdf
- * (falls back to MemberPortalContext when env.useMockPayments is true before BE Flow 3 merges).
+ * Mock mode reads receipts from MemberPortalContext.
  */
 export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps) {
   const { receipts: mockReceipts } = useMemberPortal()
   const { showToast } = useToast()
 
-  const useMockFlow = env.useMockApi || env.useMockPayments
+  const useMockPayments = env.useMockApi || env.useMockPayments
 
   const [apiReceipts, setApiReceipts] = useState<ReceiptRecord[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -76,19 +79,19 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   const [searchQuery, setSearchQuery] = useState('')
   const [methodFilter, setMethodFilter] = useState<'all' | 'VietQR' | 'Cash'>('all')
 
-  const receipts = useMockFlow ? mockReceipts : apiReceipts
+  const receipts = useMockPayments ? mockReceipts : apiReceipts
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
-    () => (useMockFlow ? mockReceipts[0]?.id ?? null : null),
+    () => (useMockPayments ? mockReceipts[0]?.id ?? null : null),
   )
   const [selectedDetail, setSelectedDetail] = useState<ReceiptRecord | null>(null)
-  const [isLoading, setIsLoading] = useState(!useMockFlow)
+  const [isLoading, setIsLoading] = useState(!useMockPayments)
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const loadInvoices = useCallback(
     async (signal?: AbortSignal) => {
-      if (useMockFlow) return
+      if (useMockPayments) return
       if (fromDate && toDate && fromDate > toDate) {
         setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
         return
@@ -126,11 +129,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [fromDate, toDate, page, useMockFlow],
+    [fromDate, toDate, page, useMockPayments],
   )
 
   useEffect(() => {
-    if (useMockFlow) return
+    if (useMockPayments) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void loadInvoices(controller.signal)
@@ -139,11 +142,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadInvoices, useMockFlow])
+  }, [loadInvoices, useMockPayments])
 
   // Fetch full detail via GET /api/invoices/{id} whenever selection changes (real API mode)
   useEffect(() => {
-    if (useMockFlow || !selectedReceiptId) return
+    if (useMockPayments || !selectedReceiptId) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setIsLoadingDetail(true)
@@ -167,7 +170,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [apiReceipts, selectedReceiptId, useMockFlow])
+  }, [apiReceipts, selectedReceiptId, useMockPayments])
 
   const filteredReceipts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -187,17 +190,17 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
     })
   }, [fromDate, methodFilter, receipts, searchQuery, toDate])
 
-  const selectedReceipt = useMockFlow
+  const selectedReceipt = useMockPayments
     ? (filteredReceipts.find((r) => r.id === selectedReceiptId) ?? filteredReceipts[0] ?? null)
     : (selectedDetail ??
       filteredReceipts.find((r) => r.id === selectedReceiptId) ??
       filteredReceipts[0] ??
       null)
 
-  const totalPages = useMockFlow ? 1 : Math.max(1, Math.ceil(totalCount / pageSize))
+  const totalPages = useMockPayments ? 1 : Math.max(1, Math.ceil(totalCount / pageSize))
 
   const handleDownloadPdf = async (receipt: ReceiptRecord) => {
-    if (useMockFlow) {
+    if (useMockPayments) {
       const html = buildPrintableA5Html(receipt)
       const printWin = window.open('', '_blank', 'width=680,height=860')
       if (printWin) {
@@ -389,7 +392,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                           {formatVnd(receipt.amountVnd)}
                         </p>
                         <p className="font-sans text-[12px] text-text-secondary">
-                          {receipt.paymentMethod === 'VietQR' ? 'VietQR' : 'Tiền mặt'}
+                          {methodLabel(receipt.paymentMethod)}
                         </p>
                       </div>
 
@@ -512,9 +515,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                   <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
                     <dt className="text-[#333]">Phương thức</dt>
                     <dd className="font-medium text-[#111]">
-                      {selectedReceipt.paymentMethod === 'VietQR'
-                        ? 'Chuyển khoản VietQR'
-                        : 'Tiền mặt tại quầy'}
+                      {methodLabel(selectedReceipt.paymentMethod)}
                     </dd>
                   </div>
                   {selectedReceipt.collectorName ? (

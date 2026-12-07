@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -7,6 +8,7 @@ import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
+  createOrderQrApi,
   getMyOrdersApi,
   getOrderDetailApi,
   mapOrderDtoToUi,
@@ -39,13 +41,11 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
   const { orders, cancelPendingOrder, simulateOrderExpired, refreshPortalData } = useMemberPortal()
   const { showToast } = useToast()
 
-  const useMockFlow = env.useMockApi || env.useMockPayments
+  const useMockPayments = env.useMockApi || env.useMockPayments
 
   const resolvedOrderId =
     orderId ||
-    new URLSearchParams(window.location.search).get('orderId') ||
-    orders.find((item) => item.status === ORDER_STATUS.Pending)?.id ||
-    orders[0]?.id
+    new URLSearchParams(window.location.search).get('orderId')
 
   const mockOrder =
     (resolvedOrderId ? orders.find((item) => item.id === resolvedOrderId) : undefined) ??
@@ -54,31 +54,25 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
     null
 
   const [apiOrder, setApiOrder] = useState<PaymentOrder | null>(null)
-  const order = useMockFlow ? mockOrder : (apiOrder ?? mockOrder)
+  const order = useMockPayments ? mockOrder : (apiOrder && (!resolvedOrderId || apiOrder.id === resolvedOrderId) ? apiOrder : null)
 
-  const [isLoading, setIsLoading] = useState<boolean>(!useMockFlow && !order)
+  const [isLoading, setIsLoading] = useState<boolean>(!useMockPayments && !order)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isCancelling, setIsCancelling] = useState(false)
   const prevStatusRef = useRef<PaymentOrder['status'] | null>(order?.status ?? null)
 
   const fetchOrder = useCallback(
     async (signal?: AbortSignal) => {
-      if (useMockFlow) return
+      if (useMockPayments) return
       try {
-        if (resolvedOrderId) {
-          const dto = await getOrderDetailApi(resolvedOrderId, signal)
-          if (!signal?.aborted) {
-            const mapped = mapOrderDtoToUi(dto)
-            setApiOrder(mapped)
-            setErrorMsg(null)
-          }
-          return
+        let dto = resolvedOrderId
+          ? await getOrderDetailApi(resolvedOrderId, signal)
+          : (await getMyOrdersApi({ status: 'PENDING', pageSize: 1 }, signal)).items[0]
+        if (dto?.status === 'PENDING' && !dto.qrContent && Date.parse(dto.expiresAt) > Date.now()) {
+          dto = { ...dto, ...await createOrderQrApi(dto.id, signal) }
         }
-
-        const list = await getMyOrdersApi({ status: 'PENDING', page: 1, pageSize: 1 }, signal)
         if (!signal?.aborted) {
-          const first = list.items[0]
-          setApiOrder(first ? mapOrderDtoToUi(first) : null)
+          setApiOrder(dto ? mapOrderDtoToUi(dto) : null)
           setErrorMsg(null)
         }
       } catch (err) {
@@ -91,12 +85,12 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [resolvedOrderId, useMockFlow],
+    [resolvedOrderId, useMockPayments],
   )
 
   // Initial fetch on mount / when orderId changes (real API mode)
   useEffect(() => {
-    if (useMockFlow) return
+    if (useMockPayments) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void fetchOrder(controller.signal)
@@ -105,8 +99,9 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [fetchOrder, useMockFlow])
+  }, [fetchOrder, useMockPayments])
 
+  const currentId = order?.id
   const isPending = order?.status === ORDER_STATUS.Pending
   const { secondsLeft, isExpired } = useOrderCountdown(order?.expiresAtMs, isPending)
 
@@ -133,9 +128,9 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
 
   // Sync one last time when countdown hits 00:00
   useEffect(() => {
-    if (!order || !isPending || !isExpired) return
-    if (useMockFlow) {
-      simulateOrderExpired(order.id)
+    if (!currentId || !isPending || !isExpired) return
+    if (useMockPayments) {
+      simulateOrderExpired(currentId)
       return
     }
     const controller = new AbortController()
@@ -146,18 +141,19 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [fetchOrder, isExpired, isPending, order, simulateOrderExpired, useMockFlow])
+  }, [fetchOrder, isExpired, isPending, currentId, simulateOrderExpired, useMockPayments])
 
   // Real-time polling GET /api/orders/{id} every 3 seconds while Pending (UC35, NFR-12)
   useEffect(() => {
-    if (useMockFlow || !order || !isPending || isExpired) return
+    if (useMockPayments || !currentId || !isPending || isExpired) return
 
+    const controller = new AbortController()
     const pollTimer = window.setInterval(() => {
-      void fetchOrder()
+      void fetchOrder(controller.signal)
     }, POLL_INTERVAL_MS)
 
-    return () => window.clearInterval(pollTimer)
-  }, [fetchOrder, isExpired, isPending, order, useMockFlow])
+    return () => { controller.abort(); window.clearInterval(pollTimer) }
+  }, [fetchOrder, isExpired, isPending, currentId, useMockPayments])
 
   const handleCopyText = (label: string, value: string) => {
     void navigator.clipboard?.writeText(value)
@@ -268,10 +264,20 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
           <div className="flex flex-col items-center gap-[32px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-6 py-8 backdrop-blur-[8px] lg:flex-row lg:px-[40px] lg:py-[36px]">
             {/* White QR Matrix Box */}
             <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
-              {order.qrCodeUrl || useMockFlow ? (
+              {order.qrContent ? (
+                <QRCodeSVG value={order.qrContent} size={190} marginSize={4} />
+              ) : order.qrCodeUrl ? (
                 <img
-                  src={order.qrCodeUrl || vietqrSampleSvg}
+                  src={order.qrCodeUrl}
                   alt={`Mã VietQR cho đơn ${order.orderCode}`}
+                  width={190}
+                  height={190}
+                  className="block shrink-0 object-contain"
+                />
+              ) : env.useMockApi ? (
+                <img
+                  src={vietqrSampleSvg}
+                  alt={`Mã VietQR mẫu cho đơn ${order.orderCode}`}
                   width={190}
                   height={190}
                   className="block shrink-0 object-contain"
@@ -279,7 +285,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
               ) : (
                 <div className="flex h-[190px] w-[190px] flex-col items-center justify-center rounded-[4px] border border-dashed border-neutral-400 bg-neutral-100 p-3 text-center">
                   <span className="font-sans text-[12px] font-semibold text-neutral-700">
-                    Chưa nhận được ảnh QR từ hệ thống
+                    Mã QR chưa sẵn sàng
                   </span>
                   <span className="mt-1 font-sans text-[11px] text-neutral-500">
                     Bạn có thể chuyển khoản thủ công bằng thông tin bên cạnh.
@@ -328,9 +334,9 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
                   <p className="font-sans text-[14px] text-text-primary">
-                    {order.bankName} ·{' '}
-                    <span className="font-semibold">{order.bankAccountNumber}</span> ·{' '}
-                    {order.bankAccountName}
+                    {[order.bankName, order.bankAccountNumber, order.bankAccountName]
+                      .filter(Boolean)
+                      .join(' · ') || '—'}
                   </p>
                   {order.bankAccountNumber && (
                     <button
@@ -419,7 +425,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Số tiền đã thanh toán</span>
               <span className="font-semibold text-status-success">
-                {formatVnd(order.amountVnd)} (VietQR · {order.bankName})
+                {formatVnd(order.amountVnd)} (VietQR{order.bankName && ` · ${order.bankName}`})
               </span>
             </div>
             {order.receiptCode && (

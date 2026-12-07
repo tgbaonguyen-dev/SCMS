@@ -5,8 +5,10 @@ using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Membership;
 using SCMS.Data.Repositories.Notifications;
+using SCMS.Data.Repositories.Payments;
 using SCMS.Data.Repositories.Profiles;
 using SCMS.Data.Repositories.Public;
+using SCMS.Data.Repositories.Reporting;
 using SCMS.Data.Repositories.Scheduling;
 using SCMS.Data.Repositories.Support;
 using SCMS.Data.Repositories.Training;
@@ -59,6 +61,10 @@ public static class DependencyInjection
         services.AddScoped<IPublicPortalRepository, PublicPortalRepository>();
         services.AddScoped<IProfileRepository, ProfileRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        // Payment repositories
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<ReportingRepository>();
 
         // Training repositories
         services.AddScoped<ITrainingCoreRepository, TrainingCoreRepository>();
