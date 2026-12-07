@@ -277,7 +277,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       ? { label: 'Đã có tài khoản? Đăng nhập', action: () => onNavigate(ROUTES.AUTH.LOGIN) }
       : step === 2
         ? { label: 'Đổi email', action: () => setStep(1) }
-        : { label: 'Quay lại', action: () => setStep(2) }
+        : { label: 'Quay lại', action: () => setStep(1) }
 
   return (
     <AuthCardLayout topRightLabel={topRightConfig.label} onTopRightClick={topRightConfig.action}>

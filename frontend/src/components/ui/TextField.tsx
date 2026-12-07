@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/utils/cn'
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
@@ -17,11 +17,15 @@ export function TextField({
   rightAdornment,
   className,
   disabled,
+  type,
   ...inputProps
 }: TextFieldProps) {
   const generatedId = useId()
   const inputId = id ?? generatedId
   const errorId = `${inputId}-error`
+  const isPasswordType = type === 'password'
+  const [showPassword, setShowPassword] = useState(false)
+  const resolvedType = isPasswordType ? (showPassword ? 'text' : 'password') : type
 
   return (
     <div className="flex w-full flex-col items-start gap-[8px]">
@@ -49,6 +53,7 @@ export function TextField({
       >
         <input
           id={inputId}
+          type={resolvedType}
           required={required}
           disabled={disabled}
           aria-invalid={Boolean(error)}
@@ -60,6 +65,42 @@ export function TextField({
           )}
           {...inputProps}
         />
+        {isPasswordType && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            className="shrink-0 cursor-pointer text-text-muted transition-colors hover:text-text-primary focus-visible:text-brand-orange focus-visible:outline-none disabled:cursor-not-allowed"
+          >
+            {showPassword ? (
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-[18px] w-[18px] fill-none stroke-current stroke-[1.8]"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 3l18 18M10.58 10.58a2 2 0 1 0 2.84 2.84M9.88 5.09A9.77 9.77 0 0 1 12 4.88c5 0 9.27 3.11 11 7.5a11.8 11.8 0 0 1-3.17 4.49M6.61 6.61A11.8 11.8 0 0 0 1 12.38c1.73 4.39 6 7.5 11 7.5 1.72 0 3.35-.37 4.82-1.04"
+                />
+              </svg>
+            ) : (
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-[18px] w-[18px] fill-none stroke-current stroke-[1.8]"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7Z"
+                />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        )}
         {rightAdornment && <div className="shrink-0">{rightAdornment}</div>}
       </div>
 

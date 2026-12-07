@@ -1,5 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import classBannerBoxing from '@/assets/images/class-banner-boxing.png'
+import { useEffect, useState } from 'react'
 import heroVisual from '@/assets/images/login-visual.png'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
@@ -10,6 +9,7 @@ import {
   getPublicLandingApi,
   MOCK_OPENING_HOURS,
   type PublicCoachCardItem,
+  type PublicLandingDto,
   type PublicOpeningHourItem,
 } from '@/features/catalog/api/publicApi'
 import {
@@ -19,11 +19,9 @@ import {
 } from '@/features/catalog/utils/coachAvatar'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
-import { useToast } from '@/hooks/useToast'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
-import { isValidEmail, isValidOptionalPhone } from '@/lib/validation/common'
 
 export interface LandingPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -49,7 +47,7 @@ const HOW_IT_WORKS_STEPS = [
     num: '02',
     tag: 'ĐỘC LẬP · KHÔNG ÉP GÓI',
     title: 'Chọn Gói hoặc Lớp phù hợp',
-    desc: 'Lọc lớp theo môn, cấp độ, lịch khai giảng hoặc chọn gói thành viên tự tập 30 / 90 / 180 ngày (BR-1).',
+    desc: 'Lọc lớp theo môn, cấp độ, lịch khai giảng hoặc chọn gói thành viên tự tập 30 / 90 / 180 ngày.',
   },
   {
     num: '03',
@@ -73,22 +71,22 @@ const HOW_IT_WORKS_STEPS = [
 
 const WHY_CHOOSE_ITEMS = [
   {
-    code: 'BR-01',
+    code: '01',
     title: 'Gói tự tập & Lớp học tách biệt 100%',
     desc: 'Học viên đăng ký lớp theo khóa không bắt buộc phải mua gói thành viên hạ tầng, và ngược lại.',
   },
   {
-    code: 'BR-02',
+    code: '02',
     title: 'Chống trùng lịch & Đảm bảo sĩ số chuẩn',
     desc: 'Hệ thống kiểm tra tự động không trùng khung giờ học, giới hạn sĩ số theo sức chứa thực của từng phòng.',
   },
   {
-    code: 'NFR-12',
+    code: '03',
     title: 'VietQR tự động 24/7 · Biên nhận PDF A5',
     desc: 'Xác nhận chuyển khoản thời gian thực trong cửa sổ giữ chỗ 15 phút, lưu trữ chứng từ minh bạch.',
   },
   {
-    code: 'NFR-21',
+    code: '04',
     title: 'Bảo mật dữ liệu sức khỏe & Quyền riêng tư AI',
     desc: 'Khai báo sức khỏe PAR-Q+ và chỉ số cơ thể được phân quyền chặt chẽ; chỉ dùng cho AI khi bạn đồng ý.',
   },
@@ -100,12 +98,13 @@ const WHY_CHOOSE_ITEMS = [
 export function LandingPage({ onNavigate }: LandingPageProps) {
   const { session, isAuthenticated } = useAuth()
   const { openClasses, plans } = useMemberPortal()
-  const { showToast } = useToast()
 
   const isStaff =
     Boolean(session) && session?.user.role !== USER_ROLE.Member
 
   const [openingHours, setOpeningHours] = useState<PublicOpeningHourItem[]>(MOCK_OPENING_HOURS)
+  const [featuredSports, setFeaturedSports] = useState<PublicLandingDto['featuredSports']>([])
+  const [openClassCount, setOpenClassCount] = useState<number | null>(null)
   const [featuredCoaches, setFeaturedCoaches] = useState<PublicCoachCardItem[]>([])
 
   useEffect(() => {
@@ -115,8 +114,14 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         getPublicLandingApi(controller.signal),
         getPublicCoachesApi({ page: 1, pageSize: 3 }, controller.signal),
       ]).then(([landingRes, coachesRes]) => {
-        if (landingRes.status === 'fulfilled' && landingRes.value.openingHours.length > 0) {
-          setOpeningHours(landingRes.value.openingHours)
+        if (landingRes.status === 'fulfilled') {
+          if (landingRes.value.openingHours.length > 0) {
+            setOpeningHours(landingRes.value.openingHours)
+          }
+          if (landingRes.value.featuredSports.length > 0) {
+            setFeaturedSports(landingRes.value.featuredSports)
+          }
+          setOpenClassCount(landingRes.value.openClassCount)
         }
         if (coachesRes.status === 'fulfilled') {
           setFeaturedCoaches(coachesRes.value.items.slice(0, 3))
@@ -130,46 +135,11 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
   }, [])
 
   const featuredClasses = openClasses.slice(0, 3)
-
-  // Consultation form state (Figma 16:117)
-  const [consultName, setConsultName] = useState('')
-  const [consultEmail, setConsultEmail] = useState('')
-  const [consultPhone, setConsultPhone] = useState('')
-  const [consultInterest, setConsultInterest] = useState('Lớp Boxing Nền Tảng / Đối kháng')
-  const [consultConsent, setConsultConsent] = useState(true)
-  const [consultError, setConsultError] = useState<string | null>(null)
-  const [isShowreelPaused, setIsShowreelPaused] = useState(false)
-
-  const handleConsultSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setConsultError(null)
-
-    if (consultName.trim().length < 2) {
-      setConsultError('Vui lòng nhập họ và tên tối thiểu 2 ký tự.')
-      return
-    }
-    if (!isValidEmail(consultEmail.trim())) {
-      setConsultError('Vui lòng nhập địa chỉ Email hợp lệ để nhận tư vấn và lịch học.')
-      return
-    }
-    if (consultPhone.trim() && !isValidOptionalPhone(consultPhone.trim())) {
-      setConsultError('Số điện thoại liên hệ phải gồm 10 chữ số và bắt đầu bằng số 0.')
-      return
-    }
-    if (!consultConsent) {
-      setConsultError('Vui lòng đánh dấu đồng ý để Kinetra liên hệ tư vấn.')
-      return
-    }
-
-    showToast({
-      variant: 'success',
-      title: 'Đã ghi nhận yêu cầu tư vấn',
-      description: `Lễ tân Kinetra sẽ gửi lộ trình "${consultInterest}" tới ${consultEmail.trim()} trong giờ mở cửa.`,
-    })
-    setConsultName('')
-    setConsultEmail('')
-    setConsultPhone('')
-  }
+  const totalOpenClasses = openClassCount ?? openClasses.length
+  const sportsStripItems =
+    featuredSports.length > 0
+      ? featuredSports.map((s) => ({ label: s.name.toUpperCase(), filter: s.name }))
+      : SPORTS_STRIP.map((s) => ({ label: s.label, filter: s.filter }))
 
   return (
     <PublicLayout activeNav="home" onNavigate={onNavigate}>
@@ -196,7 +166,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               Không ràng buộc · Tập đúng lộ trình
             </p>
 
-            <h1 className="flex flex-col font-display text-[38px] leading-[1.08] uppercase sm:text-[52px] lg:text-[58px]">
+            <h1 className="flex flex-col font-display text-[38px] leading-[1.22] uppercase sm:text-[52px] lg:text-[58px]">
               <span className="font-medium text-text-primary">TẬP LUYỆN BÀI BẢN</span>
               <span className="font-bold text-brand-orange">CHẠM ĐỈNH HIỆU SUẤT</span>
             </h1>
@@ -224,30 +194,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </div>
           </div>
 
-          {/* Bottom Bar: Showreel indicator (18:54) + Callouts (3:46) */}
-          <div className="mt-12 flex flex-col justify-between gap-6 pt-8 md:flex-row md:items-end">
-            <button
-              type="button"
-              onClick={() => setIsShowreelPaused((prev) => !prev)}
-              className="inline-flex w-fit cursor-pointer items-center gap-3 rounded-[4px] border border-[rgba(255,255,255,0.14)] bg-[rgba(12,12,12,0.78)] px-4 py-2.5 backdrop-blur-[8px] transition-colors hover:border-brand-orange"
-            >
-              <span className="font-sans text-[11px] font-bold text-brand-orange">
-                {isShowreelPaused ? '▶' : '❚❚'}
-              </span>
-              <div className="flex flex-col items-start gap-1">
-                <span className="font-sans text-[11px] font-semibold tracking-[0.36px] text-text-primary uppercase">
-                  KINETRA CENTER · 5 KHU CHUYÊN BIỆT
-                </span>
-                <span className="block h-[2px] w-[148px] overflow-hidden bg-white/20">
-                  <span
-                    className={`block h-full bg-brand-orange transition-all ${
-                      isShowreelPaused ? 'w-[40%]' : 'w-[68%]'
-                    }`}
-                  />
-                </span>
-              </div>
-            </button>
-
+          {/* Bottom Bar: Callouts (3:46) */}
+          <div className="mt-12 flex flex-col justify-end gap-6 pt-8 md:flex-row md:items-end">
             <div className="flex flex-wrap items-center gap-[28px]">
               <div className="flex items-center gap-[12px]">
                 <span className="h-[34px] w-[3px] rounded-[2px] bg-brand-orange" />
@@ -284,7 +232,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             CÁC BỘ MÔN CHÍNH TẠI KINETRA:
           </span>
           <div className="flex flex-wrap items-center gap-6 sm:gap-9">
-            {SPORTS_STRIP.map((sport) => (
+            {sportsStripItems.map((sport) => (
               <button
                 key={sport.label}
                 type="button"
@@ -315,7 +263,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               variant="secondary"
               onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
             >
-              XEM TẤT CẢ {openClasses.length} LỚP MỞ
+              XEM TẤT CẢ {totalOpenClasses} LỚP MỞ
             </Button>
           </div>
 
@@ -349,7 +297,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                       {cls.name}
                     </h3>
                     <p className="line-clamp-2 font-sans text-[14px] leading-[1.55] text-text-secondary">
-                      {cls.totalSessions} buổi · {cls.outcome}
+                      {cls.totalSessions > 0 ? `${cls.totalSessions} buổi · ` : ''}
+                      {cls.outcome}
                     </p>
                     <div className="flex flex-col gap-1 font-sans text-[13px] font-medium">
                       <p className="text-text-primary">
@@ -385,7 +334,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           <div className="grid grid-cols-1 gap-[20px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] lg:grid-cols-[1fr_2fr] lg:items-center lg:p-[28px]">
             <div className="flex flex-col gap-1.5">
               <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                Lịch hoạt động trung tâm (FR-2.9)
+                Lịch hoạt động trung tâm
               </span>
               <h3 className="font-display text-[22px] font-bold uppercase text-text-primary">
                 GIỜ MỞ CỬA 7 NGÀY TRONG TUẦN
@@ -497,7 +446,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                       onClick={() =>
                         isAuthenticated
                           ? onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
-                          : onNavigate(ROUTES.AUTH.LOGIN)
+                          : onNavigate(
+                              `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(`${ROUTES.MEMBER.MEMBERSHIP_CHECKOUT}?planId=${plan.id}`)}`,
+                            )
                       }
                     >
                       MUA GÓI VIETQR
@@ -595,8 +546,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 key={item.code}
                 className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px]"
               >
-                <span className="font-sans text-[11px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                  QUY TẮC · {item.code}
+                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+                  CHÍNH SÁCH · {item.code}
                 </span>
                 <h3 className="font-display text-[19px] font-bold leading-[1.3] text-text-primary">
                   {item.title}
@@ -672,146 +623,6 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               </Button>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* 8. CONSULTATION FORM SECTION (Figma 16:117) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Left Photo Panel (Figma 16:118) */}
-        <div className="relative min-h-[340px] overflow-hidden lg:col-span-5 lg:min-h-[620px]">
-          <img
-            src={classBannerBoxing}
-            alt="Không gian tập luyện tại Kinetra"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/30"
-          />
-          <div className="relative flex h-full flex-col justify-end gap-2.5 p-8 lg:p-[48px]">
-            <span className="h-[3px] w-[44px] bg-brand-orange" />
-            <h2 className="font-display text-[28px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[34px]">
-              TƯ VẤN LỘ TRÌNH &amp; LỊCH HỌC
-            </h2>
-            <p className="max-w-[460px] font-sans text-[14px] leading-[1.55] text-text-secondary">
-              Đội ngũ lễ tân và HLV hỗ trợ chọn lớp đúng cấp độ &amp; khung giờ phù hợp nhất với thể
-              trạng của bạn.
-            </p>
-          </div>
-        </div>
-
-        {/* Right Form Panel (Figma 16:125) */}
-        <div className="flex items-center bg-[#0d0d0d] px-6 py-12 lg:col-span-7 lg:px-[72px] lg:py-[60px]">
-          <form onSubmit={handleConsultSubmit} className="flex w-full max-w-[620px] flex-col gap-[22px]" noValidate>
-            <div className="flex flex-col gap-1.5">
-              <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                Nhận tư vấn trực tiếp tại trung tâm
-              </span>
-              <h3 className="font-display text-[30px] font-bold uppercase text-text-primary sm:text-[36px]">
-                ĐĂNG KÝ NHẬN TƯ VẤN
-              </h3>
-              <p className="font-sans text-[12px] text-text-muted">
-                <span className="text-brand-orange">*</span> Thông tin bắt buộc
-              </p>
-            </div>
-
-            {consultError ? (
-              <p className="rounded-[4px] border border-status-danger/40 bg-status-danger/10 px-4 py-2.5 font-sans text-[13px] text-status-danger">
-                {consultError}
-              </p>
-            ) : null}
-
-            <div className="flex flex-col gap-1.5 border-b border-border-strong pb-2 focus-within:border-brand-orange">
-              <label htmlFor="consult-name" className="font-sans text-[13px] font-medium text-text-primary">
-                Họ và tên <span className="text-brand-orange">*</span>
-              </label>
-              <input
-                id="consult-name"
-                name="fullName"
-                type="text"
-                value={consultName}
-                onChange={(e) => setConsultName(e.target.value)}
-                placeholder="Nhập họ và tên của bạn"
-                className="bg-transparent py-1 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5 border-b border-border-strong pb-2 focus-within:border-brand-orange">
-              <label htmlFor="consult-email" className="font-sans text-[13px] font-medium text-text-primary">
-                Email liên hệ <span className="text-brand-orange">*</span>
-              </label>
-              <input
-                id="consult-email"
-                name="email"
-                type="email"
-                value={consultEmail}
-                onChange={(e) => setConsultEmail(e.target.value)}
-                placeholder="Ví dụ: hocvien@example.com (nhận lịch học & tư vấn)"
-                className="bg-transparent py-1 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5 border-b border-border-strong pb-2 focus-within:border-brand-orange">
-              <label htmlFor="consult-phone" className="font-sans text-[13px] font-medium text-text-primary">
-                Số điện thoại (tùy chọn)
-              </label>
-              <input
-                id="consult-phone"
-                name="phone"
-                type="tel"
-                value={consultPhone}
-                onChange={(e) => setConsultPhone(e.target.value)}
-                placeholder="Ví dụ: 0912345678"
-                className="bg-transparent py-1 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5 border-b border-border-strong pb-2 focus-within:border-brand-orange">
-              <label htmlFor="consult-interest" className="font-sans text-[13px] font-medium text-text-primary">
-                Nhu cầu / Bộ môn quan tâm
-              </label>
-              <select
-                id="consult-interest"
-                name="interest"
-                value={consultInterest}
-                onChange={(e) => setConsultInterest(e.target.value)}
-                className="bg-[#0d0d0d] py-1 font-sans text-[14px] text-text-primary focus:outline-none"
-              >
-                <option value="Lớp Boxing Nền Tảng / Đối kháng">
-                  Lớp Boxing Nền Tảng / Đối kháng
-                </option>
-                <option value="Lớp Yoga Flow & Mat Pilates">Lớp Yoga Flow &amp; Mat Pilates</option>
-                <option value="Lớp Bơi lội 25m & HIIT">Lớp Bơi lội 25m &amp; HIIT</option>
-                <option value="Gói thành viên tự tập 30 / 90 / 180 ngày">
-                  Gói thành viên tự tập 30 / 90 / 180 ngày
-                </option>
-              </select>
-            </div>
-
-            <label className="flex cursor-pointer items-start gap-3 font-sans text-[13px] leading-[1.5] text-text-secondary">
-              <input
-                type="checkbox"
-                name="consent"
-                checked={consultConsent}
-                onChange={(e) => setConsultConsent(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-brand-orange"
-              />
-              <span>
-                Tôi đồng ý để Kinetra liên hệ tư vấn lịch lớp và gói thành viên qua thông tin đã
-                cung cấp.
-              </span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-5 pt-1">
-              <Button type="submit" variant="primary">
-                GỬI YÊU CẦU TƯ VẤN
-              </Button>
-              <span className="font-sans text-[13px] text-text-muted">
-                Hoặc gọi trực tiếp <strong className="text-text-primary">1900 6868</strong> (05:30 –
-                22:00)
-              </span>
-            </div>
-          </form>
         </div>
       </section>
     </PublicLayout>

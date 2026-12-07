@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import loginVisualImage from '@/assets/images/login-visual.png'
 import { ROUTES } from '@/config/routes'
 import { LoginForm } from '@/features/auth/components/LoginForm'
@@ -14,8 +14,17 @@ import { useAuth } from '@/hooks/useAuth'
 import { AuthSplitLayout } from '@/layouts/AuthLayout/AuthSplitLayout'
 
 export interface LoginPageProps {
+  returnTo?: string
   onNavigate: (path: string, prefillEmail?: string) => void
   onResumeSession?: (response: LoginResponse) => boolean
+}
+
+function isSafeInternalPath(path?: string): path is string {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) {
+    return false
+  }
+  const pathname = path.split(/[?#]/)[0]
+  return pathname !== ROUTES.AUTH.LOGIN
 }
 
 function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
@@ -35,7 +44,7 @@ function getHomeRouteByRole(role: LoginResponse['user']['role']): string {
  * Screen: A01 · Đăng nhập | UC03 | Figma: 03 · Website Screens (25:234) & 08 · UI States (79:81)
  * Thin page container wiring AuthSplitLayout + useLoginForm + LoginForm.
  */
-export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
+export function LoginPage({ returnTo, onNavigate, onResumeSession }: LoginPageProps) {
   const { setSession, lastLogoutReason, clearLogoutReason } = useAuth()
 
   const handleLoginSuccess = useCallback(
@@ -44,10 +53,10 @@ export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
       if (response.mustChangePassword) {
         onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)
       } else if (!onResumeSession?.(response)) {
-        onNavigate(getHomeRouteByRole(response.user.role))
+        onNavigate(isSafeInternalPath(returnTo) ? returnTo : getHomeRouteByRole(response.user.role))
       }
     },
-    [onNavigate, onResumeSession, setSession],
+    [onNavigate, onResumeSession, returnTo, setSession],
   )
 
   const {
@@ -59,25 +68,6 @@ export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
     handleSubmit,
   } = useLoginForm({ onSuccess: handleLoginSuccess })
 
-  const [navNotice, setNavNotice] = useState<LoginBannerState | null>(null)
-
-  const handleFieldChangeWithReset = useCallback(
-    (field: 'email' | 'password', value: string) => {
-      setNavNotice(null)
-      handleFieldChange(field, value)
-    },
-    [handleFieldChange],
-  )
-
-  const handlePendingHome = useCallback(() => {
-    setNavNotice({
-      variant: LOGIN_BANNER_VARIANT.Info,
-      title: 'Trang chủ công khai (P01) chưa được dựng',
-      description:
-        'Hiện tại đã hoàn thiện toàn bộ cụm Auth (A01–A05 & Đăng xuất UC04). Trang chủ công khai sẽ được nối ở bước tiếp theo.',
-    })
-  }, [])
-
   const expiredBanner: LoginBannerState | null =
     lastLogoutReason === LOGOUT_REASON.SessionExpired
       ? {
@@ -87,7 +77,7 @@ export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
         }
       : null
 
-  const activeBanner = formBanner ?? navNotice ?? expiredBanner
+  const activeBanner = formBanner ?? expiredBanner
 
   return (
     <AuthSplitLayout
@@ -95,7 +85,7 @@ export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
       visualHeading="QUAY LẠI PHÒNG TẬP"
       visualDescription="Theo dõi lịch buổi học, kế hoạch tập từ Coach, kết quả từng buổi và quản lý gói thành viên của bạn."
       topActionLabel="Quay lại Trang chủ"
-      onTopAction={handlePendingHome}
+      onTopAction={() => onNavigate(ROUTES.PUBLIC.HOME)}
       footerNote={
         <>
           Nếu bạn được lễ tân tạo tài khoản tại quầy, hãy chọn{' '}
@@ -123,9 +113,8 @@ export function LoginPage({ onNavigate, onResumeSession }: LoginPageProps) {
         fieldErrors={fieldErrors}
         banner={activeBanner}
         isSubmitting={isSubmitting}
-        onFieldChange={handleFieldChangeWithReset}
+        onFieldChange={handleFieldChange}
         onSubmit={() => {
-          setNavNotice(null)
           clearLogoutReason()
           void handleSubmit()
         }}

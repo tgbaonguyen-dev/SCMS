@@ -58,6 +58,7 @@ Cập nhật: 06/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 | `SCMS-24` Hồ sơ Member & đổi Email | **Đã merge `#63` lên `dev`** (xong phần M02; M03 chờ BE `SCMS-20`): M02 đã cải thiện và sửa được khai báo PAR-Q+ theo `FR-1.24`; đổi Email (M03) chờ backend (`SCMS-20`). Chi tiết ở mục 3b |
 | `SCMS-32` Gói thành viên & phiếu hỗ trợ của Học viên | **Đã merge `#72` lên `dev` (`031c197`):** củng cố `P04`, `M04`, `M05`, `M12` (đồng bộ `UC17`). Mua gói bằng API thật tạm tắt chờ `SCMS-49` (chưa chuyển Jira sang `Done`). Chi tiết ở mục 3c |
 | `SCMS-40` Danh mục Quản lý `G06`–`G09` & `G13`–`G14` | **Đã merge `#73` lên `dev` (`30e574a`):** hoàn thiện `G06`–`G09` nối 100% API thật; phần BE 2 bước cho `G13`/`G14` đã hoàn tất ở `#75` (`4d0ec26`), sẵn sàng để FE triển khai tiếp (chưa chuyển Jira sang `Done`). Chi tiết ở mục 3d |
+| `SCMS-76` Sửa lỗi Website Công khai (`P01`–`P06`), Auth (`A01`–`A05`, `UC04`) & Thông báo/Lỗi (`X01`–`X02`) | **Đang mở PR `#81` (`fix/public-auth-shared-polish`):** sửa nút quay lại trang chủ `A01`, gỡ `/logged-out` & fake session, thêm `returnTo` + auth guard `/change-password`, thêm hamburger menu header (`390px`/`768px`/`1440px`), sửa lọc cấp độ `BASIC`, lọc `courseId`/`fromDate`–`toDate`/phân trang server `P02`/`P05`, sửa giờ VN/sức chứa phòng/sticky card/xác nhận đăng ký `P03`, hỗ trợ deep link `/member/enrollments/:id/resolve`, đồng bộ chuông `X01` & nối nút Thông báo trên `InternalPortalLayout`. Đã xác minh bằng Playwright E2E trên `:5012` + `:5173` |
 
 ## 3b. SCMS-24: M02 Hồ sơ của tôi và M03 Đổi Email (04/12/2026)
 

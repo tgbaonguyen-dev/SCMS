@@ -91,12 +91,11 @@ export function useOtpStep({
         if (error.code === 'OTP_MAX_ATTEMPTS') {
           setAttemptsLeft(0)
           setSecondsLeft(0)
-          setResendCooldown(0)
           setErrorBanner({
             variant: LOGIN_BANNER_VARIANT.Error,
             title: 'Đã vượt quá 5 lần nhập sai OTP',
             description:
-              'Mã OTP hiện tại đã bị vô hiệu hóa để bảo vệ tài khoản. Vui lòng yêu cầu gửi mã OTP mới.',
+              'Mã OTP hiện tại đã bị vô hiệu hóa để bảo vệ tài khoản. Vui lòng đợi hết thời gian chờ để yêu cầu gửi mã OTP mới.',
           })
           return
         }
@@ -143,7 +142,7 @@ export function useOtpStep({
   }, [attemptsLeft, email, isLocked, isVerifying, onVerified, otp, purpose])
 
   const handleResend = useCallback(async () => {
-    if (isResending || (!isLocked && resendCooldown > 0)) return
+    if (isResending || resendCooldown > 0) return
 
     setIsResending(true)
     setInlineError(null)
@@ -179,7 +178,7 @@ export function useOtpStep({
     } finally {
       setIsResending(false)
     }
-  }, [email, isLocked, isResending, purpose, registerProfile, resendCooldown])
+  }, [email, isResending, purpose, registerProfile, resendCooldown])
 
   return {
     otp,

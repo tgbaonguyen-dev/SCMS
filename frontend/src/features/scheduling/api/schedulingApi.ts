@@ -159,17 +159,43 @@ const DAY_SHORT: Record<number, string> = {
   7: 'Chủ nhật',
 }
 
+const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+
 function normalizeTimeShort(raw?: string | null): string {
   if (!raw) return '18:00'
-  // Handles TimeOnly "18:00:00" or ISO DateTime "2026-12-05T18:00:00"
-  const tIndex = raw.indexOf('T')
-  const timePart = tIndex >= 0 ? raw.slice(tIndex + 1) : raw
-  return timePart.slice(0, 5)
+  // Pure TimeOnly string like "18:00:00" or "18:00"
+  if (!raw.includes('T')) {
+    return raw.slice(0, 5)
+  }
+  // ISO DateTime string (UTC or offset) -> format in Vietnam timezone (UTC+7)
+  const parsed = new Date(raw)
+  if (Number.isNaN(parsed.getTime())) {
+    const tIndex = raw.indexOf('T')
+    return raw.slice(tIndex + 1, tIndex + 6)
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: VN_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(parsed)
 }
 
 function extractIsoDate(isoDateTime: string): string {
   if (!isoDateTime) return ''
-  return isoDateTime.slice(0, 10)
+  if (!isoDateTime.includes('T')) {
+    return isoDateTime.slice(0, 10)
+  }
+  const parsed = new Date(isoDateTime)
+  if (Number.isNaN(parsed.getTime())) {
+    return isoDateTime.slice(0, 10)
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: VN_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(parsed)
 }
 
 function getIsoDayOfWeek(dateIso: string): number {
@@ -216,13 +242,16 @@ export function mapPublicClassDtoToUi(dto: BackendPublicClassDto): OpenClassItem
   return {
     id: String(dto.id),
     name: dto.name,
+    sportId: dto.sportId ? String(dto.sportId) : undefined,
     sportName: dto.sportName,
+    courseId: dto.courseId ? String(dto.courseId) : undefined,
     courseName: dto.courseName || dto.name,
     level: normalizeClassLevel(dto.level),
-    totalSessions: dto.sessions?.length || 12,
+    totalSessions: dto.sessions?.length ?? 0,
     priceVnd: dto.price,
     capacity,
     enrolledCount,
+    seatBadge: dto.seatBadge,
     startDateIso: dto.startDate,
     scheduleRuleLabel: formatDaysLabel(daysOfWeek, startTime, endTime),
     daysOfWeek,
@@ -230,11 +259,11 @@ export function mapPublicClassDtoToUi(dto: BackendPublicClassDto): OpenClassItem
     endTime,
     roomName: dto.roomName || 'Phòng tập Kinetra',
     roomLocation: 'Kinetra Sports Center',
-    roomCapacity: capacity,
+    roomCapacity: undefined,
     roomEquipmentSummary: 'Trang thiết bị tiêu chuẩn theo bộ môn',
     coachId: dto.coachId ? String(dto.coachId) : undefined,
     coachName: dto.coachName || 'Huấn luyện viên Kinetra',
-    coachRating: 4.8,
+    coachRating: null,
     coachReviewCount: 0,
     coachBio: 'Huấn luyện viên chuyên môn tại Kinetra Sports Center',
     outcome:

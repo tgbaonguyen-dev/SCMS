@@ -69,6 +69,17 @@ export function MemberPortalLayout({
   }, [isAuthenticated])
 
   useEffect(() => {
+    const handleUnreadSync = (event: Event) => {
+      const detail = (event as CustomEvent<number>).detail
+      if (typeof detail === 'number' && Number.isFinite(detail)) {
+        setUnreadCount(Math.max(0, detail))
+      }
+    }
+    window.addEventListener('scms:notifications-unread', handleUnreadSync)
+    return () => window.removeEventListener('scms:notifications-unread', handleUnreadSync)
+  }, [])
+
+  useEffect(() => {
     if (!isBellOpen) return
     const handleClickOutside = (event: MouseEvent) => {
       if (bellRef.current && !bellRef.current.contains(event.target as Node)) {
@@ -81,9 +92,18 @@ export function MemberPortalLayout({
 
   const handleMarkItemRead = (item: NotificationItemDto) => {
     if (!item.isRead) {
+      const nextUnread = Math.max(0, unreadCount - 1)
       void markNotificationReadApi(item.id)
         .then(() => {
-          setUnreadCount((c) => Math.max(0, c - 1))
+          setUnreadCount(nextUnread)
+          window.dispatchEvent(
+            new CustomEvent<number>('scms:notifications-unread', { detail: nextUnread }),
+          )
+          window.dispatchEvent(
+            new CustomEvent<{ id?: number; all?: boolean }>('scms:notifications-changed', {
+              detail: { id: item.id },
+            }),
+          )
           setRecentNotifications((prev) =>
             prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
           )
@@ -105,6 +125,12 @@ export function MemberPortalLayout({
     void markAllNotificationsReadApi()
       .then(() => {
         setUnreadCount(0)
+        window.dispatchEvent(new CustomEvent<number>('scms:notifications-unread', { detail: 0 }))
+        window.dispatchEvent(
+          new CustomEvent<{ id?: number; all?: boolean }>('scms:notifications-changed', {
+            detail: { all: true },
+          }),
+        )
         setRecentNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
       })
       .catch(() => {
@@ -197,7 +223,7 @@ export function MemberPortalLayout({
         </svg>
         <span>Thông báo</span>
         {unreadCount > 0 && (
-          <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-brand-orange px-[6px] py-[1px] font-sans text-[11px] font-bold text-white">
+          <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-brand-orange px-[6px] py-[1px] font-sans text-[11px] font-bold text-text-inverse">
             {unreadCount}
           </span>
         )}
@@ -264,9 +290,9 @@ export function MemberPortalLayout({
                 setIsBellOpen(false)
                 onNavigate(ROUTES.SHARED.NOTIFICATIONS)
               }}
-              className="w-full cursor-pointer rounded-[4px] bg-bg-elevated py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
+              className="w-full cursor-pointer rounded-[4px] bg-bg-elevated py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-orange transition-colors hover:bg-brand-orange hover:text-text-inverse"
             >
-              Xem tất cả thông báo (X01)
+              Xem tất cả thông báo
             </button>
           </div>
         </div>
