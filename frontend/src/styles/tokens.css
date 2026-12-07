@@ -12,6 +12,7 @@
   --color-bg-elevated: #1e1c1a;
 
   /* Borders */
+  --color-border-default: #262626;
   --color-border-strong: #3d3d3d;
   --color-border-subtle: #2a2725;
   --color-border-sidebar: #252525;
