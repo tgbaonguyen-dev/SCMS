@@ -39,10 +39,15 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
   const [items, setItems] = useState<NotificationItemDto[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [totalCount, setTotalCount] = useState(0)
+  const [allTotalCount, setAllTotalCount] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [markingId, setMarkingId] = useState<number | null>(null)
   const [isMarkingAll, setIsMarkingAll] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const syncUnreadBadge = useCallback((nextUnread: number) => {
+    window.dispatchEvent(new CustomEvent<number>('scms:notifications-unread', { detail: nextUnread }))
+  }, [])
 
   const loadNotifications = useCallback(
     async (signal?: AbortSignal) => {
@@ -51,9 +56,14 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
       try {
         const res = await getMyNotificationsApi({ unreadOnly, page, pageSize }, signal)
         if (!signal?.aborted) {
+          const nextUnread = res.unreadCount ?? 0
           setItems(res.items ?? [])
-          setUnreadCount(res.unreadCount ?? 0)
+          setUnreadCount(nextUnread)
           setTotalCount(res.totalCount ?? 0)
+          if (!unreadOnly) {
+            setAllTotalCount(res.totalCount ?? 0)
+          }
+          syncUnreadBadge(nextUnread)
         }
       } catch (err) {
         if (!signal?.aborted) {
@@ -63,7 +73,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [unreadOnly, page],
+    [syncUnreadBadge, unreadOnly, page],
   )
 
   useEffect(() => {
@@ -77,12 +87,45 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
     }
   }, [loadNotifications])
 
+  // Stay in sync when items are marked read from the header notification bell dropdown
+  useEffect(() => {
+    const handleBellChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: number; all?: boolean }>).detail
+      if (detail?.all) {
+        setUnreadCount(0)
+        if (unreadOnly) setTotalCount(0)
+        setItems((prev) =>
+          unreadOnly
+            ? []
+            : prev.map((n) => ({ ...n, isRead: true, readAt: n.readAt ?? new Date().toISOString() })),
+        )
+      } else if (typeof detail?.id === 'number') {
+        setUnreadCount((c) => Math.max(0, c - 1))
+        if (unreadOnly) setTotalCount((c) => Math.max(0, c - 1))
+        setItems((prev) =>
+          unreadOnly
+            ? prev.filter((n) => n.id !== detail.id)
+            : prev.map((n) =>
+                n.id === detail.id ? { ...n, isRead: true, readAt: new Date().toISOString() } : n,
+              ),
+        )
+      }
+    }
+    window.addEventListener('scms:notifications-changed', handleBellChange)
+    return () => window.removeEventListener('scms:notifications-changed', handleBellChange)
+  }, [unreadOnly])
+
   const handleMarkRead = async (item: NotificationItemDto) => {
     if (item.isRead) return
     setMarkingId(item.id)
     try {
       await markNotificationReadApi(item.id)
-      setUnreadCount((c) => Math.max(0, c - 1))
+      const nextUnread = Math.max(0, unreadCount - 1)
+      setUnreadCount(nextUnread)
+      syncUnreadBadge(nextUnread)
+      if (unreadOnly) {
+        setTotalCount((c) => Math.max(0, c - 1))
+      }
       setItems((prev) =>
         unreadOnly
           ? prev.filter((n) => n.id !== item.id)
@@ -107,6 +150,10 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
     try {
       await markAllNotificationsReadApi()
       setUnreadCount(0)
+      syncUnreadBadge(0)
+      if (unreadOnly) {
+        setTotalCount(0)
+      }
       setItems((prev) =>
         unreadOnly
           ? []
@@ -162,7 +209,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
                 : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-text-primary'
             }`}
           >
-            Tất cả ({totalCount})
+            Tất cả ({allTotalCount ?? totalCount})
           </button>
           <button
             type="button"
@@ -370,7 +417,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
         void logout()
       }}
     >
-      <div className="mb-[8px] flex flex-col gap-[6px] border-b border-border-default pb-[20px]">
+      <div className="mb-[8px] flex flex-col gap-[6px] border-b border-border-divider pb-[20px]">
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
           TRUNG TÂM THÔNG BÁO
         </p>

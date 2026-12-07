@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
+import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 
@@ -34,7 +35,11 @@ const SUPPORT_TOPICS = [
  * Screen: Hỗ trợ công khai | Figma: 03 · Website Screens (25:123)
  */
 export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
-  const { isAuthenticated } = useAuth()
+  const { session, isAuthenticated } = useAuth()
+  const role = isAuthenticated && session ? session.user.role : null
+  const isSupportQueueStaff =
+    role === USER_ROLE.Receptionist || role === USER_ROLE.Manager
+  const isCoach = role === USER_ROLE.Coach
 
   return (
     <PublicLayout activeNav="support" onNavigate={onNavigate}>
@@ -82,8 +87,11 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
               CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
             </h2>
             <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-              Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo
-              dõi phản hồi theo thời gian thực.
+              {isSupportQueueStaff
+                ? 'Bạn đang đăng nhập bằng tài khoản nhân sự vận hành. Mở hàng đợi phiếu hỗ trợ để tra cứu và phản hồi yêu cầu từ học viên.'
+                : isCoach
+                  ? 'Bạn đang đăng nhập bằng tài khoản Huấn luyện viên. Quay về Cổng Huấn luyện viên để theo dõi lớp dạy và học viên.'
+                  : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo dõi phản hồi theo thời gian thực.'}
             </p>
 
             <Button
@@ -91,10 +99,24 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
               variant="primary"
               fullWidth
               onClick={() =>
-                onNavigate(isAuthenticated ? ROUTES.MEMBER.SUPPORT : ROUTES.AUTH.LOGIN)
+                onNavigate(
+                  isSupportQueueStaff
+                    ? ROUTES.RECEPTION.SUPPORT
+                    : isCoach
+                      ? ROUTES.COACH.HOME
+                      : isAuthenticated
+                        ? ROUTES.MEMBER.SUPPORT
+                        : `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(ROUTES.MEMBER.SUPPORT)}`,
+                )
               }
             >
-              {isAuthenticated ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI' : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
+              {isSupportQueueStaff
+                ? 'MỞ HÀNG ĐỢI PHIẾU HỖ TRỢ'
+                : isCoach
+                  ? 'VỀ CỔNG HUẤN LUYỆN VIÊN'
+                  : isAuthenticated
+                    ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI'
+                    : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
             </Button>
 
             <Button

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { env } from '@/config/env'
 import { canAccessPortalRoute, internalRoutes, isAccessDenied, portalRoleFor, type InternalRoute } from '@/config/portalAccess'
+import { ROUTES } from '@/config/routes'
 import { getCurrentUserApi } from '@/features/auth/api/authApi'
 import type { AuthSession, LogoutReason } from '@/features/auth/types/auth.types'
 import { InternalPortalLayout } from '@/layouts/DashboardLayout/InternalPortalLayout'
@@ -65,8 +66,34 @@ export function InternalPortalRoute({ session, route, onNavigate, onLoggedOut, c
   }
 
   return (
-    <InternalPortalLayout role={portalRole} user={session.user} permissions={permissions}
-      path={route.path} onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
+    <InternalPortalLayout
+      role={portalRole}
+      user={session.user}
+      permissions={permissions}
+      path={route.path}
+      onNavigate={onNavigate}
+      onLoggedOut={onLoggedOut}
+      notifications={
+        <button
+          type="button"
+          onClick={() => onNavigate(ROUTES.SHARED.NOTIFICATIONS)}
+          className="inline-flex cursor-pointer items-center gap-[6px] rounded-[4px] border border-border-subtle bg-[#151413] px-[12px] py-[6px] font-sans text-[12px] font-medium text-text-primary transition-colors hover:border-brand-orange"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-[15px] w-[15px] fill-none stroke-current stroke-[1.8]"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0h6Z"
+            />
+          </svg>
+          <span>Thông báo</span>
+        </button>
+      }
+    >
       {value.kind === 'loading' && route.permission
         ? <p role="status" className="text-sm text-text-secondary">Đang kiểm tra quyền truy cập…</p>
         : value.kind === 'failed' && route.permission
