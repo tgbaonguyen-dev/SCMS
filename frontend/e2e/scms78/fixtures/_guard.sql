@@ -13,4 +13,3 @@ BEGIN
     RAISE EXCEPTION 'Database does not match docs/db/seed-dev.sql (class 1 missing); refusing to modify it.';
   END IF;
 END $$;
-

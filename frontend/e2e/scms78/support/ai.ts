@@ -51,4 +51,3 @@ export async function createRecommendation(request: APIRequestContext, token: st
   }
   throw new Error('AI recommendation endpoint stayed rate-limited (429) after 8 attempts; check the daily quota (20) of coach.minh on this database.')
 }
-
