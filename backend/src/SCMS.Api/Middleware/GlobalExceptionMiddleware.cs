@@ -171,7 +171,8 @@ public class GlobalExceptionMiddleware
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json; charset=utf-8";
         var authError = exception as AuthException;
-        if (authError?.RetryAfterSeconds is int retryAfter)
+        int? retryAfterSeconds = authError?.RetryAfterSeconds ?? (exception as RateLimitException)?.RetryAfterSeconds;
+        if (retryAfterSeconds is int retryAfter)
         {
             context.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
         }
@@ -187,8 +188,9 @@ public class GlobalExceptionMiddleware
             Message = message,
             TraceId = context.TraceIdentifier,
             Errors = errors,
+            MemberId = (exception as DuplicateMemberEmailException)?.MemberId,
             AttemptsRemaining = authError?.AttemptsRemaining,
-            RetryAfterSeconds = authError?.RetryAfterSeconds
+            RetryAfterSeconds = retryAfterSeconds
         };
 
         string json = JsonSerializer.Serialize(payload, _jsonOptions);

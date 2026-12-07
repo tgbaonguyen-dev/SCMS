@@ -254,6 +254,136 @@ public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>
     }
 
     [PostgresFact]
+    public async Task DeskRegistrationCreatesAnActiveMemberWithoutChangingTheReceptionistSession()
+    {
+        const string email = "desk-member@example.test";
+        var receptionist = await CreateDeskActorAsync("desk-staff@example.test", "RECEPTIONIST");
+        string proof = await StartRegistrationAsync(email);
+        using var created = await RegisterAtDeskAsync(receptionist, email, proof);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var member = await ReadAsync(created);
+        int memberId = member.GetProperty("id").GetInt32();
+        string memberCode = member.GetProperty("memberCode").GetString()!;
+        Assert.Matches(@"^M[0-9]{6}$", memberCode);
+        Assert.Equal("ACTIVE", member.GetProperty("status").GetString());
+        Assert.False(member.TryGetProperty("accessToken", out _));
+        Assert.False(member.TryGetProperty("refreshToken", out _));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM refresh_tokens WHERE user_id = {memberId}"));
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM users u JOIN member_profiles p ON p.user_id = u.id
+            WHERE u.id = {memberId} AND u.status = 'ACTIVE' AND u.password_hash <> '{_password}'
+              AND p.member_code = '{memberCode}' AND p.gender = 'FEMALE' AND p.date_of_birth = '2001-03-15'
+            """));
+        int actorId = receptionist.GetProperty("user").GetProperty("id").GetInt32();
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM audit_logs
+            WHERE actor_id = {actorId} AND entity_code = '{memberCode}' AND action = 'MEMBER_REGISTER_ON_BEHALF'
+            """));
+        using var staffMe = await GetMeAsync(receptionist);
+        Assert.Equal(HttpStatusCode.OK, staffMe.StatusCode);
+        Assert.Equal(actorId, (await ReadAsync(staffMe)).GetProperty("id").GetInt32());
+
+        using var replay = await RegisterAtDeskAsync(receptionist, email, proof);
+        Assert.Equal(HttpStatusCode.BadRequest, replay.StatusCode);
+        Assert.Equal("VERIFICATION_TOKEN_INVALID", (await ReadAsync(replay)).GetProperty("code").GetString());
+        string temporaryPassword = _fixture.ReadTemporaryPassword(email);
+        using var login = await PostAsync("login", new { email, password = temporaryPassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var firstLogin = await ReadAsync(login);
+        Assert.True(firstLogin.GetProperty("mustChangePassword").GetBoolean());
+        var signedInMember = firstLogin.GetProperty("user");
+        Assert.Equal("MEMBER", signedInMember.GetProperty("roleCode").GetString());
+        Assert.Equal(memberId, signedInMember.GetProperty("id").GetInt32());
+        using var blocked = await GetMeAsync(firstLogin);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        using var change = await PostAsync("change-password", new
+        {
+            currentPassword = temporaryPassword,
+            newPassword = _newPassword,
+            confirmPassword = _newPassword
+        }, firstLogin);
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        using var allowed = await GetMeAsync(firstLogin);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task DeskRegistrationRequiresProofForTheRequestedEmail()
+    {
+        const string email = "desk-proof@example.test";
+        const string other = "desk-other@example.test";
+        var receptionist = await CreateDeskActorAsync("desk-proof-staff@example.test", "RECEPTIONIST");
+        string proof = await StartRegistrationAsync(email);
+        using var missing = await RegisterAtDeskAsync(receptionist, email, null);
+        using var malformed = await RegisterAtDeskAsync(receptionist, email, "invalid");
+        using var mismatchedEmail = await RegisterAtDeskAsync(receptionist, other, proof);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchedEmail.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM users WHERE email IN ('{email}', '{other}')"));
+        using var corrected = await RegisterAtDeskAsync(receptionist, email, proof);
+        Assert.Equal(HttpStatusCode.Created, corrected.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task DeskRegistrationRequiresAReceptionistAndAnEmergencyContactForMinors()
+    {
+        const string email = "desk-minor@example.test";
+        var manager = await CreateDeskActorAsync("desk-manager@example.test", "MANAGER");
+        var receptionist = await CreateDeskActorAsync("desk-minor-staff@example.test", "RECEPTIONIST");
+        string proof = await StartRegistrationAsync(email);
+        using var forbidden = await RegisterAtDeskAsync(manager, email, proof);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var minorBirthDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-15);
+        using var missingContact = await RegisterAtDeskAsync(receptionist, email, proof, minorBirthDate);
+        Assert.Equal(HttpStatusCode.BadRequest, missingContact.StatusCode);
+        var errors = (await ReadAsync(missingContact)).GetProperty("errors");
+        Assert.True(errors.TryGetProperty("emergencyContactName", out _));
+        Assert.True(errors.TryGetProperty("emergencyContactPhone", out _));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM users WHERE email = '{email}'"));
+        using var corrected = await RegisterAtDeskAsync(receptionist, email, proof, minorBirthDate,
+            emergencyContactName: "Tran Hung", emergencyContactPhone: "0987654321");
+        Assert.Equal(HttpStatusCode.Created, corrected.StatusCode);
+        int id = (await ReadAsync(corrected)).GetProperty("id").GetInt32();
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM member_profiles WHERE user_id = {id}
+            AND emergency_contact_name = 'Tran Hung' AND emergency_contact_phone = '0987654321'
+            """));
+    }
+
+    private async Task<JsonElement> CreateDeskActorAsync(string email, string role)
+    {
+        var hasher = new Microsoft.AspNetCore.Identity.PasswordHasher<SCMS.Domain.Entities.User>();
+        var hash = hasher.HashPassword(new SCMS.Domain.Entities.User(), _password);
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (email, full_name, role_id, status, password_hash)
+            SELECT @email, 'Desk Staff', id, 'ACTIVE', @hash FROM roles WHERE code = @role
+            """, ("email", email), ("hash", hash), ("role", role));
+        using var login = await PostAsync("login", new { email, password = _password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        return await ReadAsync(login);
+    }
+
+    private async Task<HttpResponseMessage> RegisterAtDeskAsync(JsonElement actor, string email, string? proof,
+        DateOnly? birthDate = null, string? emergencyContactName = null, string? emergencyContactPhone = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/members/register-on-behalf");
+        request.Headers.Authorization = Bearer(actor);
+        request.Content = JsonContent.Create(new
+        {
+            email,
+            fullName = "Nguyễn Thị Lan",
+            dateOfBirth = birthDate ?? new DateOnly(2001, 3, 15),
+            gender = "FEMALE",
+            verificationToken = proof,
+            emergencyContactName,
+            emergencyContactPhone
+        });
+        return await _fixture.Client.SendAsync(request);
+    }
+
+    [PostgresFact]
     public async Task TemporaryStaffPasswordPermitsChangeButBlocksOrdinaryAuthenticatedCalls()
     {
         const string email = "staff@example.test";

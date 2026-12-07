@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<AuthPasswordHasher>();
         services.AddSingleton<JwtTokenIssuer>();
         services.AddScoped<AuthService>();
+        services.AddScoped<DeskMemberService>();
         services.AddScoped<EmailOtpService>();
 
         // Catalog services

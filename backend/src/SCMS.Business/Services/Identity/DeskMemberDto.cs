@@ -1,0 +1,3 @@
+namespace SCMS.Business.Services.Identity;
+
+public sealed record DeskMemberDto(int Id, string MemberCode, string FullName, string Email, string? Phone, string Status);

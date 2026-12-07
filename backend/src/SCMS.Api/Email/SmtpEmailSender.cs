@@ -29,6 +29,22 @@ internal sealed class SmtpEmailSender : IEmailSender
         await DeliverAsync(message, ct);
     }
 
+    public async Task SendTemporaryPasswordAsync(string email, string password, CancellationToken ct)
+    {
+        using var message = new MimeMessage
+        {
+            Subject = "Kinetra | Mật khẩu tạm thời",
+            Body = new TextPart("plain")
+            {
+                Text = $"Mật khẩu tạm thời: {password}\nĐăng nhập bằng email này và đổi mật khẩu ở lần đăng nhập đầu tiên.",
+                ContentTransferEncoding = ContentEncoding.QuotedPrintable
+            }
+        };
+        message.From.Add(MailboxAddress.Parse(_options.From));
+        message.To.Add(MailboxAddress.Parse(email));
+        await DeliverAsync(message, ct);
+    }
+
     public async Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf,
         CancellationToken ct = default)
     {

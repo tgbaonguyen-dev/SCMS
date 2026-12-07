@@ -89,6 +89,20 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
                 message.Contains("application/pdf", StringComparison.OrdinalIgnoreCase));
     }
 
+    public string ReadTemporaryPassword(string email)
+    {
+        foreach (string path in Directory.EnumerateFiles(_mailbox, "*.eml"))
+        {
+            using var message = MimeKit.MimeMessage.Load(path);
+            if (message.To.Mailboxes.Any(mailbox => mailbox.Address == email) &&
+                message.Subject == "Kinetra | Mật khẩu tạm thời")
+            {
+                return Assert.IsType<string>(message.TextBody).Split('\n')[0].Split(": ")[1].Trim();
+            }
+        }
+        throw new InvalidOperationException("Temporary password email missing.");
+    }
+
     public string ReadOtp(string email)
     {
         var messages = Directory.EnumerateFiles(_mailbox, "*.eml")

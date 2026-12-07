@@ -87,6 +87,25 @@ public class AccountRepository
             .ToDictionaryAsync(setting => setting.Key, setting => setting.Value, ct);
     }
 
+    public async Task<(List<MemberLookupRow> Items, int Total)> SearchMembersAsync(
+        string search, int page, int pageSize, CancellationToken ct)
+    {
+        var query = _db.MemberProfiles.AsNoTracking().AsQueryable();
+        if (search.Length > 0)
+        {
+            query = query.Where(profile => profile.MemberCode.ToLower().Contains(search) ||
+                profile.User.FullName.ToLower().Contains(search) || profile.User.Email.ToLower().Contains(search) ||
+                (profile.User.Phone != null && profile.User.Phone.Contains(search)));
+        }
+
+        int total = await query.CountAsync(ct);
+        var items = await query.OrderBy(profile => profile.User.FullName).ThenBy(profile => profile.UserId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(profile => new MemberLookupRow(profile.UserId, profile.MemberCode, profile.User.FullName,
+                profile.User.Email, profile.User.Phone, profile.User.Status)).ToListAsync(ct);
+        return (items, total);
+    }
+
     public void Add(User user)
     {
         _db.Users.Add(user);

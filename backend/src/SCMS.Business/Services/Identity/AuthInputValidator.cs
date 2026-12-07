@@ -19,6 +19,26 @@ internal static class AuthInputValidator
         Validate(validator, request);
     }
 
+    public static void Validate(RegisterDeskMemberRequest request, DateOnly today)
+    {
+        var validator = new InlineValidator<RegisterDeskMemberRequest>();
+        AddProfileRules(validator, today);
+        AddEmailRule(validator.RuleFor(value => value.Email));
+        AddTokenRule(validator.RuleFor(value => value.VerificationToken));
+        bool minor = request.DateOfBirth > today.AddYears(-16);
+        validator.RuleFor(value => value.EmergencyContactName)
+            .NotEmpty().When(_ => minor).WithMessage("Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp.");
+        validator.RuleFor(value => value.EmergencyContactPhone)
+            .NotEmpty().When(_ => minor).WithMessage("Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp.");
+        validator.RuleFor(value => value.EmergencyContactName).Must(name => string.IsNullOrWhiteSpace(name) ||
+            System.Text.RegularExpressions.Regex.IsMatch(name.Trim(), @"\A[\p{L}\p{M} ]{2,100}\z"))
+            .WithMessage("Tên người liên hệ phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.");
+        validator.RuleFor(value => value.EmergencyContactPhone).Must(phone => string.IsNullOrWhiteSpace(phone) ||
+            System.Text.RegularExpressions.Regex.IsMatch(phone.Trim(), @"\A0[0-9]{9}\z"))
+            .WithMessage("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.");
+        Validate(validator, request);
+    }
+
     public static void Validate(RegisterCompleteRequest request, DateOnly today)
     {
         var validator = new InlineValidator<RegisterCompleteRequest>();
