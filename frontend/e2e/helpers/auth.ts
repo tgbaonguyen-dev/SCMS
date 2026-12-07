@@ -58,3 +58,93 @@ export async function loginViaUi(
 
   await expect(page).toHaveURL(new RegExp(`${credentials.homePath}(/|$)`))
 }
+
+/** Seconds of validity left in a JWT access token (0 when it cannot be read). */
+function secondsLeft(token: string): number {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) as { exp?: number }
+    return (payload.exp ?? 0) - Math.floor(Date.now() / 1000)
+  } catch {
+    return 0
+  }
+}
+
+// Cached per API + account + password, so a Coach, a second Coach and the Manager never share a token.
+const apiTokenCache = new Map<string, Promise<string>>()
+
+/**
+ * API access token for a seeded account, logged in once per worker process and renewed when fewer
+ * than 60 seconds of validity remain. The backend allows only 30 login attempts per minute per IP,
+ * so specs must not log in again for every test.
+ */
+export function getApiToken(
+  request: APIRequestContext,
+  email: string,
+  password: string = E2E_DEMO_PASSWORD,
+): Promise<string> {
+  const key = `${E2E_API_BASE_URL}|${email}|${password}`
+  const cached = apiTokenCache.get(key)
+  if (cached) {
+    return cached.then(async (token) => {
+      if (secondsLeft(token) > 60) return token
+      apiTokenCache.delete(key)
+      return getApiToken(request, email, password)
+    })
+  }
+  const fresh = (async () => {
+    const res = await request.post(`${E2E_API_BASE_URL}/api/auth/login`, {
+      data: { email, password },
+    })
+    expect(res.ok(), `API login for ${email} failed with HTTP ${res.status()}`).toBeTruthy()
+    return ((await res.json()) as { accessToken: string }).accessToken
+  })()
+  apiTokenCache.set(key, fresh)
+  fresh.catch(() => apiTokenCache.delete(key))
+  return fresh
+}
+
+const SESSION_STORAGE_KEY = 'scms.auth.session'
+const SESSION_MAX_AGE_MS = 8 * 60 * 1000
+const storedSessionCache = new Map<string, { at: number; raw: Promise<string> }>()
+
+/**
+ * Sign in once per account through the real login screen, then reuse the stored session for later
+ * tests by seeding localStorage before the app loads (kept under the 30-logins-per-minute limit).
+ * The cache is keyed by account, so each role keeps its own session; entries older than 8 minutes
+ * are discarded and a fresh UI login is performed. Specs that test the login flow itself must use
+ * loginViaUi.
+ */
+export async function loginCached(
+  page: Page,
+  credentials: { email: string; password: string; homePath: string },
+): Promise<void> {
+  const key = `${E2E_API_BASE_URL}|${credentials.email}|${credentials.password}`
+  let entry = storedSessionCache.get(key)
+  if (!entry || Date.now() - entry.at > SESSION_MAX_AGE_MS) {
+    const raw = (async () => {
+      const context = await page.context().browser()!.newContext()
+      try {
+        const loginPage = await context.newPage()
+        await loginViaUi(loginPage, credentials)
+        const stored = await loginPage.evaluate(
+          (k) => window.localStorage.getItem(k),
+          SESSION_STORAGE_KEY,
+        )
+        expect(stored, 'login must store a session').toBeTruthy()
+        return stored as string
+      } finally {
+        await context.close()
+      }
+    })()
+    entry = { at: Date.now(), raw }
+    storedSessionCache.set(key, entry)
+    raw.catch(() => storedSessionCache.delete(key))
+  }
+  const raw = await entry.raw
+  await page.addInitScript(
+    ([k, v]) => window.localStorage.setItem(k, v),
+    [SESSION_STORAGE_KEY, raw] as const,
+  )
+  await page.goto(credentials.homePath)
+  await expect(page).toHaveURL(new RegExp(`${credentials.homePath}(/|$)`))
+}

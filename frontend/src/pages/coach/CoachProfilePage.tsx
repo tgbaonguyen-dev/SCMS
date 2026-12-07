@@ -12,6 +12,15 @@ import {
   type CoachProfile,
   type UpdateCoachProfileRequest,
 } from '@/features/training/api/coachProfileApi'
+import {
+  getCoachReviewSummaryApi,
+  type CoachReviewSummaryDto,
+} from '@/features/training/api/staffTrainingApi'
+import {
+  formatRatingVi,
+  isCoachRatingAuthorized,
+  RATING_UNAVAILABLE_TEXT,
+} from '@/features/training/utils/coachRating'
 import { ApiError } from '@/lib/http/httpClient'
 
 const editAccess = { role: USER_ROLE.Coach, permission: 'coach_profile.edit_own' } as const
@@ -83,6 +92,8 @@ export function CoachProfilePage({ userId }: { userId: string }) {
   const [saving, setSaving] = useState(false)
   const saveRequest = useRef<AbortController | null>(null)
   const nextCertificateId = useRef(0)
+  /** undefined = loading, null = could not load; never filled with invented values. */
+  const [reviewSummary, setReviewSummary] = useState<CoachReviewSummaryDto | null | undefined>(undefined)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -97,6 +108,11 @@ export function CoachProfilePage({ userId }: { userId: string }) {
       if (!controller.signal.aborted) {
         setLoadError(errorText(error, 'Vui lòng thử tải lại hồ sơ.'))
       }
+    })
+    void getCoachReviewSummaryApi(undefined, controller.signal).then((summary) => {
+      if (!controller.signal.aborted) setReviewSummary(summary)
+    }).catch(() => {
+      if (!controller.signal.aborted) setReviewSummary(null)
     })
     void canEditProfile(userId, controller.signal).then((allowed) => {
       if (!controller.signal.aborted) setCanEdit(allowed)
@@ -187,7 +203,7 @@ export function CoachProfilePage({ userId }: { userId: string }) {
         </p>
       </header>
 
-      <div className="flex w-full max-w-[700px] flex-col gap-[18px] rounded-[4px] border border-white/10 bg-[rgba(16,25,21,0.78)] p-4 backdrop-blur-[8px] sm:p-7">
+      <div className="flex w-full max-w-[700px] flex-col gap-[18px] rounded-[4px] border border-border-default bg-bg-surface p-4 sm:p-7">
         {loadError ? (
           <InlineBanner variant="error" title="Không thể tải hồ sơ" description={loadError}
             actionLabel="Thử lại" onAction={retry} />
@@ -195,6 +211,15 @@ export function CoachProfilePage({ userId }: { userId: string }) {
           <p role="status" className="text-sm text-text-secondary">Đang tải hồ sơ…</p>
         ) : (
           <>
+            <p data-testid="coach-rating" className="text-sm text-text-secondary">
+              {reviewSummary === undefined
+                ? 'Đang tải điểm đánh giá…'
+                : reviewSummary === null
+                  ? 'Chưa tải được điểm đánh giá.'
+                  : isCoachRatingAuthorized(reviewSummary) && reviewSummary.avgCoachRating != null
+                    ? `Điểm đánh giá trung bình của bạn: ${formatRatingVi(reviewSummary.avgCoachRating)} / 5,0 (${reviewSummary.reviewCount} lượt đánh giá ẩn danh)`
+                    : RATING_UNAVAILABLE_TEXT}
+            </p>
             <div className="flex items-center gap-4">
               {profile.avatarUrl && (
                 <img src={profile.avatarUrl} alt="" className="size-14 rounded-full object-cover" />

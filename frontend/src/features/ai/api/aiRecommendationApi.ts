@@ -1,6 +1,7 @@
 import { env } from '@/config/env'
 import { ApiError, httpRequest } from '@/lib/http/httpClient'
 import type { PagedResult } from '@/types/api.types'
+import { formatDateVn } from '@/utils/date'
 import {
   AI_RECOMMENDATION_SCOPE,
   AI_RECOMMENDATION_STATUS,
@@ -40,6 +41,9 @@ interface BackendAiRecommendationDto {
   errorMessage?: string | null
   createdAt: string
   completedAt?: string | null
+  /** Set by backend v1.3 once the recommendation was applied to a training plan. */
+  appliedPlanId?: number | null
+  appliedAt?: string | null
 }
 
 interface BackendTrainingPlanDto {
@@ -88,7 +92,22 @@ interface BackendClassRosterItemDto {
   memberCode?: string | null
   status: string
   trainingGoal?: string | null
+  injuryNote?: string | null
   aiConsent?: boolean | null
+}
+
+/** Course level codes (SCMS.Domain/Enums CourseLevel) -> Vietnamese label. */
+function courseLevelLabel(code?: string | null): string {
+  switch ((code ?? '').trim().toUpperCase()) {
+    case 'BASIC':
+      return 'Cơ bản'
+    case 'INTERMEDIATE':
+      return 'Trung cấp'
+    case 'ADVANCED':
+      return 'Nâng cao'
+    default:
+      return 'Chưa xác định'
+  }
 }
 
 interface BackendClassDetailDto extends BackendClassListItemDto {
@@ -190,6 +209,8 @@ function mapBackendRecommendationToUi(
     createdAt: dto.createdAt,
     completedAt: dto.completedAt ?? undefined,
     errorMessage: dto.errorMessage ?? undefined,
+    appliedPlanId: dto.appliedPlanId ? String(dto.appliedPlanId) : undefined,
+    appliedAt: dto.appliedAt ?? undefined,
     anonymizedContextSummary:
       'Ngữ cảnh đã được ẩn danh tự động phía máy chủ (loại bỏ tên, email, SĐT, khai báo PAR-Q+ và sinh hiệu theo FR-5.7 / NFR-4).',
     skippedUnconsentedCount: dto.skippedUnconsentedCount ?? 0,
@@ -222,6 +243,7 @@ function mapBackendTrainingPlanToUi(
     title: dto.title,
     content: dto.content,
     effectiveDate: dto.effectiveDate,
+    effectiveTo: dto.effectiveTo,
     versionNo: dto.currentVersionNo,
     updatedAt: dto.updatedAt ?? dto.createdAt,
     lastSource: 'MANUAL',
@@ -326,18 +348,21 @@ export async function listCoachClassesApi(
       code: `CLS-${cls.id}`,
       name: cls.name,
       sportName: cls.sportName,
-      level: cls.level ?? 'Cơ bản',
+      // The list endpoint does not carry the course level; only the class detail does.
+      level: courseLevelLabel(detail?.level ?? cls.level),
       status: detail?.status ?? cls.status,
       startDate: detail?.startDate ?? cls.startDate,
       endDate: detail?.endDate ?? cls.endDate,
       syllabusSummary: detail?.syllabus ?? cls.courseName,
+      syllabus: detail?.syllabus?.trim() || undefined,
       members: (detail?.roster ?? []).map((r) => ({
         memberId: String(r.memberId),
         memberCode: r.memberCode ?? `HV-${r.memberId}`,
         fullName: r.memberName,
         goal: r.trainingGoal?.trim() || 'Chưa cập nhật mục tiêu',
-        level: cls.level ?? 'Cơ bản',
+        level: courseLevelLabel(detail?.level ?? cls.level),
         aiConsent: Boolean(r.aiConsent),
+        injuryNote: r.injuryNote?.trim() || undefined,
       })),
     }
   })
@@ -621,6 +646,22 @@ export async function listCoachTrainingPlansApi(
   return plans
 }
 
+/**
+ * GET /api/classes/{classId}/training-plans for one class, but unlike listCoachTrainingPlansApi it
+ * throws on failure so callers can tell "plan no longer exists" apart from "request failed".
+ */
+export async function getClassTrainingPlansStrictApi(
+  classId: string,
+  classesLookup?: CoachClassOption[],
+  signal?: AbortSignal,
+): Promise<CoachTrainingPlan[]> {
+  const dtos = await httpRequest<BackendTrainingPlanDto[]>(
+    `/api/classes/${encodeURIComponent(classId)}/training-plans`,
+    { method: 'GET', auth: true, signal },
+  )
+  return (dtos ?? []).map((dto) => mapBackendTrainingPlanToUi(dto, classesLookup))
+}
+
 /** UC44 (C04) — GET /api/training-plans/{id}/versions */
 export async function getTrainingPlanVersionsApi(
   planId: string,
@@ -642,7 +683,9 @@ export async function getTrainingPlanVersionsApi(
     title: v.title,
     content: v.content,
     effectiveDate: v.effectiveFrom,
-    changeNote: `Hiệu lực ${v.effectiveFrom} → ${v.effectiveTo}`,
+    effectiveTo: v.effectiveTo,
+    // Backend does not persist a change note; the validity range is the only per-version fact.
+    changeNote: `Hiệu lực ${formatDateVn(v.effectiveFrom)} – ${formatDateVn(v.effectiveTo)}`,
     createdAt: v.createdAt,
     source: 'MANUAL',
   }))

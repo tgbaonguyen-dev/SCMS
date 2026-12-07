@@ -41,7 +41,7 @@ export function CoachPortalLayout({
             {subtitle}
           </p>
         </div>
-        {headerAction && <div className="shrink-0">{headerAction}</div>}
+        {headerAction && <div className="min-w-0 max-w-full">{headerAction}</div>}
       </div>
 
       <div>{children}</div>

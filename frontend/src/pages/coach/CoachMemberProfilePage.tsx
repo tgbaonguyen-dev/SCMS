@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
@@ -18,10 +18,21 @@ import {
   getBodyMeasurementsApi,
   updateBodyMeasurementApi,
   type BackendBodyMeasurementDto,
-  type BackendMeasurementMethod,
   type BackendProgressNoteDto,
 } from '@/features/training/api/trainingApi'
 import { SendClassMessageModal } from '@/features/training/components/SendClassMessageModal'
+import {
+  buildMeasurementPayload,
+  emptyMeasurementForm,
+  MEASUREMENT_FIELDS,
+  MEASUREMENT_NOTE_MAX,
+  measurementFormFrom,
+  type MeasurementFieldKey,
+  type MeasurementFormValues,
+} from '@/features/training/utils/bodyMeasurementForm'
+import { PAR_Q_QUESTIONS } from '@/features/members/types/memberProfile.types'
+import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
+import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
@@ -31,11 +42,6 @@ export interface CoachMemberProfilePageProps {
   initialMemberId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
 /**
@@ -70,15 +76,66 @@ export function CoachMemberProfilePage({
 
   // Body measurement form
   const [editingMeasureId, setEditingMeasureId] = useState<number | null>(null)
-  const [measuredOn, setMeasuredOn] = useState(() => todayIso())
-  const [method, setMethod] = useState<BackendMeasurementMethod>('BODY_COMPOSITION')
-  const [weightKg, setWeightKg] = useState('')
-  const [heightCm, setHeightCm] = useState('')
-  const [bodyFatPct, setBodyFatPct] = useState('')
-  const [waistCm, setWaistCm] = useState('')
-  const [hipCm, setHipCm] = useState('')
-  const [measureNote, setMeasureNote] = useState('')
+  const [measureForm, setMeasureForm] = useState<MeasurementFormValues>(() =>
+    emptyMeasurementForm(todayIso()),
+  )
+  const [measureErrors, setMeasureErrors] = useState<
+    Partial<Record<MeasurementFieldKey | 'form', string>>
+  >({})
+  // Clock used for the 24h edit window; refreshed every minute so buttons lock without a reload.
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null)
+  const [deletingMeasureId, setDeletingMeasureId] = useState<number | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
   const [isSavingMeasure, setIsSavingMeasure] = useState(false)
+  const [listError, setListError] = useState<string | null>(null)
+  const [memberLoading, setMemberLoading] = useState(false)
+  const [memberLoadError, setMemberLoadError] = useState<string | null>(null)
+  const [reloadTick, setReloadTick] = useState(0)
+  const [listReloadTick, setListReloadTick] = useState(0)
+
+  /**
+   * Everything the coach types or opens belongs to ONE (class, member) context. The key below is
+   * the single source of truth: drafts are stored per key, and every async result is compared with
+   * the key that is current when it arrives, so nothing can leak to another member.
+   */
+  const contextRef = useRef(`${initialClassId ?? ''}:${initialMemberId ?? ''}`)
+  const draftsRef = useRef<Record<string, { note: string; measure: MeasurementFormValues }>>({})
+  const contextKeyOf = (classId: string, memberId: string) => `${classId}:${memberId}`
+
+  const selectContext = (classId: string, memberId: string) => {
+    const nextKey = contextKeyOf(classId, memberId)
+    const prevKey = contextRef.current
+    if (nextKey === prevKey) return
+    draftsRef.current[prevKey] = { note: newNoteContent, measure: measureForm }
+    const next = draftsRef.current[nextKey]
+    contextRef.current = nextKey
+    setSelectedClassId(classId)
+    setSelectedMemberId(memberId)
+    setNewNoteContent(next?.note ?? '')
+    setMeasureForm(next?.measure ?? emptyMeasurementForm(todayIso()))
+    setMeasureErrors({})
+    setEditingNoteId(null)
+    setEditingNoteContent('')
+    setEditingMeasureId(null)
+    setDeletingNoteId(null)
+    setDeletingMeasureId(null)
+    // Never show the previous member's data under the new member.
+    setProfile(null)
+    setNotes([])
+    setMeasurements([])
+    setErrorMsg(null)
+    setMemberLoadError(null)
+    setMemberLoading(Boolean(classId && memberId))
+  }
+  const selectContextRef = useRef(selectContext)
+  useEffect(() => {
+    selectContextRef.current = selectContext
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -88,30 +145,37 @@ export function CoachMemberProfilePage({
         .then((list) => {
           if (!controller.signal.aborted) {
             setClasses(list)
+            setListError(null)
             const firstClass =
               (initialClassId ? list.find((c) => String(c.id) === initialClassId) : undefined) ??
               list[0]
-            if (firstClass) {
-              setSelectedClassId(String(firstClass.id))
+            // A retry must keep the coach's current selection; only an empty selection gets the first member.
+            const hasSelection = !contextRef.current.endsWith(':') && !contextRef.current.startsWith(':')
+            if (firstClass && !hasSelection) {
               const firstMember =
                 (initialMemberId
                   ? firstClass.roster.find((m) => String(m.memberId) === initialMemberId)
                   : undefined) ?? firstClass.roster[0]
-              if (firstMember) {
-                setSelectedMemberId(String(firstMember.memberId))
-              }
+              selectContextRef.current(
+                String(firstClass.id),
+                firstMember ? String(firstMember.memberId) : '',
+              )
             }
           }
         })
-        .catch(() => {
-          // ignore
+        .catch((err) => {
+          if (!controller.signal.aborted) {
+            setListError(
+              err instanceof Error ? err.message : 'Không tải được danh sách lớp phụ trách.',
+            )
+          }
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [initialClassId, initialMemberId, session])
+  }, [initialClassId, initialMemberId, session, listReloadTick])
 
   const selectedClass = useMemo(
     () => classes.find((c) => String(c.id) === selectedClassId) ?? null,
@@ -121,7 +185,10 @@ export function CoachMemberProfilePage({
   const loadMemberData = useCallback(
     async (signal?: AbortSignal) => {
       if (!selectedClassId || !selectedMemberId) return
+      const requestedKey = contextKeyOf(selectedClassId, selectedMemberId)
       setErrorMsg(null)
+      setMemberLoadError(null)
+      setMemberLoading(true)
       try {
         const [prof, notesRes, measRes] = await Promise.all([
           getClassMemberProfileApi(selectedClassId, selectedMemberId, signal),
@@ -132,15 +199,15 @@ export function CoachMemberProfilePage({
           ),
           getBodyMeasurementsApi(selectedMemberId, undefined, signal),
         ])
-        if (!signal?.aborted) {
-          setProfile(prof)
-          setNotes(notesRes.items ?? [])
-          setMeasurements(measRes ?? [])
-        }
+        if (signal?.aborted || contextRef.current !== requestedKey) return
+        setProfile(prof)
+        setNotes(notesRes.items ?? [])
+        setMeasurements(measRes ?? [])
+        setMemberLoading(false)
       } catch (err) {
-        if (!signal?.aborted) {
-          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải hồ sơ học viên.')
-        }
+        if (signal?.aborted || contextRef.current !== requestedKey) return
+        setMemberLoadError(err instanceof Error ? err.message : 'Không thể tải hồ sơ học viên.')
+        setMemberLoading(false)
       }
     },
     [selectedClassId, selectedMemberId],
@@ -155,117 +222,159 @@ export function CoachMemberProfilePage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadMemberData])
+  }, [loadMemberData, reloadTick])
 
   const handleAddNote = async (event: FormEvent) => {
     event.preventDefault()
-    if (!selectedClassId || !selectedMemberId || !newNoteContent.trim()) return
+    if (!selectedClassId || !selectedMemberId || !newNoteContent.trim() || isSavingNote) return
+    // The draft on screen belongs to this context; capture it so a later member switch cannot change the target.
+    const ctx = contextRef.current
+    const classIdAtSubmit = selectedClassId
+    const memberIdAtSubmit = selectedMemberId
+    const contentAtSubmit = newNoteContent.trim()
     setIsSavingNote(true)
     setErrorMsg(null)
     try {
-      const created = await createProgressNoteApi(selectedClassId, {
-        memberId: Number(selectedMemberId),
-        content: newNoteContent.trim(),
+      const created = await createProgressNoteApi(classIdAtSubmit, {
+        memberId: Number(memberIdAtSubmit),
+        content: contentAtSubmit,
       })
-      setNotes((prev) => [created, ...prev])
-      setNewNoteContent('')
+      if (contextRef.current === ctx) {
+        setNotes((prev) => [created, ...prev])
+        setNewNoteContent('')
+      } else {
+        delete draftsRef.current[ctx]
+      }
       showToast({ variant: 'success', title: 'Đã lưu nhận xét tiến độ' })
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu nhận xét.')
+      const message = err instanceof Error ? err.message : 'Không thể lưu nhận xét.'
+      // The draft stays in its own context (state if still open, otherwise the per-context store).
+      if (contextRef.current === ctx) setErrorMsg(message)
+      else showToast({ variant: 'error', title: 'Không lưu được nhận xét', description: message })
     } finally {
       setIsSavingNote(false)
     }
   }
 
   const handleSaveEditNote = async () => {
-    if (!editingNoteId || !editingNoteContent.trim()) return
+    if (!editingNoteId || !editingNoteContent.trim() || isSavingNote) return
+    const ctx = contextRef.current
+    const noteId = editingNoteId
     setIsSavingNote(true)
     try {
-      const updated = await updateProgressNoteApi(editingNoteId, {
+      const updated = await updateProgressNoteApi(noteId, {
         content: editingNoteContent.trim(),
       })
-      setNotes((prev) => prev.map((n) => (n.id === editingNoteId ? updated : n)))
-      setEditingNoteId(null)
-      setEditingNoteContent('')
+      if (contextRef.current === ctx) {
+        setNotes((prev) => prev.map((n) => (n.id === noteId ? updated : n)))
+        setEditingNoteId(null)
+        setEditingNoteContent('')
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể sửa nhận xét.')
+      const message = err instanceof Error ? err.message : 'Không thể sửa nhận xét.'
+      if (contextRef.current === ctx) setErrorMsg(message)
+      else showToast({ variant: 'error', title: 'Không sửa được nhận xét', description: message })
     } finally {
       setIsSavingNote(false)
     }
   }
 
   const handleDeleteNote = async (id: number) => {
+    if (isDeleting) return
+    const ctx = contextRef.current
+    setIsDeleting(true)
     try {
       await deleteProgressNoteApi(id)
-      setNotes((prev) => prev.filter((n) => n.id !== id))
+      if (contextRef.current === ctx) {
+        setNotes((prev) => prev.filter((n) => n.id !== id))
+        setDeletingNoteId(null)
+      }
       showToast({ variant: 'info', title: 'Đã xóa nhận xét tiến độ' })
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể xóa nhận xét.')
+      const message = err instanceof Error ? err.message : 'Không thể xóa nhận xét.'
+      if (contextRef.current === ctx) {
+        setErrorMsg(message)
+        setDeletingNoteId(null)
+      } else {
+        showToast({ variant: 'error', title: 'Không xóa được nhận xét', description: message })
+      }
+    } finally {
+      setIsDeleting(false)
     }
+  }
+
+  /** Mirrors the server rule: only the author, and only within 24h of creation. The server still enforces it. */
+  const canModifyNote = (n: BackendProgressNoteDto): boolean => {
+    if (String(n.coachId) !== String(session?.user.id)) return false
+    return nowMs - new Date(n.createdAt).getTime() <= 24 * 60 * 60 * 1000
   }
 
   const resetMeasureForm = () => {
     setEditingMeasureId(null)
-    setMeasuredOn(todayIso())
-    setMethod('BODY_COMPOSITION')
-    setWeightKg('')
-    setHeightCm('')
-    setBodyFatPct('')
-    setWaistCm('')
-    setHipCm('')
-    setMeasureNote('')
+    setMeasureForm(emptyMeasurementForm(todayIso()))
+    setMeasureErrors({})
   }
 
   const handleSaveMeasurement = async (event: FormEvent) => {
     event.preventDefault()
-    if (!selectedMemberId) return
-    const payload = {
-      measuredOn,
-      method,
-      weightKg: weightKg ? Number(weightKg) : undefined,
-      heightCm: heightCm ? Number(heightCm) : undefined,
-      bodyFatPct: bodyFatPct ? Number(bodyFatPct) : undefined,
-      waistCm: waistCm ? Number(waistCm) : undefined,
-      hipCm: hipCm ? Number(hipCm) : undefined,
-      note: measureNote.trim() || undefined,
-    }
-    if (
-      payload.weightKg === undefined &&
-      payload.heightCm === undefined &&
-      payload.bodyFatPct === undefined &&
-      payload.waistCm === undefined &&
-      payload.hipCm === undefined
-    ) {
-      setErrorMsg('Cần nhập ít nhất 1 chỉ số cơ thể (UC50).')
-      return
-    }
+    if (!selectedMemberId || isSavingMeasure) return
+    const { payload, errors } = buildMeasurementPayload(measureForm)
+    setMeasureErrors(errors)
+    if (!payload) return
+    const ctx = contextRef.current
+    const memberIdAtSubmit = selectedMemberId
+    const measureIdAtSubmit = editingMeasureId
     setIsSavingMeasure(true)
     setErrorMsg(null)
     try {
-      if (editingMeasureId) {
-        const updated = await updateBodyMeasurementApi(editingMeasureId, payload)
-        setMeasurements((prev) => prev.map((m) => (m.id === editingMeasureId ? updated : m)))
-        showToast({ variant: 'success', title: 'Đã cập nhật lần đo chỉ số cơ thể' })
+      const saved = measureIdAtSubmit
+        ? await updateBodyMeasurementApi(measureIdAtSubmit, payload)
+        : await createBodyMeasurementApi(memberIdAtSubmit, payload)
+      if (contextRef.current === ctx) {
+        setMeasurements((prev) =>
+          measureIdAtSubmit ? prev.map((m) => (m.id === measureIdAtSubmit ? saved : m)) : [saved, ...prev],
+        )
+        resetMeasureForm()
       } else {
-        const created = await createBodyMeasurementApi(selectedMemberId, payload)
-        setMeasurements((prev) => [created, ...prev])
-        showToast({ variant: 'success', title: 'Đã thêm lần đo chỉ số cơ thể mới' })
+        delete draftsRef.current[ctx]
       }
-      resetMeasureForm()
+      showToast({
+        variant: 'success',
+        title: measureIdAtSubmit
+          ? 'Đã cập nhật lần đo chỉ số cơ thể'
+          : 'Đã thêm lần đo chỉ số cơ thể mới',
+      })
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu chỉ số cơ thể.')
+      // The form keeps every value so the coach can fix the problem and retry (only inside this context).
+      const message = err instanceof Error ? err.message : 'Không thể lưu chỉ số cơ thể.'
+      if (contextRef.current === ctx) setErrorMsg(message)
+      else showToast({ variant: 'error', title: 'Không lưu được chỉ số cơ thể', description: message })
     } finally {
       setIsSavingMeasure(false)
     }
   }
 
   const handleDeleteMeasurement = async (id: number) => {
+    if (isDeleting) return
+    const ctx = contextRef.current
+    setIsDeleting(true)
     try {
       await deleteBodyMeasurementApi(id)
-      setMeasurements((prev) => prev.filter((m) => m.id !== id))
+      if (contextRef.current === ctx) {
+        setMeasurements((prev) => prev.filter((m) => m.id !== id))
+        setDeletingMeasureId(null)
+      }
       showToast({ variant: 'info', title: 'Đã xóa lần đo chỉ số cơ thể' })
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể xóa lần đo này.')
+      const message = err instanceof Error ? err.message : 'Không thể xóa lần đo này.'
+      if (contextRef.current === ctx) {
+        setErrorMsg(message)
+        setDeletingMeasureId(null)
+      } else {
+        showToast({ variant: 'error', title: 'Không xóa được lần đo', description: message })
+      }
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -296,9 +405,8 @@ export function CoachMemberProfilePage({
               value={selectedClassId}
               onChange={(e) => {
                 const nextCid = e.target.value
-                setSelectedClassId(nextCid)
                 const cls = classes.find((c) => String(c.id) === nextCid)
-                setSelectedMemberId(cls?.roster[0] ? String(cls.roster[0].memberId) : '')
+                selectContext(nextCid, cls?.roster[0] ? String(cls.roster[0].memberId) : '')
               }}
               className="h-[38px] min-w-[240px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary"
             >
@@ -314,7 +422,7 @@ export function CoachMemberProfilePage({
             <span>Học viên trong lớp</span>
             <select
               value={selectedMemberId}
-              onChange={(e) => setSelectedMemberId(e.target.value)}
+              onChange={(e) => selectContext(selectedClassId, e.target.value)}
               className="h-[38px] min-w-[240px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary"
             >
               {(selectedClass?.roster ?? []).map((m) => (
@@ -326,6 +434,32 @@ export function CoachMemberProfilePage({
           </label>
         </section>
 
+        {listError && (
+          <InlineBanner
+            variant="error"
+            title="Không tải được danh sách lớp"
+            description={listError}
+            actionLabel="Thử lại"
+            onAction={() => {
+              setListError(null)
+              setListReloadTick((t) => t + 1)
+            }}
+          />
+        )}
+        {memberLoadError && (
+          <InlineBanner
+            variant="error"
+            title="Không tải được hồ sơ học viên"
+            description={memberLoadError}
+            actionLabel="Thử lại"
+            onAction={() => setReloadTick((t) => t + 1)}
+          />
+        )}
+        {memberLoading && !memberLoadError && (
+          <p role="status" className="font-sans text-[13px] text-text-muted">
+            Đang tải hồ sơ học viên...
+          </p>
+        )}
         {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
 
         {/* Member Summary & PAR-Q+ Warning Banner */}
@@ -377,6 +511,35 @@ export function CoachMemberProfilePage({
                 description={profile.injuryNote}
               />
             ) : null}
+
+            <details
+              className="rounded-[6px] border border-border-default bg-bg-elevated p-[14px]"
+              data-testid="parq-details"
+            >
+              <summary className="cursor-pointer font-sans text-[13px] font-semibold text-text-primary">
+                Chi tiết 9 câu sàng lọc sức khỏe PAR-Q+
+              </summary>
+              <ol className="mt-[12px] flex flex-col gap-[8px]">
+                {PAR_Q_QUESTIONS.map((item, index) => {
+                  const answer = profile.healthDeclaration?.[index]
+                  const label =
+                    answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời / không áp dụng'
+                  return (
+                    <li
+                      key={item.key}
+                      className="flex flex-wrap items-start justify-between gap-[8px] font-sans text-[13px] leading-[1.5] text-text-secondary"
+                    >
+                      <span>
+                        {index + 1}. {item.question}
+                      </span>
+                      <strong className={answer === true ? 'text-status-warning' : 'text-text-primary'}>
+                        {label}
+                      </strong>
+                    </li>
+                  )
+                })}
+              </ol>
+            </details>
           </section>
         )}
 
@@ -480,29 +643,35 @@ export function CoachMemberProfilePage({
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-[8px] text-[11px] text-text-muted">
                           <span>
-                            {n.coachName} · {new Date(n.createdAt).toLocaleString('vi-VN')}
+                            {n.coachName} · <time dateTime={n.createdAt}>{formatDateTimeVn(n.createdAt)}</time>
                           </span>
-                          <div className="flex gap-[8px]">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingNoteId(n.id)
-                                setEditingNoteContent(n.content)
-                              }}
-                              className="cursor-pointer font-semibold text-brand-orange hover:underline"
-                            >
-                              Sửa
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void handleDeleteNote(n.id)
-                              }}
-                              className="cursor-pointer font-semibold text-rose-400 hover:underline"
-                            >
-                              Xóa
-                            </button>
-                          </div>
+                          {canModifyNote(n) ? (
+                            <div className="flex gap-[8px]">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNoteId(n.id)
+                                  setEditingNoteContent(n.content)
+                                }}
+                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-brand-orange hover:underline"
+                              >
+                                Sửa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingNoteId(n.id)}
+                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-rose-400 hover:underline"
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          ) : (
+                            <span>
+                              {String(n.coachId) === String(session?.user.id)
+                                ? 'Đã khóa sau 24 giờ'
+                                : 'Chỉ tác giả được sửa'}
+                            </span>
+                          )}
                         </div>
                       </>
                     )}
@@ -522,87 +691,70 @@ export function CoachMemberProfilePage({
               }}
               className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px] sm:grid-cols-3 lg:grid-cols-4"
             >
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
+              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
                 <span>Ngày đo *</span>
                 <input
                   type="date"
-                  value={measuredOn}
-                  onChange={(e) => setMeasuredOn(e.target.value)}
+                  value={measureForm.measuredOn}
+                  max={todayIso()}
+                  onChange={(e) => setMeasureForm((f) => ({ ...f, measuredOn: e.target.value }))}
                   className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
                 />
               </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
+              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
                 <span>Phương pháp</span>
                 <select
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as BackendMeasurementMethod)}
+                  value={measureForm.method}
+                  onChange={(e) => setMeasureForm((f) => ({ ...f, method: e.target.value }))}
                   className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
                 >
-                  <option value="BODY_COMPOSITION">Máy InBody</option>
-                  <option value="SCALE">Cân thường</option>
+                  <option value="BODY_COMPOSITION">Máy đo thành phần cơ thể</option>
+                  <option value="SCALE">Cân thông thường</option>
                   <option value="TAPE">Thước dây</option>
                   <option value="OTHER">Khác</option>
                 </select>
               </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
-                <span>Cân nặng (kg)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={weightKg}
-                  onChange={(e) => setWeightKg(e.target.value)}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
-                <span>Chiều cao (cm)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(e.target.value)}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
-                <span>Mỡ cơ thể (%)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={bodyFatPct}
-                  onChange={(e) => setBodyFatPct(e.target.value)}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
-                <span>Vòng eo (cm)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={waistCm}
-                  onChange={(e) => setWaistCm(e.target.value)}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
-                <span>Vòng hông (cm)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={hipCm}
-                  onChange={(e) => setHipCm(e.target.value)}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-secondary">
+              {MEASUREMENT_FIELDS.map((field) => (
+                <label
+                  key={field.key}
+                  className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary"
+                >
+                  <span>
+                    {field.label} ({field.unit})
+                  </span>
+                  <input
+                    type="text"
+                    inputMode={field.integer ? 'numeric' : 'decimal'}
+                    data-testid={`measure-${field.key}`}
+                    value={measureForm[field.key]}
+                    aria-invalid={Boolean(measureErrors[field.key])}
+                    onChange={(e) =>
+                      setMeasureForm((f) => ({ ...f, [field.key]: e.target.value }))
+                    }
+                    className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary aria-[invalid=true]:border-status-danger"
+                  />
+                  {measureErrors[field.key] && (
+                    <span role="alert" className="text-[12px] text-status-danger">
+                      {measureErrors[field.key]}
+                    </span>
+                  )}
+                </label>
+              ))}
+              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary sm:col-span-3 lg:col-span-4">
                 <span>Ghi chú</span>
                 <input
                   type="text"
-                  value={measureNote}
-                  onChange={(e) => setMeasureNote(e.target.value)}
+                  maxLength={MEASUREMENT_NOTE_MAX}
+                  value={measureForm.note}
+                  onChange={(e) => setMeasureForm((f) => ({ ...f, note: e.target.value }))}
                   className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
                 />
               </label>
+              {measureErrors.form && (
+                <p role="alert" className="font-sans text-[12px] text-status-danger sm:col-span-3 lg:col-span-4">
+                  {measureErrors.form}
+                </p>
+              )}
 
               <div className="flex items-end justify-end gap-[8px] sm:col-span-3 lg:col-span-4">
                 {editingMeasureId && (
@@ -635,6 +787,7 @@ export function CoachMemberProfilePage({
                       <th className="py-[8px] px-[8px]">BMI</th>
                       <th className="py-[8px] px-[8px]">Mỡ %</th>
                       <th className="py-[8px] px-[8px]">Eo/Hông</th>
+                      <th className="py-[8px] px-[8px]">Chỉ số khác</th>
                       <th className="py-[8px] pl-[8px] text-right">Thao tác (24h)</th>
                     </tr>
                   </thead>
@@ -642,7 +795,7 @@ export function CoachMemberProfilePage({
                     {measurements.map((m) => (
                       <tr key={m.id}>
                         <td className="py-[10px] pr-[10px] font-mono text-text-primary">
-                          {m.measuredOn}
+                          {formatDateVn(m.measuredOn)}
                         </td>
                         <td className="py-[10px] px-[8px] text-text-secondary">
                           {m.weightKg ? `${m.weightKg} kg` : '—'}
@@ -656,6 +809,16 @@ export function CoachMemberProfilePage({
                         <td className="py-[10px] px-[8px] text-text-secondary">
                           {m.waistHipRatio ?? '—'}
                         </td>
+                        <td className="py-[10px] px-[8px] text-[12px] text-text-secondary">
+                          {MEASUREMENT_FIELDS.filter(
+                            (f) =>
+                              !['weightKg', 'bodyFatPct'].includes(f.key) &&
+                              m[f.key] !== null &&
+                              m[f.key] !== undefined,
+                          )
+                            .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
+                            .join(' · ') || '—'}
+                        </td>
                         <td className="py-[10px] pl-[8px] text-right">
                           {m.canEdit ? (
                             <div className="flex justify-end gap-[8px]">
@@ -663,24 +826,17 @@ export function CoachMemberProfilePage({
                                 type="button"
                                 onClick={() => {
                                   setEditingMeasureId(m.id)
-                                  setMeasuredOn(m.measuredOn)
-                                  setWeightKg(m.weightKg ? String(m.weightKg) : '')
-                                  setHeightCm(m.heightCm ? String(m.heightCm) : '')
-                                  setBodyFatPct(m.bodyFatPct ? String(m.bodyFatPct) : '')
-                                  setWaistCm(m.waistCm ? String(m.waistCm) : '')
-                                  setHipCm(m.hipCm ? String(m.hipCm) : '')
-                                  setMeasureNote(m.note ?? '')
+                                  setMeasureForm(measurementFormFrom(m))
+                                  setMeasureErrors({})
                                 }}
-                                className="cursor-pointer font-semibold text-brand-orange hover:underline"
+                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-brand-orange hover:underline"
                               >
                                 Sửa
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  void handleDeleteMeasurement(m.id)
-                                }}
-                                className="cursor-pointer font-semibold text-rose-400 hover:underline"
+                                onClick={() => setDeletingMeasureId(m.id)}
+                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-rose-400 hover:underline"
                               >
                                 Xóa
                               </button>
@@ -697,6 +853,33 @@ export function CoachMemberProfilePage({
             )}
           </section>
         )}
+
+        <ConfirmDestructiveModal
+          open={deletingNoteId !== null}
+          title="Xóa nhận xét tiến độ"
+          description="Nhận xét này sẽ bị xóa khỏi hồ sơ học viên và không thể khôi phục từ giao diện."
+          confirmLabel={isDeleting ? 'ĐANG XÓA...' : 'XÓA NHẬN XÉT'}
+          cancelLabel="GIỮ LẠI"
+          onConfirm={() => {
+            if (deletingNoteId !== null) void handleDeleteNote(deletingNoteId)
+          }}
+          onCancel={() => {
+            if (!isDeleting) setDeletingNoteId(null)
+          }}
+        />
+        <ConfirmDestructiveModal
+          open={deletingMeasureId !== null}
+          title="Xóa lần đo chỉ số"
+          description="Lần đo này sẽ bị xóa khỏi lịch sử chỉ số cơ thể của học viên và không thể khôi phục từ giao diện."
+          confirmLabel={isDeleting ? 'ĐANG XÓA...' : 'XÓA LẦN ĐO'}
+          cancelLabel="GIỮ LẠI"
+          onConfirm={() => {
+            if (deletingMeasureId !== null) void handleDeleteMeasurement(deletingMeasureId)
+          }}
+          onCancel={() => {
+            if (!isDeleting) setDeletingMeasureId(null)
+          }}
+        />
 
         {isMessageModalOpen && selectedClass && selectedMemberId && (
           <SendClassMessageModal
