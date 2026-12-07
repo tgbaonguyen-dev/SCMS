@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import classBannerBoxing from '@/assets/images/class-banner-boxing.png'
-import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
+import coachSwimmingHiit from '@/assets/images/coach-swimming-hiit.jpg'
+import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
+import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
+import { resolveCoachAvatar } from '@/features/catalog/utils/coachAvatar'
 import {
   getPublicClassDetailApi,
   mapPublicClassDtoToUi,
@@ -26,13 +28,27 @@ export interface ClassDetailPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
+function resolveClassBanner(sportName: string, className: string): string {
+  const haystack = `${sportName} ${className}`.toLowerCase()
+  if (haystack.includes('bơi') || haystack.includes('swim')) {
+    return coachSwimmingHiit
+  }
+  if (haystack.includes('yoga') || haystack.includes('pilates')) {
+    return coachYogaPilates
+  }
+  return classBannerBoxing
+}
+
 /**
  * Screen: P03 · Chi tiết lớp & Đăng ký (Normal 29:158 + Full 80:4) | UC09, UC27
  */
 export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetailPageProps) {
-  const { isAuthenticated } = useAuth()
+  const { session, isAuthenticated } = useAuth()
   const { openClasses, enrollments, bookClass } = useMemberPortal()
   const { showToast } = useToast()
+
+  const isMember = isAuthenticated && session?.user.role === USER_ROLE.Member
+  const isStaff = isAuthenticated && session?.user.role !== USER_ROLE.Member
 
   const [bookingError, setBookingError] = useState<{
     message: string
@@ -40,6 +56,8 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   } | null>(null)
   const [detailedClass, setDetailedClass] = useState<OpenClassItem | null>(null)
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
+  const [confirmEnrollOpen, setConfirmEnrollOpen] = useState(false)
+  const [isBooking, setIsBooking] = useState(false)
 
   const targetClassId = classId ?? openClasses[0]?.id
 
@@ -49,9 +67,17 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
     const timer = window.setTimeout(() => {
       setIsLoadingDetail(true)
       void getPublicClassDetailApi(targetClassId, controller.signal)
-        .then((dto) => setDetailedClass(mapPublicClassDtoToUi(dto)))
-        .catch(() => setDetailedClass(null))
-        .finally(() => setIsLoadingDetail(false))
+        .then((dto) => {
+          if (!controller.signal.aborted) {
+            setDetailedClass(mapPublicClassDtoToUi(dto))
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setDetailedClass(null)
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsLoadingDetail(false)
+        })
     }, 0)
     return () => {
       window.clearTimeout(timer)
@@ -77,7 +103,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         </Button>
       </div>
     )
-    if (isAuthenticated) {
+    if (isMember) {
       return (
         <MemberPortalLayout
           activeNav="classes"
@@ -98,11 +124,23 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   }
 
   const remaining = Math.max(0, cls.capacity - cls.enrolledCount)
-  const isFull = remaining <= 0
-  const isAlmostFull = !isFull && remaining / cls.capacity <= 0.2
+  const badge = (cls.seatBadge ?? '').toUpperCase()
+  const isFull = badge === 'FULL' || remaining <= 0
+  const isAlmostFull =
+    !isFull &&
+    (badge === 'ALMOST_FULL' || (!badge && cls.capacity > 0 && remaining / cls.capacity <= 0.2))
   const isAlreadyEnrolled = enrollments.some(
     (item) => item.classId === cls.id && item.status === 'Enrolled',
   )
+
+  const sessionCountLabel = cls.totalSessions > 0 ? `${cls.totalSessions} BUỔI` : 'THEO LỊCH KHÓA'
+  const bannerImage = resolveClassBanner(cls.sportName, cls.name)
+  const coachAvatar = resolveCoachAvatar({
+    fullName: cls.coachName,
+    indexTag: cls.sportName,
+    sports: [cls.sportName],
+  })
+  const showCoachRating = cls.coachReviewCount >= 3 && cls.coachRating !== null
 
   const alternativeClasses = openClasses
     .filter((item) => item.id !== cls.id && item.enrolledCount < item.capacity)
@@ -113,45 +151,57 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
     })
     .slice(0, 3)
 
-  const handleBookClass = async () => {
+  const handleRequestEnroll = () => {
     setBookingError(null)
-
     if (!isAuthenticated) {
       showToast({
         variant: 'info',
         title: 'Vui lòng đăng nhập để đăng ký lớp',
         description: 'Bạn cần có tài khoản Học viên Kinetra để giữ chỗ học.',
       })
-      onNavigate(ROUTES.AUTH.LOGIN)
-      return
-    }
-
-    const result = await bookClass(cls.id)
-    if (!result.ok) {
-      setBookingError({
-        message: result.error ?? 'Không thể đăng ký lớp học này.',
-        existingOrderId: result.existingOrderId,
+      onNavigate(ROUTES.AUTH.LOGIN, {
+        returnTo: `/classes/${encodeURIComponent(cls.id)}`,
       })
       return
     }
+    setConfirmEnrollOpen(true)
+  }
 
-    if (result.data?.freeEnrolled) {
-      showToast({
-        variant: 'success',
-        title: `Đăng ký thành công ${cls.name}`,
-        description: 'Lớp miễn phí đã được ghi danh ngay lập tức vào lịch học của bạn.',
-      })
-      onNavigate(ROUTES.MEMBER.SCHEDULE)
-      return
-    }
+  const handleConfirmBookClass = async () => {
+    if (isBooking) return
+    setIsBooking(true)
+    setBookingError(null)
+    try {
+      const result = await bookClass(cls.id)
+      setConfirmEnrollOpen(false)
+      if (!result.ok) {
+        setBookingError({
+          message: result.error ?? 'Không thể đăng ký lớp học này.',
+          existingOrderId: result.existingOrderId,
+        })
+        return
+      }
 
-    if (result.data?.order) {
-      showToast({
-        variant: 'info',
-        title: `Đã tạo đơn ${result.data.order.orderCode}`,
-        description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
-      })
-      onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.order.id })
+      if (result.data?.freeEnrolled) {
+        showToast({
+          variant: 'success',
+          title: `Đăng ký thành công ${cls.name}`,
+          description: 'Lớp miễn phí đã được ghi danh ngay lập tức vào lịch học của bạn.',
+        })
+        onNavigate(ROUTES.MEMBER.SCHEDULE)
+        return
+      }
+
+      if (result.data?.order) {
+        showToast({
+          variant: 'info',
+          title: `Đã tạo đơn ${result.data.order.orderCode}`,
+          description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
+        })
+        onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.order.id })
+      }
+    } finally {
+      setIsBooking(false)
     }
   }
 
@@ -162,7 +212,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         <button
           type="button"
           onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-          className="transition-colors hover:text-brand-orange"
+          className="cursor-pointer transition-colors hover:text-brand-orange"
         >
           Lớp học
         </button>
@@ -256,7 +306,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             {cls.priceVnd === 0 ? '0 ₫' : formatVnd(cls.priceVnd)}
           </p>
           <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
-            Trọn khóa {cls.totalSessions} buổi · Không yêu cầu có gói thành viên.
+            Trọn khóa {sessionCountLabel.toLowerCase()} · Không yêu cầu có gói thành viên.
           </p>
 
           <Button type="button" variant="secondary" fullWidth disabled>
@@ -280,7 +330,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         <button
           type="button"
           onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-          className="transition-colors hover:text-brand-orange"
+          className="cursor-pointer transition-colors hover:text-brand-orange"
         >
           Lớp học
         </button>
@@ -294,16 +344,17 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         {/* Left Details Column (Figma 29:184) */}
         <div className="flex flex-col gap-[24px]">
           {/* Banner (Figma 29:186) */}
-          <div className="relative h-[240px] w-full overflow-hidden rounded-[4px] border border-border-subtle sm:h-[260px]">
+          <div className="relative h-[240px] w-full overflow-hidden rounded-[4px] border border-border-subtle bg-[#0a0a0a] sm:h-[260px]">
             <img
-              src={classBannerBoxing}
+              src={bannerImage}
               alt={cls.name}
-              className="h-full w-full object-cover"
+              className="h-full w-full scale-[1.03] object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-[rgba(8,8,8,0.25)] to-[rgba(8,8,8,0.95)]" />
             <div className="absolute inset-x-[24px] bottom-[24px] flex flex-col gap-[8px]">
               <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                {cls.sportName} · {cls.level} · {cls.totalSessions} BUỔI CHUẨN
+                {cls.sportName} · {cls.level}
+                {cls.totalSessions > 0 ? ` · ${cls.totalSessions} BUỔI HỌC` : ''}
               </p>
               <h2 className="font-display text-[30px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[38px]">
                 {cls.name}
@@ -322,72 +373,103 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           {/* Syllabus Section (Figma 29:193) */}
           <section className="flex flex-col gap-[14px] rounded-[4px] border border-border-subtle bg-bg-surface p-[24px]">
             <h3 className="font-display text-[20px] font-bold uppercase text-text-primary">
-              ĐỀ CƯƠNG KHÓA HỌC ({cls.totalSessions} BUỔI)
+              ĐỀ CƯƠNG KHÓA HỌC{cls.totalSessions > 0 ? ` (${cls.totalSessions} BUỔI)` : ''}
             </h3>
-            <div className="flex flex-col gap-[12px]">
-              {cls.syllabus.map((week) => (
-                <div
-                  key={week.label}
-                  className="grid grid-cols-1 gap-[6px] border-b border-border-subtle/60 pb-[10px] last:border-b-0 last:pb-0 sm:grid-cols-[160px_1fr] sm:gap-[16px]"
-                >
-                  <p className="font-sans text-[13px] font-medium text-brand-orange">
-                    {week.label}
-                  </p>
-                  <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                    {week.content}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {cls.syllabus.length === 0 ? (
+              <p className="font-sans text-[13px] text-text-muted">
+                Đề cương chi tiết sẽ được Huấn luyện viên gửi trước buổi khai giảng.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-[12px]">
+                {cls.syllabus.map((week) => (
+                  <div
+                    key={week.label}
+                    className="grid grid-cols-1 gap-[6px] border-b border-border-subtle/60 pb-[10px] last:border-b-0 last:pb-0 sm:grid-cols-[160px_1fr] sm:gap-[16px]"
+                  >
+                    <p className="font-sans text-[13px] font-medium text-brand-orange">
+                      {week.label}
+                    </p>
+                    <p className="whitespace-pre-wrap font-sans text-[14px] leading-[1.55] text-text-secondary">
+                      {week.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Preview Sessions Section (Figma 32:217) */}
           <section className="flex flex-col gap-[12px] rounded-[4px] border border-border-subtle bg-bg-surface p-[24px]">
             <h3 className="font-display text-[20px] font-bold uppercase text-text-primary">
-              LỊCH CÁC BUỔI DỰ KIẾN ({cls.previewSessions.length} BUỔI ĐẦU)
+              LỊCH CÁC BUỔI DỰ KIẾN (
+              {cls.previewSessions.length < cls.totalSessions
+                ? `${cls.previewSessions.length} / ${cls.totalSessions} BUỔI`
+                : `${cls.previewSessions.length} BUỔI`}
+              )
             </h3>
-            <div className="flex flex-col divide-y divide-border-subtle/60">
-              {cls.previewSessions.map((session) => (
-                <div
-                  key={session.index}
-                  className="grid grid-cols-2 gap-2 py-[10px] font-sans text-[13px] sm:grid-cols-4 sm:items-center"
-                >
-                  <span className="font-medium text-brand-orange">
-                    Buổi {String(session.index).padStart(2, '0')}
-                  </span>
-                  <span className="text-text-primary">{session.dayLabel}</span>
-                  <span className="text-text-secondary">{session.timeRange}</span>
-                  <span className="text-text-muted sm:text-right">{session.roomName}</span>
-                </div>
-              ))}
-            </div>
+            {cls.previewSessions.length === 0 ? (
+              <p className="font-sans text-[13px] text-text-muted">
+                Đang cập nhật lịch từng buổi học.
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y divide-border-subtle/60">
+                {cls.previewSessions.map((ses) => (
+                  <div
+                    key={ses.index}
+                    className="grid grid-cols-2 gap-2 py-[10px] font-sans text-[13px] sm:grid-cols-4 sm:items-center"
+                  >
+                    <span className="font-medium text-brand-orange">
+                      Buổi {String(ses.index).padStart(2, '0')}
+                    </span>
+                    <span className="text-text-primary">{ses.dayLabel}</span>
+                    <span className="text-text-secondary">{ses.timeRange}</span>
+                    <span className="text-text-muted sm:text-right">{ses.roomName}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Coach Mini Card (Figma 29:207) */}
-          <section className="flex flex-col gap-[16px] rounded-[4px] border border-border-subtle bg-bg-surface p-[20px] sm:flex-row sm:items-center">
-            <img
-              src={coachAvatarDefault}
-              alt={cls.coachName}
-              className="h-[72px] w-[72px] shrink-0 rounded-[4px] object-cover"
-            />
-            <div className="flex flex-col gap-[4px]">
-              <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-                Huấn luyện viên phụ trách
-              </p>
-              <p className="font-display text-[20px] font-bold uppercase text-text-primary">
-                {cls.coachName} · {cls.coachRating.toFixed(1).replace('.', ',')} / 5,0 (
-                {cls.coachReviewCount} đánh giá)
-              </p>
-              <p className="font-sans text-[13px] text-text-secondary">{cls.coachBio}</p>
+          <section className="flex flex-col justify-between gap-[16px] rounded-[4px] border border-border-subtle bg-bg-surface p-[20px] transition-colors hover:border-brand-orange/60 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-[16px]">
+              <img
+                src={coachAvatar}
+                alt={cls.coachName}
+                className="h-[72px] w-[72px] shrink-0 rounded-[4px] object-cover"
+              />
+              <div className="flex flex-col gap-[4px]">
+                <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
+                  Huấn luyện viên phụ trách
+                </p>
+                <p className="font-display text-[20px] font-bold uppercase text-text-primary">
+                  {cls.coachName}
+                  {showCoachRating
+                    ? ` · ${cls.coachRating!.toFixed(1).replace('.', ',')} / 5,0 (${cls.coachReviewCount} đánh giá)`
+                    : ''}
+                </p>
+                <p className="font-sans text-[13px] text-text-secondary">{cls.coachBio}</p>
+              </div>
             </div>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={(e) => {
+                e.stopPropagation()
+                if (cls.coachId) onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: cls.coachId })
+                else onNavigate(ROUTES.PUBLIC.COACHES)
+              }}
+            >
+              XEM HỒ SƠ HLV
+            </Button>
           </section>
         </div>
 
-        {/* Sticky Right Enroll Summary Card (Figma 29:213) */}
-        <aside className="sticky top-[24px] flex flex-col gap-[16px] rounded-[4px] border-[1.5px] border-brand-orange bg-bg-surface p-[28px]">
+        {/* Sticky Right Enroll Summary Card (top-[96px] clears 80px sticky PublicLayout navbar) */}
+        <aside className="sticky top-[96px] flex flex-col gap-[16px] rounded-[4px] border-[1.5px] border-brand-orange bg-bg-surface p-[28px]">
           <div className="flex items-center justify-between gap-2">
             <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-              TRỌN KHÓA {cls.totalSessions} BUỔI
+              TRỌN KHÓA {sessionCountLabel}
             </span>
             <StatusDot
               tone={isAlmostFull ? 'warning' : 'success'}
@@ -429,10 +511,10 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             </div>
             <div>
               <dt className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-                Phòng tập
+                Phòng tập &amp; Sĩ số
               </dt>
               <dd className="font-sans text-[13px] font-medium text-text-primary">
-                {cls.roomName} ({cls.roomLocation} · Sức chứa {cls.roomCapacity})
+                {cls.roomName} · Sĩ số tối đa {cls.capacity} học viên
               </dd>
             </div>
             <div>
@@ -462,7 +544,11 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             />
           ) : null}
 
-          {isAlreadyEnrolled ? (
+          {isStaff ? (
+            <p className="rounded-[3px] border border-border-subtle bg-bg-elevated px-3 py-2.5 text-center font-sans text-[12px] text-text-muted">
+              Nhân sự chỉ xem thông tin lớp học
+            </p>
+          ) : isAlreadyEnrolled ? (
             <Button
               type="button"
               variant="secondary"
@@ -472,23 +558,97 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               ĐÃ ĐĂNG KÝ · XEM LỊCH HỌC
             </Button>
           ) : (
-            <Button type="button" variant="primary" fullWidth onClick={handleBookClass}>
+            <Button
+              type="button"
+              variant="primary"
+              fullWidth
+              disabled={isBooking}
+              isLoading={isBooking}
+              loadingText="ĐANG XỬ LÝ..."
+              onClick={handleRequestEnroll}
+            >
               {cls.priceVnd === 0 ? 'ĐĂNG KÝ MIỄN PHÍ NGAY' : 'ĐĂNG KÝ LỚP NGAY'}
             </Button>
           )}
 
           <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
-            Không cần mua gói thành viên (BR-1).{' '}
+            Không cần mua gói thành viên.{' '}
             {cls.priceVnd === 0
-              ? 'Lớp 0 ₫ được xác nhận ghi danh ngay lập tức (FR-3.9).'
-              : 'Thanh toán VietQR giữ chỗ 15 phút. Không hoàn tiền khi học viên tự hủy (BR-5).'}
+              ? 'Lớp 0 ₫ được xác nhận ghi danh ngay lập tức.'
+              : 'Thanh toán VietQR giữ chỗ 15 phút. Không hoàn tiền khi học viên tự hủy.'}
           </p>
         </aside>
       </div>
+
+      {/* UC27 Enrollment Confirmation Modal */}
+      {confirmEnrollOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận đăng ký lớp học"
+        >
+          <div className="flex w-full max-w-[480px] flex-col gap-[16px] rounded-[6px] border border-border-strong bg-bg-elevated p-[24px]">
+            <div>
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-brand-orange">
+                XÁC NHẬN ĐĂNG KÝ LỚP HỌC
+              </p>
+              <h3 className="mt-1 font-display text-[22px] font-bold uppercase text-text-primary">
+                {cls.name}
+              </h3>
+            </div>
+
+            <div className="flex flex-col gap-[8px] rounded-[4px] border border-border-subtle bg-bg-surface p-[14px] font-sans text-[13px]">
+              <p className="text-text-secondary">
+                Lịch học: <strong className="text-text-primary">{cls.scheduleRuleLabel}</strong>
+              </p>
+              <p className="text-text-secondary">
+                Khai giảng:{' '}
+                <strong className="text-text-primary">{formatDateVn(cls.startDateIso)}</strong>
+              </p>
+              <p className="text-text-secondary">
+                Học phí trọn khóa:{' '}
+                <strong className="text-brand-orange">
+                  {cls.priceVnd === 0 ? '0 ₫ (Miễn phí)' : formatVnd(cls.priceVnd)}
+                </strong>
+              </p>
+            </div>
+
+            <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
+              {cls.priceVnd === 0
+                ? 'Bạn sẽ được ghi danh chính thức ngay sau khi xác nhận.'
+                : 'Hệ thống sẽ tạo đơn thanh toán VietQR giữ chỗ trong 15 phút. Lưu ý: không hoàn tiền khi học viên tự hủy sau khi đã thanh toán.'}
+            </p>
+
+            <div className="flex items-center justify-end gap-[10px] border-t border-border-divider pt-[12px]">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isBooking}
+                onClick={() => setConfirmEnrollOpen(false)}
+              >
+                HỦY
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={isBooking}
+                isLoading={isBooking}
+                loadingText="ĐANG ĐĂNG KÝ..."
+                onClick={() => {
+                  void handleConfirmBookClass()
+                }}
+              >
+                XÁC NHẬN ĐĂNG KÝ
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 
-  if (isAuthenticated) {
+  if (isMember) {
     return (
       <MemberPortalLayout
         activeNav="classes"

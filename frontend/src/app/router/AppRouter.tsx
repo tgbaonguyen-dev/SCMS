@@ -5,7 +5,6 @@ import { ROUTES } from '@/config/routes'
 import {
   LOGOUT_REASON,
   USER_ROLE,
-  type AuthSession,
   type LoginResponse,
   type LogoutReason,
 } from '@/features/auth/types/auth.types'
@@ -16,7 +15,6 @@ import { InternalPortalRoute } from './InternalPortalRoute'
 import { ActivateAccountPage } from '@/pages/auth/ActivateAccountPage'
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
-import { LoggedOutPage } from '@/pages/auth/LoggedOutPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
@@ -94,25 +92,8 @@ const managementPages = {
   [ROUTES.RECEPTION.SUPPORT]: SupportQueuePage,
 } as const
 
-function createPreviewMemberSession(): AuthSession {
-  return {
-    accessToken: 'dev-preview-session-token',
-    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-    mustChangePassword: false,
-    user: {
-      id: 'mock-member-001',
-      memberCode: 'M000123',
-      fullName: 'Nguyễn Minh Khôi',
-      email: 'khoi.nguyen@example.com',
-      phone: '0912345678',
-      role: USER_ROLE.Member,
-      permissions: [],
-    },
-  }
-}
-
 export function AppRouter() {
-  const { session, isAuthenticated, lastLogoutReason, setSession } = useAuth()
+  const { session, isAuthenticated, lastLogoutReason } = useAuth()
   const [pathname, setPathname] = useState<string>(() => window.location.pathname)
   const [prefillEmail, setPrefillEmail] = useState<string>('')
   const [routeState, setRouteState] = useState<RouteState>(readRouteState)
@@ -163,7 +144,6 @@ export function AppRouter() {
       [ROUTES.AUTH.ACTIVATE]: 'Kinetra — Kích hoạt tài khoản | SCMS',
       [ROUTES.AUTH.FORGOT_PASSWORD]: 'Kinetra — Quên mật khẩu | SCMS',
       [ROUTES.AUTH.CHANGE_PASSWORD]: 'Kinetra — Đổi mật khẩu | SCMS',
-      [ROUTES.AUTH.LOGGED_OUT]: 'Kinetra — Đã đăng xuất | SCMS',
       [ROUTES.MEMBER.HOME]: 'Kinetra — Tổng quan tập luyện | SCMS',
       [ROUTES.MEMBER.PROFILE]: 'Kinetra — Hồ sơ cá nhân & PAR-Q+ | SCMS',
       [ROUTES.MEMBER.MEMBERSHIPS]: 'Kinetra — Gói thành viên của tôi | SCMS',
@@ -252,14 +232,11 @@ export function AppRouter() {
     }
     if (reason !== LOGOUT_REASON.SessionExpired) {
       returnAfterExpiry.current = null
-      navigate(ROUTES.AUTH.LOGGED_OUT)
+      navigate(ROUTES.PUBLIC.HOME)
     }
   }, [navigate])
 
-  const handleStartDemoSession = useCallback(() => {
-    setSession(createPreviewMemberSession())
-    navigate(ROUTES.MEMBER.HOME)
-  }, [navigate, setSession])
+  const currentUrl = pathname + window.location.search
 
   // UC03 Alt 2 & UC06 R3: Staff with temporary password cannot access any other page until changed
   if (session?.mustChangePassword) {
@@ -288,19 +265,39 @@ export function AppRouter() {
   }
 
   const memberClassId = getDetailId(pathname, '/member/my-classes/')
+  const enrollmentResolveMatch = pathname.match(/^\/member\/enrollments\/([^/]+)\/resolve$/)
   const isMemberRoute = pathname !== ROUTES.MEMBER.CLASSES &&
-    (Boolean(memberClassId) || Object.values<string>(ROUTES.MEMBER).includes(pathname))
+    (Boolean(memberClassId) || Boolean(enrollmentResolveMatch) || Object.values<string>(ROUTES.MEMBER).includes(pathname))
   if (session && isMemberRoute && session.user.role !== USER_ROLE.Member) {
     return <ErrorPage status={403} onNavigate={navigate} />
   }
 
   if (memberClassId) {
     if (!isAuthenticated) {
-      return <LoginPage onNavigate={navigate} />
+      return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
     }
     return (
       <MyClassDetailPage
         classId={memberClassId}
+        onNavigate={navigate}
+        onLoggedOut={handleLoggedOut}
+      />
+    )
+  }
+
+  if (enrollmentResolveMatch) {
+    if (!isAuthenticated) {
+      return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
+    }
+    let resolvedNoticeId = enrollmentResolveMatch[1]
+    try {
+      resolvedNoticeId = decodeURIComponent(enrollmentResolveMatch[1])
+    } catch {
+      // keep raw segment
+    }
+    return (
+      <CancelledClassChoicePage
+        noticeId={resolvedNoticeId}
         onNavigate={navigate}
         onLoggedOut={handleLoggedOut}
       />
@@ -324,16 +321,16 @@ export function AppRouter() {
       return <ForgotPasswordPage onNavigate={navigate} />
 
     case ROUTES.AUTH.CHANGE_PASSWORD:
+      if (!isAuthenticated) {
+        return (
+          <LoginPage
+            returnTo={ROUTES.AUTH.CHANGE_PASSWORD}
+            onNavigate={navigate}
+            onResumeSession={resumeExpiredSession}
+          />
+        )
+      }
       return <ChangePasswordPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
-
-    case ROUTES.AUTH.LOGGED_OUT:
-      return (
-        <LoggedOutPage
-          reason={lastLogoutReason ?? LOGOUT_REASON.Manual}
-          onNavigate={navigate}
-          onStartDemoSession={import.meta.env.DEV ? handleStartDemoSession : undefined}
-        />
-      )
 
     case ROUTES.PUBLIC.HOME:
       return <LandingPage onNavigate={navigate} />
@@ -371,14 +368,14 @@ export function AppRouter() {
 
     case ROUTES.MEMBER.PROFILE:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <MemberProfilePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.MY_CLASSES:
     case ROUTES.MEMBER.MY_CLASS_DETAIL:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return (
         <MyClassDetailPage
@@ -390,13 +387,13 @@ export function AppRouter() {
 
     case ROUTES.MEMBER.HEALTH:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <HealthMetricsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.CANCELLED_CHOICE:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return (
         <CancelledClassChoicePage
@@ -408,7 +405,7 @@ export function AppRouter() {
 
     case ROUTES.MEMBER.SCHEDULE:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return (
         <MySchedulePage
@@ -422,37 +419,37 @@ export function AppRouter() {
 
     case ROUTES.MEMBER.RECEIPTS:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <MyReceiptsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.SHARED.NOTIFICATIONS:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <NotificationsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.SUPPORT:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <MySupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.HOME:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <MemberHomePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.MEMBERSHIPS:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return <MyMembershipsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.MEMBERSHIP_CHECKOUT:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return (
         <BuyMembershipConfirmPage
@@ -464,7 +461,7 @@ export function AppRouter() {
 
     case ROUTES.MEMBER.PAYMENT_QR:
       if (!isAuthenticated) {
-        return <LoginPage onNavigate={navigate} />
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
       return (
         <QrPaymentPage
@@ -501,7 +498,7 @@ export function AppRouter() {
     case ROUTES.MANAGER.HOME: {
       const staffRoute = internalRoutes.find((route) => route.path === pathname)
       if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
-      if (!session) return <LoginPage onNavigate={navigate} />
+      if (!session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       const Page = managementPages[pathname as keyof typeof managementPages]
       let content = Page ? <Page /> : (
         <h1 className="font-display text-[28px] font-bold leading-tight sm:text-[36px]">
@@ -670,7 +667,13 @@ export function AppRouter() {
     }
 
     case ROUTES.AUTH.LOGIN:
-      return <LoginPage onNavigate={navigate} onResumeSession={resumeExpiredSession} />
+      return (
+        <LoginPage
+          returnTo={routeState.returnTo}
+          onNavigate={navigate}
+          onResumeSession={resumeExpiredSession}
+        />
+      )
 
     case ROUTES.SHARED.NOT_FOUND:
     default:
