@@ -33,6 +33,8 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 
 ### Thanh toán và báo cáo (UC35–UC39)
 
+- UC35 ghi lượt cấp mã VietQR thành công và thời điểm bắt đầu chặn vào `audit_logs` theo tài khoản yêu cầu. Việc kiểm tra và cấp mã nằm trong cùng transaction với khóa PostgreSQL theo đơn và theo tài khoản. Hủy đơn hoặc khởi động lại API vẫn giữ lịch sử tính hạn mức.
+
 - `POST /api/orders/{id}/qr` tạo hoặc trả lại QR cùng hạn gốc của đơn; payOS dùng mã số ngẫu nhiên riêng ở `orderCode`, lưu trong `orders.qr_content` khi phát hành và nội dung chuyển khoản `DH` + ID dạng base36 (tối đa 8 ký tự). Mã đơn chính thức `DH` + 8 chữ số vẫn dùng để tra cứu và ghi biên nhận. `orders.qr_content` giữ dữ liệu QR và tài khoản nhận để trả lại đúng QR cũ. Webhook phải khớp cả mã số và `paymentLinkId` đã lưu ở `provider_ref`. QR cũ dùng ID nội bộ làm mã số. Hủy và đối soát qua `paymentLinkId`.
 - `IPaymentGateway` có bản payOS (HTTP, HMAC SHA-256 cho yêu cầu tạo QR và webhook) và bản giả lập chỉ dùng khi phát triển. Môi trường không phải Development bắt buộc `PayOs:Mode=PayOs` cùng khóa và URL cấu hình ngoài Git. Webhook công khai có giới hạn tần suất, chống ghi trùng bằng `payments.provider_txn_id`; `xmin` chặn cập nhật đồng thời trên đơn. Khi lấy lại chỗ, cập nhật `classes.updated_at` để kiểm tra `xmin` của lớp.
 - Giao dịch, trạng thái đơn, gói/ghi danh, biên nhận gốc, thông báo và nhật ký được lưu cùng một lần `SaveChangesAsync`. Email biên nhận A5 được gửi sau khi lưu: Hangfire retry cho SMTP, Pickup khi phát triển. Job Hangfire hết hạn đơn chạy mỗi phút, đối soát chạy mỗi 5 phút; `PaymentJobs:Enabled` mặc định bật ngoài Development và có thể bật trong Development để thử nghiệm.

@@ -88,7 +88,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `schedule.view_all` | Xem lịch toàn trung tâm | C, L | Bật |
 | | `class.roster_all` | Xem danh sách học viên mọi lớp | L | Bật |
 | Thanh toán | `payment.cash` | Thu tiền mặt | L | Bật |
-| | `payment.qr` | Tạo QR tại quầy | L | Bật |
+| | `payment.qr` | Tạo QR tại quầy. Với đơn do Lễ tân lập hộ, chỉ người lập được thao tác trong cổng Lễ tân | L | Bật |
 | | `receipt.print` | In hoặc xuất biên nhận | L | Bật |
 | | `receipt.void` | Hủy hoặc điều chỉnh biên nhận (cần `receipt.print`) | L | Tắt |
 | | `payment.resolve` | Xử lý đơn "Cần xử lý" | L | Bật |
@@ -140,7 +140,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Sự kiện | Người nhận | Kênh |
 |---|---|---|
 | Mã OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) | Người dùng | Email |
-| Hướng dẫn kích hoạt tài khoản do Lễ tân tạo | Học viên | Email |
+| OTP xác minh email khi đăng ký tại quầy | Học viên | Email |
 | Thanh toán thành công, biên nhận | Học viên | Email, ứng dụng |
 | Đăng ký lớp miễn phí thành công | Học viên | Ứng dụng |
 | Gói sắp hết hạn (trước 7 ngày) | Học viên | Email, ứng dụng |
@@ -168,7 +168,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 | Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi Email. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
 | Phân quyền, cấu hình | Đổi quyền của vai trò, khôi phục mặc định. Đổi giá trị cấu hình |
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, thiết bị, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
-| Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
+| Thanh toán | Cấp mã VietQR mới và bắt đầu chặn tạo mã khi vượt hạn mức (UC35). Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
 | Đào tạo | Sửa điểm danh hoặc kết quả sau hạn chốt |
 
 {{BANG:Phạm vi nhật ký thao tác}}

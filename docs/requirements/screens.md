@@ -39,6 +39,7 @@
 | M09 | Đánh giá lớp (modal) | Sao cho lớp, sao cho Huấn luyện viên, nhận xét | UC48 |
 | M10 | Chọn phương án lớp bị hủy ✔ | Hoàn tiền hoặc chọn lớp khác, hiển thị chênh lệch | UC33 |
 | M11 | Biên nhận của tôi ✔ | Danh sách, xem chi tiết, tải PDF | UC38 |
+| – | Lịch sử giao dịch ✔ | Giao dịch VietQR, tiền mặt và mã QR chờ, hủy, hết hạn của học viên đang đăng nhập | UC35, UC36 |
 | M12 | Phiếu hỗ trợ của tôi ✔ | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
 
 > **Hiện trạng triển khai M02, M03 (`SCMS-24`, PR `#63`, 04/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
@@ -58,11 +59,11 @@
 |---|---|---|---|
 | R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào". **Chờ API tìm thành viên.** | UC10 |
 | R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa. **Chờ API hồ sơ, sửa, khóa/mở khóa và đổi Email tại quầy.** | UC10, UC08, UC11, UC16 |
-| R03 | Thêm thành viên | Form đăng ký hộ. **Bị chặn, chưa triển khai** vì thiếu API đăng ký hộ và API chi tiết thành viên cho R02 | UC09 |
-| R04 | Bán gói | Chọn gói, tóm tắt ngày, chọn QR hoặc tiền mặt. **Chờ chọn thành viên thật, VietQR và xác nhận thu tiền mặt.** | UC15 |
+| R03 | Thêm thành viên | Xác minh OTP qua email, cấp mật khẩu tạm qua email và đổi khi đăng nhập lần đầu, chọn bán gói hoặc đăng ký lớp ngay tại quầy | UC09 |
+| R04 | Bán gói | Chọn học viên và gói, tạo đơn và hiển thị VietQR tại quầy. Thu tiền mặt từ danh sách đơn. | UC15 |
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
-| R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; in, xuất, hủy/điều chỉnh biên nhận | UC38 |
+| R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; mở chi tiết và QR qua mã đơn. Đơn lập hộ chỉ hiện cho Lễ tân lập đơn và Quản lý trong cổng nhân viên. In, xuất, hủy/điều chỉnh biên nhận | UC38 |
 | R08 | Cần xử lý | Đơn cần xử lý, giao dịch trả trùng, đăng ký chờ hoàn tiền; chấp nhận, chuyển lớp, ghi nhận hoàn | UC37 |
 | R09 | Điểm danh hộ | Chọn buổi, danh sách học viên, trạng thái | UC42 |
 | R10 | Phiếu hỗ trợ | Chỉ đọc. Hàng đợi có phân trang, lọc theo loại/trạng thái, làm mới danh sách và chi tiết đang chọn, xem lịch sử phản hồi. Xử lý phiếu và tạo hộ còn ngoài phạm vi triển khai hiện tại. | UC17 |
@@ -101,6 +102,7 @@
 | G13 | Chặn phòng | Danh sách, tạo/sửa/hủy chặn, hàng đợi buổi cần xử lý (BE 2 bước `UC25` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC25 |
 | G14 | Ngày nghỉ lễ | Danh sách, thêm/sửa/xóa, xử lý buổi bị ảnh hưởng gồm dời xuống cuối khóa (BE 2 bước `UC26` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC26 |
 | G15 | Báo cáo | 4 tab: Thành viên, Lớp, Doanh thu, Điểm danh; lọc ngày; xuất Excel/PDF | UC39 |
+| – | Lịch sử giao dịch ✔ | Giao dịch VietQR, tiền mặt và trạng thái mã QR của toàn trung tâm | UC35, UC36 |
 | G16 | Nhật ký thao tác | Lọc theo thời gian, người, loại, đối tượng | UC40 |
 | G17 | Cấu hình hệ thống | Các nhóm cấu hình, giờ mở cửa | UC41 |
 | G18 | Đánh giá lớp và Huấn luyện viên | Danh sách đánh giá chi tiết | UC48 |

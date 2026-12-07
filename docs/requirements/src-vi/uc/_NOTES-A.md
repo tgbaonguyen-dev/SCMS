@@ -24,7 +24,7 @@
 - UC08: Học viên tự đổi Email thì mọi phiên bị thu hồi và phải đăng nhập lại bằng Email mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên.
 - UC09: Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn Email hoặc SĐT nếu từ khóa khớp định dạng.
 - UC09: Email trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
-- UC09: Email hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, thư được xếp hàng gửi lại.
+- UC09: Chỉ tạo tài khoản Hoạt động khi OTP được xác minh và khách đặt mật khẩu thành công. Phiên làm việc vẫn thuộc Lễ tân.
 - UC10: Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự.
 - UC10: Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn.
 - UC10: Thành viên đã có lượt vào trong 30 phút gần nhất thì hệ thống hỏi "Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?" với nút "Ghi thêm" và "Hủy".

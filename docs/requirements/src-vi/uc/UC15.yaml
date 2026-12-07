@@ -27,7 +27,7 @@ main:
     system: Thanh toán thành công. Đơn chuyển Đã thanh toán, gói chuyển Đang hiệu lực (bắt đầu hôm nay) hoặc Chờ hiệu lực (nối tiếp). Phát hành biên nhận, gửi thông báo qua email và ứng dụng.
 alt:
   - from: 1
-    actor: Lễ tân bán gói cho một tài khoản Chưa kích hoạt, ví dụ vừa tạo ở UC09.
+    actor: Lễ tân bán gói cho một tài khoản Chưa kích hoạt đã tồn tại.
     system: Xử lý như luồng cơ bản từ bước 2. Học viên xem được gói sau khi kích hoạt tài khoản (UC02).
   - from: 6
     actor: ""

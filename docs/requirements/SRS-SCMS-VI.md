@@ -499,7 +499,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | Mã | Yêu cầu |
 |---|---|
 | FR-1.1 | Học viên tự đăng ký bằng **Email** (định danh duy nhất, không phân biệt hoa thường), xác minh bằng **OTP qua Email**, rồi đặt mật khẩu |
-| FR-1.2 | Lễ tân đăng ký hộ khách bằng Email. Hệ thống gửi OTP qua Email để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
+| FR-1.2 | Lễ tân đăng ký hộ khách bằng Email. Khách xác minh OTP qua Email, nhận mật khẩu tạm riêng qua email và đổi khi đăng nhập lần đầu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
 | FR-1.3 | Đăng nhập bằng Email và mật khẩu. OTP gồm 6 chữ số, gửi qua Email, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi Email. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
 | FR-1.4 | Số điện thoại (SĐT) là thông tin liên hệ **tùy chọn** (không bắt buộc, không dùng để đăng nhập hay gửi SMS) |
 | FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
@@ -568,7 +568,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả |
+| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả. Mỗi tài khoản được cấp tối đa 3 mã mới trong 15 phút gần nhất, kể cả mã của đơn đã hủy. Khi vượt hạn mức, tài khoản phải chờ ít nhất 5 phút như quy định tại UC35 |
 | FR-3.2 | Thanh toán bằng **QR VietQR**. Khách trả xong thì đơn **tự chuyển** "Đã thanh toán" qua webhook, không cần Lễ tân xác nhận |
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |
@@ -758,7 +758,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 2. Hệ thống kiểm tra Email chưa được dùng, rồi gửi OTP qua Email.
 3. Người dùng nhập OTP. Sai quá 5 lần hoặc quá 5 phút thì phải yêu cầu mã mới.
 4. Người dùng đặt mật khẩu. Tài khoản chuyển sang `Hoạt động`.
-5. Tài khoản do Lễ tân tạo nằm ở trạng thái `Chưa kích hoạt` cho đến khi khách tự nhập OTP và đặt mật khẩu (UC02). Trong lúc đó khách vẫn mua gói và đăng ký lớp tại quầy được.
+5. Sau khi xác minh OTP, tài khoản do Lễ tân tạo có trạng thái Hoạt động. Khách nhận mật khẩu tạm qua email và đổi ở lần đăng nhập đầu. Lễ tân tiếp tục bán gói hoặc đăng ký lớp.
 
 > **[Chỗ chèn hình]** Biểu đồ hoạt động, hai làn: Khách/Lễ tân và Hệ thống.
 
@@ -1418,19 +1418,19 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Lễ tân (chính, quyền <code>member.register</code>); Dịch vụ Email (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách nhận Email hướng dẫn để tự kích hoạt sau.</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách xác minh OTP qua email và nhận mật khẩu tạm qua email, bắt buộc đổi khi đăng nhập lần đầu.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách đến quầy muốn mua gói hoặc đăng ký lớp nhưng chưa có tài khoản. Lễ tân chọn &quot;Thêm thành viên&quot;.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Lễ tân đã đăng nhập và có quyền <code>member.register</code>.<br>2. Khách cung cấp Email và thông tin cá nhân.</td></tr>
-<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tài khoản Học viên Chưa kích hoạt được tạo, có mã thành viên. Thao tác được ghi nhật ký. Khách nhận Email hướng dẫn kích hoạt.<br>2. Thất bại: không có tài khoản nào được tạo.</td></tr>
+<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tài khoản Học viên ở trạng thái Hoạt động, có mã thành viên và mật khẩu tạm riêng do hệ thống sinh. Hệ thống ghi nhật ký. Lễ tân tiếp tục dùng phiên hiện tại.<br>2. Thất bại: không có tài khoản nào được tạo.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.2, FR-1.5</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên&quot; và chọn &quot;Thêm thành viên&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Email, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Người liên hệ khẩn cấp và nút &quot;Lưu&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập thông tin của khách và chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên&quot; và chọn &quot;Thêm thành viên&quot;.</td><td>Hiển thị biểu mẫu Họ tên, Email, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Người liên hệ khẩn cấp và nút gửi OTP.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập thông tin của khách và chọn gửi OTP.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Tính tuổi theo ngày sinh. Dưới 16 tuổi thì kiểm tra đã có người liên hệ khẩn cấp. Kiểm tra Email chưa thuộc tài khoản nào (không phân biệt hoa thường).</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Tạo tài khoản Học viên Chưa kích hoạt, sinh mã thành viên, lưu hồ sơ, ghi nhật ký.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Gửi Email hướng dẫn kích hoạt tới Email của khách.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Báo &quot;Đã thêm thành viên&quot;. Hiển thị hồ sơ thành viên mới gồm mã thành viên, trạng thái Chưa kích hoạt, nút &quot;Bán gói&quot; và &quot;Đăng ký lớp&quot;.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Gửi OTP đến địa chỉ email của khách.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khách nhập OTP nhận qua email.</td><td>Kiểm tra OTP và cho phép hoàn tất đăng ký khi xác minh thành công.</td></tr>
+<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Lễ tân xác nhận tạo tài khoản.</td><td>Tạo tài khoản Hoạt động, lưu hồ sơ, sinh mã thành viên, gửi mật khẩu tạm qua email và ghi nhật ký. Lễ tân tiếp tục bán gói hoặc đăng ký lớp.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi tra cứu ở UC10 không thấy thành viên, Lễ tân chọn &quot;Thêm thành viên&quot; từ kết quả tìm kiếm.</td><td>Hiển thị biểu mẫu như bước 1, điền sẵn Email hoặc SĐT nếu từ khóa tìm kiếm khớp định dạng. Tiếp tục bước 2 của luồng cơ bản.</td></tr>
@@ -1440,15 +1440,15 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi nhập thông tin khách, Lễ tân bỏ trống trường bắt buộc hoặc nhập sai định dạng.</td><td>Báo lỗi tại trường đó, không lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi lưu, khách dưới 16 tuổi mà Lễ tân chưa nhập người liên hệ khẩn cấp.</td><td>Báo &quot;Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp&quot;, không lưu. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu, Lễ tân nhập Email đã thuộc một tài khoản.</td><td>Báo &quot;Email đã được đăng ký&quot;, không tạo tài khoản. Nếu đó là tài khoản Học viên thì kèm liên kết tới hồ sơ thành viên. Lễ tân sửa Email và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gửi Email hướng dẫn kích hoạt, Dịch vụ Email báo lỗi. Tài khoản vẫn được tạo, thư hướng dẫn được xếp hàng gửi lại (NFR-18). Tiếp tục bước 6 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu, Lễ tân nhập Email đã thuộc một tài khoản.</td><td>Báo &quot;Email đã được đăng ký&quot;, không tạo tài khoản. Lễ tân sửa Email và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi khách chưa nhận được OTP, nhập sai mã hoặc mã hết hạn, hệ thống cho phép thử lại hoặc gửi lại theo giới hạn OTP. Quay lại bước 4 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Tài khoản do Lễ tân tạo ở trạng thái Chưa kích hoạt. Khách tự kích hoạt bằng UC02 (FR-1.2).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Chỉ tạo tài khoản sau khi xác minh đúng email và cấp mật khẩu tạm qua email. Bằng chứng xác minh chỉ được dùng một lần (FR-1.2).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tài khoản Chưa kích hoạt không đăng nhập được, nhưng mua gói và đăng ký lớp tại quầy được (FR-1.2).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Email là định danh duy nhất (không phân biệt hoa thường). Mỗi Email chỉ thuộc một tài khoản.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Số điện thoại là thông tin liên hệ tùy chọn, không bắt buộc (FR-1.4).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Thư hướng dẫn kích hoạt gửi qua Email. Tạo tài khoản Học viên được ghi nhật ký.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Việc tạo tài khoản được ghi nhật ký theo người thực hiện. Học viên có thể đăng nhập ngay trên thiết bị của mình.</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Mã thành viên do hệ thống sinh theo dạng M + 6 chữ số, không đổi.</td></tr>
 </table>
 
@@ -1465,6 +1465,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | 5 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0912345678 |
 | 6 | Tên người liên hệ khẩn cấp |  | Có nếu dưới 16 tuổi | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Trần Văn Hùng |
 | 7 | SĐT người liên hệ khẩn cấp |  | Có nếu dưới 16 tuổi | 10 chữ số, bắt đầu bằng 0 | 0987654321 |
+| 8 | Mã OTP | Mã xác minh gửi đến email của khách | Có | 6 chữ số và còn hiệu lực |  |
 
 <a id="table-2-25"></a>
 
@@ -1796,7 +1797,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Thanh toán thành công. Đơn chuyển Đã thanh toán, gói chuyển Đang hiệu lực (bắt đầu hôm nay) hoặc Chờ hiệu lực (nối tiếp). Phát hành biên nhận, gửi thông báo qua email và ứng dụng.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Lễ tân bán gói cho một tài khoản Chưa kích hoạt, ví dụ vừa tạo ở UC09.</td><td>Xử lý như luồng cơ bản từ bước 2. Học viên xem được gói sau khi kích hoạt tài khoản (UC02).</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Lễ tân bán gói cho một tài khoản Chưa kích hoạt đã tồn tại.</td><td>Xử lý như luồng cơ bản từ bước 2. Học viên xem được gói sau khi kích hoạt tài khoản (UC02).</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi đơn đã Hết hạn và gói đã chuyển Đã hủy, tiền về đúng số tiền của đơn (qua webhook hoặc đối soát, UC35). Hệ thống tự hoàn tất (FR-3.6). Đơn chuyển từ Hết hạn sang Đã thanh toán. Gói chuyển từ Đã hủy sang Đang hiệu lực hoặc Chờ hiệu lực, ngày bắt đầu và ngày hết hạn tính lại theo chuỗi gói của Học viên lúc nhận tiền, không kiểm tra lại trần 180 ngày. Phát hành biên nhận, gửi thông báo qua email và ứng dụng. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
@@ -3091,18 +3092,21 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2"></td><td>Khi nhận webhook hoặc kết quả đối soát, đơn đã Đã thanh toán bằng một giao dịch khác, ví dụ Lễ tân đã thu tiền mặt (UC36) rồi tiền QR khách chuyển trước đó vẫn về. Đơn, gói và đăng ký giữ nguyên, không phát hành thêm biên nhận. Lưu giao dịch, đánh dấu Trả trùng và đưa vào danh sách cần xử lý. Thông báo cho Quản lý và Lễ tân qua ứng dụng. Trả kết quả thành công cho Dịch vụ thanh toán. Xử lý tiếp ở UC37. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi webhook tới đúng lúc Học viên hủy đơn (UC28) hoặc Lễ tân xác nhận thu tiền mặt (UC36), hệ thống khóa đơn và giữ thao tác ghi trước. Webhook ghi trước thì đơn Đã thanh toán, thao tác hủy hoặc thu tiền mặt bị từ chối. Hủy ghi trước thì khoản tiền xử lý như tiền về khi đơn đã hủy (đơn chuyển Cần xử lý). Thu tiền mặt ghi trước thì khoản tiền QR xử lý như trả trùng (giao dịch Trả trùng). Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Mã đơn chính thức vẫn là &quot;DH&quot; + 8 chữ số. Với payOS, <code>orderCode</code> là mã số riêng được lưu cùng QR; nội dung chuyển khoản là &quot;DH&quot; + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống đối chiếu mã số và liên kết payOS đã lưu để xác định đơn.</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R8</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R9</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R10</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
-<tr><td style="text-align:center">R11</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
-<tr><td style="text-align:center">R12</td><td colspan="3">Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Với đơn do Lễ tân lập hộ, chỉ Lễ tân đã lập đơn và Quản lý được mở chi tiết hoặc cấp lại mã còn hạn từ cổng nhân viên. Lễ tân khác không thấy đơn trong danh sách và không được truy cập trực tiếp bằng mã đơn. Học viên vẫn xem được đơn của chính mình.</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Quản lý được xem lịch sử giao dịch toàn trung tâm. Học viên chỉ được xem lịch sử của mình. Lịch sử gồm các khoản đã nhận qua VietQR hoặc tiền mặt và mã QR đang chờ, đã hủy hoặc hết hạn. Mỗi dòng cho biết mã giao dịch nếu đã nhận tiền, số tiền, thời điểm cấp QR nếu có, thời điểm thanh toán nếu có và trạng thái.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Mỗi tài khoản yêu cầu được cấp tối đa 3 mã VietQR mới trong 15 phút gần nhất, kể cả khi đơn đã hủy. Lần xin mã mới thứ tư bị từ chối và bắt đầu thời gian chờ 5 phút. Chỉ cấp tiếp khi hết thời gian chờ và còn lượt trong cửa sổ 15 phút. Xin lại trong lúc chờ không kéo dài thời gian chặn. Xem lại mã cũ hoặc tạo mã thất bại không tính lượt (FR-3.1).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Mã đơn chính thức vẫn là &quot;DH&quot; + 8 chữ số. Với payOS, <code>orderCode</code> là mã số riêng được lưu cùng QR; nội dung chuyển khoản là &quot;DH&quot; + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống đối chiếu mã số và liên kết payOS đã lưu để xác định đơn.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
+<tr><td style="text-align:center">R9</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
+<tr><td style="text-align:center">R10</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R11</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R12</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R13</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
+<tr><td style="text-align:center">R14</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
+<tr><td style="text-align:center">R15</td><td colspan="3">Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).</td></tr>
 </table>
 
 <a id="table-2-76"></a>
@@ -3161,11 +3165,12 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi Lễ tân xác nhận đã thu, webhook QR của đơn đã được ghi nhận trước (đơn bị khóa, thao tác ghi trước được giữ). Báo &quot;Đơn đã được thanh toán&quot;, không ghi nhận tiền mặt, Lễ tân trả lại tiền cho khách. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi Lễ tân xác nhận đã thu, đơn vừa hết hạn hoặc vừa bị hủy. Báo &quot;Đơn không còn chờ thanh toán, vui lòng tạo đơn mới&quot;, không ghi nhận tiền mặt. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Lễ tân chỉ thu tiền mặt khi có quyền <code>payment.cash</code>. Không có quyền thì nút bị ẩn và API trả lỗi 403.</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Không thu một phần. Không lưu tiền thừa thành số dư vì hệ thống không có ví (BR-11).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Người thu được lưu để lập báo cáo tiền mặt theo người thu theo ngày (FR-3.11).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Thu tiền mặt luôn được ghi nhật ký.</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Thu tiền mặt và webhook cùng khóa đơn, chỉ thao tác ghi trước được giữ (NFR-2). Webhook ghi trước thì không thu tiền mặt. Thu tiền mặt ghi trước thì tiền QR về sau là giao dịch Trả trùng, xử lý ở UC37 (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Khoản tiền mặt đã ghi nhận xuất hiện trong lịch sử giao dịch của Quản lý và Học viên sở hữu đơn. Số tiền giao dịch là số tiền thu sau khi trả tiền thừa.</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Lễ tân chỉ thu tiền mặt khi có quyền <code>payment.cash</code>. Không có quyền thì nút bị ẩn và API trả lỗi 403.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Không thu một phần. Không lưu tiền thừa thành số dư vì hệ thống không có ví (BR-11).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Người thu được lưu để lập báo cáo tiền mặt theo người thu theo ngày (FR-3.11).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Thu tiền mặt luôn được ghi nhật ký.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Thu tiền mặt và webhook cùng khóa đơn, chỉ thao tác ghi trước được giữ (NFR-2). Webhook ghi trước thì không thu tiền mặt. Thu tiền mặt ghi trước thì tiền QR về sau là giao dịch Trả trùng, xử lý ở UC37 (FR-3.6).</td></tr>
 </table>
 
 <a id="table-2-78"></a>
@@ -4187,7 +4192,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `schedule.view_all` | Xem lịch toàn trung tâm | C, L | Bật |
 | | `class.roster_all` | Xem danh sách học viên mọi lớp | L | Bật |
 | Thanh toán | `payment.cash` | Thu tiền mặt | L | Bật |
-| | `payment.qr` | Tạo QR tại quầy | L | Bật |
+| | `payment.qr` | Tạo QR tại quầy. Với đơn do Lễ tân lập hộ, chỉ người lập được thao tác trong cổng Lễ tân | L | Bật |
 | | `receipt.print` | In hoặc xuất biên nhận | L | Bật |
 | | `receipt.void` | Hủy hoặc điều chỉnh biên nhận (cần `receipt.print`) | L | Tắt |
 | | `payment.resolve` | Xử lý đơn "Cần xử lý" | L | Bật |
@@ -4249,7 +4254,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Sự kiện | Người nhận | Kênh |
 |---|---|---|
 | Mã OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) | Người dùng | Email |
-| Hướng dẫn kích hoạt tài khoản do Lễ tân tạo | Học viên | Email |
+| OTP xác minh email khi đăng ký tại quầy | Học viên | Email |
 | Thanh toán thành công, biên nhận | Học viên | Email, ứng dụng |
 | Đăng ký lớp miễn phí thành công | Học viên | Ứng dụng |
 | Gói sắp hết hạn (trước 7 ngày) | Học viên | Email, ứng dụng |
@@ -4281,7 +4286,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 | Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi Email. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
 | Phân quyền, cấu hình | Đổi quyền của vai trò, khôi phục mặc định. Đổi giá trị cấu hình |
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, thiết bị, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
-| Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
+| Thanh toán | Cấp mã VietQR mới và bắt đầu chặn tạo mã khi vượt hạn mức (UC35). Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
 | Đào tạo | Sửa điểm danh hoặc kết quả sau hạn chốt |
 
 <a id="table-2-114"></a>
@@ -4573,7 +4578,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 23 | UC08 | Học viên tự đổi Email thì mọi phiên bị thu hồi và phải đăng nhập lại bằng Email mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên. |
 | 24 | UC09 | Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn Email hoặc SĐT nếu từ khóa khớp định dạng. |
 | 25 | UC09 | Email trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi. |
-| 26 | UC09 | Email hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, thư được xếp hàng gửi lại. |
+| 26 | UC09 | Chỉ tạo tài khoản Hoạt động khi OTP được xác minh và khách đặt mật khẩu thành công. Phiên làm việc vẫn thuộc Lễ tân. |
 | 27 | UC10 | Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự. |
 | 28 | UC10 | Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn. |
 | 29 | UC10 | Thành viên đã có lượt vào trong 30 phút gần nhất thì hệ thống hỏi "Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?" với nút "Ghi thêm" và "Hủy". |

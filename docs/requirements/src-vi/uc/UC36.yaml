@@ -51,6 +51,7 @@ exc:
     actor: Lễ tân không có quyền `payment.cash` mở đơn của khách.
     system: Nút "Thu tiền mặt" bị ẩn, gọi trực tiếp API thì nhận lỗi 403. Use case kết thúc.
 rules:
+  - Khoản tiền mặt đã ghi nhận xuất hiện trong lịch sử giao dịch của Quản lý và Học viên sở hữu đơn. Số tiền giao dịch là số tiền thu sau khi trả tiền thừa.
   - Lễ tân chỉ thu tiền mặt khi có quyền `payment.cash`. Không có quyền thì nút bị ẩn và API trả lỗi 403.
   - Không thu một phần. Không lưu tiền thừa thành số dư vì hệ thống không có ví (BR-11).
   - Người thu được lưu để lập báo cáo tiền mặt theo người thu theo ngày (FR-3.11).
