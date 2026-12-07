@@ -67,6 +67,7 @@ public class PaymentService : IPaymentService
             throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
         }
 
+        await EnsureDeskOrderAccessAsync(order.Id, ct);
         DateTime now = DateTime.UtcNow;
         if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= now)
         {
@@ -211,6 +212,7 @@ public class PaymentService : IPaymentService
     public async Task<OrderQrDto> CreateQrAsync(int id, CancellationToken ct = default)
     {
         OrderQrDto result = null!;
+        DateTime? retryAt = null;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
             await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{id}", innerCt);
@@ -223,6 +225,7 @@ public class PaymentService : IPaymentService
             if (order.MemberId != _currentUser.UserId)
             {
                 await EnsureStaffPermissionAsync("payment.qr", innerCt);
+                await EnsureDeskOrderAccessAsync(order.Id, innerCt);
             }
 
             if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow)
@@ -237,14 +240,69 @@ public class PaymentService : IPaymentService
                     throw new BusinessException("Số tiền không phù hợp với giới hạn của cổng thanh toán.");
                 }
 
+                await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr-account:{_currentUser.UserId}", innerCt);
+                DateTime now = DateTime.UtcNow;
+                if (order.ExpiresAt <= now)
+                {
+                    throw new ConflictException("Đơn không còn chờ thanh toán.");
+                }
+                retryAt = await GetQrRetryAtAsync(order, now, innerCt);
+                if (retryAt.HasValue)
+                {
+                    // Commit the first denial before returning HTTP 429.
+                    return;
+                }
                 PaymentQr qr = await _gateway.CreateQrAsync(order.Id, order.Amount, order.ExpiresAt, innerCt);
                 order.ProviderRef = qr.ProviderRef;
                 order.QrContent = JsonSerializer.Serialize(qr);
+                RecordQrAction(order, _qrIssued, DateTime.UtcNow);
                 await _unitOfWork.SaveChangesAsync(innerCt);
             }
             result = OrderQrDto.From(order);
         }, ct);
+        if (retryAt.HasValue)
+        {
+            int seconds = Math.Max(1, (int)Math.Ceiling((retryAt.Value - DateTime.UtcNow).TotalSeconds));
+            throw new RateLimitException(
+                $"Bạn đã đạt giới hạn 3 mã VietQR trong 15 phút. Vui lòng thử lại sau {seconds} giây.", seconds);
+        }
         return result;
+    }
+
+    private const string _qrIssued = "PAYMENT_QR_ISSUED";
+    private const string _qrBlocked = "PAYMENT_QR_BLOCKED";
+
+    private async Task<DateTime?> GetQrRetryAtAsync(Order order, DateTime now, CancellationToken ct)
+    {
+        var events = await _payments.GetRecentOrderActionsAsync(_currentUser.UserId, [_qrIssued, _qrBlocked], now.AddMinutes(-15), ct);
+        var thirdMostRecent = events.Where(log => log.Action == _qrIssued).Skip(2).FirstOrDefault();
+        DateTime? cooldownEnd = events.FirstOrDefault(log => log.Action == _qrBlocked)?.CreatedAt.AddMinutes(5);
+        if (thirdMostRecent == null)
+        {
+            return cooldownEnd > now ? cooldownEnd : null;
+        }
+
+        if (events[0].Action == _qrIssued)
+        {
+            RecordQrAction(order, _qrBlocked, now);
+            await _unitOfWork.SaveChangesAsync(ct);
+            cooldownEnd = now.AddMinutes(5);
+        }
+        DateTime windowEnd = thirdMostRecent.CreatedAt.AddMinutes(15);
+        return cooldownEnd > windowEnd ? cooldownEnd : windowEnd;
+    }
+
+    private void RecordQrAction(Order order, string action, DateTime now)
+    {
+        _payments.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = action,
+            EntityType = "ORDER",
+            EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = order.OrderCode,
+            CreatedAt = now
+        });
     }
 
     public async Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default)
@@ -530,9 +588,23 @@ public class PaymentService : IPaymentService
         if (order.MemberId != _currentUser.UserId)
         {
             await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "receipt.print"], ct);
+            await EnsureDeskOrderAccessAsync(order.Id, ct);
         }
 
         return OrderDto.From(order);
+    }
+
+    public async Task<PagedResult<TransactionHistoryDto>> GetTransactionHistoryAsync(int? page, int? pageSize, CancellationToken ct)
+    {
+        int? memberId = _currentUser.RoleCode switch
+        {
+            RoleCodes.Member => _currentUser.UserId,
+            RoleCodes.Manager => null,
+            _ => throw new ForbiddenException()
+        };
+        var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
+        var (items, count) = await _payments.GetTransactionHistoryAsync(memberId, safePage, safeSize, ct);
+        return new PagedResult<TransactionHistoryDto>(items.Select(TransactionHistoryDto.From).ToList(), safePage, safeSize, count);
     }
 
     public async Task<PagedResult<OrderDto>> GetOrdersAsync(DateOnly? date, string? status,
@@ -567,7 +639,7 @@ public class PaymentService : IPaymentService
         var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
         DateTime? fromUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(date.Value) : null;
         DateTime? toUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(date.Value) : null;
-        var (items, count) = await _payments.GetOrdersAsync(memberId, fromUtc, toUtc,
+        var (items, count) = await _payments.GetOrdersAsync(memberId, ReceptionistId, fromUtc, toUtc,
             status, orderType, safePage, safeSize, ct);
         return new PagedResult<OrderDto>(items.Select(OrderDto.From).ToList(), safePage, safeSize, count);
     }
@@ -689,7 +761,7 @@ public class PaymentService : IPaymentService
             throw new BusinessException("Loại mục cần xử lý không hợp lệ.");
         }
 
-        IReadOnlyList<ReviewItemRow> rows = await _payments.GetReviewItemsAsync(ct);
+        IReadOnlyList<ReviewItemRow> rows = await _payments.GetReviewItemsAsync(ReceptionistId, ct);
         if (type != null)
         {
             rows = rows.Where(row => row.Type == type).ToList();
@@ -715,6 +787,7 @@ public class PaymentService : IPaymentService
             throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
         }
 
+        await EnsureDeskOrderAccessAsync(order.Id, ct);
         if (order.Status != OrderStatuses.NeedsReview)
         {
             throw new ConflictException("Mục này đã được xử lý.");
@@ -909,6 +982,7 @@ public class PaymentService : IPaymentService
                 throw new NotFoundException("Không tìm thấy đơn cần hoàn tiền.");
             }
 
+            await EnsureDeskOrderAccessAsync(order.Id, ct);
             if (order.Status != OrderStatuses.NeedsReview)
             {
                 throw new ConflictException("Đơn không còn cần xử lý.");
@@ -929,6 +1003,7 @@ public class PaymentService : IPaymentService
                 throw new NotFoundException("Không tìm thấy giao dịch trả trùng.");
             }
 
+            await EnsureDeskOrderAccessAsync(duplicate.OrderId, ct);
             if (duplicate.DuplicateResolvedAt != null)
             {
                 throw new ConflictException("Giao dịch trả trùng đã được xử lý.");
@@ -1165,6 +1240,17 @@ public class PaymentService : IPaymentService
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length is < 5 or > 500)
         {
             throw new BusinessException("Lý do phải từ 5 đến 500 ký tự.");
+        }
+    }
+
+    private int? ReceptionistId => _currentUser.RoleCode == RoleCodes.Receptionist ? _currentUser.UserId : null;
+
+    private async Task EnsureDeskOrderAccessAsync(int orderId, CancellationToken ct)
+    {
+        if (ReceptionistId is int receptionistId &&
+            !await _payments.CanReceptionistAccessOrderAsync(orderId, receptionistId, ct))
+        {
+            throw new ForbiddenException();
         }
     }
 

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using SCMS.Domain.Entities;
 
@@ -237,6 +238,235 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         string signature = Convert.ToHexStringLower(HMACSHA256.HashData(
             Encoding.UTF8.GetBytes("payment-integration-checksum"), Encoding.UTF8.GetBytes(data)));
         return new { success = true, data = new { orderCode = orderId, amount, reference }, signature };
+    }
+
+    [PostgresFact]
+    public async Task QrQuotaCountsCancelledOrdersAndStartsOnlyOneCooldown()
+    {
+        await SeedMembershipOrderAsync();
+        await SeedQrAccountAsync(9700);
+        string token = await LoginAsync("qr9700@example.test");
+        for (int id = 9701; id <= 9703; id++)
+        {
+            await SeedQuotaOrderAsync(id, 9700);
+            string route = $"/api/orders/{id}";
+            Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, route + "/qr", token)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, route + "/qr", token)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Post, route + "/cancel", token)).StatusCode);
+        }
+        await SeedQuotaOrderAsync(9704, 9700);
+        for (int retry = 0; retry < 2; retry++)
+        {
+            using var denied = await SendAsync(HttpMethod.Post, "/api/orders/9704/qr", token);
+            Assert.Equal(HttpStatusCode.TooManyRequests, denied.StatusCode);
+            var body = await denied.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(body.GetProperty("retryAfterSeconds").GetInt32() >= 300);
+            Assert.Equal(body.GetProperty("retryAfterSeconds").GetInt32(), denied.Headers.RetryAfter!.Delta!.Value.TotalSeconds);
+        }
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from audit_logs where actor_id=9700 and action='PAYMENT_QR_BLOCKED'"));
+        Assert.Equal(3, await _fixture.CountAsync("select count(*) from orders where member_id=9700 and qr_content is not null and status='CANCELLED'"));
+        Assert.Equal(1, await _fixture.CountAsync("select count(*) from orders where id=9704 and provider_ref is null and qr_content is null"));
+    }
+
+    [PostgresFact]
+    public async Task QrQuotaSerializesDifferentOrdersAndLetsOtherAccountsCreateCodes()
+    {
+        await SeedMembershipOrderAsync();
+        await SeedQrAccountAsync(9710, "MANAGER");
+        string staff = await LoginAsync("qr9710@example.test");
+        for (int id = 9711; id <= 9714; id++)
+        {
+            await SeedQrAccountAsync(id);
+            await SeedQuotaOrderAsync(id, id);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, "/api/orders/9711/qr", staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, "/api/orders/9712/qr", staff)).StatusCode);
+        int[] ids = [9713, 9714];
+        var responses = await Task.WhenAll(ids.Select(id => SendAsync(HttpMethod.Post, $"/api/orders/{id}/qr", staff)));
+        int winner = ids[Array.FindIndex(responses, r => r.StatusCode == HttpStatusCode.OK)];
+        int denied = ids[Array.FindIndex(responses, r => r.StatusCode == HttpStatusCode.TooManyRequests)];
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/orders/{winner}/qr", staff)).StatusCode);
+        string member = await LoginAsync($"qr{denied}@example.test");
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/orders/{denied}/qr", member)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task QrQuotaRequiresBothTheFiveMinuteCooldownAndARollingWindowSlot()
+    {
+        await SeedMembershipOrderAsync();
+        for (int id = 9720; id <= 9722; id++)
+        {
+            await SeedQrAccountAsync(id);
+            await SeedQuotaOrderAsync(id, id);
+            int oldestMinutes = id == 9721 ? 12 : 16;
+            int blockedMinutes = id == 9720 ? 4 : 6;
+            await _fixture.ExecuteAsync("""
+                insert into audit_logs(actor_id,entity_type,action,created_at) values
+                (@id,'ORDER','PAYMENT_QR_ISSUED',now()-@oldest*interval '1 minute'),
+                (@id,'ORDER','PAYMENT_QR_ISSUED',now()-interval '10 minutes'),
+                (@id,'ORDER','PAYMENT_QR_ISSUED',now()-interval '9 minutes'),
+                (@id,'ORDER','PAYMENT_QR_BLOCKED',now()-@blocked*interval '1 minute')
+                """, ("id", id), ("oldest", oldestMinutes), ("blocked", blockedMinutes));
+            string token = await LoginAsync($"qr{id}@example.test");
+            using var response = await SendAsync(HttpMethod.Post, $"/api/orders/{id}/qr", token);
+            Assert.Equal(id == 9722 ? HttpStatusCode.OK : HttpStatusCode.TooManyRequests, response.StatusCode);
+            if (id != 9722)
+            {
+                int expectedSeconds = id == 9720 ? 60 : 180;
+                Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, expectedSeconds - 10, expectedSeconds);
+            }
+        }
+    }
+
+    [PostgresFact]
+    public async Task TransactionHistoryRejectsAnonymousReceptionistAndCoach()
+    {
+        await SeedMembershipOrderAsync();
+        const string route = "/api/transactions";
+        using var anonymous = await _fixture.Client.GetAsync(route);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        await SeedQrAccountAsync(9730, "RECEPTIONIST");
+        await SeedQrAccountAsync(9731, "COACH");
+        foreach (int id in new[] { 9730, 9731 })
+        {
+            string token = await LoginAsync($"qr{id}@example.test");
+            using var denied = await SendAsync(HttpMethod.Get, route, token);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+    }
+
+    [PostgresFact]
+    public async Task TransactionHistoryScopesRowsAndUsesActualQrAndPaymentTimes()
+    {
+        await SeedMembershipOrderAsync();
+        await SeedQrAccountAsync(9740);
+        await SeedQrAccountAsync(9741);
+        await SeedQuotaOrderAsync(9742, 9740);
+        await _fixture.ExecuteAsync("""
+            update orders set qr_content='first', status='NEEDS_REVIEW' where id=9742;
+            insert into audit_logs(entity_type,entity_code,action,created_at)
+            values ('ORDER','DH00009742','PAYMENT_QR_ISSUED','2026-01-03T01:00:00Z');
+            insert into payments(order_id,method,amount,provider_txn_id,received_at,is_duplicate) values
+            (9742,'VIETQR',77000,'TX-9742','2026-01-03T01:01:00Z',false),
+            (9742,'VIETQR',19000,'TX-9742-B','2026-01-03T01:02:00Z',true);
+            """);
+        await SeedQuotaOrderAsync(9743, 9740);
+        await _fixture.ExecuteAsync("""
+            update orders set status='PAID',qr_content='closed-at-counter' where id=9743;
+            insert into payments(id,order_id,method,amount,cash_received,received_at)
+            values (9743,9743,'CASH',100000,150000,'2026-01-01T01:00:00Z');
+            """);
+        await SeedQuotaOrderAsync(9744, 9741);
+        await _fixture.ExecuteAsync("update orders set qr_content='other-member' where id=9744");
+        await SeedQuotaOrderAsync(9745, 9740); // No QR and no money received.
+
+        const string route = "/api/transactions";
+        string member = await LoginAsync("qr9740@example.test");
+        using var response = await SendAsync(HttpMethod.Get, route + "?memberId=9741", member);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(4, body.GetProperty("totalCount").GetInt32());
+        var items = body.GetProperty("items").EnumerateArray().ToArray();
+        var first = items.Single(x => x.GetProperty("transactionCode").GetString() == "TX-9742");
+        Assert.Equal(77000, first.GetProperty("amount").GetInt64());
+        Assert.Equal("NEEDS_REVIEW", first.GetProperty("status").GetString());
+        Assert.Equal(new DateTime(2026, 1, 3, 1, 0, 0, DateTimeKind.Utc), first.GetProperty("qrCreatedAt").GetDateTime());
+        Assert.Equal(first.GetProperty("qrCreatedAt").GetDateTime().AddMinutes(1), first.GetProperty("paidAt").GetDateTime());
+        var duplicate = items.Single(x => x.GetProperty("transactionCode").GetString() == "TX-9742-B");
+        Assert.Equal("DUPLICATE", duplicate.GetProperty("status").GetString());
+        var cash = items.Single(x => x.GetProperty("method").GetString() == "CASH");
+        Assert.Equal("GD00009743", cash.GetProperty("transactionCode").GetString());
+        Assert.Equal(100000, cash.GetProperty("amount").GetInt64());
+        Assert.Equal(JsonValueKind.Null, cash.GetProperty("qrCreatedAt").ValueKind);
+        var cancelled = items.Single(x => x.GetProperty("transactionCode").ValueKind == JsonValueKind.Null);
+        Assert.Equal("CANCELLED", cancelled.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, cancelled.GetProperty("paidAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cancelled.GetProperty("qrCreatedAt").ValueKind);
+
+        using var next = await SendAsync(HttpMethod.Get, route + "?page=2&pageSize=1", member);
+        var nextPage = await next.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(4, nextPage.GetProperty("totalCount").GetInt32());
+        Assert.Equal(items[1].GetRawText(), nextPage.GetProperty("items")[0].GetRawText());
+        string manager = await LoginAsync("payment-manager@example.test");
+        using var all = await SendAsync(HttpMethod.Get, route + "?pageSize=100", manager);
+        var managerRows = (await all.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(managerRows, x => x.GetProperty("transactionCode").GetString() == "TX-9742");
+        Assert.Contains(managerRows, x => x.GetProperty("orderCode").GetString() == "DH00009744" && x.GetProperty("status").GetString() == "PENDING");
+        await _fixture.ExecuteAsync("update orders set expires_at=now()-interval '1 second' where id=9744");
+        string other = await LoginAsync("qr9741@example.test");
+        using var expired = await SendAsync(HttpMethod.Get, route, other);
+        var expiredRows = (await expired.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.Equal("EXPIRED", Assert.Single(expiredRows.EnumerateArray()).GetProperty("status").GetString());
+        await _fixture.ExecuteAsync("update orders set status='CANCELLED' where id=9744");
+        using var closed = await SendAsync(HttpMethod.Get, route, other);
+        var closedRows = (await closed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.Equal("CANCELLED", Assert.Single(closedRows.EnumerateArray()).GetProperty("status").GetString());
+    }
+
+    [PostgresFact]
+    public async Task ReceptionistOrdersAreScopedToTheirCreatorAtTheDesk()
+    {
+        await SeedMembershipOrderAsync();
+        await SeedQrAccountAsync(9780, "RECEPTIONIST");
+        await SeedQrAccountAsync(9781, "RECEPTIONIST");
+        await SeedQrAccountAsync(9782);
+        await SeedQuotaOrderAsync(9783, 9782);
+        await _fixture.ExecuteAsync("update orders set created_by=9780 where id=9783");
+        string creator = await LoginAsync("qr9780@example.test");
+        string colleague = await LoginAsync("qr9781@example.test");
+        string manager = await LoginAsync("payment-manager@example.test");
+        string member = await LoginAsync("qr9782@example.test");
+
+        const string order = "/api/orders/9783";
+        foreach (string token in new[] { creator, manager, member })
+        {
+            using var detail = await SendAsync(HttpMethod.Get, order, token);
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            using var qr = await SendAsync(HttpMethod.Post, order + "/qr", token);
+            Assert.Equal(HttpStatusCode.OK, qr.StatusCode);
+        }
+
+        using var denied = await SendAsync(HttpMethod.Get, order, colleague);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var deniedQr = await SendAsync(HttpMethod.Post, order + "/qr", colleague);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedQr.StatusCode);
+        using var deniedCash = await SendAsync(HttpMethod.Post, order + "/cash", colleague, new { amountReceived = 100000 });
+        Assert.Equal(HttpStatusCode.Forbidden, deniedCash.StatusCode);
+
+        await _fixture.ExecuteAsync("update orders set status='NEEDS_REVIEW' where id=9783");
+        await SeedQuotaOrderAsync(9784, 9782);
+        await _fixture.ExecuteAsync("update orders set created_by=9782 where id=9784");
+        using var visible = await SendAsync(HttpMethod.Get, "/api/orders?memberId=9782&pageSize=1", colleague);
+        var page = await visible.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(9784, page.GetProperty("items")[0].GetProperty("id").GetInt32());
+
+        using var queue = await SendAsync(HttpMethod.Get, "/api/billing/needs-action?type=ORDER&pageSize=100", colleague);
+        Assert.Equal(HttpStatusCode.OK, queue.StatusCode);
+        var rows = (await queue.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.DoesNotContain(rows.EnumerateArray(), row => row.GetProperty("id").GetInt32() == 9783);
+        using var resolve = await SendAsync(HttpMethod.Post, "/api/billing/needs-action/9783/resolve", colleague,
+            new { action = "ACCEPT" });
+        Assert.Equal(HttpStatusCode.Forbidden, resolve.StatusCode);
+    }
+
+    private async Task SeedQrAccountAsync(int id, string role = "MEMBER")
+    {
+        await _fixture.ExecuteAsync("""
+            insert into users(id,email,full_name,role_id,password_hash)
+            select @id, @email, 'QR quota test', (select id from roles where code=@role), password_hash from users where id=9902;
+            insert into member_profiles(user_id,member_code,date_of_birth,gender) values (@id,@code,'2000-01-01','FEMALE')
+            """, ("id", id), ("email", $"qr{id}@example.test"), ("role", role), ("code", $"M{id:D6}"));
+    }
+
+    private async Task SeedQuotaOrderAsync(int id, int memberId)
+    {
+        await _fixture.ExecuteAsync("""
+            insert into memberships(id,member_id,plan_id,duration_days,start_date,end_date,price,status)
+            values (@id,@member,9903,30,current_date,current_date+29,100000,'PENDING_PAYMENT');
+            insert into orders(id,order_code,member_id,order_type,membership_id,amount,status,expires_at)
+            values (@id,@code,@member,'MEMBERSHIP',@id,100000,'PENDING',now()+interval '15 minutes')
+            """, ("id", id), ("code", $"DH{id:D8}"), ("member", memberId));
     }
 
     private async Task SeedMembershipOrderAsync()

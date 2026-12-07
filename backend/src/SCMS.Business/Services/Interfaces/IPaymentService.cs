@@ -6,6 +6,7 @@ namespace SCMS.Business.Services.Interfaces;
 
 public interface IPaymentService
 {
+    Task<PagedResult<TransactionHistoryDto>> GetTransactionHistoryAsync(int? page, int? pageSize, CancellationToken ct = default);
     Task<CashPaymentResultDto> PayCashAsync(int id, CashPaymentRequest request, CancellationToken ct = default);
     Task CancelMembershipOrderAsync(int id, CancellationToken ct = default);
     Task<OrderQrDto> CreateQrAsync(int id, CancellationToken ct = default);

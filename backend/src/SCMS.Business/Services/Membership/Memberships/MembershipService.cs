@@ -111,6 +111,7 @@ public class MembershipService : IMembershipService
             throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
         }
 
+        OrderMemberValidation.CheckEmergencyContact(member.MemberProfile);
         MembershipPlan plan = await LoadActivePlanAsync(request.PlanId, ct);
         PurchaseMembershipResultDto result = null!;
 

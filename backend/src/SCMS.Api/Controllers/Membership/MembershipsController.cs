@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.Memberships;
 using SCMS.Domain.Entities;
@@ -26,7 +27,7 @@ public class MembershipsController : ControllerBase
         return Ok(result);
     }
 
-    // TODO: tighten non-member callers to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
+    [ReceptionPermission("membership.sell")]
     [HttpPost("preview")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<MembershipPreviewDto>> Preview(
@@ -37,7 +38,7 @@ public class MembershipsController : ControllerBase
         return Ok(preview);
     }
 
-    // TODO: tighten non-member callers to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
+    [ReceptionPermission("membership.sell")]
     [HttpPost("purchase")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<PurchaseMembershipResultDto>> Purchase(

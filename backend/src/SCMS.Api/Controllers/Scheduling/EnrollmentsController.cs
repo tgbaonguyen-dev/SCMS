@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Scheduling.Enrollments;
 using SCMS.Domain.Entities;
@@ -18,7 +19,7 @@ public class EnrollmentsController : ControllerBase
         _enrollmentService = enrollmentService;
     }
 
-    // TODO: tighten non-member callers to [RequirePermission("enrollment.create")] once dynamic RBAC (UC13) merges.
+    [ReceptionPermission("enrollment.create")]
     [HttpPost]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<EnrollmentResultDto>> Enroll(

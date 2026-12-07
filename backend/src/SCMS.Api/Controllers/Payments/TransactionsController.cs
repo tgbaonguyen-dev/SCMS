@@ -1,0 +1,28 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SCMS.Business.Common.Pagination;
+using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Payments;
+using SCMS.Domain.Entities;
+
+namespace SCMS.Api.Controllers.Payments;
+
+[ApiController]
+[Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Member)]
+[Route("api/transactions")]
+public class TransactionsController : ControllerBase
+{
+    private readonly IPaymentService _payments;
+
+    public TransactionsController(IPaymentService payments)
+    {
+        _payments = payments;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<PagedResult<TransactionHistoryDto>>> GetHistory(
+        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+    {
+        return Ok(await _payments.GetTransactionHistoryAsync(page, pageSize, ct));
+    }
+}
