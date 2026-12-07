@@ -86,6 +86,9 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false)
   const formErrorRef = useRef<HTMLDivElement>(null)
+  const emergencyNameInputRef = useRef<HTMLInputElement>(null)
+  const promptParam = new URLSearchParams(window.location.search).get('prompt')
+  const [dismissedPrompt, setDismissedPrompt] = useState(false)
 
   const applyProfile = useCallback((data: MemberProfile) => {
     setProfile(data)
@@ -133,6 +136,13 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
   useEffect(() => {
     if (formError) formErrorRef.current?.scrollIntoView({ block: 'nearest' })
   }, [formError])
+
+  useEffect(() => {
+    if (profile && promptParam === 'emergency-contact') {
+      emergencyNameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      emergencyNameInputRef.current?.focus()
+    }
+  }, [profile, promptParam])
 
   const under16 = isUnder16(dateOfBirth)
   const missingContact =
@@ -236,13 +246,13 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
   const handleEmailChanged = (newEmail: string) => {
     setIsEmailModalOpen(false)
-    clearSession(LOGOUT_REASON.SessionExpired)
+    clearSession(LOGOUT_REASON.EmailChanged)
     showToast({
       variant: 'success',
       title: 'Đã đổi Email đăng nhập',
       description: `Vui lòng đăng nhập lại bằng Email mới: ${newEmail}`,
     })
-    onLoggedOut(LOGOUT_REASON.SessionExpired)
+    onLoggedOut(LOGOUT_REASON.EmailChanged)
   }
 
   const layoutProps = {
@@ -325,6 +335,24 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             description={formError}
           />
         </div>
+      ) : null}
+
+      {!dismissedPrompt && promptParam === 'activated' ? (
+        <InlineBanner
+          variant="success"
+          title="Kích hoạt tài khoản thành công"
+          description="Chào mừng bạn đến với Kinetra! Hãy kiểm tra thông tin cá nhân và hoàn tất khai báo sức khỏe PAR-Q+ trước khi tập luyện."
+          actionLabel="Đã hiểu"
+          onAction={() => setDismissedPrompt(true)}
+        />
+      ) : null}
+
+      {!dismissedPrompt && promptParam === 'emergency-contact' ? (
+        <InlineBanner
+          variant="warning"
+          title="Cần bổ sung người liên hệ khẩn cấp"
+          description="Học viên dưới 16 tuổi cần điền đầy đủ Họ tên và Số điện thoại người liên hệ khẩn cấp bên dưới trước khi mua gói thành viên hoặc đăng ký lớp."
+        />
       ) : null}
 
       {missingContact ? (
@@ -477,6 +505,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   Tên người liên hệ {under16 ? <span className="text-brand-orange">*</span> : null}
                 </label>
                 <input
+                  ref={emergencyNameInputRef}
                   id="profile-em-name"
                   aria-invalid={Boolean(fieldErrors.emergencyContactName)}
                   aria-describedby={fieldErrors.emergencyContactName ? 'profile-em-name-error' : undefined}
@@ -537,16 +566,6 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 </span>
               </span>
             </label>
-
-            <Button
-              type="submit"
-              variant="primary"
-              className="self-start"
-              isLoading={isSaving}
-              loadingText="ĐANG LƯU HỒ SƠ..."
-            >
-              LƯU THAY ĐỔI HỒ SƠ
-            </Button>
           </fieldset>
         </form>
 
@@ -588,6 +607,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         value={health}
         onChange={setHealth}
         hasHealthFlag={profile.hasHealthFlag}
+        healthDeclaredAt={profile.healthDeclaredAt}
         noteError={fieldErrors.healthNotes}
         isSaving={isSaving}
       />

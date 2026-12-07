@@ -18,6 +18,7 @@ export interface BackendSessionResultMetricDto {
 export interface BackendMemberSessionResultDto {
   sessionId: number
   seqNo: number
+  startsAt?: string | null
   completionLevel: number
   notes?: string | null
   metrics: BackendSessionResultMetricDto[]
@@ -71,6 +72,7 @@ export interface BackendMemberClassTrainingSummaryDto {
   trainingPlans: BackendTrainingPlanDto[]
   progressNotes: BackendProgressNoteDto[]
   messages: BackendCoachMessageDto[]
+  myReview?: BackendClassReviewDto | null
 }
 
 export interface CreateClassReviewRequestDto {

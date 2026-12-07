@@ -69,13 +69,20 @@ export function LoginPage({ returnTo, onNavigate, onResumeSession }: LoginPagePr
   } = useLoginForm({ onSuccess: handleLoginSuccess })
 
   const expiredBanner: LoginBannerState | null =
-    lastLogoutReason === LOGOUT_REASON.SessionExpired
+    lastLogoutReason === LOGOUT_REASON.EmailChanged
       ? {
-          variant: LOGIN_BANNER_VARIANT.Warning,
-          title: 'Phiên đăng nhập đã hết hạn',
-          description: 'Vui lòng đăng nhập lại bằng địa chỉ email và mật khẩu của bạn.',
+          variant: LOGIN_BANNER_VARIANT.Info,
+          title: 'Đã đổi Email đăng nhập thành công',
+          description:
+            'Toàn bộ phiên đăng nhập trên các thiết bị khác đã được thu hồi. Vui lòng đăng nhập lại bằng địa chỉ Email mới của bạn.',
         }
-      : null
+      : lastLogoutReason === LOGOUT_REASON.SessionExpired
+        ? {
+            variant: LOGIN_BANNER_VARIANT.Warning,
+            title: 'Phiên đăng nhập đã hết hạn',
+            description: 'Vui lòng đăng nhập lại bằng địa chỉ email và mật khẩu của bạn.',
+          }
+        : null
 
   const activeBanner = formBanner ?? expiredBanner
 

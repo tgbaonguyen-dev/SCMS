@@ -87,6 +87,7 @@ export const LOGOUT_REASON = {
   /** Manual logout where the server did not confirm that the session ended. */
   ManualUnconfirmed: 'manual_unconfirmed',
   SessionExpired: 'session_expired',
+  EmailChanged: 'email_changed',
 } as const
 
 export type LogoutReason = (typeof LOGOUT_REASON)[keyof typeof LOGOUT_REASON]
