@@ -41,7 +41,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
-import { formatDateTimeVn } from '@/utils/date'
+import { formatDateTimeVn, formatDateVn } from '@/utils/date'
 
 export interface SessionTrainingWorkspacePageProps {
   mode?: 'coach' | 'reception'
@@ -124,6 +124,8 @@ export function SessionTrainingWorkspacePage({
   const role = session?.user.role ?? USER_ROLE.Coach
   const isReceptionOnly = mode === 'reception' || role === USER_ROLE.Receptionist
   const isManager = role === USER_ROLE.Manager
+  /** FR-4.11: only the Coach may send class messages/homework (backend: Coach-only). Manager/Receptionist keep attendance & results. */
+  const canSendMessage = role === USER_ROLE.Coach && !isReceptionOnly
   const viewerCoachId =
     role === USER_ROLE.Coach && session ? Number(session.user.id) : undefined
 
@@ -374,6 +376,12 @@ export function SessionTrainingWorkspacePage({
       })
     : null
   const lockMessage = lockReason ? describeSessionLock(lockReason, isManager) : null
+
+  /** Independent of the buttons: a non-Coach role can never open the C07 modal. */
+  const openMessageModal = () => {
+    if (!canSendMessage) return
+    setIsMessageModalOpen(true)
+  }
 
   const persistAttendance = async () => {
     // Independent of the button state: refuse unless the rows belong to the selected session.
@@ -887,16 +895,18 @@ export function SessionTrainingWorkspacePage({
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-[8px]">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setIsMessageModalOpen(true)}
-                disabled={!selectedClass}
-              >
-                Gửi BTVN / Thông báo (C07)
-              </Button>
-            </div>
+            {canSendMessage && (
+              <div className="flex items-center gap-[8px]">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => openMessageModal()}
+                  disabled={!selectedClass}
+                >
+                  Gửi BTVN / Thông báo (C07)
+                </Button>
+              </div>
+            )}
           </div>
 
           {selectedSessionId !== '' && !datasetReady ? (
@@ -1179,17 +1189,21 @@ export function SessionTrainingWorkspacePage({
                 Tin nhắn &amp; Bài tập về nhà của lớp (C07 · UC46)
               </h2>
               <p className="font-sans text-[12px] text-text-muted">
-                Gửi thông báo hoặc bài tập về nhà ngay sau buổi tập (tùy chọn gửi kèm email).
+                {canSendMessage
+                  ? 'Gửi thông báo hoặc bài tập về nhà ngay sau buổi tập (tùy chọn gửi kèm email).'
+                  : 'Chỉ xem: chỉ Huấn luyện viên phụ trách mới được gửi thông báo hoặc bài tập về nhà.'}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!selectedClass}
-              onClick={() => setIsMessageModalOpen(true)}
-            >
-              + GỬI THÔNG BÁO / BTVN (C07)
-            </Button>
+            {canSendMessage && (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={!selectedClass}
+                onClick={() => openMessageModal()}
+              >
+                + GỬI THÔNG BÁO / BTVN (C07)
+              </Button>
+            )}
           </div>
 
           {messages.length === 0 ? (
@@ -1227,7 +1241,7 @@ export function SessionTrainingWorkspacePage({
                   </p>
                   <p className="font-sans text-[11px] text-text-muted">
                     {msg.isClassWide ? 'Gửi cả lớp' : 'Gửi riêng học viên'}
-                    {msg.dueDate ? ` · Hạn nộp: ${msg.dueDate}` : ''}
+                    {msg.dueDate ? ` · Hạn nộp: ${formatDateVn(msg.dueDate)}` : ''}
                     {msg.sendEmail ? ' · Có gửi kèm email' : ''}
                   </p>
                 </li>
@@ -1237,7 +1251,7 @@ export function SessionTrainingWorkspacePage({
         </section>
       )}
 
-      {isMessageModalOpen && selectedClass && (
+      {canSendMessage && isMessageModalOpen && selectedClass && (
         <SendClassMessageModal
           classId={selectedClass.id}
           className={selectedClass.name}
@@ -1263,7 +1277,7 @@ export function SessionTrainingWorkspacePage({
             <Button
               type="button"
               variant="primary"
-              onClick={() => setIsMessageModalOpen(true)}
+              onClick={() => openMessageModal()}
             >
               + GỬI BTVN / TIN NHẮN (C07)
             </Button>

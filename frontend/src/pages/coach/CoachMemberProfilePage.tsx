@@ -67,6 +67,8 @@ export function CoachMemberProfilePage({
   const [measurements, setMeasurements] = useState<BackendBodyMeasurementDto[]>([])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
+  /** FR-4.11: only the Coach writes (messages, progress notes, body measurements). Manager keeps read-only access. */
+  const isCoachUser = session?.user.role === USER_ROLE.Coach
 
   // Progress note form
   const [newNoteContent, setNewNoteContent] = useState('')
@@ -226,7 +228,7 @@ export function CoachMemberProfilePage({
 
   const handleAddNote = async (event: FormEvent) => {
     event.preventDefault()
-    if (!selectedClassId || !selectedMemberId || !newNoteContent.trim() || isSavingNote) return
+    if (!isCoachUser || !selectedClassId || !selectedMemberId || !newNoteContent.trim() || isSavingNote) return
     // The draft on screen belongs to this context; capture it so a later member switch cannot change the target.
     const ctx = contextRef.current
     const classIdAtSubmit = selectedClassId
@@ -257,7 +259,7 @@ export function CoachMemberProfilePage({
   }
 
   const handleSaveEditNote = async () => {
-    if (!editingNoteId || !editingNoteContent.trim() || isSavingNote) return
+    if (!isCoachUser || !editingNoteId || !editingNoteContent.trim() || isSavingNote) return
     const ctx = contextRef.current
     const noteId = editingNoteId
     setIsSavingNote(true)
@@ -280,7 +282,7 @@ export function CoachMemberProfilePage({
   }
 
   const handleDeleteNote = async (id: number) => {
-    if (isDeleting) return
+    if (!isCoachUser || isDeleting) return
     const ctx = contextRef.current
     setIsDeleting(true)
     try {
@@ -305,7 +307,7 @@ export function CoachMemberProfilePage({
 
   /** Mirrors the server rule: only the author, and only within 24h of creation. The server still enforces it. */
   const canModifyNote = (n: BackendProgressNoteDto): boolean => {
-    if (String(n.coachId) !== String(session?.user.id)) return false
+    if (!isCoachUser || String(n.coachId) !== String(session?.user.id)) return false
     return nowMs - new Date(n.createdAt).getTime() <= 24 * 60 * 60 * 1000
   }
 
@@ -317,7 +319,7 @@ export function CoachMemberProfilePage({
 
   const handleSaveMeasurement = async (event: FormEvent) => {
     event.preventDefault()
-    if (!selectedMemberId || isSavingMeasure) return
+    if (!isCoachUser || !selectedMemberId || isSavingMeasure) return
     const { payload, errors } = buildMeasurementPayload(measureForm)
     setMeasureErrors(errors)
     if (!payload) return
@@ -355,7 +357,7 @@ export function CoachMemberProfilePage({
   }
 
   const handleDeleteMeasurement = async (id: number) => {
-    if (isDeleting) return
+    if (!isCoachUser || isDeleting) return
     const ctx = contextRef.current
     setIsDeleting(true)
     try {
@@ -389,7 +391,7 @@ export function CoachMemberProfilePage({
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
-        selectedClass && selectedMemberId ? (
+        isCoachUser && selectedClass && selectedMemberId ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
             Gửi tin / BTVN riêng (C07)
           </Button>
@@ -550,7 +552,7 @@ export function CoachMemberProfilePage({
             onClick={() => setActiveTab('notes')}
             className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
               activeTab === 'notes'
-                ? 'bg-brand-orange text-white'
+                ? 'bg-brand-orange text-text-inverse'
                 : 'border border-border-default bg-bg-surface text-text-secondary'
             }`}
           >
@@ -561,7 +563,7 @@ export function CoachMemberProfilePage({
             onClick={() => setActiveTab('measurements')}
             className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
               activeTab === 'measurements'
-                ? 'bg-brand-orange text-white'
+                ? 'bg-brand-orange text-text-inverse'
                 : 'border border-border-default bg-bg-surface text-text-secondary'
             }`}
           >
@@ -572,6 +574,7 @@ export function CoachMemberProfilePage({
         {/* TAB 1: PROGRESS NOTES */}
         {activeTab === 'notes' && (
           <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
+            {isCoachUser ? (
             <form
               onSubmit={(e) => {
                 void handleAddNote(e)
@@ -597,6 +600,11 @@ export function CoachMemberProfilePage({
                 </Button>
               </div>
             </form>
+            ) : (
+              <p className="font-sans text-[12px] text-text-muted" data-testid="c06-readonly-notes">
+                Chế độ chỉ xem: chỉ Huấn luyện viên phụ trách mới được viết nhận xét tiến độ.
+              </p>
+            )}
 
             {notes.length === 0 ? (
               <p className="py-[16px] text-center font-sans text-[13px] text-text-muted">
@@ -685,6 +693,7 @@ export function CoachMemberProfilePage({
         {/* TAB 2: BODY MEASUREMENTS */}
         {activeTab === 'measurements' && (
           <section className="flex flex-col gap-[20px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
+            {isCoachUser ? (
             <form
               onSubmit={(e) => {
                 void handleSaveMeasurement(e)
@@ -772,6 +781,11 @@ export function CoachMemberProfilePage({
                 </Button>
               </div>
             </form>
+            ) : (
+              <p className="font-sans text-[12px] text-text-muted" data-testid="c06-readonly-measurements">
+                Chế độ chỉ xem: chỉ Huấn luyện viên phụ trách mới được ghi nhận chỉ số cơ thể.
+              </p>
+            )}
 
             {measurements.length === 0 ? (
               <p className="py-[16px] text-center font-sans text-[13px] text-text-muted">
@@ -820,7 +834,9 @@ export function CoachMemberProfilePage({
                             .join(' · ') || '—'}
                         </td>
                         <td className="py-[10px] pl-[8px] text-right">
-                          {m.canEdit ? (
+                          {!isCoachUser ? (
+                            <span className="text-[11px] text-text-muted">Chỉ xem</span>
+                          ) : m.canEdit ? (
                             <div className="flex justify-end gap-[8px]">
                               <button
                                 type="button"
@@ -881,7 +897,7 @@ export function CoachMemberProfilePage({
           }}
         />
 
-        {isMessageModalOpen && selectedClass && selectedMemberId && (
+        {isCoachUser && isMessageModalOpen && selectedClass && selectedMemberId && (
           <SendClassMessageModal
             classId={selectedClass.id}
             className={selectedClass.name}

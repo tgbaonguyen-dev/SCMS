@@ -112,6 +112,8 @@ export function CoachAiRecommendationPage({
   // Token rotation replaces the session object. Reloading on that would stop result polling.
   const userId = session?.user.id
   const role = session?.user.role
+  /** FR-4.11: only the Coach may request or apply AI recommendations (backend: Coach-only). Manager keeps read-only history and details. */
+  const isCoachUser = role === USER_ROLE.Coach
   const { showToast } = useToast()
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('workspace')
@@ -520,6 +522,7 @@ export function CoachAiRecommendationPage({
 
   const handleCreateRecommendation = async (event: FormEvent) => {
     event.preventDefault()
+    if (!isCoachUser) return
     setRequestError(null)
     setAppliedResult(null)
 
@@ -606,6 +609,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleToggleExercise = (exerciseId: string) => {
+    if (!isCoachUser) return
     setEditableExercises((prev) =>
       prev.map((ex) => (ex.id === exerciseId ? { ...ex, selected: !ex.selected } : ex)),
     )
@@ -613,6 +617,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleStartEditExercise = (ex: AiExerciseItem) => {
+    if (!isCoachUser) return
     setEditingExerciseId(ex.id)
     setEditDraft({
       name: ex.name,
@@ -624,6 +629,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleSaveEditExercise = () => {
+    if (!isCoachUser) return
     if (!editingExerciseId) return
     const name = editDraft.name.trim()
     const setsOrDuration = editDraft.setsOrDuration.trim()
@@ -660,6 +666,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleDeleteExercise = (exerciseId: string) => {
+    if (!isCoachUser) return
     setEditableExercises((prev) => prev.filter((ex) => ex.id !== exerciseId))
     if (editingExerciseId === exerciseId) {
       setEditingExerciseId(null)
@@ -668,6 +675,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleAddCustomExercise = () => {
+    if (!isCoachUser) return
     const newId = `ex-custom-${Date.now()}`
     const newItem: AiExerciseItem = {
       id: newId,
@@ -682,6 +690,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleDiscardAll = () => {
+    if (!isCoachUser) return
     setEditableExercises([])
     setActiveRec(null)
     setEditingExerciseId(null)
@@ -694,7 +703,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleApplyToPlan = async () => {
-    if (!activeRec || applyLockRef.current) return
+    if (!isCoachUser || !activeRec || applyLockRef.current) return
     setApplyError(null)
     setTargetChanged(null)
 
@@ -985,6 +994,7 @@ export function CoachAiRecommendationPage({
       {activeTab === 'workspace' ? (
         <div className="grid grid-cols-1 gap-[24px] xl:grid-cols-[400px_1fr]">
           {/* Left Panel: Request Configuration */}
+          {isCoachUser ? (
           <form
             onSubmit={handleCreateRecommendation}
             className="flex flex-col gap-[16px] self-start rounded-[6px] border border-border-default bg-bg-elevated p-[20px]"
@@ -1186,6 +1196,15 @@ export function CoachAiRecommendationPage({
               GỬI YÊU CẦU GỢI Ý AI ({quota.remaining}/{quota.dailyLimit})
             </Button>
           </form>
+          ) : (
+            <div
+              data-testid="ai-readonly-request"
+              className="self-start rounded-[6px] border border-border-default bg-bg-elevated p-[20px] font-sans text-[13px] leading-[1.6] text-text-secondary"
+            >
+              <h2 className="mb-[8px] font-display text-[18px] font-bold uppercase text-text-primary">Chế độ chỉ xem</h2>
+              Chỉ Huấn luyện viên phụ trách mới được gửi yêu cầu gợi ý AI và đưa gợi ý vào kế hoạch tập. Bạn có thể xem lịch sử và chi tiết các gợi ý ở tab bên cạnh.
+            </div>
+          )}
 
           {/* Right Panel: Polling State + Review/Edit/Delete + Apply */}
           <div className="flex flex-col gap-[20px]">
@@ -1265,14 +1284,16 @@ export function CoachAiRecommendationPage({
                         2. DUYỆT, SỬA HOẶC XÓA BÀI TẬP ({selectedExercisesCount}/{editableExercises.length} ĐÃ CHỌN)
                       </h2>
                     </div>
-                    <div className="flex items-center gap-[8px]">
-                      <Button type="button" variant="secondary" onClick={handleAddCustomExercise}>
-                        + THÊM BÀI TẬP
-                      </Button>
-                      <Button type="button" variant="secondary" onClick={handleDiscardAll}>
-                        BỎ TOÀN BỘ GỢI Ý
-                      </Button>
-                    </div>
+                    {isCoachUser && (
+                      <div className="flex items-center gap-[8px]">
+                        <Button type="button" variant="secondary" onClick={handleAddCustomExercise}>
+                          + THÊM BÀI TẬP
+                        </Button>
+                        <Button type="button" variant="secondary" onClick={handleDiscardAll}>
+                          BỎ TOÀN BỘ GỢI Ý
+                        </Button>
+                      </div>
+                    )}
                   </div>
 
                   <p className="rounded-[4px] border border-border-default bg-bg-surface px-[12px] py-[8px] font-sans text-[12px] text-text-muted">
@@ -1438,6 +1459,7 @@ export function CoachAiRecommendationPage({
                                   <input
                                     type="checkbox"
                                     checked={ex.selected}
+                                    disabled={!isCoachUser}
                                     onChange={() => handleToggleExercise(ex.id)}
                                     className="mt-[3px] h-[16px] w-[16px] accent-brand-orange"
                                   />
@@ -1463,6 +1485,7 @@ export function CoachAiRecommendationPage({
                                     </p>
                                   </div>
                                 </label>
+                                {isCoachUser && (
                                 <div className="flex shrink-0 items-center gap-[6px]">
                                   <button
                                     type="button"
@@ -1479,6 +1502,7 @@ export function CoachAiRecommendationPage({
                                     XÓA
                                   </button>
                                 </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -1488,7 +1512,8 @@ export function CoachAiRecommendationPage({
                   </div>
                 </div>
 
-                {/* Apply to Training Plan Panel */}
+                {/* Apply to Training Plan Panel (Coach only) */}
+                {isCoachUser && (
                 <div className="flex flex-col gap-[14px] rounded-[6px] border border-brand-orange/30 bg-bg-elevated p-[20px]">
                   <div className="flex flex-wrap items-center justify-between gap-[8px]">
                     <h3 className="font-display text-[18px] font-bold uppercase text-text-primary">
@@ -1704,6 +1729,7 @@ export function CoachAiRecommendationPage({
                     )}
                   </div>
                 </div>
+                )}
               </>
             )}
           </div>
