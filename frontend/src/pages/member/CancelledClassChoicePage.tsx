@@ -64,8 +64,18 @@ export function CancelledClassChoicePage({
   const [confirmRefundStep, setConfirmRefundStep] = useState(false)
   const [confirmTransferStep, setConfirmTransferStep] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [renderedAtMs] = useState(() => Date.now())
 
-  const isChoiceExpired = Boolean(notice && notice.daysLeftToChoose <= 0)
+  const isChoiceExpired = useMemo(() => {
+    if (!notice) return false
+    if (notice.choiceDeadlineIso) {
+      const deadlineMs = new Date(notice.choiceDeadlineIso).getTime()
+      if (!Number.isNaN(deadlineMs)) {
+        return deadlineMs <= renderedAtMs
+      }
+    }
+    return notice.daysLeftToChoose < 0
+  }, [notice, renderedAtMs])
 
   const selectedTarget =
     transferableClasses.find((cls) => cls.id === selectedTargetId) ?? transferableClasses[0]
@@ -185,7 +195,7 @@ export function CancelledClassChoicePage({
           {isChoiceExpired ? (
             <InlineBanner
               variant="error"
-              title="Đã quá thời hạn 7 ngày chọn phương án (BR-6)"
+              title="Đã quá thời hạn 7 ngày chọn phương án"
               description="Thời hạn 7 ngày kể từ khi hủy lớp đã kết thúc. Hệ thống tự động chuyển yêu cầu sang Hoàn tiền 100% ngoài hệ thống."
             />
           ) : (

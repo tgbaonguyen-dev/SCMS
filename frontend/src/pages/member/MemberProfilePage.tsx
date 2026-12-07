@@ -340,7 +340,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       {!dismissedPrompt && promptParam === 'activated' ? (
         <InlineBanner
           variant="success"
-          title="Kích hoạt tài khoản thành công (UC02)"
+          title="Kích hoạt tài khoản thành công"
           description="Chào mừng bạn đến với Kinetra! Hãy kiểm tra thông tin cá nhân và hoàn tất khai báo sức khỏe PAR-Q+ trước khi tập luyện."
           actionLabel="Đã hiểu"
           onAction={() => setDismissedPrompt(true)}
@@ -350,7 +350,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       {!dismissedPrompt && promptParam === 'emergency-contact' ? (
         <InlineBanner
           variant="warning"
-          title="Cần bổ sung người liên hệ khẩn cấp (FR-1.5)"
+          title="Cần bổ sung người liên hệ khẩn cấp"
           description="Học viên dưới 16 tuổi cần điền đầy đủ Họ tên và Số điện thoại người liên hệ khẩn cấp bên dưới trước khi mua gói thành viên hoặc đăng ký lớp."
         />
       ) : null}

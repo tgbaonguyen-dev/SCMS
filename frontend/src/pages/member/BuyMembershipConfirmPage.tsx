@@ -274,7 +274,7 @@ function CheckoutScreen({
       {missingEmergencyContact && (
         <InlineBanner
           variant="warning"
-          title="Cần bổ sung người liên hệ khẩn cấp (FR-1.5)"
+          title="Cần bổ sung người liên hệ khẩn cấp"
           description="Học viên dưới 16 tuổi bắt buộc có Họ tên và Số điện thoại người liên hệ khẩn cấp trong hồ sơ trước khi mua gói thành viên."
           actionLabel="Bổ sung ngay tại Hồ sơ"
           onAction={() => onNavigate(`${ROUTES.MEMBER.PROFILE}?prompt=emergency-contact`)}

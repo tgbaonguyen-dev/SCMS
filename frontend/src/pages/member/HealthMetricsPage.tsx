@@ -482,24 +482,24 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       setFormError('BMR phải là số nguyên trong khoảng 500 – 5.000 kcal/ngày.')
       return
     }
-    if (waistCm !== undefined && (waistCm < 30 || waistCm > 200)) {
-      setFormError('Vòng eo phải nằm trong khoảng 30 – 200 cm.')
+    if (waistCm !== undefined && (waistCm < 40 || waistCm > 200)) {
+      setFormError('Vòng eo phải nằm trong khoảng 40 – 200 cm.')
       return
     }
-    if (hipCm !== undefined && (hipCm < 40 || hipCm > 200)) {
-      setFormError('Vòng hông phải nằm trong khoảng 40 – 200 cm.')
+    if (hipCm !== undefined && (hipCm < 50 || hipCm > 200)) {
+      setFormError('Vòng hông phải nằm trong khoảng 50 – 200 cm.')
       return
     }
-    if (chestCm !== undefined && (chestCm < 40 || chestCm > 200)) {
-      setFormError('Vòng ngực phải nằm trong khoảng 40 – 200 cm.')
+    if (chestCm !== undefined && (chestCm < 50 || chestCm > 200)) {
+      setFormError('Vòng ngực phải nằm trong khoảng 50 – 200 cm.')
       return
     }
-    if (bicepCm !== undefined && (bicepCm < 15 || bicepCm > 80)) {
-      setFormError('Vòng bắp tay phải nằm trong khoảng 15 – 80 cm.')
+    if (bicepCm !== undefined && (bicepCm < 10 || bicepCm > 80)) {
+      setFormError('Vòng bắp tay phải nằm trong khoảng 10 – 80 cm.')
       return
     }
-    if (thighCm !== undefined && (thighCm < 25 || thighCm > 120)) {
-      setFormError('Vòng đùi phải nằm trong khoảng 25 – 120 cm.')
+    if (thighCm !== undefined && (thighCm < 20 || thighCm > 120)) {
+      setFormError('Vòng đùi phải nằm trong khoảng 20 – 120 cm.')
       return
     }
     if (

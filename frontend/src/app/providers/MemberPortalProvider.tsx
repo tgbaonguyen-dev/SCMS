@@ -330,6 +330,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             daysLeftToChoose: todo.deadline
               ? Math.max(0, diffDaysFromToday(todo.deadline.slice(0, 10)))
               : 7,
+            choiceDeadlineIso: todo.deadline ?? undefined,
             cancelledReason: 'Lớp đã bị trung tâm hủy — vui lòng chọn chuyển lớp hoặc hoàn tiền.',
             status: 'PendingChoice',
           })),

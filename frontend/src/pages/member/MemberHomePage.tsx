@@ -105,7 +105,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
         seenKeys.add(key)
         list.push({
           id: key,
-          tag: 'ĐÁNH GIÁ LỚP HỌC (M09)',
+          tag: 'ĐÁNH GIÁ LỚP HỌC',
           title: todo.title || 'Đánh giá lớp học đã hoàn thành',
           description: todo.deadline
             ? `Hạn đánh giá đến ${formatDateVn(todo.deadline.slice(0, 10))} (trong 14 ngày sau khi kết thúc).`

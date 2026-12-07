@@ -245,6 +245,11 @@ export function AppRouter() {
   }, [navigate])
 
   const handleLoggedOut = useCallback((reason: LogoutReason) => {
+    if (reason === LOGOUT_REASON.EmailChanged) {
+      returnAfterExpiry.current = null
+      navigate(ROUTES.AUTH.LOGIN)
+      return
+    }
     if (reason !== LOGOUT_REASON.SessionExpired) {
       returnAfterExpiry.current = null
       navigate(ROUTES.AUTH.LOGGED_OUT)

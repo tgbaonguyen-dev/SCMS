@@ -447,12 +447,15 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           messages: [],
         }
       })
-      setClasses((prev) =>
-        mapped.map((m) => {
+      setClasses((prev) => {
+        const mappedIds = new Set(mapped.map((m) => m.id))
+        const mergedMapped = mapped.map((m) => {
           const existing = prev.find((p) => p.id === m.id)
           return existing ? { ...m, ...existing } : m
-        }),
-      )
+        })
+        const extraLoaded = prev.filter((p) => !mappedIds.has(p.id))
+        return [...mergedMapped, ...extraLoaded]
+      })
       setSelectedClassId((prev) => prev || classId || mapped[0]?.id || '')
     }, 0)
     return () => window.clearTimeout(timer)
@@ -704,7 +707,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         setIsReviewModalOpen(true)
                       }}
                     >
-                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP (M09)'}
+                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP'}
                     </Button>
                   ) : null}
                 </div>
