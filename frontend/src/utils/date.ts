@@ -7,13 +7,13 @@ const VN_DATE_DISPLAY_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/
 /**
  * Current calendar date in Vietnam time (UTC+7) as 'YYYY-MM-DD'.
  */
-export function todayIsoVn(): string {
+export function todayIsoVn(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: VN_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date())
+  }).formatToParts(now)
   const y = parts.find((p) => p.type === 'year')?.value ?? '2026'
   const m = parts.find((p) => p.type === 'month')?.value ?? '01'
   const d = parts.find((p) => p.type === 'day')?.value ?? '01'

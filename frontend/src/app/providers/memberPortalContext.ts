@@ -6,6 +6,7 @@ import type {
   MembershipSummary,
 } from '@/features/membership/types/membership.types'
 import type { PaymentOrder, ReceiptRecord } from '@/features/payments/types/payment.types'
+import type { BackendMemberTodoItemDto } from '@/features/scheduling/api/schedulingApi'
 import type {
   CancelledClassChoiceItem,
   MemberClassSession,
@@ -43,6 +44,7 @@ export interface MemberPortalContextValue {
   enrollments: MemberEnrollment[]
   sessions: MemberClassSession[]
   cancelledChoices: CancelledClassChoiceItem[]
+  todoItems: BackendMemberTodoItemDto[]
   orders: PaymentOrder[]
   receipts: ReceiptRecord[]
   tickets: SupportTicket[]

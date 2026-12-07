@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
+import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
@@ -25,18 +27,128 @@ const DAY_LABELS: Record<number, string> = {
   7: 'Chủ nhật',
 }
 
+interface HomeTodoCard {
+  id: string
+  tag: string
+  title: string
+  description: string
+  ctaLabel: string
+  ctaVariant: 'primary' | 'secondary'
+  onAction: () => void
+}
+
 /**
- * Screen: M01 · Trang chủ Member (Tổng quan tập luyện) | Figma: 04 · Role — Member (36:5)
+ * Screen: M01 · Trang chủ Member (Tổng quan tập luyện & Việc cần làm)
  */
 export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps) {
-  const { membershipSummary, sessions, orders, cancelledChoices } = useMemberPortal()
+  const {
+    membershipSummary,
+    sessions,
+    orders,
+    cancelledChoices,
+    todoItems,
+    isLoadingPortalData,
+    portalDataError,
+    refreshPortalData,
+  } = useMemberPortal()
 
   const pendingOrder = orders.find((o) => o.status === ORDER_STATUS.Pending)
   const pendingCountdown = useOrderCountdown(pendingOrder?.expiresAtMs, Boolean(pendingOrder))
 
-  const pendingCancelledChoice = cancelledChoices.find((c) => c.status === 'PendingChoice')
   const upcomingSessions = sessions.filter((s) => s.status === 'Scheduled').slice(0, 4)
   const nextSession = upcomingSessions[0]
+
+  const actionItems = useMemo<HomeTodoCard[]>(() => {
+    const list: HomeTodoCard[] = []
+    const seenKeys = new Set<string>()
+
+    // 1. Pending payment orders
+    for (const order of orders.filter((o) => o.status === ORDER_STATUS.Pending)) {
+      const key = `order-${order.id}`
+      if (seenKeys.has(key)) continue
+      seenKeys.add(key)
+      list.push({
+        id: key,
+        tag: `ĐƠN CHỜ THANH TOÁN · ${order.orderCode}`,
+        title: `${order.itemName} (${formatVnd(order.amountVnd)})`,
+        description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
+        ctaLabel: 'THANH TOÁN QR',
+        ctaVariant: 'primary',
+        onAction: () => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: order.id }),
+      })
+    }
+
+    // 2. Cancelled classes awaiting choice
+    for (const notice of cancelledChoices.filter((c) => c.status === 'PendingChoice')) {
+      const key = `cancelled-${notice.id}`
+      if (seenKeys.has(key)) continue
+      seenKeys.add(key)
+      list.push({
+        id: key,
+        tag: `LỚP BỊ HỦY · CÒN ${notice.daysLeftToChoose} NGÀY`,
+        title: `Lớp ${notice.className} bị trung tâm hủy`,
+        description: 'Chọn hoàn tiền 100% hoặc chuyển sang lớp khác (hiện rõ chênh lệch giá).',
+        ctaLabel: 'CHỌN PHƯƠNG ÁN',
+        ctaVariant: 'primary',
+        onAction: () => onNavigate(ROUTES.MEMBER.CANCELLED_CHOICE, { noticeId: notice.id }),
+      })
+    }
+
+    // 3. Backend todoItems (reviews, emergency contact <16, etc.)
+    for (const todo of todoItems) {
+      const upperType = todo.type.toUpperCase()
+      if (upperType.includes('CANCELLED') || upperType.includes('ORDER')) continue
+
+      if (upperType.includes('REVIEW')) {
+        const key = `review-${todo.referenceId}`
+        if (seenKeys.has(key)) continue
+        seenKeys.add(key)
+        list.push({
+          id: key,
+          tag: 'ĐÁNH GIÁ LỚP HỌC',
+          title: todo.title || 'Đánh giá lớp học đã hoàn thành',
+          description: todo.deadline
+            ? `Hạn đánh giá đến ${formatDateVn(todo.deadline.slice(0, 10))} (trong 14 ngày sau khi kết thúc).`
+            : 'Chia sẻ trải nghiệm lớp học và Huấn luyện viên trong 14 ngày.',
+          ctaLabel: 'ĐÁNH GIÁ NGAY',
+          ctaVariant: 'primary',
+          onAction: () =>
+            onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId: String(todo.referenceId) }),
+        })
+      } else if (upperType.includes('EMERGENCY') || upperType.includes('UNDER_16')) {
+        const key = `emergency-${todo.referenceId}`
+        if (seenKeys.has(key)) continue
+        seenKeys.add(key)
+        list.push({
+          id: key,
+          tag: 'BỔ SUNG HỒ SƠ · HỌC VIÊN < 16 TUỔI',
+          title: todo.title || 'Bổ sung thông tin liên hệ khẩn cấp',
+          description:
+            'Học viên dưới 16 tuổi cần cập nhật tên và số điện thoại người liên hệ khẩn cấp trước khi mua gói hoặc đăng ký lớp.',
+          ctaLabel: 'BỔ SUNG NGAY',
+          ctaVariant: 'primary',
+          onAction: () => onNavigate(`${ROUTES.MEMBER.PROFILE}?prompt=emergency-contact`),
+        })
+      } else {
+        const key = `todo-${todo.type}-${todo.referenceId}`
+        if (seenKeys.has(key)) continue
+        seenKeys.add(key)
+        list.push({
+          id: key,
+          tag: 'VIỆC CẦN LÀM',
+          title: todo.title,
+          description: todo.deadline
+            ? `Hạn xử lý: ${formatDateVn(todo.deadline.slice(0, 10))}`
+            : 'Vui lòng kiểm tra và hoàn tất.',
+          ctaLabel: 'XEM CHI TIẾT',
+          ctaVariant: 'secondary',
+          onAction: () => onNavigate(ROUTES.MEMBER.PROFILE),
+        })
+      }
+    }
+
+    return list
+  }, [cancelledChoices, onNavigate, orders, todoItems])
 
   return (
     <MemberPortalLayout
@@ -46,84 +158,96 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* Action Required Row (Figma 36:45) */}
-      <section className="grid grid-cols-1 gap-[20px] xl:grid-cols-2">
-        <div className="flex flex-col justify-between gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[22px] py-[18px] backdrop-blur-[8px] sm:flex-row sm:items-center">
-          <div className="flex flex-col gap-[4px]">
-            <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-              GÓI THÀNH VIÊN · NỐI TIẾP 180 NGÀY
-            </p>
-            <p className="font-display text-[17px] font-bold leading-[1.25] text-text-primary">
-              {membershipSummary.activePlanName
-                ? `Còn mua nối tiếp tối đa +${membershipSummary.maxAdditionalDays} ngày`
-                : 'Bạn chưa có gói thành viên tự tập'}
-            </p>
-            <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
-              {membershipSummary.activePlanName
-                ? 'Mua thêm trước khi hết hạn để gói mới tự động nối tiếp ngày hôm sau.'
-                : 'Đăng ký gói 30 / 90 / 180 ngày để sử dụng tự do khu gym và hồ bơi 25m.'}
-            </p>
+      {portalDataError && (
+        <InlineBanner
+          variant="error"
+          title="Không thể tải dữ liệu Cổng Học viên"
+          description={portalDataError}
+          actionLabel="Thử lại"
+          onAction={() => {
+            void refreshPortalData()
+          }}
+        />
+      )}
+
+      {/* Real "Việc cần làm" Section */}
+      <section className="flex flex-col gap-[14px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[24px] py-[20px] backdrop-blur-[8px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-[10px]">
+            <h2 className="font-display text-[18px] font-bold uppercase text-text-primary">
+              VIỆC CẦN LÀM
+            </h2>
+            <span className="rounded-full bg-bg-elevated px-[10px] py-[2px] font-mono text-[12px] font-semibold text-brand-orange">
+              {actionItems.length}
+            </span>
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            className="shrink-0"
-            onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}
-          >
-            QUẢN LÝ GÓI
-          </Button>
+          {isLoadingPortalData && (
+            <span role="status" className="font-sans text-[12px] text-text-muted">
+              Đang đồng bộ dữ liệu...
+            </span>
+          )}
         </div>
 
-        {pendingCancelledChoice ? (
-          <div className="flex flex-col justify-between gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[22px] py-[18px] backdrop-blur-[8px] sm:flex-row sm:items-center">
-            <div className="flex flex-col gap-[4px]">
-              <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-                THÔNG BÁO HỦY LỚP · CÒN {pendingCancelledChoice.daysLeftToChoose} NGÀY
+        {actionItems.length === 0 ? (
+          <div className="flex flex-col justify-between gap-3 rounded-[4px] border border-border-subtle bg-[#0d0d0d] px-[18px] py-[14px] sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-[2px]">
+              <p className="font-sans text-[13px] font-semibold text-status-success">
+                Không có việc cần xử lý gấp
               </p>
-              <p className="font-display text-[17px] font-bold leading-[1.25] text-text-primary">
-                Lớp {pendingCancelledChoice.className} bị trung tâm hủy
-              </p>
-              <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
-                Chọn hoàn tiền hoặc chuyển sang lớp khác (hiện rõ chênh lệch giá).
+              <p className="font-sans text-[12px] text-text-secondary">
+                Đơn thanh toán, lớp học và thông tin hồ sơ của bạn đều đang ở trạng thái ổn định.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              className="shrink-0 border-[rgba(255,255,255,0.3)] bg-[rgba(255,255,255,0.05)]"
-              onClick={() =>
-                onNavigate(ROUTES.MEMBER.CANCELLED_CHOICE, { noticeId: pendingCancelledChoice.id })
-              }
-            >
-              CHỌN PHƯƠNG ÁN
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
+              >
+                KHÁM PHÁ LỚP MỞ
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}
+              >
+                QUẢN LÝ GÓI
+              </Button>
+            </div>
           </div>
         ) : (
-          <div className="flex flex-col justify-between gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[22px] py-[18px] backdrop-blur-[8px] sm:flex-row sm:items-center">
-            <div className="flex flex-col gap-[4px]">
-              <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-status-success">
-                TRẠNG THÁI LỚP HỌC · ỔN ĐỊNH
-              </p>
-              <p className="font-display text-[17px] font-bold leading-[1.25] text-text-primary">
-                Không có lớp bị hủy cần xử lý
-              </p>
-              <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
-                Tất cả các đăng ký lớp của bạn đã được xử lý hoàn tất.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              className="shrink-0"
-              onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-            >
-              XEM LỚP ĐANG MỞ
-            </Button>
+          <div className="grid grid-cols-1 gap-[14px] xl:grid-cols-2">
+            {actionItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between gap-4 rounded-[4px] border border-brand-orange/35 bg-[#0e0d0c] px-[20px] py-[16px] sm:flex-row sm:items-center"
+              >
+                <div className="flex flex-col gap-[4px]">
+                  <p className="font-sans text-[11px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange uppercase">
+                    {item.tag}
+                  </p>
+                  <p className="font-display text-[16px] font-bold leading-[1.25] text-text-primary">
+                    {item.title}
+                  </p>
+                  <p className="font-sans text-[12px] leading-[1.5] text-text-secondary">
+                    {item.description}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant={item.ctaVariant}
+                  className="shrink-0"
+                  onClick={item.onAction}
+                >
+                  {item.ctaLabel}
+                </Button>
+              </div>
+            ))}
           </div>
         )}
       </section>
 
-      {/* 3 Summary KPI Cards (Figma 36:60) */}
+      {/* 3 Summary KPI Cards */}
       <section className="grid grid-cols-1 gap-[20px] md:grid-cols-3">
         {/* Card 1: Current Membership */}
         <div
@@ -248,7 +372,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
         </div>
       </section>
 
-      {/* Weekly Schedule Preview Table (Figma M01 bottom card) */}
+      {/* Weekly Schedule Preview Table */}
       <section className="flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[28px] py-[24px] backdrop-blur-[8px]">
         <div className="flex items-center justify-between gap-4">
           <h2 className="font-display text-[20px] font-bold uppercase leading-[1.25] text-text-primary">

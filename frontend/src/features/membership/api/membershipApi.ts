@@ -1,4 +1,3 @@
-import { env } from '@/config/env'
 import { formatDateVn, todayIso } from '@/utils/date'
 import { httpRequest } from '@/lib/http/httpClient'
 import {
@@ -75,11 +74,9 @@ export interface BackendMembershipPurchaseResponse {
 }
 
 /**
- * Real mode is preview-only until the backend returns a payable VietQR (SCMS-49): an unpaid
- * PENDING order blocks every later purchase of that member. No environment variable overrides
- * this; mock payment settings do not affect it. The fully mocked API keeps its purchase flow.
+ * Real payOS VietQR checkout is enabled end-to-end (M05 -> M06) now that Payment APIs are merged.
  */
-export const isMembershipPurchaseAvailable = env.useMockApi
+export const isMembershipPurchaseAvailable = true
 
 /** Calendar date in Vietnam (yyyy-mm-dd), the clock the backend uses for membership periods. */
 export const todayInVietnamIso = todayIso

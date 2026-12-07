@@ -90,6 +90,7 @@ export interface CancelledClassChoiceItem {
   courseName: string
   paidAmountVnd: number
   daysLeftToChoose: number
+  choiceDeadlineIso?: string
   cancelledReason: string
   status: 'PendingChoice' | 'PendingRefund' | 'Transferred'
   transferredToClassName?: string

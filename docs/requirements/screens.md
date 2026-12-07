@@ -75,12 +75,12 @@
 | C01 | Lịch dạy | Lịch tuần/tháng, gồm buổi dạy thay; lịch toàn trung tâm nếu có quyền | UC34 |
 | C02 | Lớp của tôi (chi tiết) | Danh sách học viên (mục tiêu, chấn thương, biểu tượng cảnh báo nếu có khai báo sức khỏe), các buổi, kế hoạch, tin đã gửi, điểm đánh giá TB | UC34 |
 | C03 | Buổi học: điểm danh và kết quả | Danh sách học viên, Có mặt/Đi trễ/Vắng; mức hoàn thành, ghi chú, chỉ số | UC42, UC43 |
-| C04 | Kế hoạch tập | Soạn kế hoạch cả lớp hoặc cá nhân, lịch sử phiên bản | UC44 |
+| C04 | Kế hoạch tập | Soạn kế hoạch cả lớp hoặc cá nhân, lịch sử phiên bản; tab Tất cả/Cả lớp/Cá nhân kèm số đếm, lọc học viên; xóa mềm (chỉ Coach, lớp chưa kết thúc/hủy; Manager chỉ đọc). Hiển thị bài tập có cấu trúc chờ `TrainingPlanContent` dùng chung với M08 | UC44 |
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, yêu cầu thêm, trạng thái xử lý, duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
-| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` (đã merge `#62`). Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi có quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có; BE đã có `POST /api/uploads/images` (`#75`, FE nối ở `SCMS-72`), còn điểm đánh giá TB chờ BE bổ sung vào DTO | UC18 |
-| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV (chờ gắn ở PR sau). | UC17 |
+| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` (đã merge `#62`). Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi có quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có; BE đã có `POST /api/uploads/images` (`#75`, FE nối ở `SCMS-72`), điểm đánh giá TB lấy từ `GET /api/coaches/me/reviews/summary`, chỉ hiện từ 3 lượt (SRS `UC18`/`UC48`) | UC18 |
+| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV theo quyền `ticket.facility` (đã gắn ở SCMS-78). Màn "Phiếu báo hỏng của tôi" chờ thiết kế Figma được duyệt. | UC17 |
 
 ## 6. Quản lý
 

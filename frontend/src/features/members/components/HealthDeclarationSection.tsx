@@ -15,6 +15,23 @@ const OPTIONS: readonly { value: ParQAnswer; label: string }[] = [
   { value: '', label: 'Bỏ trống' },
 ]
 
+function formatHealthDeclaredAt(iso?: string): string | null {
+  if (!iso) return null
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(parsed)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`
+}
+
 /** PAR-Q+ editor (FR-1.24). It is saved together with the profile form named by formId. */
 export function HealthDeclarationSection({
   formId,
@@ -22,6 +39,7 @@ export function HealthDeclarationSection({
   value,
   onChange,
   hasHealthFlag,
+  healthDeclaredAt,
   noteError,
   isSaving,
 }: {
@@ -31,25 +49,35 @@ export function HealthDeclarationSection({
   onChange: (value: MemberHealthDeclaration) => void
   /** As stored on the server; it changes only after a save. */
   hasHealthFlag: boolean
+  healthDeclaredAt?: string
   noteError?: string
   isSaving: boolean
 }) {
+  const declaredAtLabel = formatHealthDeclaredAt(healthDeclaredAt)
+
   return (
     <section
       aria-labelledby="health-declaration-title"
       className="flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]"
     >
-      <div className="flex flex-col gap-1">
-        <h3
-          id="health-declaration-title"
-          className="font-display text-[20px] font-bold uppercase text-text-primary"
-        >
-          KHAI BÁO SỨC KHỎE (PAR-Q+)
-        </h3>
-        <p className="font-sans text-[13px] text-text-secondary">
-          Không bắt buộc và không chặn đăng ký lớp. Giúp Huấn luyện viên điều chỉnh cường độ an toàn
-          cho bạn.
-        </p>
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+        <div className="flex flex-col gap-1">
+          <h3
+            id="health-declaration-title"
+            className="font-display text-[20px] font-bold uppercase text-text-primary"
+          >
+            KHAI BÁO SỨC KHỎE (PAR-Q+)
+          </h3>
+          <p className="font-sans text-[13px] text-text-secondary">
+            Không bắt buộc và không chặn đăng ký lớp. Giúp Huấn luyện viên điều chỉnh cường độ an
+            toàn cho bạn.
+          </p>
+        </div>
+        {declaredAtLabel ? (
+          <span className="shrink-0 rounded-[3px] border border-border-subtle bg-[#151413] px-2.5 py-1 font-sans text-[11px] font-medium text-text-muted">
+            Cập nhật gần nhất: {declaredAtLabel}
+          </span>
+        ) : null}
       </div>
 
       {hasHealthFlag ? (
@@ -129,16 +157,20 @@ export function HealthDeclarationSection({
         </div>
       </fieldset>
 
-      <Button
-        type="submit"
-        form={formId}
-        variant="primary"
-        className="self-start"
-        isLoading={isSaving}
-        loadingText="ĐANG LƯU HỒ SƠ..."
-      >
-        LƯU HỒ SƠ VÀ KHAI BÁO
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
+        <p className="font-sans text-[12px] text-text-muted">
+          Nút lưu bên dưới sẽ cập nhật đồng thời Thông tin hồ sơ cá nhân và Khai báo sức khỏe PAR-Q+.
+        </p>
+        <Button
+          type="submit"
+          form={formId}
+          variant="primary"
+          isLoading={isSaving}
+          loadingText="ĐANG LƯU HỒ SƠ..."
+        >
+          LƯU THAY ĐỔI HỒ SƠ &amp; KHAI BÁO
+        </Button>
+      </div>
     </section>
   )
 }
