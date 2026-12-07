@@ -73,22 +73,22 @@ const HOW_IT_WORKS_STEPS = [
 
 const WHY_CHOOSE_ITEMS = [
   {
-    code: 'BR-01',
+    code: '01',
     title: 'Gói tự tập & Lớp học tách biệt 100%',
     desc: 'Học viên đăng ký lớp theo khóa không bắt buộc phải mua gói thành viên hạ tầng, và ngược lại.',
   },
   {
-    code: 'BR-02',
+    code: '02',
     title: 'Chống trùng lịch & Đảm bảo sĩ số chuẩn',
     desc: 'Hệ thống kiểm tra tự động không trùng khung giờ học, giới hạn sĩ số theo sức chứa thực của từng phòng.',
   },
   {
-    code: 'NFR-12',
+    code: '03',
     title: 'VietQR tự động 24/7 · Biên nhận PDF A5',
     desc: 'Xác nhận chuyển khoản thời gian thực trong cửa sổ giữ chỗ 15 phút, lưu trữ chứng từ minh bạch.',
   },
   {
-    code: 'NFR-21',
+    code: '04',
     title: 'Bảo mật dữ liệu sức khỏe & Quyền riêng tư AI',
     desc: 'Khai báo sức khỏe PAR-Q+ và chỉ số cơ thể được phân quyền chặt chẽ; chỉ dùng cho AI khi bạn đồng ý.',
   },
@@ -595,8 +595,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 key={item.code}
                 className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px]"
               >
-                <span className="font-sans text-[11px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                  QUY TẮC · {item.code}
+                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+                  CHÍNH SÁCH · {item.code}
                 </span>
                 <h3 className="font-display text-[19px] font-bold leading-[1.3] text-text-primary">
                   {item.title}

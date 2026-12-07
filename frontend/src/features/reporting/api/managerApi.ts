@@ -8,7 +8,6 @@ import type {
   AttendanceReportDto,
   AuditLogItemDto,
   AuditLogsQuery,
-  CashSummaryDto,
   ClassesReportDto,
   ManagerDashboardDto,
   MembersReportDto,
@@ -63,59 +62,6 @@ const FALLBACK_SYSTEM_SETTINGS: SystemSettingItemDto[] = [
   { key: 'ai.daily_limit_per_coach', groupName: 'AI', value: '20', defaultValue: '20', valueType: 'int', unit: 'lượt/ngày', description: 'Số lần gợi ý AI tối đa mỗi HLV mỗi ngày', min: 1, max: 100 },
   { key: 'center.opening_hours', groupName: 'Trung tâm', value: JSON.stringify(DEFAULT_OPENING_HOURS), defaultValue: JSON.stringify(DEFAULT_OPENING_HOURS), valueType: 'json', unit: null, description: 'Giờ mở cửa theo thứ trong tuần (ISO 8601: 1=Thứ 2 .. 7=Chủ nhật)' },
 ]
-
-const FALLBACK_DASHBOARD: ManagerDashboardDto = {
-  newMembersThisMonth: 0,
-  activeMemberships: 0,
-  expiringMemberships7Days: 0,
-  todayCheckIns: 0,
-  openOrRunningClasses: 0,
-  avgClassFillRatePct: 0,
-  todayRevenueVnd: 0,
-  monthRevenueVnd: 0,
-  anomalyOrdersCount: 0,
-  avgAttendanceRate30DaysPct: 0,
-  pendingActions: [],
-  lowEnrollmentAlerts: [],
-}
-
-const FALLBACK_MEMBERS_REPORT: MembersReportDto = {
-  totalNewMembers: 0,
-  activeMemberships: 0,
-  expiringSoonCount: 0,
-  totalCheckIns: 0,
-  dailyTrend: [],
-  expiringMemberships: [],
-}
-
-const FALLBACK_CLASSES_REPORT: ClassesReportDto = {
-  totalClasses: 0,
-  avgFillRatePct: 0,
-  lowEnrollmentCount: 0,
-  missingResultSessionsCount: 0,
-  classes: [],
-  missingResultSessions: [],
-}
-
-const FALLBACK_REVENUE_REPORT: RevenueReportDto = {
-  grossRevenueVnd: 0,
-  totalRefundedVnd: 0,
-  netRevenueVnd: 0,
-  membershipRevenueVnd: 0,
-  classRevenueVnd: 0,
-  vietQrRevenueVnd: 0,
-  cashRevenueVnd: 0,
-  series: [],
-  cashByCollector: [],
-}
-
-const FALLBACK_ATTENDANCE_REPORT: AttendanceReportDto = {
-  overallAttendanceRatePct: 0,
-  totalPresent: 0,
-  totalLate: 0,
-  totalAbsent: 0,
-  byClass: [],
-}
 
 function readLocalSettings(): SystemSettingItemDto[] {
   try {
@@ -195,132 +141,191 @@ async function withNotFoundFallback<T>(
 
 /* --- 10 Real Backend REST API Functions --- */
 
-/** G01 — GET /api/reports/dashboard */
-export function getManagerDashboardApi(
-  query?: Partial<ReportDateRangeQuery>,
-  signal?: AbortSignal,
-): Promise<ManagerDashboardDto> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<ManagerDashboardDto>('/api/reports/dashboard', {
-        method: 'GET',
-        auth: true,
-        query: { fromDate: query?.fromDate, toDate: query?.toDate },
-        signal,
-      }),
-    () => FALLBACK_DASHBOARD,
-  )
+export async function getManagerDashboardApi(signal?: AbortSignal): Promise<ManagerDashboardDto> {
+  const d = await httpRequest<{
+    newMembersThisMonth: number
+    activeMemberships: number
+    expiringMemberships: number
+    checkInsToday: number
+    activeClasses: number
+    averageOccupancyRate: number
+    revenueToday: number
+    revenueThisMonth: number
+    ordersNeedingReview: number
+    attendanceRateLast30Days: number
+  }>('/api/reports/dashboard', { signal })
+  return {
+    newMembersThisMonth: d.newMembersThisMonth,
+    activeMemberships: d.activeMemberships,
+    expiringMemberships7Days: d.expiringMemberships,
+    todayCheckIns: d.checkInsToday,
+    openOrRunningClasses: d.activeClasses,
+    avgClassFillRatePct: d.averageOccupancyRate * 100,
+    todayRevenueVnd: d.revenueToday,
+    monthRevenueVnd: d.revenueThisMonth,
+    anomalyOrdersCount: d.ordersNeedingReview,
+    avgAttendanceRate30DaysPct: d.attendanceRateLast30Days * 100,
+    pendingActions: d.ordersNeedingReview
+      ? [
+          {
+            id: 'payments',
+            type: 'PAYMENT_EXCEPTION',
+            title: 'Đơn cần xử lý',
+            count: d.ordersNeedingReview,
+            severity: 'warning',
+            targetRoute: '/reception/needs-action',
+          },
+        ]
+      : [],
+    lowEnrollmentAlerts: [],
+  }
 }
 
-/** UC39 Alt 1 — GET /api/reports/cash-summary/me */
-export function getMyCashSummaryApi(
-  date?: string,
-  signal?: AbortSignal,
-): Promise<CashSummaryDto> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<CashSummaryDto>('/api/reports/cash-summary/me', {
-        method: 'GET',
-        auth: true,
-        query: { date },
-        signal,
-      }),
-    () => ({
-      date: date ?? new Date().toISOString().slice(0, 10),
-      collectorName: '',
-      totalCashVnd: 0,
-      transactionCount: 0,
-      transactions: [],
-    }),
-  )
-}
-
-/** G15 Tab 1 — GET /api/reports/members */
-export function getMembersReportApi(
+type DailyCount = { date: string; count: number }
+export async function getMembersReportApi(
   query: ReportDateRangeQuery & { status?: string },
   signal?: AbortSignal,
 ): Promise<MembersReportDto> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<MembersReportDto>('/api/reports/members', {
-        method: 'GET',
-        auth: true,
-        query: { fromDate: query.fromDate, toDate: query.toDate, status: query.status },
-        signal,
-      }),
-    () => FALLBACK_MEMBERS_REPORT,
-  )
+  const d = await httpRequest<{
+    newMemberCount: number
+    activeMembershipCount: number
+    checkInCount: number
+    newMembersByDay: DailyCount[]
+    checkInsByDay: DailyCount[]
+    expiringMemberships: Array<{
+      memberId: number
+      memberName: string
+      membershipId: number
+      endDate: string
+    }>
+  }>('/api/reports/members', { signal, query: { ...query } })
+  const newMembers = new Map(d.newMembersByDay.map((x) => [x.date, x.count]))
+  const visits = new Map(d.checkInsByDay.map((x) => [x.date, x.count]))
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+  return {
+    totalNewMembers: d.newMemberCount,
+    activeMemberships: d.activeMembershipCount,
+    totalCheckIns: d.checkInCount,
+    expiringSoonCount: d.expiringMemberships.length,
+    dailyTrend: [...new Set([...newMembers.keys(), ...visits.keys()])]
+      .sort()
+      .map((date) => ({
+        date,
+        newMembers: newMembers.get(date) ?? 0,
+        checkIns: visits.get(date) ?? 0,
+      })),
+    expiringMemberships: d.expiringMemberships.map((m) => ({
+      ...m,
+      memberCode: String(m.memberId),
+      planName: '—',
+      daysLeft: (Date.parse(m.endDate) - Date.parse(today)) / 86400000,
+    })),
+  }
 }
-
-/** G15 Tab 2 — GET /api/reports/classes */
-export function getClassesReportApi(
+export async function getClassesReportApi(
   query: ReportDateRangeQuery & { sportId?: string; status?: string },
   signal?: AbortSignal,
 ): Promise<ClassesReportDto> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<ClassesReportDto>('/api/reports/classes', {
-        method: 'GET',
-        auth: true,
-        query: {
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-          sportId: query.sportId,
-          status: query.status,
-        },
-        signal,
-      }),
-    () => FALLBACK_CLASSES_REPORT,
-  )
+  const d = await httpRequest<{
+    averageOccupancyRate: number
+    classes: Array<{
+      classId: number
+      name: string
+      status: string
+      enrolledCount: number
+      capacity: number
+      isLowEnrollment: boolean
+      occupancyRate: number
+      averageClassRating: number | null
+      averageCoachRating: number | null
+      unrecordedSessions: number
+    }>
+  }>('/api/reports/classes', { signal, query: { ...query } })
+  return {
+    totalClasses: d.classes.length,
+    avgFillRatePct: d.averageOccupancyRate * 100,
+    lowEnrollmentCount: d.classes.filter((c) => c.isLowEnrollment).length,
+    missingResultSessionsCount: d.classes.reduce((n, c) => n + c.unrecordedSessions, 0),
+    missingResultSessions: [],
+    classes: d.classes.map((c) => ({
+      ...c,
+      className: c.name,
+      sportName: '—',
+      coachName: '—',
+      maxStudents: c.capacity,
+      fillRatePct: c.occupancyRate * 100,
+      avgClassRating: c.averageClassRating,
+      avgCoachRating: c.averageCoachRating,
+    })),
+  }
 }
-
-/** G15 Tab 3 — GET /api/reports/revenue */
-export function getRevenueReportApi(
+type AmountGroup = { key: string; amount: number }
+export async function getRevenueReportApi(
   query: ReportDateRangeQuery & { groupBy?: RevenueGroupBy },
   signal?: AbortSignal,
 ): Promise<RevenueReportDto> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<RevenueReportDto>('/api/reports/revenue', {
-        method: 'GET',
-        auth: true,
-        query: {
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-          groupBy: query.groupBy ?? 'day',
-        },
-        signal,
-      }),
-    () => FALLBACK_REVENUE_REPORT,
-  )
+  const d = await httpRequest<{
+    grossAmount: number
+    refundedAmount: number
+    netAmount: number
+    byOrderType: AmountGroup[]
+    byMethod: AmountGroup[]
+    periods: Array<{ date: string; grossAmount: number; refundedAmount: number; netAmount: number }>
+    cashByCollector: Array<{ date: string; name: string; amount: number }>
+  }>('/api/reports/revenue', { signal, query: { ...query } })
+  const amount = (groups: AmountGroup[], key: string) =>
+    groups.find((g) => g.key === key)?.amount ?? 0
+  return {
+    grossRevenueVnd: d.grossAmount,
+    totalRefundedVnd: d.refundedAmount,
+    netRevenueVnd: d.netAmount,
+    membershipRevenueVnd: amount(d.byOrderType, 'MEMBERSHIP'),
+    classRevenueVnd: amount(d.byOrderType, 'CLASS'),
+    cashRevenueVnd: amount(d.byMethod, 'CASH'),
+    vietQrRevenueVnd: amount(d.byMethod, 'VIETQR'),
+    series: d.periods.map((p) => ({
+      label: p.date,
+      grossVnd: p.grossAmount,
+      refundedVnd: p.refundedAmount,
+      netVnd: p.netAmount,
+    })),
+    cashByCollector: d.cashByCollector.map((c) => ({
+      date: c.date,
+      collectorName: c.name,
+      cashAmountVnd: c.amount,
+    })),
+  }
 }
-
-/** G15 Tab 4 — GET /api/reports/attendance */
-export function getAttendanceReportApi(
+export async function getAttendanceReportApi(
   query: ReportDateRangeQuery & { classId?: string },
   signal?: AbortSignal,
 ): Promise<AttendanceReportDto> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<AttendanceReportDto>('/api/reports/attendance', {
-        method: 'GET',
-        auth: true,
-        query: {
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-          classId: query.classId,
-        },
-        signal,
-      }),
-    () => FALLBACK_ATTENDANCE_REPORT,
-  )
+  type Counts = { present: number; late: number; absent: number; attendanceRate: number }
+  const d = await httpRequest<
+    Counts & { classes: Array<Counts & { classId: number; className: string }> }
+  >('/api/reports/attendance', { signal, query: { ...query } })
+  return {
+    overallAttendanceRatePct: d.attendanceRate * 100,
+    totalPresent: d.present,
+    totalLate: d.late,
+    totalAbsent: d.absent,
+    byClass: d.classes.map((c) => ({
+      ...c,
+      sportName: '—',
+      coachName: '—',
+      presentCount: c.present,
+      lateCount: c.late,
+      absentCount: c.absent,
+      attendanceRatePct: c.attendanceRate * 100,
+    })),
+  }
 }
 
 /** G15 Export — GET /api/reports/{reportType}/export?format=xlsx|pdf&fromDate=&toDate= */
 export function exportReportFileApi(
   reportType: ReportTabType,
   format: ReportExportFormat,
-  query: ReportDateRangeQuery,
+  query: ReportDateRangeQuery & { groupBy?: RevenueGroupBy; classId?: string; status?: string },
   signal?: AbortSignal,
 ): Promise<BlobDownloadResult> {
   return httpDownloadBlob(`/api/reports/${encodeURIComponent(reportType)}/export`, {
@@ -328,8 +333,7 @@ export function exportReportFileApi(
     auth: true,
     query: {
       format,
-      fromDate: query.fromDate,
-      toDate: query.toDate,
+      ...query,
     },
     signal,
   })

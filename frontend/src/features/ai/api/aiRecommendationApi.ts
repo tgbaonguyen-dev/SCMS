@@ -1,6 +1,7 @@
 import { env } from '@/config/env'
 import { ApiError, httpRequest } from '@/lib/http/httpClient'
 import type { PagedResult } from '@/types/api.types'
+import { todayIsoVn } from '@/utils/date'
 import {
   AI_RECOMMENDATION_SCOPE,
   AI_RECOMMENDATION_STATUS,
@@ -266,7 +267,7 @@ function writeStoredPlans(plans: CoachTrainingPlan[]): void {
 }
 
 function readStoredQuota(): AiQuotaResponse {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIsoVn()
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.QUOTA)
     if (raw) {
@@ -499,7 +500,7 @@ export async function getAiRecommendationByIdApi(
         window.localStorage.setItem(
           STORAGE_KEYS.QUOTA,
           JSON.stringify({
-            date: new Date().toISOString().slice(0, 10),
+            date: todayIsoVn(),
             usedToday: Math.min(DAILY_LIMIT, currentQuota.usedToday + 1),
           }),
         )

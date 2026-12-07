@@ -28,9 +28,8 @@ import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
-import { formatDateTimeVn } from '@/utils/date'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateVn, todayIso } from '@/utils/date'
+import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
 
 export interface CoachAiRecommendationPageProps {
   initialClassId?: string

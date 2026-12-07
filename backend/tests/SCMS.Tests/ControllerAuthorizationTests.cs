@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Mvc.Testing;
 using SCMS.Api.Auth;
 using SCMS.Api.Controllers.Identity;
+using SCMS.Api.Controllers.Payments;
 using SCMS.Api.Controllers.Public;
 using SCMS.Business.Services.Identity;
 using SCMS.Domain.Entities;
@@ -89,7 +90,8 @@ public class ControllerAuthorizationTests :
                 if (isPublic)
                 {
                     bool expectedPublic = allowedPublicControllers.Contains(controller)
-                        || (controller == typeof(AuthController) && allowedPublicAuthActions.Contains(action.Name));
+                        || (controller == typeof(AuthController) && allowedPublicAuthActions.Contains(action.Name))
+                        || (controller == typeof(VietQrWebhooksController) && action.Name == nameof(VietQrWebhooksController.Receive));
                     Assert.True(expectedPublic, $"Unexpected [AllowAnonymous] on {controller.Name}.{action.Name}");
                 }
             }

@@ -30,11 +30,12 @@ const filterStatuses = [
   ['DONE', TICKET_STATUS.Done],
 ] as const
 
+const filterCategories = Object.values(TICKET_CATEGORY).map(
+  (category): [string, string] => [mapUiCategoryToApiCode(category), category],
+)
+
 const categories = new Map<string, string>([
-  ...Object.values(TICKET_CATEGORY).map((category): [string, string] => [
-    mapUiCategoryToApiCode(category),
-    category,
-  ]),
+  ...filterCategories,
   ['GENERAL', 'Chung / Khác'],
 ])
 
@@ -151,7 +152,7 @@ export function SupportQueuePage() {
           goToPage(1)
         }}>
           <option value="">Tất cả loại phiếu</option>
-          {[...categories].map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          {filterCategories.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,4fr)]">

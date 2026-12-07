@@ -14,20 +14,20 @@ export interface AuditLogsPageProps {
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Tất cả hành động' },
-  { value: 'SYSTEM_SETTING_UPDATED', label: 'SYSTEM_SETTING_UPDATED' },
-  { value: 'CASH_PAYMENT_COLLECTED', label: 'CASH_PAYMENT_COLLECTED' },
-  { value: 'SESSION_RESCHEDULED', label: 'SESSION_RESCHEDULED' },
-  { value: 'ATTENDANCE_SAVED', label: 'ATTENDANCE_SAVED' },
-  { value: 'ACCOUNT_LOCKED', label: 'ACCOUNT_LOCKED' },
+  { value: 'SYSTEM_SETTING_UPDATED', label: 'Cập nhật cấu hình hệ thống' },
+  { value: 'CASH_PAYMENT_COLLECTED', label: 'Thu tiền mặt tại quầy' },
+  { value: 'SESSION_RESCHEDULED', label: 'Đổi lịch buổi học' },
+  { value: 'ATTENDANCE_SAVED', label: 'Lưu điểm danh buổi học' },
+  { value: 'ACCOUNT_LOCKED', label: 'Khóa tài khoản' },
 ]
 
 const ENTITY_OPTIONS = [
   { value: '', label: 'Tất cả đối tượng' },
-  { value: 'SystemSetting', label: 'SystemSetting' },
-  { value: 'Order', label: 'Order' },
-  { value: 'Session', label: 'Session' },
-  { value: 'User', label: 'User' },
-  { value: 'Class', label: 'Class' },
+  { value: 'SystemSetting', label: 'Cấu hình hệ thống' },
+  { value: 'Order', label: 'Đơn hàng' },
+  { value: 'Session', label: 'Buổi học' },
+  { value: 'User', label: 'Tài khoản' },
+  { value: 'Class', label: 'Lớp học' },
 ]
 
 function formatDiffValue(val: unknown): string {
@@ -126,7 +126,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
       activeNav="audit-logs"
       badgeText="NHẬT KÝ THAO TÁC"
       title="Nhật ký thao tác hệ thống"
-      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (append-only, không thể sửa hoặc xóa). Nhấn vào từng dòng để xem chi tiết so sánh old_values / new_values."
+      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (chỉ ghi mới, không thể sửa hoặc xóa). Nhấn vào từng dòng để xem chi tiết so sánh dữ liệu trước và sau khi thay đổi."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >

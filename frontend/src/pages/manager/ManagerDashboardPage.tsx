@@ -16,15 +16,6 @@ export interface ManagerDashboardPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
-function getDefaultDateRange(): { fromDate: string; toDate: string } {
-  const now = new Date()
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
-  return {
-    fromDate: firstDay.toISOString().slice(0, 10),
-    toDate: now.toISOString().slice(0, 10),
-  }
-}
-
 function getActionTab(action: ManagerPendingActionItem): Record<string, string> {
   switch (action.type) {
     case 'PAYMENT_EXCEPTION':
@@ -38,23 +29,16 @@ function getActionTab(action: ManagerPendingActionItem): Record<string, string> 
 }
 
 export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboardPageProps) {
-  const initialRange = getDefaultDateRange()
-  const [fromDate, setFromDate] = useState(initialRange.fromDate)
-  const [toDate, setToDate] = useState(initialRange.toDate)
   const [dashboard, setDashboard] = useState<ManagerDashboardDto | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const loadDashboard = useCallback(
     async (signal?: AbortSignal) => {
-      if (fromDate > toDate) {
-        setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
-        return
-      }
       setIsLoading(true)
       setErrorMsg(null)
       try {
-        const data = await getManagerDashboardApi({ fromDate, toDate }, signal)
+        const data = await getManagerDashboardApi(signal)
         if (!signal?.aborted) {
           setDashboard(data)
         }
@@ -70,7 +54,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
         }
       }
     },
-    [fromDate, toDate],
+    [],
   )
 
   useEffect(() => {
@@ -94,24 +78,6 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
       onLoggedOut={onLoggedOut}
       headerAction={
         <div className="flex flex-wrap items-end gap-[10px]">
-          <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-            <span>Từ ngày</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="h-[38px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-            />
-          </label>
-          <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-            <span>Đến ngày</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="h-[38px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-            />
-          </label>
           <Button
             type="button"
             variant="secondary"
@@ -357,7 +323,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
 
             {!dashboard || dashboard.lowEnrollmentAlerts.length === 0 ? (
               <p className="py-[20px] text-center font-sans text-[13px] text-text-muted">
-                Tất cả lớp sắp khai giảng đều đạt sĩ số tối thiểu.
+                Xem báo cáo lớp để kiểm tra sĩ số theo khoảng ngày.
               </p>
             ) : (
               <div className="overflow-x-auto">

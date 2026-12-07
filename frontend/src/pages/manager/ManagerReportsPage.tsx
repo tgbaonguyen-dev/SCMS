@@ -20,6 +20,7 @@ import type {
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { firstDayOfMonthIsoVn, todayIsoVn } from '@/utils/date'
 import { formatClassStatusVn } from '@/utils/enumLabels'
 
 export interface ManagerReportsPageProps {
@@ -36,11 +37,9 @@ const REPORT_TABS: Array<{ id: ReportTabType; label: string; title: string }> = 
 ]
 
 function getDefaultRange(): { fromDate: string; toDate: string } {
-  const now = new Date()
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
   return {
-    fromDate: firstDay.toISOString().slice(0, 10),
-    toDate: now.toISOString().slice(0, 10),
+    fromDate: firstDayOfMonthIsoVn(),
+    toDate: todayIsoVn(),
   }
 }
 
@@ -73,6 +72,7 @@ export function ManagerReportsPage({
   const [activeTab, setActiveTab] = useState<ReportTabType>(initialTab)
   const [fromDate, setFromDate] = useState(defaults.fromDate)
   const [toDate, setToDate] = useState(defaults.toDate)
+  const [membershipStatus, setMembershipStatus] = useState('')
   const [revenueGroupBy, setRevenueGroupBy] = useState<RevenueGroupBy>('day')
   const [classFilterId, setClassFilterId] = useState('')
 
@@ -97,7 +97,7 @@ export function ManagerReportsPage({
       setErrorMsg(null)
       try {
         if (activeTab === 'members') {
-          const data = await getMembersReportApi({ fromDate, toDate }, signal)
+          const data = await getMembersReportApi({ fromDate, toDate, status: membershipStatus || undefined }, signal)
           if (!signal?.aborted) setMembersReport(data)
         } else if (activeTab === 'classes') {
           const data = await getClassesReportApi({ fromDate, toDate }, signal)
@@ -123,7 +123,7 @@ export function ManagerReportsPage({
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [activeTab, fromDate, toDate, revenueGroupBy, classFilterId],
+    [activeTab, fromDate, toDate, revenueGroupBy, classFilterId, membershipStatus],
   )
 
   useEffect(() => {
@@ -192,7 +192,7 @@ export function ManagerReportsPage({
     setErrorMsg(null)
     setExportSuccessMsg(null)
     try {
-      const result = await exportReportFileApi(activeTab, format, { fromDate, toDate })
+      const result = await exportReportFileApi(activeTab, format, { fromDate, toDate, groupBy: activeTab === 'revenue' ? revenueGroupBy : undefined, classId: activeTab === 'attendance' ? classFilterId || undefined : undefined, status: activeTab === 'members' ? membershipStatus || undefined : undefined })
       const downloadFilename =
         result.filename || `kinetra-report-${activeTab}-${fromDate}_${toDate}.${format}`
       triggerBrowserDownload(result.blob, downloadFilename)
@@ -289,6 +289,21 @@ export function ManagerReportsPage({
               />
             </label>
 
+            {activeTab === 'members' && (
+              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+                <span>Trạng thái gói</span>
+                <select
+                  value={membershipStatus}
+                  onChange={(e) => setMembershipStatus(e.target.value)}
+                  className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                >
+                  <option value="">Tất cả</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="PENDING_START">Chờ bắt đầu</option>
+                  <option value="EXPIRED">Hết hạn</option>
+                </select>
+              </label>
+            )}
             {activeTab === 'revenue' && (
               <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
                 <span>Nhóm theo</span>
@@ -504,14 +519,14 @@ export function ManagerReportsPage({
                           </span>
                         </td>
                         <td className="py-[12px] px-[10px] text-text-primary">
-                          {cls.enrolledCount}/{cls.maxStudents} (min {cls.minStudents})
+                          {cls.enrolledCount}/{cls.maxStudents}
                         </td>
                         <td className="py-[12px] px-[10px]">
                           <div className="flex items-center gap-[8px]">
                             <div className="h-[6px] w-[72px] overflow-hidden rounded-full bg-bg-elevated">
                               <div
                                 className={`h-full rounded-full ${
-                                  cls.enrolledCount < cls.minStudents
+                                  cls.isLowEnrollment
                                     ? 'bg-amber-400'
                                     : 'bg-brand-orange'
                                 }`}
@@ -646,7 +661,7 @@ export function ManagerReportsPage({
                           {row.collectorName}
                         </td>
                         <td className="py-[10px] px-[10px] text-text-secondary">
-                          {row.transactionCount}
+                          {row.transactionCount ?? '—'}
                         </td>
                         <td className="py-[10px] pl-[10px] text-right font-semibold text-text-primary">
                           {formatVnd(row.cashAmountVnd)}

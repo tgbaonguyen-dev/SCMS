@@ -37,8 +37,13 @@ function getOrderStatusMeta(status: string): {
       return { tone: 'orange', label: 'Chờ thanh toán' }
     case 'EXPIRED':
       return { tone: 'warning', label: 'Hết hạn' }
+    case 'NEEDS_REVIEW':
     case 'NEEDS_ACTION':
       return { tone: 'danger', label: 'Cần xử lý' }
+    case 'RESOLVED':
+      return { tone: 'success', label: 'Đã xử lý' }
+    case 'CANCELLED':
+      return { tone: 'danger', label: 'Đã hủy' }
     default:
       return { tone: 'warning', label: status }
   }
@@ -50,11 +55,12 @@ function getInvoiceStatusMeta(status: string): {
 } {
   switch (status.toUpperCase()) {
     case 'VOID':
-      return { tone: 'danger', label: 'Biên nhận hủy (VOID)' }
+      return { tone: 'danger', label: 'Biên nhận hủy' }
+    case 'ADJUSTMENT':
     case 'ADJUSTED':
-      return { tone: 'warning', label: 'Đã điều chỉnh' }
+      return { tone: 'warning', label: 'Biên nhận điều chỉnh' }
     default:
-      return { tone: 'success', label: 'Đã phát hành' }
+      return { tone: 'success', label: 'Bản gốc' }
   }
 }
 
@@ -237,7 +243,7 @@ export function ReceptionOrdersReceiptsPage({
       activeNav="orders"
       badgeText="ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN"
       title="Đơn hàng & Biên nhận tại quầy"
-      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy (VOID) theo nguyên tắc append-only."
+      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy theo nguyên tắc lưu vết đầy đủ."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -292,11 +298,11 @@ export function ReceptionOrdersReceiptsPage({
                   className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value="">Tất cả trạng thái</option>
-                  <option value="PENDING">Chờ thanh toán (PENDING)</option>
-                  <option value="PAID">Đã thanh toán (PAID)</option>
-                  <option value="NEEDS_ACTION">Cần xử lý (NEEDS_ACTION)</option>
-                  <option value="EXPIRED">Hết hạn (EXPIRED)</option>
-                  <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+                  <option value="PENDING">Chờ thanh toán</option>
+                  <option value="PAID">Đã thanh toán</option>
+                  <option value="NEEDS_REVIEW">Cần xử lý</option>
+                  <option value="EXPIRED">Hết hạn</option>
+                  <option value="CANCELLED">Đã hủy</option>
                 </select>
               </label>
               <Button
@@ -484,7 +490,7 @@ export function ReceptionOrdersReceiptsPage({
                               {formatVnd(inv.amount)}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {inv.paymentMethod.toUpperCase() === 'CASH' ? 'Tiền mặt' : 'VietQR'}
+                              {inv.paymentMethod === 'CASH' ? 'Tiền mặt' : inv.paymentMethod || '—'}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -527,7 +533,7 @@ export function ReceptionOrdersReceiptsPage({
                                     setErrorMsg(null)
                                   }}
                                 >
-                                  Hủy (Void)
+                                  Hủy biên nhận
                                 </Button>
                               )}
                             </div>

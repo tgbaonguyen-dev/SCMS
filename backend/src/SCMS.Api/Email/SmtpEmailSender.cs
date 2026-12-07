@@ -25,11 +25,44 @@ internal sealed class SmtpEmailSender : IEmailSender
 
     public async Task SendOtpAsync(string email, string code, DateTime expiresAt, CancellationToken ct = default)
     {
+        using var message = CreateMessage(email, code, expiresAt);
+        await DeliverAsync(message, ct);
+    }
+
+    public async Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf,
+        CancellationToken ct = default)
+    {
+        var body = new Multipart("mixed")
+        {
+            new TextPart("plain")
+            {
+                Text = $"Thanh toán đã được ghi nhận. Biên nhận {receiptNo}, số tiền {amount:N0} VND. Tệp PDF đính kèm là biên nhận nội bộ, không phải hóa đơn điện tử.",
+                ContentTransferEncoding = ContentEncoding.QuotedPrintable
+            },
+            new MimePart("application", "pdf")
+            {
+                Content = new MimeContent(new MemoryStream(pdf)),
+                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+                ContentTransferEncoding = ContentEncoding.Base64,
+                FileName = $"receipt-{receiptNo}.pdf"
+            }
+        };
+        using var message = new MimeMessage
+        {
+            Subject = $"Kinetra | Biên nhận {receiptNo}",
+            Body = body
+        };
+        message.From.Add(MailboxAddress.Parse(_options.From));
+        message.To.Add(MailboxAddress.Parse(email));
+        await DeliverAsync(message, ct);
+    }
+
+    private async Task DeliverAsync(MimeMessage message, CancellationToken ct)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            using var message = CreateMessage(email, code, expiresAt);
             if (_options.Mode == EmailOptions.Pickup)
             {
                 string directory = Path.GetFullPath(_options.PickupDirectory, _environment.ContentRootPath);

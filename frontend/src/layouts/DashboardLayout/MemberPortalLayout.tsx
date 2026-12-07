@@ -281,6 +281,7 @@ export function MemberPortalLayout({
       userFullName={session?.user.fullName ?? 'Học viên Kinetra'}
       userEmail={session?.user.email ?? ''}
       isLoggingOut={isLoggingOut}
+      onChangePassword={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
       onLogout={() => {
         void logout()
       }}

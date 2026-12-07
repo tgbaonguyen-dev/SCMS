@@ -21,6 +21,18 @@ npm run test:e2e:ui  # interactive Playwright UI runner
 
 The pre-push hook runs `oxlint` and `tsc -b` when files under `frontend/` change; a type error blocks the push.
 
+## Shared UI Standard & Coding Rules (mandatory)
+
+All contributors and coding agents working in `frontend/` **MUST** follow **`docs/design/FRONTEND-UI-STANDARD.md`** as the single source of truth for design tokens, shared UI components, utilities, Vietnamese typography/microcopy, and page templates:
+
+1. **One dark-mode visual system:** Use CSS tokens from `src/styles/tokens.css` (`#080808` canvas, `#121212` surface, `#14161b` card/table, `#1d2128` table head, `#262626` `--color-border-default` & divider) with `:root { color-scheme: dark; }`. Active orange (`bg-brand-orange`) controls **MUST** use dark text (`text-text-inverse` `#080808`, never `text-white`).
+2. **Reuse shared primitives (`@/components/ui`):** Once built in `SCMS-75`, import `BrandLogo`, `PageHeader`, `SurfaceCard`, `DataTable`, `StatusBadge`, `Tabs`/`FilterPills`, `Modal`/`ConfirmDestructiveModal`, `DateField` (`dd/mm/yyyy`), `TimeField` (24h `HH:mm`), `SelectField`, `TextareaField`, `CurrencyInput`, and `EmptyState` instead of writing page-local tables, modals, or raw `<input type="date">` / `<input type="time">`.
+3. **Single source for dates, currency, assets, and enums (`@/utils`):**
+   - Dates/times: always use `@/utils/date` locked to `Asia/Ho_Chi_Minh`. Never call `.toISOString().slice(...)` or duplicate date helpers in page files.
+   - Currency: always format via `formatVnd` (`@/utils/currency`) with `₫` (never `đ`).
+   - Enums: map Backend enum codes (`SCMS.Domain/Enums` / `docs/db/v1.3-2026-12-06/scms.dbml`) exclusively through `@/utils/enumLabels` (never display raw English enums or invent alternate names like `NEEDS_ACTION`, `CLASS_ENROLLMENT`, `ISSUED`, `PENDING_REFUND`, `COMPLETED` for classes).
+4. **Strict UI hygiene:** Never expose SRS/Jira/screen codes (`FR-*`, `BR-*`, `NFR-*`, `UC*`, `SCMS-*`, `(G01)`–`(G18)`, `(C01)`–`(C09)`, `(R01)`–`(R11)`, `(M01)`–`(M13)`, `(X01)`), DB table names, `localStorage` keys, or API paths in visible UI text. Never use `<dialog>.showModal()` (Top Layer hides Toasts). Never silently fall back to fake mock data in production builds.
+
 ## Mandatory Playwright E2E verification
 
 After completing any frontend feature, UI/style fix, or bugfix, every contributor and coding agent **MUST**:

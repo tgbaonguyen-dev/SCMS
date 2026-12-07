@@ -14,7 +14,7 @@ import type {
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
-import { formatVnd, formatVndInput, parseVndInput } from '@/utils/currency'
+import { formatVnd, parseVndInput } from '@/utils/currency'
 
 export interface ReceptionNeedsActionPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -34,11 +34,11 @@ function getTypeMeta(type: NeedsActionItemType): {
 } {
   switch (type) {
     case 'DUPLICATE':
-      return { tone: 'warning', label: 'Thanh toán trùng (DUPLICATE)' }
+      return { tone: 'warning', label: 'Thanh toán trùng' }
     case 'PENDING_REFUND':
-      return { tone: 'orange', label: 'Chờ hoàn tiền (PENDING_REFUND)' }
+      return { tone: 'orange', label: 'Chờ hoàn tiền' }
     default:
-      return { tone: 'danger', label: 'Lệch tiền / Hết chỗ (NEEDS_ACTION)' }
+      return { tone: 'danger', label: 'Lệch tiền / Hết chỗ' }
   }
 }
 
@@ -67,6 +67,7 @@ export function ReceptionNeedsActionPage({
 
   // Record Refund Modal state
   const [refundTarget, setRefundTarget] = useState<NeedsActionItemDto | null>(null)
+  const [transferDate, setTransferDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }))
   const [refundAmount, setRefundAmount] = useState('')
   const [refundReferenceCode, setRefundReferenceCode] = useState('')
   const [refundReason, setRefundReason] = useState('')
@@ -106,8 +107,8 @@ export function ReceptionNeedsActionPage({
     }
   }, [loadQueue])
 
-  const removeFromQueueLocally = (id: number) => {
-    setItems((prev) => prev.filter((item) => item.id !== id))
+  const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
+    setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
     setTotalCount((c) => Math.max(0, c - 1))
   }
 
@@ -116,7 +117,7 @@ export function ReceptionNeedsActionPage({
     setErrorMsg(null)
     try {
       await resolveNeedsActionApi(item.id, { action: 'ACCEPT' })
-      removeFromQueueLocally(item.id)
+      removeFromQueueLocally(item)
       showToast({
         variant: 'success',
         title: `Đã chấp nhận đơn ${item.referenceCode}`,
@@ -144,7 +145,7 @@ export function ReceptionNeedsActionPage({
         targetClassId: targetClassNum,
         note: transferNote.trim() || undefined,
       })
-      removeFromQueueLocally(transferTarget.id)
+      removeFromQueueLocally(transferTarget)
       showToast({
         variant: 'success',
         title: `Đã chuyển lớp cho ${transferTarget.referenceCode}`,
@@ -181,15 +182,15 @@ export function ReceptionNeedsActionPage({
     try {
       await recordRefundApi(
         {
+          transferDate,
           sourceType: refundTarget.sourceType,
           sourceId: refundTarget.sourceId,
           amount: amountNum,
           referenceCode: refundReferenceCode.trim(),
           reason: refundReason.trim(),
         },
-        refundTarget.id,
       )
-      removeFromQueueLocally(refundTarget.id)
+      removeFromQueueLocally(refundTarget)
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
@@ -265,7 +266,7 @@ export function ReceptionNeedsActionPage({
               const isBusy = processingId === item.id
               return (
                 <article
-                  key={item.id}
+                  key={`${item.sourceType}-${item.id}`}
                   className="flex flex-col gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-[12px]">
@@ -283,7 +284,7 @@ export function ReceptionNeedsActionPage({
                         Học viên: <strong className="text-text-primary">{item.memberName}</strong> (
                         {item.memberCode}) · Phải thu:{' '}
                         <strong className="text-text-primary">
-                          {formatVnd(item.expectedAmount)}
+                          {item.expectedAmount === null ? '—' : formatVnd(item.expectedAmount)}
                         </strong>{' '}
                         · Đã nhận:{' '}
                         <strong className="text-emerald-400">
@@ -331,7 +332,7 @@ export function ReceptionNeedsActionPage({
                         disabled={isBusy}
                         onClick={() => {
                           setRefundTarget(item)
-                          setRefundAmount(formatVndInput(String(item.receivedAmount || item.expectedAmount)))
+                          setRefundAmount(String(item.receivedAmount))
                           setRefundReferenceCode('')
                           setRefundReason(item.reason)
                           setErrorMsg(null)
@@ -454,12 +455,23 @@ export function ReceptionNeedsActionPage({
                   type="text"
                   inputMode="numeric"
                   value={refundAmount}
-                  onChange={(e) => setRefundAmount(formatVndInput(e.target.value))}
-                  placeholder="VD: 1.500.000"
+                  readOnly
                   className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[15px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
+              <label className="flex flex-col gap-[6px]">
+                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                  Ngày chuyển tiền hoàn *
+                </span>
+                <input
+                  type="date"
+                  required
+                  value={transferDate}
+                  onChange={(e) => setTransferDate(e.target.value)}
+                  className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
+                />
+              </label>
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
                   Mã tham chiếu giao dịch hoàn tiền *
@@ -468,7 +480,7 @@ export function ReceptionNeedsActionPage({
                   type="text"
                   value={refundReferenceCode}
                   onChange={(e) => setRefundReferenceCode(e.target.value)}
-                  placeholder="VD: FT263370918273 hoặc PHIEU-CHI-012"
+                  placeholder="VD: FT263370918273 hoặc PHIEUCHI012"
                   className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
