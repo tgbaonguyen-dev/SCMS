@@ -476,7 +476,7 @@ export function CoachTrainingPlansPage({
                           : `Học viên: ${plan.memberName ?? plan.memberId}`}
                       </span>
                       {isHighlighted && (
-                        <StatusDot tone="success" label="CẬP NHẬT TỪ GỢI Ý AI (C05)" />
+                        <StatusDot tone="success" label="CẬP NHẬT TỪ GỢI Ý AI" />
                       )}
                     </div>
                     <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
@@ -546,7 +546,7 @@ export function CoachTrainingPlansPage({
                 {isHistoryOpen && (
                   <div className="flex flex-col gap-[10px] border-t border-border-default pt-[14px]">
                     <h3 className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
-                      Lịch sử các phiên bản (training_plan_versions)
+                      Lịch sử các phiên bản
                     </h3>
                     {isVersionsLoading ? (
                       <p className="font-sans text-[12px] text-text-muted">
@@ -619,9 +619,9 @@ export function CoachTrainingPlansPage({
   return (
     <CoachPortalLayout
       activeNav="plans"
-      badgeText="UC44 · C04 · QUẢN LÝ KẾ HOẠCH TẬP LUYỆN"
+      badgeText="QUẢN LÝ KẾ HOẠCH TẬP LUYỆN"
       title="KẾ HOẠCH TẬP LUYỆN & PHIÊN BẢN"
-      subtitle="Soạn thảo, chỉnh sửa giáo án theo lớp hoặc cá nhân, theo dõi lịch sử phiên bản (v1, v2, v3...) và áp dụng đề xuất từ Gợi ý AI (C05)."
+      subtitle="Soạn thảo, chỉnh sửa giáo án theo lớp hoặc cá nhân, theo dõi lịch sử phiên bản (v1, v2, v3...) và áp dụng đề xuất từ Gợi ý AI."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
@@ -645,7 +645,7 @@ export function CoachTrainingPlansPage({
                   })
                 }
               >
-                GỢI Ý BÀI TẬP AI (C05)
+                GỢI Ý BÀI TẬP AI
               </Button>
             </>
           )}
@@ -860,7 +860,7 @@ export function CoachTrainingPlansPage({
             <div className="flex items-center justify-between border-b border-border-default px-[20px] py-[16px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-brand-orange">
-                  UC44 · C04 · SOẠN GIÁO ÁN MỚI
+                  SOẠN GIÁO ÁN MỚI
                 </p>
                 <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
                   TẠO KẾ HOẠCH TẬP LUYỆN
@@ -1053,7 +1053,7 @@ export function CoachTrainingPlansPage({
             <div className="flex items-center justify-between border-b border-border-default px-[20px] py-[16px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.5px] text-brand-orange">
-                  UC44 · C04 · CẬP NHẬT PHIÊN BẢN v{editingPlan.versionNo} → v
+                  CẬP NHẬT PHIÊN BẢN v{editingPlan.versionNo} → v
                   {editingPlan.versionNo + 1}
                 </p>
                 <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">

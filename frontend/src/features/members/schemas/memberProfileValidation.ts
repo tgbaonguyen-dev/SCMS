@@ -1,5 +1,6 @@
 import { isValidFullName } from '@/lib/validation/common'
 import { isValidVietnamPhone } from '@/lib/validation/phone'
+import { todayIso } from '@/utils/date'
 
 export const PROFILE_TEXT_MAX_LENGTH = 2000
 
@@ -18,9 +19,7 @@ export interface MemberProfileFormValues {
 export type MemberProfileFieldErrors = Partial<Record<keyof MemberProfileFormValues, string>>
 
 /** Today in Vietnam time (yyyy-mm-dd), the calendar the backend uses for the age rule. */
-export function todayVietnamIso(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
-}
+export const todayVietnamIso = todayIso
 
 /** FR-1.5, same comparison as ProfileService: born after the day 16 years ago. */
 export function isUnder16(dateOfBirth: string): boolean {

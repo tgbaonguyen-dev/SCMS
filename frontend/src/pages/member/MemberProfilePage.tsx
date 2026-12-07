@@ -154,7 +154,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
     if (!file) return
 
     if (!ALLOWED_AVATAR_TYPES.has(file.type) || file.size > MAX_AVATAR_BYTES) {
-      setFormError('Ảnh phải là JPG, PNG hoặc WebP, tối đa 5 MB (UC07).')
+      setFormError('Ảnh phải là JPG, PNG hoặc WebP, tối đa 5 MB.')
       event.target.value = ''
       return
     }
@@ -358,7 +358,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       {missingContact ? (
         <InlineBanner
           variant="warning"
-          title="Thành viên dưới 16 tuổi (FR-1.5)"
+          title="Thành viên dưới 16 tuổi"
           description="Vui lòng bổ sung đầy đủ Họ tên và Số điện thoại người liên hệ khẩn cấp để có thể mua gói hoặc đăng ký lớp học."
         />
       ) : null}

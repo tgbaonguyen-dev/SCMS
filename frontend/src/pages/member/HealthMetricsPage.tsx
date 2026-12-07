@@ -409,7 +409,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
     setFormError(null)
 
     if (!form.measuredOn || form.measuredOn > todayIso()) {
-      setFormError('Ngày đo không được ở tương lai (UC50).')
+      setFormError('Ngày đo không được ở tương lai.')
       return
     }
 
@@ -450,7 +450,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       return
     }
     if (allNums.every((n) => n === undefined)) {
-      setFormError('Nhập ít nhất một chỉ số cơ thể trước khi lưu (UC50).')
+      setFormError('Nhập ít nhất một chỉ số cơ thể trước khi lưu.')
       return
     }
 
@@ -958,7 +958,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-                UC50 · CHIA 4 NHÓM (MỌI CHỈ SỐ KHÔNG BẮT BUỘC — NHẬP TỐI THIỂU 1 CHỈ SỐ)
+                CHIA 4 NHÓM (MỌI CHỈ SỐ KHÔNG BẮT BUỘC — NHẬP TỐI THIỂU 1 CHỈ SỐ)
               </span>
               <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
                 {editingRecordId ? 'CHỈNH SỬA LẦN ĐO (TRONG 24H)' : 'GHI NHẬN LẦN ĐO MỚI'}
@@ -1225,7 +1225,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             LỊCH SỬ CÁC LẦN ĐO ({sortedRecords.length})
           </h2>
           <span className="font-sans text-[12px] text-text-muted">
-            Chỉ sửa/xóa được bản ghi tự nhập trong vòng 24 giờ (UC50)
+            Chỉ sửa/xóa được bản ghi tự nhập trong vòng 24 giờ
           </span>
         </div>
 

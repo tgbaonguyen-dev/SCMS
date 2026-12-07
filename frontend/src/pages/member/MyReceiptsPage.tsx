@@ -448,7 +448,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               XEM TRƯỚC BIÊN NHẬN A5
             </span>
             <span className="font-sans text-[11px] text-text-muted">
-              {isLoadingDetail ? 'Đang tải chi tiết...' : 'UC38 · Nội bộ'}
+              {isLoadingDetail ? 'Đang tải chi tiết...' : 'Nội bộ'}
             </span>
           </div>
 

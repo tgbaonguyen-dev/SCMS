@@ -673,7 +673,7 @@ export function SessionTrainingWorkspacePage({
             )}
           </div>
           <span className="font-sans text-[11px] text-text-muted">
-            Danh tính học viên đánh giá được ẩn hoàn toàn (UC48).
+            Danh tính học viên đánh giá được ẩn hoàn toàn.
           </span>
         </section>
       )}
@@ -807,7 +807,7 @@ export function SessionTrainingWorkspacePage({
                               })
                             }
                           >
-                            Hồ sơ HV (C06)
+                            Hồ sơ HV
                           </Button>
                         </td>
                       )}
@@ -883,7 +883,7 @@ export function SessionTrainingWorkspacePage({
           <div className="flex flex-wrap items-center justify-between gap-[10px]">
             <div>
               <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                Ghi kết quả từng học viên (UC43)
+                Ghi kết quả từng học viên
               </h2>
               <p className="font-sans text-[12px] text-text-muted">
                 Chấm mức hoàn thành (1–5) và nhập chỉ số (tốc độ, mức tạ, số hiệp...) cho học viên có mặt hoặc đi trễ.
@@ -903,7 +903,7 @@ export function SessionTrainingWorkspacePage({
                   onClick={() => openMessageModal()}
                   disabled={!selectedClass}
                 >
-                  Gửi BTVN / Thông báo (C07)
+                  Gửi BTVN / Thông báo
                 </Button>
               </div>
             )}
@@ -1186,7 +1186,7 @@ export function SessionTrainingWorkspacePage({
           <div className="flex flex-wrap items-center justify-between gap-[10px]">
             <div>
               <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                Tin nhắn &amp; Bài tập về nhà của lớp (C07 · UC46)
+                Tin nhắn &amp; Bài tập về nhà của lớp
               </h2>
               <p className="font-sans text-[12px] text-text-muted">
                 {canSendMessage
@@ -1201,7 +1201,7 @@ export function SessionTrainingWorkspacePage({
                 disabled={!selectedClass}
                 onClick={() => openMessageModal()}
               >
-                + GỬI THÔNG BÁO / BTVN (C07)
+                + GỬI THÔNG BÁO / BTVN
               </Button>
             )}
           </div>
@@ -1267,9 +1267,9 @@ export function SessionTrainingWorkspacePage({
     return (
       <CoachPortalLayout
         activeNav="sessions"
-        badgeText="C03 · ĐIỂM DANH, KẾT QUẢ & BTVN (UC42, UC43, UC46)"
+        badgeText="ĐIỂM DANH, KẾT QUẢ & BTVN"
         title="Điều hành buổi học liền mạch"
-        subtitle="Điểm danh học viên, chấm mức hoàn thành 1–5 kèm chỉ số động và gửi bài tập về nhà (C07) ngay trên cùng một màn hình."
+        subtitle="Điểm danh học viên, chấm mức hoàn thành 1–5 kèm chỉ số động và gửi bài tập về nhà ngay trên cùng một màn hình."
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
@@ -1279,7 +1279,7 @@ export function SessionTrainingWorkspacePage({
               variant="primary"
               onClick={() => openMessageModal()}
             >
-              + GỬI BTVN / TIN NHẮN (C07)
+              + GỬI BTVN / TIN NHẮN
             </Button>
           ) : undefined
         }
@@ -1293,7 +1293,7 @@ export function SessionTrainingWorkspacePage({
     <>
       <div className="mb-[20px] flex flex-col gap-[6px] border-b border-border-default pb-[16px]">
         <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-          {isReceptionOnly ? 'R09 · LỄ TÂN ĐIỂM DANH HỘ (UC42)' : 'C03 · ĐIỂM DANH & KẾT QUẢ'}
+          {isReceptionOnly ? 'LỄ TÂN ĐIỂM DANH HỘ' : 'ĐIỂM DANH & KẾT QUẢ'}
         </p>
         <h1 className="font-display text-[28px] font-bold uppercase text-text-primary sm:text-[34px]">
           {isReceptionOnly ? 'Điểm danh hộ buổi học' : 'Điểm danh & Kết quả buổi học'}

@@ -83,7 +83,7 @@ export function HealthDeclarationSection({
       {hasHealthFlag ? (
         <InlineBanner
           variant="warning"
-          title="Khuyến nghị tham khảo ý kiến bác sĩ (FR-1.24)"
+          title="Khuyến nghị tham khảo ý kiến bác sĩ"
           description="Khai báo đã lưu có ít nhất một câu trả lời 'Có'. Bạn vẫn đăng ký lớp bình thường, nhưng nên hỏi ý kiến bác sĩ trước khi tập nặng."
         />
       ) : null}

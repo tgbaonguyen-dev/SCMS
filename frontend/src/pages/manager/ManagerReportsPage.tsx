@@ -19,6 +19,9 @@ import type {
   RevenueReportDto,
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { formatVnd } from '@/utils/currency'
+import { firstDayOfMonthIsoVn, todayIsoVn } from '@/utils/date'
+import { formatClassStatusVn } from '@/utils/enumLabels'
 
 export interface ManagerReportsPageProps {
   initialTab?: ReportTabType
@@ -34,11 +37,9 @@ const REPORT_TABS: Array<{ id: ReportTabType; label: string; title: string }> = 
 ]
 
 function getDefaultRange(): { fromDate: string; toDate: string } {
-  const now = new Date()
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
   return {
-    fromDate: firstDay.toISOString().slice(0, 10),
-    toDate: now.toISOString().slice(0, 10),
+    fromDate: firstDayOfMonthIsoVn(),
+    toDate: todayIsoVn(),
   }
 }
 
@@ -47,12 +48,8 @@ function validateDateRange(fromDate: string, toDate: string): string | null {
   if (fromDate > toDate) return 'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.'
   const diffMs = new Date(toDate).getTime() - new Date(fromDate).getTime()
   const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-  if (diffDays > 366) return 'Khoảng thời gian báo cáo tối đa 366 ngày (UC39).'
+  if (diffDays > 366) return 'Khoảng thời gian báo cáo tối đa 366 ngày.'
   return null
-}
-
-function formatVnd(value: number): string {
-  return `${new Intl.NumberFormat('vi-VN').format(Math.round(value))} đ`
 }
 
 function triggerBrowserDownload(blob: Blob, filename: string): void {
@@ -210,7 +207,7 @@ export function ManagerReportsPage({
   return (
     <ManagerPortalLayout
       activeNav="reports"
-      badgeText="G15 · BÁO CÁO & XUẤT TỆP (UC39)"
+      badgeText="BÁO CÁO & XUẤT TỆP"
       title="Báo cáo hoạt động trung tâm"
       subtitle="Phân tích chi tiết theo 4 nhóm: Thành viên, Lớp học, Doanh thu và Điểm danh. Hỗ trợ lọc theo khoảng ngày (tối đa 366 ngày) và xuất tệp Excel (.xlsx) / PDF (.pdf)."
       onNavigate={onNavigate}
@@ -518,7 +515,7 @@ export function ManagerReportsPage({
                         </td>
                         <td className="py-[12px] px-[10px]">
                           <span className="rounded-full bg-bg-elevated px-[8px] py-[2px] text-[11px] font-semibold text-text-secondary">
-                            {cls.status}
+                            {formatClassStatusVn(cls.status)}
                           </span>
                         </td>
                         <td className="py-[12px] px-[10px] text-text-primary">

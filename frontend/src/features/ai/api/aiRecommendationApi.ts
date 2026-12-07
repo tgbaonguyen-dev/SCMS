@@ -212,7 +212,7 @@ function mapBackendRecommendationToUi(
     appliedPlanId: dto.appliedPlanId ? String(dto.appliedPlanId) : undefined,
     appliedAt: dto.appliedAt ?? undefined,
     anonymizedContextSummary:
-      'Ngữ cảnh đã được ẩn danh tự động phía máy chủ (loại bỏ tên, email, SĐT, khai báo PAR-Q+ và sinh hiệu theo FR-5.7 / NFR-4).',
+      'Ngữ cảnh đã được ẩn danh tự động phía máy chủ (loại bỏ tên, email, SĐT, khai báo PAR-Q+ và sinh hiệu).',
     skippedUnconsentedCount: dto.skippedUnconsentedCount ?? 0,
     exercises: (dto.exercises ?? []).map((ex, idx) => ({
       id: `ex-${dto.id}-${idx + 1}`,

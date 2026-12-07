@@ -169,7 +169,7 @@ export function CancelledClassChoicePage({
           </h2>
           <p className="max-w-[680px] font-sans text-[14px] leading-[1.6] text-text-secondary">
             {notice.status === 'PendingRefund'
-              ? `Yêu cầu hoàn tiền ${formatVnd(notice.paidAmountVnd)} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền (PendingRefund). Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
+              ? `Yêu cầu hoàn tiền ${formatVnd(notice.paidAmountVnd)} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
               : `Bạn đã chuyển sang lớp ${notice.transferredToClassName ?? 'mới'}. Bạn có thể kiểm tra lịch buổi học mới trong Lịch học của tôi.`}
           </p>
           <div className="flex flex-wrap gap-[12px] pt-[4px]">
@@ -229,7 +229,7 @@ export function CancelledClassChoicePage({
                 </p>
                 <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
                   Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
-                  nhận hoàn trong 3–5 ngày làm việc (BR-6).
+                  nhận hoàn trong 3–5 ngày làm việc.
                 </p>
               </div>
 

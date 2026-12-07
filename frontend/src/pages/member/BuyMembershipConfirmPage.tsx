@@ -389,7 +389,7 @@ function CheckoutScreen({
             {preview.exceedsCap && (
               <InlineBanner
                 variant="warning"
-                title={`Vượt trần ${preview.capDays} ngày (BR-10)`}
+                title={`Vượt trần ${preview.capDays} ngày`}
                 description={`Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày. Vui lòng chọn gói ngắn hơn.`}
               />
             )}

@@ -715,7 +715,7 @@ export function CoachAiRecommendationPage({
     }
 
     if (isActiveClassClosed) {
-      setApplyError('Lớp đã kết thúc hoặc đã hủy, không thể tạo hoặc cập nhật kế hoạch tập (UC44).')
+      setApplyError('Lớp đã kết thúc hoặc đã hủy, không thể tạo hoặc cập nhật kế hoạch tập.')
       return
     }
 
@@ -911,9 +911,9 @@ export function CoachAiRecommendationPage({
   return (
     <CoachPortalLayout
       activeNav="ai"
-      badgeText="UC49 · C05 · TRỢ LÝ GỢI Ý BÀI TẬP AI"
+      badgeText="TRỢ LÝ GỢI Ý BÀI TẬP AI"
       title="GỢI Ý BÀI TẬP BẰNG AI"
-      subtitle="Nhận danh sách bài tập đề xuất dựa trên dữ liệu đã ẩn danh, xem/sửa/xóa từng bài rồi duyệt đưa vào kế hoạch tập (C04). AI không bao giờ tự lưu vào kế hoạch."
+      subtitle="Nhận danh sách bài tập đề xuất dựa trên dữ liệu đã ẩn danh, xem/sửa/xóa từng bài rồi duyệt đưa vào kế hoạch tập. AI không bao giờ tự lưu vào kế hoạch."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
@@ -939,7 +939,7 @@ export function CoachAiRecommendationPage({
             variant="secondary"
             onClick={() => onNavigate(ROUTES.COACH.PLANS, { classId: selectedClassId })}
           >
-            MỞ KẾ HOẠCH TẬP (C04)
+            MỞ KẾ HOẠCH TẬP
           </Button>
         </div>
       }
@@ -1004,7 +1004,7 @@ export function CoachAiRecommendationPage({
                 1. THIẾT LẬP YÊU CẦU AI
               </h2>
               <span className="rounded-[4px] border border-border-default bg-bg-surface px-[8px] py-[2px] font-sans text-[11px] font-medium text-text-muted">
-                FR-5.1 · FR-5.7
+                Đề xuất có duyệt trước khi lưu
               </span>
             </div>
 
@@ -1116,7 +1116,7 @@ export function CoachAiRecommendationPage({
                     </p>
                   ) : (
                     <p className="font-sans text-[12px] text-status-danger">
-                      Học viên này chưa bật đồng ý dùng dữ liệu cho AI (FR-1.6). Gửi yêu cầu sẽ bị từ chối và không trừ lượt.
+                      Học viên này chưa bật đồng ý dùng dữ liệu cho AI. Gửi yêu cầu sẽ bị từ chối và không trừ lượt.
                     </p>
                   )
                 })()}
@@ -1124,7 +1124,7 @@ export function CoachAiRecommendationPage({
             ) : (
               unconsentedMembersCount > 0 && (
                 <div className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/5 p-[10px] font-sans text-[12px] leading-[1.5] text-text-secondary">
-                  <strong className="text-brand-orange">Lưu ý quyền riêng tư (FR-1.6):</strong> Lớp có{' '}
+                  <strong className="text-brand-orange">Lưu ý quyền riêng tư:</strong> Lớp có{' '}
                   {unconsentedMembersCount} học viên chưa đồng ý AI. Hệ thống sẽ chỉ gom ngữ cảnh của{' '}
                   {consentedMembersCount} học viên đã đồng ý và tự động bỏ qua phần còn lại.
                 </div>
@@ -1169,7 +1169,7 @@ export function CoachAiRecommendationPage({
 
             {/* Anonymization guarantee */}
             <div className="rounded-[4px] border border-border-default bg-bg-surface p-[10px] font-sans text-[12px] leading-[1.5] text-text-muted">
-              <span className="font-semibold text-text-secondary">Ẩn danh tự động (NFR-4):</span> Chỉ gửi mục tiêu, cấp độ, đề cương khóa, kết quả & chỉ số cơ thể gần nhất. Tuyệt đối không gửi tên, SĐT, email, PAR-Q+ hay sinh hiệu.
+              <span className="font-semibold text-text-secondary">Ẩn danh tự động:</span> Chỉ gửi mục tiêu, cấp độ, đề cương khóa, kết quả & chỉ số cơ thể gần nhất. Tuyệt đối không gửi tên, SĐT, email, PAR-Q+ hay sinh hiệu.
             </div>
 
             {consentBlockReason && (
@@ -1328,7 +1328,7 @@ export function CoachAiRecommendationPage({
                           })
                         }
                       >
-                        MỞ KẾ HOẠCH TẬP (C04) →
+                        MỞ KẾ HOẠCH TẬP →
                       </Button>
                     </div>
                   )}
@@ -1528,7 +1528,7 @@ export function CoachAiRecommendationPage({
                     <InlineBanner
                       variant="warning"
                       title="Lớp đã kết thúc hoặc đã hủy"
-                      description="Không thể tạo hoặc cập nhật kế hoạch tập cho lớp ở trạng thái FINISHED / CANCELLED (UC44)."
+                      description="Không thể tạo hoặc cập nhật kế hoạch tập cho lớp đã kết thúc hoặc đã hủy."
                     />
                   )}
 
@@ -1691,7 +1691,7 @@ export function CoachAiRecommendationPage({
                       </p>
                     )}
                     <p className="font-sans text-[12px] text-text-muted">
-                      Chỉ các bài đã tick chọn và chỉnh sửa ở trên mới được ghi vào phiên bản kế hoạch tập mới (FR-5.4).
+                      Chỉ các bài đã tick chọn và chỉnh sửa ở trên mới được ghi vào phiên bản kế hoạch tập mới.
                     </p>
                     <Button
                       type="button"
@@ -1771,7 +1771,7 @@ export function CoachAiRecommendationPage({
               </select>
             </div>
             <span className="font-sans text-[12px] text-text-muted">
-              Mỗi lần gợi ý đều được lưu để đối chiếu (FR-5.5). Lần lỗi không bị trừ lượt.
+              Mỗi lần gợi ý đều được lưu để đối chiếu. Lần lỗi không bị trừ lượt.
             </span>
           </div>
 

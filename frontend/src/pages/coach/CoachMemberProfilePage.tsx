@@ -32,6 +32,7 @@ import {
 } from '@/features/training/utils/bodyMeasurementForm'
 import { PAR_Q_QUESTIONS } from '@/features/members/types/memberProfile.types'
 import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
+import { formatGenderVn } from '@/utils/enumLabels'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -385,15 +386,15 @@ export function CoachMemberProfilePage({
   return (
     <CoachPortalLayout
       activeNav="member-profile"
-      badgeText="C06 · HỒ SƠ HỌC VIÊN TRONG LỚP (UC45, UC50)"
+      badgeText="HỒ SƠ HỌC VIÊN TRONG LỚP"
       title="Hồ sơ học viên & Theo dõi tiến độ"
-      subtitle="Xem mục tiêu, cảnh báo sức khỏe PAR-Q+ (ẩn email/SĐT theo FR-4.8), viết nhận xét tiến độ và ghi nhận chỉ số cơ thể cho học viên."
+      subtitle="Xem mục tiêu, cảnh báo sức khỏe PAR-Q+, viết nhận xét tiến độ và ghi nhận chỉ số cơ thể cho học viên."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
         isCoachUser && selectedClass && selectedMemberId ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
-            Gửi tin / BTVN riêng (C07)
+            Gửi tin / BTVN riêng
           </Button>
         ) : undefined
       }
@@ -476,7 +477,7 @@ export function CoachMemberProfilePage({
                   </span>
                 </h2>
                 <p className="mt-[4px] font-sans text-[13px] text-text-secondary">
-                  {profile.gender ?? '—'} · {profile.age ? `${profile.age} tuổi` : '—'} · Mục tiêu:{' '}
+                  {formatGenderVn(profile.gender)} · {profile.age ? `${profile.age} tuổi` : '—'} · Mục tiêu:{' '}
                   <strong className="text-text-primary">
                     {profile.trainingGoal ?? 'Chưa cập nhật'}
                   </strong>
@@ -503,7 +504,7 @@ export function CoachMemberProfilePage({
             {profile.hasHealthFlag ? (
               <InlineBanner
                 variant="warning"
-                title="CẢNH BÁO SỨC KHỎE PAR-Q+ (FR-4.8)"
+                title="CẢNH BÁO SỨC KHỎE PAR-Q+"
                 description={`${profile.healthNote || 'Học viên có câu trả lời "Có" trong bảng sàng lọc PAR-Q+.'}${profile.injuryNote ? ` Ghi chú chấn thương: ${profile.injuryNote}` : ''}`}
               />
             ) : profile.injuryNote ? (

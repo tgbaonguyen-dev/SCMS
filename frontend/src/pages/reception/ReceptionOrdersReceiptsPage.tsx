@@ -18,27 +18,13 @@ import type {
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { formatDateTimeVn, todayIso } from '@/utils/date'
+import { getEnumMeta, PAYMENT_METHOD_META } from '@/utils/enumLabels'
 
 export interface ReceptionOrdersReceiptsPageProps {
   initialTab?: 'orders' | 'invoices'
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 function getOrderStatusMeta(status: string): {
@@ -52,8 +38,13 @@ function getOrderStatusMeta(status: string): {
       return { tone: 'orange', label: 'Chờ thanh toán' }
     case 'EXPIRED':
       return { tone: 'warning', label: 'Hết hạn' }
+    case 'NEEDS_REVIEW':
     case 'NEEDS_ACTION':
       return { tone: 'danger', label: 'Cần xử lý' }
+    case 'RESOLVED':
+      return { tone: 'success', label: 'Đã xử lý' }
+    case 'CANCELLED':
+      return { tone: 'danger', label: 'Đã hủy' }
     default:
       return { tone: 'warning', label: status }
   }
@@ -65,11 +56,12 @@ function getInvoiceStatusMeta(status: string): {
 } {
   switch (status.toUpperCase()) {
     case 'VOID':
-      return { tone: 'danger', label: 'Biên nhận hủy (VOID)' }
+      return { tone: 'danger', label: 'Biên nhận hủy' }
+    case 'ADJUSTMENT':
     case 'ADJUSTED':
-      return { tone: 'warning', label: 'Đã điều chỉnh' }
+      return { tone: 'warning', label: 'Biên nhận điều chỉnh' }
     default:
-      return { tone: 'success', label: 'Đã phát hành' }
+      return { tone: 'success', label: 'Bản gốc' }
   }
 }
 
@@ -235,7 +227,7 @@ export function ReceptionOrdersReceiptsPage({
       showToast({
         variant: 'success',
         title: `Đã phát hành biên nhận hủy ${voided.invoiceCode}`,
-        description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (append-only, không xóa bản cũ).`,
+        description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (chỉ ghi mới, không xóa bản cũ).`,
       })
       setVoidTarget(null)
       setVoidReason('')
@@ -250,9 +242,9 @@ export function ReceptionOrdersReceiptsPage({
   return (
     <ReceptionPortalLayout
       activeNav="orders"
-      badgeText="R06 · R07 · ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN (UC36, UC38)"
+      badgeText="ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN"
       title="Đơn hàng & Biên nhận tại quầy"
-      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy (VOID) theo nguyên tắc append-only."
+      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy theo nguyên tắc lưu vết đầy đủ."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -307,11 +299,11 @@ export function ReceptionOrdersReceiptsPage({
                   className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value="">Tất cả trạng thái</option>
-                  <option value="PENDING">Chờ thanh toán (PENDING)</option>
-                  <option value="PAID">Đã thanh toán (PAID)</option>
-                  <option value="NEEDS_ACTION">Cần xử lý (NEEDS_ACTION)</option>
-                  <option value="EXPIRED">Hết hạn (EXPIRED)</option>
-                  <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+                  <option value="PENDING">Chờ thanh toán</option>
+                  <option value="PAID">Đã thanh toán</option>
+                  <option value="NEEDS_REVIEW">Cần xử lý</option>
+                  <option value="EXPIRED">Hết hạn</option>
+                  <option value="CANCELLED">Đã hủy</option>
                 </select>
               </label>
               <Button
@@ -385,7 +377,7 @@ export function ReceptionOrdersReceiptsPage({
                               {order.orderCode}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {formatVnDateTime(order.createdAt)}
+                              {formatDateTimeVn(order.createdAt)}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -416,7 +408,7 @@ export function ReceptionOrdersReceiptsPage({
                                   variant="primary"
                                   onClick={() => setCashModalOrder(order)}
                                 >
-                                  Thu tiền mặt (R06)
+                                  Thu tiền mặt
                                 </Button>
                               )}
                               {order.status === 'PAID' && order.invoiceId && (
@@ -478,7 +470,7 @@ export function ReceptionOrdersReceiptsPage({
                               {inv.invoiceCode}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {formatVnDateTime(inv.issuedAt)}
+                              {formatDateTimeVn(inv.issuedAt)}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -499,7 +491,7 @@ export function ReceptionOrdersReceiptsPage({
                               {formatVnd(inv.amount)}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {inv.paymentMethod === 'CASH' ? 'Tiền mặt' : inv.paymentMethod || '—'}
+                              {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -542,7 +534,7 @@ export function ReceptionOrdersReceiptsPage({
                                     setErrorMsg(null)
                                   }}
                                 >
-                                  Hủy (Void)
+                                  Hủy biên nhận
                                 </Button>
                               )}
                             </div>
@@ -582,7 +574,7 @@ export function ReceptionOrdersReceiptsPage({
                     {detailInvoice.invoiceCode}
                   </p>
                   <h2 className="mt-[2px] font-display text-[20px] font-bold uppercase text-text-primary">
-                    Chi tiết biên nhận nội bộ (UC38)
+                    Chi tiết biên nhận nội bộ
                   </h2>
                 </div>
                 <Button type="button" variant="secondary" onClick={() => setDetailInvoice(null)}>
@@ -613,7 +605,7 @@ export function ReceptionOrdersReceiptsPage({
                 <div className="flex justify-between gap-4">
                   <dt className="text-text-muted">Ngày phát hành</dt>
                   <dd className="text-text-secondary">
-                    {formatVnDateTime(detailInvoice.issuedAt)}
+                    {formatDateTimeVn(detailInvoice.issuedAt)}
                   </dd>
                 </div>
               </dl>
@@ -644,17 +636,17 @@ export function ReceptionOrdersReceiptsPage({
             <div className="flex w-full max-w-[520px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-rose-400">
-                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN (APPEND-ONLY)
+                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN
                 </p>
                 <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
-                  Phát hành biên nhận VOID cho {voidTarget.invoiceCode}
+                  Phát hành biên nhận hủy cho {voidTarget.invoiceCode}
                 </h2>
               </div>
 
               <InlineBanner
                 variant="warning"
-                title="Nguyên tắc kế toán nội bộ (UC38)"
-                description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo bản ghi VOID mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
+                title="Nguyên tắc kế toán nội bộ"
+                description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo biên nhận hủy mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
               />
 
               <label className="flex flex-col gap-[6px]">
@@ -683,7 +675,7 @@ export function ReceptionOrdersReceiptsPage({
                   type="button"
                   variant="primary"
                   isLoading={isVoiding}
-                  loadingText="Đang phát hành VOID..."
+                  loadingText="Đang phát hành biên nhận hủy..."
                   onClick={() => {
                     void handleConfirmVoid()
                   }}

@@ -1,3 +1,4 @@
+import { formatDateVn, todayIso } from '@/utils/date'
 import { httpRequest } from '@/lib/http/httpClient'
 import {
   MEMBERSHIP_STATUS,
@@ -78,18 +79,10 @@ export interface BackendMembershipPurchaseResponse {
 export const isMembershipPurchaseAvailable = true
 
 /** Calendar date in Vietnam (yyyy-mm-dd), the clock the backend uses for membership periods. */
-export function todayInVietnamIso(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
-}
+export const todayInVietnamIso = todayIso
 
-/**
- * dd/mm/yyyy for a date-only value (yyyy-mm-dd). It is a Vietnam calendar date, so it is not
- * parsed as an instant, which would show the previous day west of UTC.
- */
-export function formatMembershipDate(isoDate: string): string {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate)
-  return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : isoDate
-}
+/** dd/mm/yyyy for a Vietnam calendar date (yyyy-mm-dd). */
+export const formatMembershipDate = formatDateVn
 
 /* --- Mappers (Backend DTO -> UI Domain Model) --- */
 

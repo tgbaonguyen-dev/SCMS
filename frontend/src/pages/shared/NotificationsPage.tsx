@@ -15,21 +15,12 @@ import { useToast } from '@/hooks/useToast'
 import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout/DashboardLayout'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { managerManagementNav } from '@/pages/manager/managerManagementNav'
+import { formatDateTimeVn } from '@/utils/date'
+import { formatNotificationEventTypeVn } from '@/utils/enumLabels'
 
 export interface NotificationsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 /**
@@ -294,15 +285,15 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
                       <span className="font-sans text-[14px] font-semibold text-text-primary">
                         {item.title}
                       </span>
-                      <span className="rounded-[3px] bg-bg-elevated px-[6px] py-[1px] font-mono text-[10px] text-text-muted">
-                        {item.eventType}
+                      <span className="rounded-[3px] bg-bg-elevated px-[6px] py-[1px] font-sans text-[10px] font-medium text-text-muted">
+                        {formatNotificationEventTypeVn(item.eventType)}
                       </span>
                     </div>
                     <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
                       {item.content}
                     </p>
                     <p className="font-sans text-[11px] text-text-muted">
-                      {formatVnDateTime(item.createdAt)}
+                      {formatDateTimeVn(item.createdAt)}
                       {item.isRead ? ' · Đã đọc' : ' · Chưa đọc'}
                     </p>
                   </div>
