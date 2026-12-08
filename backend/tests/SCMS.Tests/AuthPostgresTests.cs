@@ -5,15 +5,22 @@ using System.Text.Json;
 
 namespace SCMS.Tests;
 
-public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>
+public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>, IDisposable
 {
     private const string _password = "Passphrase12";
     private const string _newPassword = "Passphrase34";
     private readonly AuthPostgresFixture _fixture;
+    private HttpClient _client;
 
     public AuthPostgresTests(AuthPostgresFixture fixture)
     {
         _fixture = fixture;
+        _client = fixture.Client;
+    }
+
+    public void Dispose()
+    {
+        if (_client != _fixture.Client) _client.Dispose();
     }
 
     [PostgresFact]
@@ -205,6 +212,7 @@ public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>
     [PostgresFact]
     public async Task FailedLoginLocksTheAccountOnTheFifthAttempt()
     {
+        _client = _fixture.CreateIsolatedClient();
         const string email = "lockout@example.test";
         using var registering = await CompleteRegistrationAsync(await StartRegistrationAsync(email));
         Assert.Equal(HttpStatusCode.Created, registering.StatusCode);
@@ -251,6 +259,150 @@ public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
         var user = (await ReadAsync(completed)).GetProperty("user");
         Assert.Equal("M998899", user.GetProperty("memberCode").GetString());
+    }
+
+    [PostgresFact]
+    public async Task DeskRegistrationCreatesAPendingMemberWhoCanActivateWithoutChangingTheReceptionistSession()
+    {
+        const string email = "desk-member@example.test";
+        var receptionist = await CreateDeskActorAsync("desk-staff@example.test", "RECEPTIONIST");
+        using var created = await RegisterAtDeskAsync(receptionist, email);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var member = await ReadAsync(created);
+        int memberId = member.GetProperty("id").GetInt32();
+        string memberCode = member.GetProperty("memberCode").GetString()!;
+        Assert.Matches(@"^M[0-9]{6}$", memberCode);
+        Assert.Equal("PENDING_ACTIVATION", member.GetProperty("status").GetString());
+        Assert.False(member.TryGetProperty("accessToken", out _));
+        Assert.False(member.TryGetProperty("refreshToken", out _));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM refresh_tokens WHERE user_id = {memberId}"));
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM users u JOIN member_profiles p ON p.user_id = u.id
+            WHERE u.id = {memberId} AND u.status = 'PENDING_ACTIVATION' AND u.password_hash IS NULL AND NOT u.must_change_password
+              AND p.member_code = '{memberCode}' AND p.gender = 'FEMALE' AND p.date_of_birth = '2001-03-15'
+            """));
+        int actorId = receptionist.GetProperty("user").GetProperty("id").GetInt32();
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM audit_logs
+            WHERE actor_id = {actorId} AND entity_code = '{memberCode}' AND action = 'MEMBER_REGISTER_ON_BEHALF'
+            """));
+        using var staffMe = await GetMeAsync(receptionist);
+        Assert.Equal(HttpStatusCode.OK, staffMe.StatusCode);
+        Assert.Equal(actorId, (await ReadAsync(staffMe)).GetProperty("id").GetInt32());
+
+        using var duplicate = await RegisterAtDeskAsync(receptionist, email.ToUpperInvariant());
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(memberId, (await ReadAsync(duplicate)).GetProperty("memberId").GetInt32());
+        Assert.Contains("Kích hoạt tài khoản", _fixture.ReadActivationGuide(email));
+        using var login = await PostAsync("login", new { email, password = _password });
+        Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+        Assert.Equal("ACCOUNT_UNACTIVATED", (await ReadAsync(login)).GetProperty("code").GetString());
+
+        using var sent = await PostAsync("activate/send-otp", new { email });
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        using var verified = await PostAsync("activate/verify-otp", new { email, otpCode = _fixture.ReadOtp(email) });
+        var proof = (await ReadAsync(verified)).GetProperty("verificationToken").GetString();
+        using var activated = await PostAsync("activate/complete",
+            new { verificationToken = proof, password = _password, confirmPassword = _password });
+        Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
+        var activeMember = (await ReadAsync(activated)).GetProperty("user");
+        Assert.Equal(memberId, activeMember.GetProperty("id").GetInt32());
+        Assert.Equal(memberCode, activeMember.GetProperty("memberCode").GetString());
+    }
+
+    [PostgresFact]
+    public async Task MemberDirectoryFiltersPendingMembersAndDeskCanSellBeforeActivation()
+    {
+        const string email = "directory-filter@example.test";
+        var receptionist = await CreateDeskActorAsync("directory-staff@example.test", "RECEPTIONIST");
+        using var created = await RegisterAtDeskAsync(receptionist, email);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        int memberId = (await ReadAsync(created)).GetProperty("id").GetInt32();
+        await _fixture.ExecuteAsync("INSERT INTO membership_plans (id, name, price, duration_days) VALUES (991, 'Desk sale', 100000, 30)");
+        using var purchase = new HttpRequestMessage(HttpMethod.Post, "/api/memberships/purchase");
+        purchase.Headers.Authorization = Bearer(receptionist);
+        purchase.Content = JsonContent.Create(new { memberId, planId = 991 });
+        using var purchased = await _client.SendAsync(purchase);
+        Assert.Equal(HttpStatusCode.Created, purchased.StatusCode);
+
+        using var query = new HttpRequestMessage(HttpMethod.Get,
+            "/api/members?search=DIRECTORY-FILTER&status=PENDING_ACTIVATION&membershipStatus=NONE&pageSize=1");
+        query.Headers.Authorization = Bearer(receptionist);
+        using var found = await _client.SendAsync(query);
+        Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+        var page = await ReadAsync(found);
+        Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(memberId, page.GetProperty("items")[0].GetProperty("id").GetInt32());
+        Assert.Equal("NONE", page.GetProperty("items")[0].GetProperty("membershipStatus").GetString());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("items")[0].GetProperty("membershipEndDate").ValueKind);
+
+        await _fixture.ExecuteAsync("UPDATE memberships SET status = 'ACTIVE' WHERE member_id = @id", ("id", memberId));
+        using var effective = new HttpRequestMessage(HttpMethod.Get, "/api/members?search=directory-filter&membershipStatus=ACTIVE");
+        effective.Headers.Authorization = Bearer(receptionist);
+        using var effectivePage = await _client.SendAsync(effective);
+        Assert.Equal(HttpStatusCode.OK, effectivePage.StatusCode);
+        var activePlan = (await ReadAsync(effectivePage)).GetProperty("items")[0];
+        Assert.Equal("ACTIVE", activePlan.GetProperty("membershipStatus").GetString());
+        Assert.NotNull(activePlan.GetProperty("membershipEndDate").GetString());
+
+        using var otherClass = new HttpRequestMessage(HttpMethod.Get, "/api/members?search=directory-filter&classId=999");
+        otherClass.Headers.Authorization = Bearer(receptionist);
+        using var noClass = await _client.SendAsync(otherClass);
+        Assert.Equal(HttpStatusCode.OK, noClass.StatusCode);
+        Assert.Equal(0, (await ReadAsync(noClass)).GetProperty("totalCount").GetInt32());
+    }
+
+    [PostgresFact]
+    public async Task DeskRegistrationAllowsManagerAndRequiresEmergencyContactForMinors()
+    {
+        const string email = "desk-minor@example.test";
+        var manager = await CreateDeskActorAsync("desk-manager@example.test", "MANAGER");
+        var receptionist = await CreateDeskActorAsync("desk-minor-staff@example.test", "RECEPTIONIST");
+        var minorBirthDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-15);
+        using var missingContact = await RegisterAtDeskAsync(receptionist, email, minorBirthDate);
+        Assert.Equal(HttpStatusCode.BadRequest, missingContact.StatusCode);
+        var errors = (await ReadAsync(missingContact)).GetProperty("errors");
+        Assert.True(errors.TryGetProperty("emergencyContactName", out _));
+        Assert.True(errors.TryGetProperty("emergencyContactPhone", out _));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM users WHERE email = '{email}'"));
+        using var corrected = await RegisterAtDeskAsync(manager, email, minorBirthDate,
+            emergencyContactName: "Tran Hung", emergencyContactPhone: "0987654321");
+        Assert.Equal(HttpStatusCode.Created, corrected.StatusCode);
+        int id = (await ReadAsync(corrected)).GetProperty("id").GetInt32();
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM member_profiles WHERE user_id = {id}
+            AND emergency_contact_name = 'Tran Hung' AND emergency_contact_phone = '0987654321'
+            """));
+    }
+
+    private async Task<JsonElement> CreateDeskActorAsync(string email, string role)
+    {
+        var hasher = new Microsoft.AspNetCore.Identity.PasswordHasher<SCMS.Domain.Entities.User>();
+        var hash = hasher.HashPassword(new SCMS.Domain.Entities.User(), _password);
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (email, full_name, role_id, status, password_hash)
+            SELECT @email, 'Desk Staff', id, 'ACTIVE', @hash FROM roles WHERE code = @role
+            """, ("email", email), ("hash", hash), ("role", role));
+        using var login = await PostAsync("login", new { email, password = _password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        return await ReadAsync(login);
+    }
+
+    private async Task<HttpResponseMessage> RegisterAtDeskAsync(JsonElement actor, string email,
+        DateOnly? birthDate = null, string? emergencyContactName = null, string? emergencyContactPhone = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/members/register-on-behalf");
+        request.Headers.Authorization = Bearer(actor);
+        request.Content = JsonContent.Create(new
+        {
+            email,
+            fullName = "Nguyễn Thị Lan",
+            dateOfBirth = birthDate ?? new DateOnly(2001, 3, 15),
+            gender = "FEMALE",
+            emergencyContactName,
+            emergencyContactPhone
+        });
+        return await _client.SendAsync(request);
     }
 
     [PostgresFact]
@@ -317,14 +469,14 @@ public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>
             request.Headers.Authorization = Bearer(session.Value);
         }
 
-        return await _fixture.Client.SendAsync(request);
+        return await _client.SendAsync(request);
     }
 
     private async Task<HttpResponseMessage> GetMeAsync(JsonElement session)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         request.Headers.Authorization = Bearer(session);
-        return await _fixture.Client.SendAsync(request);
+        return await _client.SendAsync(request);
     }
 
     private static AuthenticationHeaderValue Bearer(JsonElement session) =>

@@ -107,6 +107,8 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
         <InlineBanner
           variant="warning"
           title="Có gói đang chờ thanh toán"
+          actionLabel="Mở đơn thanh toán VietQR"
+          onAction={() => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderType: 'MEMBERSHIP' })}
           description={`${pendingPayments
             .map((item) => `${item.title} (${formatVnd(item.amountVnd)})`)
             .join(', ')}. Gói chưa thanh toán không được tính là đang hiệu lực hay nối tiếp.`}

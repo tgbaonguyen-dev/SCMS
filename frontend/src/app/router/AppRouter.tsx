@@ -15,6 +15,9 @@ import { ErrorPage } from '@/pages/shared/ErrorPage'
 import { InternalPortalRoute } from './InternalPortalRoute'
 import { usePortalPermissionCheck } from './portalPermissionsContext'
 
+const CounterPage = lazy(() => import('@/pages/reception/CounterPage').then(m => ({ default: m.CounterPage })))
+const DeskOrderDetail = lazy(() => import('@/pages/reception/CounterPage').then(m => ({ default: m.DeskOrderDetail })))
+const TransactionHistoryPage = lazy(() => import('@/pages/shared/TransactionHistoryPage').then(m => ({ default: m.TransactionHistoryPage })))
 const ActivateAccountPage = lazy(() =>
   import('@/pages/auth/ActivateAccountPage').then((m) => ({ default: m.ActivateAccountPage })),
 )
@@ -266,7 +269,6 @@ function PortalHomeQuickActions({
 }
 
 const managementPages = {
-  [ROUTES.MANAGER.MEMBERS]: MembersManagementPage,
   [ROUTES.MANAGER.SPORTS]: SportsManagePage,
   [ROUTES.MANAGER.ROOMS]: RoomsManagePage,
   [ROUTES.MANAGER.EQUIPMENT]: EquipmentCatalogPage,
@@ -339,6 +341,7 @@ export function AppRouter() {
       [ROUTES.MEMBER.HEALTH]: 'Kinetra — Sức khỏe & Chỉ số cơ thể | SCMS',
       [ROUTES.MEMBER.CANCELLED_CHOICE]: 'Kinetra — Chọn phương án lớp bị hủy | SCMS',
       [ROUTES.MEMBER.RECEIPTS]: 'Kinetra — Biên nhận của tôi | SCMS',
+      [ROUTES.MEMBER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.SHARED.NOTIFICATIONS]: 'Kinetra — Thông báo của tôi | SCMS',
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
@@ -351,6 +354,7 @@ export function AppRouter() {
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI | SCMS',
       [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
+      [ROUTES.RECEPTION.COUNTER]: 'Kinetra — Phục vụ tại quầy | SCMS',
       [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học | SCMS',
       [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy | SCMS',
       [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền | SCMS',
@@ -365,6 +369,7 @@ export function AppRouter() {
       [ROUTES.MANAGER.COURSES]: 'Kinetra — Khóa học & đề cương | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
+      [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
       [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống | SCMS',
@@ -609,6 +614,10 @@ export function AppRouter() {
       }
       return <MyReceiptsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
+    case ROUTES.MEMBER.TRANSACTIONS:
+      if (!isAuthenticated || !session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
+      return <TransactionHistoryPage key={session.signInId} portal="member" onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+
     case ROUTES.SHARED.NOTIFICATIONS:
       if (!isAuthenticated) {
         return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
@@ -652,6 +661,7 @@ export function AppRouter() {
       return (
         <QrPaymentPage
           orderId={routeState.orderId}
+          membershipOnly={routeState.orderType === 'MEMBERSHIP'}
           onNavigate={navigate}
           onLoggedOut={handleLoggedOut}
         />
@@ -667,9 +677,11 @@ export function AppRouter() {
     case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:
     case ROUTES.MANAGER.REPORTS:
+    case ROUTES.MANAGER.TRANSACTIONS:
     case ROUTES.MANAGER.AUDIT_LOGS:
     case ROUTES.MANAGER.SETTINGS:
     case ROUTES.RECEPTION.HOME:
+    case ROUTES.RECEPTION.COUNTER:
     case ROUTES.RECEPTION.ATTENDANCE:
     case ROUTES.RECEPTION.SUPPORT:
     case ROUTES.RECEPTION.ORDERS:
@@ -713,6 +725,13 @@ export function AppRouter() {
             />
           </>
         )
+      } else if (pathname === ROUTES.MANAGER.MEMBERS) {
+        content = <MembersManagementPage onRegister={() => navigate(ROUTES.RECEPTION.COUNTER + '?register=1')} />
+      } else if (pathname === ROUTES.RECEPTION.COUNTER) {
+        content = <CounterPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      } else if (pathname === ROUTES.RECEPTION.ORDERS && routeState.orderId) {
+        content = <DeskOrderDetail key={routeState.orderId} id={routeState.orderId}
+          onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.RECEPTION.ORDERS) {
         content = (
           <ReceptionOrdersReceiptsPage
@@ -790,6 +809,8 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.MANAGER.TRANSACTIONS) {
+        content = <TransactionHistoryPage key={session.signInId} portal="manager" onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.MANAGER.REPORTS) {
         const tabParam = routeState.tab
         const initialTab: ReportTabType =

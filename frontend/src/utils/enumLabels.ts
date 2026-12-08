@@ -116,6 +116,12 @@ export const ORDER_STATUS_META: Record<string, EnumMeta> = {
   RESOLVED: { label: 'Đã xử lý', tone: 'info' },
 }
 
+export const TRANSACTION_STATUS_META: Record<string, EnumMeta> = {
+  ...ORDER_STATUS_META,
+  DUPLICATE: { label: 'Giao dịch trùng', tone: 'warning' },
+  REFUNDED: ENROLLMENT_STATUS_META.REFUNDED,
+}
+
 export const REVIEW_REASON_META: Record<string, EnumMeta> = {
   LATE_NO_SEAT: { label: 'Tiền về trễ, lớp hết chỗ', tone: 'warning' },
   CANCELLED_ORDER: { label: 'Tiền về cho đơn đã hủy', tone: 'warning' },

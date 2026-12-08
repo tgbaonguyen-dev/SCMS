@@ -15,7 +15,113 @@ public class PaymentRepository : IPaymentRepository
 
     public void ClearTracking() => _db.ChangeTracker.Clear();
 
+    public async Task<(IReadOnlyList<TransactionHistoryRow> Items, int TotalCount)> GetTransactionHistoryAsync(
+        int? memberId, string? keyword, string? status, string? method, DateTime? fromUtc, DateTime? toUtc,
+        int page, int pageSize, CancellationToken ct)
+    {
+        IQueryable<Order> orders = _db.Orders.AsNoTracking();
+        if (memberId.HasValue)
+        {
+            orders = orders.Where(order => order.MemberId == memberId.Value);
+        }
+        var payments = _db.Payments.Select(p => new
+        {
+            p.OrderId,
+            PaymentId = (int?)p.Id,
+            p.ProviderTxnId,
+            p.Method,
+            p.Amount,
+            PaidAt = (DateTime?)p.ReceivedAt,
+            p.IsDuplicate,
+            RefundedDuplicate = p.DuplicateResolvedAt.HasValue
+        });
+        // A cash payment can close a QR without a bank transaction for that QR.
+        var unpaidCodes = orders
+            .Where(o => (o.QrContent != null || o.ProviderRef != null) && !o.Payments.Any(p => p.Method == "VIETQR"))
+            .Select(o => new
+            {
+                OrderId = o.Id,
+                PaymentId = (int?)null,
+                ProviderTxnId = (string?)null,
+                Method = "VIETQR",
+                o.Amount,
+                PaidAt = (DateTime?)null,
+                IsDuplicate = false,
+                RefundedDuplicate = false
+            });
+        DateTime now = DateTime.UtcNow;
+        var history = from order in orders
+                      join activity in payments.Concat(unpaidCodes) on order.Id equals activity.OrderId
+                      select new TransactionHistoryRow
+                      {
+                          OrderId = order.Id,
+                          MemberName = order.Member.FullName,
+                          MemberCode = order.Member.MemberProfile == null ? null : order.Member.MemberProfile.MemberCode,
+                          OrderCreatedAt = order.CreatedAt,
+                          OrderCode = order.OrderCode,
+                          PaymentId = activity.PaymentId,
+                          ProviderTxnId = activity.ProviderTxnId,
+                          Method = activity.Method,
+                          Amount = activity.Amount,
+                          QrCreatedAt = activity.Method == "VIETQR" ? order.QrCreatedAt : null,
+                          PaidAt = activity.PaidAt,
+                          Status = activity.RefundedDuplicate ? "REFUNDED"
+                              : activity.IsDuplicate ? "DUPLICATE"
+                              : activity.PaymentId.HasValue && (order.Resolution == "REFUNDED" ||
+                                  (order.Enrollment != null && order.Enrollment.Status == EnrollmentStatuses.Refunded &&
+                                   (order.PaidAt != null || order.Status == OrderStatuses.Paid ||
+                                    order.Resolution == "ACCEPTED" || order.Resolution == "TRANSFERRED"))) ? "REFUNDED"
+                              : activity.PaymentId.HasValue ? order.Status
+                              : order.Status == OrderStatuses.Expired ? OrderStatuses.Expired
+                              : order.Status != OrderStatuses.Pending ? OrderStatuses.Cancelled
+                              : order.ExpiresAt <= now ? OrderStatuses.Expired : OrderStatuses.Pending
+                      };
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            string search = $"%{keyword.Trim()}%";
+            history = history.Where(row => EF.Functions.ILike(row.OrderCode, search) ||
+                EF.Functions.ILike(row.MemberName, search) ||
+                (row.MemberCode != null && EF.Functions.ILike(row.MemberCode, search)) ||
+                (row.ProviderTxnId != null && EF.Functions.ILike(row.ProviderTxnId, search)));
+        }
+        if (status != null)
+        {
+            history = history.Where(row => row.Status == status);
+        }
+        if (method != null)
+        {
+            history = history.Where(row => row.Method == method);
+        }
+        if (fromUtc.HasValue)
+        {
+            history = history.Where(row => (row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt) >= fromUtc);
+        }
+        if (toUtc.HasValue)
+        {
+            history = history.Where(row => (row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt) < toUtc);
+        }
+        int count = await history.CountAsync(ct);
+        var items = await history.OrderByDescending(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt)
+            .ThenByDescending(row => row.OrderId).ThenByDescending(row => row.PaymentId ?? 0)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return (items, count);
+    }
+
+    public Task<List<DateTime>> GetRecentQrIssuesAsync(int memberId, DateTime since, CancellationToken ct)
+        => _db.Orders.AsNoTracking().Where(o => o.QrIssuedBy == memberId && o.MemberId == memberId && o.QrCreatedAt > since)
+            .OrderByDescending(o => o.QrCreatedAt).Select(o => o.QrCreatedAt!.Value).Take(3).ToListAsync(ct);
+
+    public Task<DateTime?> GetLastQrBlockAsync(int memberId, DateTime since, CancellationToken ct)
+        => _db.Orders.AsNoTracking().Where(o => o.MemberId == memberId && o.QrBlockedAt > since)
+            .MaxAsync(o => o.QrBlockedAt, ct);
+
     public Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default)
+        => OrdersForUpdate().FirstOrDefaultAsync(order => order.Id == id, ct);
+
+    public Task<Order?> GetOrderByProviderRefAsync(string providerRef, CancellationToken ct)
+        => OrdersForUpdate().SingleOrDefaultAsync(order => order.ProviderRef == providerRef, ct);
+
+    private IQueryable<Order> OrdersForUpdate()
     {
         return _db.Orders
             .Include(order => order.Member).ThenInclude(member => member.MemberProfile)
@@ -23,8 +129,7 @@ public class PaymentRepository : IPaymentRepository
             .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class)
             .Include(order => order.SourceEnrollment)
             .Include(order => order.SourceOrder)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(order => order.Id == id, ct);
+            .AsSplitQuery();
     }
 
     public Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default)
@@ -179,14 +284,15 @@ public class PaymentRepository : IPaymentRepository
 
     public async Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(CancellationToken ct = default)
     {
-        List<ReviewItemRow> orders = await _db.Orders.AsNoTracking()
+        IQueryable<Order> accessibleOrders = _db.Orders.AsNoTracking();
+        List<ReviewItemRow> orders = await accessibleOrders
             .Where(order => order.Status == OrderStatuses.NeedsReview)
             .Select(order => new ReviewItemRow("ORDER", order.Id, order.Id, order.MemberId,
                 order.Member.FullName, order.Member.Email, order.Member.Phone, order.OrderCode,
                 order.Payments.Where(payment => !payment.IsDuplicate).Sum(payment => payment.Amount),
                 order.ReviewReason ?? string.Empty, order.CreatedAt))
             .ToListAsync(ct);
-        List<ReviewItemRow> duplicates = await _db.Payments.AsNoTracking()
+        List<ReviewItemRow> duplicates = await accessibleOrders.SelectMany(order => order.Payments)
             .Where(payment => payment.IsDuplicate && payment.DuplicateResolvedAt == null)
             .Select(payment => new ReviewItemRow("PAYMENT", payment.Id, payment.OrderId,
                 payment.Order.MemberId, payment.Order.Member.FullName, payment.Order.Member.Email,

@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import { formatDateVn, todayIso } from '@/utils/date'
 import { httpRequest } from '@/lib/http/httpClient'
 import {
@@ -73,10 +74,8 @@ export interface BackendMembershipPurchaseResponse {
   status: string
 }
 
-/**
- * Real payOS VietQR checkout is enabled end-to-end (M05 -> M06) now that Payment APIs are merged.
- */
-export const isMembershipPurchaseAvailable = true
+// Creating a real order requires the checkout to use the real payments API as well.
+export const isMembershipPurchaseAvailable = env.useMockApi || !env.useMockPayments
 
 /** Calendar date in Vietnam (yyyy-mm-dd), the clock the backend uses for membership periods. */
 export const todayInVietnamIso = todayIso

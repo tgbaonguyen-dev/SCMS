@@ -568,7 +568,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả |
+| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả. Mỗi tài khoản Học viên tự thanh toán được cấp tối đa 3 mã mới trong 15 phút gần nhất, kể cả mã của đơn đã hủy. Khi vượt hạn mức, tài khoản phải chờ ít nhất 5 phút như quy định tại UC35 |
 | FR-3.2 | Thanh toán bằng **QR VietQR**. Khách trả xong thì đơn **tự chuyển** "Đã thanh toán" qua webhook, không cần Lễ tân xác nhận |
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |
@@ -3091,18 +3091,21 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2"></td><td>Khi nhận webhook hoặc kết quả đối soát, đơn đã Đã thanh toán bằng một giao dịch khác, ví dụ Lễ tân đã thu tiền mặt (UC36) rồi tiền QR khách chuyển trước đó vẫn về. Đơn, gói và đăng ký giữ nguyên, không phát hành thêm biên nhận. Lưu giao dịch, đánh dấu Trả trùng và đưa vào danh sách cần xử lý. Thông báo cho Quản lý và Lễ tân qua ứng dụng. Trả kết quả thành công cho Dịch vụ thanh toán. Xử lý tiếp ở UC37. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi webhook tới đúng lúc Học viên hủy đơn (UC28) hoặc Lễ tân xác nhận thu tiền mặt (UC36), hệ thống khóa đơn và giữ thao tác ghi trước. Webhook ghi trước thì đơn Đã thanh toán, thao tác hủy hoặc thu tiền mặt bị từ chối. Hủy ghi trước thì khoản tiền xử lý như tiền về khi đơn đã hủy (đơn chuyển Cần xử lý). Thu tiền mặt ghi trước thì khoản tiền QR xử lý như trả trùng (giao dịch Trả trùng). Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Mã đơn chính thức vẫn là &quot;DH&quot; + 8 chữ số. Với payOS, <code>orderCode</code> là ID số của đơn; nội dung chuyển khoản là &quot;DH&quot; + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống ánh xạ ID này về mã đơn chính thức.</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R8</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R9</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R10</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
-<tr><td style="text-align:center">R11</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
-<tr><td style="text-align:center">R12</td><td colspan="3">Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Lễ tân có quyền tương ứng được xem và xử lý đơn tại quầy khi bàn giao ca.</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Quản lý được xem lịch sử giao dịch toàn trung tâm. Học viên chỉ được xem lịch sử của mình. Lịch sử gồm các khoản đã nhận qua VietQR hoặc tiền mặt và mã QR đang chờ, đã hủy hoặc hết hạn. Mỗi dòng cho biết mã giao dịch nếu đã nhận tiền, số tiền, thời điểm cấp QR nếu có, thời điểm thanh toán nếu có và trạng thái.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Mỗi tài khoản Học viên tự thanh toán được cấp tối đa 3 mã VietQR mới trong 15 phút gần nhất, kể cả khi đơn đã hủy. Lần xin mã mới thứ tư bị từ chối và bắt đầu thời gian chờ 5 phút. Chỉ cấp tiếp khi hết thời gian chờ và còn lượt trong cửa sổ 15 phút. Xin lại trong lúc chờ không kéo dài thời gian chặn. Xem lại mã cũ hoặc tạo mã thất bại không tính lượt (FR-3.1).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Mã đơn chính thức vẫn là &quot;DH&quot; + 8 chữ số. Với payOS, <code>orderCode</code> là mã số riêng được lưu cùng QR; nội dung chuyển khoản là &quot;DH&quot; + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống đối chiếu mã số và liên kết payOS đã lưu để xác định đơn.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
+<tr><td style="text-align:center">R9</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
+<tr><td style="text-align:center">R10</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R11</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R12</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R13</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
+<tr><td style="text-align:center">R14</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
+<tr><td style="text-align:center">R15</td><td colspan="3">Màn hình thanh toán có đồng hồ đếm ngược và tự cập nhật khi thành công (NFR-12).</td></tr>
 </table>
 
 <a id="table-2-76"></a>
@@ -3161,11 +3164,12 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi Lễ tân xác nhận đã thu, webhook QR của đơn đã được ghi nhận trước (đơn bị khóa, thao tác ghi trước được giữ). Báo &quot;Đơn đã được thanh toán&quot;, không ghi nhận tiền mặt, Lễ tân trả lại tiền cho khách. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi Lễ tân xác nhận đã thu, đơn vừa hết hạn hoặc vừa bị hủy. Báo &quot;Đơn không còn chờ thanh toán, vui lòng tạo đơn mới&quot;, không ghi nhận tiền mặt. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Lễ tân chỉ thu tiền mặt khi có quyền <code>payment.cash</code>. Không có quyền thì nút bị ẩn và API trả lỗi 403.</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Không thu một phần. Không lưu tiền thừa thành số dư vì hệ thống không có ví (BR-11).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Người thu được lưu để lập báo cáo tiền mặt theo người thu theo ngày (FR-3.11).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Thu tiền mặt luôn được ghi nhật ký.</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Thu tiền mặt và webhook cùng khóa đơn, chỉ thao tác ghi trước được giữ (NFR-2). Webhook ghi trước thì không thu tiền mặt. Thu tiền mặt ghi trước thì tiền QR về sau là giao dịch Trả trùng, xử lý ở UC37 (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Khoản tiền mặt đã ghi nhận xuất hiện trong lịch sử giao dịch của Quản lý và Học viên sở hữu đơn. Số tiền giao dịch là số tiền thu sau khi trả tiền thừa.</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Lễ tân chỉ thu tiền mặt khi có quyền <code>payment.cash</code>. Không có quyền thì nút bị ẩn và API trả lỗi 403.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Không thu một phần. Không lưu tiền thừa thành số dư vì hệ thống không có ví (BR-11).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Người thu được lưu để lập báo cáo tiền mặt theo người thu theo ngày (FR-3.11).</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Thu tiền mặt luôn được ghi nhật ký.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Thu tiền mặt và webhook cùng khóa đơn, chỉ thao tác ghi trước được giữ (NFR-2). Webhook ghi trước thì không thu tiền mặt. Thu tiền mặt ghi trước thì tiền QR về sau là giao dịch Trả trùng, xử lý ở UC37 (FR-3.6).</td></tr>
 </table>
 
 <a id="table-2-78"></a>
@@ -4663,7 +4667,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 113 | UC33 | Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký. |
 | 114 | UC34 | Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email. |
 | 115 | UC34 | Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác. |
-| 116 | UC35 | Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng ID số; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn. |
+| 116 | UC35 | Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng mã số riêng được lưu cùng QR; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn. |
 | 117 | UC35 | Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm. |
 | 118 | UC35 | Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ. |
 | 119 | UC35 | Webhook sai chữ ký chỉ ghi log kỹ thuật, không ghi nhật ký thao tác. |

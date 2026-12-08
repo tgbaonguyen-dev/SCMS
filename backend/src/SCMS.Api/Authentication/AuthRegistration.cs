@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using SCMS.Business.Services.Identity;
+using SCMS.Domain.Entities;
 
 namespace SCMS.Api.Authentication;
 
@@ -66,7 +67,9 @@ internal static class AuthRegistration
             options.AddPolicy(LoginLimit, context => PerIp(context, 30));
             options.AddPolicy(OtpLimit, context => PerIp(context, 60));
             options.AddPolicy(PaymentWebhookLimit, context => PerIp(context, 120));
-            options.AddPolicy(PaymentQrLimit, context => PerIp(context, 30));
+            options.AddPolicy(PaymentQrLimit, context =>
+                context.User.IsInRole(RoleCodes.Manager) || context.User.IsInRole(RoleCodes.Receptionist)
+                    ? RateLimitPartition.GetNoLimiter("desk") : PerUserOrIp(context, 30));
             options.AddPolicy(ChangePasswordLimit, context => PerUserOrIp(context, 10));
             options.AddPolicy(UploadLimit, context => PerUserOrIp(context, 15));
             options.AddFixedWindowLimiter(AiLimit, limiter =>

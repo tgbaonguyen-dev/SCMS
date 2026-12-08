@@ -1,3 +1,6 @@
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
+import { formatDateVn } from '@/utils/date'
+import { getEnumMeta, MEMBERSHIP_STATUS_META } from '@/utils/enumLabels'
 import type { PagedResult } from '@/types/api.types'
 import { accountStatuses, managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useState, type FormEvent } from 'react'
@@ -12,7 +15,7 @@ import {
 } from '@/components/management/ManagementTable'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import { listMemberClassOptions, type MemberFilters } from '@/features/members/api/memberManagementApi'
+import { listManagedMembers, listMemberClassOptions, type MemberFilters } from '@/features/members/api/memberManagementApi'
 import {
   MemberProfileDialog,
   type ManagedMemberProfile,
@@ -30,22 +33,34 @@ const membershipFilters = [
 const initialFilters: MemberFilters = { search: '', membershipStatus: '', status: '', page: 1 }
 const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Lớp đang học', 'Sức khỏe & PAR-Q+', 'Trạng thái', 'Thao tác']
 
+async function loadDirectory(filters: MemberFilters, signal: AbortSignal) {
+  const data = await listManagedMembers(filters, signal)
+  return { ...data, items: data.items.map(member => ({
+    ...member,
+    phone: member.phone ?? undefined,
+    membership: [
+      getEnumMeta(MEMBERSHIP_STATUS_META, member.membershipStatus, 'Chưa có gói').label,
+      member.membershipEndDate && formatDateVn(member.membershipEndDate),
+    ].filter(Boolean).join(' · '),
+    classNames: member.activeClassCount == null ? undefined : String(member.activeClassCount),
+  })) }
+}
+
 interface MembersManagementPageProps {
+  onRegister?: () => void
   loadMembers?: (filters: MemberFilters, signal: AbortSignal) => Promise<PagedResult<MemberDirectoryEntry>>
   loadProfile?: (id: number, signal: AbortSignal) => Promise<ManagedMemberProfile | null>
 }
 
-export function MembersManagementPage({ loadMembers, loadProfile }: MembersManagementPageProps) {
+export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile, onRegister }: MembersManagementPageProps) {
+  const { hasPermission } = usePortalPermissionCheck()
   const [filters, setFilters] = useState(initialFilters)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<MemberDirectoryEntry>()
   const [accountAction, setAccountAction] = useState<{ member: MemberDirectoryEntry; action: AccountAction }>()
 
-  const load = useCallback(async (signal: AbortSignal) => {
-    if (!loadMembers) throw new Error('Member directory unavailable')
-    return loadMembers(filters, signal)
-  }, [loadMembers, filters])
-  const directory = useManagementQuery(loadMembers ? load : undefined)
+  const load = useCallback((signal: AbortSignal) => loadMembers(filters, signal), [loadMembers, filters])
+  const directory = useManagementQuery(load)
   const classes = useManagementQuery(listMemberClassOptions, { auxiliary: true })
   const data = directory.resource.status === 'ready' ? directory.resource.data : undefined
   const options = classes.resource.status === 'ready' ? classes.resource.data : undefined
@@ -69,7 +84,7 @@ export function MembersManagementPage({ loadMembers, loadProfile }: MembersManag
       <ManagementHeading
         title="Quản lý thành viên"
         description="Tra cứu hồ sơ, gói thành viên, lớp đang học và thông tin sức khỏe."
-        action={<Button disabled title="Tính năng đăng ký hộ tại quầy đang hoàn thiện">Thêm thành viên</Button>}
+        action={onRegister && hasPermission('member.register') && <Button onClick={onRegister}>Thêm thành viên</Button>}
       />
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">

@@ -15,6 +15,7 @@ import { httpDownloadBlob, type BlobDownloadResult } from '@/lib/http/httpClient
 /* --- Backend DTO Contracts (docs/design/API-SPEC.md Section 7) --- */
 
 export interface BackendOrderDto {
+  memberName?: string
   id: number | string
   orderCode: string
   transferContent?: string | null
@@ -62,6 +63,35 @@ export interface InvoicesQuery extends PaginationQuery {
   fromDate?: string
   toDate?: string
   memberId?: number | string
+}
+
+export interface TransactionHistoryFilters {
+  keyword?: string
+  status?: string
+  method?: string
+  fromDate?: string
+  toDate?: string
+}
+
+export interface TransactionHistoryItem {
+  orderId: number
+  orderCreatedAt: string
+  memberName: string
+  memberCode: string
+  providerTxnId: string | null
+  orderCode: string
+  transactionCode: string | null
+  method: 'VIETQR' | 'CASH'
+  amount: number
+  qrCreatedAt: string | null
+  paidAt: string | null
+  status: string
+}
+
+export function getTransactionHistory(page: number, pageSize: number, signal: AbortSignal, filters: TransactionHistoryFilters) {
+  return httpRequest<PagedResult<TransactionHistoryItem>>('/api/transactions', {
+    method: 'GET', query: { ...filters, page, pageSize }, signal,
+  })
 }
 
 /* --- Mappers --- */
@@ -163,6 +193,10 @@ export function getOrderDetailApi(
     method: 'GET',
     signal,
   })
+}
+
+export function cancelMembershipOrderApi(orderId: string): Promise<void> {
+  return httpRequest<void>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' })
 }
 
 export function createOrderQrApi(orderId: number | string, signal?: AbortSignal) {

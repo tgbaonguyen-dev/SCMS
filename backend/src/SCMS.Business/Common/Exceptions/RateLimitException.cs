@@ -5,8 +5,11 @@ namespace SCMS.Business.Common.Exceptions;
 /// </summary>
 public class RateLimitException : AppException
 {
-    public RateLimitException(string message)
+    public int? RetryAfterSeconds { get; }
+
+    public RateLimitException(string message, int? retryAfterSeconds = null)
         : base(429, "RATE_LIMIT_EXCEEDED", message)
     {
+        RetryAfterSeconds = retryAfterSeconds;
     }
 }

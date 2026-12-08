@@ -84,7 +84,7 @@
 | `POST` | `/api/users/me/change-email/send-otp` | Auth | `UC08` (`M03`) | `{ currentPassword, newEmail }` | `200`: kiểm tra mật khẩu + Email mới chưa dùng (`409`), gửi OTP tới `newEmail` |
 | `POST` | `/api/users/me/change-email/confirm` | Auth | `UC08` (`M03`) | `{ newEmail, otpCode }` | `200`: đổi Email đăng nhập + thu hồi phiên + ghi `audit_logs` |
 | `GET` | `/api/members` | `member.view` | `UC10`, `UC11` (`R01`, `G02`) | `?search=&membershipStatus=&classId=&status=&page=&pageSize=` | `200 PagedResult`: tìm theo Email / SĐT / `memberCode` / tên, kèm trạng thái gói hiện tại & ngày hết hạn |
-| `POST` | `/api/members/register-on-behalf` | `member.register` | `UC09` (`R03`) | `{ email, fullName, dateOfBirth?, gender?, phone? }` | `201`: tạo tài khoản `PENDING_ACTIVATION` + gửi Email hướng dẫn kích hoạt |
+| `POST` | `/api/members/register-on-behalf` | `member.register` | `UC09` (`R03`) | `{ email, fullName, dateOfBirth, gender, phone?, emergencyContactName?, emergencyContactPhone? }` | `201`: trả hồ sơ `PENDING_ACTIVATION` và gửi email hướng dẫn tự kích hoạt qua UC02. Giữ phiên đăng nhập của nhân viên. Nếu gửi và xếp hàng thử lại đều lỗi, trả `503 ACTIVATION_GUIDE_UNAVAILABLE`; tài khoản đã được lưu. |
 | `GET` | `/api/members/{id}` | `member.view` | `UC10`, `UC11` (`R02`, `G02`) | Path `id` | `200`: thông tin, gói, lớp, đơn, check-in. **Lễ tân bị ẩn hoàn toàn** `injuryNotes`, `healthDeclaration`; Quản lý được xem (chỉ đọc) |
 | `PUT` | `/api/members/{id}` | `member.edit` | `UC11` (`G02`, `R02`) | `{ fullName, dateOfBirth?, gender?, phone?, emergencyContact... }` | `200`: cập nhật hồ sơ thành viên |
 | `POST` | `/api/members/{id}/lock` | `member.lock` | `UC11` (`G02`, `R02`) | `{ reason }` | `200`: khóa tài khoản Học viên (giữ nguyên gói/lớp đã trả) + `audit_logs` |
@@ -200,7 +200,8 @@
 |---|---|---|---|---|---|
 | `GET` | `/api/orders` | `MEMBER` (chỉ của mình) hoặc `payment.cash`/`receipt.print` | `UC35`, `UC38` (`M07`, `R07`) | `?date=&status=&orderType=&memberId=&page=&pageSize=` | `200 PagedResult`: danh sách đơn hàng |
 | `GET` | `/api/orders/{id}` | Chủ đơn hoặc `payment.cash`/`payment.qr`/`receipt.print` | `UC35` (`M06`, `R07`) | Path `id` | `200`: chi tiết đơn, `qrContent`, `transferContent`, `accountName`, `accountNumber`, `amount`, `expiresAt`, `status` (dùng để FE polling) |
-| `POST` | `/api/orders/{id}/qr` | Chủ đơn hoặc `payment.qr` | `UC35` (`M06`, `R07`) | Path `id` | `200`: tạo QR hoặc trả QR cũ trong hạn đơn, không gia hạn; `transferContent` = `DH` + ID đơn dạng base36, `orderCode` trong hệ thống vẫn `DH` + 8 chữ số |
+| `POST` | `/api/orders/{id}/cancel` | Chủ đơn, Lễ tân có `membership.sell` hoặc Quản lý | `UC15`, `UC35` | ID đơn mua gói, không cần body | `400`: loại đơn không hỗ trợ. `204`: đơn và gói đã hủy; gửi lại an toàn. `409`: đã hết hạn hoặc đã xử lý. `503`: chưa xác nhận hủy QR với payOS. |
+| `POST` | `/api/orders/{id}/qr` | Chủ đơn hoặc `payment.qr` | `UC35` (`M06`, `R07`) | Path `id` | `200`: tạo QR hoặc trả QR cũ trong hạn đơn, không gia hạn; `transferContent` = `DH` + ID đơn dạng base36, `orderCode` trong hệ thống vẫn `DH` + 8 chữ số. Tối đa 3 QR mới/tài khoản Học viên tự thanh toán trong 15 phút trượt, hủy đơn vẫn tính. Lần vượt hạn mức trả `429 RATE_LIMIT_EXCEEDED` cùng `Retry-After` và `retryAfterSeconds` (đến khi vừa hết 5 phút chặn vừa còn lượt) |
 | `POST` | `/api/orders/{id}/cash` | `payment.cash` | `UC36` (`R06`) | `{ amountReceived }` | `200`: thu tiền mặt (dùng `xmin`), chuyển `PAID`, kích hoạt gói/ghi danh, phát hành biên nhận, trả `{ order, invoice, changeAmount }` |
 | `POST` | `/api/webhooks/vietqr` | Public (HMAC chữ ký trong JSON body) | `UC35` (`FR-3.4`, `FR-3.6`) | Payload payOS gồm `success`, `data`, `signature` | `200`: xác minh chữ ký, chống ghi trùng theo `provider_txn_id`; tiền lệch/hết chỗ/đơn hủy thành `NEEDS_REVIEW`, trả trùng là `payments.is_duplicate` |
 | `GET` | `/api/billing/needs-action` | `payment.resolve` hoặc `refund.record` | `UC37` (`R08`) | `?type=ORDER\|PAYMENT\|ENROLLMENT&page=&pageSize=` | `200 PagedResult`: tổng hợp đơn `NEEDS_REVIEW`, giao dịch trả trùng chưa xử lý, đăng ký chờ hoàn tiền |
@@ -211,6 +212,19 @@
 | `GET` | `/api/invoices/{id}/pdf` | Chủ biên nhận hoặc `receipt.print` | `UC38` (`M11`, `R07`) | Path `id` | `200 application/pdf`: xuất PDF biên nhận (QuestPDF) |
 | `POST` | `/api/invoices/{id}/void` | `receipt.void` | `UC38` (`R07`) | `{ reason, confirm: true }` | `201`: phát hành biên nhận `VOID` trỏ `original_id` (append-only) + `audit_logs` |
 | `POST` | `/api/invoices/{id}/adjust` | `receipt.void` | `UC38` (`R07`) | `{ reason, payerName?, content? }` | `201`: phát hành biên nhận `ADJUSTMENT`, chỉ đổi thông tin hiển thị |
+
+`GET /api/transactions?page=1&pageSize=20` trả lịch sử VietQR và tiền mặt theo thứ tự mới nhất trước. Quản lý xem toàn trung tâm và lọc theo `keyword`, `memberId`, `method`, `status`, `fromDate`, `toDate`. Học viên chỉ xem dữ liệu của tài khoản đã đăng nhập. Khách chưa đăng nhập nhận `401`, Lễ tân và Huấn luyện viên nhận `403`. Kết quả gồm `items`, `page`, `pageSize` (tối đa 100) và `totalCount`.
+
+| Trường | Ý nghĩa |
+|---|---|
+| `orderId`, `orderCreatedAt`, `memberName`, `memberCode`, `providerTxnId` | ID và ngày tạo đơn, thông tin học viên và mã giao dịch nhà cung cấp (nếu có). |
+| `orderCode`, `method` | Mã đơn SCMS và phương thức `VIETQR` hoặc `CASH`. Một đơn có thể có nhiều dòng nếu nhận nhiều khoản tiền. |
+| `transactionCode` | Mã tham chiếu ngân hàng khi có. Khoản thu thiếu mã ngân hàng dùng mã nội bộ `GD` + ID khoản thu (tối thiểu 8 chữ số). QR chưa nhận tiền trả `null`. |
+| `amount` | Số tiền thực nhận cho giao dịch, tính bằng VND. Với tiền mặt là số tiền thu sau khi trả lại tiền thừa. Với QR chưa nhận tiền là số tiền yêu cầu. |
+| `qrCreatedAt`, `paidAt` | Thời điểm cấp QR và thời điểm ghi nhận tiền (UTC). `qrCreatedAt` là `null` với tiền mặt hoặc QR cũ thiếu thời điểm cấp mã. `paidAt` là `null` khi chưa nhận tiền. |
+| `status` | QR chưa thanh toán có trạng thái `PENDING`, `CANCELLED` hoặc `EXPIRED`. Khoản đã nhận tiền dùng trạng thái xử lý `PAID`, `NEEDS_REVIEW` hoặc `RESOLVED`. Khoản nhận trùng dùng `DUPLICATE`, khoản được hoàn theo đơn, đăng ký lớp hoặc giao dịch trùng dùng `REFUNDED`. |
+
+Lễ tân có quyền tương ứng được xem, thu tiền hoặc xử lý đơn do đồng nghiệp lập. Chốt quỹ ngày tính theo người thực thu.
 
 Job đối soát xét các đơn QR đủ điều kiện trong 48 giờ sau khi hết hạn. Webhook hợp lệ đến sau thời gian này vẫn được xử lý.
 

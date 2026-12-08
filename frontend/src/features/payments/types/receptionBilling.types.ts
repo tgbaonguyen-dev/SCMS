@@ -7,7 +7,7 @@ export type ReceptionOrderStatus =
   | 'PAID'
   | 'EXPIRED'
   | 'CANCELLED'
-  | 'NEEDS_ACTION'
+  | 'NEEDS_REVIEW'
   | 'RESOLVED'
 
 export interface ReceptionOrderDto {
@@ -21,6 +21,9 @@ export interface ReceptionOrderDto {
   amount: number
   status: ReceptionOrderStatus
   paymentMethod?: 'VIETQR' | 'CASH' | null
+  qrContent?: string | null
+  accountNumber?: string | null
+  accountName?: string | null
   qrCodeUrl?: string | null
   transferContent?: string | null
   createdAt: string

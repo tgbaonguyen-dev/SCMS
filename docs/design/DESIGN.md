@@ -1,6 +1,6 @@
 # Thiết kế hệ thống – SCMS (Kinetra)
 
-Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.3-2026-12-06/`.
+Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.4-2026-12-08/`.
 
 ---
 
@@ -33,7 +33,10 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 
 ### Thanh toán và báo cáo (UC35–UC39)
 
-- `POST /api/orders/{id}/qr` tạo hoặc trả lại QR cùng hạn gốc của đơn; payOS dùng ID số ở `orderCode` và nội dung chuyển khoản `DH` + ID dạng base36 (tối đa 8 ký tự). Mã đơn chính thức `DH` + 8 chữ số vẫn dùng để tra cứu và ghi biên nhận. `orders.qr_content` giữ dữ liệu QR và tài khoản nhận để trả lại đúng QR cũ.
+- UC35 lưu thời điểm cấp QR, người yêu cầu và thời điểm chặn trên đơn hàng. Hạn mức 3 mã trong 15 phút áp dụng cho Học viên tự thanh toán. Giao dịch tại quầy được miễn.
+
+- `POST /api/orders/{id}/qr` tạo hoặc trả lại QR cùng hạn gốc của đơn; payOS dùng mã số ngẫu nhiên riêng ở `orderCode`, lưu trong `orders.qr_content` khi phát hành và nội dung chuyển khoản `DH` + ID dạng base36 (tối đa 8 ký tự). Mã đơn chính thức `DH` + 8 chữ số vẫn dùng để tra cứu và ghi biên nhận. `orders.qr_content` giữ dữ liệu QR và tài khoản nhận để trả lại đúng QR cũ. Webhook phải khớp cả mã số và `paymentLinkId` đã lưu ở `provider_ref`. QR cũ dùng ID nội bộ làm mã số. Hủy và đối soát qua `paymentLinkId`.
+- Chỉ bật `PayOs:AutoRegisterLocalWebhook` khi dùng kênh payOS riêng để phát triển trên Windows. Mỗi kênh chỉ có một URL webhook. Đăng ký từ máy cá nhân trên kênh dùng chung sẽ chuyển thông báo của cả nhóm sang máy đó. Backend chạy HTTP tại localhost:5012 và gọi `scripts/payos-webhook/start-webhook.ps1`. Cần Node.js và cloudflared trong PATH hoặc cloudflared.exe trong .local/payos-webhook. Log và dữ liệu tạm nằm trong .local/payos-webhook.
 - `IPaymentGateway` có bản payOS (HTTP, HMAC SHA-256 cho yêu cầu tạo QR và webhook) và bản giả lập chỉ dùng khi phát triển. Môi trường không phải Development bắt buộc `PayOs:Mode=PayOs` cùng khóa và URL cấu hình ngoài Git. Webhook công khai có giới hạn tần suất, chống ghi trùng bằng `payments.provider_txn_id`; `xmin` chặn cập nhật đồng thời trên đơn. Khi lấy lại chỗ, cập nhật `classes.updated_at` để kiểm tra `xmin` của lớp.
 - Giao dịch, trạng thái đơn, gói/ghi danh, biên nhận gốc, thông báo và nhật ký được lưu cùng một lần `SaveChangesAsync`. Email biên nhận A5 được gửi sau khi lưu: Hangfire retry cho SMTP, Pickup khi phát triển. Job Hangfire hết hạn đơn chạy mỗi phút, đối soát chạy mỗi 5 phút; `PaymentJobs:Enabled` mặc định bật ngoài Development và có thể bật trong Development để thử nghiệm.
 - Báo cáo dùng ngày nghiệp vụ UTC+7, xuất Excel bằng ClosedXML và PDF A4 ngang bằng QuestPDF. Doanh thu lấy khoản đã công nhận (đơn `PAID` hoặc `RESOLVED` theo `ACCEPTED`/`TRANSFERRED`), bỏ giao dịch trùng và khoản chưa công nhận rồi hoàn; chỉ khoản hoàn đảo doanh thu đã công nhận được trừ vào doanh thu thuần. Lấp đầy tính ghi danh `ENROLLED` kể cả lớp miễn phí, chuyên cần chỉ tính buổi đã chốt điểm danh.
@@ -41,7 +44,7 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 
 ---
 
-## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.3-2026-12-06)
+## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.4-2026-12-08)
 
 | Hạng mục | Quy ước đã chốt | Lý do |
 |---|---|---|

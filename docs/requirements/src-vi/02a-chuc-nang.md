@@ -88,7 +88,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả |
+| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả. Mỗi tài khoản Học viên tự thanh toán được cấp tối đa 3 mã mới trong 15 phút gần nhất, kể cả mã của đơn đã hủy. Khi vượt hạn mức, tài khoản phải chờ ít nhất 5 phút như quy định tại UC35 |
 | FR-3.2 | Thanh toán bằng **QR VietQR**. Khách trả xong thì đơn **tự chuyển** "Đã thanh toán" qua webhook, không cần Lễ tân xác nhận |
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |

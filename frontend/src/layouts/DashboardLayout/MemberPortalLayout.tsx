@@ -20,6 +20,7 @@ export type MemberNavId =
   | 'memberships'
   | 'health'
   | 'receipts'
+  | 'transactions'
   | 'notifications'
   | 'support'
   | 'profile'
@@ -180,6 +181,12 @@ export function MemberPortalLayout({
       label: 'Biên nhận',
       active: activeNav === 'receipts',
       onClick: () => onNavigate(ROUTES.MEMBER.RECEIPTS),
+    },
+    {
+      id: 'transactions',
+      label: 'Lịch sử giao dịch',
+      active: activeNav === 'transactions',
+      onClick: () => onNavigate(ROUTES.MEMBER.TRANSACTIONS),
     },
     {
       id: 'notifications',

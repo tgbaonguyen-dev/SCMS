@@ -26,6 +26,7 @@ internal static class EmailRegistration
             .ValidateOnStart();
 
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<IActivationGuideDelivery, ActivationGuideDelivery>();
         services.AddScoped<PaymentReceiptEmailJob>();
         bool enablePaymentJobs = configuration.GetValue<bool?>("PaymentJobs:Enabled") ?? !environment.IsDevelopment();
         if (section["Mode"] == EmailOptions.Smtp || enablePaymentJobs)

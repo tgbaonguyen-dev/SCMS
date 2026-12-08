@@ -29,6 +29,7 @@ public class EnrollmentRepository : IEnrollmentRepository
         // FR-1.2: receptionists may enroll PENDING_ACTIVATION members at the counter too.
         return _db.Users
             .AsNoTracking()
+            .Include(u => u.MemberProfile)
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u =>
                 u.Id == memberId &&

@@ -56,7 +56,7 @@ export interface MemberPortalContextValue {
   bookClass: (
     classId: string,
   ) => Promise<ActionResult<{ order?: PaymentOrder; freeEnrolled?: boolean }>>
-  cancelPendingOrder: (orderId: string) => Promise<ActionResult>
+  cancelPendingOrder: (order: string | PaymentOrder) => Promise<ActionResult>
   cancelPaidEnrollment: (enrollmentId: string) => Promise<ActionResult>
   chooseCancelledClassRefund: (noticeId: string) => Promise<ActionResult>
   chooseCancelledClassTransfer: (

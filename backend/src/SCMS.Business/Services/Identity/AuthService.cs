@@ -51,7 +51,7 @@ public sealed class AuthService
             Status = AccountStatusCodes.Active,
             MemberProfile = new MemberProfile
             {
-                MemberCode = await AllocateMemberCodeAsync(ct),
+                MemberCode = await MemberCodeAllocator.AllocateAsync(_accounts, ct),
                 DateOfBirth = request.DateOfBirth!.Value,
                 Gender = request.Gender!.Trim().ToUpperInvariant(),
                 AiConsent = request.AiConsent
@@ -316,22 +316,6 @@ public sealed class AuthService
 
         string accessToken = _tokens.Issue(session.UserId, session.Id, session.TokenHash, role, now, expiresAt);
         return new RefreshResponse(accessToken, refreshToken, expiresAt);
-    }
-
-    private async Task<string> AllocateMemberCodeAsync(CancellationToken ct)
-    {
-        await _accounts.LockMemberCodeAllocationAsync(ct);
-        for (int attempt = 0; attempt < 32; attempt++)
-        {
-            int number = RandomNumberGenerator.GetInt32(1, 1_000_000);
-            string code = "M" + number.ToString("D6", CultureInfo.InvariantCulture);
-            if (!await _accounts.MemberCodeExistsAsync(code, ct))
-            {
-                return code;
-            }
-        }
-
-        throw new AuthException(503, "MEMBER_CODE_UNAVAILABLE", "Chưa thể tạo mã thành viên, vui lòng thử lại sau.");
     }
 
     private static string HashRefreshToken(string token)

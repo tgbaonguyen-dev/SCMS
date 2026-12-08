@@ -1,0 +1,222 @@
+// 5. Đăng ký lớp và thanh toán
+
+// Sinh tự động từ db/scms.dbml bằng tools/split_dbml.js. Sửa ở file gốc rồi chạy lại.
+
+// Bảng màu xám là bảng của module khác, chỉ giữ khóa chính và tên.
+
+Project SCMS_billing {
+  database_type: 'PostgreSQL'
+  Note: '5. Đăng ký lớp và thanh toán'
+}
+
+Enum enrollment_status {
+  PENDING_PAYMENT [note: 'Chờ thanh toán']
+  ENROLLED [note: 'Đã đăng ký']
+  EXPIRED [note: 'Hết hạn']
+  CANCELLED [note: 'Đã hủy']
+  AWAITING_CHOICE [note: 'Chờ chọn (lớp bị hủy)']
+  PENDING_DECISION [note: 'Chờ xử lý (quá 7 ngày)']
+  TRANSFERRED [note: 'Đã chuyển lớp']
+  AWAITING_REFUND [note: 'Chờ hoàn tiền']
+  REFUNDED [note: 'Đã hoàn']
+}
+
+Enum order_type {
+  MEMBERSHIP
+  CLASS
+  CLASS_DIFFERENCE [note: 'Chênh lệch khi chuyển lớp']
+}
+
+Enum order_status {
+  PENDING [note: 'Chờ thanh toán']
+  PAID [note: 'Đã thanh toán']
+  EXPIRED [note: 'Hết hạn']
+  CANCELLED [note: 'Đã hủy']
+  NEEDS_REVIEW [note: 'Cần xử lý']
+  RESOLVED [note: 'Đã xử lý']
+}
+
+Enum review_reason {
+  LATE_NO_SEAT [note: 'Tiền về trễ, lớp hết chỗ']
+  CANCELLED_ORDER [note: 'Tiền về cho đơn đã hủy']
+  AMOUNT_MISMATCH [note: 'Số tiền không khớp']
+}
+
+Enum resolution {
+  ACCEPTED [note: 'Chấp nhận và hoàn tất']
+  TRANSFERRED [note: 'Chuyển lớp']
+  REFUNDED [note: 'Hoàn tiền']
+}
+
+Enum payment_method {
+  VIETQR
+  CASH
+}
+
+Enum receipt_kind {
+  ORIGINAL
+  VOID [note: 'Bản hủy']
+  ADJUSTMENT [note: 'Bản điều chỉnh']
+}
+
+Table enrollments [headercolor: #DB4437] {
+  id int [pk, increment]
+  class_id int [not null, ref: > classes.id]
+  member_id int [not null, ref: > users.id]
+  status enrollment_status [not null, default: 'PENDING_PAYMENT']
+  enrolled_at timestamptz
+  cancelled_at timestamptz
+  choice_deadline timestamptz [note: 'Hạn chọn phương án khi lớp bị hủy (7 ngày)']
+  transferred_to_id int [ref: - enrollments.id, note: 'Đăng ký mới khi chuyển lớp']
+  created_by int [ref: > users.id, note: 'Lễ tân đăng ký hộ']
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    (class_id, member_id) [note: 'Unique một phần: chỉ với PENDING_PAYMENT, ENROLLED']
+    member_id
+    (status, choice_deadline)
+  }
+  Note: 'Đăng ký lớp của Học viên. Unique một phần (class_id, member_id) với trạng thái Chờ thanh toán, Đã đăng ký, nên đăng ký lại được sau khi hết hạn. Khi trung tâm hủy lớp: Chờ chọn → Đã chuyển lớp hoặc Chờ hoàn tiền → Đã hoàn. Dùng ở UC27, UC28, UC32, UC33.'
+}
+
+Table orders [headercolor: #DB4437] {
+  id int [pk, increment]
+  order_code varchar(10) [not null, unique, note: 'DH + 8 chữ số, dùng làm nội dung chuyển khoản']
+  member_id int [not null, ref: > users.id]
+  order_type order_type [not null]
+  membership_id int [ref: > memberships.id]
+  enrollment_id int [ref: > enrollments.id]
+  source_enrollment_id int [ref: > enrollments.id, note: 'Đăng ký AWAITING_CHOICE cũ cần đóng khi trả xong đơn CLASS_DIFFERENCE (UC33)']
+  source_order_id int [ref: > orders.id, note: 'Đơn NEEDS_REVIEW cũ cần đóng khi trả xong đơn CLASS_DIFFERENCE (UC37)']
+  amount bigint [not null]
+  status order_status [not null, default: 'PENDING']
+  expires_at timestamptz [not null, note: '15 phút sau khi tạo']
+  paid_at timestamptz
+  reconciled_at timestamptz [note: 'Đã đối soát với nhà cung cấp thanh toán (FR-3.5)']
+  provider_ref varchar(100) [note: 'Mã link hoặc QR ở dịch vụ thanh toán']
+  qr_created_at timestamptz
+  qr_issued_by int [ref: > users.id]
+  qr_blocked_at timestamptz
+  qr_content text
+  review_reason review_reason
+  resolution resolution
+  resolved_by int [ref: > users.id]
+  resolved_at timestamptz
+  resolution_note text
+  created_by int [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    provider_ref [unique, name: 'uq_orders_provider_ref']
+    (qr_issued_by, qr_created_at)
+    (member_id, qr_blocked_at)
+    (status, expires_at)
+    member_id
+    membership_id
+    enrollment_id
+  }
+  Note: 'Đơn thanh toán cho đúng một gói hoặc một đăng ký lớp. Hết hạn sau 15 phút. Partial unique (member_id) WHERE order_type = MEMBERSHIP AND status = PENDING (UC15). Dùng cột xmin làm RowVersion. Dùng ở UC15, UC27, UC35–UC37.'
+}
+
+Table payments [headercolor: #DB4437] {
+  id int [pk, increment]
+  order_id int [not null, ref: > orders.id]
+  method payment_method [not null]
+  amount bigint [not null]
+  provider_txn_id varchar(100) [unique, note: 'Idempotent webhook (FR-3.4)']
+  received_at timestamptz [not null]
+  cash_received bigint [note: 'Tiền khách đưa, để tính tiền thối']
+  collected_by int [ref: > users.id, note: 'Người thu tiền mặt']
+  note text [note: 'Ghi chú khi thu tiền mặt (UC36)']
+  is_duplicate boolean [not null, default: false, note: 'Trả trùng']
+  duplicate_resolved_by int [ref: > users.id, note: 'Người xử lý hoàn tiền cho giao dịch trả trùng (UC37)']
+  duplicate_resolved_at timestamptz [note: 'NULL = chưa xử lý, NOT NULL = đã hoàn tiền']
+  raw_payload jsonb
+  Indexes {
+    order_id
+    (collected_by, received_at)
+  }
+  Note: 'Giao dịch thực nhận (VietQR hoặc tiền mặt). provider_txn_id unique để webhook không ghi trùng. is_duplicate đánh dấu Trả trùng. Dùng cột xmin làm RowVersion khi xử lý trả trùng. Dùng ở UC35, UC36, UC37.'
+}
+
+Table invoices [headercolor: #DB4437] {
+  id int [pk, increment]
+  receipt_no varchar(20) [not null, unique, note: 'BN2026-000123']
+  kind receipt_kind [not null, default: 'ORIGINAL']
+  order_id int [not null, ref: > orders.id]
+  payment_id int [ref: > payments.id]
+  original_id int [ref: > invoices.id, note: 'Biên nhận gốc của bản hủy/điều chỉnh; partial unique (original_id) WHERE kind = VOID']
+  payer_name text [not null]
+  content text [not null]
+  amount bigint [not null]
+  reason text
+  issued_by int [ref: > users.id]
+  issued_at timestamptz [not null, default: `now()`]
+  Indexes {
+    order_id
+    original_id
+  }
+  Note: 'Biên nhận thanh toán (không phải hóa đơn điện tử). Không sửa, không xóa (BR-8, trigger chặn UPDATE/DELETE). Hủy hoặc điều chỉnh tạo dòng mới trỏ về bản gốc. Dùng ở UC38.'
+}
+
+Table refund_records [headercolor: #DB4437] {
+  id int [pk, increment]
+  order_id int [ref: > orders.id]
+  enrollment_id int [ref: > enrollments.id]
+  payment_id int [ref: > payments.id, note: 'Khoản trả trùng được hoàn']
+  amount bigint [not null]
+  transfer_date date [not null]
+  reference_code varchar(50) [not null, note: 'Mã giao dịch ngân hàng']
+  note text [note: 'Ghi chú khi ghi nhận hoàn tiền (UC37)']
+  recorded_by int [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  Indexes {
+    order_id
+    enrollment_id
+    payment_id
+    transfer_date
+  }
+  Note: 'Ghi nhận hoàn tiền làm ngoài hệ thống, kèm mã giao dịch ngân hàng. CHECK đúng 1 trong 3 FK (order_id, enrollment_id, payment_id) NOT NULL. Dùng ở UC37.'
+}
+
+Table classes [headercolor: #9E9E9E] {
+  id int [pk]
+  name text
+  Note: 'Thuộc module 3. Lớp và lịch'
+}
+
+Table memberships [headercolor: #9E9E9E] {
+  id int [pk]
+  Note: 'Thuộc module 4. Gói thành viên và lượt vào'
+}
+
+Table users [headercolor: #9E9E9E] {
+  id int [pk]
+  full_name text
+  Note: 'Thuộc module 1. Tài khoản và phân quyền'
+}
+
+Note guide_billing {
+  '''
+  HƯỚNG DẪN ĐỌC – 5. ĐĂNG KÝ LỚP VÀ THANH TOÁN
+  
+  Mục đích: Đăng ký lớp, đơn thanh toán, giao dịch, biên nhận và hoàn tiền.
+  
+  Các bảng của module (5):
+  • enrollments: Đăng ký lớp của Học viên.
+  • orders: Đơn thanh toán cho đúng một gói hoặc một đăng ký lớp.
+  • payments: Giao dịch thực nhận (VietQR hoặc tiền mặt).
+  • invoices: Biên nhận thanh toán (không phải hóa đơn điện tử).
+  • refund_records: Ghi nhận hoàn tiền làm ngoài hệ thống, kèm mã giao dịch ngân hàng.
+  
+  Luồng dữ liệu chính:
+  1. Học viên đăng ký lớp tạo enrollments; lớp có giá thì tạo orders (hạn 15 phút). Mua gói cũng tạo orders trỏ tới memberships.
+  2. Tiền về (QR hoặc tiền mặt) ghi vào payments; thanh toán xong phát hành invoices (biên nhận).
+  3. Khoản tiền bất thường làm orders chuyển Cần xử lý; hoàn tiền ngoài hệ thống ghi ở refund_records.
+  
+  Cách đọc sơ đồ:
+  • Bảng có màu là bảng của module này, hiện đủ cột.
+  • Bảng màu xám (classes, users, memberships) thuộc module khác, chỉ giữ khóa chính và tên để thấy đường nối.
+  • Đường nối: đầu có dấu * là phía nhiều, đầu có số 1 là phía một. Mỗi đường đi từ cột khóa ngoại tới khóa chính.
+  • Rê chuột vào tên bảng để xem mô tả bảng, vào tên cột để xem ghi chú của cột.
+  '''
+}
+

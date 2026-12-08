@@ -76,6 +76,7 @@ public class EnrollmentService : IEnrollmentService
             throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
         }
 
+        OrderMemberValidation.CheckEmergencyContact(member.MemberProfile);
         EnrollmentResultDto result = null!;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {

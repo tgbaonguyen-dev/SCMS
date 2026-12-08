@@ -64,6 +64,7 @@ public class MembershipRepository : IMembershipRepository
         // FR-1.2: receptionists may sell memberships to both ACTIVE and PENDING_ACTIVATION members at the counter.
         return _db.Users
             .AsNoTracking()
+            .Include(u => u.MemberProfile)
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u =>
                 u.Id == memberId &&

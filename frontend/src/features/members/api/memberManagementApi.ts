@@ -22,9 +22,20 @@ export interface MemberUpdateRequest {
   emergencyContactPhone?: string
 }
 
-// The published management contract does not enumerate the response DTO fields.
-export function listManagedMembers(filters: MemberFilters, signal?: AbortSignal) {
-  return httpRequest<PagedResult<unknown>>(
+export interface MemberDirectoryItem {
+  id: number
+  fullName: string
+  email: string
+  memberCode: string
+  phone?: string | null
+  status: string
+  membershipStatus?: string
+  membershipEndDate?: string | null
+  activeClassCount?: number
+}
+
+export function listManagedMembers(filters: Partial<MemberFilters>, signal?: AbortSignal) {
+  return httpRequest<PagedResult<MemberDirectoryItem>>(
     '/api/members', { query: { ...filters, pageSize: MANAGEMENT_PAGE_SIZE }, signal },
   )
 }

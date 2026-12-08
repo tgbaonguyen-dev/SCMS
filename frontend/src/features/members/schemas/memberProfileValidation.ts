@@ -30,11 +30,28 @@ export function isUnder16(dateOfBirth: string): boolean {
 
 const isName = (value: string) => isValidFullName(value.normalize('NFC'))
 
-/** UC07 input data table. */
-export function validateMemberProfile(values: MemberProfileFormValues): MemberProfileFieldErrors {
-  const errors: MemberProfileFieldErrors = {}
+export function validateEmergencyContact(
+  values: Pick<MemberProfileFormValues, 'emergencyContactName' | 'emergencyContactPhone'>,
+  required: boolean,
+) {
+  const errors: Partial<Record<keyof typeof values, string>> = {}
   const contactName = values.emergencyContactName.trim()
   const contactPhone = values.emergencyContactPhone.trim()
+  const missingContact = 'Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp.'
+  if (required && !contactName) errors.emergencyContactName = missingContact
+  else if (contactName && !isName(contactName)) {
+    errors.emergencyContactName = 'Họ tên từ 2 đến 100 ký tự, chỉ gồm chữ cái và khoảng trắng.'
+  }
+  if (required && !contactPhone) errors.emergencyContactPhone = missingContact
+  else if (contactPhone && !isValidVietnamPhone(contactPhone)) {
+    errors.emergencyContactPhone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'
+  }
+  return errors
+}
+
+/** UC07 input data table. */
+export function validateMemberProfile(values: MemberProfileFormValues): MemberProfileFieldErrors {
+  const errors: MemberProfileFieldErrors = validateEmergencyContact(values, isUnder16(values.dateOfBirth))
 
   if (!isName(values.fullName)) {
     errors.fullName = 'Họ tên từ 2 đến 100 ký tự, chỉ gồm chữ cái và khoảng trắng.'
@@ -49,15 +66,5 @@ export function validateMemberProfile(values: MemberProfileFormValues): MemberPr
     if ((values[field]?.length ?? 0) > PROFILE_TEXT_MAX_LENGTH) errors[field] = 'Tối đa 2.000 ký tự.'
   }
 
-  const under16 = isUnder16(values.dateOfBirth)
-  const missingContact = 'Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp.'
-  if (under16 && !contactName) errors.emergencyContactName = missingContact
-  else if (contactName && !isName(contactName)) {
-    errors.emergencyContactName = 'Họ tên từ 2 đến 100 ký tự, chỉ gồm chữ cái và khoảng trắng.'
-  }
-  if (under16 && !contactPhone) errors.emergencyContactPhone = missingContact
-  else if (contactPhone && !isValidVietnamPhone(contactPhone)) {
-    errors.emergencyContactPhone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'
-  }
   return errors
 }

@@ -29,6 +29,24 @@ internal sealed class SmtpEmailSender : IEmailSender
         await DeliverAsync(message, ct);
     }
 
+    public async Task SendActivationGuideAsync(string email, CancellationToken ct)
+    {
+        using var message = new MimeMessage
+        {
+            Subject = "Kinetra | Hướng dẫn kích hoạt tài khoản",
+            Body = new TextPart("plain")
+            {
+                Text = "Trung tâm đã tạo tài khoản Kinetra cho bạn. Mở trang Kinetra của trung tâm, " +
+                    "chọn Đăng nhập rồi chọn Kích hoạt tài khoản. Nhập địa chỉ email đã nhận thư này, " +
+                    "xác minh mã OTP được gửi đến email và đặt mật khẩu của bạn.",
+                ContentTransferEncoding = ContentEncoding.QuotedPrintable
+            }
+        };
+        message.From.Add(MailboxAddress.Parse(_options.From));
+        message.To.Add(MailboxAddress.Parse(email));
+        await DeliverAsync(message, ct);
+    }
+
     public async Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf,
         CancellationToken ct = default)
     {

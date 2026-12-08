@@ -55,7 +55,7 @@ public sealed class PaymentMaintenanceService
                 await _unitOfWork.SaveChangesAsync(ct);
                 if (order.ProviderRef != null)
                 {
-                    await _gateway.CancelQrAsync(order.Id, ct);
+                    await _gateway.CancelQrAsync(order.ProviderRef, ct);
                 }
             }
             catch (DbUpdateConcurrencyException exception)
@@ -63,7 +63,8 @@ public sealed class PaymentMaintenanceService
                 _payments.ClearTracking();
                 _logger.LogInformation(exception, "Order {OrderId} changed during expiry", id);
             }
-            catch (HttpRequestException exception)
+            catch (Exception exception) when (exception is HttpRequestException ||
+                (exception is OperationCanceledException && !ct.IsCancellationRequested))
             {
                 _logger.LogWarning(exception, "Could not cancel expired QR for order {OrderId}", id);
             }
@@ -78,27 +79,38 @@ public sealed class PaymentMaintenanceService
         {
             try
             {
-                IReadOnlyList<IncomingPayment> incoming = await _gateway.GetPaymentsAsync(id, ct);
+                OrderReadModel? candidate = await _payments.GetOrderAsync(id, ct);
+                if (candidate?.ProviderRef == null)
+                {
+                    continue;
+                }
+                var incoming = await _gateway.GetPaymentsAsync(candidate.ProviderRef, ct);
                 foreach (IncomingPayment payment in incoming)
                 {
                     await _paymentService.RecordIncomingAsync(payment, ct);
+                    _payments.ClearTracking();
                 }
 
                 Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-                if (order != null)
+                if (order == null || order.ProviderRef != candidate.ProviderRef)
                 {
-                    order.ReconciledAt = DateTime.UtcNow;
-                    await _unitOfWork.SaveChangesAsync(ct);
+                    continue;
                 }
+                order.ReconciledAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException exception)
             {
-                _payments.ClearTracking();
                 _logger.LogInformation(exception, "Order {OrderId} changed during reconciliation", id);
             }
-            catch (HttpRequestException exception)
+            catch (Exception exception) when (exception is HttpRequestException ||
+                (exception is OperationCanceledException && !ct.IsCancellationRequested))
             {
                 _logger.LogWarning(exception, "Could not reconcile order {OrderId}", id);
+            }
+            finally
+            {
+                _payments.ClearTracking();
             }
         }
     }

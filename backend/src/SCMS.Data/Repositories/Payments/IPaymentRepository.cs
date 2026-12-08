@@ -5,7 +5,13 @@ namespace SCMS.Data.Repositories.Payments;
 public interface IPaymentRepository
 {
     void ClearTracking();
+    Task<(IReadOnlyList<TransactionHistoryRow> Items, int TotalCount)> GetTransactionHistoryAsync(
+        int? memberId, string? keyword, string? status, string? method, DateTime? fromUtc, DateTime? toUtc,
+        int page, int pageSize, CancellationToken ct);
+    Task<List<DateTime>> GetRecentQrIssuesAsync(int memberId, DateTime since, CancellationToken ct);
+    Task<DateTime?> GetLastQrBlockAsync(int memberId, DateTime since, CancellationToken ct);
     Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default);
+    Task<Order?> GetOrderByProviderRefAsync(string providerRef, CancellationToken ct);
     Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,

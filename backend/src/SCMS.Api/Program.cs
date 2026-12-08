@@ -6,6 +6,7 @@ using SCMS.Api.Authentication;
 using SCMS.Api.Email;
 using SCMS.Api.Middleware;
 using SCMS.Api.OpenApi;
+using SCMS.Api.Payments;
 using SCMS.Api.Uploads;
 using SCMS.Business;
 using SCMS.Business.Common.AI;
@@ -42,6 +43,12 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
 builder.Services.AddScoped<IImageUploadService, LocalImageUploadService>();
 builder.Services.AddBusiness(builder.Configuration);
+if (OperatingSystem.IsWindows() && builder.Environment.IsDevelopment() &&
+    builder.Configuration.GetValue<bool>("PayOs:AutoRegisterLocalWebhook") &&
+    string.Equals(builder.Configuration["PayOs:Mode"], "PayOs", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddHostedService<LocalWebhookRegistration>();
+}
 builder.Services.AddAuthSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
 

@@ -453,7 +453,7 @@ export function createEnrollmentApi(
     body: {
       classId: Number(payload.classId),
       memberId: payload.memberId,
-      paymentMethod: payload.paymentMethod ?? 'VIETQR',
+      paymentMethod: payload.paymentMethod ?? (payload.memberId == null ? 'VIETQR' : undefined),
     },
     signal,
   })

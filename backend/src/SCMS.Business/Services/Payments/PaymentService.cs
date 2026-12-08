@@ -61,6 +61,39 @@ public class PaymentService : IPaymentService
         await EnsureStaffPermissionAsync("payment.cash", ct);
         await ValidationHelper.ValidateAndThrowAsync(_cashValidator, request, ct);
 
+        CashPaymentResultDto result = null!;
+        int? sourceInvoiceId = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{id}", innerCt);
+            (result, sourceInvoiceId) = await CollectCashAsync(id, request, innerCt);
+        }, ct);
+
+        await QueueReceiptSafelyAsync(result.Invoice.Id, ct);
+        if (sourceInvoiceId.HasValue)
+        {
+            await QueueReceiptSafelyAsync(sourceInvoiceId.Value, ct);
+        }
+        if (result.Order.ProviderRef != null)
+        {
+            try
+            {
+                await _gateway.CancelQrAsync(result.Order.ProviderRef, ct);
+            }
+            catch (Exception exception) when (exception is HttpRequestException ||
+                (exception is OperationCanceledException && !ct.IsCancellationRequested))
+            {
+                _logger.LogWarning(exception, "Could not cancel QR for paid cash order {OrderCode}", result.Order.OrderCode);
+            }
+        }
+        _logger.LogInformation("Paid order {OrderCode} in cash", result.Order.OrderCode);
+
+        return result;
+    }
+
+    private async Task<(CashPaymentResultDto Result, int? SourceInvoiceId)> CollectCashAsync(
+        int id, CashPaymentRequest request, CancellationToken ct)
+    {
         Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
         if (order == null)
         {
@@ -134,64 +167,163 @@ public class PaymentService : IPaymentService
         });
 
         await _unitOfWork.SaveChangesAsync(ct);
-        await QueueReceiptSafelyAsync(invoice.Id, ct);
-        if (sourceInvoice != null)
-        {
-            await QueueReceiptSafelyAsync(sourceInvoice.Id, ct);
-        }
-        if (order.ProviderRef != null)
-        {
-            try
-            {
-                await _gateway.CancelQrAsync(order.Id, ct);
-            }
-            catch (HttpRequestException exception)
-            {
-                _logger.LogWarning(exception, "Could not cancel QR for paid cash order {OrderCode}", order.OrderCode);
-            }
-        }
-        _logger.LogInformation("Paid order {OrderCode} in cash", order.OrderCode);
-
-        return new CashPaymentResultDto
+        return (new CashPaymentResultDto
         {
             Order = OrderDto.From(order),
             Invoice = InvoiceDto.From(invoice, order.Member.MemberProfile?.MemberCode ?? string.Empty),
             ChangeAmount = request.AmountReceived - order.Amount
-        };
+        }, sourceInvoice?.Id);
+    }
+
+    public Task CancelMembershipOrderAsync(int id, CancellationToken ct = default)
+    {
+        return _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{id}", innerCt);
+            Order order = await _payments.GetOrderForUpdateAsync(id, innerCt)
+                ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+            if (_currentUser.RoleCode == RoleCodes.Member)
+            {
+                if (order.MemberId != _currentUser.UserId)
+                {
+                    throw new ForbiddenException();
+                }
+            }
+            else
+            {
+                await EnsureStaffPermissionAsync("membership.sell", innerCt);
+            }
+            if (order.OrderType != OrderTypes.Membership)
+            {
+                throw new BusinessException("Chỉ có thể hủy đơn mua gói thành viên tại đây.");
+            }
+            if (order.Status == OrderStatuses.Cancelled)
+            {
+                return;
+            }
+            if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow ||
+                order.Membership?.Status != MembershipStatuses.PendingPayment)
+            {
+                throw new ConflictException("Đơn hoặc gói không còn chờ thanh toán trong hạn.");
+            }
+
+            order.Status = OrderStatuses.Cancelled;
+            order.Membership.Status = MembershipStatuses.Cancelled;
+            // The xmin check and row locks take effect before contacting the provider.
+            // A failed QR cancellation rolls back both local state changes.
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            if (order.ProviderRef != null)
+            {
+                try
+                {
+                    await _gateway.CancelQrAsync(order.ProviderRef, innerCt);
+                }
+                catch (Exception ex) when (ex is HttpRequestException ||
+                    (ex is OperationCanceledException && !innerCt.IsCancellationRequested))
+                {
+                    _logger.LogWarning(ex, "Could not confirm QR cancellation for order {OrderId}", id);
+                    throw new ServiceUnavailableException(
+                        "Chưa xác nhận được việc hủy mã VietQR. Vui lòng kiểm tra trạng thái đơn rồi thử lại.",
+                        "QR_CANCELLATION_UNCONFIRMED");
+                }
+            }
+        }, ct);
     }
 
     public async Task<OrderQrDto> CreateQrAsync(int id, CancellationToken ct = default)
     {
-        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-        if (order == null)
+        OrderQrDto result = null!;
+        DateTime? retryAt = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
-        }
-
-        if (order.MemberId != _currentUser.UserId)
-        {
-            await EnsureStaffPermissionAsync("payment.qr", ct);
-        }
-
-        if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow)
-        {
-            throw new ConflictException("Đơn không còn chờ thanh toán.");
-        }
-
-        if (order.QrContent == null)
-        {
-            if (order.Amount <= 0 || order.Amount > int.MaxValue)
+            await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{id}", innerCt);
+            Order? order = await _payments.GetOrderForUpdateAsync(id, innerCt);
+            if (order == null)
             {
-                throw new BusinessException("Số tiền không phù hợp với giới hạn của cổng thanh toán.");
+                throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
             }
 
-            PaymentQr qr = await _gateway.CreateQrAsync(order.Id, order.Amount, order.ExpiresAt, ct);
-            order.ProviderRef = qr.ProviderRef;
-            order.QrContent = JsonSerializer.Serialize(qr);
-            await _unitOfWork.SaveChangesAsync(ct);
+            if (_currentUser.RoleCode == RoleCodes.Member && order.MemberId != _currentUser.UserId)
+            {
+                throw new ForbiddenException();
+            }
+            if (_currentUser.RoleCode != RoleCodes.Member)
+            {
+                await EnsureStaffPermissionAsync("payment.qr", innerCt);
+            }
+
+            if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= DateTime.UtcNow)
+            {
+                throw new ConflictException("Đơn không còn chờ thanh toán.");
+            }
+
+            if (order.QrContent == null)
+            {
+                if (order.Amount <= 0 || order.Amount > int.MaxValue)
+                {
+                    throw new BusinessException("Số tiền không phù hợp với giới hạn của cổng thanh toán.");
+                }
+
+                if (_currentUser.RoleCode == RoleCodes.Member)
+                {
+                    await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr-account:{order.MemberId}", innerCt);
+                    retryAt = await GetQrRetryAtAsync(order, DateTime.UtcNow, innerCt);
+                    if (retryAt.HasValue)
+                    {
+                        // Commit the first denial before returning HTTP 429.
+                        return;
+                    }
+                }
+                if (order.ExpiresAt <= DateTime.UtcNow)
+                {
+                    throw new ConflictException("Đơn không còn chờ thanh toán.");
+                }
+                PaymentQr qr;
+                try
+                {
+                    qr = await _gateway.CreateQrAsync(order.Id, order.Amount, order.ExpiresAt, innerCt);
+                }
+                catch (Exception ex) when (ex is HttpRequestException ||
+                    (ex is OperationCanceledException && !innerCt.IsCancellationRequested))
+                {
+                    _logger.LogWarning(ex, "Could not create QR for order {OrderId}", id);
+                    throw new ServiceUnavailableException("Không tạo được mã QR, vui lòng thử lại.", "QR_UNAVAILABLE");
+                }
+                order.ProviderRef = qr.ProviderRef;
+                order.QrContent = JsonSerializer.Serialize(qr);
+                order.QrCreatedAt = DateTime.UtcNow;
+                order.QrIssuedBy = _currentUser.UserId;
+                await _unitOfWork.SaveChangesAsync(innerCt);
+            }
+            result = OrderQrDto.From(order);
+        }, ct);
+        if (retryAt.HasValue)
+        {
+            int seconds = Math.Max(1, (int)Math.Ceiling((retryAt.Value - DateTime.UtcNow).TotalSeconds));
+            throw new RateLimitException(
+                $"Bạn đã đạt giới hạn 3 mã VietQR trong 15 phút. Vui lòng thử lại sau {seconds} giây.", seconds);
+        }
+        return result;
+    }
+
+    private async Task<DateTime?> GetQrRetryAtAsync(Order order, DateTime now, CancellationToken ct)
+    {
+        var issued = await _payments.GetRecentQrIssuesAsync(order.MemberId, now.AddMinutes(-15), ct);
+        DateTime? blockedAt = await _payments.GetLastQrBlockAsync(order.MemberId, now.AddMinutes(-15), ct);
+        DateTime? cooldownEnd = blockedAt?.AddMinutes(5);
+        if (issued.Count < 3)
+        {
+            return cooldownEnd > now ? cooldownEnd : null;
         }
 
-        return OrderQrDto.From(order);
+        if (!blockedAt.HasValue || issued[0] > blockedAt.Value)
+        {
+            order.QrBlockedAt = now;
+            await _unitOfWork.SaveChangesAsync(ct);
+            cooldownEnd = now.AddMinutes(5);
+        }
+        DateTime windowEnd = issued[2].AddMinutes(15);
+        return cooldownEnd > windowEnd ? cooldownEnd : windowEnd;
     }
 
     public async Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default)
@@ -202,25 +334,42 @@ public class PaymentService : IPaymentService
             return false;
         }
 
-        await RecordIncomingAsync(incoming, ct);
+        try
+        {
+            await RecordIncomingAsync(incoming, ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // RecordIncomingAsync cleared tracking after a concurrent write. Read the
+            // winning state so money arriving during cancellation is recorded for review.
+            await RecordIncomingAsync(incoming, ct);
+        }
         return true;
     }
 
     public async Task RecordIncomingAsync(IncomingPayment incoming, CancellationToken ct = default)
     {
-        if (await HasRecordedIncomingAsync(incoming, ct))
+        // Only the development gateway accepts a signed payload without a payment link.
+        Order? order = null;
+        if (incoming.ProviderRef != null)
         {
-            return;
+            order = await _payments.GetOrderByProviderRefAsync(incoming.ProviderRef, ct);
         }
-
-        Order? order = await _payments.GetOrderForUpdateAsync(incoming.OrderId, ct);
-        if (order == null)
+        else if (incoming.OrderCode is > 0 and <= int.MaxValue)
+        {
+            order = await _payments.GetOrderForUpdateAsync((int)incoming.OrderCode, ct);
+        }
+        if (order == null || incoming.OrderCode != (PaymentQr.ReadStored(order.QrContent)?.ProviderOrderCode ?? order.Id))
         {
             _logger.LogWarning("Payment transaction {TransactionId} refers to an unknown order", incoming.TransactionId);
             return;
         }
 
         DateTime now = DateTime.UtcNow;
+        if (await HasRecordedIncomingAsync(order.Id, incoming, ct))
+        {
+            return;
+        }
         var payment = new Payment
         {
             Order = order,
@@ -294,7 +443,7 @@ public class PaymentService : IPaymentService
             exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "payments_provider_txn_id_key" })
         {
             _payments.ClearTracking();
-            if (await HasRecordedIncomingAsync(incoming, ct))
+            if (await HasRecordedIncomingAsync(order.Id, incoming, ct))
             {
                 return;
             }
@@ -311,14 +460,14 @@ public class PaymentService : IPaymentService
         }
     }
 
-    private async Task<bool> HasRecordedIncomingAsync(IncomingPayment incoming, CancellationToken ct)
+    private async Task<bool> HasRecordedIncomingAsync(int orderId, IncomingPayment incoming, CancellationToken ct)
     {
         Payment? recorded = await _payments.GetPaymentByTransactionIdAsync(incoming.TransactionId, ct);
         if (recorded == null)
         {
             return false;
         }
-        if (recorded.OrderId != incoming.OrderId || recorded.Amount != incoming.Amount)
+        if (recorded.OrderId != orderId || recorded.Amount != incoming.Amount)
         {
             throw new ConflictException("Mã giao dịch đã được ghi nhận với đơn hoặc số tiền khác.");
         }
@@ -459,10 +608,40 @@ public class PaymentService : IPaymentService
 
         if (order.MemberId != _currentUser.UserId)
         {
-            await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "receipt.print"], ct);
+            await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "payment.resolve", "refund.record", "receipt.print", "membership.sell"], ct);
         }
 
         return OrderDto.From(order);
+    }
+
+    public async Task<PagedResult<TransactionHistoryDto>> GetTransactionHistoryAsync(
+        int? memberId, string? keyword, string? status, string? method, DateOnly? fromDate, DateOnly? toDate,
+        int? page, int? pageSize, CancellationToken ct)
+    {
+        if (_currentUser.RoleCode == RoleCodes.Member)
+        {
+            memberId = _currentUser.UserId;
+        }
+        else if (_currentUser.RoleCode != RoleCodes.Manager)
+        {
+            throw new ForbiddenException();
+        }
+        if (fromDate > toDate)
+        {
+            throw new BusinessException("Khoảng ngày không hợp lệ.");
+        }
+        if (keyword?.Length > 100 || method is not (null or "CASH" or "VIETQR") ||
+            status is not (null or "DUPLICATE" or "REFUNDED" or OrderStatuses.Pending or OrderStatuses.Paid or
+                OrderStatuses.Expired or OrderStatuses.Cancelled or OrderStatuses.NeedsReview or OrderStatuses.Resolved))
+        {
+            throw new BusinessException("Bộ lọc giao dịch không hợp lệ.");
+        }
+
+        DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
+        DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
+        var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
+        var (items, count) = await _payments.GetTransactionHistoryAsync(memberId, keyword, status, method, fromUtc, toUtc, safePage, safeSize, ct);
+        return new PagedResult<TransactionHistoryDto>(items.Select(TransactionHistoryDto.From).ToList(), safePage, safeSize, count);
     }
 
     public async Task<PagedResult<OrderDto>> GetOrdersAsync(DateOnly? date, string? status,
@@ -479,7 +658,7 @@ public class PaymentService : IPaymentService
         }
         else
         {
-            await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "receipt.print"], ct);
+            await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "payment.resolve", "refund.record", "receipt.print", "membership.sell"], ct);
         }
 
         if (status != null && status is not (OrderStatuses.Pending or OrderStatuses.Paid or
