@@ -55,34 +55,6 @@ export interface CreateSupportTicketRequestDto {
   equipmentId?: number
 }
 
-/** Matches RoomEquipmentItemDto inside RoomListItemDto */
-export interface BackendRoomEquipmentDto {
-  equipmentId: number
-  equipmentName: string
-  quantity?: number
-  category?: string
-  totalQty?: number
-  brokenQty?: number
-}
-
-/** Matches RoomListItemDto */
-export interface BackendRoomDto {
-  id: number
-  name: string
-  roomType?: string
-  location?: string | null
-  status?: string
-  equipments?: BackendRoomEquipmentDto[]
-}
-
-/** Matches EquipmentDto */
-export interface BackendEquipmentDto {
-  id: number
-  name: string
-  category: string
-  unit: string
-}
-
 /* --- Mappers --- */
 
 export function mapUiCategoryToApiCode(
@@ -215,51 +187,4 @@ export function replySupportTicketApi(
       signal,
     },
   )
-}
-
-/** UC21 / UC17 — GET /api/rooms (Authorize) */
-export function getFacilityRoomsApi(
-  signal?: AbortSignal,
-  page = 1,
-): Promise<PagedResult<BackendRoomDto>> {
-  return httpRequest<PagedResult<BackendRoomDto>>('/api/rooms', {
-    method: 'GET',
-    auth: true,
-    query: { page, pageSize: 100 },
-    signal,
-  })
-}
-
-/** Every room, following the server page size limit of 100. */
-export async function getAllFacilityRoomsApi(signal?: AbortSignal): Promise<BackendRoomDto[]> {
-  const rooms: BackendRoomDto[] = []
-  for (let page = 1; ; page += 1) {
-    const result = await getFacilityRoomsApi(signal, page)
-    rooms.push(...result.items)
-    if (result.items.length === 0 || rooms.length >= result.totalCount) return rooms
-  }
-}
-
-/** UC21 — GET /api/rooms/{id}: the equipment actually installed in one room. */
-export function getFacilityRoomDetailApi(
-  roomId: number | string,
-  signal?: AbortSignal,
-): Promise<BackendRoomDto> {
-  return httpRequest<BackendRoomDto>(`/api/rooms/${encodeURIComponent(String(roomId))}`, {
-    method: 'GET',
-    auth: true,
-    signal,
-  })
-}
-
-/** UC21 / UC17 — GET /api/equipment (Authorize) */
-export function getFacilityEquipmentApi(
-  signal?: AbortSignal,
-): Promise<PagedResult<BackendEquipmentDto>> {
-  return httpRequest<PagedResult<BackendEquipmentDto>>('/api/equipment', {
-    method: 'GET',
-    auth: true,
-    query: { page: 1, pageSize: 100 },
-    signal,
-  })
 }

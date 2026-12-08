@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
 import { canAccessPortalRoute } from '@/config/portalAccess'
 import { USER_ROLE, type AuthUser } from '@/features/auth/types/auth.types'
+import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
-import { getFacilityReportRoom, listFacilityReportRooms } from '../api/facilityRoomsApi'
 import { createSupportTicketApi, type BackendSupportTicketDto } from '../api/supportApi'
 
 /** Limits mirror the backend validator (CreateSupportTicketRequestValidator). */
@@ -54,8 +54,9 @@ function FacilityReportForm({
   const [error, setError] = useState('')
   const submissionLock = useRef<typeof submission>('idle')
   const id = useId()
-  const roomsQuery = useManagementQuery(listFacilityReportRooms, { auxiliary: true })
-  const loadRoom = useCallback((signal: AbortSignal) => getFacilityReportRoom(Number(roomId), signal), [roomId])
+  const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
+  const roomsQuery = useManagementQuery(loadRooms, { auxiliary: true })
+  const loadRoom = useCallback((signal: AbortSignal) => getRoom(Number(roomId), signal), [roomId])
   const roomQuery = useManagementQuery(roomId ? loadRoom : undefined, { auxiliary: true })
   const rooms = roomsQuery.resource.status === 'ready' ? roomsQuery.resource.data : []
   const room = roomQuery.resource.status === 'ready' ? roomQuery.resource.data : undefined

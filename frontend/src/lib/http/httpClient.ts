@@ -190,6 +190,10 @@ function buildRequestUrl(path: string, query?: Record<string, QueryParamValue>):
   return `${env.apiBaseUrl}${normalizedPath}${buildQueryString(query)}`
 }
 
+function isFormDataBody(body: unknown): body is FormData {
+  return typeof FormData !== 'undefined' && body instanceof FormData
+}
+
 function buildHeaders(options: RequestOptions, accept: string, token?: string): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: accept,
@@ -198,7 +202,7 @@ function buildHeaders(options: RequestOptions, accept: string, token?: string): 
 
   if (token) headers.Authorization = `Bearer ${token}`
 
-  if (options.body !== undefined) {
+  if (options.body !== undefined && !isFormDataBody(options.body)) {
     headers['Content-Type'] = 'application/json'
   }
 
@@ -322,7 +326,12 @@ async function sendRequest(
       return await fetch(url, {
         method,
         headers: buildHeaders(options, accept, token),
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        body:
+          options.body === undefined
+            ? undefined
+            : isFormDataBody(options.body)
+              ? options.body
+              : JSON.stringify(options.body),
         credentials: 'include',
         signal: options.signal,
       })

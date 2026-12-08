@@ -1,8 +1,10 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { TextField } from '@/components/ui/TextField'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { ApiError } from '@/lib/http/httpClient'
+import { IMAGE_UPLOAD_ACCEPT, uploadImageApi } from '@/lib/uploads/imageUpload'
 import { createRoom, getRoom, listAll, listSports, updateRoom } from '../api/catalogApi'
 import { useCatalogMutation } from '../hooks/useCatalogMutation'
 import { isOutdated, sameRoomContent } from '../schemas/catalogRecords'
@@ -49,11 +51,48 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
     status: room?.status ?? 'ACTIVE',
   })
   const [errors, setErrors] = useState<FieldErrors<keyof RoomDraft>>({})
+  const [uploadingImages, setUploadingImages] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const { pending, error, run } = useCatalogMutation()
   const loadSports = useCallback((signal: AbortSignal) => listAll(listSports, signal), [])
   const sports = useManagementQuery(loadSports, { auxiliary: true })
   const set = (patch: Partial<RoomDraft>) => setDraft((previous) => ({ ...previous, ...patch }))
-  const close = () => { if (!pending) onClose() }
+  const close = () => { if (!pending && !uploadingImages) onClose() }
+
+  async function handleRoomImagesUpload(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (!files.length || uploadingImages || pending) return
+
+    const existingUrls = draft.imageUrls.split('\n').map((url) => url.trim()).filter(Boolean)
+    if (existingUrls.length + files.length > 10) {
+      setUploadError('Phòng chỉ được gắn tối đa 10 ảnh.')
+      return
+    }
+
+    setUploadError('')
+    setUploadingImages(true)
+    const uploadedUrls: string[] = []
+    try {
+      for (const file of files) {
+        const uploaded = await uploadImageApi(file, 'rooms')
+        uploadedUrls.push(uploaded.url)
+      }
+      if (uploadedUrls.length) {
+        set({ imageUrls: [...existingUrls, ...uploadedUrls].join('\n') })
+        setErrors((prev) => ({ ...prev, imageUrls: undefined }))
+      }
+    } catch (failure) {
+      if (uploadedUrls.length) {
+        set({ imageUrls: [...existingUrls, ...uploadedUrls].join('\n') })
+      }
+      setUploadError(
+        failure instanceof ApiError ? failure.message : 'Không thể tải ảnh phòng lên.',
+      )
+    } finally {
+      setUploadingImages(false)
+    }
+  }
 
   // Only ACTIVE sports can be newly assigned; ones already on the room stay selectable.
   const attached = new Set(room?.sports.map((sport) => sport.id))
@@ -109,11 +148,33 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
           {(field) => <textarea {...field} rows={3} maxLength={2000} value={draft.description}
             onChange={(event) => set({ description: event.target.value })} />}
         </CatalogField>
-        <CatalogField label="Đường dẫn ảnh" error={errors.imageUrls}
-          hint="Mỗi dòng một đường dẫn, tối đa 10 ảnh. Hệ thống chưa hỗ trợ tải tệp lên.">
-          {(field) => <textarea {...field} rows={3} value={draft.imageUrls}
-            onChange={(event) => set({ imageUrls: event.target.value })} />}
-        </CatalogField>
+        <div className="flex flex-col gap-2">
+          <CatalogField label="Đường dẫn ảnh" error={errors.imageUrls}
+            hint="Mỗi dòng một đường dẫn hoặc tải ảnh trực tiếp (JPG/PNG/WEBP, tối đa 5 MB/ảnh, tối đa 10 ảnh).">
+            {(field) => <textarea {...field} rows={3} value={draft.imageUrls}
+              onChange={(event) => set({ imageUrls: event.target.value })} />}
+          </CatalogField>
+          <div className="flex flex-wrap items-center gap-3">
+            <label
+              className={`inline-flex h-[36px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3 text-xs font-semibold uppercase tracking-[0.32px] text-text-primary transition-colors ${
+                pending || uploadingImages
+                  ? 'cursor-not-allowed opacity-60'
+                  : 'cursor-pointer hover:border-brand-orange'
+              }`}
+            >
+              {uploadingImages ? 'Đang tải ảnh…' : 'Tải ảnh phòng lên'}
+              <input
+                type="file"
+                multiple
+                accept={IMAGE_UPLOAD_ACCEPT}
+                disabled={pending || uploadingImages}
+                onChange={(event) => void handleRoomImagesUpload(event)}
+                className="hidden"
+              />
+            </label>
+          </div>
+          {uploadError && <p role="alert" className="text-xs text-status-danger">{uploadError}</p>}
+        </div>
         <fieldset aria-describedby={errors.sportIds ? 'scms-room-sports-error' : undefined} className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-medium">Môn phù hợp <span aria-hidden="true" className="text-brand-orange">*</span></legend>
           {sports.resource.status === 'loading' && <p role="status" className="text-xs text-text-muted">Đang tải danh sách môn…</p>}
@@ -137,7 +198,7 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
           </div>
           {errors.sportIds && <p id="scms-room-sports-error" role="alert" className="text-xs text-status-danger">{errors.sportIds}</p>}
         </fieldset>
-        <CatalogFormActions pending={pending} blocked={stale} submitLabel={room ? 'Lưu' : 'Tạo phòng'} onCancel={close} />
+        <CatalogFormActions pending={pending || uploadingImages} blocked={stale} submitLabel={room ? 'Lưu' : 'Tạo phòng'} onCancel={close} />
       </form>
     </ManagementDialog>
   )

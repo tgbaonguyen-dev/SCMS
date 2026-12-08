@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { ManagementHeading, ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
@@ -16,6 +16,12 @@ import { isOutdated, sameSportContent, toSportInput } from '@/features/catalog/s
 import { validateSport, type FieldErrors, type SportDraft } from '@/features/catalog/schemas/catalogValidation'
 import type { SportDto } from '@/features/catalog/types/catalog.types'
 import { useToast } from '@/hooks/useToast'
+import { ApiError } from '@/lib/http/httpClient'
+import {
+  IMAGE_UPLOAD_ACCEPT,
+  resolveUploadedImageUrl,
+  uploadImageApi,
+} from '@/lib/uploads/imageUpload'
 
 const columns = ['Tên môn học', 'Số khóa học', 'Trạng thái', 'Thao tác']
 
@@ -51,9 +57,30 @@ function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormP
     imageUrl: sport?.imageUrl ?? '',
   })
   const [errors, setErrors] = useState<FieldErrors<keyof SportDraft>>({})
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const { pending, error, run } = useCatalogMutation()
   const set = (patch: Partial<SportDraft>) => setDraft((previous) => ({ ...previous, ...patch }))
-  const close = () => { if (!pending) onClose() }
+  const close = () => { if (!pending && !uploadingImage) onClose() }
+
+  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || uploadingImage || pending) return
+    setUploadError('')
+    setUploadingImage(true)
+    try {
+      const uploaded = await uploadImageApi(file, 'sports')
+      set({ imageUrl: uploaded.url })
+      setErrors((prev) => ({ ...prev, imageUrl: undefined }))
+    } catch (failure) {
+      setUploadError(
+        failure instanceof ApiError ? failure.message : 'Không thể tải ảnh môn học lên.',
+      )
+    } finally {
+      setUploadingImage(false)
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -95,10 +122,39 @@ function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormP
           {(field) => <textarea {...field} rows={4} maxLength={2000} value={draft.description}
             onChange={(event) => set({ description: event.target.value })} />}
         </CatalogField>
-        <TextField label="Đường dẫn ảnh" type="url" value={draft.imageUrl} maxLength={1000}
-          placeholder="https://…" error={errors.imageUrl}
-          onChange={(event) => set({ imageUrl: event.target.value })} />
-        <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
+        <div className="flex flex-col gap-2">
+          <TextField label="Đường dẫn ảnh" type="text" value={draft.imageUrl} maxLength={1000}
+            placeholder="/uploads/sports/… hoặc https://…" error={errors.imageUrl}
+            onChange={(event) => set({ imageUrl: event.target.value })} />
+          <div className="flex flex-wrap items-center gap-3">
+            <label
+              className={`inline-flex h-[36px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3 text-xs font-semibold uppercase tracking-[0.32px] text-text-primary transition-colors ${
+                pending || uploadingImage
+                  ? 'cursor-not-allowed opacity-60'
+                  : 'cursor-pointer hover:border-brand-orange'
+              }`}
+            >
+              {uploadingImage ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+              <input
+                type="file"
+                accept={IMAGE_UPLOAD_ACCEPT}
+                disabled={pending || uploadingImage}
+                onChange={(event) => void handleImageUpload(event)}
+                className="hidden"
+              />
+            </label>
+            <span className="text-xs text-text-muted">JPG, PNG hoặc WEBP, tối đa 5 MB.</span>
+          </div>
+          {uploadError && <p role="alert" className="text-xs text-status-danger">{uploadError}</p>}
+          {draft.imageUrl.trim() && (
+            <img
+              src={resolveUploadedImageUrl(draft.imageUrl.trim())}
+              alt="Xem trước ảnh môn học"
+              className="h-24 w-40 rounded border border-border-divider object-cover"
+            />
+          )}
+        </div>
+        <CatalogFormActions pending={pending || uploadingImage} blocked={stale} submitLabel="Lưu" onCancel={close} />
       </form>
     </ManagementDialog>
   )
