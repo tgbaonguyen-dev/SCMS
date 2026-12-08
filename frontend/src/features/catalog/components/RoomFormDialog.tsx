@@ -79,12 +79,18 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
         uploadedUrls.push(uploaded.url)
       }
       if (uploadedUrls.length) {
-        set({ imageUrls: [...existingUrls, ...uploadedUrls].join('\n') })
+        setDraft((previous) => {
+          const currentUrls = previous.imageUrls.split('\n').map((url) => url.trim()).filter(Boolean)
+          return { ...previous, imageUrls: [...currentUrls, ...uploadedUrls].join('\n') }
+        })
         setErrors((prev) => ({ ...prev, imageUrls: undefined }))
       }
     } catch (failure) {
       if (uploadedUrls.length) {
-        set({ imageUrls: [...existingUrls, ...uploadedUrls].join('\n') })
+        setDraft((previous) => {
+          const currentUrls = previous.imageUrls.split('\n').map((url) => url.trim()).filter(Boolean)
+          return { ...previous, imageUrls: [...currentUrls, ...uploadedUrls].join('\n') }
+        })
       }
       setUploadError(
         failure instanceof ApiError ? failure.message : 'Không thể tải ảnh phòng lên.',
@@ -102,6 +108,7 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (uploadingImages) return
     const result = validateRoom(draft, room?.imageUrls)
     setErrors(result.errors ?? {})
     if (!result.value) return

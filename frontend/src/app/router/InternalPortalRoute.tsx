@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { env } from '@/config/env'
 import { canAccessPortalRoute, internalRoutes, isAccessDenied, portalRoleFor, type InternalRoute } from '@/config/portalAccess'
@@ -100,7 +100,17 @@ export function InternalPortalRoute({ session, route, onNavigate, onLoggedOut, c
           ? <InlineBanner variant="error" title="Không thể kiểm tra quyền truy cập"
               description="Vui lòng thử tải lại quyền của phiên đăng nhập."
               actionLabel="Thử lại" onAction={retry} />
-          : children}
+          : (
+              <Suspense
+                fallback={
+                  <p role="status" className="text-sm text-text-secondary">
+                    Đang tải trang…
+                  </p>
+                }
+              >
+                {children}
+              </Suspense>
+            )}
     </InternalPortalLayout>
   )
 }

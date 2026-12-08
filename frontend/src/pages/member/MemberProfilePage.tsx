@@ -180,7 +180,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!profile || isSaving) return
+    if (!profile || isSaving || isUploadingAvatar) return
     setFormError(null)
 
     const healthChanged = isHealthDeclarationChanged(health, profile.healthDeclaration, gender)
@@ -388,8 +388,8 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
           className="flex flex-col items-stretch gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] backdrop-blur-[8px] p-[28px]"
           noValidate
         >
-          {/* Locked while saving: the response replaces the form, which would drop later edits. */}
-          <fieldset disabled={isSaving} className="contents">
+          {/* Locked while saving or uploading avatar: the response replaces the form, which would drop later edits. */}
+          <fieldset disabled={isSaving || isUploadingAvatar} className="contents">
             <p className="font-sans text-[13px] font-medium text-text-muted">
               <span className="text-brand-orange">*</span> Thông tin bắt buộc
             </p>
@@ -625,7 +625,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         hasHealthFlag={profile.hasHealthFlag}
         healthDeclaredAt={profile.healthDeclaredAt}
         noteError={fieldErrors.healthNotes}
-        isSaving={isSaving}
+        isSaving={isSaving || isUploadingAvatar}
       />
 
       <ChangeEmailModal

@@ -288,12 +288,12 @@ export function CoursesManagePage() {
           confirmLabel="Xóa khóa học" onCancel={() => setConfirm(undefined)}
           onConfirm={() => { apply(confirm.course, 'delete'); setConfirm(undefined) }} />
       ) : confirm.action === 'reopen' ? (
-        <CatalogConfirm eyebrow="XÁC NHẬN MỞ LẠI KHÓA HỌC" title={`Mở lại khóa ${confirm.course.name}?`}
+        <CatalogConfirm eyebrow="XÁC NHẬN MỞ LẠI KHÓA HỌC" tone="primary" title={`Mở lại khóa ${confirm.course.name}?`}
           description="Khóa học sẽ hoạt động trở lại để tạo lớp mới. Môn học của khóa cần đang ở trạng thái sử dụng."
           confirmLabel="Mở lại" onCancel={() => setConfirm(undefined)}
           onConfirm={() => { apply(confirm.course, 'reopen'); setConfirm(undefined) }} />
       ) : (
-        <CatalogConfirm title={`Ngừng mở khóa ${confirm.course.name}?`}
+        <CatalogConfirm eyebrow="XÁC NHẬN THAY ĐỔI TRẠNG THÁI" title={`Ngừng mở khóa ${confirm.course.name}?`}
           description="Khóa sẽ không tạo được lớp mới. Các lớp đang có không bị ảnh hưởng."
           confirmLabel="Ngừng mở" onCancel={() => setConfirm(undefined)}
           onConfirm={() => { apply(confirm.course, 'discontinue'); setConfirm(undefined) }} />

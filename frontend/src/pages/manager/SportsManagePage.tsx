@@ -84,6 +84,7 @@ function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormP
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (uploadingImage) return
     const result = validateSport(draft, sport?.imageUrl)
     setErrors(result.errors ?? {})
     if (!result.value) return
