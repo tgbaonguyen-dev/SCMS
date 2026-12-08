@@ -9,7 +9,7 @@ import {
   ManagementTableState,
 } from '@/components/management/ManagementTable'
 import { Button } from '@/components/ui/Button'
-import { getRolePermissionMatrix, saveRolePermissions, type EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
+import { getRolePermissionMatrix, resetRolePermissions, saveRolePermissions, type EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
 import { STAFF_ROLES } from '@/features/admin/api/staffManagementApi'
 import { togglePermission, type PermissionCell, type PermissionRow } from '@/features/admin/components/rolePermissionDraft'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
@@ -115,22 +115,26 @@ export function RbacPermissionsPage({
   }
 
   async function confirmChanges() {
-    if (!preview || saving || preview.resetRole) return
+    if (!preview || saving) return
     setSaving(true)
     setSaveError('')
     setNotice('')
     const completed = [...savedRoles]
     try {
-      for (const role of roles) {
-        if (completed.includes(role) || !previewChanges.some((change) => change.role === role)) continue
-        const enabled = preview.rows.filter((row) => row.roles[role]?.enabled).map((row) => row.code)
-        await saveRolePermissions(role, enabled)
-        completed.push(role)
+      if (preview.resetRole) {
+        await resetRolePermissions(preview.resetRole)
+      } else {
+        for (const role of roles) {
+          if (completed.includes(role) || !previewChanges.some((change) => change.role === role)) continue
+          const enabled = preview.rows.filter((row) => row.roles[role]?.enabled).map((row) => row.code)
+          await saveRolePermissions(role, enabled)
+          completed.push(role)
+        }
       }
       setSavedRoles([])
       setDraft(undefined)
       setPreview(undefined)
-      setNotice('Đã cập nhật phân quyền.')
+      setNotice(preview.resetRole ? 'Đã khôi phục quyền mặc định.' : 'Đã cập nhật phân quyền.')
       retry()
     } catch (error) {
       setSavedRoles(completed)
@@ -160,7 +164,7 @@ export function RbacPermissionsPage({
       <ManagementHeading
         title="Phân quyền vai trò (35 quyền)"
         description="Quyền Quản lý và Học viên cố định. Cấu hình quyền của Huấn luyện viên và Lễ tân theo quyền lõi và quan hệ cha–con."
-        action={<Button disabled={!matrix?.length} onClick={() => setChooseRole(true)}>Khôi phục mặc định</Button>}
+        action={<Button disabled={!matrix?.length || draftChanges.length > 0} onClick={() => setChooseRole(true)}>Khôi phục mặc định</Button>}
       />
       <RoleSummary />
       {notice && <p role="status">{notice}</p>}
@@ -240,7 +244,7 @@ export function RbacPermissionsPage({
             {saveError && <InlineBanner variant="error" title="Chưa lưu được thay đổi" description={saveError} />}
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" disabled={saving} onClick={closePreview}>Quay lại</Button>
-              <Button disabled={saving || !previewChanges.length || !!preview.resetRole} onClick={() => void confirmChanges()}>{saving ? 'Đang lưu…' : 'Xác nhận'}</Button>
+              <Button disabled={saving || !previewChanges.length} onClick={() => void confirmChanges()}>{saving ? 'Đang lưu…' : 'Xác nhận'}</Button>
             </div>
           </div>
         </ManagementDialog>
