@@ -69,7 +69,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.goto('/member/schedule')
     await expect(page.getByRole('heading', { name: /LỊCH HỌC CỦA TÔI/i })).toBeVisible()
-    await expect(page.getByText('Cầu lông')).toBeVisible()
+    await expect(page.getByText('Cầu lông', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toBeVisible()
 
     // Switch to Month tab -> 7-column calendar grid & month switcher
