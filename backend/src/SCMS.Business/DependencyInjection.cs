@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         // Identity & authentication services
+        services.AddScoped<RolePermissionService>();
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<AuthPasswordHasher>();

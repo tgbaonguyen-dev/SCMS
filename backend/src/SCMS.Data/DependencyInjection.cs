@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "database", tags: new[] { "ready" });
 
         // Identity repositories
+        services.AddScoped<IdentityRepositories.RolePermissionRepository>();
         services.AddScoped<IdentityRepositories.AccountRepository>();
         services.AddScoped<IdentityRepositories.OtpRepository>();
         services.AddScoped<IdentityRepositories.SessionRepository>();
