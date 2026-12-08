@@ -44,13 +44,9 @@ Mở tab **Variables** của service **SCMS** và thêm các biến sau:
 | `PayOs__ChecksumKey` | `<Checksum Key payOS>` | Lấy từ dashboard payOS |
 | `PayOs__ReturnUrl` | `https://<domain-railway>/member/payments/qr` | Cập nhật sau Bước 5 |
 | `PayOs__CancelUrl` | `https://<domain-railway>/member/payments/qr` | Cập nhật sau Bước 5 |
-| `Email__Mode` | `Smtp` *(hoặc `Disabled` nếu tạm chưa gửi mail)* | Nếu `Smtp`, thêm các dòng `Email__*` bên dưới |
-| `Email__Host` | `smtp.gmail.com` | Hoặc SMTP Brevo/Resend |
-| `Email__Port` | `465` | Dùng `465` (SSL) hoặc `587` |
-| `Email__UseSsl` | `true` | Bật SSL/TLS |
-| `Email__From` | `<email-gui>@gmail.com` | Địa chỉ người gửi |
-| `Email__Username` | `<email-gui>@gmail.com` | Tài khoản SMTP |
-| `Email__Password` | `<App Password 16 ký tự>` | Mật khẩu ứng dụng |
+| `Email__Mode` | `Resend` *(hoặc `Disabled` nếu tạm chưa gửi mail)* | Railway Hobby chặn cổng SMTP (`25`/`465`/`587`/`2525`); dùng `Resend` qua HTTPS (cổng 443). `Smtp` vẫn dùng được ở local/host không chặn SMTP |
+| `Email__ApiKey` | `re_...` | API Key (quyền *Sending access*) lấy từ Resend Dashboard |
+| `Email__From` | `no-reply@<domain-da-verify>` | Địa chỉ người gửi thuộc domain đã verify trên Resend |
 | `Gemini__ApiKey` | *(tùy chọn)* | Để trống hệ thống tự chạy `MockAiClient` |
 
 *(Không cần cấu hình `Cors__AllowedOrigins` khi gộp Frontend + Backend cùng 1 domain Railway. Nếu vẫn muốn chạy FE ở domain riêng, thêm `Cors__AllowedOrigins__0=https://<domain-fe>`.)*
