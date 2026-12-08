@@ -9,7 +9,7 @@ import {
   ManagementTableState,
 } from '@/components/management/ManagementTable'
 import { Button } from '@/components/ui/Button'
-import type { EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
+import { getRolePermissionMatrix, type EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
 import { STAFF_ROLES } from '@/features/admin/api/staffManagementApi'
 import { togglePermission, type PermissionCell, type PermissionRow } from '@/features/admin/components/rolePermissionDraft'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
@@ -72,7 +72,7 @@ interface MatrixPreview {
 }
 
 export function RbacPermissionsPage({
-  loadMatrix,
+  loadMatrix = getRolePermissionMatrix,
 }: { loadMatrix?: (signal: AbortSignal) => Promise<PermissionRow[]> }) {
   const { resource, retry } = useManagementQuery(loadMatrix)
   const matrix = resource.status === 'ready' ? resource.data : undefined
@@ -165,7 +165,7 @@ export function RbacPermissionsPage({
             <ManagementTableState
               columns={headers.length}
               resource={resource}
-              unavailable="Ma trận quyền chưa khả dụng. Đang chờ API phân quyền."
+              unavailable="Chưa tải được ma trận quyền."
               empty="Chưa có quyền nào để hiển thị."
               onRetry={retry}
             />
