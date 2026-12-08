@@ -34,7 +34,11 @@ public class ClassDetailDto
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
 
-    public static ClassDetailDto From(Class c, bool includeHealthInfo)
+    public static ClassDetailDto From(
+        Class c,
+        bool includeHealthInfo,
+        bool? includeHealthFlag = null,
+        bool? includeInjuryNote = null)
     {
         int occupied = c.Enrollments.Count(e =>
             e.Status == EnrollmentStatuses.Enrolled || e.Status == EnrollmentStatuses.PendingPayment);
@@ -69,7 +73,7 @@ public class ClassDetailDto
             Roster = c.Enrollments
                 .Where(e => e.Status == EnrollmentStatuses.Enrolled)
                 .OrderBy(e => e.Member?.FullName)
-                .Select(e => ClassRosterItemDto.From(e, includeHealthInfo))
+                .Select(e => ClassRosterItemDto.From(e, includeHealthInfo, includeHealthFlag, includeInjuryNote))
                 .ToList(),
             CreatedAt = c.CreatedAt,
             UpdatedAt = c.UpdatedAt

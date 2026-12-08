@@ -30,9 +30,9 @@ public class EnrollmentsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // TODO: tighten non-member callers to [RequirePermission("enrollment.cancel")] once dynamic RBAC (UC13) merges.
     [HttpPost("{id:int}/cancel")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
+    [RequirePermission("enrollment.cancel", AllowMember = true)]
     public async Task<ActionResult<EnrollmentResultDto>> Cancel(
         int id,
         [FromBody] CancelEnrollmentRequest? request,

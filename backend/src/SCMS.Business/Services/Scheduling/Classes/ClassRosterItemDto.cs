@@ -20,8 +20,15 @@ public class ClassRosterItemDto
     public string? InjuryNote { get; init; }
     public bool? AiConsent { get; init; }
 
-    public static ClassRosterItemDto From(Enrollment e, bool includeHealthInfo)
+    public static ClassRosterItemDto From(
+        Enrollment e,
+        bool includeHealthInfo,
+        bool? includeHealthFlag = null,
+        bool? includeInjuryNote = null)
     {
+        bool showHealthFlag = includeHealthFlag ?? includeHealthInfo;
+        bool showInjuryNote = includeInjuryNote ?? includeHealthInfo;
+
         return new ClassRosterItemDto
         {
             EnrollmentId = e.Id,
@@ -34,8 +41,8 @@ public class ClassRosterItemDto
                 ? null
                 : ScheduleTimeHelper.CalculateAge(e.Member.MemberProfile.DateOfBirth, ScheduleTimeHelper.TodayVietnam()),
             TrainingGoal = includeHealthInfo ? e.Member?.MemberProfile?.TrainingGoal : null,
-            HasHealthFlag = includeHealthInfo ? e.Member?.MemberProfile?.HasHealthFlag : null,
-            InjuryNote = includeHealthInfo ? e.Member?.MemberProfile?.InjuryNote : null,
+            HasHealthFlag = showHealthFlag ? e.Member?.MemberProfile?.HasHealthFlag : null,
+            InjuryNote = showInjuryNote ? e.Member?.MemberProfile?.InjuryNote : null,
             AiConsent = includeHealthInfo ? e.Member?.MemberProfile?.AiConsent : null
         };
     }

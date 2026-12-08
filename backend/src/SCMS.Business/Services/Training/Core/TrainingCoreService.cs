@@ -27,6 +27,7 @@ public class TrainingCoreService : ITrainingCoreService
     private readonly IValidator<UpdateProgressNoteRequest> _updateNoteValidator;
     private readonly IValidator<SaveSessionResultsRequest> _saveResultsValidator;
     private readonly ILogger<TrainingCoreService> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public TrainingCoreService(
         ITrainingCoreRepository trainingRepository,
@@ -37,7 +38,8 @@ public class TrainingCoreService : ITrainingCoreService
         IValidator<CreateProgressNoteRequest> createNoteValidator,
         IValidator<UpdateProgressNoteRequest> updateNoteValidator,
         IValidator<SaveSessionResultsRequest> saveResultsValidator,
-        ILogger<TrainingCoreService> logger)
+        ILogger<TrainingCoreService> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _trainingRepository = trainingRepository;
         _unitOfWork = unitOfWork;
@@ -48,6 +50,7 @@ public class TrainingCoreService : ITrainingCoreService
         _updateNoteValidator = updateNoteValidator;
         _saveResultsValidator = saveResultsValidator;
         _logger = logger;
+        _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
     }
 
     public async Task<SessionAttendanceResponse> GetSessionAttendancesAsync(int sessionId, CancellationToken ct = default)
@@ -639,8 +642,10 @@ public class TrainingCoreService : ITrainingCoreService
             throw new NotFoundException($"Không tìm thấy học viên mã {memberId} trong lớp {classId}.");
         }
 
-        // TODO: hide InjuryNote / HealthNote per injury.view and health.view once dynamic RBAC (UC13) merges.
-        return ClassMemberProfileDto.From(enrollment);
+        bool isManager = _currentUser.RoleCode == RoleCodes.Manager;
+        bool includeInjury = isManager || await _permissionChecker.HasPermissionAsync("injury.view", ct);
+        bool includeHealth = isManager || await _permissionChecker.HasPermissionAsync("health.view", ct);
+        return ClassMemberProfileDto.From(enrollment, includeInjury, includeHealth);
     }
 
     /// <summary>

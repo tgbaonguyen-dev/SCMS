@@ -26,7 +26,10 @@ public class ClassMemberProfileDto
     public IReadOnlyList<bool?>? HealthDeclaration { get; init; }
     public string? HealthNote { get; init; }
 
-    public static ClassMemberProfileDto From(Enrollment enrollment)
+    public static ClassMemberProfileDto From(
+        Enrollment enrollment,
+        bool includeInjury = true,
+        bool includeHealth = true)
     {
         MemberProfile? profile = enrollment.Member?.MemberProfile;
         return new ClassMemberProfileDto
@@ -39,10 +42,10 @@ public class ClassMemberProfileDto
             BirthYear = profile?.DateOfBirth.Year,
             Age = profile == null ? null : ScheduleTimeHelper.CalculateAge(profile.DateOfBirth, ScheduleTimeHelper.TodayVietnam()),
             TrainingGoal = profile?.TrainingGoal,
-            InjuryNote = profile?.InjuryNote,
-            HasHealthFlag = profile?.HasHealthFlag ?? false,
-            HealthDeclaration = ReadHealthAnswers(profile?.HealthAnswers),
-            HealthNote = profile?.HealthNote
+            InjuryNote = includeInjury ? profile?.InjuryNote : null,
+            HasHealthFlag = includeHealth && (profile?.HasHealthFlag ?? false),
+            HealthDeclaration = includeHealth ? ReadHealthAnswers(profile?.HealthAnswers) : null,
+            HealthNote = includeHealth ? profile?.HealthNote : null
         };
     }
 

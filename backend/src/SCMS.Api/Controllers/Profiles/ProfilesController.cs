@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Profiles;
 using SCMS.Domain.Entities;
@@ -34,17 +35,17 @@ public class ProfilesController : ControllerBase
         return Ok(await _profileService.UpdateMyMemberProfileAsync(request, ct));
     }
 
-    // TODO: tighten to [RequirePermission("coach_profile.edit_own")] once dynamic RBAC (UC13) merges.
     [HttpGet("coaches/me/profile")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("coach_profile.edit_own")]
     public async Task<ActionResult<CoachProfileDto>> GetMyCoachProfile(CancellationToken ct)
     {
         return Ok(await _profileService.GetMyCoachProfileAsync(ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("coach_profile.edit_own")] once dynamic RBAC (UC13) merges.
     [HttpPut("coaches/{id:int}/profile")]
     [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("coach_profile.edit_own")]
     public async Task<ActionResult<CoachProfileDto>> UpdateCoachProfile(
         int id,
         [FromBody] UpdateCoachProfileRequest request,

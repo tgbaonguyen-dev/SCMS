@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Scheduling.Sessions;
 using SCMS.Domain.Entities;
@@ -18,9 +19,9 @@ public class SessionsController : ControllerBase
         _sessionService = sessionService;
     }
 
-    // TODO: tighten Coach/Receptionist callers to [RequirePermission("schedule.view_all")] once dynamic RBAC (UC13) merges.
     [HttpGet]
     [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Coach + "," + RoleCodes.Receptionist)]
+    [RequirePermission("schedule.view_all")]
     public async Task<ActionResult<IReadOnlyList<SessionCalendarItemDto>>> GetCalendar(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,

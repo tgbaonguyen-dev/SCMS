@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using SCMS.Business.Services.Identity;
@@ -55,6 +56,8 @@ internal static class AuthRegistration
                 options.EventsType = typeof(SessionBearerEvents);
             });
         services.AddAuthorization();
+        services.AddSingleton<IAuthorizationPolicyProvider, PermissionAuthorizationPolicyProvider>();
+        services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         // Single rate limiter registration covering both Auth policies and the AI Gemini quota guard.
         int aiRpm = int.TryParse(configuration["Gemini:MaxRequestsPerMinute"], out int parsedRpm) && parsedRpm > 0

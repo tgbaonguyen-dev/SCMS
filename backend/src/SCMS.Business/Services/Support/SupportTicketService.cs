@@ -24,6 +24,7 @@ public class SupportTicketService : ISupportTicketService
     private readonly IValidator<CreateTicketReplyRequest> _replyValidator;
     private readonly IValidator<UpdateTicketStatusRequest> _statusValidator;
     private readonly ILogger<SupportTicketService> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public SupportTicketService(
         ISupportTicketRepository ticketRepository,
@@ -34,7 +35,8 @@ public class SupportTicketService : ISupportTicketService
         IValidator<CreateSupportTicketRequest> createValidator,
         IValidator<CreateTicketReplyRequest> replyValidator,
         IValidator<UpdateTicketStatusRequest> statusValidator,
-        ILogger<SupportTicketService> logger)
+        ILogger<SupportTicketService> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _ticketRepository = ticketRepository;
         _roomRepository = roomRepository;
@@ -45,6 +47,22 @@ public class SupportTicketService : ISupportTicketService
         _replyValidator = replyValidator;
         _statusValidator = statusValidator;
         _logger = logger;
+        _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
+    }
+
+    private async Task<bool> IsTicketHandlerAsync(CancellationToken ct)
+    {
+        if (_currentUser.RoleCode == RoleCodes.Manager)
+        {
+            return true;
+        }
+
+        if (_currentUser.RoleCode == RoleCodes.Receptionist)
+        {
+            return await _permissionChecker.HasPermissionAsync("ticket.handle", ct);
+        }
+
+        return false;
     }
 
     public async Task<PagedResult<SupportTicketListItemDto>> GetListAsync(
@@ -57,8 +75,13 @@ public class SupportTicketService : ISupportTicketService
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
-        // Only Managers and Receptionists can view all tickets; Members and Coaches only see their own.
-        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
+        // Managers and Receptionists with ticket.handle can view all tickets; Members and Coaches only see their own.
+        bool isTicketHandler = await IsTicketHandlerAsync(ct);
+        if (_currentUser.RoleCode == RoleCodes.Receptionist && !isTicketHandler)
+        {
+            throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
+        }
+
         int? scopedOwner = isTicketHandler ? memberId : _currentUser.UserId;
 
         var (items, totalCount) = await _ticketRepository.GetPagedAsync(
@@ -79,7 +102,7 @@ public class SupportTicketService : ISupportTicketService
             throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
         }
 
-        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
+        bool isTicketHandler = await IsTicketHandlerAsync(ct);
         if (!isTicketHandler && ticket.OwnerId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn không có quyền xem phiếu hỗ trợ của người khác.");
@@ -123,10 +146,33 @@ public class SupportTicketService : ISupportTicketService
             }
         }
 
-        bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
-        if (_currentUser.RoleCode == RoleCodes.Coach && category != TicketCategories.Facility)
+        bool isTicketHandler = await IsTicketHandlerAsync(ct);
+        if (_currentUser.RoleCode == RoleCodes.Coach)
         {
-            throw new ForbiddenException("Huấn luyện viên chỉ được tạo phiếu báo hỏng cơ sở vật chất (FACILITY).");
+            if (category != TicketCategories.Facility)
+            {
+                throw new ForbiddenException("Huấn luyện viên chỉ được tạo phiếu báo hỏng cơ sở vật chất (FACILITY).");
+            }
+
+            if (!await _permissionChecker.HasPermissionAsync("ticket.facility", ct))
+            {
+                throw new ForbiddenException("Bạn không có quyền báo hỏng cơ sở vật chất.");
+            }
+        }
+        else if (_currentUser.RoleCode == RoleCodes.Receptionist)
+        {
+            bool isOnBehalf = request.OwnerId.HasValue && request.OwnerId.Value != _currentUser.UserId;
+            if (isOnBehalf || category != TicketCategories.Facility)
+            {
+                if (!isTicketHandler)
+                {
+                    throw new ForbiddenException("Bạn không có quyền tạo phiếu hỗ trợ này.");
+                }
+            }
+            else if (!isTicketHandler && !await _permissionChecker.HasPermissionAsync("ticket.facility", ct))
+            {
+                throw new ForbiddenException("Bạn không có quyền báo hỏng cơ sở vật chất.");
+            }
         }
 
         if (!isTicketHandler && request.OwnerId.HasValue && request.OwnerId.Value != _currentUser.UserId)
@@ -189,7 +235,7 @@ public class SupportTicketService : ISupportTicketService
                 throw new NotFoundException($"Không tìm thấy phiếu hỗ trợ với mã {id}.");
             }
 
-            bool isTicketHandler = _currentUser.RoleCode == RoleCodes.Manager || _currentUser.RoleCode == RoleCodes.Receptionist;
+            bool isTicketHandler = await IsTicketHandlerAsync(innerCt);
             if (!isTicketHandler && ticket.OwnerId != _currentUser.UserId)
             {
                 throw new ForbiddenException("Bạn không có quyền phản hồi phiếu hỗ trợ của người khác.");
