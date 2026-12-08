@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import {
   ApiError,
   httpDownloadBlob,
@@ -122,8 +123,10 @@ export function readStoredOpeningHoursOverride(): OpeningHourEntry[] {
 }
 
 /**
- * Calls the real Backend API first. Only falls back gracefully when the backend endpoint
- * returns 404 (controller not yet merged on dev) so Manager screens never break on /manager.
+ * Calls the real Backend API first.
+ * Only falls back to localStorage mock on 404 in DEV mode (or explicit VITE_USE_MOCK_API=true)
+ * while BE SCMS-54 (/api/audit-logs, /api/system-settings) is not yet merged on dev.
+ * Never masks 404/500 errors in production builds.
  */
 async function withNotFoundFallback<T>(
   requestFn: () => Promise<T>,
@@ -132,11 +135,33 @@ async function withNotFoundFallback<T>(
   try {
     return await requestFn()
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
+    if (
+      (import.meta.env.DEV || env.useMockApi) &&
+      error instanceof ApiError &&
+      error.status === 404
+    ) {
       return fallbackFn()
     }
     throw error
   }
+}
+
+function normalizeJsonRecord(value: unknown): Record<string, unknown> | null {
+  if (!value) return null
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>
+      }
+    } catch {
+      return null
+    }
+  }
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, unknown>
+  }
+  return null
 }
 
 /* --- 10 Real Backend REST API Functions --- */
@@ -345,8 +370,8 @@ export function getAuditLogsApi(
   signal?: AbortSignal,
 ): Promise<PagedAuditLogsResponse> {
   return withNotFoundFallback(
-    () =>
-      httpRequest<PagedAuditLogsResponse>('/api/audit-logs', {
+    async () => {
+      const res = await httpRequest<PagedAuditLogsResponse>('/api/audit-logs', {
         method: 'GET',
         auth: true,
         query: {
@@ -360,7 +385,16 @@ export function getAuditLogsApi(
           pageSize: query.pageSize ?? 50,
         },
         signal,
-      }),
+      })
+      return {
+        ...res,
+        items: res.items.map((item) => ({
+          ...item,
+          oldValues: normalizeJsonRecord(item.oldValues),
+          newValues: normalizeJsonRecord(item.newValues),
+        })),
+      }
+    },
     () => {
       const items = readLocalAuditLogs()
       return {

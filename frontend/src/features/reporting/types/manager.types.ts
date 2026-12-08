@@ -200,8 +200,10 @@ export interface SystemSettingItemDto {
   max?: number
   updatedByName?: string | null
   updatedAt?: string | null
+  /** Optimistic concurrency token (PostgreSQL xmin) returned by BE SCMS-54. */
+  rowVersion?: string | number | null
 }
 
 export interface UpdateSystemSettingsRequest {
-  items: Array<{ key: string; value: string }>
+  items: Array<{ key: string; value: string; rowVersion?: string | number | null }>
 }
