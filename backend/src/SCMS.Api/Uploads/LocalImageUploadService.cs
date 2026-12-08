@@ -30,15 +30,33 @@ public class LocalImageUploadService : IImageUploadService
     private readonly IWebHostEnvironment _environment;
     private readonly ICurrentUserAccessor _currentUser;
     private readonly ILogger<LocalImageUploadService> _logger;
+    private readonly IConfiguration? _configuration;
 
     public LocalImageUploadService(
         IWebHostEnvironment environment,
         ICurrentUserAccessor currentUser,
-        ILogger<LocalImageUploadService> logger)
+        ILogger<LocalImageUploadService> logger,
+        IConfiguration? configuration = null)
     {
         _environment = environment;
         _currentUser = currentUser;
         _logger = logger;
+        _configuration = configuration;
+    }
+
+    public static string ResolveUploadsRoot(IWebHostEnvironment environment, IConfiguration? configuration)
+    {
+        string? configuredRoot = configuration?["Uploads:RootPath"];
+        if (!string.IsNullOrWhiteSpace(configuredRoot))
+        {
+            return Path.GetFullPath(configuredRoot.Trim());
+        }
+
+        string webRoot = string.IsNullOrWhiteSpace(environment.WebRootPath)
+            ? Path.Combine(environment.ContentRootPath, "wwwroot")
+            : environment.WebRootPath;
+
+        return Path.Combine(webRoot, "uploads");
     }
 
     public async Task<UploadedImageDto> SaveImageAsync(
@@ -82,11 +100,8 @@ public class LocalImageUploadService : IImageUploadService
             throw new BusinessException("Nội dung tệp không khớp với định dạng ảnh JPG, PNG hoặc WEBP.");
         }
 
-        string webRoot = string.IsNullOrWhiteSpace(_environment.WebRootPath)
-            ? Path.Combine(_environment.ContentRootPath, "wwwroot")
-            : _environment.WebRootPath;
-
-        string targetDirectory = Path.Combine(webRoot, "uploads", normalizedCategory);
+        string uploadsRoot = ResolveUploadsRoot(_environment, _configuration);
+        string targetDirectory = Path.Combine(uploadsRoot, normalizedCategory);
         Directory.CreateDirectory(targetDirectory);
 
         string safeExt = extension == ".jpeg" ? ".jpg" : extension;

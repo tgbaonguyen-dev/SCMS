@@ -1,9 +1,12 @@
 using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
 using SCMS.Api.Auth;
 using SCMS.Api.Authentication;
 using SCMS.Api.Email;
+using SCMS.Api.Hosting;
 using SCMS.Api.Middleware;
 using SCMS.Api.OpenApi;
 using SCMS.Api.Payments;
@@ -32,6 +35,14 @@ if (builder.Environment.IsDevelopment())
 // has Email:Mode=Smtp in their User Secrets.
 builder.Configuration.AddEnvironmentVariables();
 builder.Configuration.AddCommandLine(args);
+RailwayConfiguration.ApplyRailwayDefaults(builder);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 if (!builder.Environment.IsDevelopment() &&
     !string.Equals(builder.Configuration["PayOs:Mode"], "PayOs", StringComparison.OrdinalIgnoreCase))
@@ -152,10 +163,12 @@ if (args.Contains("--sync-knowledge"))
     return;
 }
 
+// Forwarded headers must run first so HTTPS scheme and real client IPs work behind Railway's reverse proxy.
+app.UseForwardedHeaders();
 // CORS must wrap GlobalExceptionMiddleware so error responses still carry CORS headers.
 app.UseCors("Frontend");
 app.UseMiddleware<GlobalExceptionMiddleware>();
-if (!app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(builder.Configuration["RAILWAY_ENVIRONMENT"]))
 {
     app.UseHttpsRedirection();
 }
@@ -171,6 +184,22 @@ app.UseStaticFiles(new StaticFileOptions
         }
     }
 });
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Uploads:RootPath"]))
+{
+    string externalUploadsRoot = LocalImageUploadService.ResolveUploadsRoot(app.Environment, builder.Configuration);
+    Directory.CreateDirectory(externalUploadsRoot);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(externalUploadsRoot),
+        RequestPath = "/uploads",
+        OnPrepareResponse = ctx =>
+        {
+            ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        }
+    });
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -192,6 +221,31 @@ app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => fal
 
 // /health/ready: the API can also reach the database.
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
+
+// When the React SPA is bundled into wwwroot/index.html (e.g. Railway single-container deployment),
+// serve index.html for client-side routes while keeping API/upload/health 404s intact.
+string webRootPath = string.IsNullOrWhiteSpace(app.Environment.WebRootPath)
+    ? Path.Combine(app.Environment.ContentRootPath, "wwwroot")
+    : app.Environment.WebRootPath;
+string spaIndexPath = Path.Combine(webRootPath, "index.html");
+if (File.Exists(spaIndexPath))
+{
+    app.MapFallback(async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/openapi", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.SendFileAsync(spaIndexPath);
+    }).AllowAnonymous();
+}
 
 app.Run();
 

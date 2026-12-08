@@ -29,7 +29,13 @@ internal static class AuthRegistration
         }
         else
         {
-            services.AddDataProtection().SetApplicationName("SCMS");
+            IDataProtectionBuilder dataProtection = services.AddDataProtection().SetApplicationName("SCMS");
+            string? keysPath = configuration["DataProtection:KeysPath"];
+            if (!string.IsNullOrWhiteSpace(keysPath))
+            {
+                Directory.CreateDirectory(keysPath);
+                dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+            }
         }
         services.PostConfigure<JwtOptions>(options =>
         {
