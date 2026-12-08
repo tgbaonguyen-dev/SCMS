@@ -13,8 +13,8 @@ internal static class EmailRegistration
         IConfigurationSection section = configuration.GetSection("Email");
         services.AddOptions<EmailOptions>()
             .Bind(section)
-            .Validate(options => options.Mode is EmailOptions.Disabled or EmailOptions.Pickup or EmailOptions.Smtp,
-                "Email:Mode must be Disabled, Pickup or Smtp.")
+            .Validate(options => options.Mode is EmailOptions.Disabled or EmailOptions.Pickup or EmailOptions.Smtp or EmailOptions.Resend,
+                "Email:Mode must be Disabled, Pickup, Smtp or Resend.")
             .Validate(options => options.Mode != EmailOptions.Pickup ||
                 (environment.IsDevelopment() && !string.IsNullOrWhiteSpace(options.PickupDirectory)),
                 "Email pickup is only supported in Development with a configured directory.")
@@ -23,13 +23,29 @@ internal static class EmailRegistration
                     MailboxAddress.TryParse(options.From, out _) &&
                     (string.IsNullOrWhiteSpace(options.Username) == string.IsNullOrWhiteSpace(options.Password))),
                 "Configure an SMTP host, port, sender and both username and password if authentication is required.")
+            .Validate(options => options.Mode != EmailOptions.Resend ||
+                (!string.IsNullOrWhiteSpace(options.ApiKey) &&
+                    MailboxAddress.TryParse(options.From, out _) &&
+                    Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out _)),
+                "Configure Email:ApiKey, Email:From and a valid Email:ApiBaseUrl for Resend mode.")
             .ValidateOnStart();
 
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        bool isResend = section["Mode"] == EmailOptions.Resend;
+        bool isLiveEmail = section["Mode"] is EmailOptions.Smtp or EmailOptions.Resend;
+
+        if (isResend)
+        {
+            services.AddHttpClient<IEmailSender, ResendEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        }
+
         services.AddScoped<IActivationGuideDelivery, ActivationGuideDelivery>();
         services.AddScoped<PaymentReceiptEmailJob>();
         bool enablePaymentJobs = configuration.GetValue<bool?>("PaymentJobs:Enabled") ?? !environment.IsDevelopment();
-        if (section["Mode"] == EmailOptions.Smtp || enablePaymentJobs)
+        if (isLiveEmail || enablePaymentJobs)
         {
             string connectionString = configuration.GetConnectionString("Default") ??
                 throw new InvalidOperationException("The Default connection string is required for the email retry queue.");
@@ -37,7 +53,7 @@ internal static class EmailRegistration
             services.AddHangfireServer();
         }
 
-        if (section["Mode"] == EmailOptions.Smtp)
+        if (isLiveEmail)
         {
             services.AddScoped<IOtpEmailQueue, HangfireOtpEmailQueue>();
             services.AddScoped<IReceiptEmailQueue, HangfireReceiptEmailQueue>();
