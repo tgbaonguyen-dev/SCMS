@@ -12,6 +12,7 @@ import type {
   SystemSettingItemDto,
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { ApiError } from '@/lib/http/httpClient'
 
 export interface SystemSettingsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -62,13 +63,14 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
   const [draftHours, setDraftHours] = useState<OpeningHourEntry[]>(DEFAULT_OPENING_HOURS)
 
   const [pendingConfirm, setPendingConfirm] = useState<{
-    items: Array<{ key: string; value: string }>
+    items: Array<{ key: string; value: string; rowVersion?: string | number | null }>
     previews: PendingChangePreview[]
   } | null>(null)
 
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [conflictMsg, setConflictMsg] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
   const loadSettings = useCallback(async (signal?: AbortSignal) => {
@@ -116,6 +118,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
 
   const startEditGroup = (groupName: string, items: SystemSettingItemDto[]) => {
     setErrorMsg(null)
+    setConflictMsg(null)
     setSuccessMsg(null)
     setEditingGroup(groupName)
     const initial: Record<string, string> = {}
@@ -127,7 +130,8 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
 
   const prepareGroupConfirm = (items: SystemSettingItemDto[]) => {
     setErrorMsg(null)
-    const changes: Array<{ key: string; value: string }> = []
+    setConflictMsg(null)
+    const changes: Array<{ key: string; value: string; rowVersion?: string | number | null }> = []
     const previews: PendingChangePreview[] = []
 
     for (const item of items) {
@@ -154,7 +158,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       }
 
       if (nextVal !== item.value) {
-        changes.push({ key: item.key, value: nextVal })
+        changes.push({
+          key: item.key,
+          value: nextVal,
+          ...(item.rowVersion !== undefined ? { rowVersion: item.rowVersion } : {}),
+        })
         previews.push({
           key: item.key,
           label: item.description,
@@ -196,8 +204,15 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       return
     }
 
+    const hoursSetting = settings.find((s) => s.key === 'center.opening_hours')
     setPendingConfirm({
-      items: [{ key: 'center.opening_hours', value: newJson }],
+      items: [
+        {
+          key: 'center.opening_hours',
+          value: newJson,
+          ...(hoursSetting?.rowVersion !== undefined ? { rowVersion: hoursSetting.rowVersion } : {}),
+        },
+      ],
       previews: [
         {
           key: 'center.opening_hours',
@@ -213,6 +228,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     if (!pendingConfirm) return
     setIsSaving(true)
     setErrorMsg(null)
+    setConflictMsg(null)
     try {
       const updated = await updateSystemSettingsApi({ items: pendingConfirm.items })
       setSettings(updated)
@@ -232,7 +248,15 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
         'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác. Giờ mở cửa mới đã đồng bộ lên Trang chủ.',
       )
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu cấu hình hệ thống.')
+      if (err instanceof ApiError && err.status === 409) {
+        setPendingConfirm(null)
+        setConflictMsg(
+          err.message ||
+            'Cấu hình đã được người khác cập nhật song song. Vui lòng tải lại dữ liệu mới nhất trước khi lưu lại.',
+        )
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu cấu hình hệ thống.')
+      }
     } finally {
       setIsSaving(false)
     }
@@ -248,6 +272,20 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       onLoggedOut={onLoggedOut}
     >
       <div className="flex flex-col gap-[24px]">
+        {conflictMsg && (
+          <InlineBanner
+            variant="warning"
+            title="Xung đột cập nhật đồng thời"
+            description={conflictMsg}
+            actionLabel="Tải lại cấu hình"
+            onAction={() => {
+              setConflictMsg(null)
+              setEditingGroup(null)
+              setIsEditingHours(false)
+              void loadSettings()
+            }}
+          />
+        )}
         {errorMsg && <InlineBanner variant="error" title="Dữ liệu chưa hợp lệ" description={errorMsg} />}
         {successMsg && (
           <InlineBanner variant="success" title="Cập nhật cấu hình thành công" description={successMsg} />
