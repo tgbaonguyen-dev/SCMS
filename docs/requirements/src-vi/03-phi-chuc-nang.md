@@ -18,8 +18,8 @@
 |---|---|
 | NFR-1 | Mật khẩu được băm bằng thuật toán chuyên dụng cho mật khẩu, không lưu dạng đọc được. Phân quyền theo quyền chi tiết gắn với vai trò (mục {{REF:phan-quyen}}). Mỗi người chỉ thấy dữ liệu được phép: Huấn luyện viên chỉ thấy lớp mình, Học viên chỉ thấy dữ liệu của mình |
 | NFR-13 | Mọi giao tiếp giữa trình duyệt, ứng dụng và máy chủ dùng HTTPS |
-| NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi SĐT) |
-| NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi tin nhắn hàng loạt |
+| NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email) |
+| NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi OTP hàng loạt |
 | NFR-16 | Mọi kiểm tra quyền và phạm vi được thực hiện ở máy chủ. Ẩn nút trên giao diện chỉ để thuận tiện, không thay cho kiểm tra quyền |
 
 {{BANG:Yêu cầu về bảo mật}}
@@ -31,7 +31,7 @@
 | NFR-2 | Đăng ký đồng thời không vượt sĩ số. Chống trùng phòng và trùng Huấn luyện viên ở mức cơ sở dữ liệu. Webhook thanh toán xử lý idempotent |
 | NFR-3 | Nhật ký thao tác không sửa, không xóa được |
 | NFR-17 | Số tiền lưu dạng số nguyên VND. Thời điểm lưu ở dạng UTC |
-| NFR-18 | Lỗi khi gửi SMS hoặc email không làm hỏng nghiệp vụ chính: thông báo được xếp hàng và gửi lại |
+| NFR-18 | Lỗi khi gửi email không làm hỏng nghiệp vụ chính: thông báo được xếp hàng và gửi lại |
 
 {{BANG:Yêu cầu về toàn vẹn dữ liệu và độ tin cậy}}
 
@@ -58,7 +58,7 @@
 
 | Mã | Yêu cầu |
 |---|---|
-| NFR-5 | Thanh toán, SMS, email và AI được tích hợp qua giao diện lập trình riêng, mỗi loại có bản giả lập để phát triển và kiểm thử. Thay nhà cung cấp không phải sửa nghiệp vụ |
+| NFR-5 | Thanh toán, email và AI được tích hợp qua giao diện lập trình riêng, mỗi loại có bản giả lập để phát triển và kiểm thử. Thay nhà cung cấp không phải sửa nghiệp vụ |
 | NFR-6 | Các giá trị ở Phụ lục B đổi được trong hệ thống mà không cần sửa mã nguồn |
 
 {{BANG:Yêu cầu về tích hợp và cấu hình}}

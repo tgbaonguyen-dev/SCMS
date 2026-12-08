@@ -108,6 +108,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.HasIndex(e => new { e.CoachId, e.CreatedAt }, "idx_ai_recommendations_coach_created");
 
             entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.AppliedAt).HasColumnName("applied_at");
+            entity.Property(e => e.AppliedPlanId).HasColumnName("applied_plan_id");
             entity.Property(e => e.ClassId).HasColumnName("class_id");
             entity.Property(e => e.CoachId).HasColumnName("coach_id");
             entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
@@ -130,6 +132,11 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasMaxLength(30)
                 .HasDefaultValueSql("'PROCESSING'::character varying")
                 .HasColumnName("status");
+
+            entity.HasOne(d => d.AppliedPlan).WithMany(p => p.AiRecommendations)
+                .HasForeignKey(d => d.AppliedPlanId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("ai_recommendations_applied_plan_id_fkey");
 
             entity.HasOne(d => d.Class).WithMany(p => p.AiRecommendations)
                 .HasForeignKey(d => d.ClassId)
@@ -607,6 +614,7 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.GroupName).HasColumnName("group_name");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Unit).HasColumnName("unit");
@@ -683,8 +691,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("invoices_order_id_fkey");
 
-            entity.HasOne(d => d.Original).WithOne(p => p.InverseOriginal)
-                .HasForeignKey<Invoice>(d => d.OriginalId)
+            entity.HasOne(d => d.Original).WithMany(p => p.InverseOriginal)
+                .HasForeignKey(d => d.OriginalId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("invoices_original_id_fkey");
 
@@ -969,8 +977,6 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
             entity.ToTable("otp_codes");
 
-            entity.HasIndex(e => new { e.Phone, e.Purpose, e.CreatedAt }, "idx_otp_codes_phone_purpose_created");
-
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AttemptCount).HasColumnName("attempt_count");
             entity.Property(e => e.CodeHash).HasColumnName("code_hash");
@@ -978,10 +984,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
+            entity.Property(e => e.Email).HasColumnName("email");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.Phone)
-                .HasMaxLength(10)
-                .HasColumnName("phone");
             entity.Property(e => e.Purpose)
                 .HasMaxLength(30)
                 .HasColumnName("purpose");
@@ -1561,7 +1565,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
             entity.ToTable("training_plans");
 
-            entity.HasIndex(e => new { e.ClassId, e.MemberId }, "idx_training_plans_class_member");
+            entity.HasIndex(e => new { e.ClassId, e.MemberId }, "idx_training_plans_class_member")
+                .HasFilter("(deleted_at IS NULL)");
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.ClassId).HasColumnName("class_id");
@@ -1569,6 +1574,7 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
             entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.MemberId).HasColumnName("member_id");
 
             entity.HasOne(d => d.Class).WithMany(p => p.TrainingPlans)
@@ -1623,11 +1629,11 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
             entity.ToTable("users");
 
+            entity.HasIndex(e => e.Phone, "idx_users_phone").HasFilter("(phone IS NOT NULL)");
+
             entity.HasIndex(e => e.RoleId, "idx_users_role_id");
 
             entity.HasIndex(e => e.Status, "idx_users_status");
-
-            entity.HasIndex(e => e.Phone, "users_phone_key").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)
@@ -1679,6 +1685,10 @@ public partial class AppDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<Order>().Property<uint>("xmin").IsRowVersion();
         modelBuilder.Entity<Payment>().Property<uint>("xmin").IsRowVersion();
         modelBuilder.Entity<SystemSetting>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<Enrollment>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<Membership>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<SupportTicket>().Property<uint>("xmin").IsRowVersion();
+        modelBuilder.Entity<Room>().Property<uint>("xmin").IsRowVersion();
 
         // Global soft-delete filters only for leaf entities (no required child FKs).
         // Parent catalog tables (Sport, Course, MembershipPlan, Class) intentionally filter
@@ -1711,5 +1721,41 @@ public partial class AppDbContext : DbContext, IUnitOfWork
         }
 
         return base.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs multi-step writes atomically inside a PostgreSQL transaction.
+    /// Participates in an ambient transaction if one is already open.
+    /// </summary>
+    public async Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> action,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational() || Database.CurrentTransaction != null)
+        {
+            await action(cancellationToken);
+            return;
+        }
+
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await action(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Acquires a PostgreSQL transaction-scoped advisory lock keyed by lockKey.
+    /// </summary>
+    public async Task AcquireAdvisoryLockAsync(
+        string lockKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational())
+        {
+            return;
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))",
+            cancellationToken);
     }
 }

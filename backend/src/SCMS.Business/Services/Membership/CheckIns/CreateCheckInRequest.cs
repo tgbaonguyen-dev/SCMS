@@ -1,0 +1,6 @@
+namespace SCMS.Business.Services.Membership.CheckIns;
+
+public class CreateCheckInRequest
+{
+    public int MemberId { get; set; }
+}

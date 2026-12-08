@@ -2,9 +2,21 @@
 # Rebuild generated docs; fail on reference errors or stale generated files.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)/docs"
-py=$(command -v python3 || command -v python)
 
-if ! out=$("$py" tools/build.py vi 2>&1); then
+# A command on PATH can be a Windows Store alias instead of a working interpreter.
+py=
+for candidate in python3 python; do
+  if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+    py=$candidate
+    break
+  fi
+done
+if [ -z "$py" ]; then
+  echo "pre-push: docs build requires Python 3.10 or newer on PATH" >&2
+  exit 1
+fi
+
+if ! out=$("$py" -X utf8 tools/build.py vi 2>&1); then
   echo "$out" >&2
   echo "pre-push: docs/tools/build.py vi failed" >&2
   exit 1

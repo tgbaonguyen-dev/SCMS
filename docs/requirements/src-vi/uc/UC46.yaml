@@ -19,13 +19,10 @@ main:
   - actor: Chọn "Xác nhận".
     system: Lưu tin và danh sách người nhận là học viên đã thanh toán của lớp, hoặc học viên được chọn.
   - actor: ""
-    system: Gửi thông báo trong ứng dụng cho từng người nhận. Nếu Huấn luyện viên chọn gửi kèm email, xếp email vào hàng đợi cho người nhận có email. Báo "Đã gửi tới N học viên".
+    system: Gửi thông báo trong ứng dụng cho từng người nhận. Nếu Huấn luyện viên chọn gửi kèm email, xếp email vào hàng đợi cho từng người nhận. Báo "Đã gửi tới N học viên".
   - actor: Mở "Tin đã gửi" của lớp.
     system: Hiển thị các tin đã gửi gồm tiêu đề, người nhận, nhãn "Bài tập về nhà", hạn, thời điểm gửi. Mỗi tin có số người đã xem trên tổng số người nhận.
 alt:
-  - from: 4
-    actor: ""
-    system: Khi gửi tin kèm email, một người nhận không có email. Chỉ gửi thông báo trong ứng dụng cho người đó. Quay lại bước 5 của luồng cơ bản.
   - from: 4
     actor: ""
     system: Khi gửi tin kèm email, Dịch vụ Email lỗi. Email được giữ trong hàng đợi và gửi lại, tin trong ứng dụng vẫn được gửi bình thường (NFR-18). Quay lại bước 5 của luồng cơ bản.
@@ -52,7 +49,7 @@ rules:
   - Huấn luyện viên chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.
   - Tin có thể đánh dấu "Bài tập về nhà" kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).
   - Tin đã gửi không sửa được.
-  - Gửi kèm email cần quyền `message.email`. Người không có email chỉ nhận thông báo trong ứng dụng.
+  - Gửi kèm email cần quyền `message.email`. Lỗi gửi email được xếp hàng thử lại qua Hangfire (NFR-18), không ảnh hưởng thông báo trong ứng dụng.
   - Lỗi gửi email không làm hỏng việc gửi tin, email được xếp hàng và gửi lại (NFR-18).
 data:
   - [Người nhận, "", Có, Cả lớp hoặc Một học viên, Cả lớp]

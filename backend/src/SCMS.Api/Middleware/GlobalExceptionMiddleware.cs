@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Services.Identity;
 
 namespace SCMS.Api.Middleware;
 
@@ -32,6 +34,14 @@ public class GlobalExceptionMiddleware
         try
         {
             await _next(context);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogDebug(
+                "Request {Method} {Path} was cancelled by client",
+                context.Request.Method,
+                context.Request.Path);
+            return;
         }
         catch (Exception ex)
         {
@@ -83,6 +93,45 @@ public class GlobalExceptionMiddleware
                 context.Request.Method,
                 context.Request.Path);
         }
+        else if (exception is BadHttpRequestException badHttpException)
+        {
+            if (badHttpException.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                statusCode = StatusCodes.Status413PayloadTooLarge;
+                code = "PAYLOAD_TOO_LARGE";
+                message = "Dữ liệu tải lên vượt quá giới hạn cho phép.";
+            }
+            else if (badHttpException.StatusCode == StatusCodes.Status408RequestTimeout)
+            {
+                statusCode = StatusCodes.Status408RequestTimeout;
+                code = "REQUEST_TIMEOUT";
+                message = "Yêu cầu bị hết thời gian chờ. Vui lòng thử lại.";
+            }
+            else
+            {
+                statusCode = StatusCodes.Status400BadRequest;
+                code = "BAD_REQUEST";
+                message = "Yêu cầu không hợp lệ.";
+            }
+
+            _logger.LogWarning(
+                "Bad HTTP request ({StatusCode}) on {Method} {Path}: {Message}",
+                statusCode,
+                context.Request.Method,
+                context.Request.Path,
+                badHttpException.Message);
+        }
+        else if (exception is PostgresException directPgException)
+        {
+            (statusCode, code, message) = MapPostgresException(directPgException);
+
+            _logger.LogWarning(
+                "Database error ({SqlState}, {Constraint}) on {Method} {Path}",
+                directPgException.SqlState,
+                directPgException.ConstraintName,
+                context.Request.Method,
+                context.Request.Path);
+        }
         else if (exception is DbUpdateException dbUpdateException &&
                  dbUpdateException.InnerException is PostgresException pgException)
         {
@@ -108,16 +157,38 @@ public class GlobalExceptionMiddleware
                 context.Request.Path);
         }
 
+        var preservedCorsHeaders = context.Response.Headers
+            .Where(h => h.Key.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(h.Key, "Vary", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
         context.Response.Clear();
+        foreach (var header in preservedCorsHeaders)
+        {
+            context.Response.Headers[header.Key] = header.Value;
+        }
+
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json; charset=utf-8";
+        var authError = exception as AuthException;
+        if (authError?.RetryAfterSeconds is int retryAfter)
+        {
+            context.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (statusCode == StatusCodes.Status401Unauthorized)
+        {
+            context.Response.Headers.WWWAuthenticate = "Bearer";
+        }
 
         var payload = new ErrorResponse
         {
             Code = code,
             Message = message,
             TraceId = context.TraceIdentifier,
-            Errors = errors
+            Errors = errors,
+            AttemptsRemaining = authError?.AttemptsRemaining,
+            RetryAfterSeconds = authError?.RetryAfterSeconds
         };
 
         string json = JsonSerializer.Serialize(payload, _jsonOptions);
@@ -128,6 +199,11 @@ public class GlobalExceptionMiddleware
     {
         if (pgException.SqlState == PostgresErrorCodes.UniqueViolation)
         {
+            if (pgException.ConstraintName == "uq_users_email_norm")
+            {
+                return (StatusCodes.Status409Conflict, "EMAIL_ALREADY_REGISTERED", "Email đã được đăng ký.");
+            }
+
             return (
                 StatusCodes.Status409Conflict,
                 "DUPLICATE_CONFLICT",
@@ -148,6 +224,30 @@ public class GlobalExceptionMiddleware
                 StatusCodes.Status409Conflict,
                 "REFERENCE_CONFLICT",
                 "Không thể thực hiện thao tác do dữ liệu đang được liên kết.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.CheckViolation)
+        {
+            return (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Dữ liệu không thỏa mãn ràng buộc hợp lệ của hệ thống.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.StringDataRightTruncation)
+        {
+            return (
+                StatusCodes.Status400BadRequest,
+                "VALIDATION_ERROR",
+                "Một trường dữ liệu vượt quá độ dài cho phép.");
+        }
+
+        if (pgException.SqlState == PostgresErrorCodes.NumericValueOutOfRange)
+        {
+            return (
+                StatusCodes.Status400BadRequest,
+                "VALIDATION_ERROR",
+                "Giá trị số vượt quá giới hạn cho phép.");
         }
 
         return (

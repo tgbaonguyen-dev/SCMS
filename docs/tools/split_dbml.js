@@ -31,7 +31,7 @@ const GUIDE = {
     flow: [
       "users là gốc. Học viên có thêm member_profiles, Huấn luyện viên có thêm coach_profiles (quan hệ 1–1).",
       "users.role_id → roles. Quyền của Huấn luyện viên và Lễ tân nằm ở role_permissions (vai trò × quyền).",
-      "Đăng ký, kích hoạt, quên mật khẩu, đổi SĐT dùng otp_codes. Mỗi lần đăng nhập tạo một refresh_tokens.",
+      "Đăng ký, kích hoạt, quên mật khẩu, đổi Email dùng otp_codes. Mỗi lần đăng nhập tạo một refresh_tokens.",
     ],
   },
   catalog: {
@@ -80,7 +80,7 @@ const GUIDE = {
     purpose: "Phiếu hỗ trợ, thông báo, nhật ký và cấu hình dùng chung.",
     flow: [
       "support_tickets có nhiều support_ticket_replies; phiếu báo hỏng trỏ tới phòng và thiết bị.",
-      "notifications là thông báo trong ứng dụng; gửi SMS và email (kèm retry) chạy qua Hangfire.",
+      "notifications là thông báo trong ứng dụng; gửi Email (kèm retry) chạy qua Hangfire.",
       "audit_logs chỉ được thêm, không sửa, không xóa. system_settings lưu các giá trị cấu hình.",
     ],
   },

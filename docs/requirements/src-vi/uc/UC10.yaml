@@ -11,8 +11,8 @@ post:
   - "Thất bại: không có lượt vào nào được lưu."
 refs: FR-1.11, FR-1.17, BR-13
 main:
-  - actor: Mở "Thành viên > Tra cứu", nhập SĐT, mã thành viên hoặc họ tên (ít nhất 3 ký tự).
-    system: Tìm theo SĐT, mã thành viên hoặc họ tên, không phân biệt hoa thường. Hiển thị tối đa 20 kết quả gồm họ tên, mã, SĐT, trạng thái tài khoản và trạng thái gói.
+  - actor: Mở "Thành viên > Tra cứu", nhập Email, SĐT, mã thành viên hoặc họ tên (ít nhất 3 ký tự).
+    system: Tìm theo Email, SĐT, mã thành viên hoặc họ tên, không phân biệt hoa thường. Hiển thị tối đa 20 kết quả gồm họ tên, mã, Email, SĐT (nếu có), trạng thái tài khoản và trạng thái gói.
   - actor: Chọn một thành viên.
     system: Hiển thị họ tên, ảnh, mã thành viên, trạng thái tài khoản, gói hiện tại và ngày hết hạn, gói nối tiếp. Kèm các lớp đang học, lượt vào gần nhất và nút "Ghi nhận lượt vào".
   - actor: Chọn "Ghi nhận lượt vào".
@@ -40,9 +40,9 @@ exc:
     actor: ""
     system: Khi tìm kiếm, không có thành viên nào khớp từ khóa. Hệ thống báo "Không tìm thấy thành viên" và gợi ý "Thêm thành viên" (UC09) nếu Lễ tân có quyền `member.register`. Lễ tân nhập lại từ khóa ở bước 1 của luồng cơ bản, hoặc use case kết thúc.
 rules:
-  - Tra cứu theo SĐT, mã thành viên hoặc họ tên (FR-1.11).
+  - Tra cứu theo Email, SĐT, mã thành viên hoặc họ tên (FR-1.11).
   - Lượt vào chỉ để ghi nhận và thống kê, không chặn ai, không ảnh hưởng gói, không ghi giờ ra (FR-1.17, BR-13).
   - Lễ tân không có quyền `checkin.create` thì không thấy nút "Ghi nhận lượt vào", API trả mã lỗi 403.
   - Màn hình của Lễ tân không hiển thị ghi chú chấn thương (FR-4.8).
 data:
-  - [Từ khóa tìm kiếm, "SĐT, mã thành viên hoặc họ tên", Có, "Ít nhất 3 ký tự, tối đa 100 ký tự", M000123]
+  - [Từ khóa tìm kiếm, "Email, SĐT, mã thành viên hoặc họ tên", Có, "Ít nhất 3 ký tự, tối đa 100 ký tự", M000123]

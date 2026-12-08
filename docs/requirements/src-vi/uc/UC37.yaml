@@ -13,13 +13,13 @@ post:
 refs: FR-3.6, FR-3.7, FR-3.10, BR-2, BR-5, BR-6, BR-9, BR-10, BR-11, BR-14
 main:
   - actor: Mở "Thanh toán > Cần xử lý".
-    system: Hiển thị hai thẻ "Cần xử lý" và "Chờ hoàn tiền". Thẻ "Cần xử lý" gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.
+    system: Hiển thị hai thẻ "Cần xử lý" và "Chờ hoàn tiền". Thẻ "Cần xử lý" gồm đơn Cần xử lý và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, Email/SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.
   - actor: Chọn một mục ở thẻ "Cần xử lý".
     system: Hiển thị thông tin khách, đơn, giao dịch (mã giao dịch, số tiền, thời điểm) và lý do. Hiển thị các cách xử lý áp dụng được cho mục đó. "Chấp nhận và hoàn tất" chỉ có cho đơn Cần xử lý. "Chuyển lớp" chỉ có cho đơn lớp Cần xử lý. "Hoàn tiền" có cho mọi mục.
   - actor: Liên hệ khách ngoài hệ thống, thống nhất phương án hoàn tiền và chọn "Hoàn tiền".
     system: Kiểm tra người thao tác có quyền `refund.record`. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đã nhận của giao dịch), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.
   - actor: Chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn "Lưu".
-    system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào và kiểm tra mục vẫn chưa được xử lý.
+    system: Kiểm tra số tiền hoàn bằng toàn bộ số tiền thực nhận của mục, các dữ liệu khác theo bảng dữ liệu đầu vào và mục vẫn chưa được xử lý.
   - actor: ""
     system: Tạo bản ghi hoàn tiền. Đơn Cần xử lý chuyển Đã xử lý, hoặc giao dịch Trả trùng được đánh dấu đã xử lý, kèm cách xử lý Hoàn tiền, số tiền, mã tham chiếu, người xử lý.
   - actor: ""
@@ -51,8 +51,8 @@ exc:
     actor: Khi ghi nhận hoàn tiền, người thao tác bỏ trống mã tham chiếu.
     system: Báo "Vui lòng nhập mã tham chiếu chuyển khoản" tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.
   - from: 4
-    actor: Khi ghi nhận hoàn tiền, người thao tác nhập số tiền hoàn bằng 0, lớn hơn số tiền đã nhận, hoặc ngày chuyển khoản ở tương lai.
-    system: Báo lỗi tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.
+    actor: Khi ghi nhận hoàn tiền, người thao tác nhập số tiền hoàn khác toàn bộ số tiền đã nhận, hoặc ngày chuyển khoản ở tương lai.
+    system: Báo lỗi tại trường đó nếu số tiền hoàn không bằng toàn bộ số tiền thực nhận hoặc ngày chuyển khoản ở tương lai; không lưu. Quay lại bước 4 của luồng cơ bản.
   - from: 4
     actor: ""
     system: Khi lưu, mục đã được người khác xử lý trong lúc đang nhập. Báo "Mục này đã được xử lý" kèm người xử lý, không tạo bản ghi hoàn tiền. Use case kết thúc.
@@ -72,13 +72,14 @@ rules:
   - Chuyển lớp từ đơn Cần xử lý áp quy tắc chênh lệch giá như BR-6. Mỗi khoản thanh toán gắn với đúng một đơn, không có số dư (BR-11).
   - Chỉ hoàn tiền khi trung tâm hủy lớp hoặc khi đơn ở trạng thái Cần xử lý (BR-5), kể cả khoản Trả trùng.
   - Hoàn tiền thực hiện ngoài hệ thống bằng chuyển khoản. Hệ thống chỉ ghi nhận, không tự chuyển tiền (FR-3.10). Mã tham chiếu chuyển khoản bắt buộc khi ghi nhận hoàn tiền.
+  - Mỗi mục chỉ được kết thúc bằng một phương án. Khi chọn hoàn tiền, ghi nhận toàn bộ số tiền thực nhận của mục; không ghi nhận hoàn một phần.
   - Xử lý mục cần xử lý và ghi nhận hoàn tiền luôn được ghi nhật ký kèm kết quả và mã tham chiếu (FR-3.6).
   - Lễ tân cần `payment.resolve` để xử lý mục cần xử lý và `refund.record` để ghi nhận hoàn tiền. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Quản lý không cần hai quyền này.
   - Đăng ký Chờ xử lý (quá 7 ngày chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.
 data:
   - [Cách xử lý, "", Có, "Chấp nhận và hoàn tất (chỉ đơn Cần xử lý), Chuyển lớp (chỉ đơn lớp Cần xử lý), hoặc Hoàn tiền", Hoàn tiền]
   - [Lớp chuyển đến, "", Có nếu chọn Chuyển lớp, "Lớp Mở đăng ký, còn chỗ, không trùng giờ, không trùng môn", Bơi cơ bản 12 buổi – lớp tối 3-5-7]
-  - [Số tiền hoàn, "", Có nếu chọn Hoàn tiền, "Theo quy tắc Tiền, lớn hơn 0, không vượt số tiền đã nhận", 1.200.000 ₫]
+  - [Số tiền hoàn, "", Có nếu chọn Hoàn tiền, "Theo quy tắc Tiền, bằng toàn bộ số tiền thực nhận của mục", 1.200.000 ₫]
   - [Ngày chuyển khoản, "", Có nếu chọn Hoàn tiền, "dd/mm/yyyy, không ở tương lai", 30/11/2026]
   - [Mã tham chiếu, Mã giao dịch chuyển khoản hoàn tiền, Có nếu chọn Hoàn tiền, "1–50 ký tự, chữ và số", FT26334XYZ789]
   - [Ghi chú, "", Không, Tối đa 2.000 ký tự, Đã gọi điện xác nhận với khách]

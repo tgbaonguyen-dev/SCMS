@@ -29,7 +29,7 @@ public partial class Invoice
 
     public DateTime IssuedAt { get; set; }
 
-    public virtual Invoice? InverseOriginal { get; set; }
+    public virtual ICollection<Invoice> InverseOriginal { get; set; } = new List<Invoice>();
 
     public virtual User? IssuedByNavigation { get; set; }
 

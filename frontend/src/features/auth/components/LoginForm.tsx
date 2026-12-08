@@ -55,7 +55,7 @@ export function LoginForm({
           ĐĂNG NHẬP TÀI KHOẢN
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-          Sử dụng số điện thoại đã đăng ký và mật khẩu của bạn.
+          Sử dụng địa chỉ email đã đăng ký và mật khẩu của bạn.
         </p>
         <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
           <span className="text-brand-orange">*</span> Thông tin bắt buộc
@@ -79,18 +79,18 @@ export function LoginForm({
         />
       )}
 
-      {/* Phone Number Field */}
+      {/* Email Field */}
       <TextField
-        label="Số điện thoại"
+        label="Email"
         required
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        placeholder="Ví dụ: 0912 345 678"
-        value={values.phone}
-        error={fieldErrors.phone}
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        placeholder="Ví dụ: ten@example.com"
+        value={values.email}
+        error={fieldErrors.email}
         disabled={isSubmitting}
-        onChange={(event) => onFieldChange('phone', event.target.value)}
+        onChange={(event) => onFieldChange('email', event.target.value)}
       />
 
       {/* Password Field with embedded Forgot Password trigger */}
@@ -134,7 +134,7 @@ export function LoginForm({
           onClick={onRegister}
           className="cursor-pointer text-brand-orange transition-opacity hover:opacity-85"
         >
-          Đăng ký bằng số điện thoại
+          Đăng ký bằng Email
         </button>
       </div>
     </form>

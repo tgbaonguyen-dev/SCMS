@@ -56,7 +56,7 @@ Hệ thống phân quyền theo **quyền chi tiết gắn với vai trò** (RBA
 | Vai trò | Quyền |
 |---|---|
 | Khách | Xem khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Đăng ký tài khoản |
-| Học viên | Tự đăng ký, sửa hồ sơ, đổi SĐT, đổi mật khẩu, mua gói, đăng ký và hủy lớp, thanh toán QR. Xem lịch, kế hoạch, kết quả, nhận xét, tin của Huấn luyện viên, biên nhận của mình. Đánh giá lớp đã học. Tạo phiếu hỗ trợ |
+| Học viên | Tự đăng ký, sửa hồ sơ, đổi Email, đổi mật khẩu, mua gói, đăng ký và hủy lớp, thanh toán QR. Xem lịch, kế hoạch, kết quả, nhận xét, tin của Huấn luyện viên, biên nhận của mình. Đánh giá lớp đã học. Tạo phiếu hỗ trợ |
 | Mọi vai trò đã đăng nhập | Xem thông tin công khai, phòng và thiết bị của phòng |
 | Huấn luyện viên (phạm vi) | Chỉ làm việc trên lớp mình phụ trách và buổi mình dạy thay. Luôn xem được lịch dạy và danh sách học viên lớp mình |
 
@@ -79,7 +79,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `member.register` | Đăng ký tài khoản hộ | L | Bật |
 | | `member.edit` | Sửa hồ sơ Học viên | L | Tắt |
 | | `member.lock` | Khóa hoặc mở khóa Học viên | L | Tắt |
-| | `member.change_phone` | Đổi SĐT hộ | L | Bật |
+| | `member.change_email` | Đổi Email hộ | L | Bật |
 | | `checkin.create` | Ghi nhận lượt vào | L | Bật |
 | Gói | `membership.sell` | Bán gói hộ | L | Bật |
 | | `membership.adjust` | Cộng bù ngày gói | L | Tắt |
@@ -139,8 +139,8 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 
 | Sự kiện | Người nhận | Kênh |
 |---|---|---|
-| Mã OTP (đăng ký, kích hoạt, quên mật khẩu, đổi SĐT) | Người dùng | SMS |
-| Hướng dẫn kích hoạt tài khoản do Lễ tân tạo | Học viên | SMS |
+| Mã OTP (đăng ký, kích hoạt, quên mật khẩu, đổi Email) | Người dùng | Email |
+| Hướng dẫn kích hoạt tài khoản do Lễ tân tạo | Học viên | Email |
 | Thanh toán thành công, biên nhận | Học viên | Email, ứng dụng |
 | Đăng ký lớp miễn phí thành công | Học viên | Ứng dụng |
 | Gói sắp hết hạn (trước 7 ngày) | Học viên | Email, ứng dụng |
@@ -157,7 +157,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 
 {{BANG:Danh sách thông báo}}
 
-Người không có email chỉ nhận thông báo trong ứng dụng. SMS chỉ dùng cho OTP và hướng dẫn kích hoạt để tiết kiệm chi phí.
+Mọi tài khoản đều có Email bắt buộc nên OTP, hướng dẫn kích hoạt và thông báo ngoài ứng dụng đều gửi qua Email (không dùng SMS).
 
 ## Nhật ký thao tác {#nhat-ky}
 
@@ -165,7 +165,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 
 | Nhóm | Thao tác được ghi |
 |---|---|
-| Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi SĐT. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
+| Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi Email. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
 | Phân quyền, cấu hình | Đổi quyền của vai trò, khôi phục mặc định. Đổi giá trị cấu hình |
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, thiết bị, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
 | Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
@@ -189,6 +189,6 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | Cảnh báo thiếu sĩ số | Mỗi giờ | Cảnh báo Quản lý cho lớp còn 48 giờ trước buổi đầu mà chưa đủ sĩ số tối thiểu |
 | Mời và đóng đánh giá | Hằng ngày | Mời đánh giá lớp vừa kết thúc. Đóng đánh giá sau 14 ngày |
 | Hạn chọn phương án khi lớp bị hủy | Hằng ngày | Đăng ký `Chờ chọn` quá 7 ngày chuyển `Chờ xử lý` |
-| Gửi thông báo | Liên tục | Gửi SMS, email theo hàng đợi, thử lại khi lỗi |
+| Gửi thông báo | Liên tục | Gửi email theo hàng đợi, thử lại khi lỗi |
 
 {{BANG:Danh sách tác vụ tự động}}

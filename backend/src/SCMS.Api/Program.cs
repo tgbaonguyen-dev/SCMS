@@ -1,7 +1,17 @@
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Auth;
+using SCMS.Api.Authentication;
+using SCMS.Api.Email;
 using SCMS.Api.Middleware;
+using SCMS.Api.OpenApi;
+using SCMS.Api.Uploads;
 using SCMS.Business;
+using SCMS.Business.Common.AI;
+using SCMS.Business.Common.Auth;
+using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +19,31 @@ var builder = WebApplication.CreateBuilder(args);
 // appsettings.json and appsettings.Development.json.
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
+// User Secrets override appsettings.Local.json in Development (stored outside the repo).
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+}
+
+// Re-add environment variables and command-line arguments last so they keep the usual
+// ASP.NET Core precedence over the files and User Secrets added above.
+// Integration tests rely on this to force Email:Mode=Pickup even when a developer
+// has Email:Mode=Smtp in their User Secrets.
+builder.Configuration.AddEnvironmentVariables();
+builder.Configuration.AddCommandLine(args);
+
+if (!builder.Environment.IsDevelopment() &&
+    !string.Equals(builder.Configuration["PayOs:Mode"], "PayOs", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("PayOs:Mode must be PayOs outside Development.");
+}
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
+builder.Services.AddScoped<IImageUploadService, LocalImageUploadService>();
 builder.Services.AddBusiness(builder.Configuration);
+builder.Services.AddAuthSecurity(builder.Configuration, builder.Environment);
+builder.Services.AddEmailDelivery(builder.Configuration, builder.Environment);
 
 string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
@@ -37,7 +71,20 @@ builder.Services.AddControllers()
                 .ToDictionary(
                     entry => entry.Key,
                     entry => entry.Value!.Errors
-                        .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
+                        .Select(e =>
+                        {
+                            if (e.Exception != null ||
+                                string.IsNullOrWhiteSpace(e.ErrorMessage) ||
+                                e.ErrorMessage.Contains("System.", StringComparison.Ordinal) ||
+                                e.ErrorMessage.Contains("JSON value could not be converted", StringComparison.OrdinalIgnoreCase) ||
+                                e.ErrorMessage.Contains("Path: $.", StringComparison.Ordinal))
+                            {
+                                return "Định dạng dữ liệu không hợp lệ.";
+                            }
+
+                            return e.ErrorMessage;
+                        })
+                        .Distinct()
                         .ToArray());
 
             var payload = new ErrorResponse
@@ -51,31 +98,119 @@ builder.Services.AddControllers()
             return new BadRequestObjectResult(payload);
         };
     });
-builder.Services.AddOpenApi();
+builder.Services.AddApiDocumentation();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-// Must be first so every downstream middleware and controller is protected.
+bool enablePaymentJobs = builder.Configuration.GetValue<bool?>("PaymentJobs:Enabled") ??
+    !builder.Environment.IsDevelopment();
+if (enablePaymentJobs)
+{
+    IRecurringJobManager recurring = app.Services.GetRequiredService<IRecurringJobManager>();
+    recurring.AddOrUpdate<PaymentMaintenanceService>("expire-payment-orders",
+        job => job.ExpirePendingOrdersAsync(CancellationToken.None), Cron.Minutely);
+    recurring.AddOrUpdate<PaymentMaintenanceService>("reconcile-payment-orders",
+        job => job.ReconcileOrdersAsync(CancellationToken.None), Cron.MinuteInterval(5));
+}
+
+// One-time CLI helpers for Gemini File Search (100% C#):
+//   dotnet run --project backend/src/SCMS.Api -- --manage-knowledge
+//   dotnet run --project backend/src/SCMS.Api -- --sync-knowledge
+//   dotnet run --project backend/src/SCMS.Api -- --list-knowledge
+if (args.Contains("--manage-knowledge"))
+{
+    string manifestPath = ResolveKnowledgeManifestPath(args);
+    var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();
+    await syncService.RunInteractiveManagerAsync(manifestPath, Console.ReadLine, Console.WriteLine);
+    return;
+}
+
+if (args.Contains("--list-knowledge"))
+{
+    var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();
+    await syncService.PrintKnowledgeSummaryAsync(Console.WriteLine);
+    return;
+}
+
+if (args.Contains("--sync-knowledge"))
+{
+    string manifestPath = ResolveKnowledgeManifestPath(args);
+    var syncService = app.Services.GetRequiredService<GeminiKnowledgeSyncService>();
+    string storeName = await syncService.SyncFromManifestAsync(manifestPath, Console.WriteLine);
+
+    Console.WriteLine();
+    Console.WriteLine("=== HOÀN TẤT! Chạy lệnh sau để lưu StoreName vào User Secrets ===");
+    Console.WriteLine($"dotnet user-secrets set \"Gemini:FileSearchStoreName\" \"{storeName}\" --project backend/src/SCMS.Api");
+    return;
+}
+
+// CORS must wrap GlobalExceptionMiddleware so error responses still carry CORS headers.
+app.UseCors("Frontend");
 app.UseMiddleware<GlobalExceptionMiddleware>();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (ctx.Context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        }
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("../openapi/v1.json", "SCMS API v1");
+    });
 }
 
-app.UseHttpsRedirection();
-app.UseCors("Frontend");
+app.UseAuthentication();
+app.UseMiddleware<TemporaryPasswordMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 // /health: the API process is running (does not touch the database).
-app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false });
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => false }).AllowAnonymous();
 
 // /health/ready: the API can also reach the database.
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 
 app.Run();
+
+static string ResolveKnowledgeManifestPath(string[] cliArgs)
+{
+    int index = Array.IndexOf(cliArgs, "--manifest");
+    if (index >= 0 && index + 1 < cliArgs.Length)
+    {
+        return cliArgs[index + 1];
+    }
+
+    // Look for docs/decisions/antigravity/knowledge-pdfs/manifest.json from current dir upwards.
+    DirectoryInfo? dir = new(Directory.GetCurrentDirectory());
+    while (dir != null)
+    {
+        string candidate = Path.Combine(dir.FullName, "docs", "decisions", "antigravity", "knowledge-pdfs", "manifest.json");
+        if (File.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        dir = dir.Parent;
+    }
+
+    return Path.Combine("docs", "decisions", "antigravity", "knowledge-pdfs", "manifest.json");
+}
 
 /// <summary>Entry point, exposed for integration tests.</summary>
 public partial class Program;

@@ -27,14 +27,14 @@ Phạm vi theo các luồng của đề bài:
 | Flow 2 | Đăng ký lớp và quản lý lịch | Bắt buộc | Trong phạm vi |
 | Flow 3 | Thanh toán và báo cáo | Bắt buộc | Trong phạm vi |
 | Flow 4 | Luyện tập và điểm danh | Tùy chọn | Trong phạm vi |
-| Flow 5 | AI gợi ý bài tập | Tùy chọn | Trong phạm vi, dùng bản giả lập |
+| Flow 5 | AI gợi ý bài tập | Tùy chọn | Trong phạm vi (Gemini API + File Search giáo trình, có bản giả lập dự phòng) |
 | Flow 6 | Trợ lý AI hỏi đáp | Tùy chọn | Ngoài phạm vi |
 
 {{BANG:Phạm vi theo luồng chức năng}}
 
 **Ngoài phạm vi** của phiên bản này:
 
-- Nhiều chi nhánh. Tập kèm 1-1 (PT). Trợ lý AI hỏi đáp (Flow 6). Tích hợp mô hình ngôn ngữ lớn (LLM) thật.
+- Nhiều chi nhánh. Tập kèm 1-1 (PT). Trợ lý AI hỏi đáp (Flow 6).
 - Thanh toán bằng thẻ hoặc ví khác ngoài VietQR. Ví, số dư, nạp tiền. Tự động chuyển tiền hoàn.
 - Kiểm soát ra vào tại cổng (chặn người không có gói, ghi giờ ra), giới hạn sức chứa hạ tầng.
 - Lộ trình học nhiều giai đoạn, quản lý trình độ từng học viên, đánh giá Đạt/Chưa đạt.
@@ -54,7 +54,7 @@ Phạm vi theo các luồng của đề bài:
 | SCMS | Sports Center Management System, tên hệ thống |
 | Use case (UC) | Một tương tác có mục đích giữa tác nhân và hệ thống |
 | FR, BR, NFR | Yêu cầu chức năng, quy tắc nghiệp vụ, yêu cầu phi chức năng |
-| OTP | Mã xác thực dùng một lần, gửi qua SMS |
+| OTP | Mã xác thực dùng một lần, gửi qua Email |
 | VietQR | Chuẩn mã QR chuyển khoản liên ngân hàng tại Việt Nam |
 | Webhook | Lời gọi từ dịch vụ thanh toán tới hệ thống để báo một giao dịch đã xảy ra |
 | RBAC | Phân quyền dựa trên vai trò |
@@ -96,7 +96,9 @@ Phạm vi theo các luồng của đề bài:
 10. Radford University Recreation, *Fitness Assessment Results Form*: https://www.radford.edu/content/dam/departments/administrative/recreation/Fitness/Paperwork/9-AssessmentResultsForm.pdf.
 11. Bệnh viện Đa khoa Tâm Anh, *Đo InBody: các chỉ số thành phần cơ thể*: https://tamanhhospital.vn/do-inbody/.
 12. VnExpress, *Kiểm tra InBody để làm gì?*: https://vnexpress.net/kiem-tra-inbody-de-lam-gi-4797090.html.
-13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và của nhà cung cấp SMS (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
+13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và dịch vụ gửi Email SMTP/API (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
+14. U.S. Department of Health and Human Services (HHS), *Physical Activity Guidelines for Americans, 2nd Edition*: https://health.gov/sites/default/files/2019-09/Physical_Activity_Guidelines_2nd_edition.pdf.
+15. Bộ giáo trình huấn luyện chính thống (nguồn tri thức ràng buộc cho AI gợi ý bài tập `UC49` qua Gemini File Search): Ministry of AYUSH – Government of India (*Common Yoga Protocol*); FIBA / WABC (*Basketball Coaches Manual*); FIVB (*Coaches Manual Level I & II*); Special Olympics International (*Swimming 2020, Powerlifting 2022, Badminton 2026, Table Tennis, Tennis Coaching Guides*).
 
 Tài liệu 5 đến 12 là căn cứ cho bộ chỉ số cơ thể và khai báo sức khỏe (FR-1.23, FR-1.24). Các đường dẫn được truy cập ngày 30/11/2026.
 

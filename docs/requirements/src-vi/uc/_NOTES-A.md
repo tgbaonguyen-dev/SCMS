@@ -1,41 +1,41 @@
 # Giả định thiết kế (nguồn cho Phụ lục E)
 
-- UC01, UC08: Khi tạo tài khoản hoặc cập nhật SĐT, hệ thống kiểm tra lại SĐT chưa được dùng, vì trong lúc chờ OTP có thể có người khác đăng ký số đó.
-- UC02: Nhập SĐT chưa có tài khoản thì báo "Số điện thoại chưa được đăng ký" và chuyển sang UC01 với SĐT điền sẵn.
+- UC01, UC08: Khi tạo tài khoản hoặc cập nhật Email, hệ thống kiểm tra lại Email chưa được dùng (không phân biệt hoa thường), vì trong lúc chờ OTP có thể có người khác đăng ký địa chỉ đó.
+- UC02: Nhập Email chưa có tài khoản thì báo "Email chưa được đăng ký" và chuyển sang UC01 với Email điền sẵn.
 - UC02: Tài khoản đã kích hoạt thì báo "Tài khoản đã được kích hoạt" kèm liên kết "Đăng nhập" và "Quên mật khẩu".
 - UC02: Kích hoạt xong thì mở "Hồ sơ của tôi" (UC07) kèm lời nhắc bổ sung thông tin.
-- UC02, UC08: Dịch vụ SMS lỗi khi gửi OTP thì báo "Không gửi được mã xác thực, vui lòng thử lại sau" và use case kết thúc.
+- UC02, UC08: Dịch vụ Email lỗi khi gửi OTP thì báo "Không gửi được mã xác thực, vui lòng thử lại sau" và use case kết thúc.
 - UC03: Đăng nhập thành công thì bộ đếm sai mật khẩu về 0.
-- UC03: Thông báo "Tài khoản đã bị khóa" chỉ hiện khi SĐT và mật khẩu đều đúng, để không lộ trạng thái tài khoản.
-- UC03: SĐT đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại.
+- UC03: Thông báo "Tài khoản đã bị khóa" chỉ hiện khi Email và mật khẩu đều đúng, để không lộ trạng thái tài khoản.
+- UC03: Tài khoản đang bị tạm khóa đăng nhập thì hệ thống không kiểm tra mật khẩu, chỉ báo số phút còn lại.
 - UC03: Khách được chuyển tới đăng nhập từ trang thông tin công khai (UC19) thì đăng nhập xong quay lại đúng trang đang xem.
 - UC04: Đăng xuất không có bước xác nhận. Đăng xuất xong thì về trang chủ công khai.
 - UC04: Mất kết nối khi đăng xuất thì hệ thống vẫn xóa phiên trên thiết bị, phiên ở máy chủ tự hết hạn.
-- UC05: SĐT không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng".
-- UC05: Dịch vụ SMS lỗi thì tin OTP được xếp hàng gửi lại, màn hình giữ thông báo chung để không lộ SĐT có tồn tại hay không.
-- UC06, UC08: Nhập sai mật khẩu hiện tại khi đổi mật khẩu hoặc đổi SĐT chỉ báo lỗi, không tính vào bộ đếm tạm khóa đăng nhập.
+- UC05: Email không thuộc tài khoản Hoạt động thì không gửi OTP, màn hình vẫn hiện thông báo chung và mọi mã nhập vào đều báo "Mã xác thực không đúng".
+- UC05: Dịch vụ Email lỗi thì thư OTP được xếp hàng gửi lại, màn hình giữ thông báo chung để không lộ Email có tồn tại hay không.
+- UC06, UC08: Nhập sai mật khẩu hiện tại khi đổi mật khẩu hoặc đổi Email chỉ báo lỗi, không tính vào bộ đếm tạm khóa đăng nhập.
 - UC06: Nhân sự đang dùng mật khẩu tạm được chọn "Đăng xuất" thay vì đổi. Lần đăng nhập sau vẫn bị yêu cầu đổi.
 - UC06: Đổi mật khẩu không ghi nhật ký.
 - UC07: Học viên tự sửa hồ sơ không ghi nhật ký. Dòng "Sửa hồ sơ Học viên" trong bảng Nhật ký thao tác chỉ áp khi Quản lý hoặc Lễ tân sửa (UC11).
 - UC07: Học viên dưới 16 tuổi thiếu người liên hệ khẩn cấp khi mua gói (UC15) hoặc đăng ký lớp (UC27) được chuyển tới UC07 kèm lời nhắc.
 - UC07, UC09, UC11: Thông báo lỗi dùng chung: "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp".
 - UC08: Hệ thống không lưu thông tin giấy tờ tùy thân. Lễ tân kiểm tra giấy tờ ngoài hệ thống.
-- UC08: SĐT mới phải khác SĐT hiện tại.
-- UC08: Học viên tự đổi SĐT thì mọi phiên bị thu hồi và phải đăng nhập lại bằng số mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên.
-- UC09: Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn SĐT nếu từ khóa là SĐT.
-- UC09: SĐT trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
-- UC09: SMS hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, tin được xếp hàng gửi lại.
+- UC08: Email mới phải khác Email hiện tại.
+- UC08: Học viên tự đổi Email thì mọi phiên bị thu hồi và phải đăng nhập lại bằng Email mới. Lễ tân đổi hộ thì ở lại hồ sơ thành viên.
+- UC09: Mở từ kết quả "Không tìm thấy thành viên" (UC10) thì điền sẵn Email hoặc SĐT nếu từ khóa khớp định dạng.
+- UC09: Email trùng tài khoản Học viên thì báo lỗi kèm liên kết tới hồ sơ. Trùng tài khoản nhân sự thì chỉ báo lỗi.
+- UC09: Email hướng dẫn kích hoạt gửi lỗi thì tài khoản vẫn được tạo, thư được xếp hàng gửi lại.
 - UC10: Tìm kiếm không phân biệt hoa thường. Từ khóa dài 3–100 ký tự.
 - UC10: Có hơn 20 kết quả thì hiện 20 dòng đầu kèm lời nhắc nhập cụ thể hơn.
 - UC10: Thành viên đã có lượt vào trong 30 phút gần nhất thì hệ thống hỏi "Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?" với nút "Ghi thêm" và "Hủy".
 - UC10: Ghi nhận lượt vào không ghi nhật ký.
 - UC11: Danh sách thành viên phân trang 20 dòng. Ngoài trạng thái gói và lớp đang học, có thêm bộ lọc trạng thái tài khoản.
 - UC11: Bộ lọc trạng thái gói có thêm giá trị "Chưa có gói". Đây chỉ là giá trị lọc, không phải trạng thái của gói.
-- UC11: Màn hình quản lý thành viên không sửa SĐT, mã thành viên và sự đồng ý cho AI.
-- UC12: Sửa nhân sự chỉ đổi họ tên và email. Vai trò và SĐT không sửa được.
+- UC11: Màn hình quản lý thành viên không sửa Email đăng nhập, mã thành viên và sự đồng ý cho AI.
+- UC12: Sửa nhân sự chỉ đổi họ tên và số điện thoại. Vai trò và Email đăng nhập không sửa được.
 - UC12: Mở khóa nhân sự không bắt buộc lý do. Sửa thông tin nhân sự không ghi nhật ký.
 - UC12: Đặt lại mật khẩu nhân sự có bước xác nhận và thu hồi mọi phiên của người đó.
-- UC12: Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua SMS hay email.
+- UC12: Mật khẩu tạm hiển thị một lần kèm nút "Sao chép", không gửi qua email.
 - UC12: "Huấn luyện viên còn buổi chưa diễn ra" gồm cả buổi Huấn luyện viên được gán dạy thay.
 - UC13: Lưu khi không có thay đổi thì báo "Không có thay đổi để lưu".
 - UC13: Quyền mới áp cho cả người đang đăng nhập, tính từ yêu cầu kế tiếp.
@@ -72,7 +72,7 @@
 - UC21: Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục.
 - UC21: Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần.
 - UC22: Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình.
-- UC22: Mở lại khóa Ngừng mở không cần kiểm tra trạng thái môn.
+- UC22: Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng.
 - UC23: Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu.
 - UC23: Bản xem trước đánh dấu "Đã bỏ qua ngày nghỉ" cho các ngày bị bỏ qua.
 - UC23, UC30: Thời lượng một buổi từ 30 đến 240 phút.
@@ -114,7 +114,7 @@
 - UC33: Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký.
 - UC34: Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email.
 - UC34: Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác.
-- UC35: Mã đơn có dạng "DH" + 8 chữ số và được dùng làm nội dung chuyển khoản.
+- UC35: Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng ID số; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn.
 - UC35: Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm.
 - UC35: Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ.
 - UC35: Webhook sai chữ ký chỉ ghi log kỹ thuật, không ghi nhật ký thao tác.
@@ -127,7 +127,7 @@
 - UC37: Chấp nhận đơn có số tiền không khớp thì ghi số tiền thực nhận. Phần chênh do nhân viên thống nhất với khách ngoài hệ thống.
 - UC37: "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần 180 ngày, giống trường hợp tiền về trễ tự hoàn tất.
 - UC37: Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi.
-- UC37: Số tiền hoàn lớn hơn 0, không vượt số tiền đã nhận, mặc định bằng số tiền đã nhận. Có thêm trường Ngày chuyển khoản, không được ở tương lai.
+- UC37: Số tiền hoàn bằng toàn bộ số tiền thực nhận của mục; không hoàn một phần. Ngày chuyển khoản không được ở tương lai.
 - UC37: Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số.
 - UC37: Ghi nhận hoàn tiền không gửi thông báo cho Học viên. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công.
 - UC38: Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng.
@@ -137,9 +137,9 @@
 - UC38: Học viên chỉ có "Tải PDF", không có "In".
 - UC39: Các thẻ số liệu trên màn hình tổng quan là đề xuất, SRS chỉ yêu cầu "dạng thẻ số liệu".
 - UC39: Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày.
-- UC39: Doanh thu tính theo ngày thanh toán. Khoản hoàn trừ vào ngày ghi nhận hoàn.
-- UC39: Tỷ lệ lấp đầy = số người đã thanh toán / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt.
-- UC39: "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người đã thanh toán dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê.
+- UC39: Doanh thu tính theo ngày thanh toán của khoản đã công nhận, gồm đơn Đã xử lý theo phương án Chấp nhận/Chuyển lớp đã hoàn tất. Chỉ khoản hoàn của doanh thu đã công nhận trừ vào ngày ghi nhận hoàn; hoàn trả trùng/chưa công nhận không ảnh hưởng doanh thu thuần.
+- UC39: Tỷ lệ lấp đầy = số người `ENROLLED` kể cả lớp miễn phí / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt.
+- UC39: "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người `ENROLLED` (kể cả lớp miễn phí) dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê.
 - UC39: Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp.
 - UC39: Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất.
 - UC39, UC40: Xem báo cáo và xem nhật ký không được ghi nhật ký.

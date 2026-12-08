@@ -14,7 +14,7 @@ post:
 refs: FR-3.1, FR-3.2, FR-3.3, FR-3.4, FR-3.5, FR-3.6, FR-3.7, BR-3, BR-4, BR-11, NFR-2, NFR-12, NFR-15, NFR-20
 main:
   - actor: Chọn "Thanh toán bằng QR" trên đơn vừa tạo.
-    system: Kiểm tra đơn còn Chờ thanh toán và còn hạn. Gọi Dịch vụ thanh toán tạo QR với số tiền, mã đơn và hạn bằng hạn của đơn.
+    system: Kiểm tra đơn còn Chờ thanh toán và còn hạn. Nếu đơn đã có QR thì trả lại QR cũ; nếu chưa có thì gọi Dịch vụ thanh toán tạo QR với số tiền, ID đơn và hạn bằng hạn của đơn.
   - actor: ""
     system: Hiển thị mã QR, số tiền, nội dung chuyển khoản (mã đơn), tên tài khoản nhận và đồng hồ đếm ngược tới hạn đơn. Không có nút làm mới.
   - actor: Khách quét QR bằng ứng dụng ngân hàng và chuyển khoản đúng số tiền.
@@ -72,7 +72,8 @@ exc:
     actor: ""
     system: Khi webhook tới đúng lúc Học viên hủy đơn (UC28) hoặc Lễ tân xác nhận thu tiền mặt (UC36), hệ thống khóa đơn và giữ thao tác ghi trước. Webhook ghi trước thì đơn Đã thanh toán, thao tác hủy hoặc thu tiền mặt bị từ chối. Hủy ghi trước thì khoản tiền xử lý như tiền về khi đơn đã hủy (đơn chuyển Cần xử lý). Thu tiền mặt ghi trước thì khoản tiền QR xử lý như trả trùng (giao dịch Trả trùng). Use case kết thúc.
 rules:
-  - Đơn hết hạn sau 15 phút, không làm mới. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).
+  - Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).
+  - Mã đơn chính thức vẫn là "DH" + 8 chữ số. Với payOS, `orderCode` là ID số của đơn; nội dung chuyển khoản là "DH" + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống ánh xạ ID này về mã đơn chính thức.
   - Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).
   - Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).
   - Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).

@@ -27,7 +27,7 @@ Backend: ASP.NET Core 10 (backend/)
    ▼
 PostgreSQL 17 (chạy bằng Docker)
 
-Backend còn gọi ra ngoài: payOS (VietQR), SMS, Email, AI (bản giả lập)
+Backend còn gọi ra ngoài: payOS (VietQR), Email (OTP + thông báo), AI (Gemini + bản giả lập dự phòng)
 ```
 
 Một request đi theo đường: **Trình duyệt → Controller → Service → Repository → Database**, rồi kết quả đi ngược lại.
@@ -122,7 +122,7 @@ cd frontend && npm run lint
 |---|---|---|
 | `SCMS.Api` | Controllers, `Program.cs`, cấu hình | Trình duyệt |
 | `SCMS.Business` | Services (nghiệp vụ), validator, DTO | Api |
-| `SCMS.Data` | `AppDbContext`, Repositories, migration | Business |
+| `SCMS.Data` | `AppDbContext`, Repositories | Business |
 | `SCMS.Domain` | Entity (`User`, `Class`, `Order`…), enum | Cả ba |
 
 **Lệnh thường dùng:**
@@ -155,9 +155,9 @@ public class ClassesController : ControllerBase
     }
 
     [HttpPost("{classId}/enrollments")]
-    public async Task<IActionResult> Enroll(long classId)
+    public async Task<IActionResult> Enroll(int classId)
     {
-        long memberId = User.GetUserId();               // lấy từ JWT
+        int memberId = User.GetUserId();                // lấy từ JWT
         var result = await _classService.EnrollAsync(classId, memberId);
         return Ok(result);
     }
@@ -179,7 +179,7 @@ public class ClassService : IClassService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<EnrollmentDto> EnrollAsync(long classId, long memberId)
+    public async Task<EnrollmentDto> EnrollAsync(int classId, int memberId)
     {
         var cls = await _classes.GetByIdAsync(classId)
                   ?? throw new NotFoundException("Không tìm thấy lớp");
@@ -223,34 +223,29 @@ services.AddScoped<IClassService, ClassService>();         // trong AddBusiness
 
 | Khái niệm | Ý nghĩa | Trong Kinetra |
 |---|---|---|
-| Entity | Lớp C# ứng với một bảng | `Class` ↔ bảng `classes` |
-| `DbContext` | Cửa vào database, theo dõi thay đổi | `AppDbContext` |
+| Entity | Lớp C# ứng với một bảng | `Class` ↔ bảng `classes` (41 entity trong `SCMS.Domain/Entities/`) |
+| `DbContext` | Cửa vào database, theo dõi thay đổi | `AppDbContext` (gồm cả `IUnitOfWork`) |
 | `DbSet<T>` | Một bảng trong `DbContext` | `public DbSet<Class> Classes { get; set; }` |
-| Configuration | Cấu hình cột, khóa, index | `Configurations/ClassConfiguration.cs` |
-| Migration | File mô tả thay đổi cấu trúc database | Sinh bằng lệnh, commit vào Git |
+| Schema & Migration | Thiết kế **DB-First**: sửa `schema.sql` + viết SQL nâng cấp | `docs/db/v1.3-2026-12-06/schema.sql` & `docs/db/migrations/` |
 
 **Truy vấn mẫu trong repository:**
 
 ```csharp
-public async Task<List<ClassListItem>> GetOpenClassesAsync(long subjectId)
+public async Task<List<ClassListItem>> GetOpenClassesAsync(int sportId)
 {
     return await _db.Classes
         .AsNoTracking()                              // chỉ đọc thì thêm dòng này
-        .Where(c => c.SubjectId == subjectId && c.Status == ClassStatus.Open)
-        .Select(c => new ClassListItem(c.Id, c.Name, c.Capacity))
+        .Where(c => c.DeletedAt == null && c.Course.SportId == sportId && c.Status == "OPEN")
+        .Select(c => new ClassListItem(c.Id, c.Name, c.MaxStudents))
         .ToListAsync();
 }
 ```
 
-**Migration** (cài công cụ một lần: `dotnet tool install --global dotnet-ef`):
+**Cập nhật database theo quy trình DB-First:**
 
-```bash
-cd backend
-dotnet ef migrations add AddClasses --project src/SCMS.Data --startup-project src/SCMS.Api
-dotnet ef database update            --project src/SCMS.Data --startup-project src/SCMS.Api
-```
-
-Mỗi lần đổi entity thì tạo một migration mới, đặt tên rõ ràng, và commit cùng code.
+- **Máy mới cài lần đầu:** nạp thẳng `docs/db/v1.3-2026-12-06/schema.sql` vào PostgreSQL 17.
+- **Máy đã có bản DB cũ:** chạy script nâng cấp idempotent trong `docs/db/migrations/` (xem `docs/db/migrations/README.md`).
+- Khi cần đồng bộ lại Entity/`AppDbContext` sau khi đổi schema, chạy `dotnet ef dbcontext scaffold` và giữ nguyên 6 quy tắc tùy biến trong `AppDbContext.cs` (đã có `AppDbContextModelTests` bảo vệ, xem `backend/AGENTS.md`).
 
 ### 3.5 Unit of Work · Đã có (`IUnitOfWork`)
 
@@ -267,7 +262,7 @@ public interface IUnitOfWork
 }
 ```
 
-### 3.6 FluentValidation · Sẽ cài
+### 3.6 FluentValidation · Đã dùng cho API xác thực
 
 **Là gì:** viết quy tắc kiểm tra dữ liệu đầu vào thành class riêng, dễ đọc hơn `if` rải rác.
 
@@ -285,14 +280,14 @@ public class CreateClassRequestValidator : AbstractValidator<CreateClassRequest>
 
 Nghiệp vụ cần đọc database (ví dụ "phòng còn trống không") thì để trong service, không để trong validator.
 
-### 3.7 JWT + refresh token · Sẽ cài (Đạt phụ trách)
+### 3.7 JWT + refresh token
 
 **Là gì:** sau khi đăng nhập, server trả về:
 
 - **Access token (JWT):** chuỗi có chữ ký, chứa id người dùng và vai trò, sống ngắn (ví dụ 15 phút). Frontend gửi kèm mọi request trong header `Authorization: Bearer <token>`.
 - **Refresh token:** sống dài hơn, chỉ dùng để xin access token mới khi cái cũ hết hạn.
 
-Server không cần lưu phiên đăng nhập. Chỉ cần kiểm tra chữ ký của token là biết ai đang gọi.
+Máy chủ lưu bản băm của refresh token trong `refresh_tokens`. Mỗi access token gắn với một bản ghi phiên. API kiểm tra phiên và trạng thái tài khoản sau khi xác minh chữ ký để việc thu hồi có hiệu lực ngay.
 
 ### 3.8 Phân quyền bằng `[RequirePermission]` · Sẽ làm (Đạt phụ trách)
 
@@ -301,21 +296,21 @@ Server không cần lưu phiên đăng nhập. Chỉ cần kiểm tra chữ ký 
 ```csharp
 [HttpPost("{orderId}/cash")]
 [RequirePermission("payment.cash")]          // chỉ ai có quyền thu tiền mặt mới gọi được
-public async Task<IActionResult> PayCash(long orderId) { ... }
+public async Task<IActionResult> PayCash(int orderId) { ... }
 ```
 
 Quy tắc kiểu "chỉ xem lớp mình dạy" hay "chỉ xem dữ liệu của mình" thì kiểm tra trong service.
 
-### 3.9 OpenAPI và Swagger · OpenAPI đã cài
+### 3.9 OpenAPI và Swagger UI
 
 **Là gì:** **OpenAPI** là bản mô tả toàn bộ API (đường dẫn, tham số, dữ liệu trả về) dạng JSON, ASP.NET Core tự sinh từ code. **Swagger UI** là trang web để đọc và bấm thử API.
 
 - Bản mô tả: `http://localhost:5012/openapi/v1.json` (chỉ bật ở môi trường Development).
-- Swagger UI sẽ cài thêm (gói Swashbuckle hoặc Scalar) khi bắt đầu viết API.
+- Swagger UI ở `http://localhost:5012/swagger` trong môi trường Development. Nút **Authorize** nhận `accessToken` và tự gắn header Bearer khi gọi các API yêu cầu đăng nhập.
 
 **Cách nhóm dùng:** đầu mỗi tuần BE và FE chốt API dựa trên file này. FE dựa vào đó để khai báo kiểu TypeScript và làm trước với dữ liệu giả.
 
-### 3.10 Hangfire · Sẽ cài
+### 3.10 Hangfire · Đã dùng cho email quên mật khẩu
 
 **Là gì:** chạy **tác vụ nền** theo lịch hoặc theo hẹn giờ, không cần ai bấm. Hàng đợi lưu ngay trong PostgreSQL, nên không cần cài thêm Redis.
 
@@ -333,7 +328,7 @@ BackgroundJob.Schedule<IOrderService>(s => s.ExpireAsync(orderId), TimeSpan.From
 RecurringJob.AddOrUpdate<IAttendanceService>("close-attendance", s => s.CloseTodayAsync(), "59 23 * * *");
 ```
 
-Có trang quản trị `/hangfire` để xem job chạy hay lỗi.
+Email quên mật khẩu dùng hàng đợi Hangfire khi bật SMTP. Các tác vụ nền còn lại nằm trong kế hoạch triển khai.
 
 ### 3.11 Serilog · Sẽ cài
 
@@ -350,15 +345,15 @@ Không ghi mật khẩu, OTP hay token vào log.
 - **QuestPDF:** tạo file **PDF** bằng code C#. Dùng cho **biên nhận thanh toán**.
 - **ClosedXML:** tạo file **Excel**. Dùng cho **xuất báo cáo** doanh thu, danh sách học viên.
 
-### 3.13 Mapperly hoặc AutoMapper · Chưa chốt
+### 3.13 Mapping Entity ↔ DTO · Đã chốt (viết tay)
 
-**Là gì:** tự chép dữ liệu từ entity sang DTO (đối tượng trả về cho frontend). Mapperly sinh code lúc biên dịch nên nhanh và dễ gỡ lỗi. Với nhóm mới học, **viết tay hàm `From(...)`** như `EnrollmentDto.From(enrollment)` cũng hoàn toàn ổn.
+Nhóm **không dùng AutoMapper** để tránh lỗi ẩn lúc chạy và giữ code rõ ràng cho người mới học C#. Mỗi DTO viết sẵn hàm static `From(...)` tường minh (ví dụ `ClassDto.From(entity)`).
 
 ---
 
 ## 4. Cơ sở dữ liệu: PostgreSQL 17 · Đã cài (qua Docker)
 
-**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.1-2026-12-02/scms.dbml` và `docs/db/v1.1-2026-12-02/README.md`).
+**Là gì:** hệ quản trị cơ sở dữ liệu quan hệ, miễn phí, mạnh. Thiết kế có 42 bảng (xem `docs/db/v1.3-2026-12-06/scms.dbml` và `docs/db/v1.3-2026-12-06/README.md`).
 
 **Chạy:**
 
@@ -375,7 +370,7 @@ docker compose down -v     # tắt và XÓA dữ liệu
 | Ràng buộc loại trừ `btree_gist` trên `sessions` | Hai buổi học trùng phòng hoặc trùng huấn luyện viên |
 | Unique một phần trên `enrollments` | Một học viên đăng ký trùng một lớp |
 | `payments.provider_txn_id` unique | Webhook gửi lặp làm ghi tiền hai lần |
-| `xmin` làm RowVersion trên `classes`, `orders` | Hai người cùng sửa một bản ghi, người sau ghi đè người trước |
+| `xmin` làm RowVersion trên `classes`, `orders`, `payments`, `system_settings` | Hai người cùng sửa một bản ghi, người sau ghi đè người trước |
 | Trigger cấm sửa, xóa `audit_logs`, `invoices` | Sửa nhật ký hoặc biên nhận sau khi đã tạo |
 
 **Xem dữ liệu:** dùng DBeaver, pgAdmin hoặc extension database trong VS Code / Rider, kết nối `localhost:5432`, user `scms`.
@@ -389,9 +384,8 @@ Mọi dịch vụ ngoài đều đi qua **interface**, kèm một **bản giả 
 | Interface | Bản thật | Bản giả lập làm gì |
 |---|---|---|
 | `IPaymentGateway` | payOS (VietQR) | Tạo mã QR giả, có API giả lập "đã nhận tiền" |
-| `ISmsSender` | eSMS (có Sandbox) | In OTP ra log thay vì gửi SMS |
-| `IEmailSender` | SMTP | Ghi email ra log hoặc thư mục |
-| `IAiClient` | Chưa chọn | Trả gợi ý bài tập mẫu (đồ án chỉ làm bản này) |
+| `IEmailSender` | MailKit gửi SMTP với STARTTLS (ví dụ Gmail App Password) | Ghi thư `.eml` vào thư mục pickup riêng trong Development |
+| `IAiClient` | Gemini API (`gemini-3.5-flash-lite` + File Search trên 10 giáo trình PDF) | Tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey` |
 
 Đổi giữa bản thật và bản giả lập chỉ cần sửa dòng đăng ký DI. Không phải sửa service.
 
@@ -469,10 +463,10 @@ ASP.NET Core đọc cấu hình theo thứ tự, file sau ghi đè file trước
 | | oxlint | Đã cài | Soát lỗi code |
 | Backend | ASP.NET Core 10 | Đã cài | Web API |
 | | EF Core + Npgsql | Đã cài | Đọc, ghi database |
-| | FluentValidation | Sẽ cài | Kiểm tra dữ liệu vào |
-| | JWT + refresh token | Sẽ cài | Đăng nhập |
-| | OpenAPI / Swagger UI | OpenAPI đã cài | Mô tả và thử API |
-| | Hangfire | Sẽ cài | Tác vụ nền |
+| | FluentValidation | Đã cài | Kiểm tra dữ liệu đầu vào của API xác thực |
+| | JWT + refresh token | Đã cài | Đăng nhập và quản lý phiên |
+| | OpenAPI / Swagger UI | Đã cài | Mô tả và thử API trong Development |
+| | Hangfire | Đã cài cho email quên mật khẩu | Hàng đợi và thử lại email qua SMTP |
 | | Serilog | Sẽ cài | Ghi log |
 | | QuestPDF, ClosedXML | Sẽ cài | Biên nhận PDF, báo cáo Excel |
 | Database | PostgreSQL 17 | Đã cài (Docker) | Lưu dữ liệu |

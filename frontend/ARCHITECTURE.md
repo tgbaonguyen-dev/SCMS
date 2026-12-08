@@ -54,7 +54,7 @@ frontend/
     ├── lib/                       # Lớp bao bọc (adapter) cho thư viện bên thứ 3 — dễ thay thế khi nâng cấp
     │   ├── http/                  # HTTP client, gắn Bearer token, tự refresh token, map lỗi API chuẩn
     │   ├── query/                 # Khởi tạo QueryClient & tập trung queryKeys
-    │   └── validation/            # Quy tắc validate dùng chung theo Bảng 2-8 SRS (SĐT 10 số, MK 8–64, OTP 6 số, lý do 5–500...)
+    │   └── validation/            # Quy tắc validate dùng chung theo Bảng 2-8 SRS (Email, SĐT 10 số tùy chọn, MK 8–64, OTP 6 số, lý do 5–500...)
     │
     ├── types/                     # Kiểu dữ liệu dùng chung toàn app (ApiResponse, PaginatedResult, Role, PermissionCode, Statuses)
     ├── utils/                     # Hàm thuần (pure functions): formatVnd, formatDateVN (dd/mm/yyyy UTC+7), calculateAge (<16), cn()
@@ -72,7 +72,7 @@ frontend/
     │
     ├── features/                  # ⭐ NGHIỆP VỤ CỐT LÕI — chia theo 12 domain khớp SRS & ERD
     │   ├── auth/                  # UC01–UC06: Đăng ký, Kích hoạt, Đăng nhập, Đăng xuất, Quên/Đổi mật khẩu
-    │   ├── members/               # UC07–UC11, UC50: Hồ sơ Member, Đổi SĐT, Đăng ký hộ, Tra cứu & Lượt vào, Quản lý Member, Sức khỏe PAR-Q+ & Chỉ số cơ thể
+    │   ├── members/               # UC07–UC11, UC50: Hồ sơ Member, Đổi email, Đăng ký hộ, Tra cứu & Lượt vào, Quản lý Member, Sức khỏe PAR-Q+ & Chỉ số cơ thể
     │   ├── membership/            # UC14–UC16: Danh mục gói, Mua/Bán gói nối tiếp (trần 180 ngày), Cộng bù ngày
     │   ├── catalog/               # UC20–UC22: Môn học, Phòng & Thiết bị, Khóa học & Đề cương
     │   ├── scheduling/            # UC19, UC23–UC34: Lớp công khai, Tạo lớp & sinh lịch, Chặn phòng, Ngày nghỉ, Đăng ký/Hủy lớp, Lịch, Đổi buổi/Coach/Dạy thay, Hủy lớp & Chọn phương án
@@ -167,8 +167,8 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 |---|---|---|---|---|---|
 | A01 | Đăng nhập *(gồm state khóa 15p & lỗi nhập)* | `pages/auth/LoginPage.tsx` | `/login` | `auth` | UC03 |
 | A02 | Đăng ký (3 bước: Thông tin → OTP → Đặt MK) | `pages/auth/RegisterPage.tsx` | `/register` | `auth` | UC01 |
-| A03 | Kích hoạt tài khoản (3 bước: SĐT → OTP → MK) | `pages/auth/ActivateAccountPage.tsx` | `/activate` | `auth` | UC02 |
-| A04 | Quên mật khẩu (3 bước: SĐT → OTP → MK mới) | `pages/auth/ForgotPasswordPage.tsx` | `/forgot-password` | `auth` | UC05 |
+| A03 | Kích hoạt tài khoản (3 bước: Email → OTP → MK) | `pages/auth/ActivateAccountPage.tsx` | `/activate` | `auth` | UC02 |
+| A04 | Quên mật khẩu (3 bước: Email → OTP → MK mới) | `pages/auth/ForgotPasswordPage.tsx` | `/forgot-password` | `auth` | UC05 |
 | A05 | Đổi mật khẩu *(gồm state bắt buộc lần đầu)* | `pages/auth/ChangePasswordPage.tsx` | `/change-password` | `auth` | UC06 |
 | — | Đăng xuất *(action trên menu tài khoản)* | `features/auth/hooks/useLogout.ts` | — | `auth` | UC04 |
 
@@ -178,7 +178,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 |---|---|---|---|---|---|
 | M01 | Trang chủ Member *(gồm empty state tài khoản mới)* | `pages/member/MemberHomePage.tsx` | `/member` | `scheduling`, `membership`, `payments` | — |
 | M02 | Hồ sơ của tôi (PAR-Q+, chấn thương, người liên hệ, AI consent) | `pages/member/MemberProfilePage.tsx` | `/member/profile` | `members` | UC07 |
-| M03 | Đổi số điện thoại *(Modal)* | `features/members/components/ChangePhoneModal.tsx` | *(mở từ M02)* | `members` | UC08 |
+| M03 | Đổi email *(Modal)* | `features/members/components/ChangeEmailModal.tsx` | *(mở từ M02)* | `members` | UC08 |
 | M04 | Gói của tôi | `pages/member/MyMembershipsPage.tsx` | `/member/memberships` | `membership` | UC15 |
 | M05 | Xác nhận mua gói | `pages/member/BuyMembershipConfirmPage.tsx` | `/member/memberships/checkout` | `membership`, `payments` | UC15 |
 | M06 | Thanh toán QR *(4 state: Chờ, Thành công, Hết hạn, Bất thường)* | `pages/member/QrPaymentPage.tsx` | `/member/payments/:orderId/qr` | `payments` | UC35 |
@@ -190,20 +190,33 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | M12 | Phiếu hỗ trợ của tôi | `pages/member/MySupportTicketsPage.tsx` | `/member/support` | `support` | UC17 |
 | M13 | Sức khỏe & Chỉ số cơ thể *(gồm empty state)* | `pages/member/HealthMetricsPage.tsx` | `/member/health` | `members` | UC50 |
 
+**Hiện trạng M02, M03 (`SCMS-24`, PR `#63`; xem `docs/HANDOFF.md` mục 3b):**
+
+- `pages/member/MemberProfilePage.tsx` tải và lưu hồ sơ qua `features/members/api/memberProfileApi.ts` (API thật). Trạng thái tải/lỗi/rỗng ở `components/ProfileLoadState.tsx`; kiểm tra trường UC07 ở `schemas/memberProfileValidation.ts` (hàm TypeScript thuần).
+- `components/HealthDeclarationSection.tsx` sửa PAR-Q+; `schemas/healthDeclaration.ts` giữ các quy tắc: câu 8 chỉ cho Nữ, mảng 9 `boolean | null` theo vị trí, số câu hiển thị theo vị trí chuẩn, và chỉ gửi `healthDeclaration`/`healthNote` khi Học viên tự sửa khai báo (so với bản đã tải). Backend vẫn xóa index 7 của Nam/Khác khi lưu (`HANDOFF.md` mục 3b). Form bị khóa khi đang lưu vì phản hồi `PUT` ghi đè form. Mock (`VITE_USE_MOCK_API=true`) lưu hồ sơ ở khóa `scms.mock.member.profile.v2`; dữ liệu `v1` dùng khóa câu 8–9 cũ nên không đọc, không chuyển đổi và không xóa. Không tính `hasHealthFlag` ở frontend khi dùng API thật. Các trường hồ sơ khác phải gửi đủ vì `PUT` ghi đè.
+- `components/ChangeEmailModal.tsx` (M03) chờ `POST /api/users/me/change-email/send-otp` và `/confirm` (`SCMS-20`, chưa có trên backend). Chỉ giả lập khi `VITE_USE_MOCK_API=true`, không phụ thuộc `VITE_USE_MOCK_PAYMENTS`.
+
+**Hiện trạng P04, M04, M05, M12 (`SCMS-32`, PR `#72`; xem `docs/HANDOFF.md` mục 3c):**
+
+- `MemberPortalProvider` có `plansStatus`/`reloadPlans` và `membershipsStatus`/`reloadMemberships`; lịch sử gói gắn với id Học viên để tài khoản khác trong cùng tab không thấy. Bootstrap, đọc gói và các thao tác có `await` rồi ghi state so lần đăng nhập (`signInId`) với phiên đang lưu, khác thì bỏ; phần thao tác chưa được chạy thử (`HANDOFF.md` mục 3c). Bootstrap thêm số thế hệ `portalLoad`: mọi lần ghi sau `await`, kể cả `finally`, phải qua `isCurrent()`. Số ngày còn lại tính gồm ngày hết hạn theo ngày Việt Nam. Mọi state riêng được đặt lại trong lúc render khi lần đăng nhập đổi: **state riêng mới của provider phải thêm vào khối reset**. Ngày gói định dạng bằng `formatMembershipDate`, không qua `Date`.
+- `features/membership/api/membershipApi.ts`: `isMembershipPurchaseAvailable` chỉ đúng khi `VITE_USE_MOCK_API=true`. Sai thì M05 chỉ xem trước, không gọi `purchase`. Trạng thái lạ từ API thành `Unknown`; giá xem trước lấy từ phản hồi preview.
+- M05 chỉ dùng preview của đúng gói đang chọn (hủy request cũ, không tự ước tính khi dùng API thật); preview được gửi lại một lần sau khi làm mới token.
+- M12 không dùng cache phiếu của provider khi chạy API thật: danh sách phân trang ở máy chủ, chi tiết qua `features/support/hooks/useSupportTicketThread.ts` (theo id phiếu), cả trang tạo lại theo id người dùng. `supportApi.ts` có thêm `getAllFacilityRoomsApi`, `getFacilityRoomDetailApi`; adapter phòng của `SCMS-40` có thể thay sau. Giới hạn nhập `UC17` ở `TICKET_LIMITS` (`support.types.ts`; `C09` chưa dùng); M12 không đặt `maxLength` mà báo lỗi tại trường. M12 làm mới danh sách và phiếu đang mở **luôn đi cùng nhau** qua `refresh()`; trạng thái hiển thị là trạng thái đi xa hơn giữa hai lần đọc (vòng đời một chiều). Danh sách cũ của cùng bộ lọc được giữ khi đang đọc lại hoặc đọc lỗi. `ActionResult.fieldErrors` mang lỗi theo trường.
+
 ### 4.4. Lễ tân (Receptionist — Manager dùng chung) — `src/pages/reception/` (`DashboardLayout`)
 
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Quyền RBAC | Feature chính | Use Case |
 |---|---|---|---|---|---|---|
-| R01 | Quầy: tra cứu thành viên & ghi lượt vào | `pages/reception/MemberLookupPage.tsx` | `/reception` | `member.view`, `checkin.create` | `members` | UC10 |
-| R02 | Hồ sơ thành viên *(ẩn thông tin sức khỏe với Lễ tân)* | `pages/reception/MemberDetailPage.tsx` | `/reception/members/:memberId` | `member.view`, `member.edit`, `member.lock`, `member.change_phone`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
-| R03 | Thêm thành viên (đăng ký hộ) | `pages/reception/RegisterMemberPage.tsx` | `/reception/members/new` | `member.register` | `members` | UC09 |
-| R04 | Bán gói hộ | `pages/reception/SellMembershipPage.tsx` | `/reception/members/:memberId/sell-plan` | `membership.sell`, `payment.qr`, `payment.cash` | `membership`, `payments` | UC15 |
+| R01 | Quầy: tra cứu thành viên & ghi lượt vào *(chờ API tìm thành viên)* | `pages/reception/MemberLookupPage.tsx` *(dự kiến)* | `/reception` *(khung quầy hiện có)* | `member.view`, `checkin.create` | `members` | UC10 |
+| R02 | Hồ sơ thành viên *(chờ API nghiệp vụ)* | `pages/reception/MemberDetailPage.tsx` *(dự kiến)* | `/reception/members/:memberId` *(chưa đăng ký)* | `member.view`, `member.edit`, `member.lock`, `member.change_email`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
+| R03 | Thêm thành viên (đăng ký hộ) **Bị chặn, chưa triển khai** | `pages/reception/RegisterMemberPage.tsx` *(dự kiến)* | `/reception/members/new` *(chưa đăng ký)* | `member.register` | `members` | UC09 |
+| R04 | Bán gói hộ *(chờ chọn thành viên và thanh toán)* | `pages/reception/SellMembershipPage.tsx` *(dự kiến)* | `/reception/members/:memberId/sell-plan` *(chưa đăng ký)* | `membership.sell`, `payment.qr`, `payment.cash` | `membership`, `payments` | UC15 |
 | R05 | Đăng ký lớp hộ *(gồm state trùng môn/lịch)* | `pages/reception/EnrollClassOnBehalfPage.tsx` | `/reception/members/:memberId/enroll` | `enrollment.create`, `payment.qr`, `payment.cash` | `scheduling`, `payments` | UC27 |
 | R06 | Thu tiền mặt *(Modal)* | `features/payments/components/CashPaymentModal.tsx` | *(mở từ R04/R05/R07)* | `payment.cash` | `payments` | UC36 |
 | R07 | Đơn và biên nhận (in/PDF/hủy/điều chỉnh) | `pages/reception/OrdersReceiptsPage.tsx` | `/reception/receipts` | `receipt.print`, `receipt.void` | `payments` | UC38 |
 | R08 | Cần xử lý *(đơn bất thường, trả trùng, chờ hoàn)* | `pages/reception/PaymentResolutionPage.tsx` | `/reception/resolutions` | `payment.resolve`, `refund.record` | `payments`, `scheduling` | UC37 |
 | R09 | Điểm danh hộ | `pages/reception/AttendanceOnBehalfPage.tsx` | `/reception/attendance` | `attendance.on_behalf`, `schedule.view_all` | `training`, `scheduling` | UC42 |
-| R10 | Phiếu hỗ trợ (hàng đợi, phản hồi, tạo hộ) | `pages/reception/SupportQueuePage.tsx` | `/reception/support` | `ticket.handle`, `ticket.facility` | `support` | UC17 |
+| R10 | Hàng đợi và chi tiết phiếu hỗ trợ (chỉ đọc) | `pages/reception/SupportQueuePage.tsx` | `/reception/support` | `ticket.handle` | `support` | UC17 |
 | R11 | Chốt quỹ tiền mặt trong ngày | `pages/reception/DailyCashReportPage.tsx` | `/reception/cash-summary` | `report.cash_own` | `reporting` | UC39 |
 
 ### 4.5. Huấn luyện viên (Coach) — `src/pages/coach/` (`DashboardLayout`)
@@ -217,8 +230,14 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | C05 | Gợi ý bài tập AI *(4 state: Chuẩn, Loading, Chưa consent, Hết 20 lượt)* | `pages/coach/AiRecommendationPage.tsx` | `/coach/classes/:classId/ai` | `ai.recommend` | `ai`, `training` | UC49 |
 | C06 | Hồ sơ học viên trong lớp *(PAR-Q+, chỉ số cơ thể, nhận xét)* | `pages/coach/StudentClassProfilePage.tsx` | `/coach/classes/:classId/students/:memberId` | `progress.note`, `injury.view` | `training`, `members` | UC45, UC50 |
 | C07 | Gửi thông báo & bài tập *(Modal)* | `features/training/components/SendClassMessageModal.tsx` | *(mở từ C02)* | `message.send`, `message.email` | `training` | UC46 |
-| C08 | Hồ sơ Coach của tôi | `pages/coach/CoachProfilePage.tsx` | `/coach/profile` | `coach_profile.edit_own` | `training` | UC18 |
-| C09 | Báo hỏng thiết bị *(Modal)* | `features/support/components/ReportFacilityIssueModal.tsx` | *(mở từ C01/C02/sidebar)* | `ticket.facility` | `support` | UC17 |
+| C08 | Hồ sơ Huấn luyện viên của tôi *(đã triển khai trên nhánh SCMS-27)* | `pages/coach/CoachProfilePage.tsx` | `/coach/profile` | Vai trò HLV để xem, `coach_profile.edit_own` để sửa | `training` | UC18 |
+| C09 | Báo hỏng thiết bị *(Modal)* | `features/support/components/ReportFacilityIssueModal.tsx` | *(modal đã có; đã chốt mở từ sidebar Cổng HLV & tiêu đề nhập tay, chờ gắn ở PR sau)* | `ticket.facility` | `support` | UC17 |
+
+### Cổng HLV sau SCMS-78 (07/12/2026)
+
+- Quy tắc thuần của `C03`/`R09` nằm ở `features/training/utils/sessionRecording.ts` (giới hạn kết quả khớp validator backend, lý do khóa buổi, buổi mặc định). Định nghĩa 14 chỉ số cơ thể và hàm dựng payload nằm ở `features/training/utils/bodyMeasurementForm.ts`; `PUT /api/body-measurements/{id}` thay thế toàn bộ bản ghi nên mọi form sửa chỉ số phải mang đủ 14 trường.
+- Nút "Báo hỏng thiết bị" của Coach được dựng trong `layouts/DashboardLayout/InternalPortalLayout.tsx` và dùng `ReportFacilityIssueModal`.
+- E2E: `e2e/helpers/auth.ts` có `getApiToken` và `loginCached` (giới hạn đăng nhập 30 lần/phút/IP của backend); bộ SCMS-78 nằm riêng ở `e2e/scms78/` và chỉ chạy qua `npm run test:e2e:scms78` (script tự dựng DB/backend dùng một lần, fixture SQL ở `e2e/scms78/fixtures/` có chốt từ chối DB không thuộc lần chạy); `npm run test:e2e` chỉ chạy các spec dùng chung, không đổi dữ liệu. `npm run test:e2e:all` chạy cả hai bộ trên một stack do runner sở hữu.
 
 ### 4.6. Quản lý (Center Manager) — `src/pages/manager/` (`DashboardLayout`)
 
@@ -250,7 +269,45 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Feature chính |
 |---|---|---|---|---|
 | X01 | Trung tâm thông báo | `pages/shared/NotificationsPage.tsx` | `/notifications` | `notifications` |
-| X02 | Trang lỗi hệ thống (403 / 404 / 500) | `pages/shared/ErrorPage.tsx` | `/403`, `/500`, `*` | `components/feedback` |
+| X02 | Trang lỗi hệ thống (403 / 404 / 500) | `pages/shared/ErrorPage.tsx` | `/403`, `/404`, `/500`, `*` | `components/feedback` |
+
+`feat/frontend-foundation` dùng History API hiện có. Router lưu state của màn hình theo từng entry để giữ tham số khi Back/Forward. `PageErrorBoundary` hiển thị X02 nếu lỗi React làm ứng dụng không dựng được trang, hoặc khi lượt đọc dữ liệu qua `useManagementQuery` của cổng nội bộ trả `403 FORBIDDEN`; lượt đọc phụ khai báo `auxiliary` (bộ lọc lớp ở G02) báo lỗi tại chỗ. Back/Forward và các liên kết trên X02 đặt lại boundary. Lượt ghi bị từ chối vẫn xử lý tại màn đang mở. Lỗi tải dữ liệu, lỗi biểu mẫu và lỗi nghiệp vụ có thể phục hồi tiếp tục được xử lý tại màn hình.
+
+### Nền tảng phiên và cổng nội bộ
+
+- HTTP client dùng `refreshTokenApi` của Auth với cặp token xoay vòng, giữ phiên trong `localStorage` và đồng bộ với `AuthProvider`. Các request cùng phiên chia sẻ một lần refresh, kể cả giữa nhiều tab (Web Locks `scms.auth.refresh`); mỗi lần đăng nhập có `signInId` để phân biệt xoay token với đăng xuất hoặc đổi tài khoản. Chỉ yêu cầu đọc GET tự thử lại một lần, gồm tải tệp. Sau khi refresh bị từ chối dứt điểm, người dùng về A01. `PASSWORD_CHANGE_REQUIRED` đưa về A05. Đăng xuất khi access token đã hết hạn sẽ xoay token một lần dưới cùng khóa rồi thu hồi phiên; nếu máy chủ không xác nhận được, giao diện báo phiên chỉ được xóa trên thiết bị. HTTP client vẫn trả lỗi có cấu trúc cho các màn nghiệp vụ.
+- `config/portalAccess.ts` khai báo các route nội bộ hiện có. `InternalPortalRoute` và `InternalPortalLayout` dùng chung quy tắc này để mở màn và lọc menu. Route cố định kiểm tra vai trò. Route có quyền động dùng `/api/auth/me` khi vào portal hoặc đổi token, ẩn mục yêu cầu quyền khi chưa xác minh được. Khi xoay token trong cùng lần đăng nhập, trang đã được cấp quyền vẫn giữ nguyên trong lúc kiểm tra lại; bị thu hồi hoặc kiểm tra lỗi thì bị gỡ. `managerManagementNav` chỉ là lớp tương thích đọc từ `portalAccess`. Backend chịu trách nhiệm kiểm tra quyền và phạm vi dữ liệu. Thực thi quyền động ở API nghiệp vụ phụ thuộc SCMS-18.
+- `InternalPortalLayout` dùng `DashboardLayout` cho ba cổng. G02–G04 giữ nguyên URL và dùng cùng menu Quản lý. `C04` (`/coach/plans`) và `C05` (`/coach/ai-recommendations`) nằm trong menu HLV; Quản lý mở được bằng URL trực tiếp (`directAccess`) và thấy menu của cổng Quản lý. `CoachPortalLayout` chỉ còn phần tiêu đề trang. Topbar có vị trí lắp chuông thông báo khi hành vi X01 của nhân sự được thống nhất. Chỉ đăng ký route và menu khi tính năng tương ứng có mặt.
+
+### Hồ sơ Huấn luyện viên và đăng ký hộ (SCMS-27)
+
+- `C08` dùng `ROUTES.COACH.PROFILE`, được khai báo trong `portalAccess.ts` và được `AppRouter` dựng qua `InternalPortalRoute`. Adapter `features/training/api/coachProfileApi.ts` dùng HTTP client chung để tải GET `/api/coaches/me/profile` và lưu PUT `/api/coaches/{id}/profile` theo ID từ hồ sơ đã tải.
+- C08 kiểm tra quyền ở thao tác sửa. Trang đối chiếu tài khoản và quyền `coach_profile.edit_own` qua `/api/auth/me` khi mở và trước khi gửi PUT. HLV vẫn đọc được hồ sơ khi thiếu quyền hoặc khi lần kiểm tra lúc mở trang thất bại. Khi phát hiện quyền đã bị thu hồi trước khi lưu, trang chuyển về chỉ đọc và chặn gửi PUT. Backend hiện chỉ kiểm tra vai trò và chủ hồ sơ cho thao tác ghi. Việc thực thi quyền động ở endpoint còn chờ tích hợp RBAC.
+- C08 kiểm tra dữ liệu chỉnh sửa theo các giới hạn UC18 và cho phép giữ giá trị cũ mà Backend đã chấp nhận. Trang hiển thị và giữ `avatarUrl` hiện có khi lưu. API chưa cung cấp tải ảnh và `CoachProfileDto` chưa trả điểm trung bình hoặc số lượt đánh giá. Bộ chọn ảnh công khai thuộc phạm vi SCMS-38.
+- Playwright đã kiểm chứng điều hướng từ menu và URL trực tiếp, 401/403, chặn ghi hồ sơ HLV khác, hủy bản nháp, kiểm tra biểu mẫu, lưu rồi tải lại và thu hồi quyền trong lúc sửa. Các ca dùng Backend thật và PostgreSQL 17 cách ly.
+- `R03` bị chặn và chưa triển khai. OpenAPI trên baseline `e6a6b01` thiếu POST `/api/members/register-on-behalf` (SCMS-17) và GET `/api/members/{id}` (SCMS-21). Bàn giao sang R02 (SCMS-33) cần định danh thống nhất giữa phản hồi đăng ký, URL R02 và API chi tiết để mở ngay hồ sơ `PENDING_ACTIVATION`.
+
+**Tích hợp SCMS-33**
+
+- G05 dùng `membershipPlanManagementApi.ts` cho danh mục quản lý. Adapter mua gói `membershipApi.ts` do SCMS-32 phụ trách. G05 dùng `isActive` để ngừng/mở bán và gọi DELETE riêng cho gói chưa có bản ghi thành viên. `soldCount` đếm các bản ghi gói. Form yêu cầu giá là số nguyên VND dương trong miền chính xác của JavaScript, phù hợp UC14 và ràng buộc giá dương ở backend. Trước khi lưu nội dung, form đọc lại gói, giữ trạng thái bán mới nhất và báo nếu nội dung đã thay đổi. API chưa có phiên bản cập nhật nguyên tử hoặc ETag, nên vẫn có thể xảy ra ghi đè nếu một cập nhật khác đến giữa GET và PUT. Khi thao tác thất bại, danh mục được làm mới.
+- R10 dùng các hàm GET và DTO hiện có trong `supportApi.ts` (SCMS-32). Lễ tân có `ticket.handle` thấy mục Phiếu hỗ trợ, Quản lý vào qua URL trực tiếp. Backend hiện giới hạn hàng đợi toàn hệ thống và quyền đọc chi tiết bằng vai trò/chủ phiếu. Cổng dùng thêm quyền động ở UI. Màn chỉ đọc có nút làm mới cả danh sách và chi tiết đang chọn. Khi chọn phiếu trên màn nhỏ, giao diện chuyển focus và cuộn tới phần chi tiết. Bản ghi seed phiếu #2 trong `docs/db/seed-dev.sql` đã đồng bộ sang `CLASS`/`DONE`.
+- C09 dùng `facilityRoomsApi.ts` để lấy chi tiết phòng và thiết bị, dùng hàm POST từ `supportApi.ts` để gửi phiếu. Nơi gọi truyền vai trò/quyền hiện tại, `titlePolicy`, `onClose` và `onSubmitted`. Phòng và thiết bị đều bắt buộc theo UC17, validator và CHECK PostgreSQL. Backend đã kiểm tra thiết bị thuộc phòng, siết giới hạn `UC17` (`150`/`2.000` ký tự), chuyển trạng thái 1 chiều `NEW → IN_PROGRESS → DONE`, khóa phiếu `DONE` và tạo thông báo `TICKET_REPLIED`/`TICKET_UPDATED` (còn chờ thực thi quyền động `ticket.facility`/`ticket.handle` từ `SCMS-18`). `M12` đã đồng bộ giới hạn `150`/`2.000` ở `#72`; còn đồng bộ tiêu đề C09 nhập tay (`manual`), điểm mở ở sidebar Cổng HLV và xử lý phiếu `R10` ở PR `SCMS-33` tiếp theo.
+- Khi ghép SCMS-40, giữ hai URL đã đăng ký và thêm route, chính sách vai trò, mục menu và page của từng danh mục đã hoạt động tại `routes.ts`, `portalAccess.ts` và `AppRouter.tsx`. Đối chiếu DTO đọc phòng với `facilityRoomsApi.ts` và kiểm tra lại điều hướng theo vai trò. Các luồng chặn phòng/ngày nghỉ chỉ gắn khi phần tương ứng đã sẵn sàng.
+
+### Danh mục Quản lý G06–G09 (SCMS-40, PR `#73`)
+
+- Route `/manager/{sports,rooms,equipment,courses}` khai báo trong `config/routes.ts`, `portalAccess.ts` (nhóm menu "Danh mục", chỉ vai trò Quản lý) và `managementPages` của `AppRouter`.
+- `features/catalog/`: `types/catalog.types.ts` (DTO), `api/catalogApi.ts` (adapter), `schemas/catalogValidation.ts`, `hooks/{useCatalogList,useCatalogMutation}`, `components/` (form phòng, chi tiết phòng, điều khiển và hộp xác nhận). `CatalogConfirm` bọc `ConfirmDestructiveModal` trong `<dialog>` để có bẫy focus và phím Escape.
+- Bốn trang không có biến thể "chưa khả dụng"/mock: lỗi đọc hiện tại bảng, lỗi ghi (gồm 403) hiện tại biểu mẫu hoặc đầu trang và giữ dữ liệu đang nhập.
+- **Ghi danh mục (G06–G09):** không dựng `PUT` từ hàng danh sách. Đổi trạng thái: `getSport`/`getRoom` rồi `toSportInput`/`toRoomInput` (`schemas/catalogRecords.ts`) và chỉ thay `status`. Sửa: `CatalogRecordDialog` đọc chi tiết trước khi tạo form; trước khi lưu đọc lại và so `sameSportContent`/`sameRoomContent`/`sameCourseContent`/`sameEquipmentContent`; khác thì không ghi. Đây là phát hiện thay đổi phía client, không phải khóa đồng thời; khe GET–PUT vẫn còn.
+- Biểu mẫu tạo/sửa của bốn trang và dialog chi tiết phòng dùng `useFormInstance`: mỗi lần mở có `key` riêng, hoàn tất muộn chỉ đóng đúng lần mở đó. Mỗi hook đếm riêng, nên các dialog anh em trong cùng trang phải thêm tiền tố vào `key` (như `form-`, `detail-` ở trang phòng). Thao tác cấp trang (đổi trạng thái, xóa, ngừng mở) không đụng biểu mẫu. Mở tự động (chi tiết sau khi tạo phòng) dùng `openIfIdle`, không thay dialog đang giữ.
+- `RoomImage` hiển thị khung thay thế khi thiếu hoặc không tải được ảnh.
+- **Giao diện đọc phòng/thiết bị dùng lại (cho `SCMS-33`, `C09`, M12):** từ `features/catalog/api/catalogApi.ts`:
+  - `listRooms({ search?, sportId?, status?, minCapacity?, page?, pageSize? }, signal)` → `PagedResult<RoomListItemDto>`, mỗi phòng đã kèm `equipments[]`.
+  - `getRoom(id, signal)` → `RoomDetailDto` (thêm `closures[]` đang hiệu lực). Dùng `equipments[]` để chỉ cho chọn thiết bị thuộc phòng.
+  - `listEquipment({ search?, category?, page?, pageSize? }, signal)`, `getEquipment(id, signal)`.
+  - `listAll(listRooms | listEquipment, signal)` đọc hết các trang (API giới hạn 100 mỗi trang).
+  - Mọi vai trò đã đăng nhập đọc được; ID là số. `features/support/api/supportApi.ts` chưa đổi, chủ sở hữu chuyển sang adapter này khi tích hợp.
 
 > **16 frame ở trang `08 · UI States & Edge Cases` trên Figma** không phải 16 trang riêng lẻ, mà là các **trạng thái hiển thị** (`loading`, `empty`, `blocked`, `conflict`, `expired`, `anomaly`) nằm bên trong chính các màn hình tương ứng (`A01`, `A02`, `A05`, `P03`, `M01`, `M06`, `M13`, `R01`, `R05`, `R08`, `G10`, `C05`) kết hợp với bộ pattern trong `components/feedback/`.
 

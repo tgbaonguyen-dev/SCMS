@@ -4,7 +4,32 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
-## `v1.1-2026-12-02` (Bản hiện hành – 42 bảng, 7 module)
+## `v1.3-2026-12-06` (Bản hiện hành – 42 bảng, 7 module)
+
+Bổ sung xóa mềm cho kế hoạch tập luyện (`UC44`), xóa mềm danh mục thiết bị chưa sử dụng (`UC21`) và theo dõi kế hoạch đã áp dụng trên lịch sử gợi ý AI (`UC49`):
+
+- **`training_plans`**: thêm cột `deleted_at TIMESTAMPTZ` (nullable) để Huấn luyện viên xóa mềm kế hoạch tập luyện của lớp mình phụ trách khi lớp chưa Kết thúc/Hủy mà vẫn giữ nguyên lịch sử phiên bản trong DB; chuyển `idx_training_plans_class_member` thành partial index `WHERE deleted_at IS NULL`.
+- **`equipment`**: thêm cột `deleted_at TIMESTAMPTZ` (nullable) để Quản lý xóa mềm thiết bị chưa gắn phòng và chưa có phiếu báo hỏng; chuyển `uq_equipment_name_ci` thành partial unique index `ON equipment (LOWER(BTRIM(name))) WHERE deleted_at IS NULL`.
+- **`ai_recommendations`**: thêm `applied_plan_id INT REFERENCES training_plans(id) ON DELETE SET NULL` và `applied_at TIMESTAMPTZ` để ghi nhận kế hoạch tập và thời điểm HLV đã áp dụng gợi ý AI.
+- **Nâng cấp không mất dữ liệu cho máy đang chạy v1.2:** chạy `docs/db/migrations/002_v1.2_to_v1.3_training_plan_soft_delete.sql` (idempotent, chạy lại nhiều lần vẫn an toàn).
+
+---
+
+## `v1.2-2026-12-02` (Bản lưu – 42 bảng, 7 module)
+
+Chuyển hoàn toàn luồng định danh tài khoản và gửi OTP từ **SMS (SĐT)** sang **Email**, đồng thời đồng bộ 2 điểm từ review v1.1:
+
+- **`users`**: `email` chuyển thành `TEXT NOT NULL` kèm functional unique index không phân biệt hoa thường `uq_users_email_norm ON users (LOWER(BTRIM(email)))`. `phone` chuyển thành `VARCHAR(10)` nullable (thông tin liên hệ tùy chọn, không unique), kèm partial index `idx_users_phone WHERE phone IS NOT NULL` để tra cứu nhanh.
+- **`otp_codes`**: đổi `phone` → `email TEXT NOT NULL`, đổi index sang `idx_otp_codes_email_purpose_created ON otp_codes (LOWER(BTRIM(email)), purpose, created_at)`, đổi `otp_purpose` từ `CHANGE_PHONE` → `CHANGE_EMAIL`.
+- **`permissions`**: đổi mã quyền số 5 từ `member.change_phone` → `member.change_email` ("Đổi Email hộ").
+- **Đồng bộ review v1.1 (F10 & F12)**:
+  - `scms.dbml`: thống nhất tên khóa giờ mở cửa trong `Note` là `center.opening_hours` (khớp `schema.sql`).
+  - EF Core (`AppDbContext.cs` & `Invoice.cs`): sửa quan hệ tự tham chiếu `Invoice.Original` từ 1:1 (`WithOne`) sang 1:N (`WithMany`) vì một biên nhận gốc có thể có nhiều bản `ADJUSTMENT` + tối đa 1 bản `VOID`.
+- **Nâng cấp không mất dữ liệu cho máy đang chạy v1.1:** chạy `docs/db/migrations/001_v1.1_to_v1.2_email_auth.sql` (idempotent, chạy lại nhiều lần vẫn an toàn).
+
+---
+
+## `v1.1-2026-12-02` (Bản lưu – 42 bảng, 7 module)
 
 Rà soát toàn diện đối chiếu 50 UC (`UC01`–`UC50`), 11 tác vụ nền và quy chuẩn PostgreSQL 17 + EF Core 10 trước khi dựng Entity & Migration đầu tiên.
 

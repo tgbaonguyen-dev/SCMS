@@ -1,0 +1,217 @@
+using Microsoft.EntityFrameworkCore;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
+
+namespace SCMS.Data.Repositories.Scheduling;
+
+public class EnrollmentRepository : IEnrollmentRepository
+{
+    private readonly AppDbContext _db;
+
+    public EnrollmentRepository(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public Task<Class?> GetClassForEnrollmentAsync(int classId, CancellationToken ct = default)
+    {
+        return _db.Classes
+            .Include(c => c.Course)
+            .Include(c => c.Sessions.Where(s => s.Status != SessionStatuses.Cancelled))
+            .Include(c => c.Enrollments.Where(e =>
+                e.Status == EnrollmentStatuses.Enrolled || e.Status == EnrollmentStatuses.PendingPayment))
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(c => c.Id == classId && c.DeletedAt == null, ct);
+    }
+
+    public Task<User?> GetActiveMemberAsync(int memberId, CancellationToken ct = default)
+    {
+        // FR-1.2: receptionists may enroll PENDING_ACTIVATION members at the counter too.
+        return _db.Users
+            .AsNoTracking()
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u =>
+                u.Id == memberId &&
+                (u.Status == AccountStatusCodes.Active || u.Status == AccountStatusCodes.PendingActivation) &&
+                u.Role.Code == RoleCodes.Member, ct);
+    }
+
+    public async Task<IReadOnlyList<Enrollment>> GetMemberActiveEnrollmentsWithSessionsAsync(
+        int memberId,
+        CancellationToken ct = default)
+    {
+        return await _db.Enrollments
+            .AsNoTracking()
+            .Include(e => e.Class).ThenInclude(c => c.Course)
+            .Include(e => e.Class).ThenInclude(c => c.Sessions.Where(s => s.Status == SessionStatuses.Scheduled))
+            .AsSplitQuery()
+            .Where(e =>
+                e.MemberId == memberId &&
+                (e.Status == EnrollmentStatuses.Enrolled || e.Status == EnrollmentStatuses.PendingPayment) &&
+                e.Class.DeletedAt == null &&
+                (e.Class.Status == ClassStatuses.Open || e.Class.Status == ClassStatuses.Ongoing))
+            .ToListAsync(ct);
+    }
+
+    public Task<Enrollment?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Enrollments
+            .Include(e => e.Class).ThenInclude(c => c.Sessions)
+            .Include(e => e.OrderEnrollments)
+            // Difference orders created from this (cancelled-class) enrollment, with their target enrollment (UC33).
+            .Include(e => e.OrderSourceEnrollments).ThenInclude(o => o.Enrollment)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
+    }
+
+    public Task<bool> OrderCodeExistsAsync(string orderCode, CancellationToken ct = default)
+    {
+        return _db.Orders.AsNoTracking().AnyAsync(o => o.OrderCode == orderCode, ct);
+    }
+
+    public async Task<IReadOnlyList<Session>> GetMemberSessionsAsync(
+        int memberId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken ct = default)
+    {
+        IQueryable<Session> query = _db.Sessions
+            .AsNoTracking()
+            .Where(s =>
+                s.Class.DeletedAt == null &&
+                s.Status != SessionStatuses.Draft &&
+                s.Class.Enrollments.Any(e =>
+                    e.MemberId == memberId && e.Status == EnrollmentStatuses.Enrolled));
+
+        if (fromUtc.HasValue)
+        {
+            DateTime start = fromUtc.Value;
+            query = query.Where(s => s.EndsAt > start);
+        }
+
+        if (toUtc.HasValue)
+        {
+            DateTime end = toUtc.Value;
+            query = query.Where(s => s.StartsAt < end);
+        }
+
+        return await query
+            .Include(s => s.Class).ThenInclude(c => c.Course).ThenInclude(co => co.Sport)
+            .Include(s => s.Class).ThenInclude(c => c.Enrollments.Where(e => e.MemberId == memberId))
+            .Include(s => s.Room)
+            .Include(s => s.Coach)
+            .AsSplitQuery()
+            .OrderBy(s => s.StartsAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Order>> GetMemberPendingOrdersAsync(int memberId, CancellationToken ct = default)
+    {
+        return await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Enrollment).ThenInclude(e => e!.Class)
+            .Include(o => o.Membership).ThenInclude(m => m!.Plan)
+            .Where(o => o.MemberId == memberId && o.Status == OrderStatuses.Pending)
+            .OrderBy(o => o.ExpiresAt)
+            .ToListAsync(ct);
+    }
+
+    public Task<SCMS.Domain.Entities.Membership?> GetMemberActiveMembershipAsync(int memberId, CancellationToken ct = default)
+    {
+        return _db.Memberships
+            .AsNoTracking()
+            .Include(m => m.Plan)
+            .FirstOrDefaultAsync(m => m.MemberId == memberId && m.Status == MembershipStatuses.Active, ct);
+    }
+
+    public async Task<IReadOnlyList<Enrollment>> GetMemberAwaitingChoiceEnrollmentsAsync(
+        int memberId,
+        CancellationToken ct = default)
+    {
+        return await _db.Enrollments
+            .AsNoTracking()
+            .Include(e => e.Class)
+            .Where(e => e.MemberId == memberId && e.Status == EnrollmentStatuses.AwaitingChoice)
+            .OrderBy(e => e.ChoiceDeadline)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Session>> GetCoachSessionsAsync(
+        int coachId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken ct = default)
+    {
+        IQueryable<Session> query = _db.Sessions
+            .AsNoTracking()
+            .Where(s =>
+                s.CoachId == coachId &&
+                s.Class.DeletedAt == null &&
+                s.Status != SessionStatuses.Draft);
+
+        if (fromUtc.HasValue)
+        {
+            DateTime start = fromUtc.Value;
+            query = query.Where(s => s.EndsAt > start);
+        }
+
+        if (toUtc.HasValue)
+        {
+            DateTime end = toUtc.Value;
+            query = query.Where(s => s.StartsAt < end);
+        }
+
+        return await query
+            .Include(s => s.Class).ThenInclude(c => c.Course).ThenInclude(co => co.Sport)
+            .Include(s => s.Room)
+            .Include(s => s.Coach)
+            .AsSplitQuery()
+            .OrderBy(s => s.StartsAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<int, DateTime>> GetFirstActiveSessionStartsAsync(
+        IReadOnlyCollection<int> classIds,
+        CancellationToken ct = default)
+    {
+        var result = new Dictionary<int, DateTime>();
+        if (classIds.Count == 0)
+        {
+            return result;
+        }
+
+        var rows = await _db.Sessions
+            .AsNoTracking()
+            .Where(s => classIds.Contains(s.ClassId) && s.Status != SessionStatuses.Cancelled)
+            .GroupBy(s => s.ClassId)
+            .Select(g => new { ClassId = g.Key, FirstStartsAt = g.Min(s => s.StartsAt) })
+            .ToListAsync(ct);
+
+        foreach (var row in rows)
+        {
+            result[row.ClassId] = row.FirstStartsAt;
+        }
+
+        return result;
+    }
+
+    public void Add(Enrollment enrollment)
+    {
+        _db.Enrollments.Add(enrollment);
+    }
+
+    public void AddOrder(Order order)
+    {
+        _db.Orders.Add(order);
+    }
+
+    public void AddNotification(Notification notification)
+    {
+        _db.Notifications.Add(notification);
+    }
+
+    public void AddAuditLog(AuditLog log)
+    {
+        _db.AuditLogs.Add(log);
+    }
+}

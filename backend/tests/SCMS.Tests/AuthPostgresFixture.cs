@@ -1,0 +1,135 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using SCMS.Business.Services.Payments;
+
+namespace SCMS.Tests;
+
+public sealed class AuthPostgresFixture : IAsyncLifetime
+{
+    private readonly string _schema = $"auth_test_{Guid.NewGuid():N}";
+    private readonly string _mailbox = Path.Combine(Path.GetTempPath(), $"scms-auth-{Guid.NewGuid():N}");
+    private NpgsqlDataSource? _database;
+    private WebApplicationFactory<Program>? _factory;
+
+    public HttpClient Client { get; private set; } = null!;
+    public IServiceProvider Services => _factory!.Services;
+
+    public async Task InitializeAsync()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("SCMS_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return;
+        }
+
+        var settings = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = $"{_schema},public" };
+        _database = NpgsqlDataSource.Create(settings.ConnectionString);
+        await ExecuteAsync($"CREATE SCHEMA {_schema}");
+        string schemaSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema.sql"));
+        await ExecuteAsync(schemaSql);
+
+        // UseSetting reaches Program as command-line arguments, which Program.cs re-adds after
+        // User Secrets. Email registration reads Email:Mode while services are being registered,
+        // so values from ConfigureAppConfiguration would arrive too late.
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureLogging(logging => logging.ClearProviders());
+            builder.UseSetting("ConnectionStrings:Default", settings.ConnectionString);
+            builder.UseSetting("Email:Mode", "Pickup");
+            builder.UseSetting("Email:PickupDirectory", _mailbox);
+            builder.UseSetting("PayOs:Mode", "Fake");
+            builder.UseSetting("PayOs:FakeChecksumKey", "payment-integration-checksum");
+        });
+        Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+    }
+
+    public async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var command = _database!.CreateCommand(sql);
+        foreach (var parameter in parameters)
+        {
+            command.Parameters.AddWithValue(parameter.Name, parameter.Value);
+        }
+
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task RunPaymentExpiryAsync()
+    {
+        using IServiceScope scope = _factory!.Services.CreateScope();
+        PaymentMaintenanceService job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
+        await job.ExpirePendingOrdersAsync();
+    }
+
+    public async Task RunPaymentReconciliationAsync()
+    {
+        using IServiceScope scope = _factory!.Services.CreateScope();
+        PaymentMaintenanceService job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
+        await job.ReconcileOrdersAsync();
+    }
+
+    public async Task<int> CountAsync(string sql)
+    {
+        await using var command = _database!.CreateCommand(sql);
+        object? value = await command.ExecuteScalarAsync();
+        return Convert.ToInt32(value);
+    }
+
+    public int CountReceiptEmails(string email)
+    {
+        return Directory.EnumerateFiles(_mailbox, "*.eml").Select(File.ReadAllText)
+            .Count(message => message.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase) &&
+                message.Contains("application/pdf", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public string ReadOtp(string email)
+    {
+        var messages = Directory.EnumerateFiles(_mailbox, "*.eml")
+            .OrderByDescending(File.GetLastWriteTimeUtc);
+        foreach (string message in messages)
+        {
+            string body = File.ReadAllText(message);
+            if (body.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase))
+            {
+                var code = System.Text.RegularExpressions.Regex.Match(body, @"OTP: ([0-9]{6})");
+                Assert.True(code.Success);
+                return code.Groups[1].Value;
+            }
+        }
+
+        throw new InvalidOperationException("No OTP email reached the test inbox.");
+    }
+
+    public async Task DisposeAsync()
+    {
+        Client?.Dispose();
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+
+        if (_database is not null)
+        {
+            // This schema belongs exclusively to this fixture.
+            await ExecuteAsync($"DROP SCHEMA IF EXISTS {_schema} CASCADE");
+            await _database.DisposeAsync();
+        }
+
+        if (Directory.Exists(_mailbox))
+        {
+            foreach (string message in Directory.EnumerateFiles(_mailbox))
+            {
+                File.Delete(message);
+            }
+
+            Directory.Delete(_mailbox);
+        }
+    }
+}
