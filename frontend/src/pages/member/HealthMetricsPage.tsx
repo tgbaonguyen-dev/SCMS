@@ -3,6 +3,7 @@ import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiv
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   createBodyMeasurementApi,
@@ -322,8 +323,9 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             ),
           )
         })
-        .catch(() => {
-          // keep empty state on error
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return
+          reportAccessDenied(error)
         })
     }, 0)
     return () => {

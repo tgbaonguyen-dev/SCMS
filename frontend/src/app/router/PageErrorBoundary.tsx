@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { isAccessDenied } from '@/config/portalAccess'
+import { ACCESS_DENIED_EVENT, isAccessDenied } from '@/config/portalAccess'
 import { ErrorPage, type ErrorStatus } from '@/pages/shared/ErrorPage'
 
 export class PageErrorBoundary extends Component<{ children: ReactNode }, { status: ErrorStatus | null }> {
@@ -12,10 +12,16 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, { stat
   // The router is unmounted while X02 is shown, so history changes must be handled here.
   componentDidMount() {
     window.addEventListener('popstate', this.reset)
+    window.addEventListener(ACCESS_DENIED_EVENT, this.handleAccessDenied)
   }
 
   componentWillUnmount() {
     window.removeEventListener('popstate', this.reset)
+    window.removeEventListener(ACCESS_DENIED_EVENT, this.handleAccessDenied)
+  }
+
+  handleAccessDenied = () => {
+    this.setState({ status: 403 })
   }
 
   reset = () => {

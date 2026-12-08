@@ -1,12 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { env } from '@/config/env'
-import { canAccessPortalRoute, internalRoutes, isAccessDenied, portalRoleFor, type InternalRoute } from '@/config/portalAccess'
+import {
+  canAccessPortalRoute,
+  DEFAULT_MOCK_PERMISSIONS_BY_ROLE,
+  hasPermissionCode,
+  internalRoutes,
+  isAccessDenied,
+  portalRoleFor,
+  type InternalRoute,
+} from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import { getCurrentUserApi } from '@/features/auth/api/authApi'
 import type { AuthSession, LogoutReason } from '@/features/auth/types/auth.types'
 import { InternalPortalLayout } from '@/layouts/DashboardLayout/InternalPortalLayout'
 import { ErrorPage } from '@/pages/shared/ErrorPage'
+import { PortalPermissionsContext } from './portalPermissionsContext'
 
 type PermissionResult =
   | { kind: 'ready'; permissions: unknown }
@@ -40,7 +49,15 @@ function usePortalPermissions(session: AuthSession, route: InternalRoute) {
   }, [id, key, mustChangePassword, requiresPermissions, role, scope])
 
   const value: PermissionResult = !requiresPermissions || env.useMockAuth
-    ? { kind: 'ready', permissions: user.permissions }
+    ? {
+        kind: 'ready',
+        permissions:
+          user.permissions && user.permissions.length > 0
+            ? user.permissions
+            : env.useMockAuth
+              ? (DEFAULT_MOCK_PERMISSIONS_BY_ROLE[role] ?? [])
+              : user.permissions,
+      }
     : result?.key === key ? result.value
       // Same sign-in and route (token rotation): keep a granted page mounted while it is checked
       // again. A revoked, denied or failed check replaces it; other results are never reused.
@@ -61,12 +78,27 @@ export function InternalPortalRoute({ session, route, onNavigate, onLoggedOut, c
   const permissions = value.kind === 'ready' ? value.permissions : undefined
   const allowed = canAccessPortalRoute(route, session.user.role, permissions)
   const portalRole = portalRoleFor(route, session.user.role)
+  const permissionList = useMemo(
+    () =>
+      Array.isArray(permissions) && permissions.every((code): code is string => typeof code === 'string')
+        ? permissions
+        : undefined,
+    [permissions],
+  )
+  const permissionContextValue = useMemo(
+    () => ({
+      permissions: permissionList,
+      hasPermission: (code: string) => hasPermissionCode(permissionList, code),
+    }),
+    [permissionList],
+  )
   if (!portalRole || value.kind === 'denied' || (value.kind === 'ready' && !allowed)) {
     return <ErrorPage status={403} onNavigate={onNavigate} />
   }
 
   return (
-    <InternalPortalLayout
+    <PortalPermissionsContext.Provider value={permissionContextValue}>
+      <InternalPortalLayout
       role={portalRole}
       user={session.user}
       permissions={permissions}
@@ -101,6 +133,7 @@ export function InternalPortalRoute({ session, route, onNavigate, onLoggedOut, c
               description="Vui lòng thử tải lại quyền của phiên đăng nhập."
               actionLabel="Thử lại" onAction={retry} />
           : children}
-    </InternalPortalLayout>
+      </InternalPortalLayout>
+    </PortalPermissionsContext.Provider>
   )
 }

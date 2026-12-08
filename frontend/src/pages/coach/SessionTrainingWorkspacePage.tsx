@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
@@ -120,12 +121,14 @@ export function SessionTrainingWorkspacePage({
 }: SessionTrainingWorkspacePageProps) {
   const { session } = useAuth()
   const { showToast } = useToast()
+  const { hasPermission } = usePortalPermissionCheck()
 
   const role = session?.user.role ?? USER_ROLE.Coach
   const isReceptionOnly = mode === 'reception' || role === USER_ROLE.Receptionist
   const isManager = role === USER_ROLE.Manager
-  /** FR-4.11: only the Coach may send class messages/homework (backend: Coach-only). Manager/Receptionist keep attendance & results. */
-  const canSendMessage = role === USER_ROLE.Coach && !isReceptionOnly
+  /** FR-4.11: only the Coach with message.send may send class messages/homework. Manager/Receptionist keep attendance & results. */
+  const canSendMessage = role === USER_ROLE.Coach && !isReceptionOnly && hasPermission('message.send')
+  const canViewOwnReview = role === USER_ROLE.Coach && hasPermission('review.view_own')
   const viewerCoachId =
     role === USER_ROLE.Coach && session ? Number(session.user.id) : undefined
 
@@ -640,7 +643,7 @@ export function SessionTrainingWorkspacePage({
       {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
 
       {/* Coach Anonymous Review Summary Strip (UC48 — never exposes student identity) */}
-      {role === USER_ROLE.Coach && reviewSummary && (
+      {canViewOwnReview && reviewSummary && (
         <section className="flex flex-wrap items-center justify-between gap-[12px] rounded-[8px] border border-border-default bg-bg-surface px-[18px] py-[14px]">
           <div className="flex flex-wrap items-center gap-[16px] font-sans text-[13px]">
             <span className="font-semibold uppercase tracking-[0.4px] text-brand-orange">

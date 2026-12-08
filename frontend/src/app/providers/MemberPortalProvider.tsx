@@ -62,6 +62,7 @@ import {
   type SupportTicket,
 } from '@/features/support/types/support.types'
 import { USER_ROLE, type AuthSession } from '@/features/auth/types/auth.types'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
@@ -250,7 +251,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       setMembershipHistory(mapMyMembershipsToHistory(result))
       loadedHistoryOwner.current = signInKey
       setMembershipsRead({ ownerId: signInKey, status: 'ready' })
-    } catch {
+    } catch (error) {
+      if (reportAccessDenied(error)) return
       if (request !== membershipsRequest.current || !isStoredSignIn(signInKey)) return
       // Drop another account's rows before taking ownership of the failed read.
       if (loadedHistoryOwner.current !== signInKey) setMembershipHistory([])
@@ -289,6 +291,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       ])
 
       if (!isCurrent()) return
+      if (scheduleRes.status === 'rejected' && reportAccessDenied(scheduleRes.reason)) return
+      if (dashboardRes.status === 'rejected' && reportAccessDenied(dashboardRes.reason)) return
       if (scheduleRes.status === 'rejected' && dashboardRes.status === 'rejected') {
         setPortalDataError(
           toErrorMessage(
@@ -355,6 +359,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
+      if (reportAccessDenied(error)) return
       if (isCurrent()) {
         setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
       }

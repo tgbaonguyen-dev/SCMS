@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
@@ -69,7 +70,11 @@ export function CoachMemberProfilePage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   /** FR-4.11: only the Coach writes (messages, progress notes, body measurements). Manager keeps read-only access. */
+  const { hasPermission } = usePortalPermissionCheck()
   const isCoachUser = session?.user.role === USER_ROLE.Coach
+  const canWriteProgressNote = isCoachUser && hasPermission('progress.note')
+  const canRecordHealth = isCoachUser && hasPermission('health.record')
+  const canSendMessage = isCoachUser && hasPermission('message.send')
 
   // Progress note form
   const [newNoteContent, setNewNoteContent] = useState('')
@@ -392,7 +397,7 @@ export function CoachMemberProfilePage({
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
-        isCoachUser && selectedClass && selectedMemberId ? (
+        canSendMessage && selectedClass && selectedMemberId ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
             Gửi tin / BTVN riêng
           </Button>
@@ -575,7 +580,7 @@ export function CoachMemberProfilePage({
         {/* TAB 1: PROGRESS NOTES */}
         {activeTab === 'notes' && (
           <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            {isCoachUser ? (
+            {canWriteProgressNote ? (
             <form
               onSubmit={(e) => {
                 void handleAddNote(e)
@@ -694,7 +699,7 @@ export function CoachMemberProfilePage({
         {/* TAB 2: BODY MEASUREMENTS */}
         {activeTab === 'measurements' && (
           <section className="flex flex-col gap-[20px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            {isCoachUser ? (
+            {canRecordHealth ? (
             <form
               onSubmit={(e) => {
                 void handleSaveMeasurement(e)
