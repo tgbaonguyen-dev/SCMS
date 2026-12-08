@@ -9,7 +9,7 @@ import {
   ManagementTableState,
 } from '@/components/management/ManagementTable'
 import { Button } from '@/components/ui/Button'
-import { getRolePermissionMatrix, type EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
+import { getRolePermissionMatrix, saveRolePermissions, type EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
 import { STAFF_ROLES } from '@/features/admin/api/staffManagementApi'
 import { togglePermission, type PermissionCell, type PermissionRow } from '@/features/admin/components/rolePermissionDraft'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
@@ -79,6 +79,10 @@ export function RbacPermissionsPage({
   const [draft, setDraft] = useState<{ base: PermissionRow[]; rows: PermissionRow[] }>()
   const [previewState, setPreview] = useState<MatrixPreview>()
   const [chooseRole, setChooseRole] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savedRoles, setSavedRoles] = useState<EditableRoleCode[]>([])
+  const [saveError, setSaveError] = useState('')
+  const [notice, setNotice] = useState('')
   const rows = draft?.base === matrix ? (draft?.rows ?? matrix) : matrix
   const preview = previewState?.base === matrix ? previewState : undefined
   const savedById = new Map(matrix?.map((row) => [row.id, row]))
@@ -101,6 +105,40 @@ export function RbacPermissionsPage({
 
   const draftChanges = changesBetween(rows)
   const previewChanges = changesBetween(preview?.rows)
+
+  function closePreview() {
+    if (saving) return
+    if (savedRoles.length) retry()
+    setSavedRoles([])
+    setSaveError('')
+    setPreview(undefined)
+  }
+
+  async function confirmChanges() {
+    if (!preview || saving || preview.resetRole) return
+    setSaving(true)
+    setSaveError('')
+    setNotice('')
+    const completed = [...savedRoles]
+    try {
+      for (const role of roles) {
+        if (completed.includes(role) || !previewChanges.some((change) => change.role === role)) continue
+        const enabled = preview.rows.filter((row) => row.roles[role]?.enabled).map((row) => row.code)
+        await saveRolePermissions(role, enabled)
+        completed.push(role)
+      }
+      setSavedRoles([])
+      setDraft(undefined)
+      setPreview(undefined)
+      setNotice('Đã cập nhật phân quyền.')
+      retry()
+    } catch (error) {
+      setSavedRoles(completed)
+      setSaveError(error instanceof Error ? error.message : 'Vui lòng thử lại.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function previewDefaults(role: EditableRoleCode) {
     if (!matrix) return
@@ -125,6 +163,7 @@ export function RbacPermissionsPage({
         action={<Button disabled={!matrix?.length} onClick={() => setChooseRole(true)}>Khôi phục mặc định</Button>}
       />
       <RoleSummary />
+      {notice && <p role="status">{notice}</p>}
       <ManagementTable label="Ma trận phân quyền" headers={headers} busy={resource.status === 'loading'}>
         {groups.size ? Array.from(groups, ([group, permissions]) => [
           <tr key={`group-${group}`} className="border-t border-border-divider bg-bg-elevated">
@@ -185,7 +224,7 @@ export function RbacPermissionsPage({
         </ManagementDialog>
       )}
       {preview && (
-        <ManagementDialog title={preview.resetRole ? 'Xem trước khôi phục mặc định' : 'Xem trước thay đổi quyền'} onClose={() => setPreview(undefined)}>
+        <ManagementDialog title={preview.resetRole ? 'Xem trước khôi phục mặc định' : 'Xem trước thay đổi quyền'} onClose={closePreview}>
           <div className="flex flex-col gap-4">
             {previewChanges.length ? (
               <ul className="divide-y divide-border-divider rounded border border-border-divider">
@@ -197,12 +236,11 @@ export function RbacPermissionsPage({
                 ))}
               </ul>
             ) : <p className="text-sm text-text-secondary">Không có thay đổi để lưu.</p>}
-            {previewChanges.length > 0 && (
-              <InlineBanner variant="info" title="Lưu phân quyền chưa khả dụng" description="Đang chờ API phân quyền. Lưu thay đổi đồng thời cho hai vai trò cũng đang chờ hợp đồng Backend." />
-            )}
+            {savedRoles.length > 0 && <p role="status">Đã lưu quyền của {savedRoles.map((role) => STAFF_ROLES[role]).join(', ')}.</p>}
+            {saveError && <InlineBanner variant="error" title="Chưa lưu được thay đổi" description={saveError} />}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => setPreview(undefined)}>Quay lại</Button>
-              <Button disabled>Xác nhận</Button>
+              <Button variant="secondary" disabled={saving} onClick={closePreview}>Quay lại</Button>
+              <Button disabled={saving || !previewChanges.length || !!preview.resetRole} onClick={() => void confirmChanges()}>{saving ? 'Đang lưu…' : 'Xác nhận'}</Button>
             </div>
           </div>
         </ManagementDialog>
