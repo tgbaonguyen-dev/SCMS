@@ -30,6 +30,12 @@ public class ClosureServiceTests
     [Fact]
     public async Task RoomClosureCreateCancelsAffectedSessionAndNotifiesMembers()
     {
+        DateOnly futureDay = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(14);
+        DateTime sessionStart = futureDay.ToDateTime(new TimeOnly(2, 0), DateTimeKind.Utc);
+        DateTime sessionEnd = futureDay.ToDateTime(new TimeOnly(3, 0), DateTimeKind.Utc);
+        DateTime closureStart = futureDay.ToDateTime(new TimeOnly(1, 0), DateTimeKind.Utc);
+        DateTime closureEnd = futureDay.ToDateTime(new TimeOnly(5, 0), DateTimeKind.Utc);
+
         var session = new Session
         {
             Id = 50,
@@ -37,8 +43,8 @@ public class ClosureServiceTests
             SeqNo = 2,
             RoomId = 1,
             CoachId = 5,
-            StartsAt = new DateTime(2026, 12, 10, 2, 0, 0, DateTimeKind.Utc),
-            EndsAt = new DateTime(2026, 12, 10, 3, 0, 0, DateTimeKind.Utc),
+            StartsAt = sessionStart,
+            EndsAt = sessionEnd,
             Status = SessionStatuses.Scheduled,
             Room = new Room { Id = 1, Name = "Studio A" },
             Coach = new User { Id = 5, FullName = "Coach A" },
@@ -59,8 +65,8 @@ public class ClosureServiceTests
         {
             RoomId = 1,
             ClosureType = ClosureTypes.Maintenance,
-            StartsAt = new DateTime(2026, 12, 10, 1, 0, 0, DateTimeKind.Utc),
-            EndsAt = new DateTime(2026, 12, 10, 5, 0, 0, DateTimeKind.Utc),
+            StartsAt = closureStart,
+            EndsAt = closureEnd,
             Reason = "Bảo trì điều hòa",
             SessionActions = [new SessionClosureActionInput { SessionId = 50, Action = "CANCEL" }]
         });
@@ -74,6 +80,13 @@ public class ClosureServiceTests
     [Fact]
     public async Task HolidayClosureCreatePushesSessionToEndAndExtendsClassEndDate()
     {
+        DateOnly baseDay = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(14);
+        int daysUntilMonday = ((int)DayOfWeek.Monday - (int)baseDay.DayOfWeek + 7) % 7;
+        DateOnly monday = baseDay.AddDays(daysUntilMonday);
+        DateOnly wednesday = monday.AddDays(2);
+        DateOnly friday = monday.AddDays(4);
+        DateOnly nextMonday = monday.AddDays(7);
+
         var cls = new Class
         {
             Id = 11,
@@ -81,8 +94,8 @@ public class ClosureServiceTests
             DaysOfWeek = [1, 3, 5],
             StartTime = new TimeOnly(8, 0),
             EndTime = new TimeOnly(9, 0),
-            StartDate = new DateOnly(2026, 12, 7),
-            EndDate = new DateOnly(2026, 12, 11),
+            StartDate = monday,
+            EndDate = friday,
             Enrollments = [new Enrollment { MemberId = 30, Status = EnrollmentStatuses.Enrolled }]
         };
         var affected = new Session
@@ -92,8 +105,8 @@ public class ClosureServiceTests
             SeqNo = 2,
             RoomId = 1,
             CoachId = 5,
-            StartsAt = new DateTime(2026, 12, 9, 1, 0, 0, DateTimeKind.Utc),
-            EndsAt = new DateTime(2026, 12, 9, 2, 0, 0, DateTimeKind.Utc),
+            StartsAt = wednesday.ToDateTime(new TimeOnly(1, 0), DateTimeKind.Utc),
+            EndsAt = wednesday.ToDateTime(new TimeOnly(2, 0), DateTimeKind.Utc),
             Status = SessionStatuses.Scheduled,
             Class = cls,
             Room = new Room { Id = 1, Name = "Hồ bơi 1" },
@@ -120,14 +133,14 @@ public class ClosureServiceTests
         await service.CreateAsync(new CreateHolidayClosureRequest
         {
             Name = "Nghỉ bảo trì",
-            StartDate = new DateOnly(2026, 12, 9),
-            EndDate = new DateOnly(2026, 12, 9),
+            StartDate = wednesday,
+            EndDate = wednesday,
             SessionActions = [new SessionClosureActionInput { SessionId = 60, Action = "PUSH_TO_END" }]
         });
 
-        // Next Mon/Wed/Fri after Fri 2026-12-11 is Mon 2026-12-14 (UTC+7 08:00 -> UTC 01:00)
-        Assert.Equal(new DateOnly(2026, 12, 14), cls.EndDate);
-        Assert.Equal(new DateTime(2026, 12, 14, 1, 0, 0, DateTimeKind.Utc), affected.StartsAt);
+        // Next Mon/Wed/Fri after Friday is the following Monday (UTC+7 08:00 -> UTC 01:00)
+        Assert.Equal(nextMonday, cls.EndDate);
+        Assert.Equal(nextMonday.ToDateTime(new TimeOnly(1, 0), DateTimeKind.Utc), affected.StartsAt);
         Assert.Equal(2, uow.SaveCalls);
     }
 
