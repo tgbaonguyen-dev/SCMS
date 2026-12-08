@@ -4,10 +4,9 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
-  getAllFacilityRoomsApi,
-  getFacilityRoomDetailApi,
   getSupportTicketsApi,
   mapSupportTicketDtoToUi,
   mapUiCategoryToApiCode,
@@ -50,6 +49,25 @@ const PAGE_SIZE = 10
 
 const FACILITY_REQUIRED = 'Vui lòng chọn phòng và thiết bị.'
 const EMPTY_REPLY = 'Vui lòng nhập nội dung phản hồi.'
+
+function formatDateTimeVn(iso?: string): string {
+  if (!iso) return '—'
+  if (!iso.includes('T')) return formatDateVn(iso)
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return formatDateVn(iso)
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(parsed)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  const hour = get('hour') === '24' ? '00' : get('hour')
+  return `${get('day')}/${get('month')}/${get('year')} ${hour}:${get('minute')}`
+}
 
 // Statuses only move forward, so whichever read is further along is the newer one.
 const STATUS_ORDER: TicketStatus[] = [TICKET_STATUS.New, TICKET_STATUS.InProgress, TICKET_STATUS.Done]
@@ -166,7 +184,7 @@ function TicketCard({
     <article className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[22px] py-[20px] backdrop-blur-[8px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-          #{ticket.ticketCode} · {ticket.category} · {formatDateVn(ticket.createdAtIso)}
+          #{ticket.ticketCode} · {ticket.category} · {formatDateTimeVn(ticket.createdAtIso)}
         </span>
         <StatusDot
           tone={statusStyle.tone}
@@ -250,7 +268,7 @@ function TicketCard({
                           {reply.authorRole} {reply.authorName}
                         </span>
                         <span className="font-sans text-[11px] text-text-muted">
-                          {formatDateVn(reply.createdAtIso)}
+                          {formatDateTimeVn(reply.createdAtIso)}
                         </span>
                       </div>
                       <p className="mt-[4px] font-sans text-[13px] leading-[1.55] break-words whitespace-pre-wrap text-text-secondary">
@@ -287,26 +305,38 @@ function TicketCard({
           )}
 
           {detail && !isDone ? (
-            <div className="flex flex-col gap-[8px] border-t border-border-subtle pt-[10px] sm:flex-row">
-              <input
-                type="text"
+            <div className="flex flex-col gap-[8px] border-t border-border-subtle pt-[10px]">
+              <textarea
+                rows={3}
                 aria-label="Nội dung phản hồi"
                 {...fieldA11y(`reply-${ticket.id}`, replyLengthError)}
                 disabled={isSending}
                 value={draft}
                 onChange={(e) => onDraftChange(e.target.value)}
                 placeholder="Nhập thêm thông tin hoặc phản hồi cho lễ tân..."
-                className="h-[40px] flex-1 rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                className="w-full resize-y rounded-[4px] border border-[#2a2725] bg-[#151413] p-[12px] font-sans text-[13px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
-              <Button
-                type="button"
-                variant="secondary"
-                isLoading={isSending}
-                loadingText="ĐANG GỬI..."
-                onClick={onSend}
-              >
-                GỬI PHẢN HỒI
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={`font-sans text-[11px] ${
+                    draft.trim().length > TICKET_LIMITS.reply
+                      ? 'font-semibold text-status-danger'
+                      : 'text-text-muted'
+                  }`}
+                >
+                  {draft.trim().length.toLocaleString('vi-VN')} /{' '}
+                  {TICKET_LIMITS.reply.toLocaleString('vi-VN')} ký tự
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  isLoading={isSending}
+                  loadingText="ĐANG GỬI..."
+                  onClick={onSend}
+                >
+                  GỬI PHẢN HỒI
+                </Button>
+              </div>
             </div>
           ) : null}
 
@@ -427,13 +457,13 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     : (listData?.totalCount ?? null)
   const totalPages = totalCount === null ? null : Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
-  const loadRooms = useCallback((signal: AbortSignal) => getAllFacilityRoomsApi(signal), [])
+  const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(
     !env.useMockApi && isFacilityCategory ? loadRooms : undefined,
     { auxiliary: true },
   )
   const loadRoom = useCallback(
-    (signal: AbortSignal) => getFacilityRoomDetailApi(selectedRoomId, signal),
+    (signal: AbortSignal) => getRoom(Number(selectedRoomId), signal),
     [selectedRoomId],
   )
   const room = useManagementQuery(
@@ -814,7 +844,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
               {isFacilityCategory ? (
                 <div className="flex flex-col gap-[12px] rounded-[4px] border border-brand-orange/35 bg-brand-orange/5 p-[14px]">
                   <p className="font-sans text-[11px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                    Thông tin cơ sở vật chất (UC17)
+                    Thông tin cơ sở vật chất
                   </p>
 
                   {rooms.resource.status === 'error' && (

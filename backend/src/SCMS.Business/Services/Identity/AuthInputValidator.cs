@@ -24,7 +24,6 @@ internal static class AuthInputValidator
         var validator = new InlineValidator<RegisterDeskMemberRequest>();
         AddProfileRules(validator, today);
         AddEmailRule(validator.RuleFor(value => value.Email));
-        AddTokenRule(validator.RuleFor(value => value.VerificationToken));
         bool minor = request.DateOfBirth > today.AddYears(-16);
         validator.RuleFor(value => value.EmergencyContactName)
             .NotEmpty().When(_ => minor).WithMessage("Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp.");

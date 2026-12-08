@@ -3,6 +3,7 @@ import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadInvoicePdfApi,
@@ -36,14 +37,26 @@ function getReceiptStatusMeta(status: ReceiptRecord['status']): {
   }
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 function methodLabel(method: ReceiptRecord['paymentMethod']) {
   return method === 'VietQR' ? 'Chuyển khoản VietQR' : method === 'Cash' ? 'Tiền mặt tại quầy' : '—'
 }
 
 function buildPrintableA5Html(receipt: ReceiptRecord): string {
-  const paymentLabel =
-    methodLabel(receipt.paymentMethod)
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${receipt.receiptCode}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${receipt.receiptCode})</h1><p style="text-align:center;font-size:11px;color:#555">Biên nhận nội bộ, không phải hóa đơn điện tử (UC38)</p><table><tr><th>Học viên</th><td>${receipt.memberName} (${receipt.memberCode})</td></tr><tr><th>Mã đơn</th><td>${receipt.orderCode}</td></tr><tr><th>Nội dung</th><td>${receipt.itemDescription}</td></tr><tr><th>Phương thức</th><td>${paymentLabel}</td></tr><tr><th>Số tiền</th><td><strong>${formatVnd(receipt.amountVnd)}</strong></td></tr><tr><th>Ngày phát hành</th><td>${formatDateVn(receipt.issuedAtIso)}</td></tr></table></div><script>window.onload=function(){window.print();};</script></body></html>`
+  const paymentLabel = methodLabel(receipt.paymentMethod)
+  const statusMeta = getReceiptStatusMeta(receipt.status)
+  const noteRow = receipt.note
+    ? `<tr><th>Ghi chú</th><td>${escapeHtml(receipt.note)}</td></tr>`
+    : ''
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử · Trạng thái: ${escapeHtml(statusMeta.label)}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
 }
 
 /**
@@ -111,6 +124,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         }
       } catch (err) {
         if (!signal?.aborted) {
+          if (reportAccessDenied(err)) return
           setErrorMsg(err instanceof Error ? err.message : 'Không thể tải danh sách biên nhận.')
         }
       } finally {
@@ -253,7 +267,10 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
           <input
             type="search"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setPage(1)
+            }}
             placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
             className="h-[40px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none sm:max-w-[340px]"
           />
@@ -294,7 +311,10 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setMethodFilter(item.id)}
+                  onClick={() => {
+                    setMethodFilter(item.id)
+                    setPage(1)
+                  }}
                   className={`h-[38px] cursor-pointer rounded-[4px] border px-[12px] font-sans text-[12px] font-semibold uppercase transition-colors ${
                     methodFilter === item.id
                       ? 'border-brand-orange bg-bg-elevated text-brand-orange'
@@ -355,11 +375,22 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                       <p className="font-sans text-[12px] text-text-muted">
                         Đơn {receipt.orderCode} · Ngày {formatDateVn(receipt.issuedAtIso)}
                       </p>
+                      {receipt.note ? (
+                        <p className="mt-0.5 font-sans text-[11px] text-status-warning">
+                          Ghi chú: {receipt.note}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="flex items-center justify-between gap-[14px] lg:justify-end">
                       <div className="text-left lg:text-right">
-                        <p className="font-display text-[17px] font-bold text-text-primary">
+                        <p
+                          className={`font-display text-[17px] font-bold ${
+                            receipt.status === RECEIPT_STATUS.Voided
+                              ? 'text-text-muted line-through'
+                              : 'text-text-primary'
+                          }`}
+                        >
                           {formatVnd(receipt.amountVnd)}
                         </p>
                         <p className="font-sans text-[12px] text-text-secondary">
@@ -419,71 +450,99 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               XEM TRƯỚC BIÊN NHẬN A5
             </span>
             <span className="font-sans text-[11px] text-text-muted">
-              {isLoadingDetail ? 'Đang tải chi tiết...' : 'UC38 · Nội bộ'}
+              {isLoadingDetail ? 'Đang tải chi tiết...' : 'Nội bộ'}
             </span>
           </div>
 
           {selectedReceipt ? (
             <>
               <div className="rounded-[4px] bg-[#fafafa] p-[20px] text-[#111]">
-                <div className="flex items-start justify-between border-b-2 border-[#ff7a00] pb-[10px]">
+                <div className="flex items-start justify-between border-b-2 border-[#c2410c] pb-[10px]">
                   <div>
                     <p className="font-display text-[16px] font-bold tracking-[0.4px] text-[#111]">
                       KINETRA SPORTS CENTER
                     </p>
-                    <p className="font-sans text-[10px] text-[#555]">
+                    <p className="font-sans text-[10px] text-[#333]">
                       128 Nguyễn Cơ Thạch, Thủ Đức, TP.HCM
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-sans text-[11px] font-bold text-[#ff7a00]">
+                    <p className="font-sans text-[12px] font-bold text-[#9a3412]">
                       {selectedReceipt.receiptCode}
                     </p>
-                    <p className="font-sans text-[10px] text-[#555]">
+                    <p className="font-sans text-[10px] font-medium text-[#333]">
                       {formatDateVn(selectedReceipt.issuedAtIso)}
                     </p>
                   </div>
                 </div>
 
+                {selectedReceipt.status !== RECEIPT_STATUS.Issued && (
+                  <div
+                    className={`mt-[10px] rounded-[3px] border px-2.5 py-1.5 text-center font-sans text-[11px] font-bold uppercase ${
+                      selectedReceipt.status === RECEIPT_STATUS.Voided
+                        ? 'border-red-700 bg-red-50 text-red-800'
+                        : 'border-amber-700 bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    {selectedReceipt.status === RECEIPT_STATUS.Voided
+                      ? 'BIÊN NHẬN ĐÃ HỦY (VOIDED) — KHÔNG CÒN GIÁ TRỊ'
+                      : 'BIÊN NHẬN ĐÃ ĐIỀU CHỈNH (ADJUSTED)'}
+                  </div>
+                )}
+
                 <h3 className="mt-[12px] text-center font-display text-[15px] font-bold uppercase text-[#111]">
                   BIÊN NHẬN THANH TOÁN NỘI BỘ
                 </h3>
-                <p className="mb-[14px] text-center font-sans text-[10px] italic text-[#555]">
+                <p className="mb-[14px] text-center font-sans text-[10px] italic text-[#333]">
                   Biên nhận nội bộ, không phải hóa đơn điện tử
                 </p>
 
                 <dl className="flex flex-col gap-[8px] font-sans text-[12px]">
                   <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="text-[#555]">Học viên</dt>
+                    <dt className="text-[#333]">Học viên</dt>
                     <dd className="font-semibold text-[#111]">
                       {selectedReceipt.memberName} ({selectedReceipt.memberCode})
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="text-[#555]">Mã đơn</dt>
+                    <dt className="text-[#333]">Mã đơn</dt>
                     <dd className="font-medium text-[#111]">{selectedReceipt.orderCode}</dd>
                   </div>
                   <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="shrink-0 whitespace-nowrap text-[#555]">Nội dung</dt>
+                    <dt className="shrink-0 whitespace-nowrap text-[#333]">Nội dung</dt>
                     <dd className="text-right font-medium text-[#111]">
                       {selectedReceipt.itemDescription}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="text-[#555]">Phương thức</dt>
+                    <dt className="text-[#333]">Phương thức</dt>
                     <dd className="font-medium text-[#111]">
                       {methodLabel(selectedReceipt.paymentMethod)}
                     </dd>
                   </div>
                   {selectedReceipt.collectorName ? (
                     <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                      <dt className="text-[#555]">Người thu</dt>
+                      <dt className="text-[#333]">Người thu</dt>
                       <dd className="font-medium text-[#111]">{selectedReceipt.collectorName}</dd>
                     </div>
                   ) : null}
+                  {selectedReceipt.note ? (
+                    <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
+                      <dt className="shrink-0 text-[#333]">Ghi chú / Điều chỉnh</dt>
+                      <dd className="text-right font-medium text-[#9a3412]">
+                        {selectedReceipt.note}
+                      </dd>
+                    </div>
+                  ) : null}
                   <div className="flex items-baseline justify-between gap-2 pt-[4px]">
-                    <dt className="font-semibold text-[#333]">Tổng số tiền</dt>
-                    <dd className="font-display text-[18px] font-bold text-[#111]">
+                    <dt className="font-semibold text-[#222]">Tổng số tiền</dt>
+                    <dd
+                      className={`font-display text-[18px] font-bold ${
+                        selectedReceipt.status === RECEIPT_STATUS.Voided
+                          ? 'text-[#666] line-through'
+                          : 'text-[#111]'
+                      }`}
+                    >
                       {formatVnd(selectedReceipt.amountVnd)}
                     </dd>
                   </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
@@ -12,13 +12,28 @@ import {
   type CoachProfile,
   type UpdateCoachProfileRequest,
 } from '@/features/training/api/coachProfileApi'
+import {
+  getCoachReviewSummaryApi,
+  type CoachReviewSummaryDto,
+} from '@/features/training/api/staffTrainingApi'
+import {
+  formatRatingVi,
+  isCoachRatingAuthorized,
+  RATING_UNAVAILABLE_TEXT,
+} from '@/features/training/utils/coachRating'
 import { ApiError } from '@/lib/http/httpClient'
+import {
+  IMAGE_UPLOAD_ACCEPT,
+  resolveUploadedImageUrl,
+  uploadImageApi,
+} from '@/lib/uploads/imageUpload'
 
 const editAccess = { role: USER_ROLE.Coach, permission: 'coach_profile.edit_own' } as const
 const fieldLabel = 'text-[13px] font-medium text-text-primary'
 const fieldBox = 'w-full rounded-[4px] border border-border-strong bg-bg-surface px-3.5 py-3 text-sm leading-relaxed'
 
 interface Draft {
+  avatarUrl: string | null
   bio: string
   yearsExperience: string
   specialties: string
@@ -81,8 +96,12 @@ export function CoachProfilePage({ userId }: { userId: string }) {
   const [saveError, setSaveError] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const saveRequest = useRef<AbortController | null>(null)
   const nextCertificateId = useRef(0)
+  /** undefined = loading, null = could not load; never filled with invented values. */
+  const [reviewSummary, setReviewSummary] = useState<CoachReviewSummaryDto | null | undefined>(undefined)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -97,6 +116,11 @@ export function CoachProfilePage({ userId }: { userId: string }) {
       if (!controller.signal.aborted) {
         setLoadError(errorText(error, 'Vui lòng thử tải lại hồ sơ.'))
       }
+    })
+    void getCoachReviewSummaryApi(undefined, controller.signal).then((summary) => {
+      if (!controller.signal.aborted) setReviewSummary(summary)
+    }).catch(() => {
+      if (!controller.signal.aborted) setReviewSummary(null)
     })
     void canEditProfile(userId, controller.signal).then((allowed) => {
       if (!controller.signal.aborted) setCanEdit(allowed)
@@ -120,8 +144,10 @@ export function CoachProfilePage({ userId }: { userId: string }) {
     if (!profile || !canEdit) return
     setSaved(false)
     setSaveError('')
+    setUploadError('')
     setErrors({})
     setDraft({
+      avatarUrl: profile.avatarUrl,
       bio: profile.bio ?? '',
       yearsExperience: profile.yearsExperience?.toString() ?? '',
       specialties: profile.specialties ?? '',
@@ -129,12 +155,28 @@ export function CoachProfilePage({ userId }: { userId: string }) {
     })
   }
 
+  async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || uploadingAvatar || saving) return
+    setUploadError('')
+    setUploadingAvatar(true)
+    try {
+      const uploaded = await uploadImageApi(file, 'coaches')
+      setDraft((current) => (current ? { ...current, avatarUrl: uploaded.url } : current))
+    } catch (error) {
+      setUploadError(errorText(error, 'Không thể tải ảnh hồ sơ lên, vui lòng thử lại.'))
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!draft || !profile || !canEdit || saveRequest.current) return
     const years = draft.yearsExperience.trim()
     const body: UpdateCoachProfileRequest = {
-      avatarUrl: profile.avatarUrl,
+      avatarUrl: draft.avatarUrl,
       bio: draft.bio.trim() || null,
       yearsExperience: years === '' ? null : /^\d+$/.test(years) ? Number(years) : NaN,
       specialties: draft.specialties.trim() || null,
@@ -187,7 +229,7 @@ export function CoachProfilePage({ userId }: { userId: string }) {
         </p>
       </header>
 
-      <div className="flex w-full max-w-[700px] flex-col gap-[18px] rounded-[4px] border border-white/10 bg-[rgba(16,25,21,0.78)] p-4 backdrop-blur-[8px] sm:p-7">
+      <div className="flex w-full max-w-[700px] flex-col gap-[18px] rounded-[4px] border border-border-default bg-bg-surface p-4 sm:p-7">
         {loadError ? (
           <InlineBanner variant="error" title="Không thể tải hồ sơ" description={loadError}
             actionLabel="Thử lại" onAction={retry} />
@@ -195,9 +237,22 @@ export function CoachProfilePage({ userId }: { userId: string }) {
           <p role="status" className="text-sm text-text-secondary">Đang tải hồ sơ…</p>
         ) : (
           <>
+            <p data-testid="coach-rating" className="text-sm text-text-secondary">
+              {reviewSummary === undefined
+                ? 'Đang tải điểm đánh giá…'
+                : reviewSummary === null
+                  ? 'Chưa tải được điểm đánh giá.'
+                  : isCoachRatingAuthorized(reviewSummary) && reviewSummary.avgCoachRating != null
+                    ? `Điểm đánh giá trung bình của bạn: ${formatRatingVi(reviewSummary.avgCoachRating)} / 5,0 (${reviewSummary.reviewCount} lượt đánh giá ẩn danh)`
+                    : RATING_UNAVAILABLE_TEXT}
+            </p>
             <div className="flex items-center gap-4">
-              {profile.avatarUrl && (
-                <img src={profile.avatarUrl} alt="" className="size-14 rounded-full object-cover" />
+              {(draft ? draft.avatarUrl : profile.avatarUrl) && (
+                <img
+                  src={resolveUploadedImageUrl(draft ? draft.avatarUrl : profile.avatarUrl)}
+                  alt=""
+                  className="size-14 rounded-full object-cover"
+                />
               )}
               <p className="min-w-0 break-words font-semibold">{profile.fullName}</p>
             </div>
@@ -214,8 +269,43 @@ export function CoachProfilePage({ userId }: { userId: string }) {
             )}
 
             {draft ? (
-              <form onSubmit={(event) => void save(event)} noValidate aria-busy={saving}>
-                <fieldset disabled={saving} className="flex min-w-0 flex-col gap-[18px]">
+              <form onSubmit={(event) => void save(event)} noValidate aria-busy={saving || uploadingAvatar}>
+                <fieldset disabled={saving || uploadingAvatar} className="flex min-w-0 flex-col gap-[18px]">
+                  <div className="flex flex-col gap-2">
+                    <span className={fieldLabel}>Ảnh hồ sơ Huấn luyện viên</span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label
+                        className={`inline-flex h-[40px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3.5 text-xs font-semibold uppercase tracking-[0.36px] text-text-primary transition-colors ${
+                          saving || uploadingAvatar
+                            ? 'cursor-not-allowed opacity-60'
+                            : 'cursor-pointer hover:border-brand-orange'
+                        }`}
+                      >
+                        {uploadingAvatar ? 'Đang tải ảnh…' : 'Tải ảnh hồ sơ'}
+                        <input
+                          type="file"
+                          accept={IMAGE_UPLOAD_ACCEPT}
+                          disabled={saving || uploadingAvatar}
+                          onChange={(event) => void handleAvatarUpload(event)}
+                          className="hidden"
+                        />
+                      </label>
+                      {draft.avatarUrl && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => setDraft({ ...draft, avatarUrl: null })}
+                        >
+                          Xóa ảnh
+                        </Button>
+                      )}
+                      <span className="text-xs text-text-muted">JPG, PNG hoặc WEBP, tối đa 5 MB.</span>
+                    </div>
+                    {uploadError && (
+                      <p role="alert" className="text-xs text-status-danger">
+                        {uploadError}
+                      </p>
+                    )}
+                  </div>
                   <div className="flex flex-col gap-2">
                     <label className={fieldLabel} htmlFor="coach-profile-bio">Giới thiệu ngắn</label>
                     <textarea id="coach-profile-bio" rows={3} value={draft.bio}

@@ -1,33 +1,65 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Button } from '@/components/ui/Button'
-import { DeskRegistrationForm, type DeskMember } from './DeskRegistrationForm'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
+import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { managementControl } from '@/components/management/managementPresentation'
+import { Button } from '@/components/ui/Button'
+import { reportAccessDenied } from '@/config/portalAccess'
+import { ROUTES } from '@/config/routes'
+import type { LogoutReason } from '@/features/auth/types/auth.types'
+import { listManagedMembers, type MemberDirectoryItem } from '@/features/members/api/memberManagementApi'
 import { getPublicMembershipPlansApi, purchaseMembershipApi } from '@/features/membership/api/membershipApi'
+import { cancelMembershipOrderApi, createOrderQrApi } from '@/features/payments/api/paymentsApi'
+import { getReceptionOrderDetailApi } from '@/features/payments/api/receptionBillingApi'
+import { CashCollectionModal } from '@/features/payments/components/CashCollectionModal'
+import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
+import type { ReceptionOrderDto } from '@/features/payments/types/receptionBilling.types'
 import { createEnrollmentApi, getPublicClassesApi } from '@/features/scheduling/api/schedulingApi'
-import { createOrderQrApi, getOrderDetailApi, type BackendOrderDto } from '@/features/payments/api/paymentsApi'
-import { httpRequest } from '@/lib/http/httpClient'
+import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
+import { ApiError } from '@/lib/http/httpClient'
 import { formatVnd } from '@/utils/currency'
 import { formatDateTimeVn } from '@/utils/date'
-import { transactionStatuses } from '@/utils/enumLabels'
+import { ACCOUNT_STATUS_META, getEnumMeta, ORDER_STATUS_META, PAYMENT_METHOD_META } from '@/utils/enumLabels'
+import { DeskRegistrationForm } from './DeskRegistrationForm'
 
 interface Product { id: number; name: string; price: number }
-const title = 'font-display text-3xl font-bold text-text-primary'
+interface CounterProps {
+  onNavigate: (path: string) => void
+  onLoggedOut: (reason: LogoutReason) => void
+}
 const panel = 'grid min-w-0 gap-4 rounded border border-border-default bg-bg-surface p-5'
 const errorText = (err: unknown) => err instanceof Error ? err.message : 'Chưa thể hoàn tất thao tác.'
 
-export function CounterPage({ permissions, onNavigate }: { permissions: string[]; onNavigate: (path: string) => void }) {
-  const [register, setRegister] = useState(false)
-  const [member, setMember] = useState<DeskMember>()
-  const [matches, setMatches] = useState<DeskMember[]>()
+export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
+  const { hasPermission } = usePortalPermissionCheck()
+  const canView = hasPermission('member.view')
+  const canRegister = hasPermission('member.register')
+  const canSell = hasPermission('membership.sell')
+  const canEnroll = hasPermission('enrollment.create')
+  const canQr = hasPermission('payment.qr')
+  const canCash = hasPermission('payment.cash')
+  const [registration, setRegistration] = useState(() => location.search.includes('register=1'))
+  const registering = canRegister && (registration || !canView)
+  const [member, setMember] = useState<MemberDirectoryItem>()
+  const [search, setSearch] = useState('')
+  const [matches, setMatches] = useState<Awaited<ReturnType<typeof listManagedMembers>>>()
+  const [lastQuery, setLastQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [kind, setKind] = useState(permissions.includes('membership.sell') ? 'plan' : 'class')
+  const [selectedKind, setKind] = useState('plan')
+  const kind = canSell && (selectedKind === 'plan' || !canEnroll) ? 'plan' : 'class'
+  const [method, setMethod] = useState<'VIETQR' | 'CASH'>('VIETQR')
+  const paymentMethod = canCash && (method === 'CASH' || !canQr) ? 'CASH' : 'VIETQR'
   const [products, setProducts] = useState<Product[]>([])
+  const [productId, setProductId] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const product = products.find(item => String(item.id) === productId)
+  const free = kind === 'class' && product?.price === 0
+
   useEffect(() => {
-    if (!member) return
+    if (!member || !(canSell || canEnroll)) return
     const controller = new AbortController()
     async function load() {
       if (kind === 'plan') return getPublicMembershipPlansApi(controller.signal)
@@ -41,120 +73,175 @@ export function CounterPage({ permissions, onNavigate }: { permissions: string[]
     void load().then(rows => { if (!controller.signal.aborted) setProducts(rows) })
       .catch(err => { if (!controller.signal.aborted) setError(errorText(err)) })
     return () => controller.abort()
-  }, [kind, member, attempt])
+  }, [kind, member, attempt, canSell, canEnroll])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function lookup(query: string, page = 1) {
+    if (busy || !canView) return
+    setBusy(true)
+    setError('')
+    setMatches(undefined)
+    setLastQuery(query)
+    try {
+      setMatches(await listManagedMembers({ search: query, page }))
+    } catch (err) {
+      if (!reportAccessDenied(err)) setError(errorText(err))
+    } finally { setBusy(false) }
+  }
+
+  async function placeOrder(event: FormEvent) {
     event.preventDefault()
-    if (busy) return
-    const values = Object.fromEntries(new FormData(event.currentTarget))
+    if (busy || !product || !member || !(kind === 'plan' ? canSell : canEnroll) || !(free || canQr || canCash)) return
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      if (member) {
-        const product = Number(values.product)
-        const result = kind === 'plan'
-          ? await purchaseMembershipApi({ memberId: member.id, planId: product, paymentMethod: 'VIETQR' })
-          : await createEnrollmentApi({ memberId: member.id, classId: product, paymentMethod: 'VIETQR' })
-        if (result.orderId) {
-          let qrError = ''
-          try { await createOrderQrApi(result.orderId) } catch (err) { qrError = errorText(err) }
-          onNavigate('/reception/orders?orderId=' + result.orderId + (qrError ? '&qrFailed=1' : ''))
-        } else setNotice('Đã đăng ký lớp miễn phí cho ' + member.fullName + '.')
-      } else {
-        setMatches(undefined)
-        const result = await httpRequest<{ items: DeskMember[] }>('/api/members/lookup', { query: { search: String(values.search).trim(), pageSize: 20 } })
-        setMatches(result.items)
+      const result = kind === 'plan'
+        ? await purchaseMembershipApi({ memberId: member.id, planId: product.id, paymentMethod })
+        : await createEnrollmentApi({ memberId: member.id, classId: product.id, paymentMethod: free ? undefined : paymentMethod })
+      if (!result.orderId) {
+        setNotice('Đã đăng ký lớp miễn phí cho ' + member.fullName + '.')
+        return
       }
-    } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
+      const params = new URLSearchParams({ orderId: String(result.orderId) })
+      if (paymentMethod === 'VIETQR') {
+        try { await createOrderQrApi(result.orderId) }
+        catch { params.set('qrFailed', '1') }
+      }
+      onNavigate(ROUTES.RECEPTION.ORDERS + '?' + params)
+    } catch (err) { setError(errorText(err)) }
+    finally { setBusy(false) }
   }
 
-  return <section className="grid gap-5">
-    <h1 className={title}>Phục vụ tại quầy</h1>
-    {!member && <div className="flex flex-wrap gap-3">
-      {permissions.includes('member.view') && <Button disabled={busy} variant={!register ? 'primary' : 'secondary'} onClick={() => { setRegister(false); setError('') }}>Tìm học viên</Button>}
-      {permissions.includes('member.register') && <Button disabled={busy} variant={register ? 'primary' : 'secondary'} onClick={() => { setRegister(true); setError('') }}>Thêm học viên</Button>}
-    </div>}
-    {error && <p role="alert" className="text-status-danger">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    {!member && register && permissions.includes('member.register') ? <div className={panel}>
-      <DeskRegistrationForm busy={busy} setBusy={setBusy} onCreated={created => {
-        setMember(created)
-        setNotice('Đã tạo tài khoản và gửi mật khẩu tạm qua email. Học viên sẽ đổi mật khẩu khi đăng nhập lần đầu.')
-      }} />
-    </div> : <form key={member?.id} className={panel} onSubmit={submit}>
-      {member ? <>
+  return <ReceptionPortalLayout title="Phục vụ tại quầy" activeNav="counter" subtitle="Tra cứu hoặc thêm học viên để bán gói và đăng ký lớp."
+    onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
+    <section className="grid gap-5">
+      {!member && <div className="flex flex-wrap gap-3">
+        {canView && <Button disabled={busy} variant={!registering ? 'primary' : 'secondary'} onClick={() => { setRegistration(false); setError('') }}>Tìm học viên</Button>}
+        {canRegister && <Button disabled={busy} variant={registering ? 'primary' : 'secondary'} onClick={() => { setRegistration(true); setError('') }}>Thêm học viên</Button>}
+      </div>}
+      {error && <p role="alert" className="text-status-danger">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {member ? <div className={panel}>
         <h2 className="text-xl font-bold">{member.fullName} · {member.memberCode}</h2>
-        <p>{member.email}</p>
-        <Button disabled={busy} variant="secondary" onClick={() => { setMember(undefined); setMatches(undefined); setNotice(''); setError('') }}>Chọn học viên khác</Button>
-        <label>Loại đơn <select className={managementControl} disabled={busy} value={kind} onChange={e => {
-          if (kind !== e.target.value) {
-            setProducts([])
-            setKind(e.target.value)
-            setError('')
-          }
-        }}>
-          {permissions.includes('membership.sell') && <option value="plan">Gói thành viên</option>}
-          {permissions.includes('enrollment.create') && <option value="class">Đăng ký lớp</option>}
-        </select></label>
-        <label>{kind === 'plan' ? 'Gói thành viên' : 'Lớp học'} <select key={kind} required name="product" className={managementControl} defaultValue="">
-          <option value="" disabled>Chọn từ danh sách</option>{products.map(p => <option key={p.id} value={p.id}>{p.name} · {formatVnd(p.price)}</option>)}
-        </select></label>
-        {!products.length && <Button variant="secondary" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Tải lại danh sách</Button>}
-        <Button type="submit" disabled={busy || !products.length || !permissions.includes('payment.qr') || !permissions.includes(kind === 'plan' ? 'membership.sell' : 'enrollment.create')}>Xác nhận đăng ký</Button>
-      </> : permissions.includes('member.view') ? <>
-        <label className="grid gap-1">Tên, mã học viên, email hoặc số điện thoại<input name="search" className={managementControl} required /></label>
-        <Button type="submit" disabled={busy}>Tra cứu</Button>
-        {matches?.length === 0 && <p role="status">Không tìm thấy học viên.</p>}
-        {matches?.map(m => <Button disabled={busy} variant="secondary" key={m.id} onClick={() => { setMember(m); setError('') }}>{m.fullName} · {m.memberCode} · {m.email}</Button>)}
-      </> : <p>Chọn tác vụ được cấp quyền để tiếp tục.</p>}
-    </form>}
-  </section>
+        <p>{member.email} · {getEnumMeta(ACCOUNT_STATUS_META, member.status).label}</p>
+        <Button disabled={busy} variant="secondary" onClick={() => {
+          setMember(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId('')
+        }}>Chọn học viên khác</Button>
+        {(canSell || canEnroll) && member.status !== 'LOCKED' && <form onSubmit={placeOrder} className="grid gap-4">
+          <label>Loại đơn <select className={managementControl} disabled={busy} value={kind} onChange={e => {
+            if (e.target.value === kind) return
+            setProducts([]); setProductId(''); setKind(e.target.value); setError(''); setNotice('')
+          }}>
+            {canSell && <option value="plan">Gói thành viên</option>}
+            {canEnroll && <option value="class">Đăng ký lớp</option>}
+          </select></label>
+          <label>{kind === 'plan' ? 'Gói thành viên' : 'Lớp học'} <select name="product" className={managementControl}
+            value={productId} onChange={e => setProductId(e.target.value)} disabled={busy} required>
+            <option value="" disabled>Chọn từ danh sách</option>
+            {products.map(p => <option key={p.id} value={p.id}>{p.name} · {formatVnd(p.price)}</option>)}
+          </select></label>
+          {!products.length && <Button variant="secondary" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Tải lại danh sách</Button>}
+          {!free && (canQr || canCash) && <label>Phương thức thanh toán <select className={managementControl}
+            value={paymentMethod} onChange={e => setMethod(e.target.value === 'CASH' ? 'CASH' : 'VIETQR')} disabled={busy}>
+            {canQr && <option value="VIETQR">{PAYMENT_METHOD_META.VIETQR.label}</option>}
+            {canCash && <option value="CASH">{PAYMENT_METHOD_META.CASH.label}</option>}
+          </select></label>}
+          <Button type="submit" disabled={busy || !product || !(free || canQr || canCash)}>Xác nhận đăng ký</Button>
+        </form>}
+      </div> : registering ? <div className={panel}>
+        <DeskRegistrationForm initialSearch={lastQuery} busy={busy} setBusy={setBusy} onCreated={created => {
+          setMember(created)
+          setNotice('Đã thêm thành viên. Học viên sẽ nhận email hướng dẫn kích hoạt tài khoản.')
+        }} />
+      </div> : canView && <div className={panel}>
+        <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void lookup(search.trim()) }}>
+          <label className="grid gap-1">Tên, mã học viên, email hoặc số điện thoại<input className={managementControl}
+            minLength={3} required value={search} onChange={event => setSearch(event.target.value)} /></label>
+          <Button type="submit" disabled={busy || search.trim().length < 3}>Tra cứu</Button>
+        </form>
+        {matches?.items.length === 0 && <p role="status">Không tìm thấy học viên.</p>}
+        {matches?.items.map(m => <Button disabled={busy} variant="secondary" key={m.id} onClick={() => { setMember(m); setError('') }}>
+          {m.fullName} · {m.memberCode} · {m.email}
+        </Button>)}
+        {matches && matches.totalCount > matches.pageSize && <ManagementPagination page={matches.page}
+          totalCount={matches.totalCount} onPage={page => void lookup(lastQuery, page)} />}
+      </div>}
+    </section>
+  </ReceptionPortalLayout>
 }
 
-export function DeskOrderDetail({ id, canIssue }: { id: string; canIssue: boolean }) {
-  const [order, setOrder] = useState<BackendOrderDto>()
+export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & { id: string }) {
+  const { hasPermission } = usePortalPermissionCheck()
+  const [order, setOrder] = useState<ReceptionOrderDto>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [checkedAt, setCheckedAt] = useState(() => Date.now())
+  const [cashOrder, setCashOrder] = useState<ReceptionOrderDto>()
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [qrError, setQrError] = useState(new URLSearchParams(location.search).has('qrFailed') ? 'Đã tạo đơn. Chưa cấp được mã QR.' : '')
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    const item = await getOrderDetailApi(id, signal)
-    if (!signal?.aborted) { setCheckedAt(Date.now()); setOrder(item); setError('') }
-    return item
-  }, [id])
+  const reload = useCallback(() => setAttempt(value => value + 1), [])
   useEffect(() => {
+    if (busy) return
     const controller = new AbortController()
     let timer: number
     async function poll() {
       try {
-        const item = await refresh(controller.signal)
+        const item = await getReceptionOrderDetailApi(id, controller.signal)
+        if (controller.signal.aborted) return
+        setOrder(item)
+        setError('')
         if (item.status !== 'PENDING') return
-      } catch (err) { if (!controller.signal.aborted) { setOrder(undefined); setError(errorText(err)) } }
-      if (!controller.signal.aborted) timer = window.setTimeout(poll, 3000)
+      } catch (err) {
+        if (controller.signal.aborted || reportAccessDenied(err)) return
+        setError(errorText(err))
+        if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
+          setOrder(undefined)
+          return
+        }
+      }
+      timer = window.setTimeout(poll, 3000)
     }
     void poll()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [refresh])
-  async function issue() {
+  }, [id, busy, attempt])
+  async function act(action: 'qr' | 'cancel') {
+    if (busy) return
     setBusy(true)
-    try { await createOrderQrApi(id); setQrError(''); await refresh() } catch (err) { setQrError(errorText(err)) }
+    setConfirmCancel(false)
+    setQrError('')
+    try {
+      if (action === 'qr') await createOrderQrApi(id)
+      else await cancelMembershipOrderApi(id)
+    } catch (err) { setQrError(errorText(err)) }
     finally { setBusy(false) }
   }
-  const pending = order?.status === 'PENDING' && Date.parse(order.expiresAt) > checkedAt
-  return <section className={panel}><h1 className={title}>Chi tiết đơn hàng</h1>
-    {error && <p role="alert">{error}</p>}
-    {!order && !error && <p role="status">Đang tải đơn hàng…</p>}
-    {order && <><h2 className="text-xl">{order.orderCode} · {formatVnd(order.amount)}</h2>
-      <p>Học viên: {order.memberName}</p>
-      <p>{order.itemName ?? (order.orderType === 'MEMBERSHIP' ? 'Gói thành viên' : order.orderType === 'CLASS' ? 'Đăng ký lớp' : 'Chênh lệch chuyển lớp')}</p>
-      <p role="status">{order.status === 'PENDING' && !pending ? 'Hết hạn' : transactionStatuses[order.status]?.label ?? 'Chưa xác định'}</p>
-      {order.paidAt && <p>Đã thanh toán lúc {formatDateTimeVn(order.paidAt)}</p>}
-      <p>Hạn thanh toán: {formatDateTimeVn(order.expiresAt)}</p>
-      {pending && (order.qrContent ? <div><QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4}/>
-        <p>{order.accountName} · {order.accountNumber}</p><p>Nội dung chuyển khoản: {order.transferContent}</p></div>
-        : canIssue && <Button disabled={busy} onClick={issue}>Tạo mã VietQR</Button>)}
-      {pending && qrError && <p role="alert">{qrError}</p>}
-    </>}
-  </section>
+  const { isExpired } = useOrderCountdown(order?.expiresAt ? Date.parse(order.expiresAt) : undefined, order?.status === 'PENDING')
+  const pending = order?.status === 'PENDING' && !isExpired
+  return <ReceptionPortalLayout title="Chi tiết đơn hàng" activeNav="orders" subtitle="Kiểm tra trạng thái và xử lý thanh toán tại quầy."
+    onNavigate={onNavigate} onLoggedOut={onLoggedOut} headerAction={<Button variant="secondary" onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS)}>Quay lại danh sách đơn</Button>}>
+    <section className={panel}>
+      {error && <p role="alert">{error}</p>}
+      {!order && !error && <p role="status">Đang tải đơn hàng…</p>}
+      {order && <><h2 className="text-xl">{order.orderCode} · {formatVnd(order.amount)}</h2>
+        <p>Học viên: {order.memberName}</p>
+        <p>{order.itemName}</p>
+        <p role="status">{getEnumMeta(ORDER_STATUS_META, order.status === 'PENDING' && isExpired ? 'EXPIRED' : order.status).label}</p>
+        {order.paidAt && <p>Đã thanh toán lúc {formatDateTimeVn(order.paidAt)}</p>}
+        <p>Hạn thanh toán: {formatDateTimeVn(order.expiresAt)}</p>
+        {pending && <>
+          {order.qrContent ? <div><QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4}/>
+            <p>{order.accountName} · {order.accountNumber}</p><p>Nội dung chuyển khoản: {order.transferContent}</p></div>
+            : hasPermission('payment.qr') && <Button disabled={busy} onClick={() => void act('qr')}>Tạo mã VietQR</Button>}
+          {hasPermission('payment.cash') && <Button disabled={busy} onClick={() => setCashOrder(order)}>Thu tiền mặt</Button>}
+          {order.orderType === 'MEMBERSHIP' && hasPermission('membership.sell') && <Button disabled={busy} variant="secondary"
+            onClick={() => setConfirmCancel(true)}>Hủy đơn hàng</Button>}
+        </>}
+        {qrError && <p role="alert">{qrError}</p>}
+      </>}
+      {cashOrder && <CashCollectionModal order={cashOrder} onClose={() => setCashOrder(undefined)}
+        onCollected={result => { setOrder(result.order); setQrError(''); reload() }} />}
+      <ConfirmDestructiveModal open={confirmCancel} title="Hủy đơn hàng?" description="Đơn mua gói này sẽ ngừng nhận thanh toán."
+        confirmLabel="Xác nhận hủy đơn" onConfirm={() => void act('cancel')} onCancel={() => setConfirmCancel(false)} />
+    </section>
+  </ReceptionPortalLayout>
 }

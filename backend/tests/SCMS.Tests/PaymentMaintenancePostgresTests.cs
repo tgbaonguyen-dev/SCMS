@@ -1,3 +1,9 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using SCMS.Business.Services.Payments;
+
 namespace SCMS.Tests;
 
 public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgresFixture>
@@ -40,6 +46,57 @@ public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgres
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM memberships WHERE id = 9101 AND status = 'PENDING_PAYMENT'"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 9102 AND status = 'EXPIRED'"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM memberships WHERE id = 9102 AND status = 'CANCELLED'"));
+    }
+
+    [PostgresFact]
+    public async Task ReconciliationRecordsItsTimestampWhenWebhookWinsDuringProviderLookup()
+    {
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id)
+            VALUES (9220,'overlap@example.test','Overlap Member',(SELECT id FROM roles WHERE code='MEMBER'));
+            INSERT INTO membership_plans (id,name,price,duration_days) VALUES (9220,'Overlap plan',1000,30);
+            INSERT INTO memberships (id,member_id,plan_id,duration_days,start_date,end_date,price)
+            VALUES (9220,9220,9220,30,current_date,current_date+29,1000);
+            INSERT INTO orders (id,order_code,member_id,order_type,membership_id,amount,status,expires_at,provider_ref)
+            VALUES (9220,'DH00009220',9220,'MEMBERSHIP',9220,1000,'EXPIRED',now()-interval '1 minute','qr-9220');
+            """);
+        using var client = new HttpClient(new ConcurrentWebhookHandler(_fixture));
+        var gateway = new PayOsGateway(client, Options.Create(new PayOsOptions()));
+        using var scope = _fixture.Services.CreateScope();
+        var job = ActivatorUtilities.CreateInstance<PaymentMaintenanceService>(scope.ServiceProvider, gateway);
+        await job.ReconcileOrdersAsync();
+        Assert.Equal(1, await _fixture.CountAsync(
+            "SELECT count(*) FROM orders WHERE id=9220 AND status='PAID' AND reconciled_at IS NOT NULL"));
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM payments WHERE order_id=9220"));
+    }
+
+    private sealed class ConcurrentWebhookHandler : HttpMessageHandler
+    {
+        private readonly AuthPostgresFixture _fixture;
+
+        public ConcurrentWebhookHandler(AuthPostgresFixture fixture)
+        {
+            _fixture = fixture;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.AbsolutePath != "/v2/payment-requests/qr-9220")
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+            using var scope = _fixture.Services.CreateScope();
+            var payment = new IncomingPayment(9220, "bank-9220", 1000, DateTime.UtcNow, "{}", "qr-9220");
+            await scope.ServiceProvider.GetRequiredService<PaymentService>().RecordIncomingAsync(payment, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new
+                {
+                    code = "00",
+                    data = new { id = "qr-9220", orderCode = 9220, transactions = new[] { new { reference = "bank-9220", amount = 1000 } } }
+                })
+            };
+        }
     }
 
     [PostgresFact]

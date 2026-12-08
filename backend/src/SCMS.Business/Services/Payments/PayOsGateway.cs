@@ -14,6 +14,7 @@ public sealed class PayOsGateway : IPaymentGateway
     {
         _client = client;
         _options = options.Value;
+        _client.Timeout = TimeSpan.FromSeconds(12);
         _client.BaseAddress = new Uri(_options.BaseUrl.TrimEnd('/') + "/");
         _client.DefaultRequestHeaders.Add("x-client-id", _options.ClientId);
         _client.DefaultRequestHeaders.Add("x-api-key", _options.ApiKey);
@@ -39,15 +40,15 @@ public sealed class PayOsGateway : IPaymentGateway
         response.EnsureSuccessStatusCode();
         using JsonDocument document = await ReadJsonAsync(response, ct);
         JsonElement data = GetData(document.RootElement);
-        if (data.GetProperty("orderCode").GetInt64() != providerCode)
+        if (GetOrderCode(data) != providerCode)
         {
             throw new HttpRequestException("payOS returned a different order code.");
         }
         return new PaymentQr(
-            data.GetProperty("paymentLinkId").GetString()!,
-            data.GetProperty("qrCode").GetString()!,
-            data.GetProperty("accountName").GetString() ?? string.Empty,
-            data.GetProperty("accountNumber").GetString() ?? string.Empty, providerCode);
+            GetRequiredString(data, "paymentLinkId"),
+            GetRequiredString(data, "qrCode"),
+            GetRequiredString(data, "accountName"),
+            GetRequiredString(data, "accountNumber"), providerCode);
     }
 
     public async Task CancelQrAsync(string providerRef, CancellationToken ct = default)
@@ -92,27 +93,29 @@ public sealed class PayOsGateway : IPaymentGateway
         response.EnsureSuccessStatusCode();
         using JsonDocument document = await ReadJsonAsync(response, ct);
         JsonElement data = GetData(document.RootElement);
-        if (data.GetProperty("id").GetString() != providerRef)
+        if (GetRequiredString(data, "id") != providerRef)
         {
             throw new HttpRequestException("payOS returned a different payment link.");
         }
-        long providerCode = data.GetProperty("orderCode").GetInt64();
+        long providerCode = GetOrderCode(data);
         var result = new List<IncomingPayment>();
-        if (data.TryGetProperty("transactions", out JsonElement transactions))
+        if (!data.TryGetProperty("transactions", out JsonElement transactions))
         {
-            IEnumerable<JsonElement> items = transactions.ValueKind switch
+            throw new HttpRequestException("Missing payOS transactions.");
+        }
+        IEnumerable<JsonElement> items = transactions.ValueKind switch
+        {
+            JsonValueKind.Array => transactions.EnumerateArray(),
+            JsonValueKind.Object => transactions.EnumerateObject().Select(item => item.Value),
+            _ => throw new HttpRequestException("Invalid payOS transactions.")
+        };
+        foreach (JsonElement transaction in items)
+        {
+            if (!PayOsWebhook.TryReadTransaction(providerCode, transaction, out IncomingPayment? payment, providerRef))
             {
-                JsonValueKind.Array => transactions.EnumerateArray(),
-                JsonValueKind.Object => transactions.EnumerateObject().Select(item => item.Value),
-                _ => []
-            };
-            foreach (JsonElement transaction in items)
-            {
-                if (PayOsWebhook.TryReadTransaction(providerCode, transaction, out IncomingPayment? payment, providerRef))
-                {
-                    result.Add(payment!);
-                }
+                throw new HttpRequestException("Invalid payOS transaction.");
             }
+            result.Add(payment!);
         }
 
         return result;
@@ -120,6 +123,26 @@ public sealed class PayOsGateway : IPaymentGateway
 
     public bool TryReadWebhook(JsonElement payload, out IncomingPayment? payment)
         => PayOsWebhook.TryRead(payload, _options.ChecksumKey, out payment) && payment?.ProviderRef != null;
+
+    private static long GetOrderCode(JsonElement data)
+    {
+        if (!data.TryGetProperty("orderCode", out var value) || value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetInt64(out long code) || code <= 0)
+        {
+            throw new HttpRequestException("Invalid payOS order code.");
+        }
+        return code;
+    }
+
+    private static string GetRequiredString(JsonElement data, string name)
+    {
+        if (!data.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(value.GetString()))
+        {
+            throw new HttpRequestException($"Invalid payOS {name}.");
+        }
+        return value.GetString()!;
+    }
 
     private static JsonElement GetData(JsonElement root)
     {
@@ -144,7 +167,14 @@ public sealed class PayOsGateway : IPaymentGateway
 
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken ct)
     {
-        Stream stream = await response.Content.ReadAsStreamAsync(ct);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        using Stream stream = await response.Content.ReadAsStreamAsync(ct);
+        try
+        {
+            return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        }
+        catch (JsonException ex)
+        {
+            throw new HttpRequestException("Invalid payOS JSON response.", ex);
+        }
     }
 }

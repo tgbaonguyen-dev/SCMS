@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -17,34 +18,14 @@ import type {
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
-import { transactionStatuses } from '@/utils/enumLabels'
 import { formatVnd } from '@/utils/currency'
+import { formatDateTimeVn, todayIso } from '@/utils/date'
+import { getEnumMeta, ORDER_STATUS_META, PAYMENT_METHOD_META } from '@/utils/enumLabels'
 
 export interface ReceptionOrdersReceiptsPageProps {
   initialTab?: 'orders' | 'invoices'
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
-}
-
-function todayIso(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
-
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
-
-function getOrderStatusMeta(status: string) {
-  return transactionStatuses[status === 'NEEDS_ACTION' ? 'NEEDS_REVIEW' : status]
-    ?? { tone: 'muted' as const, label: 'Chưa xác định' }
 }
 
 function getInvoiceStatusMeta(status: string): {
@@ -53,11 +34,12 @@ function getInvoiceStatusMeta(status: string): {
 } {
   switch (status.toUpperCase()) {
     case 'VOID':
-      return { tone: 'danger', label: 'Biên nhận hủy (VOID)' }
+      return { tone: 'danger', label: 'Biên nhận hủy' }
+    case 'ADJUSTMENT':
     case 'ADJUSTED':
-      return { tone: 'warning', label: 'Đã điều chỉnh' }
+      return { tone: 'warning', label: 'Biên nhận điều chỉnh' }
     default:
-      return { tone: 'success', label: 'Đã phát hành' }
+      return { tone: 'success', label: 'Bản gốc' }
   }
 }
 
@@ -71,7 +53,13 @@ export function ReceptionOrdersReceiptsPage({
   onLoggedOut,
 }: ReceptionOrdersReceiptsPageProps) {
   const { showToast } = useToast()
-  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(initialTab)
+  const { hasPermission } = usePortalPermissionCheck()
+  const canCollectCash = hasPermission('payment.cash')
+  const canPrintReceipt = hasPermission('receipt.print')
+  const canVoidReceipt = hasPermission('receipt.void')
+  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(() =>
+    initialTab === 'invoices' && canPrintReceipt ? 'invoices' : 'orders',
+  )
 
   // Orders state
   const [orderDate, setOrderDate] = useState('')
@@ -127,6 +115,12 @@ export function ReceptionOrdersReceiptsPage({
 
   const loadInvoices = useCallback(
     async (signal?: AbortSignal) => {
+      if (!canPrintReceipt) {
+        setInvoices([])
+        setInvoicesTotal(0)
+        setIsLoadingInvoices(false)
+        return
+      }
       if (fromDate && toDate && fromDate > toDate) {
         setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
         return
@@ -155,7 +149,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [fromDate, toDate],
+    [canPrintReceipt, fromDate, toDate],
   )
 
   useEffect(() => {
@@ -224,7 +218,7 @@ export function ReceptionOrdersReceiptsPage({
       showToast({
         variant: 'success',
         title: `Đã phát hành biên nhận hủy ${voided.invoiceCode}`,
-        description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (append-only, không xóa bản cũ).`,
+        description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (chỉ ghi mới, không xóa bản cũ).`,
       })
       setVoidTarget(null)
       setVoidReason('')
@@ -239,9 +233,9 @@ export function ReceptionOrdersReceiptsPage({
   return (
     <ReceptionPortalLayout
       activeNav="orders"
-      badgeText="R06 · R07 · ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN (UC36, UC38)"
+      badgeText="ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN"
       title="Đơn hàng & Biên nhận tại quầy"
-      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy (VOID) theo nguyên tắc append-only."
+      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy theo nguyên tắc lưu vết đầy đủ."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -296,8 +290,12 @@ export function ReceptionOrdersReceiptsPage({
                   className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value="">Tất cả trạng thái</option>
-                  {(['PENDING', 'PAID', 'NEEDS_ACTION', 'EXPIRED', 'CANCELLED', 'RESOLVED'] as const).map(status =>
-                    <option key={status} value={status}>{getOrderStatusMeta(status).label}</option>)}
+                  <option value="PENDING">Chờ thanh toán</option>
+                  <option value="PAID">Đã thanh toán</option>
+                  <option value="NEEDS_REVIEW">Cần xử lý</option>
+                  <option value="EXPIRED">Hết hạn</option>
+                  <option value="CANCELLED">Đã hủy</option>
+                  <option value="RESOLVED">Đã xử lý</option>
                 </select>
               </label>
               <Button
@@ -364,15 +362,15 @@ export function ReceptionOrdersReceiptsPage({
                   </thead>
                   <tbody className="divide-y divide-border-default">
                     {orders.map((order) => {
-                      const statusMeta = getOrderStatusMeta(order.status)
+                      const statusMeta = getEnumMeta(ORDER_STATUS_META, order.status)
                       return (
                         <tr key={order.id} className="hover:bg-bg-elevated/60">
                           <td className="py-[12px] pr-[12px]">
-                              <button className="font-mono font-semibold text-brand-orange underline" onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}>
+                              <button type="button" className="font-mono font-semibold text-brand-orange underline" onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}>
                               {order.orderCode}
                               </button>
                             <p className="text-[11px] text-text-muted">
-                              {formatVnDateTime(order.createdAt)}
+                              {formatDateTimeVn(order.createdAt)}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -388,7 +386,7 @@ export function ReceptionOrdersReceiptsPage({
                             {formatVnd(order.amount)}
                           </td>
                           <td className="py-[12px] px-[10px]">
-                            <StatusDot tone={statusMeta.tone} label={statusMeta.label} />
+                            <StatusDot tone={statusMeta.tone === 'neutral' ? 'muted' : statusMeta.tone} label={statusMeta.label} />
                             {order.invoiceCode && (
                               <p className="mt-[2px] font-mono text-[11px] text-text-muted">
                                 BN: {order.invoiceCode}
@@ -397,16 +395,16 @@ export function ReceptionOrdersReceiptsPage({
                           </td>
                           <td className="py-[12px] pl-[10px] text-right">
                             <div className="flex justify-end gap-[8px]">
-                              {order.status === 'PENDING' && (
+                              {order.status === 'PENDING' && canCollectCash && (
                                 <Button
                                   type="button"
                                   variant="primary"
                                   onClick={() => setCashModalOrder(order)}
                                 >
-                                  Thu tiền mặt (R06)
+                                  Thu tiền mặt
                                 </Button>
                               )}
-                              {order.status === 'PAID' && order.invoiceId && (
+                              {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
                                 <Button
                                   type="button"
                                   variant="secondary"
@@ -470,7 +468,7 @@ export function ReceptionOrdersReceiptsPage({
                               {inv.invoiceCode}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {formatVnDateTime(inv.issuedAt)}
+                              {formatDateTimeVn(inv.issuedAt)}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -491,7 +489,7 @@ export function ReceptionOrdersReceiptsPage({
                               {formatVnd(inv.amount)}
                             </p>
                             <p className="text-[11px] text-text-muted">
-                              {inv.paymentMethod === 'CASH' ? 'Tiền mặt' : inv.paymentMethod || '—'}
+                              {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
                             </p>
                           </td>
                           <td className="py-[12px] px-[10px]">
@@ -513,18 +511,20 @@ export function ReceptionOrdersReceiptsPage({
                               >
                                 Chi tiết
                               </Button>
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                isLoading={downloadingInvoiceId === inv.id}
-                                loadingText="Đang tải..."
-                                onClick={() => {
-                                  void handleDownloadPdf(inv.id, inv)
-                                }}
-                              >
-                                Tải PDF
-                              </Button>
-                              {inv.status === 'ISSUED' && (
+                              {canPrintReceipt && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  isLoading={downloadingInvoiceId === inv.id}
+                                  loadingText="Đang tải..."
+                                  onClick={() => {
+                                    void handleDownloadPdf(inv.id, inv)
+                                  }}
+                                >
+                                  Tải PDF
+                                </Button>
+                              )}
+                              {inv.status === 'ISSUED' && canVoidReceipt && (
                                 <Button
                                   type="button"
                                   variant="secondary"
@@ -534,7 +534,7 @@ export function ReceptionOrdersReceiptsPage({
                                     setErrorMsg(null)
                                   }}
                                 >
-                                  Hủy (Void)
+                                  Hủy biên nhận
                                 </Button>
                               )}
                             </div>
@@ -574,7 +574,7 @@ export function ReceptionOrdersReceiptsPage({
                     {detailInvoice.invoiceCode}
                   </p>
                   <h2 className="mt-[2px] font-display text-[20px] font-bold uppercase text-text-primary">
-                    Chi tiết biên nhận nội bộ (UC38)
+                    Chi tiết biên nhận nội bộ
                   </h2>
                 </div>
                 <Button type="button" variant="secondary" onClick={() => setDetailInvoice(null)}>
@@ -605,23 +605,25 @@ export function ReceptionOrdersReceiptsPage({
                 <div className="flex justify-between gap-4">
                   <dt className="text-text-muted">Ngày phát hành</dt>
                   <dd className="text-text-secondary">
-                    {formatVnDateTime(detailInvoice.issuedAt)}
+                    {formatDateTimeVn(detailInvoice.issuedAt)}
                   </dd>
                 </div>
               </dl>
-              <div className="flex justify-end gap-[10px]">
-                <Button
-                  type="button"
-                  variant="primary"
-                  isLoading={downloadingInvoiceId === detailInvoice.id}
-                  loadingText="Đang tải PDF..."
-                  onClick={() => {
-                    void handleDownloadPdf(detailInvoice.id, detailInvoice)
-                  }}
-                >
-                  IN / TẢI PDF KHỔ A5
-                </Button>
-              </div>
+              {canPrintReceipt && (
+                <div className="flex justify-end gap-[10px]">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    isLoading={downloadingInvoiceId === detailInvoice.id}
+                    loadingText="Đang tải PDF..."
+                    onClick={() => {
+                      void handleDownloadPdf(detailInvoice.id, detailInvoice)
+                    }}
+                  >
+                    IN / TẢI PDF KHỔ A5
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -636,17 +638,17 @@ export function ReceptionOrdersReceiptsPage({
             <div className="flex w-full max-w-[520px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-rose-400">
-                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN (APPEND-ONLY)
+                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN
                 </p>
                 <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
-                  Phát hành biên nhận VOID cho {voidTarget.invoiceCode}
+                  Phát hành biên nhận hủy cho {voidTarget.invoiceCode}
                 </h2>
               </div>
 
               <InlineBanner
                 variant="warning"
-                title="Nguyên tắc kế toán nội bộ (UC38)"
-                description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo bản ghi VOID mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
+                title="Nguyên tắc kế toán nội bộ"
+                description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo biên nhận hủy mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
               />
 
               <label className="flex flex-col gap-[6px]">
@@ -675,7 +677,7 @@ export function ReceptionOrdersReceiptsPage({
                   type="button"
                   variant="primary"
                   isLoading={isVoiding}
-                  loadingText="Đang phát hành VOID..."
+                  loadingText="Đang phát hành biên nhận hủy..."
                   onClick={() => {
                     void handleConfirmVoid()
                   }}

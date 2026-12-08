@@ -6,10 +6,14 @@ import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
 import { canAccessPortalRoute } from '@/config/portalAccess'
 import { USER_ROLE, type AuthUser } from '@/features/auth/types/auth.types'
+import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
-import { getFacilityReportRoom, listFacilityReportRooms } from '../api/facilityRoomsApi'
 import { createSupportTicketApi, type BackendSupportTicketDto } from '../api/supportApi'
+
+/** Limits mirror the backend validator (CreateSupportTicketRequestValidator). */
+const TITLE_MAX_LENGTH = 150
+const CONTENT_MAX_LENGTH = 2000
 
 const facilityAccess = {
   role: USER_ROLE.Coach,
@@ -50,8 +54,9 @@ function FacilityReportForm({
   const [error, setError] = useState('')
   const submissionLock = useRef<typeof submission>('idle')
   const id = useId()
-  const roomsQuery = useManagementQuery(listFacilityReportRooms, { auxiliary: true })
-  const loadRoom = useCallback((signal: AbortSignal) => getFacilityReportRoom(Number(roomId), signal), [roomId])
+  const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
+  const roomsQuery = useManagementQuery(loadRooms, { auxiliary: true })
+  const loadRoom = useCallback((signal: AbortSignal) => getRoom(Number(roomId), signal), [roomId])
   const roomQuery = useManagementQuery(roomId ? loadRoom : undefined, { auxiliary: true })
   const rooms = roomsQuery.resource.status === 'ready' ? roomsQuery.resource.data : []
   const room = roomQuery.resource.status === 'ready' ? roomQuery.resource.data : undefined
@@ -70,15 +75,15 @@ function FacilityReportForm({
       return
     }
     const content = description.trim()
-    if (!content || content.length > 5000) {
-      setError('Nhập mô tả từ 1 đến 5.000 ký tự.')
+    if (!content || content.length > CONTENT_MAX_LENGTH) {
+      setError(`Nhập mô tả từ 1 đến ${CONTENT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự.`)
       return
     }
     const title = (titlePolicy === 'manual' ? titleInput : titlePolicy({
       roomName: room.name, equipmentName: equipment?.equipmentName, content,
     })).trim()
-    if (!title || title.length > 200) {
-      setError('Tiêu đề phiếu phải có từ 1 đến 200 ký tự.')
+    if (!title || title.length > TITLE_MAX_LENGTH) {
+      setError(`Tiêu đề phiếu phải có từ 1 đến ${TITLE_MAX_LENGTH} ký tự.`)
       return
     }
 
@@ -105,6 +110,10 @@ function FacilityReportForm({
   return (
     <ManagementDialog title="Báo hỏng thiết bị" onClose={close} compact>
       <form className="space-y-4" onSubmit={(event) => void submit(event)} aria-busy={submitting}>
+        <p className="text-[13px] text-text-muted">
+          <span className="text-brand-orange">*</span> Thông tin bắt buộc · Phiếu sẽ chuyển thẳng cho
+          Lễ tân và Quản lý.
+        </p>
         <div className="grid gap-2">
           <label className="text-sm" htmlFor={`${id}-room`}>Phòng tập *</label>
           <select id={`${id}-room`} className={managementControl} required value={roomId}
@@ -139,13 +148,15 @@ function FacilityReportForm({
           <InlineBanner variant="error" title="Không tải được chi tiết phòng" description={roomQuery.resource.message}
             actionLabel="Thử lại" onAction={roomQuery.retry} />}
         {titlePolicy === 'manual' && (
-          <TextField label="Tiêu đề" required disabled={submitting} maxLength={200}
+          <TextField label={`Tiêu đề (${titleInput.length}/${TITLE_MAX_LENGTH})`} required disabled={submitting} maxLength={TITLE_MAX_LENGTH}
             value={titleInput} onChange={(event) => setTitleInput(event.target.value)} />
         )}
         <div className="grid gap-2">
-          <label className="text-sm" htmlFor={`${id}-description`}>Mô tả tình trạng hư hỏng *</label>
+          <label className="text-sm" htmlFor={`${id}-description`}>
+            Mô tả tình trạng hư hỏng * ({description.length}/{CONTENT_MAX_LENGTH})
+          </label>
           <textarea id={`${id}-description`} className={managementControl} required disabled={submitting} rows={4}
-            maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} />
+            maxLength={CONTENT_MAX_LENGTH} value={description} onChange={(event) => setDescription(event.target.value)} />
         </div>
         {error && <InlineBanner variant="error" title="Không thể gửi báo hỏng" description={error} />}
         <div className="flex flex-wrap gap-2">

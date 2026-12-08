@@ -67,6 +67,9 @@ export interface AiRecommendationDetail {
   skippedUnconsentedCount?: number
   exercises: AiExerciseItem[]
   appliedPlanId?: string
+  /** Server-side timestamp of the application (AiRecommendationDto.appliedAt). */
+  appliedAt?: string
+  /** Only known in the current session right after applying; the server does not return it. */
   appliedPlanVersion?: number
 }
 
@@ -107,6 +110,8 @@ export interface CoachClassMemberOption {
   goal: string
   level: string
   aiConsent: boolean
+  /** Injury note from the class roster (only returned to the coach in charge and the manager). */
+  injuryNote?: string
   latestMetricsSummary?: string
 }
 
@@ -120,6 +125,8 @@ export interface CoachClassOption {
   startDate?: string
   endDate?: string
   syllabusSummary: string
+  /** Real course syllabus from GET /api/classes/{id}; absent when the class has none. */
+  syllabus?: string
   members: CoachClassMemberOption[]
 }
 
@@ -128,6 +135,7 @@ export interface CoachTrainingPlanVersion {
   title: string
   content: string
   effectiveDate: string
+  effectiveTo?: string
   changeNote: string
   createdAt: string
   source: 'MANUAL' | 'AI_RECOMMENDATION'
@@ -143,6 +151,7 @@ export interface CoachTrainingPlan {
   title: string
   content: string
   effectiveDate: string
+  effectiveTo?: string
   versionNo: number
   updatedAt: string
   lastSource: 'MANUAL' | 'AI_RECOMMENDATION'

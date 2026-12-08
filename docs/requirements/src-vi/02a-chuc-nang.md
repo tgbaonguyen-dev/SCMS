@@ -27,7 +27,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | Mã | Yêu cầu |
 |---|---|
 | FR-1.1 | Học viên tự đăng ký bằng **Email** (định danh duy nhất, không phân biệt hoa thường), xác minh bằng **OTP qua Email**, rồi đặt mật khẩu |
-| FR-1.2 | Lễ tân đăng ký hộ khách bằng Email. Khách xác minh OTP qua Email, nhận mật khẩu tạm riêng qua email và đổi khi đăng nhập lần đầu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
+| FR-1.2 | Lễ tân đăng ký hộ khách bằng Email. Hệ thống gửi OTP qua Email để khách kích hoạt và tự đặt mật khẩu. Tài khoản chưa kích hoạt không đăng nhập được, nhưng vẫn mua gói và đăng ký lớp tại quầy được |
 | FR-1.3 | Đăng nhập bằng Email và mật khẩu. OTP gồm 6 chữ số, gửi qua Email, dùng cho đăng ký, kích hoạt, quên mật khẩu và đổi Email. OTP hết hạn sau 5 phút, tối đa 5 lần nhập sai. Gửi lại OTP sau ít nhất 60 giây. Đăng nhập sai mật khẩu 5 lần liên tiếp thì tạm khóa đăng nhập 15 phút |
 | FR-1.4 | Số điện thoại (SĐT) là thông tin liên hệ **tùy chọn** (không bắt buộc, không dùng để đăng nhập hay gửi SMS) |
 | FR-1.5 | Học viên cập nhật hồ sơ: họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, **mục tiêu tập luyện**, ghi chú chấn thương, người liên hệ khẩn cấp. Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp |
@@ -88,7 +88,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả. Mỗi tài khoản được cấp tối đa 3 mã mới trong 15 phút gần nhất, kể cả mã của đơn đã hủy. Khi vượt hạn mức, tài khoản phải chờ ít nhất 5 phút như quy định tại UC35 |
+| FR-3.1 | Mua gói hoặc đăng ký lớp có giá thì tạo **đơn** "Chờ thanh toán" kèm QR. Đơn thường có hạn **15 phút**, hiển thị rõ hạn, **không có nút làm mới**. Hết hạn thì đơn chuyển "Hết hạn", QR bị hủy ở phía dịch vụ thanh toán, chỗ được nhả. Mỗi tài khoản Học viên tự thanh toán được cấp tối đa 3 mã mới trong 15 phút gần nhất, kể cả mã của đơn đã hủy. Khi vượt hạn mức, tài khoản phải chờ ít nhất 5 phút như quy định tại UC35 |
 | FR-3.2 | Thanh toán bằng **QR VietQR**. Khách trả xong thì đơn **tự chuyển** "Đã thanh toán" qua webhook, không cần Lễ tân xác nhận |
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |

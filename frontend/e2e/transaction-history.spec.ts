@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.ts'
+import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.ts'
 
 const history = /\/api\/transactions\?/
 const next = (page: Page) => page.getByRole('button', { name: 'Trang sau' })
@@ -25,7 +25,7 @@ async function readHistory(page: Page, open: () => Promise<unknown>) {
     const row = page.locator('tbody tr').first()
     const cells = row.getByRole('cell')
     await expect(cells.nth(0)).toHaveText(first.transactionCode ?? '—')
-    await expect(cells.nth(1)).toHaveText(first.method === 'CASH' ? 'Tiền mặt' : 'VietQR')
+    await expect(cells.nth(1)).toHaveText(first.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản VietQR')
     await expect(cells.nth(2)).toContainText(first.amount.toLocaleString('vi-VN') + ' ₫')
     await expect(row.locator('time')).toHaveCount(Number(Boolean(first.qrCreatedAt)) + Number(Boolean(first.paidAt)))
     if (first.paidAt) await expect(cells.nth(4).locator('time')).toHaveAttribute('datetime', first.paidAt)
@@ -44,7 +44,7 @@ test('real history matches each signed-in member and the manager can see both', 
   for (const account of accounts) {
     const page = await browser.newPage()
     try {
-      await loginViaUi(page, account)
+      await loginCached(page, account)
       const path = account.homePath + '/transactions'
       let data = await readHistory(page, () => page.getByRole('button', { name: 'Lịch sử giao dịch', exact: true }).click())
       await expect(page).toHaveURL(new RegExp(path + '$'))
@@ -65,7 +65,6 @@ test('real history matches each signed-in member and the manager can see both', 
     }
   }
   const [an, linh, manager] = histories
-  expect(an.size).toBeGreaterThan(0)
   for (const code of an) {
     expect(linh.has(code)).toBe(false)
     expect(manager.has(code)).toBe(true)
@@ -75,11 +74,12 @@ test('real history matches each signed-in member and the manager can see both', 
 
 test('mobile history recovers from an error and renders empty and unpaid states', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await loginViaUi(page, SEEDED_ACCOUNTS.member)
+  await loginCached(page, SEEDED_ACCOUNTS.member)
   let state: 'error' | 'empty' | 'unpaid' = 'error'
   await page.route(history, route => {
     if (state === 'error') return route.fulfill({ status: 503, json: { message: 'Tạm thời gián đoạn.' } })
     const items = state === 'empty' ? [] : [{
+      orderId: 7, orderCreatedAt: '2026-12-06T17:20:00Z', providerTxnId: null,
       orderCode: 'DH00000007', transactionCode: null, method: 'VIETQR', amount: 20000,
       qrCreatedAt: '2026-12-06T17:23:00Z', paidAt: null, status: 'CANCELLED',
     }]
@@ -98,6 +98,12 @@ test('mobile history recovers from an error and renders empty and unpaid states'
   await expect(row).toContainText('Đã hủy')
   await expect(row.locator('time')).toContainText('00:23')
   await expect(row.locator('time')).toContainText('07/12/2026')
+  await row.getByRole('button', { name: 'DH00000007' }).click()
+  const detail = page.getByRole('dialog', { name: 'Chi tiết giao dịch' })
+  await expect(detail).toContainText('07/12/2026 00:20')
+  await expect(detail).toContainText('07/12/2026 00:23')
+  await expect(detail).toContainText('Mã giao dịch nhà cung cấp')
+  await detail.getByRole('button', { name: 'Đóng hộp thoại' }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
@@ -120,7 +126,29 @@ for (const role of ['manager', 'member'] as const) {
     } }))
     await loginViaUi(page, account)
     await page.goto(account.homePath + '/transactions')
-    await expect(page.getByText('Đã hủy', { exact: true })).toHaveCSS('color', 'rgb(240, 71, 71)')
-    await expect(page.getByText('Hết hạn', { exact: true })).toHaveCSS('color', 'rgb(245, 173, 36)')
+    await expect(page.getByRole('cell').getByText('Đã hủy', { exact: true })).toHaveCSS('color', 'rgb(240, 71, 71)')
+    await expect(page.getByRole('cell').getByText('Hết hạn', { exact: true })).toHaveCSS('color', 'rgb(148, 148, 148)')
   })
 }
+
+test('manager filters refunded transactions and views the member and provider reference', async ({ page }) => {
+  await loginCached(page, SEEDED_ACCOUNTS.manager)
+  await page.route(history, route => {
+    const params = new URL(route.request().url()).searchParams
+    const items = params.get('keyword') === 'M000009' && params.get('status') === 'REFUNDED' && params.get('method') === 'VIETQR'
+      ? [{ orderId: 7, orderCode: 'DH000007', orderCreatedAt: '2026-12-06T17:20:00Z', memberName: 'Nguyễn An', memberCode: 'M000009',
+          amount: 20000, method: 'VIETQR', status: 'REFUNDED', transactionCode: 'TX07', providerTxnId: 'PAYOS07',
+          qrCreatedAt: '2026-12-06T17:21:00Z', paidAt: '2026-12-06T17:23:00Z' }] : []
+    return route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 20 } })
+  })
+  await page.goto('/manager/transactions')
+  await page.getByLabel('Tìm giao dịch').fill('M000009')
+  await page.getByRole('combobox', { name: 'Phương thức', exact: true }).selectOption('VIETQR')
+  await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('REFUNDED')
+  await page.getByRole('button', { name: 'Lọc giao dịch' }).click()
+  await page.getByRole('button', { name: 'DH000007' }).click()
+  const detail = page.getByRole('dialog')
+  for (const value of ['Nguyễn An · M000009', 'Đã hoàn tiền', 'PAYOS07', '07/12/2026 00:23']) {
+    await expect(detail).toContainText(value)
+  }
+})

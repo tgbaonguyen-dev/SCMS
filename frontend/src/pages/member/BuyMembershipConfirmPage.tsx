@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -16,6 +17,8 @@ import {
   MEMBERSHIP_STATUS,
   type MembershipCheckoutPreview,
 } from '@/features/membership/types/membership.types'
+import { getMyMemberProfileApi } from '@/features/members/api/memberProfileApi'
+import { isUnder16 } from '@/features/members/schemas/memberProfileValidation'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -70,6 +73,23 @@ function CheckoutScreen({
     existingOrderId?: string
     conflict?: boolean
   } | null>(null)
+  const [missingEmergencyContact, setMissingEmergencyContact] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getMyMemberProfileApi(controller.signal)
+      .then((profile) => {
+        if (controller.signal.aborted) return
+        const needsContact =
+          isUnder16(profile.dateOfBirth) &&
+          (!profile.emergencyContactName.trim() || !profile.emergencyContactPhone.trim())
+        setMissingEmergencyContact(needsContact)
+      })
+      .catch(() => {
+        // Non-blocking: backend still enforces FR-1.5 on checkout
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
@@ -111,6 +131,7 @@ function CheckoutScreen({
         },
         (error: unknown) => {
           if (controller.signal.aborted) return
+          if (reportAccessDenied(error)) return
           setRead({
             key: previewKey,
             status: 'error',
@@ -144,6 +165,10 @@ function CheckoutScreen({
   )
 
   const handleConfirmCheckout = async () => {
+    if (missingEmergencyContact) {
+      onNavigate(`${ROUTES.MEMBER.PROFILE}?prompt=emergency-contact`)
+      return
+    }
     if (!isMembershipPurchaseAvailable || !preview || preview.exceedsCap) return
     if (submittingRef.current) return
     submittingRef.current = true
@@ -245,6 +270,16 @@ function CheckoutScreen({
           variant="warning"
           title="Gói bạn chọn không còn được bán"
           description="Vui lòng chọn một gói khác trong danh sách phía trên."
+        />
+      )}
+
+      {missingEmergencyContact && (
+        <InlineBanner
+          variant="warning"
+          title="Cần bổ sung người liên hệ khẩn cấp"
+          description="Học viên dưới 16 tuổi bắt buộc có Họ tên và Số điện thoại người liên hệ khẩn cấp trong hồ sơ trước khi mua gói thành viên."
+          actionLabel="Bổ sung ngay tại Hồ sơ"
+          onAction={() => onNavigate(`${ROUTES.MEMBER.PROFILE}?prompt=emergency-contact`)}
         />
       )}
 
@@ -356,7 +391,7 @@ function CheckoutScreen({
             {preview.exceedsCap && (
               <InlineBanner
                 variant="warning"
-                title={`Vượt trần ${preview.capDays} ngày (BR-10)`}
+                title={`Vượt trần ${preview.capDays} ngày`}
                 description={`Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày. Vui lòng chọn gói ngắn hơn.`}
               />
             )}
@@ -389,16 +424,18 @@ function CheckoutScreen({
               type="button"
               variant="primary"
               fullWidth
-              disabled={!isMembershipPurchaseAvailable || preview.exceedsCap}
+              disabled={!isMembershipPurchaseAvailable || preview.exceedsCap || missingEmergencyContact}
               isLoading={isSubmitting}
               loadingText="ĐANG TẠO ĐƠN VIETQR..."
               onClick={() => {
                 void handleConfirmCheckout()
               }}
             >
-              {isMembershipPurchaseAvailable
-                ? `TẠO MÃ VIETQR · ${formatVnd(preview.plan.priceVnd)}`
-                : 'THANH TOÁN CHƯA KHẢ DỤNG'}
+              {missingEmergencyContact
+                ? 'CẦN BỔ SUNG LIÊN HỆ KHẨN CẤP (<16 TUỔI)'
+                : isMembershipPurchaseAvailable
+                  ? `TẠO MÃ VIETQR · ${formatVnd(preview.plan.priceVnd)}`
+                  : 'THANH TOÁN CHƯA KHẢ DỤNG'}
             </Button>
           </div>
         </section>

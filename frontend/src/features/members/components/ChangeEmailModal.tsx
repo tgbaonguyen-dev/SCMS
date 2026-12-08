@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { OtpInput } from '@/components/ui/OtpInput'
@@ -57,7 +57,7 @@ export function ChangeEmailModal({
     return () => window.clearInterval(timer)
   }, [cooldownLeft, open, secondsLeft, step])
 
-  const resetAndClose = () => {
+  const resetAndClose = useCallback(() => {
     // A request in flight may still change the account, so the dialog waits for its result.
     if (isSubmitting) return
     setSecondsLeft(0)
@@ -69,7 +69,7 @@ export function ChangeEmailModal({
     setOtp('')
     setErrorMsg(null)
     onClose()
-  }
+  }, [isSubmitting, onClose])
 
   // On window: focus drops to <body> when the focused button is disabled during a request.
   useEffect(() => {
@@ -79,7 +79,7 @@ export function ChangeEmailModal({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [open, resetAndClose])
 
   if (!open) return null
 

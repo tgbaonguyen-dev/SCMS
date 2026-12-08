@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Identity;
 
@@ -17,14 +18,16 @@ public sealed class DeskMembersController : ControllerBase
         _members = members;
     }
 
-    [HttpGet("lookup")]
-    public async Task<ActionResult<PagedResult<DeskMemberDto>>> Search(string? search, int? page, int? pageSize, CancellationToken ct)
+    [HttpGet]
+    [ReceptionPermission("member.view")]
+    public async Task<ActionResult<PagedResult<DeskMemberDto>>> Search(string? search,
+        string? membershipStatus, int? classId, string? status, int? page, int? pageSize, CancellationToken ct)
     {
-        return Ok(await _members.SearchAsync(search, page, pageSize, ct));
+        return Ok(await _members.SearchAsync(search, membershipStatus, classId, status, page, pageSize, ct));
     }
 
     [HttpPost("register-on-behalf")]
-    [Authorize(Roles = "RECEPTIONIST")]
+    [ReceptionPermission("member.register")]
     public async Task<ActionResult<DeskMemberDto>> Register(RegisterDeskMemberRequest request, CancellationToken ct)
     {
         var member = await _members.RegisterAsync(request, ct);

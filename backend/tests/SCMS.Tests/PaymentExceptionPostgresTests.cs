@@ -139,6 +139,20 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7824 AND member_id = 7812 AND status = 'ENROLLED'"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE id = 7815 AND status = 'EXPIRED'"));
         Assert.Equal(2, await _fixture.CountAsync($"SELECT count(*) FROM invoices WHERE order_id IN (7816, {differenceId}) AND kind = 'ORIGINAL'"));
+        int enrollmentId = await _fixture.CountAsync("select enrollment_id from orders where id=7816");
+        await _fixture.ExecuteAsync("update enrollments set status='AWAITING_REFUND' where id=@id", ("id", enrollmentId));
+        using var refund = await PostAsync("/api/refunds", token, new
+        {
+            sourceType = "ENROLLMENT",
+            sourceId = enrollmentId,
+            amount = 150000,
+            transferDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            referenceCode = "RF7816"
+        });
+        Assert.Equal(HttpStatusCode.Created, refund.StatusCode);
+        using var history = await GetAsync("/api/transactions?memberId=7812&status=REFUNDED", token);
+        var refunded = await history.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(2, refunded.GetProperty("totalCount").GetInt32());
     }
 
     private async Task<string> LoginAsync(string email = "payment-exception-manager@example.test")

@@ -46,7 +46,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPost("{id:int}/cancel")]
-    [Authorize(Roles = RoleCodes.Member)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<IActionResult> CancelMembershipOrder(int id, CancellationToken ct)
     {
         await _payments.CancelMembershipOrderAsync(id, ct);

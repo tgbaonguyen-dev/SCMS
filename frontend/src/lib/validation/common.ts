@@ -8,7 +8,7 @@
 
 const PASSWORD_HAS_LETTER = /[A-Za-z]/
 const PASSWORD_HAS_DIGIT = /\d/
-const FULL_NAME_REGEX = /^[\p{L}\s]+$/u
+const FULL_NAME_REGEX = /^[\p{L}\p{M}\s]+$/u
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const OTP_REGEX = /^\d{6}$/
 const VN_PHONE_REGEX = /^(0|\+84)[0-9]{9,10}$/

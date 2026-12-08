@@ -1,10 +1,8 @@
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.ts'
+import { loginCached, SEEDED_ACCOUNTS } from './helpers/auth.ts'
 
 test('reception can open the counter and find a seeded member', async ({ page }) => {
-  await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
+  await loginCached(page, SEEDED_ACCOUNTS.receptionist)
   await page.getByRole('button', { name: 'Phục vụ tại quầy' }).click()
   await page.getByLabel(/Tên, mã học viên/).fill(SEEDED_ACCOUNTS.member.email)
   await page.getByRole('button', { name: 'Tra cứu' }).click()
@@ -15,7 +13,7 @@ test('counter uses the public registration fields and asks for an emergency cont
   const labels = ['Họ và tên', 'Email (định danh duy nhất)', 'Ngày sinh', 'Giới tính', 'Số điện thoại liên hệ (tùy chọn)']
   await page.goto('/register')
   for (const label of labels) await expect(page.getByLabel(label)).toBeVisible()
-  await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
+  await loginCached(page, SEEDED_ACCOUNTS.receptionist)
   await page.goto('/reception/counter')
   await page.getByRole('button', { name: 'Thêm học viên' }).click()
   for (const label of labels) await expect(page.getByLabel(label)).toBeVisible()
@@ -31,68 +29,80 @@ test('counter uses the public registration fields and asks for an emergency cont
   await page.getByLabel(labels[1]).fill('counter-fields@example.test')
   await page.getByLabel(labels[3]).selectOption('Other')
   await page.getByLabel(labels[4]).fill('0912 345 678')
-  await page.route('**/api/auth/register/send-otp', route => route.fulfill({ status: 409, json: { message: 'Email đã đăng ký.' } }))
-  const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/register/send-otp'))
-  await page.getByRole('button', { name: /Gửi mã OTP/i }).click()
+  await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 409, json: { message: 'Email đã đăng ký.' } }))
+  const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/register-on-behalf'))
+  await page.getByRole('button', { name: 'Tạo tài khoản học viên', exact: true }).click()
   expect((await request).postDataJSON()).toEqual({
     fullName: 'Nguyễn Minh An', email: 'counter-fields@example.test', gender: 'OTHER',
     dateOfBirth: '2000-05-01', phone: '0912345678',
   })
 })
 
-for (const item of ['plan', 'class'] as const) {
-test('new counter member can order a ' + item + ' after OTP activation and reopen its QR', async ({ page }) => {
-  test.skip(process.env.E2E_DESK_FIXTURE !== 'true', 'Requires disposable database and fake payment gateway')
-  await loginViaUi(page, {
-    ...SEEDED_ACCOUNTS.receptionist,
-    email: process.env.E2E_DESK_RECEPTION_EMAIL ?? SEEDED_ACCOUNTS.receptionist.email,
-  })
-  await page.goto('/reception/counter')
-  await page.getByRole('button', { name: 'Thêm học viên' }).click()
-  await page.getByLabel('Họ và tên').fill('Nguyễn Minh An')
-  const email = 'counter-' + crypto.randomUUID() + '@example.test'
-  await page.getByLabel('Email (định danh duy nhất)').fill(email)
-  await page.getByLabel('Ngày sinh').fill('2000-04-11')
-  await page.getByLabel('Giới tính').selectOption('Other')
-  await page.getByRole('button', { name: /Gửi mã OTP/i }).click()
-  const inbox = process.env.E2E_DESK_PICKUP_DIR
-  if (!inbox) throw new Error('Set E2E_DESK_PICKUP_DIR to the disposable backend pickup directory.')
-  const otp = page.getByRole('group', { name: /Mã xác minh OTP/ })
-  await expect(otp).toBeVisible()
-  let code = ''
-  await expect.poll(async () => {
-    for (const name of await readdir(inbox)) {
-      if (!name.endsWith('.eml')) continue
-      const mail = await readFile(join(inbox, name), 'utf8')
-      if (mail.includes('To: ' + email)) code = /OTP: ([0-9]{6})/.exec(mail)?.[1] ?? ''
+for (const [kind, method] of [['plan', 'VIETQR'], ['plan', 'CASH'], ['class', 'FREE']] as const) {
+  test('pending activation member can use the desk for ' + method, async ({ page }) => {
+    await loginCached(page, method === 'CASH' ? SEEDED_ACCOUNTS.manager : SEEDED_ACCOUNTS.receptionist)
+    const member = { id: 27, fullName: 'Nguyễn Minh An', memberCode: 'M000027', email: 'counter@example.test', status: 'PENDING_ACTIVATION' }
+    const product = { id: 9, name: 'Sản phẩm tại quầy', price: method === 'FREE' ? 0 : 60000 }
+    const order = { id: 74, orderCode: 'DH000074', orderType: 'MEMBERSHIP', memberId: member.id, memberName: member.fullName,
+      amount: product.price, status: 'PENDING', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 900000).toISOString(),
+      qrContent: method === 'VIETQR' ? 'TEST-QR-74' : null }
+    if (method === 'FREE') {
+      await page.route('**/api/auth/me', async route => {
+        const response = await route.fetch()
+        await route.fulfill({ json: { ...await response.json(), permissions: ['member.view', 'member.register', 'enrollment.create'] } })
+      })
     }
-    return code.length
-  }).toBe(6)
-  await otp.locator('input').first().fill(code)
-  await page.getByRole('button', { name: /Xác minh OTP/i }).click()
-  await page.getByRole('button', { name: 'Tạo tài khoản học viên', exact: true }).click()
-  await expect(page.getByText('Đã tạo tài khoản và gửi mật khẩu tạm qua email. Học viên sẽ đổi mật khẩu khi đăng nhập lần đầu.')).toBeVisible()
-  await page.getByLabel('Loại đơn').selectOption(item)
-  const products = page.locator('select[name="product"]')
-  await expect(products.locator('option').nth(1)).toBeAttached()
-  await products.selectOption({ index: 1 })
-  await page.getByRole('button', { name: 'Xác nhận đăng ký' }).click()
-  await expect(page).toHaveURL(/reception\/orders\?orderId=\d+/)
-  const qr = page.getByRole('img', { name: 'Mã VietQR thanh toán tại quầy' })
-  await expect(qr).toBeVisible()
-  const orderSummary = await page.locator('h2').innerText()
-  await page.goto('/reception/orders')
-  await page.getByRole('button', { name: orderSummary.split(' · ')[0], exact: true }).click()
-  await expect(qr).toBeVisible()
-})
+    await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 201, json: member }))
+    await page.route('**/api/public/membership-plans', route => route.fulfill({ json: [product] }))
+    await page.route('**/api/public/classes?**', route => route.fulfill({ json: { items: [product], totalCount: 1 } }))
+    const endpoint = kind === 'plan' ? '/api/memberships/purchase' : '/api/enrollments'
+    await page.route('**' + endpoint, route => route.fulfill({ json: { orderId: method === 'FREE' ? null : order.id } }))
+    let issued = 0
+    await page.route('**/api/orders/74/qr', route => { issued++; return route.fulfill({ json: { qrContent: 'TEST-QR-74' } }) })
+    await page.route('**/api/orders/74', route => route.fulfill({ json: order }))
+    await page.route('**/api/orders?**', route => route.fulfill({ json: { items: [order], totalCount: 1 } }))
+    await page.goto('/reception/counter')
+    await page.getByRole('button', { name: 'Thêm học viên' }).click()
+    await page.getByLabel('Họ và tên').fill(member.fullName)
+    await page.getByLabel('Email (định danh duy nhất)').fill(member.email)
+    await page.getByLabel('Ngày sinh').fill('2000-04-11')
+    await page.getByLabel('Giới tính').selectOption('Other')
+    await page.getByRole('button', { name: 'Tạo tài khoản học viên', exact: true }).click()
+    await expect(page.getByText('Chưa kích hoạt', { exact: false })).toBeVisible()
+    await page.getByLabel('Loại đơn').selectOption(kind)
+    await page.locator('select[name="product"]').selectOption(String(product.id))
+    if (method !== 'FREE') await page.getByLabel('Phương thức thanh toán').selectOption(method)
+    const submission = page.waitForRequest(request => new URL(request.url()).pathname === endpoint)
+    await page.getByRole('button', { name: 'Xác nhận đăng ký' }).click()
+    const body = (await submission).postDataJSON()
+    expect(body.memberId).toBe(member.id)
+    if (method === 'FREE') {
+      expect(body.paymentMethod).toBeUndefined()
+      await expect(page.getByRole('status')).toContainText('Đã đăng ký lớp miễn phí')
+    } else {
+      expect(body.paymentMethod).toBe(method)
+      await expect(page).toHaveURL(/reception\/orders\?orderId=74/)
+      const qr = page.getByRole('img', { name: 'Mã VietQR thanh toán tại quầy' })
+      if (method === 'VIETQR') {
+        await expect(qr).toBeVisible()
+        await page.getByRole('button', { name: 'Quay lại danh sách đơn' }).click()
+        await page.getByRole('button', { name: order.orderCode, exact: true }).click()
+        await expect(qr).toBeVisible()
+      } else {
+        await page.getByRole('button', { name: 'Thu tiền mặt', exact: true }).click()
+        await expect(page.getByRole('dialog')).toContainText(order.orderCode)
+      }
+    }
+    expect(issued).toBe(method === 'VIETQR' ? 1 : 0)
+  })
 }
 
-test('reception shows cancelled orders in red and expired orders in yellow', async ({ page }) => {
-  await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
+test('reception shows cancelled orders in red and expired orders in neutral gray', async ({ page }) => {
+  await loginCached(page, SEEDED_ACCOUNTS.receptionist)
   await page.goto('/reception/orders')
   for (const [status, label, color] of [
     ['CANCELLED', 'Đã hủy', 'rgb(240, 71, 71)'],
-    ['EXPIRED', 'Hết hạn', 'rgb(245, 173, 36)'],
+    ['EXPIRED', 'Hết hạn', 'rgb(148, 148, 148)'],
   ]) {
     const result = page.waitForResponse(response => {
       const url = new URL(response.url())

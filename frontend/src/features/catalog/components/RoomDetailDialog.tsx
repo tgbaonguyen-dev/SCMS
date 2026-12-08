@@ -210,7 +210,7 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
                 ))}
               </ul>
             ) : <p className="text-sm text-text-muted">Không có lịch chặn đang hiệu lực.</p>}
-            <p className="text-xs text-text-muted">Chỉ xem. Tạo và xử lý lịch chặn (UC25) chưa được triển khai.</p>
+            <p className="text-xs text-text-muted">Chỉ xem. Tạo và xử lý lịch chặn chưa được triển khai.</p>
           </section>
         </div>
       )}

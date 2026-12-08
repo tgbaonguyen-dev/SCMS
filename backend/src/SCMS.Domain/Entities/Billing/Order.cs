@@ -31,6 +31,12 @@ public partial class Order
 
     public DateTime? ReconciledAt { get; set; }
 
+    public DateTime? QrCreatedAt { get; set; }
+
+    public int? QrIssuedBy { get; set; }
+
+    public DateTime? QrBlockedAt { get; set; }
+
     public string? ProviderRef { get; set; }
 
     public string? QrContent { get; set; }

@@ -63,7 +63,8 @@ public sealed class PaymentMaintenanceService
                 _payments.ClearTracking();
                 _logger.LogInformation(exception, "Order {OrderId} changed during expiry", id);
             }
-            catch (HttpRequestException exception)
+            catch (Exception exception) when (exception is HttpRequestException ||
+                (exception is OperationCanceledException && !ct.IsCancellationRequested))
             {
                 _logger.LogWarning(exception, "Could not cancel expired QR for order {OrderId}", id);
             }
@@ -78,28 +79,38 @@ public sealed class PaymentMaintenanceService
         {
             try
             {
-                Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-                if (order?.ProviderRef == null)
+                OrderReadModel? candidate = await _payments.GetOrderAsync(id, ct);
+                if (candidate?.ProviderRef == null)
                 {
                     continue;
                 }
-                IReadOnlyList<IncomingPayment> incoming = await _gateway.GetPaymentsAsync(order.ProviderRef, ct);
+                var incoming = await _gateway.GetPaymentsAsync(candidate.ProviderRef, ct);
                 foreach (IncomingPayment payment in incoming)
                 {
                     await _paymentService.RecordIncomingAsync(payment, ct);
+                    _payments.ClearTracking();
                 }
 
+                Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+                if (order == null || order.ProviderRef != candidate.ProviderRef)
+                {
+                    continue;
+                }
                 order.ReconciledAt = DateTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException exception)
             {
-                _payments.ClearTracking();
                 _logger.LogInformation(exception, "Order {OrderId} changed during reconciliation", id);
             }
-            catch (HttpRequestException exception)
+            catch (Exception exception) when (exception is HttpRequestException ||
+                (exception is OperationCanceledException && !ct.IsCancellationRequested))
             {
                 _logger.LogWarning(exception, "Could not reconcile order {OrderId}", id);
+            }
+            finally
+            {
+                _payments.ClearTracking();
             }
         }
     }

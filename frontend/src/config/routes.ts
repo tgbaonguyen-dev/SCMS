@@ -10,7 +10,6 @@ export const ROUTES = {
   },
   AUTH: {
     LOGIN: '/login',
-    LOGGED_OUT: '/logged-out',
     REGISTER: '/register',
     ACTIVATE: '/activate',
     FORGOT_PASSWORD: '/forgot-password',

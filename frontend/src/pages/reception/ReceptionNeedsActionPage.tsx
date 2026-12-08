@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +15,7 @@ import type {
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
-import { formatVnd } from '@/utils/currency'
+import { formatVnd, parseVndInput } from '@/utils/currency'
 
 export interface ReceptionNeedsActionPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -34,11 +35,11 @@ function getTypeMeta(type: NeedsActionItemType): {
 } {
   switch (type) {
     case 'DUPLICATE':
-      return { tone: 'warning', label: 'Thanh toán trùng (DUPLICATE)' }
+      return { tone: 'warning', label: 'Thanh toán trùng' }
     case 'PENDING_REFUND':
-      return { tone: 'orange', label: 'Chờ hoàn tiền (PENDING_REFUND)' }
+      return { tone: 'orange', label: 'Chờ hoàn tiền' }
     default:
-      return { tone: 'danger', label: 'Lệch tiền / Hết chỗ (NEEDS_ACTION)' }
+      return { tone: 'danger', label: 'Lệch tiền / Hết chỗ' }
   }
 }
 
@@ -52,6 +53,9 @@ export function ReceptionNeedsActionPage({
   onLoggedOut,
 }: ReceptionNeedsActionPageProps) {
   const { showToast } = useToast()
+  const { hasPermission } = usePortalPermissionCheck()
+  const canResolvePayment = hasPermission('payment.resolve')
+  const canRecordRefund = hasPermission('refund.record')
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -121,7 +125,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã chấp nhận đơn ${item.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi R08.',
+        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
       })
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể chấp nhận mục này.')
@@ -149,7 +153,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã chuyển lớp cho ${transferTarget.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi R08.',
+        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
       })
       setTransferTarget(null)
       setSelectedTargetClassId('')
@@ -163,7 +167,8 @@ export function ReceptionNeedsActionPage({
 
   const handleConfirmRefund = async () => {
     if (!refundTarget) return
-    const amountNum = Number(refundAmount) || 0
+    const parsedRefund = parseVndInput(refundAmount)
+    const amountNum = Number.isNaN(parsedRefund) ? 0 : parsedRefund
     if (amountNum <= 0) {
       setErrorMsg('Số tiền hoàn phải lớn hơn 0.')
       return
@@ -193,7 +198,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
-        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi R08.`,
+        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi cần xử lý.`,
       })
       setRefundTarget(null)
       setRefundAmount('')
@@ -209,7 +214,7 @@ export function ReceptionNeedsActionPage({
   return (
     <ReceptionPortalLayout
       activeNav="needs-action"
-      badgeText="R08 · HÀNG ĐỢI CẦN XỬ LÝ NGOẠI LỆ & HOÀN TIỀN (UC37)"
+      badgeText="HÀNG ĐỢI CẦN XỬ LÝ NGOẠI LỆ & HOÀN TIỀN"
       title="Hàng đợi Cần xử lý"
       subtitle="Xử lý đơn lệch tiền / quá hạn / hết chỗ, giao dịch chuyển khoản trùng và các yêu cầu chờ hoàn tiền ngoài hệ thống. Xử lý xong mục sẽ tự biến khỏi hàng đợi."
       onNavigate={onNavigate}
@@ -294,7 +299,7 @@ export function ReceptionNeedsActionPage({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-[8px]">
-                      {item.type === 'NEEDS_ACTION' && (
+                      {item.type === 'NEEDS_ACTION' && canResolvePayment && (
                         <>
                           <Button
                             type="button"
@@ -325,20 +330,22 @@ export function ReceptionNeedsActionPage({
                           </Button>
                         </>
                       )}
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={isBusy}
-                        onClick={() => {
-                          setRefundTarget(item)
-                          setRefundAmount(String(item.receivedAmount))
-                          setRefundReferenceCode('')
-                          setRefundReason(item.reason)
-                          setErrorMsg(null)
-                        }}
-                      >
-                        Ghi nhận đã hoàn tiền
-                      </Button>
+                      {canRecordRefund && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setRefundTarget(item)
+                            setRefundAmount(String(item.receivedAmount))
+                            setRefundReferenceCode('')
+                            setRefundReason(item.reason)
+                            setErrorMsg(null)
+                          }}
+                        >
+                          Ghi nhận đã hoàn tiền
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -439,7 +446,7 @@ export function ReceptionNeedsActionPage({
             <div className="flex w-full max-w-[540px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
               <div>
                 <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-                  GHI NHẬN HOÀN TIỀN NGOÀI HỆ THỐNG (POST /api/refunds)
+                  GHI NHẬN HOÀN TIỀN NGOÀI HỆ THỐNG
                 </p>
                 <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
                   {refundTarget.referenceCode} · {refundTarget.memberName}
@@ -451,9 +458,8 @@ export function ReceptionNeedsActionPage({
                   Số tiền đã hoàn (VND) *
                 </span>
                 <input
-                  type="number"
-                  min={1000}
-                  step={10000}
+                  type="text"
+                  inputMode="numeric"
                   value={refundAmount}
                   readOnly
                   className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[15px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"

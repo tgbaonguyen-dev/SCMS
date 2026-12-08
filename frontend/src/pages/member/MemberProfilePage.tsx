@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import {
   GENDER,
@@ -36,6 +37,11 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
+import {
+  IMAGE_UPLOAD_ACCEPT,
+  resolveUploadedImageUrl,
+  uploadImageApi,
+} from '@/lib/uploads/imageUpload'
 import { normalizePhoneNumber } from '@/lib/validation/phone'
 import { formatDateVn } from '@/utils/date'
 
@@ -45,8 +51,6 @@ export interface MemberProfilePageProps {
 }
 
 const PROFILE_FORM_ID = 'member-profile-form'
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024
-const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null
@@ -80,12 +84,16 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
   const [health, setHealth] = useState<MemberHealthDeclaration>({ answers: {}, healthNotes: '' })
 
   const [isSaving, setIsSaving] = useState(false)
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<MemberProfileFieldErrors>({})
   const [loadStatus, setLoadStatus] = useState<ProfileLoadStatus>({ kind: 'loading' })
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false)
   const formErrorRef = useRef<HTMLDivElement>(null)
+  const emergencyNameInputRef = useRef<HTMLInputElement>(null)
+  const promptParam = new URLSearchParams(window.location.search).get('prompt')
+  const [dismissedPrompt, setDismissedPrompt] = useState(false)
 
   const applyProfile = useCallback((data: MemberProfile) => {
     setProfile(data)
@@ -111,6 +119,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
+        if (reportAccessDenied(error)) return
         if (error instanceof ApiError && error.status === 404) {
           setLoadStatus({ kind: 'empty' })
           return
@@ -134,35 +143,46 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
     if (formError) formErrorRef.current?.scrollIntoView({ block: 'nearest' })
   }, [formError])
 
+  useEffect(() => {
+    if (profile && promptParam === 'emergency-contact') {
+      emergencyNameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      emergencyNameInputRef.current?.focus()
+    }
+  }, [profile, promptParam])
+
   const under16 = isUnder16(dateOfBirth)
   const missingContact =
     under16 && (!emergencyContactName.trim() || !emergencyContactPhone.trim())
 
-  const handleAvatarChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
     setFormError(null)
     const file = event.target.files?.[0]
-    if (!file) return
-
-    if (!ALLOWED_AVATAR_TYPES.has(file.type) || file.size > MAX_AVATAR_BYTES) {
-      setFormError('Ảnh phải là JPG, PNG hoặc WebP, tối đa 5 MB (UC07).')
-      event.target.value = ''
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarUrl(reader.result)
-      }
-    }
-    reader.onerror = () => setFormError('Không đọc được tệp ảnh, vui lòng chọn lại.')
-    reader.readAsDataURL(file)
     event.target.value = ''
+    if (!file || isUploadingAvatar) return
+
+    setIsUploadingAvatar(true)
+    try {
+      const uploaded = await uploadImageApi(file, 'avatars')
+      setAvatarUrl(uploaded.url)
+      showToast({
+        variant: 'success',
+        title: 'Đã tải ảnh đại diện',
+        description: 'Nhấn Lưu thay đổi để cập nhật hồ sơ của bạn.',
+      })
+    } catch (error) {
+      setFormError(
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể tải ảnh lên, vui lòng thử lại.',
+      )
+    } finally {
+      setIsUploadingAvatar(false)
+    }
   }
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!profile || isSaving) return
+    if (!profile || isSaving || isUploadingAvatar) return
     setFormError(null)
 
     const healthChanged = isHealthDeclarationChanged(health, profile.healthDeclaration, gender)
@@ -236,13 +256,13 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
   const handleEmailChanged = (newEmail: string) => {
     setIsEmailModalOpen(false)
-    clearSession(LOGOUT_REASON.SessionExpired)
+    clearSession(LOGOUT_REASON.EmailChanged)
     showToast({
       variant: 'success',
       title: 'Đã đổi Email đăng nhập',
       description: `Vui lòng đăng nhập lại bằng Email mới: ${newEmail}`,
     })
-    onLoggedOut(LOGOUT_REASON.SessionExpired)
+    onLoggedOut(LOGOUT_REASON.EmailChanged)
   }
 
   const layoutProps = {
@@ -269,7 +289,11 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         <div className="flex flex-col gap-[16px] sm:flex-row sm:items-center">
           <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-border-strong bg-bg-elevated font-display text-[26px] font-bold text-brand-orange">
             {avatarUrl ? (
-              <img src={avatarUrl} alt={fullName} className="h-full w-full object-cover" />
+              <img
+                src={resolveUploadedImageUrl(avatarUrl)}
+                alt={fullName}
+                className="h-full w-full object-cover"
+              />
             ) : (
               (fullName.trim()[0] ?? 'K').toUpperCase()
             )}
@@ -297,13 +321,19 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         </div>
 
         <div className="flex flex-wrap items-center gap-[10px]">
-          <label className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-[3px] border border-border-strong bg-bg-elevated px-4 font-sans text-[12px] font-semibold tracking-[0.36px] text-text-primary uppercase transition-colors hover:border-brand-orange">
-            ĐỔI ẢNH ĐẠI DIỆN
+          <label
+            className={`inline-flex h-[42px] items-center justify-center rounded-[3px] border border-border-strong bg-bg-elevated px-4 font-sans text-[12px] font-semibold tracking-[0.36px] text-text-primary uppercase transition-colors ${
+              isSaving || isUploadingAvatar
+                ? 'cursor-not-allowed opacity-60'
+                : 'cursor-pointer hover:border-brand-orange'
+            }`}
+          >
+            {isUploadingAvatar ? 'ĐANG TẢI ẢNH…' : 'ĐỔI ẢNH ĐẠI DIỆN'}
             <input
               type="file"
-              disabled={isSaving}
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleAvatarChange}
+              disabled={isSaving || isUploadingAvatar}
+              accept={IMAGE_UPLOAD_ACCEPT}
+              onChange={(event) => void handleAvatarChange(event)}
               className="hidden"
             />
           </label>
@@ -327,10 +357,28 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         </div>
       ) : null}
 
+      {!dismissedPrompt && promptParam === 'activated' ? (
+        <InlineBanner
+          variant="success"
+          title="Kích hoạt tài khoản thành công"
+          description="Chào mừng bạn đến với Kinetra! Hãy kiểm tra thông tin cá nhân và hoàn tất khai báo sức khỏe PAR-Q+ trước khi tập luyện."
+          actionLabel="Đã hiểu"
+          onAction={() => setDismissedPrompt(true)}
+        />
+      ) : null}
+
+      {!dismissedPrompt && promptParam === 'emergency-contact' ? (
+        <InlineBanner
+          variant="warning"
+          title="Cần bổ sung người liên hệ khẩn cấp"
+          description="Học viên dưới 16 tuổi cần điền đầy đủ Họ tên và Số điện thoại người liên hệ khẩn cấp bên dưới trước khi mua gói thành viên hoặc đăng ký lớp."
+        />
+      ) : null}
+
       {missingContact ? (
         <InlineBanner
           variant="warning"
-          title="Thành viên dưới 16 tuổi (FR-1.5)"
+          title="Thành viên dưới 16 tuổi"
           description="Vui lòng bổ sung đầy đủ Họ tên và Số điện thoại người liên hệ khẩn cấp để có thể mua gói hoặc đăng ký lớp học."
         />
       ) : null}
@@ -342,8 +390,8 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
           className="flex flex-col items-stretch gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] backdrop-blur-[8px] p-[28px]"
           noValidate
         >
-          {/* Locked while saving: the response replaces the form, which would drop later edits. */}
-          <fieldset disabled={isSaving} className="contents">
+          {/* Locked while saving or uploading avatar: the response replaces the form, which would drop later edits. */}
+          <fieldset disabled={isSaving || isUploadingAvatar} className="contents">
             <p className="font-sans text-[13px] font-medium text-text-muted">
               <span className="text-brand-orange">*</span> Thông tin bắt buộc
             </p>
@@ -477,6 +525,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   Tên người liên hệ {under16 ? <span className="text-brand-orange">*</span> : null}
                 </label>
                 <input
+                  ref={emergencyNameInputRef}
                   id="profile-em-name"
                   aria-invalid={Boolean(fieldErrors.emergencyContactName)}
                   aria-describedby={fieldErrors.emergencyContactName ? 'profile-em-name-error' : undefined}
@@ -485,11 +534,10 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   value={emergencyContactName}
                   onChange={(e) => setEmergencyContactName(e.target.value)}
                   placeholder="VD: Nguyễn Thị Mai"
-                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${
-                    under16 && !emergencyContactName.trim()
-                      ? 'border-status-warning'
-                      : 'border-border-subtle focus:border-brand-orange'
-                  }`}
+                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${under16 && !emergencyContactName.trim()
+                    ? 'border-status-warning'
+                    : 'border-border-subtle focus:border-brand-orange'
+                    }`}
                 />
                 <FieldError id="profile-em-name" message={fieldErrors.emergencyContactName} />
               </div>
@@ -507,11 +555,10 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   value={emergencyContactPhone}
                   onChange={(e) => setEmergencyContactPhone(e.target.value)}
                   placeholder="0987654321"
-                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${
-                    under16 && !emergencyContactPhone.trim()
-                      ? 'border-status-warning'
-                      : 'border-border-subtle focus:border-brand-orange'
-                  }`}
+                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${under16 && !emergencyContactPhone.trim()
+                    ? 'border-status-warning'
+                    : 'border-border-subtle focus:border-brand-orange'
+                    }`}
                 />
                 <FieldError id="profile-em-phone" message={fieldErrors.emergencyContactPhone} />
               </div>
@@ -537,16 +584,6 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 </span>
               </span>
             </label>
-
-            <Button
-              type="submit"
-              variant="primary"
-              className="self-start"
-              isLoading={isSaving}
-              loadingText="ĐANG LƯU HỒ SƠ..."
-            >
-              LƯU THAY ĐỔI HỒ SƠ
-            </Button>
           </fieldset>
         </form>
 
@@ -588,8 +625,9 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         value={health}
         onChange={setHealth}
         hasHealthFlag={profile.hasHealthFlag}
+        healthDeclaredAt={profile.healthDeclaredAt}
         noteError={fieldErrors.healthNotes}
-        isSaving={isSaving}
+        isSaving={isSaving || isUploadingAvatar}
       />
 
       <ChangeEmailModal

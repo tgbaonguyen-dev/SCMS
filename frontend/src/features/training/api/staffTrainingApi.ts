@@ -66,7 +66,6 @@ export interface SaveAttendancesRequestDto {
   items: Array<{
     memberId: number
     status: 'PRESENT' | 'LATE' | 'ABSENT'
-    note?: string
   }>
   overrideReason?: string
 }
@@ -151,17 +150,25 @@ export async function listStaffClassesWithDetailsApi(
   coachId?: number | string,
   signal?: AbortSignal,
 ): Promise<StaffClassDetailDto[]> {
-  const listRes = await httpRequest<PagedResult<{ id: number }>>('/api/classes', {
-    method: 'GET',
-    auth: true,
-    query: {
-      coachId: coachId !== undefined && coachId !== '' ? Number(coachId) : undefined,
-      page: 1,
-      pageSize: 50,
-    },
-    signal,
-  })
-  const base = listRes.items ?? []
+  // The backend filter by coachId already includes classes where the coach teaches a
+  // substitute session, so every page must be read to avoid hiding substitute classes.
+  const PAGE_SIZE = 50
+  const base: Array<{ id: number }> = []
+  for (let page = 1; page <= 20; page += 1) {
+    const listRes = await httpRequest<PagedResult<{ id: number }>>('/api/classes', {
+      method: 'GET',
+      auth: true,
+      query: {
+        coachId: coachId !== undefined && coachId !== '' ? Number(coachId) : undefined,
+        page,
+        pageSize: PAGE_SIZE,
+      },
+      signal,
+    })
+    const items = listRes.items ?? []
+    base.push(...items)
+    if (items.length < PAGE_SIZE || base.length >= (listRes.totalCount ?? 0)) break
+  }
   const details = await Promise.allSettled(
     base.map((c) =>
       httpRequest<StaffClassDetailDto>(`/api/classes/${c.id}`, {
@@ -244,6 +251,18 @@ export function updateTrainingPlanApi(
     `/api/training-plans/${encodeURIComponent(String(planId))}`,
     { method: 'PUT', auth: true, body: payload, signal },
   )
+}
+
+/** C04 — DELETE /api/training-plans/{id} (soft delete, 204 No Content) */
+export async function deleteTrainingPlanApi(
+  planId: number | string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await httpRequest<void>(`/api/training-plans/${encodeURIComponent(String(planId))}`, {
+    method: 'DELETE',
+    auth: true,
+    signal,
+  })
 }
 
 /** C06 — GET /api/classes/{classId}/members/{memberId} */

@@ -914,6 +914,13 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasMaxLength(30)
                 .HasColumnName("order_type");
             entity.Property(e => e.PaidAt).HasColumnName("paid_at");
+            entity.Property(e => e.QrCreatedAt).HasColumnName("qr_created_at");
+            entity.Property(e => e.QrIssuedBy).HasColumnName("qr_issued_by");
+            entity.Property(e => e.QrBlockedAt).HasColumnName("qr_blocked_at");
+            entity.HasIndex(e => e.ProviderRef, "uq_orders_provider_ref").IsUnique().HasFilter("provider_ref IS NOT NULL");
+            entity.HasIndex(e => new { e.QrIssuedBy, e.QrCreatedAt }, "idx_orders_qr_issuer_time").HasFilter("qr_created_at IS NOT NULL");
+            entity.HasIndex(e => new { e.MemberId, e.QrBlockedAt }, "idx_orders_member_block").HasFilter("qr_blocked_at IS NOT NULL");
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.QrIssuedBy);
             entity.Property(e => e.ProviderRef)
                 .HasMaxLength(100)
                 .HasColumnName("provider_ref");

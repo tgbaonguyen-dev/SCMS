@@ -8,9 +8,9 @@ import {
   createAiRecommendationApi,
   getAiQuotaApi,
   getAiRecommendationByIdApi,
+  getClassTrainingPlansStrictApi,
   listAiRecommendationsApi,
   listCoachClassesApi,
-  listCoachTrainingPlansApi,
 } from '@/features/ai/api/aiRecommendationApi'
 import {
   AI_RECOMMENDATION_SCOPE,
@@ -29,7 +29,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateVn, todayIso } from '@/utils/date'
+import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
 
 export interface CoachAiRecommendationPageProps {
   initialClassId?: string
@@ -38,6 +38,30 @@ export interface CoachAiRecommendationPageProps {
 }
 
 type ActiveTab = 'workspace' | 'history'
+
+const HISTORY_PAGE_SIZE = 20
+
+/** Keeps the server order, drops a record that appears twice (e.g. a new recommendation shifted the pages). */
+function dedupeHistory(items: AiRecommendationDetail[]): AiRecommendationDetail[] {
+  const seen = new Set<string | number>()
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false
+    seen.add(item.id)
+    return true
+  })
+}
+
+/** Every class's plans, throwing if ANY class fails: an incomplete list must never be treated as "plan deleted". */
+async function fetchAllPlansStrict(classes: CoachClassOption[]): Promise<CoachTrainingPlan[]> {
+  const lists = await Promise.all(classes.map((c) => getClassTrainingPlansStrictApi(c.id, classes)))
+  return lists.flat()
+}
+
+type TargetPlanState =
+  | { status: 'idle' }
+  | { status: 'loading'; planId: string }
+  | { status: 'ready'; plan: CoachTrainingPlan }
+  | { status: 'error'; planId: string; message: string }
 
 const QUICK_PROMPTS = [
   'Tập trung sức bền tim mạch hiệp 3',
@@ -60,23 +84,12 @@ function difficultyLabel(difficulty: ExerciseDifficulty): string {
 function difficultyBadgeClass(difficulty: ExerciseDifficulty): string {
   switch (difficulty) {
     case EXERCISE_DIFFICULTY.Easy:
-      return 'border-success/40 bg-success/10 text-success'
+      return 'border-status-success/40 bg-status-success/10 text-status-success'
     case EXERCISE_DIFFICULTY.Hard:
-      return 'border-error/40 bg-error/10 text-error'
+      return 'border-status-danger/40 bg-status-danger/10 text-status-danger'
     default:
       return 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
   }
-}
-
-function formatDateTimeVn(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  const dd = String(date.getDate()).padStart(2, '0')
-  const mo = String(date.getMonth() + 1).padStart(2, '0')
-  const yyyy = date.getFullYear()
-  return `${hh}:${mm} · ${dd}/${mo}/${yyyy}`
 }
 
 function clampDateToRange(dateIso: string, minIso?: string, maxIso?: string): string {
@@ -99,6 +112,8 @@ export function CoachAiRecommendationPage({
   // Token rotation replaces the session object. Reloading on that would stop result polling.
   const userId = session?.user.id
   const role = session?.user.role
+  /** FR-4.11: only the Coach may request or apply AI recommendations (backend: Coach-only). Manager keeps read-only history and details. */
+  const isCoachUser = role === USER_ROLE.Coach
   const { showToast } = useToast()
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('workspace')
@@ -110,7 +125,19 @@ export function CoachAiRecommendationPage({
   })
   const [historyItems, setHistoryItems] = useState<AiRecommendationDetail[]>([])
   const [historyFilterClassId, setHistoryFilterClassId] = useState<string>('')
+  const [historyTotal, setHistoryTotal] = useState(0)
+  const [initialError, setInitialError] = useState<string | null>(null)
+  const [historyPage, setHistoryPage] = useState(1)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  /** A failed "load more": the pages already shown stay, the cursor is not advanced. */
+  const [historyMoreError, setHistoryMoreError] = useState<string | null>(null)
+  const historyFilterRef = useRef('')
+  const historyRequestRef = useRef(0)
+  const [confirmReplacePlan, setConfirmReplacePlan] = useState(false)
   const [existingPlans, setExistingPlans] = useState<CoachTrainingPlan[]>([])
+  /** 'ready' only after a COMPLETE successful load; deletion is inferred from absence only in that state. */
+  const [plansStatus, setPlansStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   // Request form state
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
@@ -122,6 +149,9 @@ export function CoachAiRecommendationPage({
 
   // Active recommendation & polling state
   const [activeRec, setActiveRec] = useState<AiRecommendationDetail | null>(null)
+  useEffect(() => {
+    activeRecIdRef.current = activeRec?.id ?? null
+  }, [activeRec?.id])
   const [pollingSeconds, setPollingSeconds] = useState(0)
   const pollIntervalRef = useRef<number | null>(null)
   const elapsedIntervalRef = useRef<number | null>(null)
@@ -144,11 +174,19 @@ export function CoachAiRecommendationPage({
 
   // Apply to training plan form state
   const [targetPlanId, setTargetPlanId] = useState<string>('')
+  /** Authoritative state of the plan being updated; dates come from here, never from form defaults. */
+  const [targetPlan, setTargetPlan] = useState<TargetPlanState>({ status: 'idle' })
+  const targetRequestRef = useRef(0)
+  const applyLockRef = useRef(false)
   const [planTitle, setPlanTitle] = useState<string>('')
   const [effectiveDate, setEffectiveDate] = useState<string>(() => todayIso())
   const [effectiveTo, setEffectiveTo] = useState<string>('')
   const [applyError, setApplyError] = useState<string | null>(null)
-  const [isApplying, setIsApplying] = useState(false)
+  /** Id of the recommendation whose application request is in flight (the request belongs to THAT recommendation). */
+  const [applyingRecId, setApplyingRecId] = useState<string | null>(null)
+  const activeRecIdRef = useRef<string | null>(null)
+  const [targetChanged, setTargetChanged] = useState<{ was: string; now: string } | null>(null)
+  const isApplying = applyingRecId !== null && applyingRecId === activeRec?.id
   const [appliedResult, setAppliedResult] = useState<{
     planId: string
     versionNo: number
@@ -176,6 +214,23 @@ export function CoachAiRecommendationPage({
     return status === 'FINISHED' || status === 'CANCELLED'
   }, [activeRecClass])
 
+  /** The backend skips members without AI consent, so block requests that would reach nobody. */
+  const consentBlockReason = useMemo(() => {
+    if (!selectedClass) return null
+    if (scope === AI_RECOMMENDATION_SCOPE.Member) {
+      const chosen = selectedClass.members.find((m) => m.memberId === selectedMemberId)
+      if (chosen && !chosen.aiConsent) {
+        return `${chosen.fullName} chưa đồng ý dùng AI nên không thể gửi gợi ý riêng cho học viên này.`
+      }
+      return null
+    }
+    if (selectedClass.members.length === 0) return 'Lớp chưa có học viên nên chưa thể gợi ý bài tập.'
+    if (selectedClass.members.every((m) => !m.aiConsent)) {
+      return 'Chưa có học viên nào trong lớp đồng ý dùng AI nên chưa thể gửi gợi ý cho cả lớp.'
+    }
+    return null
+  }, [scope, selectedClass, selectedMemberId])
+
   const matchingTargetPlans = useMemo(() => {
     if (!activeRec) return []
     return existingPlans.filter(
@@ -202,6 +257,51 @@ export function CoachAiRecommendationPage({
     }
   }, [])
 
+  /**
+   * History = ONE dataset {items, totalCount, page cursor} that is only ever replaced or extended through the two
+   * functions below, both guarded by `historyRequestRef`:
+   *   - readHistoryFirstPage + applyHistoryPage REPLACE it with page 1 and reset the cursor to 1;
+   *   - loadHistory({append:true}) EXTENDS it with page `cursor + 1` and moves the cursor only on success.
+   * Every read takes a token when it STARTS; an answer is applied only while its token is still the latest, so a late
+   * page can never be appended to a refreshed list or to another class filter, and a late refresh can never overwrite a
+   * newer filter. The class filter is captured at read time, not when the answer arrives.
+   */
+  const readHistoryFirstPage = useCallback(async (classesLookup: CoachClassOption[]) => {
+    const token = ++historyRequestRef.current
+    const res = await listAiRecommendationsApi({
+      page: 1,
+      pageSize: HISTORY_PAGE_SIZE,
+      classId: historyFilterRef.current || undefined,
+      classesLookup,
+    })
+    return { res, token }
+  }, [])
+
+  const applyHistoryPage = useCallback(
+    (read: { res: { items: AiRecommendationDetail[]; totalCount: number }; token: number }) => {
+      if (historyRequestRef.current !== read.token) return
+      setHistoryItems(dedupeHistory(read.res.items))
+      setHistoryTotal(read.res.totalCount)
+      setHistoryPage(1)
+      setHistoryError(null)
+      setHistoryMoreError(null)
+      setHistoryLoading(false)
+    },
+    [],
+  )
+
+  const refreshPlans = useCallback(async (classes: CoachClassOption[]): Promise<CoachTrainingPlan[] | null> => {
+    try {
+      const plans = await fetchAllPlansStrict(classes)
+      setExistingPlans(plans)
+      setPlansStatus('ready')
+      return plans
+    } catch {
+      setPlansStatus('error')
+      return null
+    }
+  }, [])
+
   const loadInitialData = useCallback(async () => {
     try {
       const coachFilterId = role === USER_ROLE.Coach ? userId : undefined
@@ -215,21 +315,28 @@ export function CoachAiRecommendationPage({
         setSelectedMemberId((prev) => prev || defaultClass.members[0]?.memberId || '')
       }
 
+      // The plan list only qualifies the history (target choice, "plan deleted" flag). Its failure must not hide the
+      // quota or the history, and must never be read as "no plans": it just leaves plansStatus = 'error'.
       const [quotaRes, historyRes, plansRes] = await Promise.all([
         getAiQuotaApi(),
-        listAiRecommendationsApi({ page: 1, pageSize: 30, classesLookup: classesList }),
-        listCoachTrainingPlansApi(
-          classesList.map((c) => c.id),
-          classesList,
-        ),
+        readHistoryFirstPage(classesList),
+        fetchAllPlansStrict(classesList).catch(() => null),
       ])
       setQuota(quotaRes)
-      setHistoryItems(historyRes.items)
-      setExistingPlans(plansRes)
-    } catch {
-      // keep fallback state
+      applyHistoryPage(historyRes)
+      if (plansRes) {
+        setExistingPlans(plansRes)
+        setPlansStatus('ready')
+      } else {
+        setPlansStatus('error')
+      }
+      setInitialError(null)
+    } catch (err) {
+      setInitialError(
+        err instanceof Error ? err.message : 'Không tải được dữ liệu gợi ý AI. Hãy thử lại.',
+      )
     }
-  }, [initialClassId, role, userId])
+  }, [applyHistoryPage, initialClassId, readHistoryFirstPage, role, userId])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -240,6 +347,58 @@ export function CoachAiRecommendationPage({
       stopPolling()
     }
   }, [loadInitialData, stopPolling])
+
+  /** Re-reads the plan from the server so the applied dates are the stored ones. Late answers are dropped. */
+  const loadTargetPlan = useCallback(
+    async (planId: string, classId: string) => {
+      const token = targetRequestRef.current + 1
+      targetRequestRef.current = token
+      setTargetPlan({ status: 'loading', planId })
+      try {
+        const plans = await getClassTrainingPlansStrictApi(classId, coachClasses)
+        if (targetRequestRef.current !== token) return
+        const plan = plans.find((p) => p.id === planId)
+        if (!plan) {
+          setTargetPlan({
+            status: 'error',
+            planId,
+            message: 'Kế hoạch đích không còn tồn tại (có thể đã bị xóa). Hãy chọn kế hoạch khác.',
+          })
+          return
+        }
+        setTargetPlan({ status: 'ready', plan })
+        setEffectiveDate(plan.effectiveDate.slice(0, 10))
+        setEffectiveTo((plan.effectiveTo ?? '').slice(0, 10))
+      } catch (err) {
+        if (targetRequestRef.current !== token) return
+        setTargetPlan({
+          status: 'error',
+          planId,
+          message:
+            err instanceof Error ? err.message : 'Không tải được kế hoạch đích. Hãy thử lại.',
+        })
+      }
+    },
+    [coachClasses],
+  )
+
+  /** Defaults that apply ONLY to a brand-new plan. An existing plan keeps its own dates. */
+  const applyNewPlanDefaults = useCallback(
+    (rec: AiRecommendationDetail, classesList: CoachClassOption[]) => {
+      targetRequestRef.current += 1
+      setTargetPlan({ status: 'idle' })
+      setTargetPlanId('')
+      setPlanTitle(
+        rec.scope === AI_RECOMMENDATION_SCOPE.Member && rec.memberName
+          ? `Kế hoạch tập cá nhân — ${rec.memberName}`
+          : `Kế hoạch tập ${rec.className} (Gợi ý AI)`,
+      )
+      const cls = classesList.find((c) => c.id === rec.classId)
+      setEffectiveDate(clampDateToRange(todayIso(), cls?.startDate, cls?.endDate))
+      setEffectiveTo('')
+    },
+    [],
+  )
 
   const hydrateApplyDefaults = useCallback(
     (
@@ -256,20 +415,15 @@ export function CoachAiRecommendationPage({
       if (matching.length > 0) {
         setTargetPlanId(matching[0].id)
         setPlanTitle(matching[0].title)
+        setConfirmReplacePlan(false)
+        setTargetChanged(null)
+        void loadTargetPlan(matching[0].id, rec.classId)
       } else {
-        setTargetPlanId('')
-        setPlanTitle(
-          rec.scope === AI_RECOMMENDATION_SCOPE.Member && rec.memberName
-            ? `Kế hoạch tập cá nhân — ${rec.memberName}`
-            : `Kế hoạch tập ${rec.className} (Gợi ý AI)`,
-        )
+        applyNewPlanDefaults(rec, classesList)
       }
-      const cls = classesList.find((c) => c.id === rec.classId)
-      setEffectiveDate(clampDateToRange(todayIso(), cls?.startDate, cls?.endDate))
-      setEffectiveTo('')
       setApplyError(null)
     },
-    [coachClasses],
+    [applyNewPlanDefaults, coachClasses, loadTargetPlan],
   )
 
   const openRecommendationForReview = useCallback(
@@ -326,18 +480,14 @@ export function CoachAiRecommendationPage({
             if (detail.status === AI_RECOMMENDATION_STATUS.Completed) {
               stopPolling()
               setEditableExercises(detail.exercises.map((ex) => ({ ...ex })))
-              const [quotaRes, historyRes, plansRes] = await Promise.all([
+              const [quotaRes, historyRes] = await Promise.all([
                 getAiQuotaApi(),
-                listAiRecommendationsApi({ page: 1, pageSize: 30, classesLookup: coachClasses }),
-                listCoachTrainingPlansApi(
-                  coachClasses.map((c) => c.id),
-                  coachClasses,
-                ),
+                readHistoryFirstPage(coachClasses),
               ])
+              const plansRes = await refreshPlans(coachClasses)
               setQuota(quotaRes)
-              setHistoryItems(historyRes.items)
-              setExistingPlans(plansRes)
-              hydrateApplyDefaults(detail, plansRes)
+              applyHistoryPage(historyRes)
+              hydrateApplyDefaults(detail, plansRes ?? existingPlans)
               showToast({
                 variant: 'success',
                 title: 'Gợi ý bài tập đã xong',
@@ -345,12 +495,8 @@ export function CoachAiRecommendationPage({
               })
             } else if (detail.status === AI_RECOMMENDATION_STATUS.Failed) {
               stopPolling()
-              const historyRes = await listAiRecommendationsApi({
-                page: 1,
-                pageSize: 30,
-                classesLookup: coachClasses,
-              })
-              setHistoryItems(historyRes.items)
+              const historyRes = await readHistoryFirstPage(coachClasses)
+              applyHistoryPage(historyRes)
               showToast({
                 variant: 'error',
                 title: 'Gợi ý AI thất bại',
@@ -364,7 +510,7 @@ export function CoachAiRecommendationPage({
         })()
       }, 1100)
     },
-    [coachClasses, hydrateApplyDefaults, showToast, stopPolling],
+    [applyHistoryPage, coachClasses, existingPlans, hydrateApplyDefaults, readHistoryFirstPage, refreshPlans, showToast, stopPolling],
   )
 
   const handleClassChange = (nextClassId: string) => {
@@ -376,6 +522,7 @@ export function CoachAiRecommendationPage({
 
   const handleCreateRecommendation = async (event: FormEvent) => {
     event.preventDefault()
+    if (!isCoachUser) return
     setRequestError(null)
     setAppliedResult(null)
 
@@ -417,12 +564,8 @@ export function CoachAiRecommendationPage({
       setEditableExercises([])
       setEditingExerciseId(null)
 
-      const historyRes = await listAiRecommendationsApi({
-        page: 1,
-        pageSize: 30,
-        classesLookup: coachClasses,
-      })
-      setHistoryItems(historyRes.items)
+      const historyRes = await readHistoryFirstPage(coachClasses)
+      applyHistoryPage(historyRes)
 
       if (initialDetail.status === AI_RECOMMENDATION_STATUS.Pending) {
         showToast({
@@ -455,12 +598,8 @@ export function CoachAiRecommendationPage({
           : 'Không thể gửi yêu cầu gợi ý AI, vui lòng thử lại.',
       )
       // Reload history because backend still logs FAILED recommendation attempts (FR-5.5)
-      void listAiRecommendationsApi({
-        page: 1,
-        pageSize: 30,
-        classesLookup: coachClasses,
-      })
-        .then((historyRes) => setHistoryItems(historyRes.items))
+      void readHistoryFirstPage(coachClasses)
+        .then((historyRes) => applyHistoryPage(historyRes))
         .catch(() => {
           // ignore secondary history refresh errors
         })
@@ -470,6 +609,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleToggleExercise = (exerciseId: string) => {
+    if (!isCoachUser) return
     setEditableExercises((prev) =>
       prev.map((ex) => (ex.id === exerciseId ? { ...ex, selected: !ex.selected } : ex)),
     )
@@ -477,6 +617,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleStartEditExercise = (ex: AiExerciseItem) => {
+    if (!isCoachUser) return
     setEditingExerciseId(ex.id)
     setEditDraft({
       name: ex.name,
@@ -488,6 +629,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleSaveEditExercise = () => {
+    if (!isCoachUser) return
     if (!editingExerciseId) return
     const name = editDraft.name.trim()
     const setsOrDuration = editDraft.setsOrDuration.trim()
@@ -524,6 +666,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleDeleteExercise = (exerciseId: string) => {
+    if (!isCoachUser) return
     setEditableExercises((prev) => prev.filter((ex) => ex.id !== exerciseId))
     if (editingExerciseId === exerciseId) {
       setEditingExerciseId(null)
@@ -532,6 +675,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleAddCustomExercise = () => {
+    if (!isCoachUser) return
     const newId = `ex-custom-${Date.now()}`
     const newItem: AiExerciseItem = {
       id: newId,
@@ -546,6 +690,7 @@ export function CoachAiRecommendationPage({
   }
 
   const handleDiscardAll = () => {
+    if (!isCoachUser) return
     setEditableExercises([])
     setActiveRec(null)
     setEditingExerciseId(null)
@@ -558,11 +703,19 @@ export function CoachAiRecommendationPage({
   }
 
   const handleApplyToPlan = async () => {
-    if (!activeRec) return
+    if (!isCoachUser || !activeRec || applyLockRef.current) return
     setApplyError(null)
+    setTargetChanged(null)
+
+    if (activeRec.appliedPlanId) {
+      setApplyError(
+        `Gợi ý này đã được áp dụng vào kế hoạch #${activeRec.appliedPlanId}. Hãy tạo gợi ý mới để áp dụng tiếp.`,
+      )
+      return
+    }
 
     if (isActiveClassClosed) {
-      setApplyError('Lớp đã kết thúc hoặc đã hủy, không thể tạo hoặc cập nhật kế hoạch tập (UC44).')
+      setApplyError('Lớp đã kết thúc hoặc đã hủy, không thể tạo hoặc cập nhật kế hoạch tập.')
       return
     }
 
@@ -577,101 +730,190 @@ export function CoachAiRecommendationPage({
       return
     }
 
-    if (!effectiveDate) {
-      setApplyError('Vui lòng chọn ngày hiệu lực.')
-      return
-    }
+    // Everything below is captured NOW: the request and its outcome belong to this recommendation and target.
+    const recommendationId = activeRec.id
+    const classId = activeRec.classId
+    const stillActive = () => activeRecIdRef.current === recommendationId
 
-    if (
-      (activeRecClass?.startDate && effectiveDate < activeRecClass.startDate) ||
-      (activeRecClass?.endDate && effectiveDate > activeRecClass.endDate)
-    ) {
-      setApplyError(
-        `Ngày hiệu lực phải nằm trong khoảng thời gian lớp (${formatDateVn(activeRecClass.startDate ?? '')} – ${formatDateVn(activeRecClass.endDate ?? '')}).`,
-      )
-      return
-    }
-
-    if (effectiveTo) {
-      if (effectiveTo < effectiveDate) {
-        setApplyError('Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.')
-        return
-      }
-      if (activeRecClass?.endDate && effectiveTo > activeRecClass.endDate) {
-        setApplyError(
-          `Ngày kết thúc hiệu lực không được sau ngày kết thúc lớp (${formatDateVn(activeRecClass.endDate)}).`,
-        )
-        return
-      }
-    }
-
-    setIsApplying(true)
+    applyLockRef.current = true
+    setApplyingRecId(recommendationId)
     try {
-      const result = await applyAiRecommendationApi(activeRec.id, {
-        selectedExercises: selected.map((ex) => ({
-          name: ex.name,
-          setsOrDuration: ex.setsOrDuration,
-          difficulty: ex.difficulty,
-          reason: ex.reason,
-        })),
-        targetPlanId: targetPlanId || undefined,
-        title: planTitle.trim(),
-        effectiveDate,
-        effectiveTo: effectiveTo || undefined,
-      })
+      let datesToSend: { effectiveDate: string; effectiveTo?: string }
+      if (targetPlanId) {
+        if (targetPlan.status !== 'ready' || targetPlan.plan.id !== targetPlanId) {
+          setApplyError('Chưa tải xong kế hoạch đích. Hãy đợi hoặc bấm thử lại trước khi lưu.')
+          return
+        }
+        // Another client may have changed the plan after the coach selected/confirmed it: read it again RIGHT before
+        // submitting and ask for a new confirmation if anything relevant moved. (This narrows the window; the backend
+        // offers no version/If-Match, so a change between this read and the POST cannot be detected from the browser.)
+        let latest: CoachTrainingPlan | undefined
+        try {
+          latest = (await getClassTrainingPlansStrictApi(classId, coachClasses)).find((p) => p.id === targetPlanId)
+        } catch {
+          if (stillActive()) setApplyError('Không đọc lại được kế hoạch đích trước khi lưu. Bản nháp được giữ nguyên, hãy thử lại.')
+          return
+        }
+        if (!stillActive()) return
+        if (!latest) {
+          setTargetPlan({ status: 'error', planId: targetPlanId, message: 'Kế hoạch đích không còn tồn tại (có thể đã bị xóa). Hãy chọn kế hoạch khác.' })
+          setApplyError('Kế hoạch đích đã bị xóa. Chưa có gì được lưu.')
+          return
+        }
+        const seen = targetPlan.plan
+        const rangeOf = (p: CoachTrainingPlan) => `${formatDateVn(p.effectiveDate)} – ${p.effectiveTo ? formatDateVn(p.effectiveTo) : 'hết lớp'}`
+        if (
+          latest.versionNo !== seen.versionNo ||
+          latest.effectiveDate.slice(0, 10) !== seen.effectiveDate.slice(0, 10) ||
+          (latest.effectiveTo ?? '').slice(0, 10) !== (seen.effectiveTo ?? '').slice(0, 10)
+        ) {
+          setTargetChanged({ was: `${rangeOf(seen)} (v${seen.versionNo})`, now: `${rangeOf(latest)} (v${latest.versionNo})` })
+          setTargetPlan({ status: 'ready', plan: latest })
+          setEffectiveDate(latest.effectiveDate.slice(0, 10))
+          setEffectiveTo((latest.effectiveTo ?? '').slice(0, 10))
+          setConfirmReplacePlan(false)
+          return
+        }
+        datesToSend = {
+          effectiveDate: latest.effectiveDate.slice(0, 10),
+          effectiveTo: latest.effectiveTo ? latest.effectiveTo.slice(0, 10) : undefined,
+        }
+      } else {
+        if (!effectiveDate) {
+          setApplyError('Vui lòng chọn ngày hiệu lực.')
+          return
+        }
+        if (
+          (activeRecClass?.startDate && effectiveDate < activeRecClass.startDate) ||
+          (activeRecClass?.endDate && effectiveDate > activeRecClass.endDate)
+        ) {
+          setApplyError(
+            `Ngày hiệu lực phải nằm trong khoảng thời gian lớp (${formatDateVn(activeRecClass.startDate ?? '')} – ${formatDateVn(activeRecClass.endDate ?? '')}).`,
+          )
+          return
+        }
+        if (effectiveTo) {
+          if (effectiveTo < effectiveDate) {
+            setApplyError('Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.')
+            return
+          }
+          if (activeRecClass?.endDate && effectiveTo > activeRecClass.endDate) {
+            setApplyError(
+              `Ngày kết thúc hiệu lực không được sau ngày kết thúc lớp (${formatDateVn(activeRecClass.endDate)}).`,
+            )
+            return
+          }
+        }
+        datesToSend = { effectiveDate, effectiveTo: effectiveTo || undefined }
+      }
 
-      setAppliedResult({
-        planId: result.planId,
-        versionNo: result.versionNo,
-        title: result.title,
-      })
+      let result: Awaited<ReturnType<typeof applyAiRecommendationApi>>
+      try {
+        result = await applyAiRecommendationApi(recommendationId, {
+          selectedExercises: selected.map((ex) => ({
+            name: ex.name,
+            setsOrDuration: ex.setsOrDuration,
+            difficulty: ex.difficulty,
+            reason: ex.reason,
+          })),
+          targetPlanId: targetPlanId || undefined,
+          title: planTitle.trim(),
+          effectiveDate: datesToSend.effectiveDate,
+          effectiveTo: datesToSend.effectiveTo,
+        })
+      } catch (error) {
+        // Nothing is marked as applied; the draft of the recommendation that started this request stays.
+        const message = error instanceof ApiError ? error.message : 'Không thể lưu vào kế hoạch tập, vui lòng thử lại.'
+        if (stillActive()) setApplyError(message)
+        else showToast({ variant: 'error', title: `Không áp dụng được gợi ý #${recommendationId}`, description: message })
+        return
+      }
 
-      const [historyRes, plansRes] = await Promise.all([
-        listAiRecommendationsApi({ page: 1, pageSize: 30, classesLookup: coachClasses }),
-        listCoachTrainingPlansApi(
-          coachClasses.map((c) => c.id),
-          coachClasses,
-        ),
-      ])
-      setHistoryItems(historyRes.items)
-      setExistingPlans(plansRes)
+      // The server has applied it: that is true whichever recommendation is on screen now. Only the on-screen
+      // banner is scoped to the recommendation that is still active.
+      if (stillActive()) {
+        setAppliedResult({ planId: result.planId, versionNo: result.versionNo, title: result.title })
+      }
       setActiveRec((prev) =>
-        prev
-          ? {
-              ...prev,
-              appliedPlanId: result.planId,
-              appliedPlanVersion: result.versionNo,
-            }
+        prev && prev.id === recommendationId
+          ? { ...prev, appliedPlanId: result.planId, appliedPlanVersion: result.versionNo }
           : prev,
       )
-
       showToast({
         variant: 'success',
         title: `Đã đưa vào kế hoạch tập (v${result.versionNo})`,
-        description: `Đã lưu ${selected.length} bài tập đã duyệt vào "${result.title}". Mở C04 để kiểm tra phiên bản mới.`,
+        description: `Gợi ý #${recommendationId}: đã lưu ${selected.length} bài tập đã duyệt vào "${result.title}".`,
       })
-    } catch (error) {
-      setApplyError(
-        error instanceof ApiError
-          ? error.message
-          : 'Không thể lưu vào kế hoạch tập, vui lòng thử lại.',
-      )
+
+      // Re-read authoritative state. A failure here must not undo the success above.
+      try {
+        const [historyRes, fresh] = await Promise.all([
+          readHistoryFirstPage(coachClasses),
+          getAiRecommendationByIdApi(recommendationId, coachClasses),
+        ])
+        await refreshPlans(coachClasses)
+        applyHistoryPage(historyRes)
+        setActiveRec((prev) =>
+          prev && prev.id === recommendationId
+            ? { ...prev, appliedPlanId: fresh.appliedPlanId ?? prev.appliedPlanId, appliedAt: fresh.appliedAt ?? prev.appliedAt }
+            : prev,
+        )
+      } catch {
+        // The history tab refreshes on the next visit.
+      }
     } finally {
-      setIsApplying(false)
+      applyLockRef.current = false
+      setApplyingRecId(null)
     }
   }
 
-  const filteredHistory = useMemo(() => {
-    if (!historyFilterClassId) return historyItems
-    return historyItems.filter((item) => item.classId === historyFilterClassId)
-  }, [historyFilterClassId, historyItems])
+  /** Filter change / retry (append=false, page 1) or "load more" (append=true, page = cursor + 1). */
+  const loadHistory = async (opts: { classId: string; page: number; append: boolean }) => {
+    const token = ++historyRequestRef.current
+    setHistoryLoading(true)
+    if (opts.append) setHistoryMoreError(null)
+    else {
+      setHistoryError(null)
+      setHistoryMoreError(null)
+    }
+    try {
+      const res = await listAiRecommendationsApi({
+        page: opts.page,
+        pageSize: HISTORY_PAGE_SIZE,
+        classId: opts.classId || undefined,
+        classesLookup: coachClasses,
+      })
+      if (historyRequestRef.current !== token) return
+      setHistoryItems((prev) => dedupeHistory(opts.append ? [...prev, ...res.items] : res.items))
+      setHistoryTotal(res.totalCount)
+      setHistoryPage(opts.page)
+    } catch (err) {
+      if (historyRequestRef.current !== token) return
+      const message = err instanceof Error ? err.message : 'Không tải được lịch sử gợi ý. Hãy thử lại.'
+      // A failed "load more" keeps what is shown and does not move the cursor.
+      if (opts.append) setHistoryMoreError(message)
+      else setHistoryError(message)
+    } finally {
+      if (historyRequestRef.current === token) setHistoryLoading(false)
+    }
+  }
+
+  const handleHistoryFilterChange = (classId: string) => {
+    historyFilterRef.current = classId
+    setHistoryFilterClassId(classId)
+    void loadHistory({ classId, page: 1, append: false })
+  }
+
+  const filteredHistory = historyItems
+  // Based on the server page cursor, not on the item count (which a duplicate/shifted record could skew).
+  const hasMoreHistory = historyPage * HISTORY_PAGE_SIZE < historyTotal
 
   return (
     <CoachPortalLayout
       activeNav="ai"
-      badgeText="UC49 · C05 · TRỢ LÝ GỢI Ý BÀI TẬP AI"
+      badgeText="TRỢ LÝ GỢI Ý BÀI TẬP AI"
       title="GỢI Ý BÀI TẬP BẰNG AI"
-      subtitle="Nhận danh sách bài tập đề xuất dựa trên dữ liệu đã ẩn danh, xem/sửa/xóa từng bài rồi duyệt đưa vào kế hoạch tập (C04). AI không bao giờ tự lưu vào kế hoạch."
+      subtitle="Nhận danh sách bài tập đề xuất dựa trên dữ liệu đã ẩn danh, xem/sửa/xóa từng bài rồi duyệt đưa vào kế hoạch tập. AI không bao giờ tự lưu vào kế hoạch."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
@@ -680,7 +922,7 @@ export function CoachAiRecommendationPage({
             className={[
               'flex items-center gap-[8px] rounded-[4px] border px-[12px] py-[8px]',
               quota.remaining === 0
-                ? 'border-error/40 bg-error/10 text-error'
+                ? 'border-status-danger/40 bg-status-danger/10 text-status-danger'
                 : quota.remaining <= 5
                   ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
                   : 'border-border-default bg-bg-elevated text-text-primary',
@@ -697,7 +939,7 @@ export function CoachAiRecommendationPage({
             variant="secondary"
             onClick={() => onNavigate(ROUTES.COACH.PLANS, { classId: selectedClassId })}
           >
-            MỞ KẾ HOẠCH TẬP (C04)
+            MỞ KẾ HOẠCH TẬP
           </Button>
         </div>
       }
@@ -710,7 +952,7 @@ export function CoachAiRecommendationPage({
           className={[
             'rounded-[4px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] transition-colors',
             activeTab === 'workspace'
-              ? 'bg-brand-orange text-black'
+              ? 'bg-brand-orange text-text-inverse'
               : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary',
           ].join(' ')}
         >
@@ -722,7 +964,7 @@ export function CoachAiRecommendationPage({
           className={[
             'rounded-[4px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] transition-colors',
             activeTab === 'history'
-              ? 'bg-brand-orange text-black'
+              ? 'bg-brand-orange text-text-inverse'
               : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary',
           ].join(' ')}
         >
@@ -730,9 +972,29 @@ export function CoachAiRecommendationPage({
         </button>
       </div>
 
+      {initialError && (
+        <div
+          role="alert"
+          className="mb-[20px] flex flex-col items-start gap-[12px] rounded-[6px] border border-status-danger bg-bg-elevated p-[20px]"
+        >
+          <p className="font-sans text-[14px] text-text-primary">{initialError}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setInitialError(null)
+              void loadInitialData()
+            }}
+          >
+            THỬ LẠI
+          </Button>
+        </div>
+      )}
+
       {activeTab === 'workspace' ? (
         <div className="grid grid-cols-1 gap-[24px] xl:grid-cols-[400px_1fr]">
           {/* Left Panel: Request Configuration */}
+          {isCoachUser ? (
           <form
             onSubmit={handleCreateRecommendation}
             className="flex flex-col gap-[16px] self-start rounded-[6px] border border-border-default bg-bg-elevated p-[20px]"
@@ -742,7 +1004,7 @@ export function CoachAiRecommendationPage({
                 1. THIẾT LẬP YÊU CẦU AI
               </h2>
               <span className="rounded-[4px] border border-border-default bg-bg-surface px-[8px] py-[2px] font-sans text-[11px] font-medium text-text-muted">
-                FR-5.1 · FR-5.7
+                Đề xuất có duyệt trước khi lưu
               </span>
             </div>
 
@@ -853,8 +1115,8 @@ export function CoachAiRecommendationPage({
                       {chosen.latestMetricsSummary ? ` · Chỉ số: ${chosen.latestMetricsSummary}` : ''}
                     </p>
                   ) : (
-                    <p className="font-sans text-[12px] text-error">
-                      Học viên này chưa bật đồng ý dùng dữ liệu cho AI (FR-1.6). Gửi yêu cầu sẽ bị từ chối và không trừ lượt.
+                    <p className="font-sans text-[12px] text-status-danger">
+                      Học viên này chưa bật đồng ý dùng dữ liệu cho AI. Gửi yêu cầu sẽ bị từ chối và không trừ lượt.
                     </p>
                   )
                 })()}
@@ -862,7 +1124,7 @@ export function CoachAiRecommendationPage({
             ) : (
               unconsentedMembersCount > 0 && (
                 <div className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/5 p-[10px] font-sans text-[12px] leading-[1.5] text-text-secondary">
-                  <strong className="text-brand-orange">Lưu ý quyền riêng tư (FR-1.6):</strong> Lớp có{' '}
+                  <strong className="text-brand-orange">Lưu ý quyền riêng tư:</strong> Lớp có{' '}
                   {unconsentedMembersCount} học viên chưa đồng ý AI. Hệ thống sẽ chỉ gom ngữ cảnh của{' '}
                   {consentedMembersCount} học viên đã đồng ý và tự động bỏ qua phần còn lại.
                 </div>
@@ -897,7 +1159,7 @@ export function CoachAiRecommendationPage({
                     key={chip}
                     type="button"
                     onClick={() => setExtraPrompt(chip)}
-                    className="rounded-[4px] border border-border-default bg-bg-surface px-[8px] py-[4px] font-sans text-[11px] text-text-secondary transition-colors hover:border-brand-orange hover:text-text-primary"
+                    className="min-h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[10px] py-[4px] font-sans text-[12px] text-text-secondary transition-colors hover:border-brand-orange hover:text-text-primary"
                   >
                     + {chip}
                   </button>
@@ -907,8 +1169,14 @@ export function CoachAiRecommendationPage({
 
             {/* Anonymization guarantee */}
             <div className="rounded-[4px] border border-border-default bg-bg-surface p-[10px] font-sans text-[12px] leading-[1.5] text-text-muted">
-              <span className="font-semibold text-text-secondary">Ẩn danh tự động (NFR-4):</span> Chỉ gửi mục tiêu, cấp độ, đề cương khóa, kết quả & chỉ số cơ thể gần nhất. Tuyệt đối không gửi tên, SĐT, email, PAR-Q+ hay sinh hiệu.
+              <span className="font-semibold text-text-secondary">Ẩn danh tự động:</span> Chỉ gửi mục tiêu, cấp độ, đề cương khóa, kết quả & chỉ số cơ thể gần nhất. Tuyệt đối không gửi tên, SĐT, email, PAR-Q+ hay sinh hiệu.
             </div>
+
+            {consentBlockReason && (
+              <p role="alert" data-testid="ai-consent-block" className="font-sans text-[12px] text-status-warning">
+                {consentBlockReason}
+              </p>
+            )}
 
             <Button
               type="submit"
@@ -917,6 +1185,8 @@ export function CoachAiRecommendationPage({
               isLoading={isSubmittingRequest}
               loadingText="ĐANG GỬI YÊU CẦU..."
               disabled={
+                Boolean(consentBlockReason) ||
+                isSubmittingRequest ||
                 !selectedClassId ||
                 (scope === AI_RECOMMENDATION_SCOPE.Member && !selectedMemberId) ||
                 quota.remaining <= 0 ||
@@ -926,6 +1196,15 @@ export function CoachAiRecommendationPage({
               GỬI YÊU CẦU GỢI Ý AI ({quota.remaining}/{quota.dailyLimit})
             </Button>
           </form>
+          ) : (
+            <div
+              data-testid="ai-readonly-request"
+              className="self-start rounded-[6px] border border-border-default bg-bg-elevated p-[20px] font-sans text-[13px] leading-[1.6] text-text-secondary"
+            >
+              <h2 className="mb-[8px] font-display text-[18px] font-bold uppercase text-text-primary">Chế độ chỉ xem</h2>
+              Chỉ Huấn luyện viên phụ trách mới được gửi yêu cầu gợi ý AI và đưa gợi ý vào kế hoạch tập. Bạn có thể xem lịch sử và chi tiết các gợi ý ở tab bên cạnh.
+            </div>
+          )}
 
           {/* Right Panel: Polling State + Review/Edit/Delete + Apply */}
           <div className="flex flex-col gap-[20px]">
@@ -969,7 +1248,7 @@ export function CoachAiRecommendationPage({
                 </p>
               </div>
             ) : activeRec.status === AI_RECOMMENDATION_STATUS.Failed ? (
-              <div className="flex flex-col gap-[16px] rounded-[6px] border border-error/40 bg-bg-elevated p-[24px]">
+              <div className="flex flex-col gap-[16px] rounded-[6px] border border-status-danger/40 bg-bg-elevated p-[24px]">
                 <InlineBanner
                   variant="error"
                   title="Lần gợi ý AI thất bại (không bị trừ lượt)"
@@ -1005,14 +1284,16 @@ export function CoachAiRecommendationPage({
                         2. DUYỆT, SỬA HOẶC XÓA BÀI TẬP ({selectedExercisesCount}/{editableExercises.length} ĐÃ CHỌN)
                       </h2>
                     </div>
-                    <div className="flex items-center gap-[8px]">
-                      <Button type="button" variant="secondary" onClick={handleAddCustomExercise}>
-                        + THÊM BÀI TẬP
-                      </Button>
-                      <Button type="button" variant="secondary" onClick={handleDiscardAll}>
-                        BỎ TOÀN BỘ GỢI Ý
-                      </Button>
-                    </div>
+                    {isCoachUser && (
+                      <div className="flex items-center gap-[8px]">
+                        <Button type="button" variant="secondary" onClick={handleAddCustomExercise}>
+                          + THÊM BÀI TẬP
+                        </Button>
+                        <Button type="button" variant="secondary" onClick={handleDiscardAll}>
+                          BỎ TOÀN BỘ GỢI Ý
+                        </Button>
+                      </div>
+                    )}
                   </div>
 
                   <p className="rounded-[4px] border border-border-default bg-bg-surface px-[12px] py-[8px] font-sans text-[12px] text-text-muted">
@@ -1028,9 +1309,9 @@ export function CoachAiRecommendationPage({
                   ) : null}
 
                   {appliedResult && (
-                    <div className="flex flex-wrap items-center justify-between gap-[12px] rounded-[4px] border border-success/40 bg-success/10 p-[14px]">
+                    <div className="flex flex-wrap items-center justify-between gap-[12px] rounded-[4px] border border-status-success/40 bg-status-success/10 p-[14px]">
                       <div className="flex flex-col gap-[2px]">
-                        <p className="font-sans text-[13px] font-semibold text-success">
+                        <p className="font-sans text-[13px] font-semibold text-status-success">
                           Đã cập nhật kế hoạch tập lên phiên bản v{appliedResult.versionNo}
                         </p>
                         <p className="font-sans text-[12px] text-text-secondary">
@@ -1047,7 +1328,7 @@ export function CoachAiRecommendationPage({
                           })
                         }
                       >
-                        MỞ KẾ HOẠCH TẬP (C04) →
+                        MỞ KẾ HOẠCH TẬP →
                       </Button>
                     </div>
                   )}
@@ -1078,7 +1359,7 @@ export function CoachAiRecommendationPage({
                                     Chỉnh sửa bài tập #{idx + 1}
                                   </span>
                                   {editError && (
-                                    <span className="font-sans text-[12px] text-error">
+                                    <span className="font-sans text-[12px] text-status-danger">
                                       {editError}
                                     </span>
                                   )}
@@ -1178,6 +1459,7 @@ export function CoachAiRecommendationPage({
                                   <input
                                     type="checkbox"
                                     checked={ex.selected}
+                                    disabled={!isCoachUser}
                                     onChange={() => handleToggleExercise(ex.id)}
                                     className="mt-[3px] h-[16px] w-[16px] accent-brand-orange"
                                   />
@@ -1203,6 +1485,7 @@ export function CoachAiRecommendationPage({
                                     </p>
                                   </div>
                                 </label>
+                                {isCoachUser && (
                                 <div className="flex shrink-0 items-center gap-[6px]">
                                   <button
                                     type="button"
@@ -1214,11 +1497,12 @@ export function CoachAiRecommendationPage({
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteExercise(ex.id)}
-                                    className="rounded-[4px] border border-error/30 bg-error/5 px-[10px] py-[5px] font-sans text-[11px] font-semibold text-error transition-colors hover:bg-error/15"
+                                    className="rounded-[4px] border border-status-danger/30 bg-status-danger/5 px-[10px] py-[5px] font-sans text-[11px] font-semibold text-status-danger transition-colors hover:bg-status-danger/15"
                                   >
                                     XÓA
                                   </button>
                                 </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -1228,7 +1512,8 @@ export function CoachAiRecommendationPage({
                   </div>
                 </div>
 
-                {/* Apply to Training Plan Panel */}
+                {/* Apply to Training Plan Panel (Coach only) */}
+                {isCoachUser && (
                 <div className="flex flex-col gap-[14px] rounded-[6px] border border-brand-orange/30 bg-bg-elevated p-[20px]">
                   <div className="flex flex-wrap items-center justify-between gap-[8px]">
                     <h3 className="font-display text-[18px] font-bold uppercase text-text-primary">
@@ -1243,7 +1528,7 @@ export function CoachAiRecommendationPage({
                     <InlineBanner
                       variant="warning"
                       title="Lớp đã kết thúc hoặc đã hủy"
-                      description="Không thể tạo hoặc cập nhật kế hoạch tập cho lớp ở trạng thái FINISHED / CANCELLED (UC44)."
+                      description="Không thể tạo hoặc cập nhật kế hoạch tập cho lớp đã kết thúc hoặc đã hủy."
                     />
                   )}
 
@@ -1265,11 +1550,17 @@ export function CoachAiRecommendationPage({
                         disabled={isActiveClassClosed}
                         onChange={(e) => {
                           const nextId = e.target.value
+                          setConfirmReplacePlan(false)
+                          setApplyError(null)
+                          setTargetChanged(null)
+                          if (!nextId) {
+                            if (activeRec) applyNewPlanDefaults(activeRec, coachClasses)
+                            return
+                          }
                           setTargetPlanId(nextId)
                           const chosen = matchingTargetPlans.find((p) => p.id === nextId)
-                          if (chosen) {
-                            setPlanTitle(chosen.title)
-                          }
+                          if (chosen) setPlanTitle(chosen.title)
+                          if (activeRec) void loadTargetPlan(nextId, activeRec.classId)
                         }}
                         className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
                       >
@@ -1296,6 +1587,45 @@ export function CoachAiRecommendationPage({
                       />
                     </label>
 
+                    {targetPlanId ? (
+                      <div
+                        className="flex flex-col gap-[6px] md:col-span-2"
+                        data-testid="ai-target-range"
+                        aria-live="polite"
+                      >
+                        <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                          Hiệu lực của kế hoạch (giữ nguyên)
+                        </span>
+                        {targetPlan.status === 'loading' ? (
+                          <p className="font-sans text-[13px] text-text-muted">
+                            Đang tải khoảng hiệu lực của kế hoạch...
+                          </p>
+                        ) : targetPlan.status === 'error' ? (
+                          <div className="flex flex-wrap items-center gap-[10px]">
+                            <p role="alert" className="font-sans text-[13px] text-status-danger">
+                              {targetPlan.message}
+                            </p>
+                            {activeRec && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => void loadTargetPlan(targetPlanId, activeRec.classId)}
+                              >
+                                THỬ LẠI
+                              </Button>
+                            )}
+                          </div>
+                        ) : targetPlan.status === 'ready' ? (
+                          <p className="font-sans text-[13px] text-text-primary">
+                            {formatDateVn(targetPlan.plan.effectiveDate)} –{' '}
+                            {targetPlan.plan.effectiveTo
+                              ? formatDateVn(targetPlan.plan.effectiveTo)
+                              : 'hết lớp'}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <>
                     <label className="flex flex-col gap-[6px]">
                       <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
                         Hiệu lực từ ngày *
@@ -1328,26 +1658,78 @@ export function CoachAiRecommendationPage({
                         className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
                       />
                     </label>
+                      </>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-[12px] pt-[4px]">
+                    {applyingRecId !== null && applyingRecId !== activeRec.id && (
+                      <p role="status" data-testid="ai-other-pending" className="basis-full font-sans text-[12px] text-text-muted">
+                        Đang lưu một gợi ý khác (#{applyingRecId}). Hãy đợi hoàn tất trước khi lưu gợi ý này.
+                      </p>
+                    )}
+                    {targetChanged && (
+                      <p
+                        role="alert"
+                        data-testid="ai-target-changed"
+                        className="basis-full rounded-[4px] border border-status-warning p-[10px] font-sans text-[12px] text-status-warning"
+                      >
+                        Kế hoạch đích đã được thay đổi ở nơi khác sau khi bạn chọn: trước đó {targetChanged.was}, hiện
+                        tại {targetChanged.now}. Chưa có gì được lưu và bản nháp của bạn được giữ nguyên. Kiểm tra lại
+                        rồi bấm lưu để xác nhận với dữ liệu mới.
+                      </p>
+                    )}
+                    {activeRec.appliedPlanId && (
+                      <p
+                        role="status"
+                        data-testid="ai-already-applied"
+                        className="basis-full font-sans text-[13px] text-status-success"
+                      >
+                        Gợi ý này đã được áp dụng vào kế hoạch #{activeRec.appliedPlanId}
+                        {activeRec.appliedAt ? ` lúc ${formatDateVn(activeRec.appliedAt)}` : ''}. Hãy tạo
+                        gợi ý mới nếu muốn áp dụng tiếp.
+                      </p>
+                    )}
                     <p className="font-sans text-[12px] text-text-muted">
-                      Chỉ các bài đã tick chọn và chỉnh sửa ở trên mới được ghi vào phiên bản kế hoạch tập mới (FR-5.4).
+                      Chỉ các bài đã tick chọn và chỉnh sửa ở trên mới được ghi vào phiên bản kế hoạch tập mới.
                     </p>
                     <Button
                       type="button"
                       variant="primary"
-                      disabled={isActiveClassClosed}
+                      disabled={
+                        isActiveClassClosed ||
+                        Boolean(activeRec.appliedPlanId) ||
+                        applyingRecId !== null ||
+                        (Boolean(targetPlanId) && targetPlan.status !== 'ready')
+                      }
                       isLoading={isApplying}
                       loadingText="ĐANG LƯU KẾ HOẠCH..."
                       onClick={() => {
+                        if (isApplying) return
+                        if (targetPlanId && !confirmReplacePlan) {
+                          setConfirmReplacePlan(true)
+                          return
+                        }
+                        setConfirmReplacePlan(false)
                         void handleApplyToPlan()
                       }}
                     >
                       ĐƯA VÀO KẾ HOẠCH TẬP ({selectedExercisesCount} BÀI)
                     </Button>
+                    {confirmReplacePlan && targetPlanId && (
+                      <p
+                        role="alert"
+                        data-testid="ai-replace-warning"
+                        className="basis-full rounded-[4px] border border-status-warning p-[10px] font-sans text-[12px] text-status-warning"
+                      >
+                        Nội dung hiện tại của kế hoạch đã chọn sẽ được thay bằng các bài bạn đã duyệt
+                        và lưu thành phiên bản mới; các phiên bản cũ vẫn xem được trong lịch sử.
+                        Khoảng hiệu lực của kế hoạch được giữ nguyên. Bấm lại nút lưu để xác nhận.
+                      </p>
+                    )}
                   </div>
                 </div>
+                )}
               </>
             )}
           </div>
@@ -1355,6 +1737,21 @@ export function CoachAiRecommendationPage({
       ) : (
         /* Tab 2: History of AI Recommendations */
         <div className="flex flex-col gap-[16px]">
+          {plansStatus === 'error' && (
+            <div
+              role="alert"
+              data-testid="ai-plans-unverified"
+              className="flex flex-wrap items-center justify-between gap-[12px] rounded-[6px] border border-status-warning p-[12px] font-sans text-[12px] text-status-warning"
+            >
+              <span>
+                Không tải được danh sách kế hoạch tập nên chưa thể kiểm tra các kế hoạch đã áp dụng. Lịch sử bên dưới
+                vẫn đúng; bấm thử lại để kiểm tra.
+              </span>
+              <Button type="button" variant="secondary" onClick={() => void refreshPlans(coachClasses)}>
+                THỬ LẠI
+              </Button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px]">
             <div className="flex flex-wrap items-center gap-[10px]">
               <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
@@ -1362,10 +1759,10 @@ export function CoachAiRecommendationPage({
               </span>
               <select
                 value={historyFilterClassId}
-                onChange={(e) => setHistoryFilterClassId(e.target.value)}
+                onChange={(e) => handleHistoryFilterChange(e.target.value)}
                 className="h-[38px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               >
-                <option value="">Tất cả lớp phụ trách ({historyItems.length})</option>
+                <option value="">Tất cả lớp phụ trách</option>
                 {coachClasses.map((cls) => (
                   <option key={cls.id} value={cls.id}>
                     {cls.name}
@@ -1374,11 +1771,31 @@ export function CoachAiRecommendationPage({
               </select>
             </div>
             <span className="font-sans text-[12px] text-text-muted">
-              Mỗi lần gợi ý đều được lưu để đối chiếu (FR-5.5). Lần lỗi không bị trừ lượt.
+              Mỗi lần gợi ý đều được lưu để đối chiếu. Lần lỗi không bị trừ lượt.
             </span>
           </div>
 
-          {filteredHistory.length === 0 ? (
+          {historyError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-[12px] rounded-[6px] border border-status-danger bg-bg-elevated p-[20px]"
+            >
+              <p className="font-sans text-[14px] text-text-primary">{historyError}</p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  void loadHistory({ classId: historyFilterClassId, page: 1, append: false })
+                }
+              >
+                THỬ LẠI
+              </Button>
+            </div>
+          ) : historyLoading && filteredHistory.length === 0 ? (
+            <p role="status" className="font-sans text-[14px] text-text-muted">
+              Đang tải lịch sử gợi ý...
+            </p>
+          ) : filteredHistory.length === 0 ? (
             <div className="rounded-[6px] border border-dashed border-border-default bg-bg-elevated p-[32px] text-center font-sans text-[14px] text-text-muted">
               Chưa có lịch sử gợi ý AI nào cho bộ lọc này.
             </div>
@@ -1400,6 +1817,8 @@ export function CoachAiRecommendationPage({
                 return (
                   <div
                     key={item.id}
+                    data-testid="ai-history-item"
+                    data-recommendation-id={item.id}
                     className="flex flex-wrap items-center justify-between gap-[16px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px]"
                   >
                     <div className="flex flex-col gap-[6px]">
@@ -1413,9 +1832,18 @@ export function CoachAiRecommendationPage({
                             ? 'Cả lớp'
                             : `Học viên: ${item.memberName ?? item.memberId}`}
                         </span>
-                        {item.appliedPlanVersion && (
-                          <span className="rounded-[4px] border border-success/40 bg-success/10 px-[8px] py-[2px] font-sans text-[11px] font-semibold text-success">
-                            Đã áp dụng → v{item.appliedPlanVersion}
+                        {item.appliedPlanId && (
+                          <span
+                            data-testid="ai-applied-badge"
+                            className="rounded-[4px] border border-status-success/40 bg-status-success/10 px-[8px] py-[2px] font-sans text-[11px] font-semibold text-status-success"
+                          >
+                            Đã áp dụng vào kế hoạch #{item.appliedPlanId}
+                            {item.appliedAt ? ` · ${formatDateVn(item.appliedAt)}` : ''}
+                            {plansStatus === 'ready' && !existingPlans.some((p) => p.id === item.appliedPlanId)
+                              ? ' (kế hoạch đã bị xóa)'
+                              : plansStatus === 'error'
+                                ? ' (chưa kiểm tra được kế hoạch)'
+                                : ''}
                           </span>
                         )}
                       </div>
@@ -1433,7 +1861,8 @@ export function CoachAiRecommendationPage({
                     </div>
 
                     <div className="flex items-center gap-[8px]">
-                      {item.appliedPlanId && (
+                      {item.appliedPlanId &&
+                        !(plansStatus === 'ready' && !existingPlans.some((p) => p.id === item.appliedPlanId)) && (
                         <Button
                           type="button"
                           variant="secondary"
@@ -1460,6 +1889,31 @@ export function CoachAiRecommendationPage({
                   </div>
                 )
               })}
+            </div>
+          )}
+
+          {!historyError && hasMoreHistory && (
+            <div className="flex flex-col items-center gap-[8px]">
+              {historyMoreError && (
+                <p role="alert" className="font-sans text-[13px] text-status-danger" data-testid="ai-history-more-error">
+                  {historyMoreError.replace(/[.\s]+$/, '')}. Các gợi ý đã tải vẫn được giữ nguyên.
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                isLoading={historyLoading}
+                loadingText="ĐANG TẢI..."
+                onClick={() =>
+                  void loadHistory({
+                    classId: historyFilterClassId,
+                    page: historyPage + 1,
+                    append: true,
+                  })
+                }
+              >
+                {historyMoreError ? 'Thử tải lại trang tiếp theo' : `Tải thêm (${Math.max(historyTotal - historyItems.length, 0)} gợi ý nữa)`}
+              </Button>
             </div>
           )}
         </div>

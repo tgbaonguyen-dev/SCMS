@@ -5,6 +5,8 @@ import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getAuditLogsApi } from '@/features/reporting/api/managerApi'
 import type { AuditLogItemDto } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { formatDateTimeVn } from '@/utils/date'
+import { getEnumMeta, ROLE_CODE_META } from '@/utils/enumLabels'
 
 export interface AuditLogsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -13,31 +15,60 @@ export interface AuditLogsPageProps {
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Tất cả hành động' },
-  { value: 'SYSTEM_SETTING_UPDATED', label: 'SYSTEM_SETTING_UPDATED' },
-  { value: 'CASH_PAYMENT_COLLECTED', label: 'CASH_PAYMENT_COLLECTED' },
-  { value: 'SESSION_RESCHEDULED', label: 'SESSION_RESCHEDULED' },
-  { value: 'ATTENDANCE_SAVED', label: 'ATTENDANCE_SAVED' },
-  { value: 'ACCOUNT_LOCKED', label: 'ACCOUNT_LOCKED' },
+  { value: 'SYSTEM_SETTING_UPDATED', label: 'Cập nhật cấu hình hệ thống' },
+  { value: 'CASH_PAYMENT_COLLECTED', label: 'Thu tiền mặt tại quầy' },
+  { value: 'SESSION_RESCHEDULED', label: 'Đổi lịch buổi học' },
+  { value: 'ATTENDANCE_SAVED', label: 'Lưu điểm danh buổi học' },
+  { value: 'ACCOUNT_LOCKED', label: 'Khóa tài khoản' },
 ]
 
 const ENTITY_OPTIONS = [
   { value: '', label: 'Tất cả đối tượng' },
-  { value: 'SystemSetting', label: 'SystemSetting' },
-  { value: 'Order', label: 'Order' },
-  { value: 'Session', label: 'Session' },
-  { value: 'User', label: 'User' },
-  { value: 'Class', label: 'Class' },
+  { value: 'SystemSetting', label: 'Cấu hình hệ thống' },
+  { value: 'Order', label: 'Đơn hàng' },
+  { value: 'Session', label: 'Buổi học' },
+  { value: 'User', label: 'Tài khoản' },
+  { value: 'Class', label: 'Lớp học' },
 ]
 
-function formatVnDateTime(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      dateStyle: 'short',
-      timeStyle: 'medium',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
+const ACTION_LABEL_MAP: Record<string, string> = Object.fromEntries(
+  ACTION_OPTIONS.filter((o) => o.value).map((o) => [o.value, o.label]),
+)
+
+const ENTITY_LABEL_MAP: Record<string, string> = Object.fromEntries(
+  ENTITY_OPTIONS.filter((o) => o.value).map((o) => [o.value, o.label]),
+)
+
+const ACTION_GROUP_LABEL_MAP: Record<string, string> = {
+  SYSTEM: 'Hệ thống',
+  SETTINGS: 'Cấu hình',
+  PAYMENT: 'Thanh toán',
+  PAYMENTS: 'Thanh toán',
+  BILLING: 'Thanh toán',
+  SCHEDULING: 'Lịch học',
+  TRAINING: 'Đào tạo',
+  IDENTITY: 'Tài khoản & Phân quyền',
+  MEMBERSHIP: 'Gói thành viên',
+  SUPPORT: 'Hỗ trợ',
+  CATALOG: 'Danh mục',
+}
+
+function formatAuditActionVn(action: string): string {
+  const key = action.trim().toUpperCase()
+  return ACTION_LABEL_MAP[key] ?? action
+}
+
+function formatAuditEntityVn(entityType: string): string {
+  return ENTITY_LABEL_MAP[entityType.trim()] ?? entityType
+}
+
+function formatAuditGroupVn(group?: string | null): string {
+  if (!group) return ''
+  return ACTION_GROUP_LABEL_MAP[group.trim().toUpperCase()] ?? group
+}
+
+function formatActorRoleVn(role?: string | null): string {
+  return getEnumMeta(ROLE_CODE_META, role, role || '—').label
 }
 
 function formatDiffValue(val: unknown): string {
@@ -134,9 +165,9 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   return (
     <ManagerPortalLayout
       activeNav="audit-logs"
-      badgeText="G16 · NHẬT KÝ THAO TÁC (UC40 · CHỈ ĐỌC)"
+      badgeText="NHẬT KÝ THAO TÁC"
       title="Nhật ký thao tác hệ thống"
-      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (append-only, không thể sửa hoặc xóa theo NFR-3). Nhấn vào từng dòng để xem chi tiết so sánh old_values / new_values."
+      subtitle="Tra cứu lịch sử toàn bộ thao tác quan trọng (chỉ ghi mới, không thể sửa hoặc xóa). Nhấn vào từng dòng để xem chi tiết so sánh dữ liệu trước và sau khi thay đổi."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -283,16 +314,18 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                       className="cursor-pointer transition-colors hover:bg-bg-elevated/75"
                     >
                       <td className="whitespace-nowrap py-[12px] pr-[12px] font-mono text-[12px] text-text-secondary">
-                        {formatVnDateTime(log.occurredAt)}
+                        {formatDateTimeVn(log.occurredAt)}
                       </td>
                       <td className="py-[12px] px-[10px]">
                         <p className="font-medium text-text-primary">{log.actorName}</p>
-                        <span className="text-[11px] text-text-muted">{log.actorRole}</span>
+                        <span className="text-[11px] text-text-muted">
+                          {formatActorRoleVn(log.actorRole)}
+                        </span>
                       </td>
                       <td className="py-[12px] px-[10px]">
                         <div className="flex flex-wrap items-center gap-[6px]">
-                          <span className="rounded-[4px] bg-bg-elevated px-[7px] py-[2px] font-mono text-[11px] font-semibold text-brand-orange">
-                            {log.action}
+                          <span className="rounded-[4px] bg-bg-elevated px-[7px] py-[2px] font-sans text-[11px] font-semibold text-brand-orange">
+                            {formatAuditActionVn(log.action)}
                           </span>
                           {log.isEmergency && (
                             <span className="rounded-full bg-rose-500/20 px-[7px] py-[1px] text-[10px] font-semibold text-rose-400">
@@ -300,10 +333,14 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                             </span>
                           )}
                         </div>
-                        <p className="mt-[2px] text-[11px] text-text-muted">{log.actionGroup}</p>
+                        <p className="mt-[2px] text-[11px] text-text-muted">
+                          {formatAuditGroupVn(log.actionGroup)}
+                        </p>
                       </td>
                       <td className="py-[12px] px-[10px]">
-                        <p className="font-medium text-text-primary">{log.entityType}</p>
+                        <p className="font-medium text-text-primary">
+                          {formatAuditEntityVn(log.entityType)}
+                        </p>
                         <p className="font-mono text-[11px] text-text-muted">{log.entityId}</p>
                       </td>
                       <td className="max-w-[320px] py-[12px] px-[10px] text-text-secondary">
@@ -318,7 +355,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                             setSelectedLog(log)
                           }}
                         >
-                          Xem diff
+                          Xem chi tiết
                         </Button>
                       </td>
                     </tr>
@@ -365,14 +402,14 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
             <div className="flex max-h-[85vh] w-full max-w-[760px] flex-col gap-[16px] overflow-y-auto rounded-[10px] border border-border-default bg-bg-surface p-[24px]">
               <div className="flex items-start justify-between gap-[12px] border-b border-border-default pb-[14px]">
                 <div>
-                  <p className="font-mono text-[12px] font-semibold text-brand-orange">
-                    #{selectedLog.id} · {selectedLog.action}
+                  <p className="font-sans text-[12px] font-semibold text-brand-orange">
+                    #{selectedLog.id} · {formatAuditActionVn(selectedLog.action)}
                   </p>
                   <h2
                     id="audit-diff-modal-title"
                     className="mt-[4px] font-display text-[22px] font-bold uppercase text-text-primary"
                   >
-                    Chi tiết thay đổi (old_values → new_values)
+                    Chi tiết thay đổi
                   </h2>
                 </div>
                 <Button type="button" variant="secondary" onClick={() => setSelectedLog(null)}>
@@ -384,19 +421,19 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 <div>
                   <span className="text-text-muted">Thời gian: </span>
                   <strong className="text-text-primary">
-                    {formatVnDateTime(selectedLog.occurredAt)}
+                    {formatDateTimeVn(selectedLog.occurredAt)}
                   </strong>
                 </div>
                 <div>
                   <span className="text-text-muted">Người thực hiện: </span>
                   <strong className="text-text-primary">
-                    {selectedLog.actorName} ({selectedLog.actorRole})
+                    {selectedLog.actorName} ({formatActorRoleVn(selectedLog.actorRole)})
                   </strong>
                 </div>
                 <div>
                   <span className="text-text-muted">Đối tượng: </span>
                   <strong className="text-text-primary">
-                    {selectedLog.entityType} · {selectedLog.entityId}
+                    {formatAuditEntityVn(selectedLog.entityType)} · {selectedLog.entityId}
                   </strong>
                 </div>
                 {selectedLog.isEmergency && (
@@ -425,7 +462,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 </h3>
                 {diffKeys.length === 0 ? (
                   <p className="rounded-[6px] border border-border-default bg-bg-elevated p-[14px] font-sans text-[13px] text-text-muted">
-                    Bản ghi này không có dữ liệu diff old_values / new_values.
+                    Bản ghi này không có dữ liệu so sánh trước và sau thay đổi.
                   </p>
                 ) : (
                   <div className="overflow-x-auto rounded-[6px] border border-border-default">
@@ -433,8 +470,8 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                       <thead>
                         <tr className="border-b border-border-default bg-bg-elevated text-[11px] uppercase text-text-muted">
                           <th className="p-[10px]">Trường dữ liệu</th>
-                          <th className="p-[10px]">Giá trị cũ (old_values)</th>
-                          <th className="p-[10px]">Giá trị mới (new_values)</th>
+                          <th className="p-[10px]">Giá trị trước</th>
+                          <th className="p-[10px]">Giá trị sau</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-default">

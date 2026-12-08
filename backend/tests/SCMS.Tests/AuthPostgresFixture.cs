@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -12,6 +13,7 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
 {
     private readonly string _schema = $"auth_test_{Guid.NewGuid():N}";
     private readonly string _mailbox = Path.Combine(Path.GetTempPath(), $"scms-auth-{Guid.NewGuid():N}");
+    private int _testClientId;
     private NpgsqlDataSource? _database;
     private WebApplicationFactory<Program>? _factory;
 
@@ -41,6 +43,7 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:Default", settings.ConnectionString);
             builder.UseSetting("Email:Mode", "Pickup");
             builder.UseSetting("Email:PickupDirectory", _mailbox);
+            builder.UseSetting("PaymentJobs:Enabled", "false");
             builder.UseSetting("PayOs:Mode", "Fake");
             builder.UseSetting("PayOs:FakeChecksumKey", "payment-integration-checksum");
         });
@@ -48,6 +51,14 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         {
             BaseAddress = new Uri("https://localhost")
         });
+    }
+
+    // Give each auth test its own client IP so calls in another test cannot exhaust its login quota.
+    public HttpClient CreateIsolatedClient()
+    {
+        IPAddress ip = IPAddress.Parse($"2001:db8::{Interlocked.Increment(ref _testClientId):x}");
+        var handler = _factory!.Server.CreateHandler(context => context.Connection.RemoteIpAddress = ip);
+        return new HttpClient(handler) { BaseAddress = new Uri("https://localhost") };
     }
 
     public async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)
@@ -89,18 +100,18 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
                 message.Contains("application/pdf", StringComparison.OrdinalIgnoreCase));
     }
 
-    public string ReadTemporaryPassword(string email)
+    public string ReadActivationGuide(string email)
     {
         foreach (string path in Directory.EnumerateFiles(_mailbox, "*.eml"))
         {
             using var message = MimeKit.MimeMessage.Load(path);
             if (message.To.Mailboxes.Any(mailbox => mailbox.Address == email) &&
-                message.Subject == "Kinetra | Mật khẩu tạm thời")
+                message.Subject == "Kinetra | Hướng dẫn kích hoạt tài khoản")
             {
-                return Assert.IsType<string>(message.TextBody).Split('\n')[0].Split(": ")[1].Trim();
+                return Assert.IsType<string>(message.TextBody);
             }
         }
-        throw new InvalidOperationException("Temporary password email missing.");
+        throw new InvalidOperationException("Activation guide email missing.");
     }
 
     public string ReadOtp(string email)

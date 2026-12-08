@@ -12,13 +12,6 @@ public class OtpRepository
         _db = db;
     }
 
-    public Task LockEmailAsync(string email, CancellationToken ct = default)
-    {
-        // Locks an email even before an account or an OTP row exists.
-        return _db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(128911, hashtext(lower({email})))", ct);
-    }
-
     public Task<OtpCode?> GetLatestAsync(string email, string purpose, CancellationToken ct = default)
     {
         return _db.OtpCodes

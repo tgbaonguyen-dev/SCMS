@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import {
   ApiError,
   httpDownloadBlob,
@@ -41,25 +42,25 @@ export const DEFAULT_OPENING_HOURS: OpeningHourEntry[] = [
 /* --- 404-only fallback data while /api/reports/*, /api/audit-logs, /api/system-settings are not yet on dev --- */
 
 const FALLBACK_SYSTEM_SETTINGS: SystemSettingItemDto[] = [
-  { key: 'auth.otp_expiry_minutes', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Thời hạn mã OTP (FR-1.3)', min: 1, max: 30 },
+  { key: 'auth.otp_expiry_minutes', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Thời hạn mã OTP', min: 1, max: 30 },
   { key: 'auth.otp_max_attempts', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'lần', description: 'Số lần nhập sai OTP tối đa', min: 1, max: 10 },
   { key: 'auth.otp_resend_cooldown_seconds', groupName: 'Tài khoản', value: '60', defaultValue: '60', valueType: 'int', unit: 'giây', description: 'Thời gian chờ gửi lại OTP', min: 30, max: 600 },
   { key: 'auth.login_max_failed_attempts', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'lần', description: 'Số lần sai mật khẩu trước khi tạm khóa', min: 3, max: 10 },
   { key: 'auth.login_lockout_minutes', groupName: 'Tài khoản', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời gian tạm khóa đăng nhập', min: 1, max: 1440 },
-  { key: 'membership.max_remaining_days', groupName: 'Gói', value: '180', defaultValue: '180', valueType: 'int', unit: 'ngày', description: 'Trần tổng thời hạn gói còn lại khi mua (BR-10)', min: 30, max: 730 },
-  { key: 'membership.expiry_reminder_days', groupName: 'Gói', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Nhắc gói sắp hết hạn trước N ngày (FR-1.13)', min: 1, max: 30 },
-  { key: 'payment.order_expiry_minutes', groupName: 'Thanh toán', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời hạn đơn chờ thanh toán (BR-4)', min: 5, max: 60 },
-  { key: 'payment.reconcile_interval_minutes', groupName: 'Thanh toán', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Chu kỳ đối soát thanh toán (FR-3.5)', min: 1, max: 60 },
-  { key: 'class.almost_full_threshold_pct', groupName: 'Lớp', value: '20', defaultValue: '20', valueType: 'int', unit: '%', description: 'Ngưỡng nhãn Sắp đầy (còn ≤ N% chỗ, FR-2.10)', min: 1, max: 50 },
-  { key: 'class.session_reminder_hours', groupName: 'Lớp', value: '2', defaultValue: '2', valueType: 'int', unit: 'giờ', description: 'Nhắc buổi học sắp tới trước N giờ (FR-2.17)', min: 1, max: 24 },
-  { key: 'class.low_enrollment_alert_hours', groupName: 'Lớp', value: '48', defaultValue: '48', valueType: 'int', unit: 'giờ', description: 'Cảnh báo thiếu sĩ số trước buổi đầu N giờ (FR-2.22)', min: 1, max: 168 },
-  { key: 'class.cancel_choice_deadline_days', groupName: 'Lớp', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Hạn chọn phương án khi trung tâm hủy lớp (BR-6)', min: 1, max: 30 },
+  { key: 'membership.max_remaining_days', groupName: 'Gói', value: '180', defaultValue: '180', valueType: 'int', unit: 'ngày', description: 'Trần tổng thời hạn gói còn lại khi mua', min: 30, max: 730 },
+  { key: 'membership.expiry_reminder_days', groupName: 'Gói', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Nhắc gói sắp hết hạn trước N ngày', min: 1, max: 30 },
+  { key: 'payment.order_expiry_minutes', groupName: 'Thanh toán', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời hạn đơn chờ thanh toán', min: 5, max: 60 },
+  { key: 'payment.reconcile_interval_minutes', groupName: 'Thanh toán', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Chu kỳ đối soát thanh toán', min: 1, max: 60 },
+  { key: 'class.almost_full_threshold_pct', groupName: 'Lớp', value: '20', defaultValue: '20', valueType: 'int', unit: '%', description: 'Ngưỡng nhãn Sắp đầy (còn ≤ N% chỗ)', min: 1, max: 50 },
+  { key: 'class.session_reminder_hours', groupName: 'Lớp', value: '2', defaultValue: '2', valueType: 'int', unit: 'giờ', description: 'Nhắc buổi học sắp tới trước N giờ', min: 1, max: 24 },
+  { key: 'class.low_enrollment_alert_hours', groupName: 'Lớp', value: '48', defaultValue: '48', valueType: 'int', unit: 'giờ', description: 'Cảnh báo thiếu sĩ số trước buổi đầu N giờ', min: 1, max: 168 },
+  { key: 'class.cancel_choice_deadline_days', groupName: 'Lớp', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Hạn chọn phương án khi trung tâm hủy lớp', min: 1, max: 30 },
   { key: 'policy.cancel_class_min_hours', groupName: 'Giờ quy định', value: '48', defaultValue: '48', valueType: 'int', unit: 'giờ', description: 'Hủy cả lớp tối thiểu trước buổi đầu N giờ', min: 0, max: 168 },
   { key: 'policy.modify_session_min_hours', groupName: 'Giờ quy định', value: '12', defaultValue: '12', valueType: 'int', unit: 'giờ', description: 'Hủy, đổi giờ hoặc đổi phòng một buổi trước N giờ', min: 0, max: 72 },
-  { key: 'training.attendance_cutoff_time', groupName: 'Đào tạo', value: '23:59', defaultValue: '23:59', valueType: 'time', unit: 'HH:mm', description: 'Giờ chốt điểm danh và kết quả trong ngày học (BR-12)' },
-  { key: 'training.review_window_days', groupName: 'Đào tạo', value: '14', defaultValue: '14', valueType: 'int', unit: 'ngày', description: 'Thời gian mở đánh giá sau khi lớp kết thúc (FR-4.12)', min: 1, max: 60 },
-  { key: 'training.coach_rating_min_reviews', groupName: 'Đào tạo', value: '3', defaultValue: '3', valueType: 'int', unit: 'lượt', description: 'Số lượt đánh giá tối thiểu để hiện điểm HLV (FR-1.19)', min: 1, max: 20 },
-  { key: 'ai.daily_limit_per_coach', groupName: 'AI', value: '20', defaultValue: '20', valueType: 'int', unit: 'lượt/ngày', description: 'Số lần gợi ý AI tối đa mỗi HLV mỗi ngày (FR-5.6)', min: 1, max: 100 },
+  { key: 'training.attendance_cutoff_time', groupName: 'Đào tạo', value: '23:59', defaultValue: '23:59', valueType: 'time', unit: 'HH:mm', description: 'Giờ chốt điểm danh và kết quả trong ngày học' },
+  { key: 'training.review_window_days', groupName: 'Đào tạo', value: '14', defaultValue: '14', valueType: 'int', unit: 'ngày', description: 'Thời gian mở đánh giá sau khi lớp kết thúc', min: 1, max: 60 },
+  { key: 'training.coach_rating_min_reviews', groupName: 'Đào tạo', value: '3', defaultValue: '3', valueType: 'int', unit: 'lượt', description: 'Số lượt đánh giá tối thiểu để hiện điểm HLV', min: 1, max: 20 },
+  { key: 'ai.daily_limit_per_coach', groupName: 'AI', value: '20', defaultValue: '20', valueType: 'int', unit: 'lượt/ngày', description: 'Số lần gợi ý AI tối đa mỗi HLV mỗi ngày', min: 1, max: 100 },
   { key: 'center.opening_hours', groupName: 'Trung tâm', value: JSON.stringify(DEFAULT_OPENING_HOURS), defaultValue: JSON.stringify(DEFAULT_OPENING_HOURS), valueType: 'json', unit: null, description: 'Giờ mở cửa theo thứ trong tuần (ISO 8601: 1=Thứ 2 .. 7=Chủ nhật)' },
 ]
 
@@ -122,8 +123,10 @@ export function readStoredOpeningHoursOverride(): OpeningHourEntry[] {
 }
 
 /**
- * Calls the real Backend API first. Only falls back gracefully when the backend endpoint
- * returns 404 (controller not yet merged on dev) so Manager screens never break on /manager.
+ * Calls the real Backend API first.
+ * Only falls back to localStorage mock on 404 in DEV mode (or explicit VITE_USE_MOCK_API=true)
+ * while BE SCMS-54 (/api/audit-logs, /api/system-settings) is not yet merged on dev.
+ * Never masks 404/500 errors in production builds.
  */
 async function withNotFoundFallback<T>(
   requestFn: () => Promise<T>,
@@ -132,11 +135,33 @@ async function withNotFoundFallback<T>(
   try {
     return await requestFn()
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
+    if (
+      (import.meta.env.DEV || env.useMockApi) &&
+      error instanceof ApiError &&
+      error.status === 404
+    ) {
       return fallbackFn()
     }
     throw error
   }
+}
+
+function normalizeJsonRecord(value: unknown): Record<string, unknown> | null {
+  if (!value) return null
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>
+      }
+    } catch {
+      return null
+    }
+  }
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, unknown>
+  }
+  return null
 }
 
 /* --- 10 Real Backend REST API Functions --- */
@@ -345,8 +370,8 @@ export function getAuditLogsApi(
   signal?: AbortSignal,
 ): Promise<PagedAuditLogsResponse> {
   return withNotFoundFallback(
-    () =>
-      httpRequest<PagedAuditLogsResponse>('/api/audit-logs', {
+    async () => {
+      const res = await httpRequest<PagedAuditLogsResponse>('/api/audit-logs', {
         method: 'GET',
         auth: true,
         query: {
@@ -360,7 +385,16 @@ export function getAuditLogsApi(
           pageSize: query.pageSize ?? 50,
         },
         signal,
-      }),
+      })
+      return {
+        ...res,
+        items: res.items.map((item) => ({
+          ...item,
+          oldValues: normalizeJsonRecord(item.oldValues),
+          newValues: normalizeJsonRecord(item.newValues),
+        })),
+      }
+    },
     () => {
       const items = readLocalAuditLogs()
       return {

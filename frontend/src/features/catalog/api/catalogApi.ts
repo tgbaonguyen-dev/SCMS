@@ -101,5 +101,7 @@ export const updateCourse = (id: number, body: CourseInput) =>
   httpRequest<CourseDto>(managementRecordPath(COURSES, id), { method: 'PUT', body })
 export const discontinueCourse = (id: number) =>
   httpRequest<CourseDto>(`${managementRecordPath(COURSES, id)}/discontinue`, { method: 'POST' })
+export const reopenCourse = (id: number) =>
+  httpRequest<CourseDto>(`${managementRecordPath(COURSES, id)}/reopen`, { method: 'POST' })
 export const deleteCourse = (id: number) =>
   httpRequest<void>(managementRecordPath(COURSES, id), { method: 'DELETE' })

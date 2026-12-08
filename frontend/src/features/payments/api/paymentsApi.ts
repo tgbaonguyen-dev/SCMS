@@ -65,7 +65,20 @@ export interface InvoicesQuery extends PaginationQuery {
   memberId?: number | string
 }
 
+export interface TransactionHistoryFilters {
+  keyword?: string
+  status?: string
+  method?: string
+  fromDate?: string
+  toDate?: string
+}
+
 export interface TransactionHistoryItem {
+  orderId: number
+  orderCreatedAt: string
+  memberName: string
+  memberCode: string
+  providerTxnId: string | null
   orderCode: string
   transactionCode: string | null
   method: 'VIETQR' | 'CASH'
@@ -75,9 +88,9 @@ export interface TransactionHistoryItem {
   status: string
 }
 
-export function getTransactionHistory(page: number, pageSize: number, signal: AbortSignal) {
+export function getTransactionHistory(page: number, pageSize: number, signal: AbortSignal, filters: TransactionHistoryFilters) {
   return httpRequest<PagedResult<TransactionHistoryItem>>('/api/transactions', {
-    method: 'GET', query: { page, pageSize }, signal,
+    method: 'GET', query: { ...filters, page, pageSize }, signal,
   })
 }
 

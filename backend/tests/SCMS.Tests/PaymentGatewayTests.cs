@@ -136,8 +136,23 @@ public sealed class PaymentGatewayTests
         Assert.Equal(new[] { "POST /v2/payment-requests/issued-link/cancel", "GET /v2/payment-requests/issued-link" }, handler.Requests);
     }
 
+    [Theory]
+    [InlineData("invalid-json")]
+    [InlineData("""{"code":"00","data":{}}""")]
+    [InlineData("""{"code":"00","data":{"id":"issued-link","orderCode":"17"}}""")]
+    [InlineData("""{"code":"00","data":{"id":"issued-link","orderCode":17,"transactions":false}}""")]
+    public async Task InvalidProviderPayloadsUseTheGatewayErrorContract(string payload)
+    {
+        using var client = new HttpClient(new ExistingPaymentLink { RawResponse = payload });
+        var gateway = new PayOsGateway(client, Options.Create(new PayOsOptions()));
+        Assert.InRange(client.Timeout.TotalSeconds, 10, 15);
+        await Assert.ThrowsAsync<HttpRequestException>(() => gateway.GetPaymentsAsync("issued-link"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => gateway.CreateQrAsync(17, 1000, DateTime.UtcNow.AddMinutes(10)));
+    }
+
     private sealed class ExistingPaymentLink : HttpMessageHandler
     {
+        public string? RawResponse { get; init; }
         public bool RejectCancellation { get; init; }
         public string Status { get; init; } = "PENDING";
         public List<string> Requests { get; } = [];
@@ -145,6 +160,10 @@ public sealed class PaymentGatewayTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath}");
+            if (RawResponse != null)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(RawResponse) });
+            }
             if (RejectCancellation && request.Method == HttpMethod.Post)
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

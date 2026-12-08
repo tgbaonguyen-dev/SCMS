@@ -8,7 +8,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 2. Hệ thống kiểm tra Email chưa được dùng, rồi gửi OTP qua Email.
 3. Người dùng nhập OTP. Sai quá 5 lần hoặc quá 5 phút thì phải yêu cầu mã mới.
 4. Người dùng đặt mật khẩu. Tài khoản chuyển sang `Hoạt động`.
-5. Sau khi xác minh OTP, tài khoản do Lễ tân tạo có trạng thái Hoạt động. Khách nhận mật khẩu tạm qua email và đổi ở lần đăng nhập đầu. Lễ tân tiếp tục bán gói hoặc đăng ký lớp.
+5. Tài khoản do Lễ tân tạo nằm ở trạng thái `Chưa kích hoạt` cho đến khi khách tự nhập OTP và đặt mật khẩu (UC02). Trong lúc đó khách vẫn mua gói và đăng ký lớp tại quầy được.
 
 > **[Chỗ chèn hình]** Biểu đồ hoạt động, hai làn: Khách/Lễ tân và Hệ thống.
 

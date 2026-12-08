@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -10,10 +11,12 @@ import {
   markCoachMessageReadApi,
   type BackendMemberClassTrainingSummaryDto,
 } from '@/features/training/api/trainingApi'
+import { getPublicClassDetailApi } from '@/features/scheduling/api/schedulingApi'
 import {
   ClassReviewModal,
   type SubmittedReviewData,
 } from '@/features/training/components/ClassReviewModal'
+import { TrainingPlanContent } from '@/features/training/components/TrainingPlanContent'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -261,41 +264,112 @@ function mapCompletionLevelLabel(level: number): SessionResultRow['completionLev
   return 'Cần cải thiện'
 }
 
+const VN_TZ = 'Asia/Ho_Chi_Minh'
+const VN_WEEKDAY_LABELS: Record<number, string> = {
+  1: 'Thứ 2',
+  2: 'Thứ 3',
+  3: 'Thứ 4',
+  4: 'Thứ 5',
+  5: 'Thứ 6',
+  6: 'Thứ 7',
+  7: 'Chủ nhật',
+}
+
+function toVnIsoDate(raw?: string | null): string {
+  if (!raw) return ''
+  if (!raw.includes('T')) return raw.slice(0, 10)
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return raw.slice(0, 10)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: VN_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d)
+  const y = parts.find((p) => p.type === 'year')?.value
+  const m = parts.find((p) => p.type === 'month')?.value
+  const day = parts.find((p) => p.type === 'day')?.value
+  return y && m && day ? `${y}-${m}-${day}` : raw.slice(0, 10)
+}
+
+function toVnTimeHhmm(raw?: string | null): string {
+  if (!raw) return ''
+  if (!raw.includes('T')) return raw.slice(0, 5)
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return raw.slice(11, 16)
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: VN_TZ,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d)
+  const h = parts.find((p) => p.type === 'hour')?.value ?? '00'
+  const m = parts.find((p) => p.type === 'minute')?.value ?? '00'
+  return `${h === '24' ? '00' : h}:${m}`
+}
+
+function getVnWeekdayLabel(dateIso: string): string {
+  const [y, m, d] = dateIso.split('-').map(Number)
+  if (!y || !m || !d) return ''
+  const raw = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  const isoDay = raw === 0 ? 7 : raw
+  return VN_WEEKDAY_LABELS[isoDay] ?? ''
+}
+
+function isFinishedClassStatus(status?: string | null): boolean {
+  const upper = (status ?? '').trim().toUpperCase()
+  return upper === 'FINISHED' || upper === 'COMPLETED'
+}
+
+function computeDaysLeftToReview(endDateIso?: string | null): number {
+  if (!endDateIso) return 14
+  const end = new Date(`${endDateIso.slice(0, 10)}T23:59:59+07:00`)
+  if (Number.isNaN(end.getTime())) return 14
+  const deadlineMs = end.getTime() + 14 * 24 * 60 * 60 * 1000
+  const diffDays = Math.ceil((deadlineMs - Date.now()) / (24 * 60 * 60 * 1000))
+  return Math.max(0, diffDays)
+}
+
 function mapSummaryToTrainingPatch(
   summary: BackendMemberClassTrainingSummaryDto,
 ): Pick<MemberTrainingClass, 'attendances' | 'plans' | 'results' | 'progressNotes' | 'messages'> {
+  const attendanceDateBySeq = new Map<number, string>()
+  const attendances = (summary.attendances ?? []).map((a) => {
+    const upper = a.status.toUpperCase()
+    const status: ClassAttendanceRow['status'] =
+      upper === 'PRESENT'
+        ? 'PRESENT'
+        : upper === 'LATE'
+          ? 'LATE'
+          : upper === 'ABSENT'
+            ? 'ABSENT'
+            : upper === 'CANCELLED'
+              ? 'CANCELLED'
+              : 'PENDING'
+    const dateIso = toVnIsoDate(a.startsAt)
+    if (dateIso) attendanceDateBySeq.set(a.seqNo, dateIso)
+    return {
+      sessionNumber: a.seqNo,
+      dateIso,
+      timeRange: toVnTimeHhmm(a.startsAt),
+      status,
+    }
+  })
+
   return {
-    attendances: (summary.attendances ?? []).map((a) => {
-      const upper = a.status.toUpperCase()
-      const status: ClassAttendanceRow['status'] =
-        upper === 'PRESENT'
-          ? 'PRESENT'
-          : upper === 'LATE'
-            ? 'LATE'
-            : upper === 'ABSENT'
-              ? 'ABSENT'
-              : upper === 'CANCELLED'
-                ? 'CANCELLED'
-                : 'PENDING'
-      return {
-        sessionNumber: a.seqNo,
-        dateIso: a.startsAt.slice(0, 10),
-        timeRange: a.startsAt.slice(11, 16),
-        status,
-      }
-    }),
+    attendances,
     plans: (summary.trainingPlans ?? []).map((p) => ({
       id: String(p.id),
       title: p.title,
       versionNo: p.currentVersionNo,
       scope: p.scope.toUpperCase() === 'MEMBER' ? 'MEMBER' : 'CLASS',
-      effectiveDateIso: p.effectiveDate,
-      updatedAtIso: p.createdAt.slice(0, 10),
+      effectiveDateIso: toVnIsoDate(p.effectiveDate),
+      updatedAtIso: toVnIsoDate(p.createdAt),
       content: p.content,
     })),
     results: (summary.results ?? []).map((r) => ({
       sessionNumber: r.seqNo,
-      dateIso: '',
+      dateIso: toVnIsoDate(r.startsAt) || attendanceDateBySeq.get(r.seqNo) || '',
       completionLevel: mapCompletionLevelLabel(r.completionLevel),
       metrics: (r.metrics ?? []).map((m) => ({
         name: m.name,
@@ -306,7 +380,7 @@ function mapSummaryToTrainingPatch(
     })),
     progressNotes: (summary.progressNotes ?? []).map((n) => ({
       id: String(n.id),
-      dateIso: n.createdAt.slice(0, 10),
+      dateIso: toVnIsoDate(n.createdAt),
       coachName: n.coachName,
       content: n.content,
     })),
@@ -315,8 +389,8 @@ function mapSummaryToTrainingPatch(
       title: m.title,
       content: m.content,
       isHomework: m.isHomework,
-      dueDateIso: m.dueDate ?? undefined,
-      sentAtIso: m.sentAt.slice(0, 10),
+      dueDateIso: m.dueDate ? toVnIsoDate(m.dueDate) : undefined,
+      sentAtIso: toVnIsoDate(m.sentAt),
       coachName: m.coachName,
       isRead: Boolean(m.isReadByMe),
     })),
@@ -328,7 +402,7 @@ function mapSummaryToTrainingPatch(
  * UC47, UC48 | Figma: 04 · Role — Member (37:90 & 37:156)
  */
 export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassDetailPageProps) {
-  const { enrollments } = useMemberPortal()
+  const { enrollments, todoItems } = useMemberPortal()
   const { showToast } = useToast()
 
   const [classes, setClasses] = useState<MemberTrainingClass[]>(() =>
@@ -349,64 +423,124 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
   useEffect(() => {
     if (env.useMockApi) return
     const timer = window.setTimeout(() => {
-      const mapped: MemberTrainingClass[] = enrollments.map((e) => ({
-        id: e.classId,
-        name: e.className,
-        sportName: e.sportName,
-        coachName: e.coachName,
-        scheduleLabel: e.scheduleRuleLabel,
-        roomName: e.roomName,
-        status: 'IN_PROGRESS',
-        daysLeftToReview: 0,
-        attendances: [],
-        plans: [],
-        results: [],
-        progressNotes: [],
-        messages: [],
-      }))
-      setClasses((prev) =>
-        mapped.map((m) => {
+      const reviewTodosByClass = new Map<string, string | null | undefined>()
+      for (const todo of todoItems) {
+        if (todo.type.toUpperCase().includes('REVIEW')) {
+          reviewTodosByClass.set(String(todo.referenceId), todo.deadline)
+        }
+      }
+
+      const mapped: MemberTrainingClass[] = enrollments.map((e) => {
+        const hasReviewTodo = reviewTodosByClass.has(e.classId)
+        return {
+          id: e.classId,
+          name: e.className,
+          sportName: e.sportName,
+          coachName: e.coachName,
+          scheduleLabel: e.scheduleRuleLabel,
+          roomName: e.roomName,
+          status: hasReviewTodo ? 'COMPLETED' : 'IN_PROGRESS',
+          daysLeftToReview: hasReviewTodo ? 14 : 0,
+          attendances: [],
+          plans: [],
+          results: [],
+          progressNotes: [],
+          messages: [],
+        }
+      })
+      setClasses((prev) => {
+        const mappedIds = new Set(mapped.map((m) => m.id))
+        const mergedMapped = mapped.map((m) => {
           const existing = prev.find((p) => p.id === m.id)
           return existing ? { ...m, ...existing } : m
-        }),
-      )
+        })
+        const extraLoaded = prev.filter((p) => !mappedIds.has(p.id))
+        return [...mergedMapped, ...extraLoaded]
+      })
       setSelectedClassId((prev) => prev || classId || mapped[0]?.id || '')
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [classId, enrollments])
+  }, [classId, enrollments, todoItems])
 
-  // Fetch real GET /api/members/me/classes/{classId}/training-summary for selected class
+  // Fetch real GET /api/members/me/classes/{classId}/training-summary + class status for selected class
   useEffect(() => {
     if (env.useMockApi || !selectedClassId) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void getMyClassTrainingSummaryApi(selectedClassId, controller.signal)
-        .then((summary) => {
-          const patch = mapSummaryToTrainingPatch(summary)
-          setClasses((prev) => {
-            const exists = prev.some((c) => c.id === selectedClassId)
-            if (!exists) {
-              return [
-                ...prev,
-                {
-                  id: selectedClassId,
-                  name: `Lớp #${selectedClassId}`,
-                  sportName: 'Kinetra',
-                  coachName: 'Huấn luyện viên',
-                  scheduleLabel: '',
-                  roomName: '',
-                  status: 'IN_PROGRESS',
-                  daysLeftToReview: 0,
-                  ...patch,
-                },
-              ]
-            }
-            return prev.map((c) => (c.id === selectedClassId ? { ...c, ...patch } : c))
-          })
+      void Promise.allSettled([
+        getMyClassTrainingSummaryApi(selectedClassId, controller.signal),
+        getPublicClassDetailApi(selectedClassId, controller.signal),
+      ]).then(([summaryRes, classDetailRes]) => {
+        if (controller.signal.aborted) return
+        if (summaryRes.status === 'rejected' && reportAccessDenied(summaryRes.reason)) return
+        const summary = summaryRes.status === 'fulfilled' ? summaryRes.value : null
+        const detail = classDetailRes.status === 'fulfilled' ? classDetailRes.value : null
+        if (!summary && !detail) return
+
+        // Persist myReview from backend so "Đã đánh giá" survives F5 reloads (UC48)
+        if (summary?.myReview) {
+          const myRev = summary.myReview
+          setReviewsByClass((prev) => ({
+            ...prev,
+            [selectedClassId]: {
+              classRating: myRev.classRating,
+              coachRating: myRev.coachRating,
+              comment: myRev.comment ?? '',
+              submittedAtIso: myRev.createdAt,
+            },
+          }))
+        }
+
+        const patch = summary ? mapSummaryToTrainingPatch(summary) : null
+        const detailCompleted =
+          isFinishedClassStatus(detail?.status) || Boolean(summary?.myReview)
+        const daysLeft = detailCompleted
+          ? computeDaysLeftToReview(detail?.endDate)
+          : 0
+
+        setClasses((prev) => {
+          const exists = prev.some((c) => c.id === selectedClassId)
+          if (!exists) {
+            return [
+              ...prev,
+              {
+                id: selectedClassId,
+                name: detail?.name ?? `Lớp #${selectedClassId}`,
+                sportName: detail?.sportName ?? 'Kinetra',
+                coachName: detail?.coachName ?? 'Huấn luyện viên',
+                scheduleLabel: detail
+                  ? `${detail.daysOfWeek.map((d) => VN_WEEKDAY_LABELS[d] ?? `T${d}`).join(' – ')} · ${detail.startTime.slice(0, 5)}–${detail.endTime.slice(0, 5)}`
+                  : '',
+                roomName: detail?.roomName ?? '',
+                status: detailCompleted ? 'COMPLETED' : 'IN_PROGRESS',
+                daysLeftToReview: daysLeft,
+                attendances: patch?.attendances ?? [],
+                plans: patch?.plans ?? [],
+                results: patch?.results ?? [],
+                progressNotes: patch?.progressNotes ?? [],
+                messages: patch?.messages ?? [],
+              },
+            ]
+          }
+          return prev.map((c) =>
+            c.id === selectedClassId
+              ? {
+                  ...c,
+                  ...(patch ?? {}),
+                  ...(detail
+                    ? {
+                        name: detail.name || c.name,
+                        coachName: detail.coachName || c.coachName,
+                        roomName: detail.roomName || c.roomName,
+                      }
+                    : {}),
+                  status: detailCompleted ? 'COMPLETED' : c.status,
+                  daysLeftToReview: detailCompleted ? daysLeft : c.daysLeftToReview,
+                }
+              : c,
+          )
         })
-        .catch(() => {
-          // keep empty state if class has no training summary yet
-        })
+      })
     }, 0)
     return () => {
       window.clearTimeout(timer)
@@ -450,7 +584,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       showToast({
         variant: 'success',
         title: 'Đã đánh dấu đã xem',
-        description: 'Huấn luyện viên sẽ thấy trạng thái đã xem của bạn (UC47).',
+        description: 'Huấn luyện viên sẽ thấy trạng thái đã xem của bạn.',
       })
     }
 
@@ -575,7 +709,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         setIsReviewModalOpen(true)
                       }}
                     >
-                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP (M09)'}
+                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP'}
                     </Button>
                   ) : null}
                 </div>
@@ -660,7 +794,11 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                       <span className="w-[74px] font-semibold text-brand-orange">
                         Buổi {String(row.sessionNumber).padStart(2, '0')}
                       </span>
-                      <span className="text-text-primary">{formatDateVn(row.dateIso)}</span>
+                      <span className="text-text-primary">
+                        {getVnWeekdayLabel(row.dateIso)
+                          ? `${getVnWeekdayLabel(row.dateIso)}, ${formatDateVn(row.dateIso)}`
+                          : formatDateVn(row.dateIso)}
+                      </span>
                       <span className="text-text-muted">{row.timeRange}</span>
                     </div>
                     <StatusDot tone={badge.tone} label={badge.label} />
@@ -700,9 +838,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   <h3 className="font-display text-[19px] font-bold text-text-primary">
                     {plan.title}
                   </h3>
-                  <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-                    {plan.content}
-                  </p>
+                  <TrainingPlanContent content={plan.content} />
                   <p className="font-sans text-[11px] text-text-muted">
                     Cập nhật lần cuối: {formatDateVn(plan.updatedAtIso)}
                   </p>
@@ -725,7 +861,8 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-sans text-[13px] font-semibold text-brand-orange">
-                      Buổi {String(res.sessionNumber).padStart(2, '0')} · {formatDateVn(res.dateIso)}
+                      Buổi {String(res.sessionNumber).padStart(2, '0')}
+                      {res.dateIso ? ` · ${formatDateVn(res.dateIso)}` : ''}
                     </span>
                     <StatusDot tone="success" label={res.completionLevel} />
                   </div>
@@ -839,6 +976,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       </section>
 
       <ClassReviewModal
+        key={`${currentClass.id}:${existingReview?.submittedAtIso ?? 'new'}`}
         open={isReviewModalOpen}
         className={currentClass.name}
         coachName={currentClass.coachName}

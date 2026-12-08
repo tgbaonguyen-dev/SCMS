@@ -44,9 +44,7 @@ function orderView(o: Order): ReceptionOrderDto {
     id: Number(o.id),
     memberCode: String(o.memberId),
     itemName: o.itemName ?? o.orderCode,
-    status: (o.status === 'NEEDS_REVIEW'
-      ? 'NEEDS_ACTION'
-      : o.status) as ReceptionOrderDto['status'],
+    status: o.status as ReceptionOrderDto['status'],
     orderType:
       o.orderType === 'CLASS'
         ? 'CLASS_ENROLLMENT'
@@ -77,7 +75,6 @@ export async function getReceptionOrdersApi(
     signal,
     query: {
       ...query,
-      status: query.status === 'NEEDS_ACTION' ? 'NEEDS_REVIEW' : query.status,
       orderType:
         query.orderType === 'CLASS_ENROLLMENT'
           ? 'CLASS'

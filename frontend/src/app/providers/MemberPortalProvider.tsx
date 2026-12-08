@@ -44,6 +44,7 @@ import {
   mapPublicClassDtoToUi,
   mapScheduleSessionDtoToUi,
   submitCancelledClassChoiceApi,
+  type BackendMemberTodoItemDto,
 } from '@/features/scheduling/api/schedulingApi'
 import type {
   CancelledClassChoiceItem,
@@ -62,6 +63,7 @@ import {
   type SupportTicket,
 } from '@/features/support/types/support.types'
 import { USER_ROLE, type AuthSession } from '@/features/auth/types/auth.types'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
@@ -94,6 +96,13 @@ function signInKeyOf(session: AuthSession | null): string | undefined {
 /** Requests are sent with the stored token, so the stored sign-in decides whose data comes back. */
 function isStoredSignIn(key: string | undefined): boolean {
   return signInKeyOf(readStoredSession()) === key
+}
+
+/** Only route background MemberPortal 403s to X02 while viewing a Member portal route. */
+function isOnMemberPortalPath(): boolean {
+  if (typeof window === 'undefined') return false
+  const p = window.location.pathname
+  return p === '/member' || p.startsWith('/member/')
 }
 
 function computeMembershipSummary(history: MembershipHistoryItem[]): MembershipSummary {
@@ -147,8 +156,8 @@ const initialMembershipHistory = () => (env.useMockApi ? createInitialMembership
 const initialEnrollments = () => (env.useMockApi ? INITIAL_ENROLLMENTS : [])
 const initialSessions = () => (env.useMockApi ? INITIAL_SESSIONS : [])
 const initialCancelledChoices = () => (env.useMockApi ? INITIAL_CANCELLED_CHOICES : [])
-const initialOrders = () => (env.useMockApi || env.useMockPayments ? createInitialOrders() : [])
-const initialReceipts = () => (env.useMockApi || env.useMockPayments ? INITIAL_RECEIPTS : [])
+const initialOrders = () => (env.useMockApi ? createInitialOrders() : [])
+const initialReceipts = () => (env.useMockApi ? INITIAL_RECEIPTS : [])
 const initialTickets = () => (env.useMockApi ? INITIAL_TICKETS : [])
 
 /** Result of an action whose answer arrived after another sign-in took over. */
@@ -190,6 +199,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [enrollments, setEnrollments] = useState<MemberEnrollment[]>(initialEnrollments)
   const [sessions, setSessions] = useState<MemberClassSession[]>(initialSessions)
   const [cancelledChoices, setCancelledChoices] = useState<CancelledClassChoiceItem[]>(initialCancelledChoices)
+  const [todoItems, setTodoItems] = useState<BackendMemberTodoItemDto[]>([])
   const [orders, setOrders] = useState<PaymentOrder[]>(initialOrders)
   const ordersRef = useRef<PaymentOrder[]>(orders)
   useEffect(() => {
@@ -212,6 +222,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     setEnrollments(initialEnrollments())
     setSessions(initialSessions())
     setCancelledChoices(initialCancelledChoices())
+    setTodoItems([])
     setOrders(initialOrders())
     setReceipts(initialReceipts())
     setTickets(initialTickets())
@@ -248,8 +259,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       setMembershipHistory(mapMyMembershipsToHistory(result))
       loadedHistoryOwner.current = signInKey
       setMembershipsRead({ ownerId: signInKey, status: 'ready' })
-    } catch {
+    } catch (error) {
       if (request !== membershipsRequest.current || !isStoredSignIn(signInKey)) return
+      if (isOnMemberPortalPath() && reportAccessDenied(error)) return
       // Drop another account's rows before taking ownership of the failed read.
       if (loadedHistoryOwner.current !== signInKey) setMembershipHistory([])
       setMembershipsRead({ ownerId: signInKey, status: 'error' })
@@ -287,6 +299,28 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       ])
 
       if (!isCurrent()) return
+      if (
+        isOnMemberPortalPath() &&
+        scheduleRes.status === 'rejected' &&
+        reportAccessDenied(scheduleRes.reason)
+      ) {
+        return
+      }
+      if (
+        isOnMemberPortalPath() &&
+        dashboardRes.status === 'rejected' &&
+        reportAccessDenied(dashboardRes.reason)
+      ) {
+        return
+      }
+      if (scheduleRes.status === 'rejected' && dashboardRes.status === 'rejected') {
+        setPortalDataError(
+          toErrorMessage(
+            dashboardRes.reason ?? scheduleRes.reason,
+            'Không thể tải dữ liệu Cổng Học viên từ máy chủ.',
+          ),
+        )
+      }
       if (scheduleRes.status === 'fulfilled') {
         const rawSessions = scheduleRes.value.sessions ?? []
         const totalByClass = new Map<number, number>()
@@ -299,32 +333,34 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         const realPendingOrders = (scheduleRes.value.pendingOrders ?? []).map(
           mapPendingOrderDtoToUi,
         )
-        if (realPendingOrders.length > 0) {
-          setOrders((prev) => {
-            const realIds = new Set(realPendingOrders.map((o) => o.id))
-            return [...realPendingOrders, ...prev.filter((o) => !realIds.has(o.id))]
-          })
-        }
+        setOrders((prev) => {
+          const realIds = new Set(realPendingOrders.map((o) => o.id))
+          return [...realPendingOrders, ...prev.filter((o) => !realIds.has(o.id) && o.status !== ORDER_STATUS.Pending)]
+        })
       }
       if (dashboardRes.status === 'fulfilled') {
-        const cancelledTodos = (dashboardRes.value.todoItems ?? []).filter((item) =>
+        const rawTodos = dashboardRes.value.todoItems ?? []
+        setTodoItems(rawTodos)
+        const cancelledTodos = rawTodos.filter((item) =>
           item.type.toUpperCase().includes('CANCELLED'),
         )
-        if (cancelledTodos.length > 0) {
-          setCancelledChoices(
-            cancelledTodos.map((todo) => ({
-              id: String(todo.referenceId),
-              className: todo.title,
-              sportName: 'Kinetra',
-              courseName: todo.title,
-              paidAmountVnd: 0,
-              daysLeftToChoose: todo.deadline
-                ? Math.max(0, diffDaysFromToday(todo.deadline.slice(0, 10)))
-                : 7,
-              cancelledReason: 'Lớp đã bị trung tâm hủy — vui lòng chọn chuyển lớp hoặc hoàn tiền.',
-              status: 'PendingChoice',
-            })),
-          )
+        setCancelledChoices(
+          cancelledTodos.map((todo) => ({
+            id: String(todo.referenceId),
+            className: todo.title,
+            sportName: 'Kinetra',
+            courseName: todo.title,
+            paidAmountVnd: 0,
+            daysLeftToChoose: todo.deadline
+              ? Math.max(0, diffDaysFromToday(todo.deadline.slice(0, 10)))
+              : 7,
+            choiceDeadlineIso: todo.deadline ?? undefined,
+            cancelledReason: 'Lớp đã bị trung tâm hủy — vui lòng chọn chuyển lớp hoặc hoàn tiền.',
+            status: 'PendingChoice',
+          })),
+        )
+        if (scheduleRes.status !== 'fulfilled' && dashboardRes.value.pendingOrders?.length) {
+          setOrders(dashboardRes.value.pendingOrders.map(mapPendingOrderDtoToUi))
         }
       }
 
@@ -335,6 +371,20 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           getMyInvoicesApi({ page: 1, pageSize: 50 }),
         ])
         if (!isCurrent()) return
+        if (
+          isOnMemberPortalPath() &&
+          ordersRes.status === 'rejected' &&
+          reportAccessDenied(ordersRes.reason)
+        ) {
+          return
+        }
+        if (
+          isOnMemberPortalPath() &&
+          invoicesRes.status === 'rejected' &&
+          reportAccessDenied(invoicesRes.reason)
+        ) {
+          return
+        }
         if (ordersRes.status === 'fulfilled') {
           setOrders(ordersRes.value.items.map(mapOrderDtoToUi))
         }
@@ -343,9 +393,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
-      if (isCurrent()) {
-        setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
-      }
+      if (!isCurrent()) return
+      if (isOnMemberPortalPath() && reportAccessDenied(error)) return
+      setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
     } finally {
       if (isCurrent()) setIsLoadingPortalData(false)
     }
@@ -439,7 +489,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       if (preview.exceedsCap) {
         return {
           ok: false,
-          error: `Vượt trần 180 ngày (BR-10). Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
+          error: `Vượt trần 180 ngày. Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
         }
       }
 
@@ -500,7 +550,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         (e) => e.sportName === target.sportName && e.sportName !== ignoreSportName,
       )
       if (sameSport) {
-        return `Bạn đã có lớp "${sameSport.className}" cùng môn ${target.sportName} (BR-9).`
+        return `Bạn đã có lớp "${sameSport.className}" cùng môn ${target.sportName}.`
       }
 
       // BR-2: No overlapping session times
@@ -512,7 +562,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           sharedDays.length > 0 &&
           hasTimeOverlap(existingCls.startTime, existingCls.endTime, target.startTime, target.endTime)
         ) {
-          return `Lịch học bị trùng giờ với lớp "${existing.className}" (${existing.scheduleRuleLabel}) (BR-2).`
+          return `Lịch học bị trùng giờ với lớp "${existing.className}" (${existing.scheduleRuleLabel}).`
         }
       }
 
@@ -757,7 +807,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: 'Đăng ký không hợp lệ.' }
       }
       if (target.hasStarted) {
-        return { ok: false, error: 'Lớp đã khai giảng, không thể hủy đăng ký (FR-2.12).' }
+        return { ok: false, error: 'Lớp đã khai giảng, không thể hủy đăng ký.' }
       }
 
       setEnrollments((prev) =>
@@ -1144,6 +1194,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       enrollments,
       sessions,
       cancelledChoices,
+      todoItems,
       orders,
       receipts,
       tickets,
@@ -1176,6 +1227,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       enrollments,
       sessions,
       cancelledChoices,
+      todoItems,
       orders,
       receipts,
       tickets,

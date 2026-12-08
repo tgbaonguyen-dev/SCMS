@@ -16,17 +16,15 @@ export interface MembershipPlansPageProps {
 const PLAN_FAQ = [
   {
     q: 'Mua gói thành viên có bắt buộc khi muốn đăng ký lớp học theo khóa không?',
-    a: 'Không (BR-1). Gói thành viên tự tập và lớp học trọn khóa cùng Coach hoàn toàn độc lập — bạn chỉ mua đúng dịch vụ mình cần.',
+    a: 'Không. Gói thành viên tự tập và lớp học trọn khóa cùng Coach hoàn toàn độc lập — bạn chỉ mua đúng dịch vụ mình cần.',
   },
   {
     q: 'Mua thêm gói khi gói cũ chưa hết hạn thì tính ngày như thế nào?',
-    a: 'Gói mới tự động nối tiếp bắt đầu từ ngày kế tiếp ngày hết hạn của gói hiện tại, với tổng thời hạn còn lại tối đa không vượt quá 180 ngày (BR-10).',
+    a: 'Gói mới tự động nối tiếp bắt đầu từ ngày kế tiếp ngày hết hạn của gói hiện tại, với tổng thời hạn còn lại tối đa không vượt quá 180 ngày.',
   },
   {
     q: 'Gói thành viên có tự động trừ tiền gia hạn hàng tháng không?',
-    a: isMembershipPurchaseAvailable
-      ? 'Không. Kinetra chỉ thu một lần qua VietQR hoặc tiền mặt tại quầy và nhắc bạn trước ngày hết hạn 7 ngày.'
-      : 'Không. Gói chỉ thu một lần và không tự gia hạn. Dự kiến thanh toán qua VietQR hoặc tiền mặt tại quầy, kèm nhắc trước ngày hết hạn 7 ngày.',
+    a: 'Không. Kinetra chỉ thu một lần qua VietQR hoặc tiền mặt tại quầy và nhắc bạn trước ngày hết hạn 7 ngày.',
   },
 ] as const
 
@@ -58,10 +56,8 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
             <span className="text-text-primary">NỐI TIẾP TỐI ĐA 180 NGÀY</span>
           </h1>
           <p className="max-w-[780px] font-sans text-[15px] leading-[1.6] text-text-secondary">
-            Toàn quyền sử dụng khu tự tập Gym, Sàn Functional và Hồ bơi 25m trong suốt giờ mở cửa.{' '}
-            {isMembershipPurchaseAvailable
-              ? 'Thanh toán VietQR tự động kích hoạt trong vài giây và phát hành biên nhận PDF khổ A5.'
-              : 'Thanh toán gói trực tuyến chưa mở: thành viên xem trước được giá và ngày hiệu lực. Thanh toán VietQR và biên nhận PDF là tính năng dự kiến.'}
+            Toàn quyền sử dụng khu tự tập Gym, Sàn Functional và Hồ bơi 25m trong suốt giờ mở cửa.
+            Thanh toán một lần qua VietQR hoặc tại quầy lễ tân, kèm biên nhận nội bộ khổ A5.
           </p>
         </div>
       </section>
@@ -136,9 +132,7 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
                     <li className="flex items-start gap-[10px]">
                       <span className="mt-2 h-[2px] w-[8px] shrink-0 bg-brand-orange" />
                       <span>
-                        {isMembershipPurchaseAvailable
-                          ? 'VietQR xác nhận tức thì · Xuất biên nhận nội bộ PDF khổ A5'
-                          : 'Dự kiến: thanh toán VietQR và biên nhận PDF khổ A5 (chưa khả dụng)'}
+                        Thanh toán qua VietQR hoặc tại quầy · Xuất biên nhận nội bộ PDF khổ A5
                       </span>
                     </li>
                   </ul>
@@ -146,7 +140,7 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
 
                 {isStaff ? (
                   <p className="rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-2.5 text-center font-sans text-[12px] text-text-muted">
-                    Nhân sự chỉ xem bảng giá (UC19)
+                    Nhân sự chỉ xem bảng giá
                   </p>
                 ) : (
                   <Button
@@ -156,7 +150,9 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
                     onClick={() =>
                       isAuthenticated
                         ? onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
-                        : onNavigate(ROUTES.AUTH.LOGIN)
+                        : onNavigate(ROUTES.AUTH.LOGIN, {
+                            returnTo: `${ROUTES.MEMBER.MEMBERSHIP_CHECKOUT}?planId=${encodeURIComponent(plan.id)}`,
+                          })
                     }
                   >
                     {isMembershipPurchaseAvailable ? 'MUA GÓI VIETQR' : 'CHỌN GÓI'}

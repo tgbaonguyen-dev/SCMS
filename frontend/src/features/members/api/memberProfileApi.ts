@@ -99,6 +99,7 @@ function mapBackendProfileToUi(dto: BackendMemberProfileDto): MemberProfile {
       healthNotes: dto.healthNote ?? '',
     },
     hasHealthFlag: dto.hasHealthFlag,
+    healthDeclaredAt: dto.healthDeclaredAt ?? undefined,
   }
 }
 
@@ -163,6 +164,7 @@ function applyMockHealth(profile: MemberProfile, payload: UpdateMemberProfilePay
       answers: mapBoolArrayToParQ(answers),
       healthNotes: declared.healthNotes.trim(),
     }
+    profile.healthDeclaredAt = new Date().toISOString()
   } else {
     const key = PAR_Q_QUESTIONS[PREGNANCY_QUESTION_INDEX].key
     const stored = profile.healthDeclaration

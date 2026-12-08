@@ -62,7 +62,7 @@ public sealed class EmailOtpService
 
         await using (var transaction = await _accounts.BeginTransactionAsync(ct))
         {
-            await _codes.LockEmailAsync(email, ct);
+            await _accounts.LockEmailAsync(email, ct);
             var account = await _accounts.GetByEmailForUpdateAsync(email, ct);
             ValidateDestination(purpose, account);
 
@@ -126,7 +126,7 @@ public sealed class EmailOtpService
         var rules = AuthRules.From(await _accounts.GetSettingsAsync(ct));
 
         await using var transaction = await _accounts.BeginTransactionAsync(ct);
-        await _codes.LockEmailAsync(email, ct);
+        await _accounts.LockEmailAsync(email, ct);
         var otp = await _codes.GetLatestAsync(email, purposeCode, ct);
         DateTime now = _clock.GetUtcNow().UtcDateTime;
 
@@ -198,7 +198,7 @@ public sealed class EmailOtpService
         }
 
         string email = await _codes.GetEmailAsync(id, ct) ?? throw InvalidProof();
-        await _codes.LockEmailAsync(email, ct);
+        await _accounts.LockEmailAsync(email, ct);
         var otp = await _codes.GetLatestAsync(email, purposeCode, ct);
         if (otp is null || otp.Id != id || otp.VerifiedAt is null ||
             otp.ConsumedAt is not null || otp.ExpiresAt <= _clock.GetUtcNow().UtcDateTime)

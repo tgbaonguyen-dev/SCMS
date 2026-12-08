@@ -110,7 +110,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
                 </span>
               ) : (
                 <span className="rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-1 font-sans text-[12px] text-text-muted">
-                  Điểm đánh giá ẩn đến khi đủ 3 lượt (FR-1.19)
+                  Điểm đánh giá ẩn đến khi đủ 3 lượt
                 </span>
               )}
             </div>

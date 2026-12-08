@@ -72,10 +72,10 @@ exc:
     actor: ""
     system: Khi webhook tới đúng lúc Học viên hủy đơn (UC28) hoặc Lễ tân xác nhận thu tiền mặt (UC36), hệ thống khóa đơn và giữ thao tác ghi trước. Webhook ghi trước thì đơn Đã thanh toán, thao tác hủy hoặc thu tiền mặt bị từ chối. Hủy ghi trước thì khoản tiền xử lý như tiền về khi đơn đã hủy (đơn chuyển Cần xử lý). Thu tiền mặt ghi trước thì khoản tiền QR xử lý như trả trùng (giao dịch Trả trùng). Use case kết thúc.
 rules:
-  - Với đơn do Lễ tân lập hộ, chỉ Lễ tân đã lập đơn và Quản lý được mở chi tiết hoặc cấp lại mã còn hạn từ cổng nhân viên. Lễ tân khác không thấy đơn trong danh sách và không được truy cập trực tiếp bằng mã đơn. Học viên vẫn xem được đơn của chính mình.
+  - Lễ tân có quyền tương ứng được xem và xử lý đơn tại quầy khi bàn giao ca.
   - Quản lý được xem lịch sử giao dịch toàn trung tâm. Học viên chỉ được xem lịch sử của mình. Lịch sử gồm các khoản đã nhận qua VietQR hoặc tiền mặt và mã QR đang chờ, đã hủy hoặc hết hạn. Mỗi dòng cho biết mã giao dịch nếu đã nhận tiền, số tiền, thời điểm cấp QR nếu có, thời điểm thanh toán nếu có và trạng thái.
   - Đơn hết hạn sau 15 phút, không làm mới. Tạo lại QR trong hạn chỉ trả QR cũ, không gia hạn đơn hoặc QR. QR có hạn bằng hạn của đơn (FR-3.1, BR-4).
-  - Mỗi tài khoản yêu cầu được cấp tối đa 3 mã VietQR mới trong 15 phút gần nhất, kể cả khi đơn đã hủy. Lần xin mã mới thứ tư bị từ chối và bắt đầu thời gian chờ 5 phút. Chỉ cấp tiếp khi hết thời gian chờ và còn lượt trong cửa sổ 15 phút. Xin lại trong lúc chờ không kéo dài thời gian chặn. Xem lại mã cũ hoặc tạo mã thất bại không tính lượt (FR-3.1).
+  - Mỗi tài khoản Học viên tự thanh toán được cấp tối đa 3 mã VietQR mới trong 15 phút gần nhất, kể cả khi đơn đã hủy. Lần xin mã mới thứ tư bị từ chối và bắt đầu thời gian chờ 5 phút. Chỉ cấp tiếp khi hết thời gian chờ và còn lượt trong cửa sổ 15 phút. Xin lại trong lúc chờ không kéo dài thời gian chặn. Xem lại mã cũ hoặc tạo mã thất bại không tính lượt (FR-3.1).
   - Mã đơn chính thức vẫn là "DH" + 8 chữ số. Với payOS, `orderCode` là mã số riêng được lưu cùng QR; nội dung chuyển khoản là "DH" + ID đơn mã hóa base36 (tối đa 8 ký tự) để đáp ứng giới hạn 9 ký tự của một số tài khoản ngân hàng. Hệ thống đối chiếu mã số và liên kết payOS đã lưu để xác định đơn.
   - Webhook phải có chữ ký hợp lệ. Mỗi mã giao dịch chỉ được ghi nhận một lần (FR-3.4, NFR-2).
   - Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).

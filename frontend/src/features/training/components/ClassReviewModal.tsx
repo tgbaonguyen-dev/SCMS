@@ -126,7 +126,7 @@ export function ClassReviewModal({
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-              UC48 · ĐÁNH GIÁ SAU KHÓA HỌC
+              ĐÁNH GIÁ SAU KHÓA HỌC
             </span>
             <h2
               id="class-review-modal-title"
@@ -157,7 +157,7 @@ export function ClassReviewModal({
           <InlineBanner
             variant="warning"
             title="Đã hết thời gian đánh giá lớp này"
-            description="Đánh giá chỉ mở trong vòng 14 ngày sau khi lớp kết thúc (FR-4.12)."
+            description="Đánh giá chỉ mở trong vòng 14 ngày sau khi lớp kết thúc."
           />
         ) : null}
 
@@ -198,7 +198,7 @@ export function ClassReviewModal({
 
           <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
             {isReadOnly
-              ? 'Đánh giá này đã được lưu ở chế độ chỉ xem. Danh tính của bạn được ẩn hoàn toàn với Huấn luyện viên (FR-4.12).'
+              ? 'Đánh giá này đã được lưu ở chế độ chỉ xem. Danh tính của bạn được ẩn hoàn toàn với Huấn luyện viên.'
               : `Lưu ý: Đánh giá đã gửi không thể sửa lại. Còn ${daysLeftToReview} ngày để gửi đánh giá.`}
           </p>
 

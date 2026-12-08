@@ -37,23 +37,45 @@ export function CancelledClassChoicePage({
     cancelledChoices.find((c) => c.status === 'PendingChoice') ??
     cancelledChoices[0]
 
-  const transferableClasses = useMemo(
-    () =>
-      openClasses
-        .filter((cls) => cls.enrolledCount < cls.capacity)
-        .sort((a, b) => {
-          const aMatch = notice && a.sportName === notice.sportName ? 0 : 1
-          const bMatch = notice && b.sportName === notice.sportName ? 0 : 1
-          return aMatch - bMatch
-        }),
-    [notice, openClasses],
-  )
+  const transferableClasses = useMemo(() => {
+    const noticeCoursePrefix = notice?.className.split('—')[0]?.trim().toLowerCase() ?? ''
+    const rankClass = (cls: (typeof openClasses)[number]): number => {
+      if (!notice) return 2
+      const courseLower = cls.courseName.trim().toLowerCase()
+      if (
+        courseLower &&
+        (courseLower === noticeCoursePrefix ||
+          notice.className.toLowerCase().includes(courseLower))
+      ) {
+        return 0
+      }
+      if (cls.sportName === notice.sportName) return 1
+      return 2
+    }
+
+    return openClasses
+      .filter((cls) => cls.enrolledCount < cls.capacity && cls.name !== notice?.className)
+      .sort((a, b) => rankClass(a) - rankClass(b))
+  }, [notice, openClasses])
 
   const [selectedTargetId, setSelectedTargetId] = useState<string>(
     () => transferableClasses[0]?.id ?? '',
   )
   const [confirmRefundStep, setConfirmRefundStep] = useState(false)
+  const [confirmTransferStep, setConfirmTransferStep] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [renderedAtMs] = useState(() => Date.now())
+
+  const isChoiceExpired = useMemo(() => {
+    if (!notice) return false
+    if (notice.choiceDeadlineIso) {
+      const deadlineMs = new Date(notice.choiceDeadlineIso).getTime()
+      if (!Number.isNaN(deadlineMs)) {
+        return deadlineMs <= renderedAtMs
+      }
+    }
+    return notice.daysLeftToChoose < 0
+  }, [notice, renderedAtMs])
 
   const selectedTarget =
     transferableClasses.find((cls) => cls.id === selectedTargetId) ?? transferableClasses[0]
@@ -62,7 +84,7 @@ export function CancelledClassChoicePage({
     notice && selectedTarget ? Math.max(0, selectedTarget.priceVnd - notice.paidAmountVnd) : 0
 
   const handleConfirmRefund = async () => {
-    if (!notice) return
+    if (!notice || isChoiceExpired) return
     setActionError(null)
     const result = await chooseCancelledClassRefund(notice.id)
     if (!result.ok) {
@@ -78,8 +100,9 @@ export function CancelledClassChoicePage({
   }
 
   const handleConfirmTransfer = async () => {
-    if (!notice || !selectedTarget) return
+    if (!notice || !selectedTarget || isChoiceExpired) return
     setActionError(null)
+    setConfirmTransferStep(false)
     const result = await chooseCancelledClassTransfer(notice.id, selectedTarget.id)
     if (!result.ok) {
       setActionError(result.error ?? 'Không thể chuyển sang lớp đã chọn.')
@@ -146,7 +169,7 @@ export function CancelledClassChoicePage({
           </h2>
           <p className="max-w-[680px] font-sans text-[14px] leading-[1.6] text-text-secondary">
             {notice.status === 'PendingRefund'
-              ? `Yêu cầu hoàn tiền ${formatVnd(notice.paidAmountVnd)} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền (PendingRefund). Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
+              ? `Yêu cầu hoàn tiền ${formatVnd(notice.paidAmountVnd)} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
               : `Bạn đã chuyển sang lớp ${notice.transferredToClassName ?? 'mới'}. Bạn có thể kiểm tra lịch buổi học mới trong Lịch học của tôi.`}
           </p>
           <div className="flex flex-wrap gap-[12px] pt-[4px]">
@@ -169,11 +192,19 @@ export function CancelledClassChoicePage({
       ) : (
         /* Pending Choice — Figma 37:196 2-Column Options */
         <div className="flex flex-col gap-[20px]">
-          <InlineBanner
-            variant="warning"
-            title={`Lý do trung tâm hủy lớp ${notice.className}`}
-            description={`${notice.cancelledReason} · Hạn chọn phương án còn ${notice.daysLeftToChoose} ngày (sau 7 ngày hệ thống tự chuyển sang hoàn tiền).`}
-          />
+          {isChoiceExpired ? (
+            <InlineBanner
+              variant="error"
+              title="Đã quá thời hạn 7 ngày chọn phương án"
+              description="Thời hạn 7 ngày kể từ khi hủy lớp đã kết thúc. Hệ thống tự động chuyển yêu cầu sang Hoàn tiền 100% ngoài hệ thống."
+            />
+          ) : (
+            <InlineBanner
+              variant="warning"
+              title={`Lý do trung tâm hủy lớp ${notice.className}`}
+              description={`${notice.cancelledReason} · Hạn chọn phương án còn ${notice.daysLeftToChoose} ngày (sau 7 ngày hệ thống tự chuyển sang hoàn tiền).`}
+            />
+          )}
 
           {actionError ? (
             <InlineBanner
@@ -198,7 +229,7 @@ export function CancelledClassChoicePage({
                 </p>
                 <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
                   Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
-                  nhận hoàn trong 3–5 ngày làm việc (BR-6).
+                  nhận hoàn trong 3–5 ngày làm việc.
                 </p>
               </div>
 
@@ -226,7 +257,11 @@ export function CancelledClassChoicePage({
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => setConfirmRefundStep(true)}
+                    disabled={isChoiceExpired}
+                    onClick={() => {
+                      setConfirmTransferStep(false)
+                      setConfirmRefundStep(true)
+                    }}
                   >
                     CHỌN HOÀN TIỀN
                   </Button>
@@ -253,16 +288,32 @@ export function CancelledClassChoicePage({
                   </label>
                   <select
                     id="transfer-target-class"
+                    disabled={isChoiceExpired}
                     value={selectedTarget?.id ?? ''}
-                    onChange={(e) => setSelectedTargetId(e.target.value)}
-                    className="h-[44px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    onChange={(e) => {
+                      setSelectedTargetId(e.target.value)
+                      setConfirmTransferStep(false)
+                    }}
+                    className="h-[44px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
                   >
-                    {transferableClasses.map((cls) => (
-                      <option key={cls.id} value={cls.id}>
-                        {cls.name} ({cls.priceVnd === 0 ? 'Miễn phí' : formatVnd(cls.priceVnd)}) ·{' '}
-                        Khai giảng {formatDateVn(cls.startDateIso)}
-                      </option>
-                    ))}
+                    {transferableClasses.map((cls) => {
+                      const noticeCoursePrefix = notice.className.split('—')[0]?.trim().toLowerCase() ?? ''
+                      const isSameCourse =
+                        cls.courseName.trim().toLowerCase() === noticeCoursePrefix ||
+                        notice.className.toLowerCase().includes(cls.courseName.trim().toLowerCase())
+                      const tag = isSameCourse
+                        ? '[Cùng khóa] '
+                        : cls.sportName === notice.sportName
+                          ? '[Cùng môn] '
+                          : ''
+                      return (
+                        <option key={cls.id} value={cls.id}>
+                          {tag}
+                          {cls.name} ({cls.priceVnd === 0 ? 'Miễn phí' : formatVnd(cls.priceVnd)}) ·
+                          Khai giảng {formatDateVn(cls.startDateIso)}
+                        </option>
+                      )
+                    })}
                   </select>
                 </div>
 
@@ -299,18 +350,50 @@ export function CancelledClassChoicePage({
                 </p>
               </div>
 
-              <div>
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={!selectedTarget}
-                  onClick={handleConfirmTransfer}
-                >
-                  {priceDifference > 0
-                    ? `CHUYỂN LỚP & TRẢ THÊM ${formatVnd(priceDifference)}`
-                    : 'XÁC NHẬN CHUYỂN LỚP MIỄN PHÍ'}
-                </Button>
-              </div>
+              {confirmTransferStep && selectedTarget ? (
+                <div className="flex flex-col gap-[10px] rounded-[4px] border border-brand-orange/40 bg-brand-orange/10 p-[14px]">
+                  <p className="font-sans text-[13px] font-medium text-text-primary">
+                    Xác nhận chuyển sang lớp <strong>{selectedTarget.name}</strong>
+                    {priceDifference > 0
+                      ? ` và thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trong 15 phút`
+                      : ' (miễn phí, không hoàn phần chênh lệch nếu thấp hơn)'}
+                    ? Lựa chọn này không thể hoàn tác.
+                  </p>
+                  <div className="flex flex-wrap gap-[10px]">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={isChoiceExpired}
+                      onClick={() => void handleConfirmTransfer()}
+                    >
+                      ĐỒNG Ý CHUYỂN LỚP
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setConfirmTransferStep(false)}
+                    >
+                      QUAY LẠI
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={!selectedTarget || isChoiceExpired}
+                    onClick={() => {
+                      setConfirmRefundStep(false)
+                      setConfirmTransferStep(true)
+                    }}
+                  >
+                    {priceDifference > 0
+                      ? `CHUYỂN LỚP & TRẢ THÊM ${formatVnd(priceDifference)}`
+                      : 'CHỌN CHUYỂN LỚP MIỄN PHÍ'}
+                  </Button>
+                </div>
+              )}
             </div>
           </section>
         </div>

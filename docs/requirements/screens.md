@@ -39,7 +39,7 @@
 | M09 | Đánh giá lớp (modal) | Sao cho lớp, sao cho Huấn luyện viên, nhận xét | UC48 |
 | M10 | Chọn phương án lớp bị hủy ✔ | Hoàn tiền hoặc chọn lớp khác, hiển thị chênh lệch | UC33 |
 | M11 | Biên nhận của tôi ✔ | Danh sách, xem chi tiết, tải PDF | UC38 |
-| – | Lịch sử giao dịch ✔ | Giao dịch VietQR, tiền mặt và mã QR chờ, hủy, hết hạn của học viên đang đăng nhập | UC35, UC36 |
+| M14 | Lịch sử và chi tiết giao dịch ✔ | Giao dịch VietQR, tiền mặt và mã QR chờ, hủy, hết hạn của học viên đang đăng nhập | UC35, UC36 |
 | M12 | Phiếu hỗ trợ của tôi ✔ | Danh sách, tạo phiếu, chi tiết và phản hồi | UC17 |
 
 > **Hiện trạng triển khai M02, M03 (`SCMS-24`, PR `#63`, 04/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
@@ -59,11 +59,11 @@
 |---|---|---|---|
 | R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào". **Chờ API tìm thành viên.** | UC10 |
 | R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa. **Chờ API hồ sơ, sửa, khóa/mở khóa và đổi Email tại quầy.** | UC10, UC08, UC11, UC16 |
-| R03 | Thêm thành viên | Xác minh OTP qua email, cấp mật khẩu tạm qua email và đổi khi đăng nhập lần đầu, chọn bán gói hoặc đăng ký lớp ngay tại quầy | UC09 |
-| R04 | Bán gói | Chọn học viên và gói, tạo đơn và hiển thị VietQR tại quầy. Thu tiền mặt từ danh sách đơn. | UC15 |
+| R03 | Thêm thành viên | Tạo tài khoản Chưa kích hoạt, gửi email hướng dẫn kích hoạt qua UC02, chọn bán gói hoặc đăng ký lớp ngay tại quầy | UC09 |
+| R04 | Bán gói | Chọn học viên và gói, chọn VietQR hoặc tiền mặt. Hiển thị mã ngay tại quầy khi khách chọn VietQR. | UC15 |
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
-| R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; mở chi tiết và QR qua mã đơn. Đơn lập hộ chỉ hiện cho Lễ tân lập đơn và Quản lý trong cổng nhân viên. In, xuất, hủy/điều chỉnh biên nhận | UC38 |
+| R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; mở chi tiết và QR qua mã đơn. Nhân viên có quyền tương ứng được tiếp nhận đơn khi giao ca. In, xuất, hủy/điều chỉnh biên nhận | UC38 |
 | R08 | Cần xử lý | Đơn cần xử lý, giao dịch trả trùng, đăng ký chờ hoàn tiền; chấp nhận, chuyển lớp, ghi nhận hoàn | UC37 |
 | R09 | Điểm danh hộ | Chọn buổi, danh sách học viên, trạng thái | UC42 |
 | R10 | Phiếu hỗ trợ | Chỉ đọc. Hàng đợi có phân trang, lọc theo loại/trạng thái, làm mới danh sách và chi tiết đang chọn, xem lịch sử phản hồi. Xử lý phiếu và tạo hộ còn ngoài phạm vi triển khai hiện tại. | UC17 |
@@ -76,12 +76,12 @@
 | C01 | Lịch dạy | Lịch tuần/tháng, gồm buổi dạy thay; lịch toàn trung tâm nếu có quyền | UC34 |
 | C02 | Lớp của tôi (chi tiết) | Danh sách học viên (mục tiêu, chấn thương, biểu tượng cảnh báo nếu có khai báo sức khỏe), các buổi, kế hoạch, tin đã gửi, điểm đánh giá TB | UC34 |
 | C03 | Buổi học: điểm danh và kết quả | Danh sách học viên, Có mặt/Đi trễ/Vắng; mức hoàn thành, ghi chú, chỉ số | UC42, UC43 |
-| C04 | Kế hoạch tập | Soạn kế hoạch cả lớp hoặc cá nhân, lịch sử phiên bản | UC44 |
+| C04 | Kế hoạch tập | Soạn kế hoạch cả lớp hoặc cá nhân, lịch sử phiên bản; tab Tất cả/Cả lớp/Cá nhân kèm số đếm, lọc học viên; xóa mềm (chỉ Coach, lớp chưa kết thúc/hủy; Manager chỉ đọc). Hiển thị bài tập có cấu trúc chờ `TrainingPlanContent` dùng chung với M08 | UC44 |
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, yêu cầu thêm, trạng thái xử lý, duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Người nhận, tiêu đề, nội dung, bài tập về nhà, hạn, gửi kèm email | UC46 |
-| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` (đã merge `#62`). Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi có quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có; BE đã có `POST /api/uploads/images` (`#75`, FE nối ở `SCMS-72`), còn điểm đánh giá TB chờ BE bổ sung vào DTO | UC18 |
-| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV (chờ gắn ở PR sau). | UC17 |
+| C08 | Hồ sơ Huấn luyện viên của tôi ✔ | `/coach/profile` (đã merge `#62`). Xem hồ sơ qua API thật, sửa giới thiệu, kinh nghiệm, chuyên môn và chứng chỉ khi có quyền `coach_profile.edit_own`. Hiển thị ảnh hiện có; BE đã có `POST /api/uploads/images` (`#75`, FE nối ở `SCMS-72`), điểm đánh giá TB lấy từ `GET /api/coaches/me/reviews/summary`, chỉ hiện từ 3 lượt (SRS `UC18`/`UC48`) | UC18 |
+| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV theo quyền `ticket.facility` (đã gắn ở SCMS-78). Màn "Phiếu báo hỏng của tôi" chờ thiết kế Figma được duyệt. | UC17 |
 
 ## 6. Quản lý
 
@@ -102,7 +102,7 @@
 | G13 | Chặn phòng | Danh sách, tạo/sửa/hủy chặn, hàng đợi buổi cần xử lý (BE 2 bước `UC25` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC25 |
 | G14 | Ngày nghỉ lễ | Danh sách, thêm/sửa/xóa, xử lý buổi bị ảnh hưởng gồm dời xuống cuối khóa (BE 2 bước `UC26` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC26 |
 | G15 | Báo cáo | 4 tab: Thành viên, Lớp, Doanh thu, Điểm danh; lọc ngày; xuất Excel/PDF | UC39 |
-| – | Lịch sử giao dịch ✔ | Giao dịch VietQR, tiền mặt và trạng thái mã QR của toàn trung tâm | UC35, UC36 |
+| G19 | Lịch sử và chi tiết giao dịch ✔ | Lọc giao dịch theo học viên, ngày, phương thức và trạng thái mã QR của toàn trung tâm | UC35, UC36 |
 | G16 | Nhật ký thao tác | Lọc theo thời gian, người, loại, đối tượng | UC40 |
 | G17 | Cấu hình hệ thống | Các nhóm cấu hình, giờ mở cửa | UC41 |
 | G18 | Đánh giá lớp và Huấn luyện viên | Danh sách đánh giá chi tiết | UC48 |

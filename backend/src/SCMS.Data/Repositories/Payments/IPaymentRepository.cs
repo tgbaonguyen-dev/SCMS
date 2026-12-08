@@ -5,22 +5,23 @@ namespace SCMS.Data.Repositories.Payments;
 public interface IPaymentRepository
 {
     void ClearTracking();
-    Task<bool> CanReceptionistAccessOrderAsync(int orderId, int receptionistId, CancellationToken ct);
     Task<(IReadOnlyList<TransactionHistoryRow> Items, int TotalCount)> GetTransactionHistoryAsync(
-        int? memberId, int page, int pageSize, CancellationToken ct);
-    Task<List<AuditLog>> GetRecentOrderActionsAsync(int actorId, string[] actions, DateTime since, CancellationToken ct);
+        int? memberId, string? keyword, string? status, string? method, DateTime? fromUtc, DateTime? toUtc,
+        int page, int pageSize, CancellationToken ct);
+    Task<List<DateTime>> GetRecentQrIssuesAsync(int memberId, DateTime since, CancellationToken ct);
+    Task<DateTime?> GetLastQrBlockAsync(int memberId, DateTime since, CancellationToken ct);
     Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default);
     Task<Order?> GetOrderByProviderRefAsync(string providerRef, CancellationToken ct);
     Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
-        int? memberId, int? receptionistId, DateTime? fromUtc, DateTime? toUtc, string? status,
+        int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,
         string? orderType, int page, int pageSize, CancellationToken ct = default);
     Task<InvoiceReadModel?> GetInvoiceAsync(int id, CancellationToken ct = default);
     Task<Invoice?> GetInvoiceForUpdateAsync(int id, CancellationToken ct = default);
     Task<IReadOnlyList<InvoiceReadModel>> GetInvoiceRevisionsAsync(int originalId, CancellationToken ct = default);
     Task<bool> HasVoidInvoiceAsync(int originalId, CancellationToken ct = default);
     Task<bool> HasOriginalInvoiceAsync(int orderId, CancellationToken ct = default);
-    Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(int? receptionistId, CancellationToken ct = default);
+    Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(CancellationToken ct = default);
     Task<Payment?> GetDuplicatePaymentForUpdateAsync(int id, CancellationToken ct = default);
     Task<Enrollment?> GetAwaitingRefundEnrollmentForUpdateAsync(int id, CancellationToken ct = default);
     Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default);

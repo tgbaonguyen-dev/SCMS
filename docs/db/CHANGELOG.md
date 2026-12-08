@@ -4,7 +4,11 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
-## `v1.3-2026-12-06` (Bản hiện hành – 42 bảng, 7 module)
+## `v1.4-2026-12-08` (42 bảng, 7 module)
+
+Đơn hàng lưu thời điểm phát hành VietQR, người cấp và thời điểm chặn để tính hạn mức cho học viên. Mỗi liên kết payOS chỉ được gắn với một đơn. Migration 003 giữ nguyên dữ liệu và khôi phục thời điểm cấp mã đã được ghi nhận. Nếu đã có mã liên kết trùng, cần đối soát trước khi nâng cấp.
+
+## `v1.3-2026-12-06` (Bản trước – 42 bảng, 7 module)
 
 Bổ sung xóa mềm cho kế hoạch tập luyện (`UC44`), xóa mềm danh mục thiết bị chưa sử dụng (`UC21`) và theo dõi kế hoạch đã áp dụng trên lịch sử gợi ý AI (`UC49`):
 

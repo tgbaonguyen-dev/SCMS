@@ -13,20 +13,31 @@ import {
   type BackendSupportTicketDto,
 } from '@/features/support/api/supportApi'
 import { TICKET_CATEGORY, TICKET_STATUS } from '@/features/support/types/support.types'
+import { formatDateTimeVn } from '@/utils/date'
 
 const statuses = {
   NEW: { label: TICKET_STATUS.New, tone: 'muted' },
+  OPEN: { label: TICKET_STATUS.New, tone: 'muted' },
   IN_PROGRESS: { label: TICKET_STATUS.InProgress, tone: 'orange' },
   DONE: { label: TICKET_STATUS.Done, tone: 'success' },
+  RESOLVED: { label: TICKET_STATUS.Done, tone: 'success' },
+  CLOSED: { label: TICKET_STATUS.Done, tone: 'success' },
 } satisfies Record<string, { label: string; tone: StatusDotTone }>
 
-const categories = new Map<string, string>(Object.values(TICKET_CATEGORY)
-  .map((category) => [mapUiCategoryToApiCode(category), category]))
+const filterStatuses = [
+  ['NEW', TICKET_STATUS.New],
+  ['IN_PROGRESS', TICKET_STATUS.InProgress],
+  ['DONE', TICKET_STATUS.Done],
+] as const
 
-const dateTime = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
-  hour: '2-digit', minute: '2-digit',
-})
+const filterCategories = Object.values(TICKET_CATEGORY).map(
+  (category): [string, string] => [mapUiCategoryToApiCode(category), category],
+)
+
+const categories = new Map<string, string>([
+  ...filterCategories,
+  ['GENERAL', 'Chung / Khác'],
+])
 
 const panel = 'min-w-0 rounded border border-border-subtle bg-[#101620]/80 backdrop-blur-sm'
 
@@ -61,7 +72,7 @@ function TicketDetail({
           <h2 className="break-words font-display text-2xl font-bold">{resource.data.title}</h2>
           <dl className="grid gap-1 text-sm text-text-secondary">
             <div><dt className="inline">Người đứng tên </dt><dd className="inline font-medium text-text-primary">{resource.data.ownerName}</dd></div>
-            <div><dt className="inline">Thời điểm tạo </dt><dd className="inline">{dateTime.format(new Date(resource.data.createdAt))}</dd></div>
+            <div><dt className="inline">Thời điểm tạo </dt><dd className="inline">{formatDateTimeVn(resource.data.createdAt)}</dd></div>
             {resource.data.roomName &&
               <div><dt className="inline">Phòng </dt><dd className="inline">{resource.data.roomName}</dd></div>}
             {resource.data.equipmentName &&
@@ -77,7 +88,7 @@ function TicketDetail({
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="font-semibold">{reply.authorName}</p>
                     <time dateTime={reply.createdAt} className="text-xs text-text-muted">
-                      {dateTime.format(new Date(reply.createdAt))}
+                      {formatDateTimeVn(reply.createdAt)}
                     </time>
                   </div>
                   <p className="whitespace-pre-wrap break-words text-text-secondary">{reply.content}</p>
@@ -134,14 +145,14 @@ export function SupportQueuePage() {
           goToPage(1)
         }}>
           <option value="">Tất cả trạng thái</option>
-          {Object.entries(statuses).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
+          {filterStatuses.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
         <select className={managementControl} aria-label="Lọc phiếu theo loại" value={category} onChange={(event) => {
           setCategory(event.target.value)
           goToPage(1)
         }}>
           <option value="">Tất cả loại phiếu</option>
-          {[...categories].map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          {filterCategories.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,4fr)]">

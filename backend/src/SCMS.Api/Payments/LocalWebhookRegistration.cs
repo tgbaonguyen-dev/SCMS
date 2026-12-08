@@ -24,6 +24,22 @@ public sealed class LocalWebhookRegistration : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        try
+        {
+            await RegisterAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Host shutdown while waiting for startup or helper termination.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Local webhook registration stopped");
+        }
+    }
+
+    private async Task RegisterAsync(CancellationToken stoppingToken)
+    {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = _lifetime.ApplicationStarted.Register(() => started.TrySetResult());
         await started.Task.WaitAsync(stoppingToken);
@@ -38,7 +54,7 @@ public sealed class LocalWebhookRegistration : BackgroundService
         }
 
         string script = Path.GetFullPath(Path.Combine(_environment.ContentRootPath, "..", "..", "..",
-            ".local", "payos-webhook", "start-webhook.ps1"));
+            "scripts", "payos-webhook", "start-webhook.ps1"));
         if (!File.Exists(script))
         {
             _logger.LogWarning("Local payOS webhook script was not found at {Path}", script);

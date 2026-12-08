@@ -2,28 +2,28 @@ id: UC09
 name: Đăng ký tài khoản hộ
 priority: Must Have
 actors: "Lễ tân (chính, quyền `member.register`); Dịch vụ Email (phụ)"
-summary: Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách xác minh OTP qua email và nhận mật khẩu tạm qua email, bắt buộc đổi khi đăng nhập lần đầu.
+summary: Lễ tân tạo tài khoản Học viên cho khách tại quầy. Khách nhận Email hướng dẫn để tự kích hoạt sau.
 trigger: Khách đến quầy muốn mua gói hoặc đăng ký lớp nhưng chưa có tài khoản. Lễ tân chọn "Thêm thành viên".
 pre:
   - Lễ tân đã đăng nhập và có quyền `member.register`.
   - Khách cung cấp Email và thông tin cá nhân.
 post:
-  - "Thành công: tài khoản Học viên ở trạng thái Hoạt động, có mã thành viên và mật khẩu tạm riêng do hệ thống sinh. Hệ thống ghi nhật ký. Lễ tân tiếp tục dùng phiên hiện tại."
+  - "Thành công: tài khoản Học viên Chưa kích hoạt được tạo, có mã thành viên. Thao tác được ghi nhật ký. Khách nhận Email hướng dẫn kích hoạt."
   - "Thất bại: không có tài khoản nào được tạo."
 refs: FR-1.2, FR-1.5
 main:
   - actor: Mở "Thành viên" và chọn "Thêm thành viên".
-    system: Hiển thị biểu mẫu Họ tên, Email, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Người liên hệ khẩn cấp và nút gửi OTP.
-  - actor: Nhập thông tin của khách và chọn gửi OTP.
+    system: Hiển thị biểu mẫu Họ tên, Email, Ngày sinh, Giới tính, Số điện thoại (tùy chọn), Người liên hệ khẩn cấp và nút "Lưu".
+  - actor: Nhập thông tin của khách và chọn "Lưu".
     system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.
   - actor: ""
     system: Tính tuổi theo ngày sinh. Dưới 16 tuổi thì kiểm tra đã có người liên hệ khẩn cấp. Kiểm tra Email chưa thuộc tài khoản nào (không phân biệt hoa thường).
   - actor: ""
-    system: Gửi OTP đến địa chỉ email của khách.
-  - actor: Khách nhập OTP nhận qua email.
-    system: Kiểm tra OTP và cho phép hoàn tất đăng ký khi xác minh thành công.
-  - actor: Lễ tân xác nhận tạo tài khoản.
-    system: Tạo tài khoản Hoạt động, lưu hồ sơ, sinh mã thành viên, gửi mật khẩu tạm qua email và ghi nhật ký. Lễ tân tiếp tục bán gói hoặc đăng ký lớp.
+    system: Tạo tài khoản Học viên Chưa kích hoạt, sinh mã thành viên, lưu hồ sơ, ghi nhật ký.
+  - actor: ""
+    system: Gửi Email hướng dẫn kích hoạt tới Email của khách.
+  - actor: ""
+    system: Báo "Đã thêm thành viên". Hiển thị hồ sơ thành viên mới gồm mã thành viên, trạng thái Chưa kích hoạt, nút "Bán gói" và "Đăng ký lớp".
 alt:
   - from: 1
     actor: Khi tra cứu ở UC10 không thấy thành viên, Lễ tân chọn "Thêm thành viên" từ kết quả tìm kiếm.
@@ -43,17 +43,17 @@ exc:
     system: Báo "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp", không lưu. Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: Khi lưu, Lễ tân nhập Email đã thuộc một tài khoản.
-    system: Báo "Email đã được đăng ký", không tạo tài khoản. Lễ tân sửa Email và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.
+    system: Báo "Email đã được đăng ký", không tạo tài khoản. Nếu đó là tài khoản Học viên thì kèm liên kết tới hồ sơ thành viên. Lễ tân sửa Email và quay lại bước 2 của luồng cơ bản, hoặc mở hồ sơ đã có và use case kết thúc.
   - from: 5
     actor: ""
-    system: Khi khách chưa nhận được OTP, nhập sai mã hoặc mã hết hạn, hệ thống cho phép thử lại hoặc gửi lại theo giới hạn OTP. Quay lại bước 4 của luồng cơ bản.
+    system: Khi gửi Email hướng dẫn kích hoạt, Dịch vụ Email báo lỗi. Tài khoản vẫn được tạo, thư hướng dẫn được xếp hàng gửi lại (NFR-18). Tiếp tục bước 6 của luồng cơ bản.
 rules:
-  - Chỉ tạo tài khoản sau khi xác minh đúng email và cấp mật khẩu tạm qua email. Bằng chứng xác minh chỉ được dùng một lần (FR-1.2).
+  - Tài khoản do Lễ tân tạo ở trạng thái Chưa kích hoạt. Khách tự kích hoạt bằng UC02 (FR-1.2).
   - Tài khoản Chưa kích hoạt không đăng nhập được, nhưng mua gói và đăng ký lớp tại quầy được (FR-1.2).
   - Email là định danh duy nhất (không phân biệt hoa thường). Mỗi Email chỉ thuộc một tài khoản.
   - Số điện thoại là thông tin liên hệ tùy chọn, không bắt buộc (FR-1.4).
   - Người dưới 16 tuổi bắt buộc có người liên hệ khẩn cấp (FR-1.5).
-  - Việc tạo tài khoản được ghi nhật ký theo người thực hiện. Học viên có thể đăng nhập ngay trên thiết bị của mình.
+  - Thư hướng dẫn kích hoạt gửi qua Email. Tạo tài khoản Học viên được ghi nhật ký.
   - Mã thành viên do hệ thống sinh theo dạng M + 6 chữ số, không đổi.
 data:
   - [Họ tên, Họ và tên đầy đủ, Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Nguyễn Thị Lan]
@@ -63,4 +63,3 @@ data:
   - [Số điện thoại, Thông tin liên hệ tùy chọn, Không, "10 chữ số, bắt đầu bằng 0", "0912345678"]
   - [Tên người liên hệ khẩn cấp, "", Có nếu dưới 16 tuổi, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Trần Văn Hùng]
   - [SĐT người liên hệ khẩn cấp, "", Có nếu dưới 16 tuổi, "10 chữ số, bắt đầu bằng 0", "0987654321"]
-  - [Mã OTP, Mã xác minh gửi đến email của khách, Có, "6 chữ số và còn hiệu lực", ""]
