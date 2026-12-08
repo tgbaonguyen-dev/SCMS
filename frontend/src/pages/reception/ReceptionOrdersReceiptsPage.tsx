@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -75,7 +76,13 @@ export function ReceptionOrdersReceiptsPage({
   onLoggedOut,
 }: ReceptionOrdersReceiptsPageProps) {
   const { showToast } = useToast()
-  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(initialTab)
+  const { hasPermission } = usePortalPermissionCheck()
+  const canCollectCash = hasPermission('payment.cash')
+  const canPrintReceipt = hasPermission('receipt.print')
+  const canVoidReceipt = hasPermission('receipt.void')
+  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(() =>
+    initialTab === 'invoices' && canPrintReceipt ? 'invoices' : 'orders',
+  )
 
   // Orders state
   const [orderDate, setOrderDate] = useState('')
@@ -130,6 +137,12 @@ export function ReceptionOrdersReceiptsPage({
 
   const loadInvoices = useCallback(
     async (signal?: AbortSignal) => {
+      if (!canPrintReceipt) {
+        setInvoices([])
+        setInvoicesTotal(0)
+        setIsLoadingInvoices(false)
+        return
+      }
       if (fromDate && toDate && fromDate > toDate) {
         setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
         return
@@ -158,7 +171,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [fromDate, toDate],
+    [canPrintReceipt, fromDate, toDate],
   )
 
   useEffect(() => {
@@ -402,7 +415,7 @@ export function ReceptionOrdersReceiptsPage({
                           </td>
                           <td className="py-[12px] pl-[10px] text-right">
                             <div className="flex justify-end gap-[8px]">
-                              {order.status === 'PENDING' && (
+                              {order.status === 'PENDING' && canCollectCash && (
                                 <Button
                                   type="button"
                                   variant="primary"
@@ -411,7 +424,7 @@ export function ReceptionOrdersReceiptsPage({
                                   Thu tiền mặt
                                 </Button>
                               )}
-                              {order.status === 'PAID' && order.invoiceId && (
+                              {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
                                 <Button
                                   type="button"
                                   variant="secondary"
@@ -513,18 +526,20 @@ export function ReceptionOrdersReceiptsPage({
                               >
                                 Chi tiết
                               </Button>
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                isLoading={downloadingInvoiceId === inv.id}
-                                loadingText="Đang tải..."
-                                onClick={() => {
-                                  void handleDownloadPdf(inv.id, inv)
-                                }}
-                              >
-                                Tải PDF
-                              </Button>
-                              {inv.status === 'ISSUED' && (
+                              {canPrintReceipt && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  isLoading={downloadingInvoiceId === inv.id}
+                                  loadingText="Đang tải..."
+                                  onClick={() => {
+                                    void handleDownloadPdf(inv.id, inv)
+                                  }}
+                                >
+                                  Tải PDF
+                                </Button>
+                              )}
+                              {inv.status === 'ISSUED' && canVoidReceipt && (
                                 <Button
                                   type="button"
                                   variant="secondary"
@@ -609,19 +624,21 @@ export function ReceptionOrdersReceiptsPage({
                   </dd>
                 </div>
               </dl>
-              <div className="flex justify-end gap-[10px]">
-                <Button
-                  type="button"
-                  variant="primary"
-                  isLoading={downloadingInvoiceId === detailInvoice.id}
-                  loadingText="Đang tải PDF..."
-                  onClick={() => {
-                    void handleDownloadPdf(detailInvoice.id, detailInvoice)
-                  }}
-                >
-                  IN / TẢI PDF KHỔ A5
-                </Button>
-              </div>
+              {canPrintReceipt && (
+                <div className="flex justify-end gap-[10px]">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    isLoading={downloadingInvoiceId === detailInvoice.id}
+                    loadingText="Đang tải PDF..."
+                    onClick={() => {
+                      void handleDownloadPdf(detailInvoice.id, detailInvoice)
+                    }}
+                  >
+                    IN / TẢI PDF KHỔ A5
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         )}

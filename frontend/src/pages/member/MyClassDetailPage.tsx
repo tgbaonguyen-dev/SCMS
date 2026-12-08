@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -471,6 +472,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         getPublicClassDetailApi(selectedClassId, controller.signal),
       ]).then(([summaryRes, classDetailRes]) => {
         if (controller.signal.aborted) return
+        if (summaryRes.status === 'rejected' && reportAccessDenied(summaryRes.reason)) return
         const summary = summaryRes.status === 'fulfilled' ? summaryRes.value : null
         const detail = classDetailRes.status === 'fulfilled' ? classDetailRes.value : null
         if (!summary && !detail) return

@@ -3,6 +3,7 @@ import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadInvoicePdfApi,
@@ -123,6 +124,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         }
       } catch (err) {
         if (!signal?.aborted) {
+          if (reportAccessDenied(err)) return
           setErrorMsg(err instanceof Error ? err.message : 'Không thể tải danh sách biên nhận.')
         }
       } finally {

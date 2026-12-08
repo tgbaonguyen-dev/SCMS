@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -130,6 +131,7 @@ function CheckoutScreen({
         },
         (error: unknown) => {
           if (controller.signal.aborted) return
+          if (reportAccessDenied(error)) return
           setRead({
             key: previewKey,
             status: 'error',

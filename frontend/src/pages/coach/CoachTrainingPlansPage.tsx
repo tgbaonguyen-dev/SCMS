@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { Button } from '@/components/ui/Button'
@@ -243,17 +244,20 @@ export function CoachTrainingPlansPage({
     })
   }, [highlightPlanId, plans])
 
+  const { hasPermission } = usePortalPermissionCheck()
   const isCoachUser = session?.user.role === USER_ROLE.Coach
+  const canManagePlans = isCoachUser && hasPermission('plan.manage')
+  const canUseAi = isCoachUser && hasPermission('ai.recommend')
 
   /** Mutations are Coach-only (manager is read-only) and blocked on finished/cancelled classes. */
   const canMutatePlan = useCallback(
     (plan: CoachTrainingPlan): boolean => {
-      if (!isCoachUser) return false
+      if (!canManagePlans) return false
       const cls = coachClasses.find((c) => c.id === plan.classId)
       if (!cls) return false
       return !READ_ONLY_CLASS_STATUSES.has((cls.status ?? '').toUpperCase())
     },
-    [coachClasses, isCoachUser],
+    [canManagePlans, coachClasses],
   )
 
   const classPlans = useMemo(
@@ -512,7 +516,7 @@ export function CoachTrainingPlansPage({
                         ? `ẨN LỊCH SỬ (${versions.length})`
                         : 'LỊCH SỬ PHIÊN BẢN'}
                     </Button>
-                    {isCoachUser && (
+                    {canUseAi && (
                       <Button
                         type="button"
                         variant="secondary"
@@ -626,28 +630,28 @@ export function CoachTrainingPlansPage({
       onLoggedOut={onLoggedOut}
       headerAction={
         <div className="flex flex-wrap items-center gap-[8px]">
-          {isCoachUser && (
-            <>
-              <Button
-                type="button"
-                variant="primary"
-                disabled={coachClasses.length === 0}
-                onClick={openCreateModal}
-              >
-                + TẠO KẾ HOẠCH MỚI
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() =>
-                  onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS, {
-                    classId: selectedClassId || coachClasses[0]?.id || '',
-                  })
-                }
-              >
-                GỢI Ý BÀI TẬP AI
-              </Button>
-            </>
+          {canManagePlans && (
+            <Button
+              type="button"
+              variant="primary"
+              disabled={coachClasses.length === 0}
+              onClick={openCreateModal}
+            >
+              + TẠO KẾ HOẠCH MỚI
+            </Button>
+          )}
+          {canUseAi && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS, {
+                  classId: selectedClassId || coachClasses[0]?.id || '',
+                })
+              }
+            >
+              GỢI Ý BÀI TẬP AI
+            </Button>
           )}
         </div>
       }
@@ -782,7 +786,7 @@ export function CoachTrainingPlansPage({
               XÓA BỘ LỌC
             </Button>
           )}
-          {isCoachUser && coachClasses.length > 0 && (
+          {canManagePlans && coachClasses.length > 0 && (
             <Button type="button" variant="primary" onClick={openCreateModal}>
               + TẠO KẾ HOẠCH ĐẦU TIÊN
             </Button>

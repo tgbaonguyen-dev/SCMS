@@ -5,6 +5,7 @@ import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -77,6 +78,7 @@ export function QrPaymentPage({ orderId, onNavigate, onLoggedOut }: QrPaymentPag
         }
       } catch (err) {
         if (!signal?.aborted) {
+          if (reportAccessDenied(err)) return
           setErrorMsg(
             err instanceof Error ? err.message : 'Không thể tải thông tin đơn thanh toán.',
           )
