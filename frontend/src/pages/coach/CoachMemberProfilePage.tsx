@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
@@ -69,7 +70,14 @@ export function CoachMemberProfilePage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   /** FR-4.11: only the Coach writes (messages, progress notes, body measurements). Manager keeps read-only access. */
+  const { hasPermission } = usePortalPermissionCheck()
   const isCoachUser = session?.user.role === USER_ROLE.Coach
+  const canViewInjury = hasPermission('injury.view')
+  const canViewHealth = hasPermission('health.view')
+  const canWriteProgressNote = isCoachUser && hasPermission('progress.note')
+  const canRecordHealth = isCoachUser && hasPermission('health.record')
+  const canSendMessage = isCoachUser && hasPermission('message.send')
+  const canReadMeasurements = canViewHealth || canRecordHealth
 
   // Progress note form
   const [newNoteContent, setNewNoteContent] = useState('')
@@ -200,7 +208,9 @@ export function CoachMemberProfilePage({
             { memberId: selectedMemberId, page: 1, pageSize: 30 },
             signal,
           ),
-          getBodyMeasurementsApi(selectedMemberId, undefined, signal),
+          canReadMeasurements
+            ? getBodyMeasurementsApi(selectedMemberId, undefined, signal)
+            : Promise.resolve([]),
         ])
         if (signal?.aborted || contextRef.current !== requestedKey) return
         setProfile(prof)
@@ -213,7 +223,7 @@ export function CoachMemberProfilePage({
         setMemberLoading(false)
       }
     },
-    [selectedClassId, selectedMemberId],
+    [canReadMeasurements, selectedClassId, selectedMemberId],
   )
 
   useEffect(() => {
@@ -229,7 +239,7 @@ export function CoachMemberProfilePage({
 
   const handleAddNote = async (event: FormEvent) => {
     event.preventDefault()
-    if (!isCoachUser || !selectedClassId || !selectedMemberId || !newNoteContent.trim() || isSavingNote) return
+    if (!canWriteProgressNote || !selectedClassId || !selectedMemberId || !newNoteContent.trim() || isSavingNote) return
     // The draft on screen belongs to this context; capture it so a later member switch cannot change the target.
     const ctx = contextRef.current
     const classIdAtSubmit = selectedClassId
@@ -260,7 +270,7 @@ export function CoachMemberProfilePage({
   }
 
   const handleSaveEditNote = async () => {
-    if (!isCoachUser || !editingNoteId || !editingNoteContent.trim() || isSavingNote) return
+    if (!canWriteProgressNote || !editingNoteId || !editingNoteContent.trim() || isSavingNote) return
     const ctx = contextRef.current
     const noteId = editingNoteId
     setIsSavingNote(true)
@@ -283,7 +293,7 @@ export function CoachMemberProfilePage({
   }
 
   const handleDeleteNote = async (id: number) => {
-    if (!isCoachUser || isDeleting) return
+    if (!canWriteProgressNote || isDeleting) return
     const ctx = contextRef.current
     setIsDeleting(true)
     try {
@@ -308,7 +318,7 @@ export function CoachMemberProfilePage({
 
   /** Mirrors the server rule: only the author, and only within 24h of creation. The server still enforces it. */
   const canModifyNote = (n: BackendProgressNoteDto): boolean => {
-    if (!isCoachUser || String(n.coachId) !== String(session?.user.id)) return false
+    if (!canWriteProgressNote || String(n.coachId) !== String(session?.user.id)) return false
     return nowMs - new Date(n.createdAt).getTime() <= 24 * 60 * 60 * 1000
   }
 
@@ -320,7 +330,7 @@ export function CoachMemberProfilePage({
 
   const handleSaveMeasurement = async (event: FormEvent) => {
     event.preventDefault()
-    if (!isCoachUser || !selectedMemberId || isSavingMeasure) return
+    if (!canRecordHealth || !selectedMemberId || isSavingMeasure) return
     const { payload, errors } = buildMeasurementPayload(measureForm)
     setMeasureErrors(errors)
     if (!payload) return
@@ -358,7 +368,7 @@ export function CoachMemberProfilePage({
   }
 
   const handleDeleteMeasurement = async (id: number) => {
-    if (!isCoachUser || isDeleting) return
+    if (!canRecordHealth || isDeleting) return
     const ctx = contextRef.current
     setIsDeleting(true)
     try {
@@ -392,7 +402,7 @@ export function CoachMemberProfilePage({
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
-        isCoachUser && selectedClass && selectedMemberId ? (
+        canSendMessage && selectedClass && selectedMemberId ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
             Gửi tin / BTVN riêng
           </Button>
@@ -501,48 +511,52 @@ export function CoachMemberProfilePage({
               )}
             </div>
 
-            {profile.hasHealthFlag ? (
-              <InlineBanner
-                variant="warning"
-                title="CẢNH BÁO SỨC KHỎE PAR-Q+"
-                description={`${profile.healthNote || 'Học viên có câu trả lời "Có" trong bảng sàng lọc PAR-Q+.'}${profile.injuryNote ? ` Ghi chú chấn thương: ${profile.injuryNote}` : ''}`}
-              />
-            ) : profile.injuryNote ? (
-              <InlineBanner
-                variant="info"
-                title="Ghi chú chấn thương"
-                description={profile.injuryNote}
-              />
-            ) : null}
+            {canViewInjury && (
+              <>
+                {profile.hasHealthFlag ? (
+                  <InlineBanner
+                    variant="warning"
+                    title="CẢNH BÁO SỨC KHỎE PAR-Q+"
+                    description={`${profile.healthNote || 'Học viên có câu trả lời "Có" trong bảng sàng lọc PAR-Q+.'}${profile.injuryNote ? ` Ghi chú chấn thương: ${profile.injuryNote}` : ''}`}
+                  />
+                ) : profile.injuryNote ? (
+                  <InlineBanner
+                    variant="info"
+                    title="Ghi chú chấn thương"
+                    description={profile.injuryNote}
+                  />
+                ) : null}
 
-            <details
-              className="rounded-[6px] border border-border-default bg-bg-elevated p-[14px]"
-              data-testid="parq-details"
-            >
-              <summary className="cursor-pointer font-sans text-[13px] font-semibold text-text-primary">
-                Chi tiết 9 câu sàng lọc sức khỏe PAR-Q+
-              </summary>
-              <ol className="mt-[12px] flex flex-col gap-[8px]">
-                {PAR_Q_QUESTIONS.map((item, index) => {
-                  const answer = profile.healthDeclaration?.[index]
-                  const label =
-                    answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời / không áp dụng'
-                  return (
-                    <li
-                      key={item.key}
-                      className="flex flex-wrap items-start justify-between gap-[8px] font-sans text-[13px] leading-[1.5] text-text-secondary"
-                    >
-                      <span>
-                        {index + 1}. {item.question}
-                      </span>
-                      <strong className={answer === true ? 'text-status-warning' : 'text-text-primary'}>
-                        {label}
-                      </strong>
-                    </li>
-                  )
-                })}
-              </ol>
-            </details>
+                <details
+                  className="rounded-[6px] border border-border-default bg-bg-elevated p-[14px]"
+                  data-testid="parq-details"
+                >
+                  <summary className="cursor-pointer font-sans text-[13px] font-semibold text-text-primary">
+                    Chi tiết 9 câu sàng lọc sức khỏe PAR-Q+
+                  </summary>
+                  <ol className="mt-[12px] flex flex-col gap-[8px]">
+                    {PAR_Q_QUESTIONS.map((item, index) => {
+                      const answer = profile.healthDeclaration?.[index]
+                      const label =
+                        answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời / không áp dụng'
+                      return (
+                        <li
+                          key={item.key}
+                          className="flex flex-wrap items-start justify-between gap-[8px] font-sans text-[13px] leading-[1.5] text-text-secondary"
+                        >
+                          <span>
+                            {index + 1}. {item.question}
+                          </span>
+                          <strong className={answer === true ? 'text-status-warning' : 'text-text-primary'}>
+                            {label}
+                          </strong>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </details>
+              </>
+            )}
           </section>
         )}
 
@@ -575,7 +589,7 @@ export function CoachMemberProfilePage({
         {/* TAB 1: PROGRESS NOTES */}
         {activeTab === 'notes' && (
           <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            {isCoachUser ? (
+            {canWriteProgressNote ? (
             <form
               onSubmit={(e) => {
                 void handleAddNote(e)
@@ -694,7 +708,7 @@ export function CoachMemberProfilePage({
         {/* TAB 2: BODY MEASUREMENTS */}
         {activeTab === 'measurements' && (
           <section className="flex flex-col gap-[20px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            {isCoachUser ? (
+            {canRecordHealth ? (
             <form
               onSubmit={(e) => {
                 void handleSaveMeasurement(e)
@@ -835,7 +849,7 @@ export function CoachMemberProfilePage({
                             .join(' · ') || '—'}
                         </td>
                         <td className="py-[10px] pl-[8px] text-right">
-                          {!isCoachUser ? (
+                          {!canRecordHealth ? (
                             <span className="text-[11px] text-text-muted">Chỉ xem</span>
                           ) : m.canEdit ? (
                             <div className="flex justify-end gap-[8px]">
@@ -898,7 +912,7 @@ export function CoachMemberProfilePage({
           }}
         />
 
-        {isCoachUser && isMessageModalOpen && selectedClass && selectedMemberId && (
+        {canSendMessage && isMessageModalOpen && selectedClass && selectedMemberId && (
           <SendClassMessageModal
             classId={selectedClass.id}
             className={selectedClass.name}

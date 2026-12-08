@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -52,6 +53,9 @@ export function ReceptionNeedsActionPage({
   onLoggedOut,
 }: ReceptionNeedsActionPageProps) {
   const { showToast } = useToast()
+  const { hasPermission } = usePortalPermissionCheck()
+  const canResolvePayment = hasPermission('payment.resolve')
+  const canRecordRefund = hasPermission('refund.record')
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -295,7 +299,7 @@ export function ReceptionNeedsActionPage({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-[8px]">
-                      {item.type === 'NEEDS_ACTION' && (
+                      {item.type === 'NEEDS_ACTION' && canResolvePayment && (
                         <>
                           <Button
                             type="button"
@@ -326,20 +330,22 @@ export function ReceptionNeedsActionPage({
                           </Button>
                         </>
                       )}
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={isBusy}
-                        onClick={() => {
-                          setRefundTarget(item)
-                          setRefundAmount(String(item.receivedAmount))
-                          setRefundReferenceCode('')
-                          setRefundReason(item.reason)
-                          setErrorMsg(null)
-                        }}
-                      >
-                        Ghi nhận đã hoàn tiền
-                      </Button>
+                      {canRecordRefund && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setRefundTarget(item)
+                            setRefundAmount(String(item.receivedAmount))
+                            setRefundReferenceCode('')
+                            setRefundReason(item.reason)
+                            setErrorMsg(null)
+                          }}
+                        >
+                          Ghi nhận đã hoàn tiền
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </article>

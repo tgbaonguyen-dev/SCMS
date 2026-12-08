@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import {
   GENDER,
@@ -118,6 +119,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
+        if (reportAccessDenied(error)) return
         if (error instanceof ApiError && error.status === 404) {
           setLoadStatus({ kind: 'empty' })
           return
