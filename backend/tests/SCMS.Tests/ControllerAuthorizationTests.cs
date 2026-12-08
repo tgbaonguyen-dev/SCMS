@@ -113,6 +113,7 @@ public class ControllerAuthorizationTests :
     }
 
     [Theory]
+    [InlineData("GET", "/api/permissions/matrix")]
     [InlineData("GET", "/api/sports")]
     [InlineData("POST", "/api/sports")]
     [InlineData("GET", "/api/classes")]
@@ -183,6 +184,42 @@ public class ControllerAuthorizationTests :
         await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", coachToken, HttpStatusCode.OK);
         await AssertStatusAsync(HttpMethod.Get, "/api/membership-plans", receptionistToken, HttpStatusCode.OK);
         await AssertStatusAsync(HttpMethod.Get, "/api/reviews", managerToken, HttpStatusCode.OK);
+    }
+
+    [PostgresFact]
+    public async Task ManagerCanReadChangeAndRestoreRolePermissions()
+    {
+        const string path = "/api/permissions/roles/COACH";
+        string manager = await SeedAndLoginAsync("matrix.manager@example.test", RoleCodes.Manager, 1);
+        string coach = await SeedAndLoginAsync("matrix.coach@example.test", RoleCodes.Coach, 2);
+        using var read = new HttpRequestMessage(HttpMethod.Get, "/api/permissions/matrix");
+        read.Headers.Authorization = new AuthenticationHeaderValue("Bearer", manager);
+        using var response = await _pgFixture.Client.SendAsync(read);
+        response.EnsureSuccessStatusCode();
+        var matrix = await response.Content.ReadFromJsonAsync<List<PermissionMatrixRow>>();
+        Assert.Equal(35, matrix!.Count);
+        Assert.True(matrix.Single(r => r.Code == "attendance.own").Roles["COACH"].IsCore);
+        Assert.False(matrix.Single(r => r.Code == "member.view").Roles.ContainsKey("COACH"));
+        var defaults = matrix.Where(r => r.Roles.TryGetValue("COACH", out var cell) && cell.IsDefault)
+            .Select(r => r.Code).ToArray();
+        var update = new { enabledPermissionCodes = defaults.Append("report.class") };
+        await AssertStatusAsync(HttpMethod.Put, path, coach, HttpStatusCode.Forbidden, update);
+        await AssertStatusAsync(HttpMethod.Put, "/api/permissions/roles/MANAGER", manager, HttpStatusCode.BadRequest, update);
+        await AssertStatusAsync(HttpMethod.Put, path, manager, HttpStatusCode.BadRequest,
+            new { enabledPermissionCodes = defaults.Where(code => code != "attendance.own") });
+        await AssertStatusAsync(HttpMethod.Put, path, manager, HttpStatusCode.BadRequest,
+            new { enabledPermissionCodes = defaults.Where(code => code != "health.view") });
+        await AssertStatusAsync(HttpMethod.Put, path, manager, HttpStatusCode.BadRequest,
+            new { enabledPermissionCodes = defaults.Append("member.view") });
+
+        await AssertStatusAsync(HttpMethod.Put, path, manager, HttpStatusCode.OK, update);
+        await AssertStatusAsync(HttpMethod.Put, path, manager, HttpStatusCode.OK, update);
+        await AssertStatusAsync(HttpMethod.Get, "/api/reports/classes", coach, HttpStatusCode.OK);
+        await AssertStatusAsync(HttpMethod.Post, path + "/reset-defaults", manager, HttpStatusCode.OK);
+        await AssertStatusAsync(HttpMethod.Get, "/api/reports/classes", coach, HttpStatusCode.Forbidden);
+        int auditCount = await _pgFixture.CountAsync(
+            "SELECT count(*) FROM audit_logs WHERE action = 'UPDATE_ROLE_PERMISSIONS' AND entity_code = 'COACH'");
+        Assert.Equal(2, auditCount);
     }
 
     private async Task<string> SeedAndLoginAsync(string email, string roleCode, short roleId)

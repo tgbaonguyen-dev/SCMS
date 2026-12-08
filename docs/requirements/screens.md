@@ -107,7 +107,7 @@
 | G17 | Cấu hình hệ thống | Các nhóm cấu hình, giờ mở cửa | UC41 |
 | G18 | Đánh giá lớp và Huấn luyện viên | Danh sách đánh giá chi tiết | UC48 |
 
-G02–G04 đã có giao diện Quản lý. Tích hợp danh sách và hồ sơ thành viên, nhân sự chờ SCMS-21. Lưu phân quyền chờ SCMS-18. SCMS-26 là CRUD danh mục gói thành viên.
+G02–G04 đã có giao diện Quản lý. Tích hợp danh sách và hồ sơ thành viên, nhân sự chờ SCMS-21. G04 đọc ma trận quyền từ API, cho xem trước và xác nhận lưu hoặc khôi phục mặc định theo vai trò. SCMS-26 là CRUD danh mục gói thành viên.
 
 Quản lý cũng dùng được các màn hình của Lễ tân (R01–R11) và màn hình phiếu hỗ trợ.
 
