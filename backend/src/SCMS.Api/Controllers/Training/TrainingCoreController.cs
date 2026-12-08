@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Training.Core;
@@ -19,17 +20,17 @@ public class TrainingCoreController : ControllerBase
         _trainingService = trainingService;
     }
 
-    // TODO: tighten to attendance.own / attendance.on_behalf once dynamic RBAC (UC13) merges.
     [HttpGet("sessions/{sessionId:int}/attendances")]
     [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
+    [RequirePermission("attendance.own", "attendance.on_behalf")]
     public async Task<ActionResult<SessionAttendanceResponse>> GetAttendances(int sessionId, CancellationToken ct)
     {
         return Ok(await _trainingService.GetSessionAttendancesAsync(sessionId, ct));
     }
 
-    // TODO: tighten to attendance.own / attendance.on_behalf once dynamic RBAC (UC13) merges.
     [HttpPut("sessions/{sessionId:int}/attendances")]
     [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
+    [RequirePermission("attendance.own", "attendance.on_behalf")]
     public async Task<ActionResult<SessionAttendanceResponse>> SaveAttendances(
         int sessionId,
         [FromBody] SaveAttendancesRequest request,
@@ -38,17 +39,17 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.SaveSessionAttendancesAsync(sessionId, request, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("attendance.own")] once dynamic RBAC (UC13) merges.
     [HttpGet("sessions/{sessionId:int}/results")]
     [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("attendance.own")]
     public async Task<ActionResult<SessionResultsResponse>> GetResults(int sessionId, CancellationToken ct)
     {
         return Ok(await _trainingService.GetSessionResultsAsync(sessionId, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("attendance.own")] once dynamic RBAC (UC13) merges.
     [HttpPut("sessions/{sessionId:int}/results")]
     [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("attendance.own")]
     public async Task<ActionResult<SessionResultsResponse>> SaveResults(
         int sessionId,
         [FromBody] SaveSessionResultsRequest request,
@@ -57,9 +58,9 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.SaveSessionResultsAsync(sessionId, request, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpGet("classes/{classId:int}/training-plans")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("plan.manage", AllowMember = true)]
     public async Task<ActionResult<IReadOnlyList<TrainingPlanDto>>> GetTrainingPlans(
         int classId,
         [FromQuery] int? memberId,
@@ -69,9 +70,9 @@ public class TrainingCoreController : ControllerBase
     }
 
     // FR-4.11: only Coach writes training plans; Manager has read-only oversight.
-    // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpPost("classes/{classId:int}/training-plans")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("plan.manage")]
     public async Task<ActionResult<TrainingPlanDto>> CreateTrainingPlan(
         int classId,
         [FromBody] CreateTrainingPlanRequest request,
@@ -82,9 +83,9 @@ public class TrainingCoreController : ControllerBase
     }
 
     // FR-4.11: only Coach updates training plans; Manager has read-only oversight.
-    // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpPut("training-plans/{id:int}")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("plan.manage")]
     public async Task<ActionResult<TrainingPlanDto>> UpdateTrainingPlan(
         int id,
         [FromBody] UpdateTrainingPlanRequest request,
@@ -94,18 +95,18 @@ public class TrainingCoreController : ControllerBase
     }
 
     // FR-4.11: only Coach deletes training plans; Manager has read-only oversight.
-    // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpDelete("training-plans/{id:int}")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("plan.manage")]
     public async Task<IActionResult> DeleteTrainingPlan(int id, CancellationToken ct)
     {
         await _trainingService.DeleteTrainingPlanAsync(id, ct);
         return NoContent();
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     [HttpGet("training-plans/{id:int}/versions")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("plan.manage", AllowMember = true)]
     public async Task<ActionResult<IReadOnlyList<TrainingPlanVersionDto>>> GetTrainingPlanVersions(
         int id,
         CancellationToken ct)
@@ -113,9 +114,9 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.GetTrainingPlanVersionsAsync(id, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpGet("classes/{classId:int}/progress-notes")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("progress.note", AllowMember = true)]
     public async Task<ActionResult<PagedResult<ProgressNoteDto>>> GetProgressNotes(
         int classId,
         [FromQuery] int? memberId,
@@ -127,9 +128,9 @@ public class TrainingCoreController : ControllerBase
     }
 
     // FR-4.11: only Coach creates/edits/deletes progress notes; Manager has read-only oversight.
-    // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpPost("classes/{classId:int}/progress-notes")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("progress.note")]
     public async Task<ActionResult<ProgressNoteDto>> CreateProgressNote(
         int classId,
         [FromBody] CreateProgressNoteRequest request,
@@ -139,9 +140,9 @@ public class TrainingCoreController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpPut("progress-notes/{id:int}")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("progress.note")]
     public async Task<ActionResult<ProgressNoteDto>> UpdateProgressNote(
         int id,
         [FromBody] UpdateProgressNoteRequest request,
@@ -150,19 +151,19 @@ public class TrainingCoreController : ControllerBase
         return Ok(await _trainingService.UpdateProgressNoteAsync(id, request, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
     [HttpDelete("progress-notes/{id:int}")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("progress.note")]
     public async Task<IActionResult> DeleteProgressNote(int id, CancellationToken ct)
     {
         await _trainingService.DeleteProgressNoteAsync(id, ct);
         return NoContent();
     }
 
-    // UC45 step 1: coach opens one member of the class (basic info, training goal, health warning).
-    // TODO: tighten Coach callers to [RequirePermission("progress.note")] once dynamic RBAC (UC13) merges.
+    // UC45 step 1: coach opens one member of the class (InjuryNote and PAR-Q+ fields are masked in service per injury.view / health.view).
     [HttpGet("classes/{classId:int}/members/{memberId:int}")]
     [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("progress.note", "health.view", "injury.view")]
     public async Task<ActionResult<ClassMemberProfileDto>> GetClassMemberProfile(
         int classId,
         int memberId,

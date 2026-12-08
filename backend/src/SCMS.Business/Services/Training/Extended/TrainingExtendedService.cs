@@ -35,6 +35,7 @@ public class TrainingExtendedService : ITrainingExtendedService
     private readonly IValidator<SaveBodyMeasurementRequest> _bodyValidator;
     private readonly IValidator<SendCoachMessageRequest> _messageValidator;
     private readonly ILogger<TrainingExtendedService> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public TrainingExtendedService(
         ITrainingExtendedRepository extendedRepository,
@@ -47,7 +48,8 @@ public class TrainingExtendedService : ITrainingExtendedService
         ICurrentUserAccessor currentUser,
         IValidator<SaveBodyMeasurementRequest> bodyValidator,
         IValidator<SendCoachMessageRequest> messageValidator,
-        ILogger<TrainingExtendedService> logger)
+        ILogger<TrainingExtendedService> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _extendedRepository = extendedRepository;
         _coreRepository = coreRepository;
@@ -60,6 +62,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         _bodyValidator = bodyValidator;
         _messageValidator = messageValidator;
         _logger = logger;
+        _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
     }
 
     public async Task<PagedResult<CoachMessageDto>> GetClassMessagesAsync(
@@ -107,6 +110,12 @@ public class TrainingExtendedService : ITrainingExtendedService
         if (_currentUser.RoleCode == RoleCodes.Coach && cls.CoachId != _currentUser.UserId)
         {
             throw new ForbiddenException("Bạn chỉ có quyền gửi tin nhắn cho lớp học mình phụ trách.");
+        }
+
+        if (request.SendEmail && _currentUser.RoleCode == RoleCodes.Coach &&
+            !await _permissionChecker.HasPermissionAsync("message.email", ct))
+        {
+            throw new ForbiddenException("Bạn không có quyền gửi kèm email cho học viên.");
         }
 
         if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft)

@@ -32,6 +32,7 @@ public class ClassService : IClassService
     private readonly IValidator<ChangeClassCoachRequest> _changeCoachValidator;
     private readonly IValidator<CancelClassRequest> _cancelClassValidator;
     private readonly ILogger<ClassService> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public ClassService(
         IClassRepository classRepository,
@@ -46,7 +47,8 @@ public class ClassService : IClassService
         IValidator<UpdateClassRequest> updateValidator,
         IValidator<ChangeClassCoachRequest> changeCoachValidator,
         IValidator<CancelClassRequest> cancelClassValidator,
-        ILogger<ClassService> logger)
+        ILogger<ClassService> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _classRepository = classRepository;
         _courseRepository = courseRepository;
@@ -61,6 +63,7 @@ public class ClassService : IClassService
         _changeCoachValidator = changeCoachValidator;
         _cancelClassValidator = cancelClassValidator;
         _logger = logger;
+        _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
     }
 
     public async Task<PagedResult<ClassListItemDto>> GetListAsync(
@@ -98,6 +101,12 @@ public class ClassService : IClassService
         bool isManager = _currentUser.RoleCode == RoleCodes.Manager;
         bool isClassCoach = _currentUser.RoleCode == RoleCodes.Coach && cls.CoachId == _currentUser.UserId;
 
+        if (_currentUser.RoleCode == RoleCodes.Receptionist &&
+            !await _permissionChecker.HasPermissionAsync("class.roster_all", ct))
+        {
+            throw new ForbiddenException("Bạn không có quyền xem danh sách học viên mọi lớp.");
+        }
+
         // UC34: a coach may only open classes they own or where they substitute at least one session.
         // Managers and receptionists (class.roster_all) keep access to every class.
         if (_currentUser.RoleCode == RoleCodes.Coach && !isClassCoach)
@@ -123,8 +132,10 @@ public class ClassService : IClassService
                 && ScheduleTimeHelper.ToVietnamDate(s.StartsAt) == todayVn);
         }
 
-        bool includeHealth = isManager || isClassCoach || isSubstituteToday;
-        return ClassDetailDto.From(cls, includeHealth);
+        bool includeMemberSensitive = isManager || isClassCoach || isSubstituteToday;
+        bool includeHealthFlag = isManager || (includeMemberSensitive && await _permissionChecker.HasPermissionAsync("health.view", ct));
+        bool includeInjuryNote = isManager || (includeMemberSensitive && await _permissionChecker.HasPermissionAsync("injury.view", ct));
+        return ClassDetailDto.From(cls, includeMemberSensitive, includeHealthFlag, includeInjuryNote);
     }
 
     public async Task<IReadOnlyList<EligibleRoomDto>> GetEligibleRoomsAsync(

@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SCMS.Business.Common.AI;
+using SCMS.Business.Common.Auth;
 using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
@@ -37,6 +38,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         // Identity & authentication services
+        services.AddMemoryCache();
+        services.AddScoped<IPermissionChecker, PermissionChecker>();
         services.AddScoped<RolePermissionService>();
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
         services.AddSingleton(TimeProvider.System);

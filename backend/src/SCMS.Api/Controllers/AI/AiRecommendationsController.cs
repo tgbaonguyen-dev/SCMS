@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using SCMS.Api.Authentication;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Training.Core;
@@ -21,17 +22,17 @@ public class AiRecommendationsController : ControllerBase
         _extendedService = extendedService;
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpGet("quota")]
+    [RequirePermission("ai.recommend")]
     public async Task<ActionResult<AiQuotaDto>> GetQuota(CancellationToken ct)
     {
         return Ok(await _extendedService.GetAiQuotaAsync(ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     // FR-4.11: Manager is read-only on training/AI writes.
     [HttpPost]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("ai.recommend")]
     [EnableRateLimiting("ai")]
     public async Task<ActionResult<AiRecommendationDto>> Create(
         [FromBody] CreateAiRecommendationRequest request,
@@ -41,8 +42,8 @@ public class AiRecommendationsController : ControllerBase
         return StatusCode(StatusCodes.Status202Accepted, created);
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpGet]
+    [RequirePermission("ai.recommend")]
     public async Task<ActionResult<PagedResult<AiRecommendationDto>>> GetList(
         [FromQuery] int? classId,
         [FromQuery] int? page,
@@ -52,17 +53,18 @@ public class AiRecommendationsController : ControllerBase
         return Ok(await _extendedService.GetAiRecommendationsAsync(classId, page, pageSize, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] once dynamic RBAC (UC13) merges.
     [HttpGet("{id:int}")]
+    [RequirePermission("ai.recommend")]
     public async Task<ActionResult<AiRecommendationDto>> GetById(int id, CancellationToken ct)
     {
         return Ok(await _extendedService.GetAiRecommendationByIdAsync(id, ct));
     }
 
-    // TODO: tighten Coach callers to [RequirePermission("ai.recommend")] + [RequirePermission("plan.manage")] once dynamic RBAC (UC13) merges.
     // FR-4.11: Manager is read-only on training plans.
     [HttpPost("{id:int}/apply")]
     [Authorize(Roles = RoleCodes.Coach)]
+    [RequirePermission("ai.recommend")]
+    [RequirePermission("plan.manage")]
     public async Task<ActionResult<TrainingPlanDto>> Apply(
         int id,
         [FromBody] ApplyAiRecommendationRequest request,

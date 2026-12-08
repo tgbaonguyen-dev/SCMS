@@ -21,5 +21,11 @@ public class RolePermissionRepository
         => _db.RolePermissions.Include(p => p.Permission).Where(p => p.Role.Code == roleCode)
             .OrderBy(p => p.PermissionId).ToListAsync(ct);
 
+    public Task<List<string>> GetEnabledCodesByRoleAsync(string roleCode, CancellationToken ct = default)
+        => _db.RolePermissions.AsNoTracking()
+            .Where(p => p.Role.Code == roleCode && p.IsEnabled)
+            .Select(p => p.Permission.Code)
+            .ToListAsync(ct);
+
     public void AddAudit(AuditLog entry) => _db.AuditLogs.Add(entry);
 }

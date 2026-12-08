@@ -12,12 +12,18 @@ public class RolePermissionService
     private readonly RolePermissionRepository _repository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserAccessor _user;
+    private readonly IPermissionChecker? _permissionChecker;
 
-    public RolePermissionService(RolePermissionRepository repository, IUnitOfWork unitOfWork, ICurrentUserAccessor user)
+    public RolePermissionService(
+        RolePermissionRepository repository,
+        IUnitOfWork unitOfWork,
+        ICurrentUserAccessor user,
+        IPermissionChecker? permissionChecker = null)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _user = user;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<List<PermissionMatrixRow>> GetMatrixAsync(CancellationToken ct)
@@ -100,6 +106,12 @@ public class RolePermissionService
             await _unitOfWork.SaveChangesAsync(token);
             changed = true;
         }, ct);
+
+        if (changed)
+        {
+            _permissionChecker?.InvalidateRole(roleCode);
+        }
+
         return new RolePermissionResult(changed, changed ? "Đã cập nhật phân quyền." : "Không có thay đổi để lưu.");
     }
 }

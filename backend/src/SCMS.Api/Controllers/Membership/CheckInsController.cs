@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.CheckIns;
@@ -19,8 +20,8 @@ public class CheckInsController : ControllerBase
         _checkInService = checkInService;
     }
 
-    // TODO: tighten to [RequirePermission("checkin.create")] once dynamic RBAC (UC13) merges.
     [HttpPost]
+    [RequirePermission("checkin.create")]
     public async Task<ActionResult<CheckInResultDto>> Create(
         [FromBody] CreateCheckInRequest request,
         CancellationToken ct)
@@ -29,8 +30,8 @@ public class CheckInsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // TODO: tighten to [RequirePermission("member.view")] once dynamic RBAC (UC13) merges.
     [HttpGet]
+    [RequirePermission("member.view")]
     public async Task<ActionResult<PagedResult<CheckInListItemDto>>> GetList(
         [FromQuery] int? memberId,
         [FromQuery] DateOnly? fromDate,

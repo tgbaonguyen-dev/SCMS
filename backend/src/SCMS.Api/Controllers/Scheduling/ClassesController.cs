@@ -35,7 +35,7 @@ public class ClassesController : ControllerBase
         return Ok(result);
     }
 
-    // TODO: tighten non-owner roster access to [RequirePermission("class.roster_all")] once dynamic RBAC (UC13) merges.
+    // Dynamic permissions (class.roster_all for Receptionist; injury.view / health.view masking for Coach) are enforced in ClassService.
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ClassDetailDto>> GetById(int id, CancellationToken ct)
     {

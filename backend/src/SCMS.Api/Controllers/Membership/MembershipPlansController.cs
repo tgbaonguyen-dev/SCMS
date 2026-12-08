@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Api.Authentication;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Membership.MembershipPlans;
@@ -19,8 +20,8 @@ public class MembershipPlansController : ControllerBase
         _membershipPlanService = membershipPlanService;
     }
 
-    // TODO: tighten to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
     [HttpGet]
+    [RequirePermission("membership.sell")]
     public async Task<ActionResult<PagedResult<MembershipPlanDto>>> GetList(
         [FromQuery] string? search,
         [FromQuery] bool includeInactive = false,
@@ -33,8 +34,8 @@ public class MembershipPlansController : ControllerBase
         return Ok(result);
     }
 
-    // TODO: tighten to [RequirePermission("membership.sell")] once dynamic RBAC (UC13) merges.
     [HttpGet("{id:int}")]
+    [RequirePermission("membership.sell")]
     public async Task<ActionResult<MembershipPlanDto>> GetById(int id, CancellationToken ct)
     {
         MembershipPlanDto plan = await _membershipPlanService.GetByIdAsync(id, ct);

@@ -222,6 +222,93 @@ public class ControllerAuthorizationTests :
         Assert.Equal(2, auditCount);
     }
 
+    [PostgresFact]
+    public async Task DynamicRequirePermissionEnforcesAndInvalidatesCacheImmediately()
+    {
+        string manager = await SeedAndLoginAsync("dynrbac.manager@example.test", RoleCodes.Manager, 1);
+        string coach = await SeedAndLoginAsync("dynrbac.coach@example.test", RoleCodes.Coach, 2);
+        string member = await SeedAndLoginAsync("dynrbac.member@example.test", RoleCodes.Member, 3);
+        string receptionist = await SeedAndLoginAsync("dynrbac.reception@example.test", RoleCodes.Receptionist, 4);
+
+        using var matrixReq = new HttpRequestMessage(HttpMethod.Get, "/api/permissions/matrix");
+        matrixReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", manager);
+        using var matrixRes = await _pgFixture.Client.SendAsync(matrixReq);
+        matrixRes.EnsureSuccessStatusCode();
+        List<PermissionMatrixRow> matrix = (await matrixRes.Content.ReadFromJsonAsync<List<PermissionMatrixRow>>())!;
+
+        string[] coachDefaults = matrix
+            .Where(r => r.Roles.TryGetValue(RoleCodes.Coach, out var cell) && cell.IsDefault)
+            .Select(r => r.Code)
+            .ToArray();
+        string[] receptionDefaults = matrix
+            .Where(r => r.Roles.TryGetValue(RoleCodes.Receptionist, out var cell) && cell.IsDefault)
+            .Select(r => r.Code)
+            .ToArray();
+
+        try
+        {
+            // 1. Default permissions allow Coach on AI, schedule, and review summary; Member stays blocked on staff endpoints.
+            await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", coach, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/sessions", coach, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/reviews/summary", coach, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", member, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/check-ins", member, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/membership-plans", member, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/sessions", member, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/support-tickets", member, HttpStatusCode.OK);
+
+            // 2. Disable Coach permissions -> same active JWT immediately gets 403 (cache invalidated).
+            string[] coachReduced = coachDefaults
+                .Where(c => c != "ai.recommend" && c != "schedule.view_all" && c != "review.view_own" && c != "coach_profile.edit_own")
+                .ToArray();
+            await AssertStatusAsync(HttpMethod.Put, "/api/permissions/roles/COACH", manager, HttpStatusCode.OK,
+                new { enabledPermissionCodes = coachReduced });
+
+            await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", coach, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/sessions", coach, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/reviews/summary", coach, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/profile", coach, HttpStatusCode.Forbidden);
+
+            // Reset Coach defaults -> same JWT immediately regains 200.
+            await AssertStatusAsync(HttpMethod.Post, "/api/permissions/roles/COACH/reset-defaults", manager, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", coach, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/sessions", coach, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/reviews/summary", coach, HttpStatusCode.OK);
+
+            // 3. Default Receptionist: membership.sell & ticket.handle ON, membership.adjust OFF.
+            await AssertStatusAsync(HttpMethod.Get, "/api/membership-plans", receptionist, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/support-tickets", receptionist, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Post, "/api/memberships/99999/adjust-days", receptionist, HttpStatusCode.Forbidden,
+                new { addedDays = 5, reason = "Test compensation" });
+
+            // Toggle Receptionist: disable membership.sell & ticket.handle, enable membership.adjust.
+            string[] receptionUpdated = receptionDefaults
+                .Where(c => c != "membership.sell" && c != "ticket.handle")
+                .Append("membership.adjust")
+                .ToArray();
+            await AssertStatusAsync(HttpMethod.Put, "/api/permissions/roles/RECEPTIONIST", manager, HttpStatusCode.OK,
+                new { enabledPermissionCodes = receptionUpdated });
+
+            await AssertStatusAsync(HttpMethod.Get, "/api/membership-plans", receptionist, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Get, "/api/support-tickets", receptionist, HttpStatusCode.Forbidden);
+            // Passes authorization now and reaches service lookup (404 NotFound for missing membership id).
+            await AssertStatusAsync(HttpMethod.Post, "/api/memberships/99999/adjust-days", receptionist, HttpStatusCode.NotFound,
+                new { addedDays = 5, reason = "Test compensation" });
+
+            // Reset Receptionist defaults -> restored immediately.
+            await AssertStatusAsync(HttpMethod.Post, "/api/permissions/roles/RECEPTIONIST/reset-defaults", manager, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/membership-plans", receptionist, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Get, "/api/support-tickets", receptionist, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Post, "/api/memberships/99999/adjust-days", receptionist, HttpStatusCode.Forbidden,
+                new { addedDays = 5, reason = "Test compensation" });
+        }
+        finally
+        {
+            await AssertStatusAsync(HttpMethod.Post, "/api/permissions/roles/COACH/reset-defaults", manager, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Post, "/api/permissions/roles/RECEPTIONIST/reset-defaults", manager, HttpStatusCode.OK);
+        }
+    }
+
     private async Task<string> SeedAndLoginAsync(string email, string roleCode, short roleId)
     {
         var hasher = new AuthPasswordHasher();
