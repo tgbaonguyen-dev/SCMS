@@ -97,6 +97,13 @@ function isStoredSignIn(key: string | undefined): boolean {
   return signInKeyOf(readStoredSession()) === key
 }
 
+/** Only route background MemberPortal 403s to X02 while viewing a Member portal route. */
+function isOnMemberPortalPath(): boolean {
+  if (typeof window === 'undefined') return false
+  const p = window.location.pathname
+  return p === '/member' || p.startsWith('/member/')
+}
+
 function computeMembershipSummary(history: MembershipHistoryItem[]): MembershipSummary {
   // Backend dates: a period includes its end date and is counted on the Vietnam calendar.
   const today = env.useMockApi ? '' : todayInVietnamIso()
@@ -252,8 +259,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       loadedHistoryOwner.current = signInKey
       setMembershipsRead({ ownerId: signInKey, status: 'ready' })
     } catch (error) {
-      if (reportAccessDenied(error)) return
       if (request !== membershipsRequest.current || !isStoredSignIn(signInKey)) return
+      if (isOnMemberPortalPath() && reportAccessDenied(error)) return
       // Drop another account's rows before taking ownership of the failed read.
       if (loadedHistoryOwner.current !== signInKey) setMembershipHistory([])
       setMembershipsRead({ ownerId: signInKey, status: 'error' })
@@ -291,8 +298,20 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       ])
 
       if (!isCurrent()) return
-      if (scheduleRes.status === 'rejected' && reportAccessDenied(scheduleRes.reason)) return
-      if (dashboardRes.status === 'rejected' && reportAccessDenied(dashboardRes.reason)) return
+      if (
+        isOnMemberPortalPath() &&
+        scheduleRes.status === 'rejected' &&
+        reportAccessDenied(scheduleRes.reason)
+      ) {
+        return
+      }
+      if (
+        isOnMemberPortalPath() &&
+        dashboardRes.status === 'rejected' &&
+        reportAccessDenied(dashboardRes.reason)
+      ) {
+        return
+      }
       if (scheduleRes.status === 'rejected' && dashboardRes.status === 'rejected') {
         setPortalDataError(
           toErrorMessage(
@@ -351,6 +370,20 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           getMyInvoicesApi({ page: 1, pageSize: 50 }),
         ])
         if (!isCurrent()) return
+        if (
+          isOnMemberPortalPath() &&
+          ordersRes.status === 'rejected' &&
+          reportAccessDenied(ordersRes.reason)
+        ) {
+          return
+        }
+        if (
+          isOnMemberPortalPath() &&
+          invoicesRes.status === 'rejected' &&
+          reportAccessDenied(invoicesRes.reason)
+        ) {
+          return
+        }
         if (ordersRes.status === 'fulfilled') {
           setOrders(ordersRes.value.items.map(mapOrderDtoToUi))
         }
@@ -359,10 +392,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
-      if (reportAccessDenied(error)) return
-      if (isCurrent()) {
-        setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
-      }
+      if (!isCurrent()) return
+      if (isOnMemberPortalPath() && reportAccessDenied(error)) return
+      setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
     } finally {
       if (isCurrent()) setIsLoadingPortalData(false)
     }

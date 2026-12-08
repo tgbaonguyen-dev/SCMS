@@ -2,7 +2,10 @@ import { Component, type ReactNode } from 'react'
 import { ACCESS_DENIED_EVENT, isAccessDenied } from '@/config/portalAccess'
 import { ErrorPage, type ErrorStatus } from '@/pages/shared/ErrorPage'
 
-export class PageErrorBoundary extends Component<{ children: ReactNode }, { status: ErrorStatus | null }> {
+export class PageErrorBoundary extends Component<
+  { children: ReactNode },
+  { status: ErrorStatus | null }
+> {
   state: { status: ErrorStatus | null } = { status: null }
 
   static getDerivedStateFromError(error: unknown) {

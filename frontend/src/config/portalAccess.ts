@@ -8,7 +8,8 @@ interface PortalAccess {
   role: StaffRole
   /** Other roles that may open the URL directly. They get no menu entry for it. */
   directAccess?: readonly StaffRole[]
-  permission?: string
+  /** Required permission code, or any-of list of permission codes (OR logic). */
+  permission?: string | readonly string[]
 }
 
 export interface InternalRoute extends PortalAccess {
@@ -39,7 +40,8 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.COACH.PLANS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     permission: 'plan.manage', label: 'Kế hoạch tập', group: 'Huấn luyện' },
   { path: ROUTES.COACH.MEMBER_PROFILE, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
-    permission: 'progress.note', label: 'Hồ sơ học viên', group: 'Huấn luyện' },
+    permission: ['progress.note', 'health.view', 'health.record', 'injury.view', 'message.send'],
+    label: 'Hồ sơ học viên', group: 'Huấn luyện' },
   { path: ROUTES.COACH.AI_RECOMMENDATIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     permission: 'ai.recommend', label: 'Gợi ý bài tập AI', group: 'Huấn luyện' },
   { path: ROUTES.COACH.PROFILE, role: USER_ROLE.Coach,
@@ -50,9 +52,9 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.RECEPTION.SUPPORT, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: 'ticket.handle', label: 'Phiếu hỗ trợ', group: 'Vận hành' },
   { path: ROUTES.RECEPTION.ORDERS, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
-    permission: 'receipt.print', label: 'Đơn & Biên nhận', group: 'Thanh toán' },
+    permission: ['payment.cash', 'payment.qr', 'receipt.print'], label: 'Đơn & Biên nhận', group: 'Thanh toán' },
   { path: ROUTES.RECEPTION.NEEDS_ACTION, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
-    permission: 'payment.resolve', label: 'Cần xử lý', group: 'Thanh toán' },
+    permission: ['payment.resolve', 'refund.record'], label: 'Cần xử lý', group: 'Thanh toán' },
   { path: ROUTES.RECEPTION.CASH_SUMMARY, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: 'report.cash_own', label: 'Chốt quỹ ngày', group: 'Thanh toán' },
 ]
@@ -89,6 +91,16 @@ export function hasPermissionCode(permissions: unknown, code: string): boolean {
   )
 }
 
+export function hasAnyPermissionCode(
+  permissions: unknown,
+  required: string | readonly string[],
+): boolean {
+  if (typeof required === 'string') {
+    return hasPermissionCode(permissions, required)
+  }
+  return required.some((code) => hasPermissionCode(permissions, code))
+}
+
 /** The portal a role sees this route in, or undefined when the role may not open it. */
 export function portalRoleFor(access: PortalAccess, role: UserRole): StaffRole | undefined {
   return [access.role, ...access.directAccess ?? []].find((allowed) => allowed === role)
@@ -101,7 +113,7 @@ export function canAccessPortalRoute(
 ): boolean {
   if (!portalRoleFor(access, role)) return false
   if (!access.permission) return true
-  return hasPermissionCode(permissions, access.permission)
+  return hasAnyPermissionCode(permissions, access.permission)
 }
 
 /** Server authorization denial. Other 403 codes keep their own recovery flow. */

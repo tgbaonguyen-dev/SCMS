@@ -80,7 +80,9 @@ export function ReceptionOrdersReceiptsPage({
   const canCollectCash = hasPermission('payment.cash')
   const canPrintReceipt = hasPermission('receipt.print')
   const canVoidReceipt = hasPermission('receipt.void')
-  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(initialTab)
+  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(() =>
+    initialTab === 'invoices' && canPrintReceipt ? 'invoices' : 'orders',
+  )
 
   // Orders state
   const [orderDate, setOrderDate] = useState('')
@@ -135,6 +137,12 @@ export function ReceptionOrdersReceiptsPage({
 
   const loadInvoices = useCallback(
     async (signal?: AbortSignal) => {
+      if (!canPrintReceipt) {
+        setInvoices([])
+        setInvoicesTotal(0)
+        setIsLoadingInvoices(false)
+        return
+      }
       if (fromDate && toDate && fromDate > toDate) {
         setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
         return
@@ -163,7 +171,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [fromDate, toDate],
+    [canPrintReceipt, fromDate, toDate],
   )
 
   useEffect(() => {
@@ -616,19 +624,21 @@ export function ReceptionOrdersReceiptsPage({
                   </dd>
                 </div>
               </dl>
-              <div className="flex justify-end gap-[10px]">
-                <Button
-                  type="button"
-                  variant="primary"
-                  isLoading={downloadingInvoiceId === detailInvoice.id}
-                  loadingText="Đang tải PDF..."
-                  onClick={() => {
-                    void handleDownloadPdf(detailInvoice.id, detailInvoice)
-                  }}
-                >
-                  IN / TẢI PDF KHỔ A5
-                </Button>
-              </div>
+              {canPrintReceipt && (
+                <div className="flex justify-end gap-[10px]">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    isLoading={downloadingInvoiceId === detailInvoice.id}
+                    loadingText="Đang tải PDF..."
+                    onClick={() => {
+                      void handleDownloadPdf(detailInvoice.id, detailInvoice)
+                    }}
+                  >
+                    IN / TẢI PDF KHỔ A5
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         )}

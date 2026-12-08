@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { internalRoutes } from '@/config/portalAccess'
+import { canAccessPortalRoute, internalRoutes } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import {
   LOGOUT_REASON,
   USER_ROLE,
   type LoginResponse,
   type LogoutReason,
+  type UserRole,
 } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
 import { CoachProfilePage } from '@/pages/coach/CoachProfilePage'
 import { ErrorPage } from '@/pages/shared/ErrorPage'
 import { InternalPortalRoute } from './InternalPortalRoute'
+import { usePortalPermissionCheck } from './portalPermissionsContext'
 import { ActivateAccountPage } from '@/pages/auth/ActivateAccountPage'
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
@@ -78,6 +80,57 @@ function getDetailId(pathname: string, prefix: string): string | undefined {
   } catch {
     // Invalid percent encoding is handled as an unknown route.
   }
+}
+
+interface HomeQuickAction {
+  path: string
+  label: string
+  variant: 'primary' | 'secondary'
+}
+
+const COACH_HOME_ACTIONS: readonly HomeQuickAction[] = [
+  { path: ROUTES.COACH.SESSIONS, label: 'ĐIỂM DANH & KẾT QUẢ', variant: 'primary' },
+  { path: ROUTES.COACH.PLANS, label: 'KẾ HOẠCH TẬP LUYỆN', variant: 'secondary' },
+  { path: ROUTES.COACH.MEMBER_PROFILE, label: 'HỒ SƠ HỌC VIÊN', variant: 'secondary' },
+  { path: ROUTES.COACH.AI_RECOMMENDATIONS, label: 'GỢI Ý BÀI TẬP AI', variant: 'secondary' },
+]
+
+const RECEPTION_HOME_ACTIONS: readonly HomeQuickAction[] = [
+  { path: ROUTES.RECEPTION.ORDERS, label: 'ĐƠN & BIÊN NHẬN', variant: 'primary' },
+  { path: ROUTES.RECEPTION.NEEDS_ACTION, label: 'CẦN XỬ LÝ / HOÀN TIỀN', variant: 'secondary' },
+  { path: ROUTES.RECEPTION.CASH_SUMMARY, label: 'CHỐT QUỸ NGÀY', variant: 'secondary' },
+  { path: ROUTES.RECEPTION.ATTENDANCE, label: 'ĐIỂM DANH HỘ', variant: 'secondary' },
+]
+
+function PortalHomeQuickActions({
+  role,
+  actions,
+  onNavigate,
+}: {
+  role: UserRole
+  actions: readonly HomeQuickAction[]
+  onNavigate: (path: string) => void
+}) {
+  const { permissions } = usePortalPermissionCheck()
+  const visibleActions = actions.filter((action) => {
+    const route = internalRoutes.find((entry) => entry.path === action.path)
+    return route ? canAccessPortalRoute(route, role, permissions) : true
+  })
+  if (visibleActions.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-3">
+      {visibleActions.map((action) => (
+        <Button
+          key={action.path}
+          type="button"
+          variant={action.variant}
+          onClick={() => onNavigate(action.path)}
+        >
+          {action.label}
+        </Button>
+      ))}
+    </div>
+  )
 }
 
 const managementPages = {
@@ -509,48 +562,22 @@ export function AppRouter() {
         content = (
           <>
             {content}
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="primary"
-                onClick={() => navigate(ROUTES.COACH.SESSIONS)}>
-                ĐIỂM DANH &amp; KẾT QUẢ
-              </Button>
-              <Button type="button" variant="secondary"
-                onClick={() => navigate(ROUTES.COACH.PLANS)}>
-                KẾ HOẠCH TẬP LUYỆN
-              </Button>
-              <Button type="button" variant="secondary"
-                onClick={() => navigate(ROUTES.COACH.MEMBER_PROFILE)}>
-                HỒ SƠ HỌC VIÊN
-              </Button>
-              <Button type="button" variant="secondary"
-                onClick={() => navigate(ROUTES.COACH.AI_RECOMMENDATIONS)}>
-                GỢI Ý BÀI TẬP AI
-              </Button>
-            </div>
+            <PortalHomeQuickActions
+              role={session.user.role}
+              actions={COACH_HOME_ACTIONS}
+              onNavigate={navigate}
+            />
           </>
         )
       } else if (pathname === ROUTES.RECEPTION.HOME) {
         content = (
           <>
             {content}
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="primary"
-                onClick={() => navigate(ROUTES.RECEPTION.ORDERS)}>
-                ĐƠN &amp; BIÊN NHẬN
-              </Button>
-              <Button type="button" variant="secondary"
-                onClick={() => navigate(ROUTES.RECEPTION.NEEDS_ACTION)}>
-                CẦN XỬ LÝ / HOÀN TIỀN
-              </Button>
-              <Button type="button" variant="secondary"
-                onClick={() => navigate(ROUTES.RECEPTION.CASH_SUMMARY)}>
-                CHỐT QUỸ NGÀY
-              </Button>
-              <Button type="button" variant="secondary"
-                onClick={() => navigate(ROUTES.RECEPTION.ATTENDANCE)}>
-                ĐIỂM DANH HỘ
-              </Button>
-            </div>
+            <PortalHomeQuickActions
+              role={session.user.role}
+              actions={RECEPTION_HOME_ACTIONS}
+              onNavigate={navigate}
+            />
           </>
         )
       } else if (pathname === ROUTES.RECEPTION.ORDERS) {

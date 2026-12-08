@@ -1276,7 +1276,7 @@ export function SessionTrainingWorkspacePage({
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
-          selectedClass ? (
+          canSendMessage && selectedClass ? (
             <Button
               type="button"
               variant="primary"

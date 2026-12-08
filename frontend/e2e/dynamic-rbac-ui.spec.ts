@@ -7,7 +7,7 @@ import {
 } from './helpers/auth.ts'
 
 test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X02 403', () => {
-  test('Disabling a Coach permission in /api/auth/me hides menu item, blocks route with 403, and hides action button', async ({
+  test('Disabling Coach permissions hides menu/buttons, blocks single-permission route, and keeps multi-permission C06 accessible', async ({
     page,
     request,
   }) => {
@@ -17,12 +17,12 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     await loginViaUi(page, SEEDED_ACCOUNTS.coach)
 
-    // Remove ai.recommend and message.send from live /api/auth/me response
+    // Remove ai.recommend, message.send, and progress.note while keeping health.view
     await page.route('**/api/auth/me', async (route) => {
       const response = await route.fetch()
       const json = (await response.json()) as { permissions?: string[] }
       const filtered = (json.permissions ?? []).filter(
-        (code) => code !== 'ai.recommend' && code !== 'message.send',
+        (code) => code !== 'ai.recommend' && code !== 'message.send' && code !== 'progress.note',
       )
       await route.fulfill({
         response,
@@ -30,15 +30,29 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
       })
     })
 
+    const classesLoaded = page.waitForResponse(
+      (res) => res.url().includes('/api/classes') && res.request().method() === 'GET',
+    )
     await page.goto('/coach/sessions')
     await expect(page.getByRole('heading', { name: /Điều hành buổi học/i })).toBeVisible({
       timeout: 10000,
     })
+    await classesLoaded
+    // Wait until a class option is populated in the selector so selectedClass is truthy
+    await expect(page.locator('select option').first()).toBeAttached({ timeout: 10000 })
 
     // Sidebar hides Gợi ý bài tập AI when ai.recommend is disabled
     await expect(page.getByRole('button', { name: 'Gợi ý bài tập AI' })).toHaveCount(0)
-    // C03 hides send message button when message.send is disabled
+    // C03 header button MUST stay hidden even after classes finish loading
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
+
+    // Multi-permission C06 stays accessible when progress.note is off but health.view is on
+    await page.goto('/coach/member-profile')
+    await expect(page.getByRole('heading', { name: /Hồ sơ học viên/i })).toBeVisible({
+      timeout: 10000,
+    })
+    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('c06-readonly-notes')).toBeVisible()
 
     // Direct navigation to /coach/ai-recommendations returns X02 403
     await page.goto('/coach/ai-recommendations')
@@ -47,7 +61,7 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     expect(pageErrors).toEqual([])
   })
 
-  test('Disabling a Receptionist permission in /api/auth/me hides menu item and blocks route with 403', async ({
+  test('Disabling Receptionist permissions hides menu/void button, blocks single-permission route, and keeps multi-permission R07 accessible', async ({
     page,
     request,
   }) => {
@@ -69,12 +83,47 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
       })
     })
 
+    // Return a sample invoice so the Receipts tab renders rows and we can assert the void button is hidden
+    await page.route('**/api/invoices**', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 501,
+              receiptNo: 'BN-E2E-501',
+              orderId: 901,
+              payerName: 'Nguyễn Văn An',
+              content: 'Gói Hội viên 3 tháng',
+              amount: 1500000,
+              method: 'CASH',
+              kind: 'ORIGINAL',
+              issuedAt: '2026-12-08T02:00:00Z',
+            },
+          ],
+          page: 1,
+          pageSize: 50,
+          totalCount: 1,
+        }),
+      })
+    })
+
     await page.goto('/reception/orders')
     await expect(page.getByRole('heading', { name: /Đơn hàng & Biên nhận/i })).toBeVisible({
       timeout: 10000,
     })
     // Sidebar hides Chốt quỹ ngày when report.cash_own is disabled
     await expect(page.getByRole('button', { name: 'Chốt quỹ ngày' })).toHaveCount(0)
+
+    // Switch to Receipts tab and assert Void button is hidden when receipt.void is disabled
+    await page.getByRole('tab', { name: /Biên nhận/i }).click()
+    await expect(page.getByText('BN-E2E-501')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: /Hủy biên nhận/i })).toHaveCount(0)
 
     // Direct navigation to /reception/cash-summary returns X02 403
     await page.goto('/reception/cash-summary')
@@ -122,12 +171,13 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     expect(pageErrors).toEqual([])
   })
 
-  test('Member portal routes 403 FORBIDDEN responses to X02 PageErrorBoundary', async ({
+  test('Member portal routes 403 FORBIDDEN to X02 and recovers cleanly to /support without looping', async ({
     page,
     request,
   }) => {
     const backendUp = await isBackendReady(request)
     test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
+    const pageErrors = trackPageErrors(page)
 
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
 
@@ -148,5 +198,11 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     await page.goto('/member/profile')
     await expect(page.getByText('MÃ LỖI 403')).toBeVisible({ timeout: 10000 })
+
+    // Clicking the Support recovery CTA navigates cleanly to /support without looping back to 403
+    await page.getByRole('button', { name: /Hỗ trợ|Liên hệ/i }).first().click()
+    await expect(page).toHaveURL(/\/support/)
+    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    expect(pageErrors).toEqual([])
   })
 })
