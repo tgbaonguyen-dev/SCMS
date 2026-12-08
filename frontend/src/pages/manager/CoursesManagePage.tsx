@@ -6,7 +6,7 @@ import { ManagementHeading, ManagementPagination, ManagementTable, ManagementTab
 import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
-import { createCourse, deleteCourse, discontinueCourse, getCourse, listAll, listCourses, listSports, updateCourse } from '@/features/catalog/api/catalogApi'
+import { createCourse, deleteCourse, discontinueCourse, getCourse, listAll, listCourses, listSports, reopenCourse, updateCourse } from '@/features/catalog/api/catalogApi'
 import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
 import { CatalogField, CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { CatalogRecordDialog } from '@/features/catalog/components/CatalogRecordDialog'
@@ -163,7 +163,7 @@ export function CoursesManagePage() {
   const sportsError = sports.resource.status === 'error' ? sports.resource.message : undefined
   const form = useFormInstance<{ courseId?: number }>()
   const [syllabus, setSyllabus] = useState<CourseDto>()
-  const [confirm, setConfirm] = useState<{ course: CourseDto; action: 'discontinue' | 'delete' }>()
+  const [confirm, setConfirm] = useState<{ course: CourseDto; action: 'discontinue' | 'reopen' | 'delete' }>()
   const write = useCatalogMutation()
 
   // Page-level writes end here and leave any open form alone; a form closes only itself.
@@ -173,10 +173,22 @@ export function CoursesManagePage() {
     list.reload()
   }
 
-  const apply = (course: CourseDto, action: 'discontinue' | 'delete') => void write.run(async () => {
-    if (action === 'delete') await deleteCourse(course.id)
-    else await discontinueCourse(course.id)
-    saved(action === 'delete' ? 'Đã xóa khóa học' : 'Đã ngừng mở khóa học')
+  const apply = (course: CourseDto, action: 'discontinue' | 'reopen' | 'delete') => void write.run(async () => {
+    try {
+      if (action === 'delete') await deleteCourse(course.id)
+      else if (action === 'reopen') await reopenCourse(course.id)
+      else await discontinueCourse(course.id)
+      saved(
+        action === 'delete'
+          ? 'Đã xóa khóa học'
+          : action === 'reopen'
+            ? 'Đã mở lại khóa học'
+            : 'Đã ngừng mở khóa học',
+      )
+    } catch (failure) {
+      list.reload()
+      throw failure
+    }
   })
 
   return (
@@ -228,9 +240,12 @@ export function CoursesManagePage() {
               <div className="grid w-[240px] grid-cols-2 gap-2">
               <Button variant="secondary" className="whitespace-nowrap px-3 py-2" aria-label={`Đề cương ${course.name}`} onClick={() => setSyllabus(course)}>Đề cương</Button>
               <Button variant="secondary" className="whitespace-nowrap px-3 py-2" aria-label={`Sửa khóa ${course.name}`} onClick={() => form.open({ courseId: course.id })}>Sửa</Button>
-              {course.status === 'ACTIVE' && (
+              {course.status === 'ACTIVE' ? (
                 <Button variant="secondary" className="whitespace-nowrap px-3 py-2" disabled={write.pending} aria-label={`Ngừng mở khóa ${course.name}`}
                   onClick={() => setConfirm({ course, action: 'discontinue' })}>Ngừng mở</Button>
+              ) : (
+                <Button variant="secondary" className="whitespace-nowrap px-3 py-2" disabled={write.pending} aria-label={`Mở lại khóa ${course.name}`}
+                  onClick={() => setConfirm({ course, action: 'reopen' })}>Mở lại</Button>
               )}
               <Button variant="ghost" className="px-3 py-2" disabled={write.pending} aria-label={`Xóa khóa ${course.name}`}
                 onClick={() => setConfirm({ course, action: 'delete' })}>Xóa</Button>
@@ -272,10 +287,14 @@ export function CoursesManagePage() {
           description="Chỉ xóa được khóa chưa từng có lớp. Khóa đã có lớp hãy chuyển sang Ngừng mở."
           confirmLabel="Xóa khóa học" onCancel={() => setConfirm(undefined)}
           onConfirm={() => { apply(confirm.course, 'delete'); setConfirm(undefined) }} />
+      ) : confirm.action === 'reopen' ? (
+        <CatalogConfirm eyebrow="XÁC NHẬN MỞ LẠI KHÓA HỌC" tone="primary" title={`Mở lại khóa ${confirm.course.name}?`}
+          description="Khóa học sẽ hoạt động trở lại để tạo lớp mới. Môn học của khóa cần đang ở trạng thái sử dụng."
+          confirmLabel="Mở lại" onCancel={() => setConfirm(undefined)}
+          onConfirm={() => { apply(confirm.course, 'reopen'); setConfirm(undefined) }} />
       ) : (
-        <CatalogConfirm title={`Ngừng mở khóa ${confirm.course.name}?`}
+        <CatalogConfirm eyebrow="XÁC NHẬN THAY ĐỔI TRẠNG THÁI" title={`Ngừng mở khóa ${confirm.course.name}?`}
           description="Khóa sẽ không tạo được lớp mới. Các lớp đang có không bị ảnh hưởng."
-          warningNote="Hệ thống hiện chưa có thao tác mở lại khóa đã ngừng mở."
           confirmLabel="Ngừng mở" onCancel={() => setConfirm(undefined)}
           onConfirm={() => { apply(confirm.course, 'discontinue'); setConfirm(undefined) }} />
       ))}

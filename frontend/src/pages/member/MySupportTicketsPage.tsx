@@ -4,10 +4,9 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
+import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
-  getAllFacilityRoomsApi,
-  getFacilityRoomDetailApi,
   getSupportTicketsApi,
   mapSupportTicketDtoToUi,
   mapUiCategoryToApiCode,
@@ -458,13 +457,13 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     : (listData?.totalCount ?? null)
   const totalPages = totalCount === null ? null : Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
-  const loadRooms = useCallback((signal: AbortSignal) => getAllFacilityRoomsApi(signal), [])
+  const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(
     !env.useMockApi && isFacilityCategory ? loadRooms : undefined,
     { auxiliary: true },
   )
   const loadRoom = useCallback(
-    (signal: AbortSignal) => getFacilityRoomDetailApi(selectedRoomId, signal),
+    (signal: AbortSignal) => getRoom(Number(selectedRoomId), signal),
     [selectedRoomId],
   )
   const room = useManagementQuery(

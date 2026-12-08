@@ -2,6 +2,7 @@ import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import coachSwimmingHiit from '@/assets/images/coach-swimming-hiit.jpg'
 import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
 import type { PublicCoachCardItem } from '@/features/catalog/api/publicApi'
+import { resolveUploadedImageUrl } from '@/lib/uploads/imageUpload'
 
 export function resolveCoachAvatar(
   coach: Pick<PublicCoachCardItem, 'fullName' | 'indexTag' | 'sports'> & {
@@ -10,7 +11,7 @@ export function resolveCoachAvatar(
 ): string {
   const realUrl = coach.avatarUrl?.trim()
   if (realUrl) {
-    return realUrl
+    return resolveUploadedImageUrl(realUrl) ?? realUrl
   }
   const haystack = `${coach.indexTag} ${coach.sports.join(' ')} ${coach.fullName}`.toLowerCase()
   if (haystack.includes('yoga') || haystack.includes('pilates')) {

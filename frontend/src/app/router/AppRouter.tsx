@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { canAccessPortalRoute, internalRoutes } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
@@ -9,57 +9,189 @@ import {
   type LogoutReason,
   type UserRole,
 } from '@/features/auth/types/auth.types'
+import type { ReportTabType } from '@/features/reporting/types/manager.types'
 import { useAuth } from '@/hooks/useAuth'
-import { CoachProfilePage } from '@/pages/coach/CoachProfilePage'
 import { ErrorPage } from '@/pages/shared/ErrorPage'
 import { InternalPortalRoute } from './InternalPortalRoute'
 import { usePortalPermissionCheck } from './portalPermissionsContext'
-import { ActivateAccountPage } from '@/pages/auth/ActivateAccountPage'
-import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
-import { LoginPage } from '@/pages/auth/LoginPage'
-import { RegisterPage } from '@/pages/auth/RegisterPage'
-import { CoachAiRecommendationPage } from '@/pages/coach/CoachAiRecommendationPage'
-import { CoachMemberProfilePage } from '@/pages/coach/CoachMemberProfilePage'
-import { CoachTrainingPlansPage } from '@/pages/coach/CoachTrainingPlansPage'
-import { SessionTrainingWorkspacePage } from '@/pages/coach/SessionTrainingWorkspacePage'
-import type { ReportTabType } from '@/features/reporting/types/manager.types'
-import { AuditLogsPage } from '@/pages/manager/AuditLogsPage'
-import { CoursesManagePage } from '@/pages/manager/CoursesManagePage'
-import { EquipmentCatalogPage } from '@/pages/manager/EquipmentCatalogPage'
-import { RoomsManagePage } from '@/pages/manager/RoomsManagePage'
-import { SportsManagePage } from '@/pages/manager/SportsManagePage'
-import { ManagerDashboardPage } from '@/pages/manager/ManagerDashboardPage'
-import { ManagerReportsPage } from '@/pages/manager/ManagerReportsPage'
-import { ManagerReviewsPage } from '@/pages/manager/ManagerReviewsPage'
-import { MembershipPlansManagePage } from '@/pages/manager/MembershipPlansManagePage'
-import { MembersManagementPage } from '@/pages/manager/MembersManagementPage'
-import { RbacPermissionsPage } from '@/pages/manager/RbacPermissionsPage'
-import { StaffManagementPage } from '@/pages/manager/StaffManagementPage'
-import { SystemSettingsPage } from '@/pages/manager/SystemSettingsPage'
-import { BuyMembershipConfirmPage } from '@/pages/member/BuyMembershipConfirmPage'
-import { CancelledClassChoicePage } from '@/pages/member/CancelledClassChoicePage'
-import { HealthMetricsPage } from '@/pages/member/HealthMetricsPage'
-import { MemberHomePage } from '@/pages/member/MemberHomePage'
-import { MemberProfilePage } from '@/pages/member/MemberProfilePage'
-import { MyClassDetailPage } from '@/pages/member/MyClassDetailPage'
-import { MyMembershipsPage } from '@/pages/member/MyMembershipsPage'
-import { MyReceiptsPage } from '@/pages/member/MyReceiptsPage'
-import { MySchedulePage } from '@/pages/member/MySchedulePage'
-import { MySupportTicketsPage } from '@/pages/member/MySupportTicketsPage'
-import { QrPaymentPage } from '@/pages/member/QrPaymentPage'
-import { CatalogPage } from '@/pages/public/CatalogPage'
-import { ClassDetailPage } from '@/pages/public/ClassDetailPage'
-import { CoachDetailPage } from '@/pages/public/CoachDetailPage'
-import { CoachesPage } from '@/pages/public/CoachesPage'
-import { LandingPage } from '@/pages/public/LandingPage'
-import { MembershipPlansPage } from '@/pages/public/MembershipPlansPage'
-import { PublicSupportPage } from '@/pages/public/PublicSupportPage'
-import { ReceptionCashSummaryPage } from '@/pages/reception/ReceptionCashSummaryPage'
-import { ReceptionNeedsActionPage } from '@/pages/reception/ReceptionNeedsActionPage'
-import { ReceptionOrdersReceiptsPage } from '@/pages/reception/ReceptionOrdersReceiptsPage'
-import { SupportQueuePage } from '@/pages/reception/SupportQueuePage'
-import { NotificationsPage } from '@/pages/shared/NotificationsPage'
+
+const ActivateAccountPage = lazy(() =>
+  import('@/pages/auth/ActivateAccountPage').then((m) => ({ default: m.ActivateAccountPage })),
+)
+const ChangePasswordPage = lazy(() =>
+  import('@/pages/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })),
+)
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+)
+const LoginPage = lazy(() =>
+  import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+)
+const RegisterPage = lazy(() =>
+  import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+)
+const CoachAiRecommendationPage = lazy(() =>
+  import('@/pages/coach/CoachAiRecommendationPage').then((m) => ({
+    default: m.CoachAiRecommendationPage,
+  })),
+)
+const CoachMemberProfilePage = lazy(() =>
+  import('@/pages/coach/CoachMemberProfilePage').then((m) => ({
+    default: m.CoachMemberProfilePage,
+  })),
+)
+const CoachProfilePage = lazy(() =>
+  import('@/pages/coach/CoachProfilePage').then((m) => ({ default: m.CoachProfilePage })),
+)
+const CoachTrainingPlansPage = lazy(() =>
+  import('@/pages/coach/CoachTrainingPlansPage').then((m) => ({
+    default: m.CoachTrainingPlansPage,
+  })),
+)
+const SessionTrainingWorkspacePage = lazy(() =>
+  import('@/pages/coach/SessionTrainingWorkspacePage').then((m) => ({
+    default: m.SessionTrainingWorkspacePage,
+  })),
+)
+const AuditLogsPage = lazy(() =>
+  import('@/pages/manager/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })),
+)
+const CoursesManagePage = lazy(() =>
+  import('@/pages/manager/CoursesManagePage').then((m) => ({ default: m.CoursesManagePage })),
+)
+const EquipmentCatalogPage = lazy(() =>
+  import('@/pages/manager/EquipmentCatalogPage').then((m) => ({
+    default: m.EquipmentCatalogPage,
+  })),
+)
+const ManagerDashboardPage = lazy(() =>
+  import('@/pages/manager/ManagerDashboardPage').then((m) => ({
+    default: m.ManagerDashboardPage,
+  })),
+)
+const ManagerReportsPage = lazy(() =>
+  import('@/pages/manager/ManagerReportsPage').then((m) => ({ default: m.ManagerReportsPage })),
+)
+const ManagerReviewsPage = lazy(() =>
+  import('@/pages/manager/ManagerReviewsPage').then((m) => ({ default: m.ManagerReviewsPage })),
+)
+const MembershipPlansManagePage = lazy(() =>
+  import('@/pages/manager/MembershipPlansManagePage').then((m) => ({
+    default: m.MembershipPlansManagePage,
+  })),
+)
+const MembersManagementPage = lazy(() =>
+  import('@/pages/manager/MembersManagementPage').then((m) => ({
+    default: m.MembersManagementPage,
+  })),
+)
+const RbacPermissionsPage = lazy(() =>
+  import('@/pages/manager/RbacPermissionsPage').then((m) => ({ default: m.RbacPermissionsPage })),
+)
+const RoomsManagePage = lazy(() =>
+  import('@/pages/manager/RoomsManagePage').then((m) => ({ default: m.RoomsManagePage })),
+)
+const SportsManagePage = lazy(() =>
+  import('@/pages/manager/SportsManagePage').then((m) => ({ default: m.SportsManagePage })),
+)
+const StaffManagementPage = lazy(() =>
+  import('@/pages/manager/StaffManagementPage').then((m) => ({ default: m.StaffManagementPage })),
+)
+const SystemSettingsPage = lazy(() =>
+  import('@/pages/manager/SystemSettingsPage').then((m) => ({ default: m.SystemSettingsPage })),
+)
+const BuyMembershipConfirmPage = lazy(() =>
+  import('@/pages/member/BuyMembershipConfirmPage').then((m) => ({
+    default: m.BuyMembershipConfirmPage,
+  })),
+)
+const CancelledClassChoicePage = lazy(() =>
+  import('@/pages/member/CancelledClassChoicePage').then((m) => ({
+    default: m.CancelledClassChoicePage,
+  })),
+)
+const HealthMetricsPage = lazy(() =>
+  import('@/pages/member/HealthMetricsPage').then((m) => ({ default: m.HealthMetricsPage })),
+)
+const MemberHomePage = lazy(() =>
+  import('@/pages/member/MemberHomePage').then((m) => ({ default: m.MemberHomePage })),
+)
+const MemberProfilePage = lazy(() =>
+  import('@/pages/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage })),
+)
+const MyClassDetailPage = lazy(() =>
+  import('@/pages/member/MyClassDetailPage').then((m) => ({ default: m.MyClassDetailPage })),
+)
+const MyMembershipsPage = lazy(() =>
+  import('@/pages/member/MyMembershipsPage').then((m) => ({ default: m.MyMembershipsPage })),
+)
+const MyReceiptsPage = lazy(() =>
+  import('@/pages/member/MyReceiptsPage').then((m) => ({ default: m.MyReceiptsPage })),
+)
+const MySchedulePage = lazy(() =>
+  import('@/pages/member/MySchedulePage').then((m) => ({ default: m.MySchedulePage })),
+)
+const MySupportTicketsPage = lazy(() =>
+  import('@/pages/member/MySupportTicketsPage').then((m) => ({
+    default: m.MySupportTicketsPage,
+  })),
+)
+const QrPaymentPage = lazy(() =>
+  import('@/pages/member/QrPaymentPage').then((m) => ({ default: m.QrPaymentPage })),
+)
+const CatalogPage = lazy(() =>
+  import('@/pages/public/CatalogPage').then((m) => ({ default: m.CatalogPage })),
+)
+const ClassDetailPage = lazy(() =>
+  import('@/pages/public/ClassDetailPage').then((m) => ({ default: m.ClassDetailPage })),
+)
+const CoachDetailPage = lazy(() =>
+  import('@/pages/public/CoachDetailPage').then((m) => ({ default: m.CoachDetailPage })),
+)
+const CoachesPage = lazy(() =>
+  import('@/pages/public/CoachesPage').then((m) => ({ default: m.CoachesPage })),
+)
+const LandingPage = lazy(() =>
+  import('@/pages/public/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
+const MembershipPlansPage = lazy(() =>
+  import('@/pages/public/MembershipPlansPage').then((m) => ({ default: m.MembershipPlansPage })),
+)
+const PublicSupportPage = lazy(() =>
+  import('@/pages/public/PublicSupportPage').then((m) => ({ default: m.PublicSupportPage })),
+)
+const ReceptionCashSummaryPage = lazy(() =>
+  import('@/pages/reception/ReceptionCashSummaryPage').then((m) => ({
+    default: m.ReceptionCashSummaryPage,
+  })),
+)
+const ReceptionNeedsActionPage = lazy(() =>
+  import('@/pages/reception/ReceptionNeedsActionPage').then((m) => ({
+    default: m.ReceptionNeedsActionPage,
+  })),
+)
+const ReceptionOrdersReceiptsPage = lazy(() =>
+  import('@/pages/reception/ReceptionOrdersReceiptsPage').then((m) => ({
+    default: m.ReceptionOrdersReceiptsPage,
+  })),
+)
+const SupportQueuePage = lazy(() =>
+  import('@/pages/reception/SupportQueuePage').then((m) => ({ default: m.SupportQueuePage })),
+)
+const NotificationsPage = lazy(() =>
+  import('@/pages/shared/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+)
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 text-sm text-text-secondary"
+    >
+      Đang tải trang…
+    </div>
+  )
+}
 
 type RouteState = Record<string, string>
 
@@ -291,6 +423,7 @@ export function AppRouter() {
 
   const currentUrl = pathname + window.location.search
 
+  const renderRoute = () => {
   // UC03 Alt 2 & UC06 R3: Staff with temporary password cannot access any other page until changed
   if (session?.mustChangePassword) {
     return <ChangePasswordPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
@@ -706,4 +839,7 @@ export function AppRouter() {
     default:
       return <ErrorPage status={404} onNavigate={navigate} />
   }
+  }
+
+  return <Suspense fallback={<RouteLoadingFallback />}>{renderRoute()}</Suspense>
 }

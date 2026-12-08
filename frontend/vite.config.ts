@@ -11,4 +11,12 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      '/uploads': {
+        target: process.env.VITE_API_BASE_URL || 'http://localhost:5012',
+        changeOrigin: true,
+      },
+    },
+  },
 })
