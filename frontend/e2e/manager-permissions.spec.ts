@@ -35,3 +35,31 @@ test('manager reviews permission changes, cancels, saves and restores defaults',
   await page.reload()
   await expect(permission).not.toBeChecked()
 })
+
+test('retry sends only the role whose save failed', async ({ page }) => {
+  await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+  await page.goto('/manager/permissions')
+  let coachWrites = 0
+  let receptionWrites = 0
+  await page.route('**/api/permissions/roles/COACH', async (route) => {
+    coachWrites++
+    await route.fulfill({ json: { changed: true, message: 'OK' } })
+  })
+  await page.route('**/api/permissions/roles/RECEPTIONIST', async (route) => {
+    receptionWrites++
+    await route.fulfill(receptionWrites === 1
+      ? { status: 503, json: { message: 'Vui lòng thử lại.' } }
+      : { json: { changed: true, message: 'OK' } })
+  })
+  for (const name of [/Xem báo cáo lớp và điểm danh · Huấn luyện viên/, /Sửa hồ sơ Học viên · Lễ tân/]) {
+    await page.getByRole('switch', { name }).press('Space')
+  }
+  await page.getByRole('button', { name: 'Xem thay đổi' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Xác nhận' }).click()
+  await expect(dialog.getByText('Đã lưu quyền của Huấn luyện viên.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Xác nhận' }).click()
+  await expect(dialog).not.toBeVisible()
+  expect(coachWrites).toBe(1)
+  expect(receptionWrites).toBe(2)
+})
