@@ -6,7 +6,7 @@ RUN npm ci
 COPY frontend/ ./
 ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-RUN npm run build
+RUN npx tsc -p tsconfig.app.json --noEmit && npx vite build
 
 # Stage 2: Restore and publish .NET 10 backend
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend-build
