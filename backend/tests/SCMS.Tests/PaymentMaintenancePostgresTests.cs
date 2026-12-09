@@ -136,6 +136,12 @@ public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgres
             FOR EACH ROW WHEN (OLD.id = 9199) EXECUTE FUNCTION skip_reconciliation_update();
             """);
 
+        // Twelve minutes must leave the six-minute-old QR lookup alone.
+        await _fixture.ExecuteAsync("UPDATE system_settings SET value = '12' WHERE key = 'payment.reconcile_interval_minutes'");
+        await _fixture.RunPaymentReconciliationAsync();
+        Assert.Equal(1, await _fixture.CountAsync(
+            "SELECT count(*) FROM orders WHERE id = 9202 AND reconciled_at < now() - interval '5 minutes'"));
+        await _fixture.ExecuteAsync("UPDATE system_settings SET value = '5' WHERE key = 'payment.reconcile_interval_minutes'");
         await _fixture.RunPaymentReconciliationAsync();
 
         Assert.Equal(1, await _fixture.CountAsync(
