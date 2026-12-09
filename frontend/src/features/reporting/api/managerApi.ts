@@ -20,21 +20,16 @@ import type {
 } from '../types/manager.types'
 
 function normalizeJsonRecord(value: unknown): Record<string, unknown> | null {
-  if (!value) return null
+  let parsed = value
   if (typeof value === 'string') {
     try {
-      const parsed: unknown = JSON.parse(value)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>
-      }
+      parsed = JSON.parse(value) as unknown
     } catch {
       return null
     }
   }
-  if (typeof value === 'object' && !Array.isArray(value)) {
-    return value as Record<string, unknown>
-  }
-  return null
+  if (Array.isArray(parsed)) return { 'Danh sách': parsed }
+  return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
 }
 
 /* --- 10 Real Backend REST API Functions --- */

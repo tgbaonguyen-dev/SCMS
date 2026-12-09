@@ -36,7 +36,7 @@ test.describe('G16 Audit Logs & G17 System Settings API prep (SCMS-74)', () => {
               summary: 'Cập nhật thời hạn mã OTP từ 5 phút lên 10 phút',
               reason: 'Tăng trải nghiệm nhận email giờ cao điểm',
               oldValues: JSON.stringify({ otpExpiryMinutes: 5 }),
-              newValues: JSON.stringify({ otpExpiryMinutes: 10 }),
+              newValues: JSON.stringify(['schedule.view_all']),
             },
           ],
           page: 1,
@@ -54,6 +54,7 @@ test.describe('G16 Audit Logs & G17 System Settings API prep (SCMS-74)', () => {
     await page.getByRole('button', { name: 'Xem chi tiết' }).click()
     await expect(page.getByText('Tăng trải nghiệm nhận email giờ cao điểm')).toBeVisible()
     await expect(page.getByText('otpExpiryMinutes')).toBeVisible()
+    await expect(page.getByText('["schedule.view_all"]', { exact: true })).toBeVisible()
     expect(pageErrors).toEqual([])
   })
 
