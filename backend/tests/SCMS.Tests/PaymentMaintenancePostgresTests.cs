@@ -16,6 +16,69 @@ public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgres
     }
 
     [PostgresFact]
+    public async Task GatewayOutageDoesNotPreventExpiryAndNextTickRetriesTheSameLink()
+    {
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id,email,full_name,role_id) VALUES (9601,'qrretry@example.test','QR retry',3);
+            INSERT INTO membership_plans (id,name,price,duration_days) VALUES (9601,'Retry plan',1000,30);
+            INSERT INTO memberships (id,member_id,plan_id,duration_days,start_date,end_date,price)
+            VALUES (9601,9601,9601,30,current_date,current_date+29,1000);
+            INSERT INTO orders (id,order_code,member_id,order_type,membership_id,amount,expires_at,provider_ref)
+            VALUES (9601,'DH00009601',9601,'MEMBERSHIP',9601,1000,now()-interval '1 minute','qr-9601');
+            """);
+        var handler = new RecoveringCancelHandler();
+        using var client = new HttpClient(handler);
+        var gateway = new PayOsGateway(client, Options.Create(new PayOsOptions()));
+        using var scope = _fixture.Services.CreateScope();
+        var job = ActivatorUtilities.CreateInstance<PaymentMaintenanceService>(scope.ServiceProvider, gateway);
+        await job.ExpirePendingOrdersAsync();
+        await job.CancelExpiredQrAsync();
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id=9601 AND status='EXPIRED' AND qr_cancel_pending"));
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM memberships WHERE id=9601 AND status='CANCELLED'"));
+        handler.Available = true;
+        await job.CancelExpiredQrAsync();
+        await job.CancelExpiredQrAsync();
+        Assert.Equal(2, handler.CancelAttempts);
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id=9601 AND NOT qr_cancel_pending"));
+    }
+
+    private sealed class RecoveringCancelHandler : HttpMessageHandler
+    {
+        public bool Available { get; set; }
+        public int CancelAttempts { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            string link = request.RequestUri!.Segments[3].TrimEnd('/');
+            bool isTarget = link == "qr-9601";
+            if (isTarget && request.Method == HttpMethod.Post)
+            {
+                CancelAttempts++;
+            }
+            var response = !isTarget || Available
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { code = "00", data = new { id = link, status = "CANCELLED" } }) }
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            return Task.FromResult(response);
+        }
+    }
+
+    [PostgresFact]
+    public async Task OneExpiryTickDrainsMoreThanOnePageOfOverdueOrders()
+    {
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id,email,full_name,role_id) SELECT n,'batch'||n||'@example.test','Batch Member',3 FROM generate_series(9400,9500) n;
+            INSERT INTO membership_plans (id,name,price,duration_days) VALUES (9400,'Batch plan',1000,30);
+            INSERT INTO memberships (id,member_id,plan_id,duration_days,start_date,end_date,price)
+            SELECT n,n,9400,30,current_date,current_date+29,1000 FROM generate_series(9400,9500) n;
+            INSERT INTO orders (order_code,member_id,order_type,membership_id,amount,expires_at)
+            SELECT 'DH'||lpad(n::text,8,'0'),n,'MEMBERSHIP',n,1000,now()-interval '1 minute'
+            FROM generate_series(9400,9500) n;
+            """);
+        await _fixture.RunPaymentExpiryAsync();
+        Assert.Equal(101, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE member_id BETWEEN 9400 AND 9500 AND status='EXPIRED'"));
+    }
+
+    [PostgresFact]
     public async Task ExpiryDiscardsConflictingChangesBeforeProcessingNextOrder()
     {
         await _fixture.ExecuteAsync("""

@@ -391,10 +391,21 @@ public class PaymentRepository : IPaymentRepository
             .MaxAsync(ct);
     }
 
-    public async Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, CancellationToken ct = default)
+    public Task<List<int>> GetPendingQrCancellationIdsAsync(int afterId, CancellationToken ct) =>
+        _db.Orders.AsNoTracking().Where(o => o.QrCancelPending && o.Id > afterId)
+            .OrderBy(o => o.Id).Select(o => o.Id).Take(100).ToListAsync(ct);
+
+    public Task<Order?> GetPendingQrCancellationAsync(int id, CancellationToken ct) =>
+        _db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id && o.QrCancelPending, ct);
+
+    public Task ClearPendingQrCancellationAsync(int id, CancellationToken ct) =>
+        _db.Orders.Where(o => o.Id == id && o.QrCancelPending)
+            .ExecuteUpdateAsync(update => update.SetProperty(o => o.QrCancelPending, false), ct);
+
+    public async Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, int afterId, CancellationToken ct = default)
     {
         return await _db.Orders.AsNoTracking()
-            .Where(order => order.Status == OrderStatuses.Pending && order.ExpiresAt <= now)
+            .Where(order => order.Id > afterId && order.Status == OrderStatuses.Pending && order.ExpiresAt <= now)
             .OrderBy(order => order.Id).Select(order => order.Id).Take(100).ToListAsync(ct);
     }
 

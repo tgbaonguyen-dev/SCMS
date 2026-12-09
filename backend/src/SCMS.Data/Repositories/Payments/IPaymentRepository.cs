@@ -32,7 +32,10 @@ public interface IPaymentRepository
     Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default);
     Task<List<int>> GetReviewStaffIdsAsync(CancellationToken ct = default);
     Task<DateOnly?> GetLastMembershipEndAsync(int memberId, int excludeId, CancellationToken ct = default);
-    Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, CancellationToken ct = default);
+    Task<List<int>> GetPendingQrCancellationIdsAsync(int afterId, CancellationToken ct);
+    Task<Order?> GetPendingQrCancellationAsync(int id, CancellationToken ct);
+    Task ClearPendingQrCancellationAsync(int id, CancellationToken ct);
+    Task<IReadOnlyList<int>> GetExpiredPendingOrderIdsAsync(DateTime now, int afterId, CancellationToken ct = default);
     Task<IReadOnlyList<int>> GetReconciliationOrderIdsAsync(DateTime now, DateTime retryBefore, CancellationToken ct = default);
     Task<(IReadOnlyList<InvoiceReadModel> Items, int TotalCount)> GetInvoicesAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? keyword,
