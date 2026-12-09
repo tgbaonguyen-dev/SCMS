@@ -47,6 +47,8 @@ public static class DependencyInjection
         services.AddSingleton<JwtTokenIssuer>();
         services.AddScoped<AuthService>();
         services.AddScoped<DeskMemberService>();
+        services.AddScoped<StaffManagementService>();
+        services.AddScoped<ChangeEmailService>();
         services.AddScoped<EmailOtpService>();
 
         // Catalog services

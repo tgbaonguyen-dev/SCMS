@@ -15,7 +15,14 @@ import {
 } from '@/components/management/ManagementTable'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
-import { listManagedMembers, listMemberClassOptions, type MemberFilters } from '@/features/members/api/memberManagementApi'
+import {
+  listManagedMembers,
+  listMemberClassOptions,
+  loadManagedMemberProfile,
+  lockManagedMember,
+  unlockManagedMember,
+  type MemberFilters,
+} from '@/features/members/api/memberManagementApi'
 import {
   MemberProfileDialog,
   type ManagedMemberProfile,
@@ -28,6 +35,7 @@ const membershipFilters = [
   { value: 'ACTIVE', label: 'Còn gói' },
   { value: 'PENDING_START', label: 'Chờ hiệu lực' },
   { value: 'EXPIRED', label: 'Hết gói' },
+  { value: 'NONE', label: 'Chưa có gói' },
 ]
 
 const initialFilters: MemberFilters = { search: '', membershipStatus: '', status: '', page: 1 }
@@ -52,18 +60,25 @@ interface MembersManagementPageProps {
   loadProfile?: (id: number, signal: AbortSignal) => Promise<ManagedMemberProfile | null>
 }
 
-export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile, onRegister }: MembersManagementPageProps) {
+export function MembersManagementPage({
+  loadMembers = loadDirectory,
+  loadProfile = loadManagedMemberProfile,
+  onRegister,
+}: MembersManagementPageProps) {
   const { hasPermission } = usePortalPermissionCheck()
   const [filters, setFilters] = useState(initialFilters)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<MemberDirectoryEntry>()
   const [accountAction, setAccountAction] = useState<{ member: MemberDirectoryEntry; action: AccountAction }>()
+  const [feedback, setFeedback] = useState<string | null>(null)
 
   const load = useCallback((signal: AbortSignal) => loadMembers(filters, signal), [loadMembers, filters])
   const directory = useManagementQuery(load)
   const classes = useManagementQuery(listMemberClassOptions, { auxiliary: true })
   const data = directory.resource.status === 'ready' ? directory.resource.data : undefined
   const options = classes.resource.status === 'ready' ? classes.resource.data : undefined
+
+  const canLockMember = hasPermission('member.lock')
 
   function setFilter(filter: Partial<MemberFilters>) {
     setFilters((previous) => ({ ...previous, ...filter, page: 1 }))
@@ -79,6 +94,20 @@ export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile
     setFilters(initialFilters)
   }
 
+  async function handleAccountActionConfirm(reason: string) {
+    if (!accountAction) return
+    const { member, action } = accountAction
+    if (action === 'lock') {
+      await lockManagedMember(member.id, reason)
+      setFeedback(`Đã khóa tài khoản ${member.fullName}.`)
+    } else if (action === 'unlock') {
+      await unlockManagedMember(member.id, reason)
+      setFeedback(`Đã mở khóa tài khoản ${member.fullName}.`)
+    }
+    setAccountAction(undefined)
+    directory.retry()
+  }
+
   return (
     <>
       <ManagementHeading
@@ -86,6 +115,9 @@ export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile
         description="Tra cứu hồ sơ, gói thành viên, lớp đang học và thông tin sức khỏe."
         action={onRegister && hasPermission('member.register') && <Button onClick={onRegister}>Thêm thành viên</Button>}
       />
+      {feedback && (
+        <InlineBanner variant="success" title="Thành công" description={feedback} />
+      )}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <form onSubmit={submitSearch} className="flex min-w-0 grow basis-[340px] items-stretch gap-2">
@@ -100,8 +132,6 @@ export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile
             <Button type="submit" variant="secondary">Tìm</Button>
           </form>
           <ManagementFilters label="Trạng thái gói thành viên" options={membershipFilters} value={filters.membershipStatus} onChange={(membershipStatus) => setFilter({ membershipStatus })} />
-          <Button variant="secondary" disabled title="Đang chờ hợp đồng bộ lọc thành viên" className="normal-case tracking-normal">Chưa có gói</Button>
-          <Button variant="secondary" disabled title="API quản trị chưa đặc tả bộ lọc PAR-Q+" className="normal-case tracking-normal">Chưa khai PAR-Q+</Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Trạng thái tài khoản" className={managementControl} value={filters.status} onChange={(event) => setFilter({ status: event.target.value })}>
@@ -145,7 +175,7 @@ export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile
             <td className={managementCell}><AccountStatus status={member.status} /></td>
             <td className={`${managementCell} space-x-2`}>
               <Button variant="secondary" onClick={() => setSelected(member)}>Chi tiết</Button>
-              {(member.status === 'ACTIVE' || member.status === 'LOCKED') && (
+              {canLockMember && (member.status === 'ACTIVE' || member.status === 'LOCKED') && (
                 <Button variant="secondary" onClick={() => setAccountAction({
                   member, action: member.status === 'ACTIVE' ? 'lock' : 'unlock',
                 })}>{member.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</Button>
@@ -156,7 +186,7 @@ export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile
           <ManagementTableState
             columns={columns.length}
             resource={directory.resource}
-            unavailable="Danh sách thành viên chưa khả dụng. Đang chờ API quản trị."
+            unavailable="Danh sách thành viên chưa khả dụng."
             empty="Không có thành viên phù hợp với bộ lọc."
             onClear={clearFilters}
             onRetry={directory.retry}
@@ -164,12 +194,20 @@ export function MembersManagementPage({ loadMembers = loadDirectory, loadProfile
         )}
       </ManagementTable>
       {selected && (
-        <MemberProfileDialog key={selected.id} member={selected} loadProfile={loadProfile} onClose={() => setSelected(undefined)} />
+        <MemberProfileDialog
+          key={selected.id}
+          member={selected}
+          loadProfile={loadProfile}
+          onSaved={() => directory.retry()}
+          onClose={() => setSelected(undefined)}
+        />
       )}
       {accountAction && (
         <AccountActionDialog
           action={accountAction.action}
           accountName={accountAction.member.fullName}
+          requireUnlockReason
+          onConfirm={handleAccountActionConfirm}
           onClose={() => setAccountAction(undefined)}
         />
       )}

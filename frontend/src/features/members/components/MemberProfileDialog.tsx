@@ -1,5 +1,6 @@
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import {
   ManagementFilters,
@@ -8,11 +9,22 @@ import {
   ManagementTableState,
 } from '@/components/management/ManagementTable'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { Button } from '@/components/ui/Button'
+import { TextField } from '@/components/ui/TextField'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import type { ManagementResource } from '@/features/management/managementQuery'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useAuth } from '@/hooks/useAuth'
-import { listMemberBodyMeasurements, listMemberCheckIns, type MemberBodyMeasurement } from '../api/memberManagementApi'
+import { ApiError } from '@/lib/http/httpClient'
+import { isValidEmail, isValidOtp } from '@/lib/validation/common'
+import {
+  confirmDeskChangeEmail,
+  listMemberBodyMeasurements,
+  listMemberCheckIns,
+  loadManagedMemberProfile,
+  sendDeskChangeEmailOtp,
+  type MemberBodyMeasurement,
+} from '../api/memberManagementApi'
 import { MemberProfileForm, type MemberProfileFields } from './MemberProfileForm'
 
 export interface MemberDirectoryEntry {
@@ -27,7 +39,7 @@ export interface MemberDirectoryEntry {
 }
 
 export interface ManagedMemberProfile extends MemberProfileFields {
-  injuryNotes?: string
+  injuryNotes: string
   healthDeclaration?: { question: string; answer: string }[]
 }
 
@@ -59,7 +71,6 @@ function MemberCheckIns({ memberId }: { memberId: number }) {
       footer={<ManagementPagination page={page} totalCount={data?.totalCount} onPage={setPage} />}
     >
       {data?.items.length ? data.items.map((item, index) => (
-        // Check-in IDs are JSON int64 numbers. Display-only rows use their page position.
         <tr key={`${page}:${index}`} className={managementRow}>
           <td className={managementCell}>{dateFormat.format(new Date(item.checkedInAt))}</td>
           <td className={managementCell}>{timeFormat.format(new Date(item.checkedInAt))}</td>
@@ -179,27 +190,168 @@ function MemberHealth({
   )
 }
 
+function DeskChangeEmailSection({
+  memberId,
+  currentEmail,
+  onChanged,
+  onCancel,
+}: {
+  memberId: number
+  currentEmail: string
+  onChanged: (newEmail: string) => void
+  onCancel: () => void
+}) {
+  const [step, setStep] = useState<'email' | 'otp'>('email')
+  const [newEmail, setNewEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  async function handleSendOtp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    const normalized = newEmail.trim().toLowerCase()
+    if (!isValidEmail(normalized)) {
+      setErrorMsg('Nhập Email mới hợp lệ.')
+      return
+    }
+    if (normalized === currentEmail.trim().toLowerCase()) {
+      setErrorMsg('Email mới phải khác Email đăng nhập hiện tại.')
+      return
+    }
+
+    setSubmitting(true)
+    setErrorMsg(null)
+    try {
+      await sendDeskChangeEmailOtp(memberId, normalized)
+      setStep('otp')
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Không gửi được mã xác thực.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleConfirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    if (!isValidOtp(otpCode)) {
+      setErrorMsg('Mã xác thực phải gồm 6 chữ số.')
+      return
+    }
+
+    setSubmitting(true)
+    setErrorMsg(null)
+    try {
+      await confirmDeskChangeEmail(memberId, newEmail.trim().toLowerCase(), otpCode.trim())
+      onChanged(newEmail.trim().toLowerCase())
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Không thể xác nhận đổi Email.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded border border-brand-orange/40 bg-bg-elevated p-4">
+      <h3 className="text-sm font-semibold text-text-primary">Đổi Email đăng nhập cho học viên</h3>
+      {errorMsg && <InlineBanner variant="error" title="Lỗi đổi Email" description={errorMsg} />}
+      {step === 'email' ? (
+        <form onSubmit={handleSendOtp} className="flex flex-col gap-3" noValidate>
+          <TextField
+            label="Email mới"
+            type="email"
+            required
+            value={newEmail}
+            maxLength={254}
+            onChange={(e) => { setNewEmail(e.target.value); setErrorMsg(null) }}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" disabled={submitting} onClick={onCancel}>Hủy</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Đang gửi OTP…' : 'Gửi mã xác thực'}</Button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={handleConfirm} className="flex flex-col gap-3" noValidate>
+          <p className="text-xs text-text-secondary">
+            Mã OTP 6 chữ số đã được gửi tới <strong>{newEmail.trim().toLowerCase()}</strong>. Nhập mã học viên cung cấp để hoàn tất.
+          </p>
+          <TextField
+            label="Mã OTP (6 chữ số)"
+            required
+            value={otpCode}
+            maxLength={6}
+            onChange={(e) => { setOtpCode(e.target.value.replace(/\D/g, '')); setErrorMsg(null) }}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" disabled={submitting} onClick={() => { setStep('email'); setOtpCode(''); setErrorMsg(null) }}>Đổi Email khác</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Đang xác nhận…' : 'Xác nhận đổi Email'}</Button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 export function MemberProfileDialog({
-  member, loadProfile, onClose,
+  member,
+  loadProfile = loadManagedMemberProfile,
+  onSaved,
+  onClose,
 }: {
   member: MemberDirectoryEntry
   loadProfile?: (id: number, signal: AbortSignal) => Promise<ManagedMemberProfile | null>
+  onSaved?: () => void
   onClose: () => void
 }) {
   const { session } = useAuth()
-  const canReadHealth = session?.user.role === USER_ROLE.Manager
+  const { hasPermission } = usePortalPermissionCheck()
+  const isManager = session?.user.role === USER_ROLE.Manager
+  const canReadHealth = isManager || hasPermission('health.view')
+  const canEditProfile = isManager || hasPermission('member.edit')
+  const canChangeEmail = (isManager || hasPermission('member.change_email')) &&
+    (member.status === 'ACTIVE' || member.status === 'PENDING_ACTIVATION')
+
   const [tab, setTab] = useState<Tab>('profile')
-  const load = useCallback(async (signal: AbortSignal) => {
-    if (!loadProfile) throw new Error('Member profile unavailable')
-    return loadProfile(member.id, signal)
-  }, [loadProfile, member.id])
-  const { resource, retry } = useManagementQuery(loadProfile ? load : undefined)
+  const [displayEmail, setDisplayEmail] = useState(member.email)
+  const [showChangeEmail, setShowChangeEmail] = useState(false)
+  const [emailChangedNotice, setEmailChangedNotice] = useState<string | null>(null)
+  const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null)
+
+  const load = useCallback((signal: AbortSignal) => loadProfile(member.id, signal), [loadProfile, member.id])
+  const { resource, retry } = useManagementQuery(load)
   const profile = resource.status === 'ready' ? resource.data : undefined
 
   return (
     <ManagementDialog title={member.fullName} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-text-secondary">{member.memberCode} · {member.email}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-text-secondary">{member.memberCode} · {displayEmail}</p>
+          {canChangeEmail && !showChangeEmail && (
+            <Button variant="secondary" onClick={() => { setShowChangeEmail(true); setEmailChangedNotice(null) }}>
+              Đổi Email
+            </Button>
+          )}
+        </div>
+        {emailChangedNotice && (
+          <InlineBanner variant="success" title="Đã đổi Email" description={emailChangedNotice} />
+        )}
+        {profileSavedNotice && (
+          <InlineBanner variant="success" title="Thành công" description={profileSavedNotice} />
+        )}
+        {showChangeEmail && (
+          <DeskChangeEmailSection
+            memberId={member.id}
+            currentEmail={displayEmail}
+            onCancel={() => setShowChangeEmail(false)}
+            onChanged={(updatedEmail) => {
+              setDisplayEmail(updatedEmail)
+              setShowChangeEmail(false)
+              setEmailChangedNotice(`Email đăng nhập đã chuyển sang ${updatedEmail}. Mọi phiên đăng nhập cũ của học viên đã bị thu hồi.`)
+              onSaved?.()
+            }}
+          />
+        )}
         {tab === 'profile' && (member.membership || member.classNames) && (
           <dl className="grid gap-3 rounded border border-border-divider bg-bg-elevated p-4 text-sm sm:grid-cols-2">
             {member.membership && <div><dt className="text-text-muted">Gói thành viên</dt><dd>{member.membership}</dd></div>}
@@ -212,7 +364,19 @@ export function MemberProfileDialog({
           value={tab}
           onChange={setTab}
         />
-        {tab === 'profile' && (profile ? <MemberProfileForm profile={profile} /> : (
+        {tab === 'profile' && (profile ? (
+          <MemberProfileForm
+            memberId={member.id}
+            profile={profile}
+            canEdit={canEditProfile}
+            canEditInjuryNotes={isManager}
+            onSaved={() => {
+              setProfileSavedNotice('Đã cập nhật hồ sơ thành viên.')
+              retry()
+              onSaved?.()
+            }}
+          />
+        ) : (
           <ProfileLoadState resource={resource} onRetry={retry} />
         ))}
         {tab === 'check-ins' && <MemberCheckIns memberId={member.id} />}

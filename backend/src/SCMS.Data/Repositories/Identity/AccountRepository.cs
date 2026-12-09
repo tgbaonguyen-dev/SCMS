@@ -64,8 +64,13 @@ public class AccountRepository
 
     public Task<short> GetMemberRoleIdAsync(CancellationToken ct = default)
     {
+        return GetRoleIdByCodeAsync(RoleCodes.Member, ct);
+    }
+
+    public Task<short> GetRoleIdByCodeAsync(string roleCode, CancellationToken ct = default)
+    {
         return _db.Roles.AsNoTracking()
-            .Where(role => role.Code == RoleCodes.Member)
+            .Where(role => role.Code == roleCode)
             .Select(role => role.Id)
             .SingleAsync(ct);
     }
@@ -80,6 +85,189 @@ public class AccountRepository
     public Task LockMemberCodeAllocationAsync(CancellationToken ct = default)
     {
         return _db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(128910, 0)", ct);
+    }
+
+    public Task LockManagerRoleAsync(CancellationToken ct = default)
+    {
+        return _db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(128912, 0)", ct);
+    }
+
+    public async Task<User?> GetByIdWithDetailsForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        var user = await GetByIdForUpdateAsync(id, ct);
+        if (user is null)
+        {
+            return null;
+        }
+
+        await _db.Entry(user).Reference(u => u.Role).LoadAsync(ct);
+        await _db.Entry(user).Reference(u => u.MemberProfile).LoadAsync(ct);
+        await _db.Entry(user).Reference(u => u.CoachProfile).LoadAsync(ct);
+        return user;
+    }
+
+    public Task<int> CountActiveManagersAsync(CancellationToken ct = default)
+    {
+        return _db.Users.AsNoTracking()
+            .CountAsync(user => user.Role.Code == RoleCodes.Manager && user.Status == AccountStatusCodes.Active, ct);
+    }
+
+    public Task<List<UpcomingCoachSessionRow>> GetUpcomingCoachSessionsAsync(
+        int coachId, DateTime nowUtc, CancellationToken ct = default)
+    {
+        return _db.Sessions.AsNoTracking()
+            .Where(session => session.CoachId == coachId &&
+                session.Status == SessionStatuses.Scheduled &&
+                session.EndsAt > nowUtc &&
+                session.Class.DeletedAt == null)
+            .OrderBy(session => session.StartsAt)
+            .Select(session => new UpcomingCoachSessionRow(
+                session.Id, session.ClassId, session.Class.Name, session.StartsAt, session.EndsAt))
+            .ToListAsync(ct);
+    }
+
+    public async Task<(List<StaffLookupRow> Items, int Total)> SearchStaffAsync(
+        string? roleCode, string? status, string search, int page, int pageSize, CancellationToken ct = default)
+    {
+        string[] staffRoles = [RoleCodes.Coach, RoleCodes.Receptionist, RoleCodes.Manager];
+        var query = _db.Users.AsNoTracking()
+            .Where(user => staffRoles.Contains(user.Role.Code));
+
+        if (!string.IsNullOrEmpty(roleCode))
+        {
+            query = query.Where(user => user.Role.Code == roleCode);
+        }
+
+        if (!string.IsNullOrEmpty(status))
+        {
+            query = query.Where(user => user.Status == status);
+        }
+
+        if (search.Length > 0)
+        {
+            query = query.Where(user =>
+                user.FullName.ToLower().Contains(search) ||
+                user.Email.ToLower().Contains(search) ||
+                (user.Phone != null && user.Phone.Contains(search)));
+        }
+
+        var activeClasses = _db.Classes
+            .Where(c => c.DeletedAt == null && (c.Status == ClassStatuses.Open || c.Status == ClassStatuses.Ongoing));
+
+        int total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(user => user.FullName).ThenBy(user => user.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(user => new StaffLookupRow(
+                user.Id,
+                user.FullName,
+                user.Email,
+                user.Phone,
+                user.Role.Code,
+                user.Status,
+                user.MustChangePassword,
+                user.LockReason,
+                user.CoachProfile == null ? null : user.CoachProfile.Specialties,
+                user.Role.Code == RoleCodes.Coach ? activeClasses.Count(c => c.CoachId == user.Id) : 0,
+                user.CreatedAt))
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public async Task<StaffLookupRow?> GetStaffRowByIdAsync(int id, CancellationToken ct = default)
+    {
+        string[] staffRoles = [RoleCodes.Coach, RoleCodes.Receptionist, RoleCodes.Manager];
+        var activeClasses = _db.Classes
+            .Where(c => c.DeletedAt == null && (c.Status == ClassStatuses.Open || c.Status == ClassStatuses.Ongoing));
+
+        return await _db.Users.AsNoTracking()
+            .Where(user => user.Id == id && staffRoles.Contains(user.Role.Code))
+            .Select(user => new StaffLookupRow(
+                user.Id,
+                user.FullName,
+                user.Email,
+                user.Phone,
+                user.Role.Code,
+                user.Status,
+                user.MustChangePassword,
+                user.LockReason,
+                user.CoachProfile == null ? null : user.CoachProfile.Specialties,
+                user.Role.Code == RoleCodes.Coach ? activeClasses.Count(c => c.CoachId == user.Id) : 0,
+                user.CreatedAt))
+            .SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<MemberDetailRow?> GetMemberDetailAsync(int id, CancellationToken ct = default)
+    {
+        var activeEnrollments = _db.Enrollments.AsNoTracking()
+            .Where(e => e.MemberId == id && e.Status == EnrollmentStatuses.Enrolled &&
+                e.Class.DeletedAt == null && (e.Class.Status == ClassStatuses.Open || e.Class.Status == ClassStatuses.Ongoing))
+            .OrderBy(e => e.Class.Name)
+            .Select(e => new MemberActiveClassRow(e.ClassId, e.Class.Name));
+
+        var raw = await _db.MemberProfiles.AsNoTracking()
+            .Where(profile => profile.UserId == id && profile.User.Role.Code == RoleCodes.Member)
+            .Select(profile => new
+            {
+                profile.UserId,
+                profile.MemberCode,
+                profile.User.Email,
+                profile.User.FullName,
+                profile.User.Phone,
+                profile.User.Status,
+                profile.User.LockReason,
+                profile.DateOfBirth,
+                profile.Gender,
+                profile.AvatarUrl,
+                profile.TrainingGoal,
+                profile.InjuryNote,
+                profile.HealthAnswers,
+                profile.HasHealthFlag,
+                profile.HealthNote,
+                profile.HealthDeclaredAt,
+                profile.EmergencyContactName,
+                profile.EmergencyContactPhone,
+                profile.AiConsent,
+                Current = profile.User.MembershipMembers
+                    .Where(m => m.Status == MembershipStatuses.Active || m.Status == MembershipStatuses.PendingStart ||
+                        m.Status == MembershipStatuses.Expired)
+                    .OrderBy(m => m.Status == MembershipStatuses.Active ? 0 : m.Status == MembershipStatuses.PendingStart ? 1 : 2)
+                    .ThenBy(m => m.Status == MembershipStatuses.PendingStart ? m.StartDate : DateOnly.MaxValue)
+                    .ThenByDescending(m => m.EndDate).ThenBy(m => m.Id)
+                    .Select(m => new { m.Status, m.EndDate }).FirstOrDefault()
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (raw is null)
+        {
+            return null;
+        }
+
+        List<MemberActiveClassRow> classes = await activeEnrollments.ToListAsync(ct);
+        return new MemberDetailRow(
+            raw.UserId,
+            raw.MemberCode,
+            raw.Email,
+            raw.FullName,
+            raw.Phone,
+            raw.Status,
+            raw.LockReason,
+            raw.DateOfBirth,
+            raw.Gender,
+            raw.AvatarUrl,
+            raw.TrainingGoal,
+            raw.InjuryNote,
+            raw.HealthAnswers,
+            raw.HasHealthFlag,
+            raw.HealthNote,
+            raw.HealthDeclaredAt,
+            raw.EmergencyContactName,
+            raw.EmergencyContactPhone,
+            raw.AiConsent,
+            raw.Current == null ? "NONE" : raw.Current.Status,
+            raw.Current?.EndDate,
+            classes);
     }
 
     public Task<bool> MemberCodeExistsAsync(string code, CancellationToken ct = default)

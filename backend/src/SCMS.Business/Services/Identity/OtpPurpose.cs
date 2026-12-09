@@ -4,5 +4,6 @@ public enum OtpPurpose
 {
     Register,
     Activate,
-    ResetPassword
+    ResetPassword,
+    ChangeEmail
 }

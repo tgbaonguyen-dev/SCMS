@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
+import { ApiError } from '@/lib/http/httpClient'
 import { ManagementDialog } from './ManagementDialog'
 
 const actionLabels = {
@@ -13,48 +14,76 @@ const actionLabels = {
 export type AccountAction = keyof typeof actionLabels
 
 export function AccountActionDialog({
-  action, accountName, onClose,
-}: { action: AccountAction; accountName: string; onClose: () => void }) {
+  action,
+  accountName,
+  requireUnlockReason = false,
+  onConfirm,
+  onClose,
+}: {
+  action: AccountAction
+  accountName: string
+  requireUnlockReason?: boolean
+  onConfirm: (reason: string) => Promise<void>
+  onClose: () => void
+}) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const needsReason = action === 'lock' || (action === 'unlock' && requireUnlockReason)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const length = reason.trim().length
-    if ((action === 'lock' || length > 0) && (length < 5 || length > 500)) {
+    if (submitting) return
+    const trimmed = reason.trim()
+    const length = trimmed.length
+    if ((needsReason || (action === 'unlock' && length > 0)) && (length < 5 || length > 500)) {
       setError('Vui lòng nhập lý do (5–500 ký tự).')
       return
     }
     setError('')
-    setSubmitted(true)
+    setApiError(null)
+    setSubmitting(true)
+    try {
+      await onConfirm(trimmed)
+    } catch (err) {
+      setApiError(err instanceof ApiError ? err.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <ManagementDialog title={actionLabels[action]} onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-        <p className="text-sm text-text-secondary">{accountName}</p>
-        <InlineBanner
-          variant={submitted ? 'warning' : 'info'}
-          title="Thao tác chưa khả dụng"
-          description="Backend chưa hỗ trợ thao tác này."
-        />
+        <p className="text-sm text-text-secondary">
+          {action === 'reset'
+            ? `Sinh mật khẩu tạm mới cho ${accountName}? Mọi phiên đăng nhập hiện tại của tài khoản này sẽ bị thu hồi.`
+            : action === 'lock'
+              ? `Xác nhận khóa tài khoản ${accountName}? Tài khoản bị khóa sẽ không thể đăng nhập và mọi phiên hiện tại sẽ bị thu hồi.`
+              : `Xác nhận mở khóa tài khoản ${accountName}?`}
+        </p>
+        {apiError && (
+          <InlineBanner variant="error" title="Thao tác thất bại" description={apiError} />
+        )}
         {action !== 'reset' && (
           <TextField
-            label={action === 'lock' ? 'Lý do khóa' : 'Lý do mở khóa (tùy chọn)'}
-            required={action === 'lock'}
+            label={action === 'lock' ? 'Lý do khóa' : requireUnlockReason ? 'Lý do mở khóa' : 'Lý do mở khóa (tùy chọn)'}
+            required={needsReason}
             value={reason}
             maxLength={500}
             error={error}
             onChange={(event) => {
               setReason(event.target.value)
               setError('')
+              setApiError(null)
             }}
           />
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>Quay lại</Button>
-          <Button type="submit">Xác nhận</Button>
+          <Button variant="secondary" disabled={submitting} onClick={onClose}>Hủy</Button>
+          <Button type="submit" disabled={submitting}>{submitting ? 'Đang xử lý…' : 'Xác nhận'}</Button>
         </div>
       </form>
     </ManagementDialog>

@@ -4,6 +4,7 @@ import {
   MANAGEMENT_PAGE_SIZE,
   managementRecordPath,
 } from '@/features/management/managementQuery'
+import { PAR_Q_QUESTIONS } from '../types/memberProfile.types'
 
 export interface MemberFilters {
   search: string
@@ -15,11 +16,50 @@ export interface MemberFilters {
 
 export interface MemberUpdateRequest {
   fullName: string
-  dateOfBirth?: string
-  gender?: string
+  dateOfBirth: string
+  gender: string
   phone?: string
+  trainingGoal?: string
+  injuryNotes?: string
   emergencyContactName?: string
   emergencyContactPhone?: string
+}
+
+export interface ManagedMemberActiveClass {
+  id: number
+  name: string
+}
+
+export interface ManagedMemberDetailDto {
+  id: number
+  memberCode: string
+  email: string
+  fullName: string
+  phone?: string | null
+  status: string
+  lockReason?: string | null
+  dateOfBirth: string
+  gender: string
+  avatarUrl?: string | null
+  trainingGoal?: string | null
+  injuryNotes?: string | null
+  healthDeclaration?: (boolean | null)[] | null
+  hasHealthFlag: boolean
+  healthNote?: string | null
+  healthDeclaredAt?: string | null
+  emergencyContactName?: string | null
+  emergencyContactPhone?: string | null
+  aiConsent: boolean
+  membershipStatus: string
+  membershipEndDate?: string | null
+  activeClassCount: number
+  activeClasses: ManagedMemberActiveClass[]
+}
+
+export interface DeskChangeEmailSendOtpResponse {
+  cooldownSeconds: number
+  expiresInSeconds: number
+  maxAttempts: number
 }
 
 export interface MemberDirectoryItem {
@@ -41,25 +81,62 @@ export function listManagedMembers(filters: Partial<MemberFilters>, signal?: Abo
 }
 
 export function getManagedMember(memberId: number, signal?: AbortSignal) {
-  return httpRequest<unknown>(managementRecordPath('/api/members', memberId), { signal })
+  return httpRequest<ManagedMemberDetailDto>(managementRecordPath('/api/members', memberId), { signal })
+}
+
+export async function loadManagedMemberProfile(id: number, signal: AbortSignal) {
+  const dto = await getManagedMember(id, signal)
+  const healthDeclaration = dto.healthDeclaration
+    ? PAR_Q_QUESTIONS.map((q, index) => {
+        const val = dto.healthDeclaration?.[index]
+        if (val === null || val === undefined) return null
+        return { question: q.question, answer: val ? 'Có' : 'Không' }
+      }).filter((item): item is { question: string; answer: string } => item !== null)
+    : undefined
+
+  return {
+    fullName: dto.fullName,
+    dateOfBirth: dto.dateOfBirth,
+    gender: dto.gender,
+    phone: dto.phone ?? '',
+    trainingGoal: dto.trainingGoal ?? '',
+    injuryNotes: dto.injuryNotes ?? '',
+    emergencyContactName: dto.emergencyContactName ?? '',
+    emergencyContactPhone: dto.emergencyContactPhone ?? '',
+    healthDeclaration,
+  }
 }
 
 export function updateManagedMember(memberId: number, body: MemberUpdateRequest) {
-  return httpRequest<unknown>(managementRecordPath('/api/members', memberId), {
+  return httpRequest<ManagedMemberDetailDto>(managementRecordPath('/api/members', memberId), {
     method: 'PUT', body,
   })
 }
 
 export function lockManagedMember(memberId: number, reason: string) {
-  return httpRequest<unknown>(`${managementRecordPath('/api/members', memberId)}/lock`, {
+  return httpRequest<MemberDirectoryItem>(`${managementRecordPath('/api/members', memberId)}/lock`, {
     method: 'POST', body: { reason },
   })
 }
 
-export function unlockManagedMember(memberId: number, reason?: string) {
-  return httpRequest<unknown>(`${managementRecordPath('/api/members', memberId)}/unlock`, {
-    method: 'POST', body: reason ? { reason } : {},
+export function unlockManagedMember(memberId: number, reason: string) {
+  return httpRequest<MemberDirectoryItem>(`${managementRecordPath('/api/members', memberId)}/unlock`, {
+    method: 'POST', body: { reason },
   })
+}
+
+export function sendDeskChangeEmailOtp(memberId: number, newEmail: string) {
+  return httpRequest<DeskChangeEmailSendOtpResponse>(
+    `${managementRecordPath('/api/members', memberId)}/change-email/send-otp`,
+    { method: 'POST', body: { newEmail: newEmail.trim().toLowerCase() } },
+  )
+}
+
+export function confirmDeskChangeEmail(memberId: number, newEmail: string, otpCode: string) {
+  return httpRequest<MemberDirectoryItem>(
+    `${managementRecordPath('/api/members', memberId)}/change-email/confirm`,
+    { method: 'POST', body: { newEmail: newEmail.trim().toLowerCase(), otpCode: otpCode.trim() } },
+  )
 }
 
 interface MemberClassOption {
