@@ -138,7 +138,12 @@ public sealed class PaymentMaintenancePostgresTests : IClassFixture<AuthPostgres
 
         // Twelve minutes must leave the six-minute-old QR lookup alone.
         await _fixture.ExecuteAsync("UPDATE system_settings SET value = '12' WHERE key = 'payment.reconcile_interval_minutes'");
-        await _fixture.RunPaymentReconciliationAsync();
+        using var scope = _fixture.Services.CreateScope();
+        var job = scope.ServiceProvider.GetRequiredService<PaymentMaintenanceService>();
+        await job.ReconcileScheduledAsync(DateTimeOffset.UnixEpoch.AddMinutes(23), CancellationToken.None);
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 9201 AND reconciled_at IS NULL"));
+        await job.ReconcileScheduledAsync(DateTimeOffset.UnixEpoch.AddMinutes(24), CancellationToken.None);
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 9201 AND reconciled_at IS NOT NULL"));
         Assert.Equal(1, await _fixture.CountAsync(
             "SELECT count(*) FROM orders WHERE id = 9202 AND reconciled_at < now() - interval '5 minutes'"));
         await _fixture.ExecuteAsync("UPDATE system_settings SET value = '5' WHERE key = 'payment.reconcile_interval_minutes'");
