@@ -8,6 +8,7 @@ import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
 import { ORDER_STATUS, type PaymentOrder } from '@/features/payments/types/payment.types'
+import { MonthCalendar } from '@/features/scheduling/components/MonthCalendar'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
 import type {
   MemberClassSession,
@@ -19,7 +20,7 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
-import { addDaysIso, formatDateVn } from '@/utils/date'
+import { addDaysIso, addMonthsIso, formatDateVn, timeToMinutes } from '@/utils/date'
 import { formatMmSs } from '@/utils/format'
 
 export interface MySchedulePageProps {
@@ -27,16 +28,6 @@ export interface MySchedulePageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
-
-const WEEK_DAYS = [
-  { dayOfWeek: 1, label: 'Thứ 2' },
-  { dayOfWeek: 2, label: 'Thứ 3' },
-  { dayOfWeek: 3, label: 'Thứ 4' },
-  { dayOfWeek: 4, label: 'Thứ 5' },
-  { dayOfWeek: 5, label: 'Thứ 6' },
-  { dayOfWeek: 6, label: 'Thứ 7' },
-  { dayOfWeek: 7, label: 'Chủ nhật' },
-] as const
 
 function parseTimeToMinutes(hhmm: string): number {
   const [hStr, mStr] = hhmm.split(':')
@@ -64,42 +55,6 @@ function getMondayOfIsoDate(dateIso: string): string {
   const day = utc.getUTCDay() // 0 = Sun, 1 = Mon, ...
   const diffToMonday = day === 0 ? -6 : 1 - day
   return addDaysIso(dateIso, diffToMonday)
-}
-
-function shiftYearMonth(baseYear: number, baseMonth: number, monthOffset: number): {
-  year: number
-  month: number
-} {
-  const total = baseYear * 12 + (baseMonth - 1) + monthOffset
-  const year = Math.floor(total / 12)
-  const month = ((total % 12) + 12) % 12 + 1
-  return { year, month }
-}
-
-function buildMonthCalendarCells(year: number, month: number): Array<{
-  iso: string
-  dayNum: number
-  inCurrentMonth: boolean
-}> {
-  const firstDayIso = `${year}-${String(month).padStart(2, '0')}-01`
-  const firstMondayIso = getMondayOfIsoDate(firstDayIso)
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  const lastDayIso = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`
-  const lastUtcDay = new Date(Date.UTC(year, month - 1, daysInMonth)).getUTCDay()
-  const trailingDays = lastUtcDay === 0 ? 0 : 7 - lastUtcDay
-  const endGridIso = addDaysIso(lastDayIso, trailingDays)
-
-  const cells: Array<{ iso: string; dayNum: number; inCurrentMonth: boolean }> = []
-  let cursor = firstMondayIso
-  while (cursor <= endGridIso && cells.length < 42) {
-    cells.push({
-      iso: cursor,
-      dayNum: Number(cursor.slice(8, 10)),
-      inCurrentMonth: Number(cursor.slice(5, 7)) === month,
-    })
-    cursor = addDaysIso(cursor, 1)
-  }
-  return cells
 }
 
 interface PendingOrderRowProps {
@@ -173,8 +128,6 @@ export function MySchedulePage({
 
   const todayVnIso = useMemo(() => getTodayVietnamIso(), [])
   const currentMondayIso = useMemo(() => getMondayOfIsoDate(todayVnIso), [todayVnIso])
-  const todayYear = Number(todayVnIso.slice(0, 4))
-  const todayMonth = Number(todayVnIso.slice(5, 7))
 
   const pendingOrders = useMemo(
     () => orders.filter((item) => item.status === ORDER_STATUS.Pending),
@@ -185,14 +138,7 @@ export function MySchedulePage({
   const weekStartIso = addDaysIso(currentMondayIso, weekOffset * 7)
   const weekEndIso = addDaysIso(weekStartIso, 6)
 
-  const displayedMonth = useMemo(
-    () => shiftYearMonth(todayYear, todayMonth, monthOffset),
-    [todayYear, todayMonth, monthOffset],
-  )
-  const monthCells = useMemo(
-    () => buildMonthCalendarCells(displayedMonth.year, displayedMonth.month),
-    [displayedMonth.year, displayedMonth.month],
-  )
+  const monthIso = addMonthsIso(todayVnIso, monthOffset)
 
   const weekSessions = useMemo(
     () =>
@@ -247,16 +193,6 @@ export function MySchedulePage({
       ),
     [sessions],
   )
-
-  const sessionsByDate = useMemo(() => {
-    const map = new Map<string, MemberClassSession[]>()
-    for (const s of allSortedSessions) {
-      const list = map.get(s.dateIso) ?? []
-      list.push(s)
-      map.set(s.dateIso, list)
-    }
-    return map
-  }, [allSortedSessions])
 
   const selectedSession: MemberClassSession | undefined = selectedSessionId
     ? sessions.find((s) => s.id === selectedSessionId)
@@ -363,7 +299,7 @@ export function MySchedulePage({
                 Tháng trước
               </button>
               <span className="whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
-                Tháng {String(displayedMonth.month).padStart(2, '0')}/{displayedMonth.year}
+                Tháng {monthIso.slice(5, 7)}/{monthIso.slice(0, 4)}
               </span>
               <button
                 type="button"
@@ -481,89 +417,27 @@ export function MySchedulePage({
           )}
         </section>
       ) : viewMode === 'month' ? (
-        /* 7-COLUMN MONTH CALENDAR GRID */
         <section className="flex flex-col gap-3">
-          <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
-            <div className="min-w-[780px]">
-              <div className="grid grid-cols-7 border-b border-white/[0.07] bg-[#121318]/90">
-                {WEEK_DAYS.map((day) => (
-                  <div
-                    key={day.dayOfWeek}
-                    className="flex h-[40px] items-center justify-center border-l border-white/[0.06] font-sans text-[12px] font-semibold text-[#c2c7d1] first:border-l-0"
-                  >
-                    {day.label}
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7">
-                {monthCells.map((cell) => {
-                  const daySessions = sessionsByDate.get(cell.iso) ?? []
-                  const isToday = cell.iso === todayVnIso
-                  return (
-                    <div
-                      key={cell.iso}
-                      className={`min-h-[112px] border-t border-l border-white/[0.06] p-2 first:border-l-0 ${
-                        !cell.inCurrentMonth ? 'bg-black/25 opacity-55' : ''
-                      } ${isToday ? 'bg-[rgba(255,122,0,0.06)]' : ''}`}
-                    >
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <span
-                          className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 font-sans text-[11px] font-semibold tabular-nums ${
-                            isToday
-                              ? 'bg-brand-orange text-[#0a0a0a]'
-                              : cell.inCurrentMonth
-                                ? 'text-text-primary'
-                                : 'text-text-muted'
-                          }`}
-                        >
-                          {cell.dayNum}
-                        </span>
-                        {daySessions.length > 0 && (
-                          <span className="font-sans text-[10px] text-text-muted">
-                            {daySessions.length} buổi
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-col gap-1">
-                        {daySessions.map((session) => {
-                          const theme = getSportTheme(session.sportName)
-                          const isCancelled = session.status === 'Cancelled'
-                          const isSelected = selectedSession?.id === session.id
-                          return (
-                            <button
-                              key={session.id}
-                              type="button"
-                              onClick={() => setSelectedSessionId(session.id)}
-                              className={`cursor-pointer truncate rounded-md border px-1.5 py-1 text-left font-sans text-[11px] transition-colors ${
-                                isCancelled
-                                  ? 'border-status-danger/40 bg-status-danger/10 text-status-danger line-through opacity-80'
-                                  : `${theme.bg} text-[#f7f7fa]`
-                              } ${
-                                isSelected
-                                  ? 'border-brand-orange ring-1 ring-brand-orange'
-                                  : 'border-white/[0.1] hover:border-white/[0.3]'
-                              }`}
-                              title={`${session.startTime}–${session.endTime} · ${session.className}${isCancelled ? ' (Đã hủy)' : ''}`}
-                            >
-                              <span
-                                className="mr-1 inline-block h-[6px] w-[6px] rounded-full align-middle"
-                                style={{
-                                  backgroundColor: isCancelled ? '#ef4444' : theme.dotColor,
-                                }}
-                              />
-                              {session.startTime} {session.className.split('—')[0]?.trim()}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
+          <MonthCalendar
+            label="Lịch tháng"
+            monthIso={monthIso}
+            todayIso={todayVnIso}
+            entries={allSortedSessions.map((session) => ({
+              key: session.id,
+              dateIso: session.dateIso,
+              startMinutes: timeToMinutes(session.startTime) ?? 0,
+              endMinutes: timeToMinutes(session.endTime) ?? 0,
+              title: session.className.split('—')[0]?.trim() ?? session.className,
+              meta: session.roomName,
+              theme: getSportTheme(session.sportName),
+              cancelled: session.status === 'Cancelled',
+              selected: selectedSession?.id === session.id,
+              onSelect: () => setSelectedSessionId(session.id),
+              label: `${session.startTime}–${session.endTime} · ${session.className}${
+                session.status === 'Cancelled' ? ' (Đã hủy)' : ''
+              }`,
+            }))}
+          />
         </section>
       ) : viewMode === 'list' ? (
         <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">

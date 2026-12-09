@@ -4,6 +4,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementHeading } from '@/components/management/ManagementTable'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Select'
 import { TableCardSkeleton } from '@/components/ui/Skeleton'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures } from '@/features/catalog/api/closureApi'
@@ -22,7 +23,6 @@ import {
   todayIsoVn,
   vnDisplayToIsoDate,
 } from '@/utils/date'
-import { Select } from '@/components/ui/Select'
 
 type View = 'room' | 'coach'
 
@@ -81,9 +81,9 @@ export function CenterSchedulePage() {
 
   function goTo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const date = vnDisplayToIsoDate(jump)
-    setJumpError(!date)
-    if (date) show(() => setWeekStart(startOfWeekIso(date)))
+    const iso = vnDisplayToIsoDate(jump)
+    setJumpError(!iso)
+    if (iso) show(() => setWeekStart(startOfWeekIso(iso)))
   }
 
   return (

@@ -74,7 +74,7 @@
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
 | C01 | Lịch dạy | Lịch tuần/tháng, gồm buổi dạy thay; lịch toàn trung tâm nếu có quyền | UC34 |
-| C02 | Lớp của tôi (chi tiết) | Danh sách học viên (mục tiêu, chấn thương, biểu tượng cảnh báo nếu có khai báo sức khỏe), các buổi, kế hoạch, tin đã gửi, điểm đánh giá TB | UC34 |
+| C02 | Lớp của tôi (danh sách và chi tiết) | Danh sách học viên (mục tiêu, chấn thương, biểu tượng cảnh báo nếu có khai báo sức khỏe), các buổi, kế hoạch, tin đã gửi, điểm đánh giá TB | UC34 |
 | C03 | Buổi học: điểm danh và kết quả | Danh sách học viên, Có mặt/Đi trễ/Vắng; mức hoàn thành, ghi chú, chỉ số | UC42, UC43 |
 | C04 | Kế hoạch tập | Soạn kế hoạch cả lớp hoặc cá nhân, lịch sử phiên bản; tab Tất cả/Cả lớp/Cá nhân kèm số đếm, lọc học viên; xóa mềm (chỉ Coach, lớp chưa kết thúc/hủy; Manager chỉ đọc). Hiển thị bài tập có cấu trúc chờ `TrainingPlanContent` dùng chung với M08 | UC44 |
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, yêu cầu thêm, trạng thái xử lý, duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |

@@ -25,9 +25,9 @@ export function sessionEntry(
 ): CalendarEntry {
   const dateIso = todayIsoVn(new Date(session.startsAt))
   const cancelled = session.status === 'CANCELLED'
-  const note = cancelled ? 'Đã hủy'
-    : session.status === 'COMPLETED' ? 'Đã hoàn thành'
-      : session.isSubstitute ? 'Dạy thay' : undefined
+  const state = cancelled ? 'Đã hủy' : session.status === 'COMPLETED' ? 'Đã hoàn thành' : undefined
+  // A substitute session keeps its marker after it is finished or cancelled (UC34).
+  const note = [session.isSubstitute ? 'Dạy thay' : undefined, state].filter(Boolean).join(' · ') || undefined
   return {
     key: `session-${session.id}`,
     dateIso,
@@ -71,7 +71,7 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
       }))
 }
 
-const clock = (minutes: number) =>
+export const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.round(minutes % 60)).padStart(2, '0')}`
 
 /** Legend of the sports actually on screen; sports sharing a colour share one entry. */

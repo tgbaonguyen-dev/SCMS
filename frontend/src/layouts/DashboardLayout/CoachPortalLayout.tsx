@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { PremiumDivider } from '@/components/ui/PremiumDivider'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 
-export type CoachNavId = 'home' | 'sessions' | 'plans' | 'member-profile' | 'ai' | 'password'
+export type CoachNavId = 'schedule' | 'classes' | 'sessions' | 'plans' | 'member-profile' | 'ai' | 'password'
 
 export interface CoachPortalLayoutProps {
   activeNav: CoachNavId

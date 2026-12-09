@@ -62,6 +62,8 @@ import {
 export interface SessionTrainingWorkspacePageProps {
   mode?: 'coach' | 'reception'
   initialClassId?: string
+  /** Session to open first, when it belongs to the initial class. */
+  initialSessionId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -150,6 +152,7 @@ function buildResultRows(
 export function SessionTrainingWorkspacePage({
   mode = 'coach',
   initialClassId,
+  initialSessionId,
   onNavigate,
   onLoggedOut,
 }: SessionTrainingWorkspacePageProps) {
@@ -270,7 +273,8 @@ export function SessionTrainingWorkspacePage({
               list[0]
             if (firstClass) {
               setSelectedClassId(String(firstClass.id))
-              const picked = pickDefaultSessionId(firstClass.sessions, viewerCoachId)
+              const requested = firstClass.sessions.find((s) => String(s.id) === initialSessionId)
+              const picked = requested?.id ?? pickDefaultSessionId(firstClass.sessions, viewerCoachId)
               if (picked !== null) {
                 commitSelection(String(picked))
                 const pickedSession = firstClass.sessions.find((s) => s.id === picked)
@@ -293,7 +297,7 @@ export function SessionTrainingWorkspacePage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [commitSelection, initialClassId, role, session, viewerCoachId])
+  }, [commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
 
   useEffect(() => {
     attendanceRowsRef.current = attendanceRows

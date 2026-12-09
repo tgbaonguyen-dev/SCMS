@@ -41,6 +41,8 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.MANAGER.AUDIT_LOGS, role: USER_ROLE.Manager, label: 'Nhật Ký Thao Tác', group: 'Hệ Thống' },
   { path: ROUTES.MANAGER.SETTINGS, role: USER_ROLE.Manager, label: 'Cấu Hình Hệ Thống', group: 'Hệ Thống' },
   { path: ROUTES.COACH.HOME, role: USER_ROLE.Coach, label: 'Tổng Quan', group: 'Tổng Quan' },
+  { path: '/coach/schedule', role: USER_ROLE.Coach, label: 'Lịch Dạy', group: 'Huấn Luyện' },
+  { path: ROUTES.COACH.CLASSES, role: USER_ROLE.Coach, label: 'Lớp Phụ Trách', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.SESSIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     permission: 'attendance.own', label: 'Điểm Danh & Kết Quả', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.PLANS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
