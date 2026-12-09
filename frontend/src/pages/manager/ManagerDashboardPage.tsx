@@ -328,7 +328,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
                   classesReport={classesReport}
                   onOpenReports={() => onNavigate(ROUTES.MANAGER.REPORTS, { tab: 'classes' })}
                   onOpenClass={(classId) =>
-                    onNavigate(ROUTES.MANAGER.CLASS_DETAIL.replace(':id', String(classId)))
+                    onNavigate(ROUTES.MANAGER.CLASS_DETAIL.replace(':classId', String(classId)))
                   }
                 />
               </div>

@@ -66,7 +66,7 @@ export async function getManagerDashboardApi(signal?: AbortSignal): Promise<Mana
             title: 'Đơn cần xử lý',
             count: d.ordersNeedingReview,
             severity: 'warning',
-            targetRoute: '/reception/needs-action',
+            targetRoute: '/manager/needs-action',
           },
         ]
       : [],

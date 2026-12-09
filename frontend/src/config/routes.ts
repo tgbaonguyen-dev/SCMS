@@ -75,6 +75,8 @@ export const ROUTES = {
     REVIEWS: '/manager/reviews',
     REPORTS: '/manager/reports',
     TRANSACTIONS: '/manager/transactions',
+    NEEDS_ACTION: '/manager/needs-action',
+    SUPPORT: '/manager/support',
     AUDIT_LOGS: '/manager/audit-logs',
     SETTINGS: '/manager/settings',
   },
