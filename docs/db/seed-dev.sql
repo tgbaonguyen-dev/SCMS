@@ -432,6 +432,7 @@ DECLARE
     v_cls_badm_adv INT;
     v_cls_tt       INT;
     v_cls_voll     INT;
+    v_cls_vb_am    INT;
     v_cls_cancel   INT;
 
     -- Session IDs for attendance/results
@@ -770,6 +771,39 @@ BEGIN
         (v_cls_voll, 1, (v_mon + 15 + TIME '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 15 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT'),
         (v_cls_voll, 2, (v_mon + 17 + TIME '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 17 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
 
+    -- [Class 11b - ONGOING] Bóng Chuyền Sáng K01 (Coach Minh, Room C1, Tue/Thu/Sat 07:00-10:00, live attendance demo today!)
+    INSERT INTO classes (
+        course_id, name, coach_id, room_id, capacity, price,
+        start_date, end_date, days_of_week, start_time, end_time,
+        status, created_by
+    ) VALUES (
+        v_c_voll_b, 'Bóng Chuyền Sáng K01', v_coach_minh, v_r_multi, 14, 1400000,
+        v_mon + 1, v_mon + 28, ARRAY[2::smallint, 4::smallint, 6::smallint],
+        TIME '07:00', TIME '10:00', 'ONGOING', v_mgr
+    ) RETURNING id INTO v_cls_vb_am;
+
+    DECLARE
+        v_d DATE := v_mon + 1;
+        v_seq INT := 1;
+    BEGIN
+        WHILE v_seq <= 12 LOOP
+            IF EXTRACT(ISODOW FROM v_d)::smallint = ANY(ARRAY[2::smallint, 4::smallint, 6::smallint])
+               AND NOT EXISTS (SELECT 1 FROM holiday_closures hc WHERE hc.deleted_at IS NULL AND v_d BETWEEN hc.start_date AND hc.end_date) THEN
+                INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, attendance_locked_at)
+                VALUES (
+                    v_cls_vb_am, v_seq,
+                    (v_d + TIME '07:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+                    (v_d + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+                    v_r_multi, v_coach_minh,
+                    CASE WHEN v_d < CURRENT_DATE THEN 'COMPLETED' ELSE 'SCHEDULED' END,
+                    CASE WHEN v_d < CURRENT_DATE THEN (v_d + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh' ELSE NULL END
+                );
+                v_seq := v_seq + 1;
+            END IF;
+            v_d := v_d + 1;
+        END LOOP;
+    END;
+
     -- [Class 11 - CANCELLED] Bóng Chuyền Sáng K00 (hủy do chưa đủ sĩ số tối thiểu -> mở luồng M10 + Refund!)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
@@ -1086,6 +1120,13 @@ BEGIN
     INSERT INTO enrollments (class_id, member_id, status, enrolled_at, created_by)
     VALUES (v_cls_tt, v_m_tuan, 'ENROLLED', NOW() - INTERVAL '1 day', v_m_tuan);
 
+    -- Class 11b (ONGOING - 07:00-10:00 demo attendance): Bóng Chuyền Sáng K01 (An, Linh, Mai, Vy)
+    INSERT INTO enrollments (class_id, member_id, status, enrolled_at, created_by) VALUES
+        (v_cls_vb_am, v_m_an,   'ENROLLED', NOW() - INTERVAL '3 days', v_m_an),
+        (v_cls_vb_am, v_m_linh, 'ENROLLED', NOW() - INTERVAL '3 days', v_m_linh),
+        (v_cls_vb_am, v_m_mai,  'ENROLLED', NOW() - INTERVAL '3 days', v_m_mai),
+        (v_cls_vb_am, v_m_vy,   'ENROLLED', NOW() - INTERVAL '3 days', v_m_vy);
+
     -- Class 11 (CANCELLED):
     --   Member An: AWAITING_CHOICE (hạn 5 ngày nữa -> test thẳng màn M10 chọn chuyển lớp/hoàn tiền!)
     INSERT INTO enrollments (class_id, member_id, status, enrolled_at, choice_deadline, created_by)
@@ -1216,29 +1257,29 @@ BEGIN
 
     INSERT INTO session_results (session_id, member_id, completion_level, note, metrics, recorded_by, recorded_at) VALUES
         (v_s_badm_6, v_m_an,   5, 'Phông cầu sâu cuối sân ổn định, di chuyển 6 góc gọn và không bị chùng gối.',
-         '{"phat_cau_chuan_pct": 90, "phong_cau_cuoi_san": "Tốt", "the_luc": "Đạt"}', v_coach_minh, NOW() - INTERVAL '10 days'),
+         '[{"name":"Phát cầu chuẩn","value":"90","unit":"%"},{"name":"Phông cầu cuối sân","value":"Tốt","unit":null},{"name":"Thể lực","value":"Đạt","unit":null}]', v_coach_minh, NOW() - INTERVAL '10 days'),
         (v_s_badm_6, v_m_linh, 4, 'Cổ tay linh hoạt, bỏ nhỏ sát lưới tốt; cần bổ sung thêm lực vung vai khi cầu về góc trái.',
-         '{"phat_cau_chuan_pct": 85, "phong_cau_cuoi_san": "Khá", "the_luc": "Đạt"}', v_coach_minh, NOW() - INTERVAL '10 days'),
+         '[{"name":"Phát cầu chuẩn","value":"85","unit":"%"},{"name":"Phông cầu cuối sân","value":"Khá","unit":null},{"name":"Thể lực","value":"Đạt","unit":null}]', v_coach_minh, NOW() - INTERVAL '10 days'),
         (v_s_swim_2, v_m_an,   4, 'Thở dưới nước đều, đạp chân ếch với ván ổn định trọn 25m.',
-         '{"quang_duong_m": 25, "thoi_gian_giay": 36, "nhip_tho": "Ổn định"}', v_coach_minh, NOW() - INTERVAL '5 days'),
+         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"36","unit":"giây"},{"name":"Nhịp thở","value":"Ổn định","unit":null}]', v_coach_minh, NOW() - INTERVAL '5 days'),
         (v_s_swim_2, v_m_khoa, 5, 'Tiếp thu nhanh, tư thế lướt nước thẳng người và giữ nhịp đạp rất tốt.',
-         '{"quang_duong_m": 25, "thoi_gian_giay": 32, "nhip_tho": "Tốt"}', v_coach_minh, NOW() - INTERVAL '5 days'),
+         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"32","unit":"giây"},{"name":"Nhịp thở","value":"Tốt","unit":null}]', v_coach_minh, NOW() - INTERVAL '5 days'),
         (v_s_swim_3, v_m_an,   5, 'Phối hợp tay – chân – thở mượt hơn rõ rệt, hoàn thành 50m liên tục không chạm đáy.',
-         '{"quang_duong_m": 50, "thoi_gian_giay": 74, "nhip_tho": "Tốt"}', v_coach_minh, NOW() - INTERVAL '3 days'),
+         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"74","unit":"giây"},{"name":"Nhịp thở","value":"Tốt","unit":null}]', v_coach_minh, NOW() - INTERVAL '3 days'),
         (v_s_swim_3, v_m_duc,  4, 'Lực đạp chân mạnh, cần kéo dài nhịp lướt thêm 1 giây sau mỗi chu kỳ.',
-         '{"quang_duong_m": 50, "thoi_gian_giay": 68, "nhip_tho": "Ổn định"}', v_coach_minh, NOW() - INTERVAL '3 days'),
+         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"68","unit":"giây"},{"name":"Nhịp thở","value":"Ổn định","unit":null}]', v_coach_minh, NOW() - INTERVAL '3 days'),
         (v_s_yoga_2, v_m_linh, 5, 'Tư thế Chó Úp Mặt và Chiến Binh II chuẩn trục lưng, giữ hơi thở rất đều.',
-         '{"bien_do_vai": "Tốt", "kiem_soat_hoi_tho": "Đều"}', v_coach_hoa, NOW() - INTERVAL '4 days'),
+         '[{"name":"Biên độ khớp vai","value":"Tốt","unit":null},{"name":"Kiểm soát hơi thở","value":"Đều","unit":null}]', v_coach_hoa, NOW() - INTERVAL '4 days'),
         (v_s_yoga_2, v_m_an,   4, 'Gân kheo còn hơi căng ở tư thế gập người, dùng gạch hỗ trợ giúp lưng thẳng hơn.',
-         '{"bien_do_vai": "Khá", "kiem_soat_hoi_tho": "Ổn định"}', v_coach_hoa, NOW() - INTERVAL '4 days'),
+         '[{"name":"Biên độ khớp vai","value":"Khá","unit":null},{"name":"Kiểm soát hơi thở","value":"Ổn định","unit":null}]', v_coach_hoa, NOW() - INTERVAL '4 days'),
         (v_s_gym_2,  v_m_tuan, 4, 'Thực hiện Box Squat góc 90 độ hoàn toàn không đau gối phải, siết lõi tốt.',
-         '{"bai_tap_chinh": "Box Squat 40kg", "so_hiep": "4x8", "cam_giac_goi": "An toàn"}', v_coach_nam, NOW() - INTERVAL '5 days'),
+         '[{"name":"Box Squat","value":"40","unit":"kg"},{"name":"Số hiệp x lần","value":"4x8","unit":null},{"name":"Cảm giác khớp gối","value":"An toàn","unit":null}]', v_coach_nam, NOW() - INTERVAL '5 days'),
         (v_s_gym_2,  v_m_duc,  5, 'Form Barbell Squat 70kg vững, kiểm soát tốt tốc độ hạ tạ 2 giây.',
-         '{"bai_tap_chinh": "Back Squat 70kg", "so_hiep": "4x8", "rpe": 7.5}', v_coach_nam, NOW() - INTERVAL '5 days'),
+         '[{"name":"Back Squat","value":"70","unit":"kg"},{"name":"Số hiệp x lần","value":"4x8","unit":null},{"name":"Mức gắng sức (RPE)","value":"7.5","unit":"/10"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
         (v_s_bask_1, v_m_khoa, 5, 'Nhồi bóng tay không thuận tiến bộ nhanh, ném bảng cự ly gần đạt 8/10.',
-         '{"nem_bang_gan": "8/10", "dan_bong_2_tay": "Tốt"}', v_coach_nam, NOW() - INTERVAL '6 days'),
+         '[{"name":"Ném bảng tầm gần","value":"8/10","unit":"quả"},{"name":"Dẫn bóng 2 tay","value":"Tốt","unit":null}]', v_coach_nam, NOW() - INTERVAL '6 days'),
         (v_s_ten_1,  v_m_mai,  4, 'Đánh Forehand điểm tiếp xúc bóng ổn định trước thân người, rally được 10 chạm liên tiếp.',
-         '{"rally_lien_tuc": 10, "forehand": "Khá tốt"}', v_coach_thao, NOW() - INTERVAL '7 days');
+         '[{"name":"Rally liên tục","value":"10","unit":"chạm"},{"name":"Kỹ thuật Forehand","value":"Khá tốt","unit":null}]', v_coach_thao, NOW() - INTERVAL '7 days');
 
     -- =========================================================================
     -- 8.5 TRAINING PLANS & MULTI-VERSION HISTORY (Stage-based, structured steps)
@@ -1486,22 +1527,22 @@ BEGIN
         (v_m_duc,  NOW() - INTERVAL '45 minutes', v_rec_lan);
 
     -- =========================================================================
-    -- 8.11 NOTIFICATIONS (All 4 roles, unread + read, valid SPA links)
+    -- 8.11 NOTIFICATIONS (All 4 roles, unread + read, exact event_type & routes)
     -- =========================================================================
     INSERT INTO notifications (user_id, event_type, title, content, link, read_at, created_at) VALUES
         -- Manager
         (v_mgr, 'TICKET_CREATED', 'Phiếu báo hỏng thiết bị mới',
          'HLV Trần Quang Minh báo hỏng 2 phao lưng tập bơi tại Hồ bơi Trong nhà B1.',
          '/manager/support', NULL, NOW() - INTERVAL '3 hours'),
-        (v_mgr, 'PAYMENT_REVIEW', 'Đơn hàng cần xử lý lệch tiền',
+        (v_mgr, 'ORDER_NEEDS_REVIEW', 'Đơn hàng cần xử lý lệch tiền',
          'Đơn DH20260016 (Trần Đăng Khoa) chuyển khoản 450.000đ/500.000đ, đang chờ xử lý.',
          '/manager/needs-action', NULL, NOW() - INTERVAL '4 hours'),
-        (v_mgr, 'PAYMENT_CONFIRMED', 'Thu tiền mặt tại quầy',
+        (v_mgr, 'PAYMENT_SUCCESS', 'Thu tiền mặt tại quầy',
          'Lễ tân Lê Thị Lan vừa thu 1.650.000đ cho đơn DH20260015 (Cầu Lông Nâng Cao K02).',
          '/manager/transactions', NOW() - INTERVAL '20 minutes', NOW() - INTERVAL '30 minutes'),
 
         -- Receptionists
-        (v_rec_lan, 'PAYMENT_REVIEW', 'Đơn DH20260016 cần xử lý lệch tiền',
+        (v_rec_lan, 'ORDER_NEEDS_REVIEW', 'Đơn DH20260016 cần xử lý lệch tiền',
          'Học viên Trần Đăng Khoa chuyển thiếu 50.000đ cho Gói Hội Viên 1 Tháng.',
          '/reception/needs-action', NULL, NOW() - INTERVAL '4 hours'),
         (v_rec_lan, 'TICKET_CREATED', 'Phiếu hỗ trợ mới từ học viên',
@@ -1512,10 +1553,10 @@ BEGIN
          '/reception/support', NULL, NOW() - INTERVAL '3 hours'),
 
         -- Coaches
-        (v_coach_minh, 'CLASS_REVIEW_MILESTONE', 'Lớp Cầu Lông Cơ Bản K00 đã đủ lượt đánh giá',
+        (v_coach_minh, 'CLASS_FINISHED', 'Lớp Cầu Lông Cơ Bản K00 đã đủ lượt đánh giá',
          'Lớp đã nhận đủ 4 lượt đánh giá ẩn danh từ học viên.',
          '/coach/sessions', NULL, NOW() - INTERVAL '1 day'),
-        (v_coach_hoa, 'CLASS_REVIEW_MILESTONE', 'Lớp Yoga Thư Giãn & Phục Hồi K00 đã đủ lượt đánh giá',
+        (v_coach_hoa, 'CLASS_FINISHED', 'Lớp Yoga Thư Giãn & Phục Hồi K00 đã đủ lượt đánh giá',
          'Lớp đã nhận đủ 3 lượt đánh giá ẩn danh từ học viên.',
          '/coach/sessions', NULL, NOW() - INTERVAL '18 hours'),
 
@@ -1523,10 +1564,10 @@ BEGIN
         (v_m_an, 'CLASS_CANCELLED', 'Lớp Bóng Chuyền Cơ Bản Sáng K00 đã hủy – vui lòng chọn phương án',
          'Trung tâm đã hủy lớp do chưa đủ sĩ số tối thiểu. Bạn có 7 ngày để chọn chuyển lớp khác hoặc yêu cầu hoàn tiền.',
          '/member/my-classes', NULL, NOW() - INTERVAL '2 days'),
-        (v_m_an, 'COACH_MESSAGE', 'Bài tập mới từ HLV Trần Quang Minh',
+        (v_m_an, 'HOMEWORK_ASSIGNED', 'Bài tập mới từ HLV Trần Quang Minh',
          'Bài tập thở & giãn khớp vai trước buổi tập sắp tới (Lớp Bơi Ếch Cơ Bản K01).',
          '/member/my-classes', NULL, NOW() - INTERVAL '1 day'),
-        (v_m_an, 'MEMBERSHIP_ADJUSTED', 'Cộng bù 5 ngày gói hội viên',
+        (v_m_an, 'SYSTEM', 'Cộng bù 5 ngày gói hội viên',
          'Gói Hội Viên 1 Tháng của bạn đã được cộng thêm 5 ngày do bảo trì khu vực tủ đồ.',
          '/member/memberships', NOW() - INTERVAL '3 days', NOW() - INTERVAL '4 days'),
         (v_m_tuan, 'MEMBERSHIP_EXPIRING', 'Gói hội viên sắp hết hạn sau 5 ngày',
@@ -1537,31 +1578,31 @@ BEGIN
          '/member/my-classes', NULL, NOW() - INTERVAL '10 hours');
 
     -- =========================================================================
-    -- 8.12 AUDIT LOGS (Rich append-only operational trail for Manager G16)
+    -- 8.12 AUDIT LOGS (Exact Backend Action & EntityType codes matching AuditLogsPage)
     -- =========================================================================
     INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, entity_code, old_values, new_values, reason, created_at) VALUES
-        (v_mgr, 'MEMBER_LOCKED', 'USER', v_m_phuc::text, 'HV00009',
+        (v_mgr, 'MEMBER_LOCKED', 'Member', v_m_phuc::text, 'HV00009',
          '{"status":"ACTIVE"}'::jsonb, '{"status":"LOCKED"}'::jsonb,
          'Tạm khóa tài khoản theo đề nghị của học viên trong thời gian đi công tác nước ngoài', NOW() - INTERVAL '15 days'),
-        (v_mgr, 'CLASS_OPEN', 'CLASS', v_cls_swim::text, 'CL-' || v_cls_swim,
+        (v_mgr, 'CLASS_OPENED', 'CLASS', v_cls_swim::text, 'CL-' || v_cls_swim,
          '{"status":"DRAFT"}'::jsonb, '{"status":"ONGOING","capacity":12}'::jsonb,
          'Mở lớp Bơi Ếch Cơ Bản K01 đúng kế hoạch khai giảng', NOW() - INTERVAL '10 days'),
-        (v_mgr, 'RECEIPT_ADJUSTED', 'INVOICE', 'BN202612-0002-DC', 'BN202612-0002-DC',
+        (v_mgr, 'INVOICE_ADJUSTMENT', 'INVOICE', 'BN202612-0002-DC', 'BN202612-0002-DC',
          '{"payer_name":"Phạm Thùy Linh"}'::jsonb, '{"payer_name":"Phạm Thùy Linh (HV00002)"}'::jsonb,
          'Bổ sung mã học viên vào biên nhận theo yêu cầu học viên', NOW() - INTERVAL '16 days'),
-        (v_mgr, 'MEMBERSHIP_ADJUST', 'MEMBERSHIP', v_m_an::text, 'HV00001',
+        (v_mgr, 'MEMBERSHIP_DAYS_ADJUSTED', 'MEMBERSHIP', v_m_an::text, 'HV00001',
          '{"days_added":0}'::jsonb, '{"days_added":5}'::jsonb,
          'Cộng bù thời gian bảo trì khu vực tủ đồ và phòng thay đồ tầng 1', NOW() - INTERVAL '4 days'),
         (v_mgr, 'CLASS_CANCELLED', 'CLASS', v_cls_cancel::text, 'CL-' || v_cls_cancel,
          '{"status":"OPEN"}'::jsonb, '{"status":"CANCELLED"}'::jsonb,
          'Hủy lớp Bóng Chuyền Cơ Bản Sáng K00 do chưa đạt sĩ số tối thiểu', NOW() - INTERVAL '2 days'),
-        (v_mgr, 'REFUND_RECORDED', 'REFUND', 'FT26120988412', 'FT26120988412',
+        (v_mgr, 'REFUND_RECORD', 'ENROLLMENT', 'FT26120988412', 'FT26120988412',
          NULL, '{"amount":1400000,"member":"HV00008","reference_code":"FT26120988412"}'::jsonb,
          'Hoàn 100% học phí lớp Bóng Chuyền Cơ Bản Sáng K00 cho Phan Trung Đức', NOW() - INTERVAL '1 day'),
-        (v_rec_lan, 'PAYMENT_CASH_COLLECT', 'ORDER', 'DH20260006', 'DH20260006',
+        (v_rec_lan, 'PAYMENT_CASH', 'ORDER', 'DH20260006', 'DH20260006',
          '{"status":"PENDING"}'::jsonb, '{"status":"PAID","method":"CASH","amount":1350000}'::jsonb,
          'Thu tiền mặt Gói Hội Viên 3 Tháng tại quầy lễ tân', NOW() - INTERVAL '1 hour'),
-        (v_rec_lan, 'PAYMENT_CASH_COLLECT', 'ORDER', 'DH20260015', 'DH20260015',
+        (v_rec_lan, 'PAYMENT_CASH', 'ORDER', 'DH20260015', 'DH20260015',
          '{"status":"PENDING"}'::jsonb, '{"status":"PAID","method":"CASH","amount":1650000}'::jsonb,
          'Thu tiền mặt học phí Cầu Lông Nâng Cao K02 tại quầy lễ tân', NOW() - INTERVAL '30 minutes');
 
