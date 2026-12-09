@@ -597,6 +597,77 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await expect(block).toHaveCount(0)
   })
 
+  test('closures made on the closure screens reach the center schedule and the class preview', async ({ page }) => {
+    test.setTimeout(90_000) // four screens, and a closure and a holiday created and removed
+    const errors = trackPageErrors(page)
+    const day = daysFromToday(45)
+    const weekdayNumber = new Date(`${day}T00:00:00Z`).getUTCDay()
+    const weekday = weekdayNumber === 0 ? 'Chủ nhật' : `Thứ ${weekdayNumber + 1}`
+    const previewClass = async () => {
+      await page.goto('/manager/classes/new')
+      const form = await fillClassForm(page, { name: `Chặn ${RUN}`, size: '12', startTime: '09:00', endTime: '10:00', weekday })
+      await field(form, 'Ngày khai giảng').fill(displayDate(day))
+      await form.getByRole('button', { name: 'Xem trước lịch' }).click()
+      return page.getByLabel('Danh sách buổi dự kiến')
+    }
+    const openWeek = async () => {
+      await page.goto('/manager/schedule')
+      await page.getByLabel('Đi tới ngày').fill(displayDate(day))
+      await page.getByRole('button', { name: 'Đi tới' }).click()
+    }
+    await loginCached(page, SEEDED_ACCOUNTS.manager)
+
+    const note = `Khóa phòng tập ${RUN}`
+    await page.goto('/manager/room-closures')
+    await page.getByRole('button', { name: 'Tạo lịch chặn phòng' }).click()
+    await page.getByRole('dialog').getByLabel(/^Phòng/).selectOption(String(YOGA.roomId))
+    await page.getByLabel('Ngày bắt đầu').fill(day)
+    await page.getByLabel('Giờ bắt đầu (24h)').fill('08:00')
+    await page.getByLabel('Ngày kết thúc').fill(day)
+    await page.getByLabel('Giờ kết thúc (24h)').fill('11:00')
+    await page.getByLabel('Ghi chú lý do').fill(note)
+    await page.getByRole('button', { name: 'Xem trước buổi trùng' }).click()
+    await page.getByRole('button', { name: 'Lưu chặn phòng' }).click()
+    await expect(page.getByText('Đã tạo lịch chặn phòng')).toBeVisible()
+
+    const block = page.getByRole('note', { name: new RegExp(`08:00–11:00 · ${note}`) })
+    await openWeek()
+    await expect(block).toBeVisible()
+    const blocked = await previewClass()
+    await expect(blocked.getByText('Phòng bị chặn').first()).toBeVisible()
+    await expect(blocked.getByText('(Bảo trì)').first()).toBeVisible()
+
+    await page.goto('/manager/room-closures')
+    await page.locator('tr', { hasText: note }).getByRole('button', { name: /Hủy lịch chặn/ }).click()
+    await page.getByRole('button', { name: 'Hủy chặn phòng' }).click()
+    await expect(page.getByText('Đã hủy lịch chặn phòng')).toBeVisible()
+    await openWeek()
+    await expect(page.getByRole('status').filter({ hasText: displayDate(day).slice(6) }).first()).toBeVisible()
+    await expect(block).toHaveCount(0)
+
+    const holiday = `Nghỉ thử ${RUN}`
+    await page.goto('/manager/holidays')
+    await page.getByRole('button', { name: 'Thêm ngày nghỉ lễ' }).click()
+    await page.getByLabel('Tên ngày nghỉ lễ').fill(holiday)
+    await page.getByLabel('Từ ngày').fill(day)
+    await page.getByLabel('Đến ngày').fill(day)
+    await page.getByRole('button', { name: 'Xem trước buổi trùng' }).click()
+    await page.getByRole('button', { name: 'Lưu ngày nghỉ lễ' }).click()
+    await expect(page.locator('tr', { hasText: holiday })).toBeVisible()
+
+    // The holiday is skipped: the first generated session moves to the following week.
+    const skipped = await previewClass()
+    await expect(skipped).toContainText(displayDate(daysFromToday(52)))
+    await expect(skipped).not.toContainText(displayDate(day))
+
+    await page.goto('/manager/holidays')
+    await page.getByLabel('Lọc theo năm').selectOption(day.slice(0, 4))
+    await page.locator('tr', { hasText: holiday }).getByRole('button', { name: 'Xóa' }).click()
+    await page.getByRole('button', { name: 'Xóa ngày nghỉ lễ' }).click()
+    await expect(page.getByText('Đã xóa ngày nghỉ lễ')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
   test('[intercepted] class creation over a lost connection can be retried without creating twice', async ({ page, request }) => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     const total = async (name: string) =>
