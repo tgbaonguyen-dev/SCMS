@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SCMS.Data.Common;
+using SCMS.Data.Repositories.Audit;
 using SCMS.Data.Repositories.Payments;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
@@ -10,6 +11,7 @@ namespace SCMS.Business.Services.Payments;
 public sealed class PaymentMaintenanceService
 {
     private readonly IPaymentRepository _payments;
+    private readonly SystemSettingsRepository _settings;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IPaymentGateway _gateway;
     private readonly PaymentService _paymentService;
@@ -17,9 +19,10 @@ public sealed class PaymentMaintenanceService
 
     public PaymentMaintenanceService(IPaymentRepository payments, IUnitOfWork unitOfWork,
         IPaymentGateway gateway, PaymentService paymentService,
-        ILogger<PaymentMaintenanceService> logger)
+        ILogger<PaymentMaintenanceService> logger, SystemSettingsRepository settings)
     {
         _payments = payments;
+        _settings = settings;
         _unitOfWork = unitOfWork;
         _gateway = gateway;
         _paymentService = paymentService;
@@ -105,8 +108,27 @@ public sealed class PaymentMaintenanceService
 
     public async Task ReconcileOrdersAsync(CancellationToken ct = default)
     {
+        await ReconcileOrdersAsync(await ReadIntervalAsync(ct), ct);
+    }
+
+    public async Task ReconcileScheduledAsync(DateTimeOffset enqueuedAt, CancellationToken ct)
+    {
+        int interval = await ReadIntervalAsync(ct);
+        // UTC minute slots also support intervals such as 7 or 59 across hour boundaries.
+        if ((enqueuedAt.ToUnixTimeSeconds() / 60) % interval == 0)
+            await ReconcileOrdersAsync(interval, ct);
+    }
+
+    private async Task<int> ReadIntervalAsync(CancellationToken ct)
+    {
+        string? value = await _settings.GetValueAsync("payment.reconcile_interval_minutes", ct);
+        return int.TryParse(value, out int minutes) && minutes is >= 1 and <= 60 ? minutes : 5;
+    }
+
+    private async Task ReconcileOrdersAsync(int interval, CancellationToken ct)
+    {
         DateTime now = DateTime.UtcNow;
-        IReadOnlyList<int> ids = await _payments.GetReconciliationOrderIdsAsync(now, now.AddMinutes(-5), ct);
+        IReadOnlyList<int> ids = await _payments.GetReconciliationOrderIdsAsync(now, now.AddMinutes(-interval), ct);
         foreach (int id in ids)
         {
             try

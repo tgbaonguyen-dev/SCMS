@@ -17,7 +17,7 @@ using SCMS.Domain.Entities;
 
 namespace SCMS.Tests;
 
-public class ControllerAuthorizationTests :
+public partial class ControllerAuthorizationTests :
     IClassFixture<WebApplicationFactory<Program>>,
     IClassFixture<AuthPostgresFixture>
 {
@@ -113,6 +113,9 @@ public class ControllerAuthorizationTests :
     }
 
     [Theory]
+    [InlineData("GET", "/api/audit-logs")]
+    [InlineData("GET", "/api/system-settings")]
+    [InlineData("PUT", "/api/system-settings")]
     [InlineData("GET", "/api/permissions/matrix")]
     [InlineData("GET", "/api/sports")]
     [InlineData("POST", "/api/sports")]

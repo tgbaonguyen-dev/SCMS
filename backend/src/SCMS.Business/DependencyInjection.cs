@@ -100,6 +100,8 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService>(provider => provider.GetRequiredService<PaymentService>());
         services.AddScoped<PaymentMaintenanceService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<Services.Audit.AuditLogService>();
+        services.AddScoped<Services.Audit.SystemSettingsService>();
 
         // Training & AI services
         services.AddScoped<ITrainingCoreService, TrainingCoreService>();

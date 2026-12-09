@@ -154,13 +154,14 @@ export interface AttendanceReportDto {
 export interface AuditLogItemDto {
   id: number
   occurredAt: string
-  actorId: number
+  actorId: number | null
   actorName: string
   actorRole: string
   actionGroup: string
   action: string
   entityType: string
-  entityId: string
+  entityId: string | null
+  entityCode?: string | null
   summary: string
   reason?: string | null
   isEmergency?: boolean
@@ -169,6 +170,8 @@ export interface AuditLogItemDto {
 }
 
 export interface AuditLogsQuery extends PaginationQuery {
+  actionGroup?: string
+  sort?: 'asc' | 'desc'
   fromDate?: string
   toDate?: string
   actorId?: string

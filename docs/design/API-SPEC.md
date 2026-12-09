@@ -241,9 +241,9 @@ Job đối soát xét các đơn QR đủ điều kiện trong 48 giờ sau khi 
 | `GET` | `/api/reports/revenue` | `report.revenue` | `UC39` (`G15`) | `?fromDate=&toDate=&groupBy=day\|month&orderType=&method=&collectedBy=` | `200`: doanh thu đã công nhận kể cả đơn `RESOLVED` hoàn tất, trừ khoản hoàn của doanh thu đã công nhận |
 | `GET` | `/api/reports/attendance` | `report.class` | `UC39` (`G15`) | `?fromDate=&toDate=&classId=&sportId=&courseId=&coachId=` | `200`: chỉ tính điểm danh của buổi đã chốt |
 | `GET` | `/api/reports/{reportType}/export` | Theo quyền báo cáo | `UC39` (`G15`) | `?format=xlsx\|pdf&fromDate=&toDate=` và bộ lọc tương ứng endpoint xem báo cáo | `200`: trả Excel (ClosedXML) hoặc PDF A4 ngang (QuestPDF), cùng dữ liệu và bộ lọc |
-| `GET` | `/api/audit-logs` | `MANAGER` | `UC40` (`G16`) | `?fromDate=&toDate=&actorId=&action=&entityType=&entityId=&page=&pageSize=` | `200 PagedResult`: nhật ký thao tác (chỉ đọc) |
-| `GET` | `/api/system-settings` | `MANAGER` | `UC41` (`G17`) | — | `200`: danh sách cấu hình theo nhóm + giờ mở cửa |
-| `PUT` | `/api/system-settings` | `MANAGER` | `UC41` (`G17`) | `{ items: [{ key, value }] }` | `200`: cập nhật hàng loạt (dùng `xmin`) + `audit_logs` |
+| `GET` | `/api/audit-logs` | `MANAGER` | `UC40` (`G16`) | `fromDate`, `toDate`, `actorId` (ID, tên, email, SĐT), `actionGroup`, `action`, `entityType`, `entityId` (ID hoặc mã), `sort` (asc/desc), `page`, `pageSize` | `200 PagedResult`. Mặc định 7 ngày theo giờ Việt Nam, 50 dòng/trang, mới nhất trước. Biên ngày nhận YYYY-MM-DD hoặc YYYY-MM-DDTHH:mm và bao gồm phút cuối. |
+| `GET` | `/api/system-settings` | `MANAGER` | `UC41` (`G17`) | — | `200` trả danh sách cấu hình với giá trị hiện tại, mặc định, đơn vị, khoảng số, người sửa, thời điểm sửa và `rowVersion`. |
+| `PUT` | `/api/system-settings` | `MANAGER` | `UC41` (`G17`) | `{ items: [{ key, value, rowVersion }] }` | `200` trả danh sách mới. Gửi nguyên chuỗi `rowVersion` từ lần đọc. Token phản ánh các `xmin` trong cùng nhóm. Nếu có thay đổi đồng thời, trả `409 CONCURRENCY_CONFLICT`. Dữ liệu sai trả `400`. Cả lô thay đổi và nhật ký được lưu trong một giao dịch. |
 | `GET` | `/api/notifications/me` | Auth | `X01` | `?unreadOnly=false&page=&pageSize=` | `200`: `{ unreadCount, items, page, pageSize, totalCount }` |
 | `PATCH` | `/api/notifications/{id}/read` | Auth | `X01` | Path `id` | `204`: đánh dấu đã đọc 1 thông báo |
 | `POST` | `/api/notifications/me/read-all` | Auth | `X01` | — | `204`: đánh dấu đã đọc tất cả |

@@ -1,4 +1,5 @@
 using Hangfire;
+using SCMS.Api.Payments;
 using SCMS.Business.Services.Payments;
 
 namespace SCMS.Api.Hosting;
@@ -37,10 +38,10 @@ internal sealed class PaymentRecurringJobsHostedService : BackgroundService
                     job => job.CancelExpiredQrAsync(CancellationToken.None),
                     Cron.Minutely);
 
-                _recurringJobManager.AddOrUpdate<PaymentMaintenanceService>(
+                _recurringJobManager.AddOrUpdate<ScheduledReconciliation>(
                     "reconcile-payment-orders",
-                    job => job.ReconcileOrdersAsync(CancellationToken.None),
-                    Cron.MinuteInterval(5));
+                    job => job.RunAsync(null!, CancellationToken.None),
+                    Cron.Minutely);
 
                 _logger.LogInformation("Registered payment recurring jobs with Hangfire.");
                 return;

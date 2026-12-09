@@ -1,18 +1,14 @@
-import { env } from '@/config/env'
 import {
-  ApiError,
   httpDownloadBlob,
   httpRequest,
   type BlobDownloadResult,
 } from '@/lib/http/httpClient'
 import type {
   AttendanceReportDto,
-  AuditLogItemDto,
   AuditLogsQuery,
   ClassesReportDto,
   ManagerDashboardDto,
   MembersReportDto,
-  OpeningHourEntry,
   PagedAuditLogsResponse,
   ReportDateRangeQuery,
   ReportExportFormat,
@@ -23,145 +19,17 @@ import type {
   UpdateSystemSettingsRequest,
 } from '../types/manager.types'
 
-const STORAGE_KEYS = {
-  SETTINGS: 'scms_system_settings_v1',
-  OPENING_HOURS: 'scms_opening_hours_v1',
-  AUDIT_LOGS: 'scms_audit_logs_v1',
-} as const
-
-export const DEFAULT_OPENING_HOURS: OpeningHourEntry[] = [
-  { day: 1, open: '05:30', close: '22:00', closed: false },
-  { day: 2, open: '05:30', close: '22:00', closed: false },
-  { day: 3, open: '05:30', close: '22:00', closed: false },
-  { day: 4, open: '05:30', close: '22:00', closed: false },
-  { day: 5, open: '05:30', close: '22:00', closed: false },
-  { day: 6, open: '06:00', close: '21:00', closed: false },
-  { day: 7, open: '06:00', close: '21:00', closed: false },
-]
-
-/* --- 404-only fallback data while /api/reports/*, /api/audit-logs, /api/system-settings are not yet on dev --- */
-
-const FALLBACK_SYSTEM_SETTINGS: SystemSettingItemDto[] = [
-  { key: 'auth.otp_expiry_minutes', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Thời hạn mã OTP', min: 1, max: 30 },
-  { key: 'auth.otp_max_attempts', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'lần', description: 'Số lần nhập sai OTP tối đa', min: 1, max: 10 },
-  { key: 'auth.otp_resend_cooldown_seconds', groupName: 'Tài khoản', value: '60', defaultValue: '60', valueType: 'int', unit: 'giây', description: 'Thời gian chờ gửi lại OTP', min: 30, max: 600 },
-  { key: 'auth.login_max_failed_attempts', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'lần', description: 'Số lần sai mật khẩu trước khi tạm khóa', min: 3, max: 10 },
-  { key: 'auth.login_lockout_minutes', groupName: 'Tài khoản', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời gian tạm khóa đăng nhập', min: 1, max: 1440 },
-  { key: 'membership.max_remaining_days', groupName: 'Gói', value: '180', defaultValue: '180', valueType: 'int', unit: 'ngày', description: 'Tổng thời hạn gói cộng dồn tối đa khi mua', min: 30, max: 730 },
-  { key: 'membership.expiry_reminder_days', groupName: 'Gói', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Nhắc gói sắp hết hạn trước N ngày', min: 1, max: 30 },
-  { key: 'payment.order_expiry_minutes', groupName: 'Thanh toán', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời hạn đơn chờ thanh toán', min: 5, max: 60 },
-  { key: 'payment.reconcile_interval_minutes', groupName: 'Thanh toán', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Chu kỳ đối soát thanh toán', min: 1, max: 60 },
-  { key: 'class.almost_full_threshold_pct', groupName: 'Lớp', value: '20', defaultValue: '20', valueType: 'int', unit: '%', description: 'Ngưỡng nhãn Sắp đầy (còn ≤ N% chỗ)', min: 1, max: 50 },
-  { key: 'class.session_reminder_hours', groupName: 'Lớp', value: '2', defaultValue: '2', valueType: 'int', unit: 'giờ', description: 'Nhắc buổi học sắp tới trước N giờ', min: 1, max: 24 },
-  { key: 'class.low_enrollment_alert_hours', groupName: 'Lớp', value: '48', defaultValue: '48', valueType: 'int', unit: 'giờ', description: 'Cảnh báo thiếu sĩ số trước buổi đầu N giờ', min: 1, max: 168 },
-  { key: 'class.cancel_choice_deadline_days', groupName: 'Lớp', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Hạn chọn phương án khi trung tâm hủy lớp', min: 1, max: 30 },
-  { key: 'policy.cancel_class_min_hours', groupName: 'Giờ quy định', value: '48', defaultValue: '48', valueType: 'int', unit: 'giờ', description: 'Hủy cả lớp tối thiểu trước buổi đầu N giờ', min: 0, max: 168 },
-  { key: 'policy.modify_session_min_hours', groupName: 'Giờ quy định', value: '12', defaultValue: '12', valueType: 'int', unit: 'giờ', description: 'Hủy, đổi giờ hoặc đổi phòng một buổi trước N giờ', min: 0, max: 72 },
-  { key: 'training.attendance_cutoff_time', groupName: 'Đào tạo', value: '23:59', defaultValue: '23:59', valueType: 'time', unit: 'HH:mm', description: 'Giờ chốt điểm danh và kết quả trong ngày học' },
-  { key: 'training.review_window_days', groupName: 'Đào tạo', value: '14', defaultValue: '14', valueType: 'int', unit: 'ngày', description: 'Thời gian mở đánh giá sau khi lớp kết thúc', min: 1, max: 60 },
-  { key: 'training.coach_rating_min_reviews', groupName: 'Đào tạo', value: '3', defaultValue: '3', valueType: 'int', unit: 'lượt', description: 'Số lượt đánh giá tối thiểu để hiện điểm HLV', min: 1, max: 20 },
-  { key: 'ai.daily_limit_per_coach', groupName: 'AI', value: '20', defaultValue: '20', valueType: 'int', unit: 'lượt/ngày', description: 'Số lần gợi ý AI tối đa mỗi HLV mỗi ngày', min: 1, max: 100 },
-  { key: 'center.opening_hours', groupName: 'Trung tâm', value: JSON.stringify(DEFAULT_OPENING_HOURS), defaultValue: JSON.stringify(DEFAULT_OPENING_HOURS), valueType: 'json', unit: null, description: 'Giờ mở cửa theo thứ trong tuần (ISO 8601: 1=Thứ 2 .. 7=Chủ nhật)' },
-]
-
-function readLocalSettings(): SystemSettingItemDto[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.SETTINGS)
-    if (raw) return JSON.parse(raw) as SystemSettingItemDto[]
-  } catch {
-    // ignore
-  }
-  return FALLBACK_SYSTEM_SETTINGS
-}
-
-function writeLocalSettings(items: SystemSettingItemDto[]): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(items))
-    const opening = items.find((i) => i.key === 'center.opening_hours')
-    if (opening) {
-      window.localStorage.setItem(STORAGE_KEYS.OPENING_HOURS, opening.value)
-    }
-  } catch {
-    // ignore
-  }
-}
-
-function readLocalAuditLogs(): AuditLogItemDto[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS)
-    if (raw) return JSON.parse(raw) as AuditLogItemDto[]
-  } catch {
-    // ignore
-  }
-  return []
-}
-
-function appendLocalAuditLog(entry: Omit<AuditLogItemDto, 'id'>): void {
-  try {
-    const existing = readLocalAuditLogs()
-    const nextId = (existing[0]?.id ?? 1000) + 1
-    window.localStorage.setItem(
-      STORAGE_KEYS.AUDIT_LOGS,
-      JSON.stringify([{ id: nextId, ...entry }, ...existing]),
-    )
-  } catch {
-    // ignore
-  }
-}
-
-export function readStoredOpeningHoursOverride(): OpeningHourEntry[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.OPENING_HOURS)
-    if (raw) {
-      const parsed = JSON.parse(raw) as OpeningHourEntry[]
-      if (Array.isArray(parsed) && parsed.length === 7) return parsed
-    }
-  } catch {
-    // ignore storage read errors
-  }
-  return DEFAULT_OPENING_HOURS
-}
-
-/**
- * Calls the real Backend API first.
- * Only falls back to localStorage mock on 404 in DEV mode (or explicit VITE_USE_MOCK_API=true)
- * while BE SCMS-54 (/api/audit-logs, /api/system-settings) is not yet merged on dev.
- * Never masks 404/500 errors in production builds.
- */
-async function withNotFoundFallback<T>(
-  requestFn: () => Promise<T>,
-  fallbackFn: () => T,
-): Promise<T> {
-  try {
-    return await requestFn()
-  } catch (error) {
-    if (
-      (import.meta.env.DEV || env.useMockApi) &&
-      error instanceof ApiError &&
-      error.status === 404
-    ) {
-      return fallbackFn()
-    }
-    throw error
-  }
-}
-
 function normalizeJsonRecord(value: unknown): Record<string, unknown> | null {
-  if (!value) return null
+  let parsed = value
   if (typeof value === 'string') {
     try {
-      const parsed: unknown = JSON.parse(value)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>
-      }
+      parsed = JSON.parse(value) as unknown
     } catch {
       return null
     }
   }
-  if (typeof value === 'object' && !Array.isArray(value)) {
-    return value as Record<string, unknown>
-  }
-  return null
+  if (Array.isArray(parsed)) return { 'Danh sách': parsed }
+  return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
 }
 
 /* --- 10 Real Backend REST API Functions --- */
@@ -364,105 +232,38 @@ export function exportReportFileApi(
   })
 }
 
-/** G16 — GET /api/audit-logs */
-export function getAuditLogsApi(
+export async function getAuditLogsApi(
   query: AuditLogsQuery = {},
   signal?: AbortSignal,
 ): Promise<PagedAuditLogsResponse> {
-  return withNotFoundFallback(
-    async () => {
-      const res = await httpRequest<PagedAuditLogsResponse>('/api/audit-logs', {
-        method: 'GET',
-        auth: true,
-        query: {
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-          actorId: query.actorId,
-          action: query.action,
-          entityType: query.entityType,
-          entityId: query.entityId,
-          page: query.page ?? 1,
-          pageSize: query.pageSize ?? 50,
-        },
-        signal,
-      })
-      return {
-        ...res,
-        items: res.items.map((item) => ({
-          ...item,
-          oldValues: normalizeJsonRecord(item.oldValues),
-          newValues: normalizeJsonRecord(item.newValues),
-        })),
-      }
-    },
-    () => {
-      const items = readLocalAuditLogs()
-      return {
-        items,
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 50,
-        totalCount: items.length,
-      }
-    },
-  )
+  const result = await httpRequest<PagedAuditLogsResponse>('/api/audit-logs', {
+    method: 'GET',
+    auth: true,
+    query: { ...query },
+    signal,
+  })
+  return {
+    ...result,
+    items: result.items.map((item) => ({
+      ...item,
+      oldValues: normalizeJsonRecord(item.oldValues),
+      newValues: normalizeJsonRecord(item.newValues),
+    })),
+  }
 }
 
-/** G17 — GET /api/system-settings */
 export function getSystemSettingsApi(signal?: AbortSignal): Promise<SystemSettingItemDto[]> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<SystemSettingItemDto[]>('/api/system-settings', {
-        method: 'GET',
-        auth: true,
-        signal,
-      }),
-    () => readLocalSettings(),
-  )
+  return httpRequest<SystemSettingItemDto[]>('/api/system-settings', { method: 'GET', auth: true, signal })
 }
 
-/** G17 — PUT /api/system-settings */
 export function updateSystemSettingsApi(
   payload: UpdateSystemSettingsRequest,
   signal?: AbortSignal,
 ): Promise<SystemSettingItemDto[]> {
-  return withNotFoundFallback(
-    () =>
-      httpRequest<SystemSettingItemDto[]>('/api/system-settings', {
-        method: 'PUT',
-        auth: true,
-        body: payload,
-        signal,
-      }),
-    () => {
-      const existing = readLocalSettings()
-      const nowIso = new Date().toISOString()
-      const oldDiff: Record<string, string> = {}
-      const newDiff: Record<string, string> = {}
-      const updated = existing.map((setting) => {
-        const match = payload.items.find((i) => i.key === setting.key)
-        if (!match || match.value === setting.value) return setting
-        oldDiff[setting.key] = setting.value
-        newDiff[setting.key] = match.value
-        return { ...setting, value: match.value, updatedAt: nowIso }
-      })
-      writeLocalSettings(updated)
-      const changedKeys = Object.keys(newDiff)
-      if (changedKeys.length > 0) {
-        appendLocalAuditLog({
-          occurredAt: nowIso,
-          actorId: 1,
-          actorName: 'Quản lý',
-          actorRole: 'MANAGER',
-          actionGroup: 'Phân quyền & Cấu hình',
-          action: 'SYSTEM_SETTING_UPDATED',
-          entityType: 'SystemSetting',
-          entityId: changedKeys.join(', '),
-          summary: `Cập nhật ${changedKeys.length} cấu hình hệ thống (${changedKeys.join(', ')})`,
-          oldValues: oldDiff,
-          newValues: newDiff,
-        })
-      }
-      return updated
-    },
-  )
+  return httpRequest<SystemSettingItemDto[]>('/api/system-settings', {
+    method: 'PUT',
+    auth: true,
+    body: payload,
+    signal,
+  })
 }
