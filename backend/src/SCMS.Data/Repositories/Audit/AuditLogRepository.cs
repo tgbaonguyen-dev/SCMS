@@ -12,7 +12,7 @@ public sealed class AuditLogRepository
     }
 
     public async Task<(List<AuditEntryRow> Rows, int Count)> SearchAsync(DateTime? fromUtc, DateTime? untilUtc,
-        string? actor, string? group, string? action, string? entityType, string? entityCode,
+        string? actor, string? actionGroup, string? action, string? entityType, string? entityCode,
         bool ascending, int offset, int limit, CancellationToken ct)
     {
         var logs = _db.AuditLogs.AsNoTracking().AsQueryable();
@@ -37,7 +37,7 @@ public sealed class AuditLogRepository
                        kind == "USER" || kind == "MEMBER" ? "IDENTITY" :
                        kind == "ORDER" || kind == "INVOICE" || kind == "ENROLLMENT" || kind == "MEMBERSHIP" ||
                        log.Action == "REFUND_RECORD" ? "PAYMENTS" : "SCHEDULING"
-                   where group == null || category == group
+                   where actionGroup == null || category == actionGroup
                    select new { Log = log, Group = category };
 
         int count = await rows.CountAsync(ct);

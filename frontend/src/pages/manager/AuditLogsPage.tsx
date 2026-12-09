@@ -16,19 +16,85 @@ export interface AuditLogsPageProps {
 const ACTION_OPTIONS = [
   { value: '', label: 'Tất cả hành động' },
   { value: 'SYSTEM_SETTING_UPDATED', label: 'Cập nhật cấu hình hệ thống' },
-  { value: 'CASH_PAYMENT_COLLECTED', label: 'Thu tiền mặt tại quầy' },
+  { value: 'UPDATE_ROLE_PERMISSIONS', label: 'Đổi quyền của vai trò' },
+  { value: 'PAYMENT_CASH', label: 'Thu tiền mặt tại quầy' },
+  { value: 'PAYMENT_QR_RECEIVED', label: 'Nhận thanh toán VietQR' },
+  { value: 'PAYMENT_RESOLVE', label: 'Xử lý đơn thanh toán' },
+  { value: 'PAYMENT_TRANSFER_PENDING', label: 'Chờ chuyển thanh toán' },
+  { value: 'REFUND_RECORD', label: 'Ghi nhận hoàn tiền' },
+  { value: 'INVOICE_VOID', label: 'Hủy biên nhận' },
+  { value: 'INVOICE_ADJUSTMENT', label: 'Điều chỉnh biên nhận' },
+  { value: 'ENROLLMENT_CREATED_ON_BEHALF', label: 'Đăng ký lớp hộ' },
+  { value: 'ENROLLMENT_CANCELLED_ON_BEHALF', label: 'Hủy đăng ký hộ' },
+  { value: 'CANCELLED_CLASS_DECISION_BY_MANAGER', label: 'Xử lý lớp bị hủy' },
+  { value: 'MEMBERSHIP_DAYS_ADJUSTED', label: 'Điều chỉnh ngày gói' },
   { value: 'SESSION_RESCHEDULED', label: 'Đổi lịch buổi học' },
-  { value: 'ATTENDANCE_SAVED', label: 'Lưu điểm danh buổi học' },
-  { value: 'ACCOUNT_LOCKED', label: 'Khóa tài khoản' },
+  { value: 'SESSION_CANCELLED', label: 'Hủy buổi học' },
+  { value: 'SESSION_PUSHED_TO_END', label: 'Dời buổi học xuống cuối lịch' },
+  { value: 'SESSION_SUBSTITUTE_COACH', label: 'Gán huấn luyện viên dạy thay' },
+  { value: 'ATTENDANCE_OVERRIDE', label: 'Sửa điểm danh sau hạn chốt' },
+  { value: 'SESSION_RESULT_OVERRIDE', label: 'Sửa kết quả sau hạn chốt' },
+  { value: 'LOGIN_TEMP_LOCKED', label: 'Tạm khóa đăng nhập' },
+  { value: 'MEMBER_EMAIL_CHANGED', label: 'Đổi email học viên' },
+  { value: 'MEMBER_REGISTER_ON_BEHALF', label: 'Đăng ký học viên tại quầy' },
+  { value: 'STAFF_PASSWORD_RESET', label: 'Đặt lại mật khẩu nhân sự' },
+  { value: 'CLASS_COACH_CHANGED', label: 'Đổi huấn luyện viên của lớp' },
+  { value: 'CLASS_OPENED', label: 'Mở đăng ký lớp' },
+  { value: 'COURSE_DISCONTINUED', label: 'Ngừng khóa học' },
+  { value: 'COURSE_REOPENED', label: 'Mở lại khóa học' },
+  { value: 'ROOM_EQUIPMENT_SYNCED', label: 'Cập nhật thiết bị trong phòng' },
+  { value: 'CLASS_CREATED', label: 'Thêm lớp' },
+  { value: 'CLASS_UPDATED', label: 'Cập nhật lớp' },
+  { value: 'CLASS_CANCELLED', label: 'Hủy lớp' },
+  { value: 'CLASS_DELETED', label: 'Xóa lớp' },
+  { value: 'COURSE_CREATED', label: 'Thêm khóa học' },
+  { value: 'COURSE_UPDATED', label: 'Cập nhật khóa học' },
+  { value: 'COURSE_DELETED', label: 'Xóa khóa học' },
+  { value: 'EQUIPMENT_CREATED', label: 'Thêm thiết bị' },
+  { value: 'EQUIPMENT_UPDATED', label: 'Cập nhật thiết bị' },
+  { value: 'EQUIPMENT_DELETED', label: 'Xóa thiết bị' },
+  { value: 'SPORT_CREATED', label: 'Thêm môn học' },
+  { value: 'SPORT_UPDATED', label: 'Cập nhật môn học' },
+  { value: 'SPORT_DELETED', label: 'Xóa môn học' },
+  { value: 'ROOM_CREATED', label: 'Thêm phòng' },
+  { value: 'ROOM_UPDATED', label: 'Cập nhật phòng' },
+  { value: 'ROOM_CLOSURE_CREATED', label: 'Thêm lịch chặn phòng' },
+  { value: 'ROOM_CLOSURE_UPDATED', label: 'Cập nhật lịch chặn phòng' },
+  { value: 'ROOM_CLOSURE_CANCELLED', label: 'Hủy lịch chặn phòng' },
+  { value: 'HOLIDAY_CLOSURE_CREATED', label: 'Thêm lịch nghỉ' },
+  { value: 'HOLIDAY_CLOSURE_UPDATED', label: 'Cập nhật lịch nghỉ' },
+  { value: 'HOLIDAY_CLOSURE_DELETED', label: 'Xóa lịch nghỉ' },
+  { value: 'MEMBERSHIP_PLAN_CREATED', label: 'Thêm gói thành viên' },
+  { value: 'MEMBERSHIP_PLAN_UPDATED', label: 'Cập nhật gói thành viên' },
+  { value: 'MEMBERSHIP_PLAN_DELETED', label: 'Xóa gói thành viên' },
+  { value: 'STAFF_CREATED', label: 'Thêm tài khoản nhân sự' },
+  { value: 'STAFF_UPDATED', label: 'Cập nhật tài khoản nhân sự' },
+  { value: 'STAFF_LOCKED', label: 'Khóa tài khoản nhân sự' },
+  { value: 'STAFF_UNLOCKED', label: 'Mở khóa tài khoản nhân sự' },
+  { value: 'MEMBER_UPDATED', label: 'Cập nhật tài khoản học viên' },
+  { value: 'MEMBER_LOCKED', label: 'Khóa tài khoản học viên' },
+  { value: 'MEMBER_UNLOCKED', label: 'Mở khóa tài khoản học viên' },
 ]
 
 const ENTITY_OPTIONS = [
   { value: '', label: 'Tất cả đối tượng' },
   { value: 'SystemSetting', label: 'Cấu hình hệ thống' },
-  { value: 'Order', label: 'Đơn hàng' },
-  { value: 'Session', label: 'Buổi học' },
+  { value: 'ORDER', label: 'Đơn hàng' },
+  { value: 'SESSION', label: 'Buổi học' },
   { value: 'User', label: 'Tài khoản' },
-  { value: 'Class', label: 'Lớp học' },
+  { value: 'Member', label: 'Học viên' },
+  { value: 'CLASS', label: 'Lớp học' },
+  { value: 'role_permissions', label: 'Quyền của vai trò' },
+  { value: 'INVOICE', label: 'Biên nhận' },
+  { value: 'ENROLLMENT', label: 'Đăng ký lớp' },
+  { value: 'MEMBERSHIP', label: 'Gói đã mua' },
+  { value: 'MEMBERSHIP_PLAN', label: 'Gói thành viên' },
+  { value: 'ROOM', label: 'Phòng' },
+  { value: 'ROOM_CLOSURE', label: 'Lịch chặn phòng' },
+  { value: 'HOLIDAY_CLOSURE', label: 'Lịch nghỉ' },
+  { value: 'SPORT', label: 'Môn học' },
+  { value: 'COURSE', label: 'Khóa học' },
+  { value: 'EQUIPMENT', label: 'Thiết bị' },
 ]
 
 const ACTION_LABEL_MAP: Record<string, string> = Object.fromEntries(
@@ -40,17 +106,11 @@ const ENTITY_LABEL_MAP: Record<string, string> = Object.fromEntries(
 )
 
 const ACTION_GROUP_LABEL_MAP: Record<string, string> = {
-  SYSTEM: 'Hệ thống',
-  SETTINGS: 'Cấu hình',
-  PAYMENT: 'Thanh toán',
+  IDENTITY: 'Tài khoản',
+  SETTINGS: 'Phân quyền và cấu hình',
+  SCHEDULING: 'Danh mục, lớp và lịch',
   PAYMENTS: 'Thanh toán',
-  BILLING: 'Thanh toán',
-  SCHEDULING: 'Lịch học',
   TRAINING: 'Đào tạo',
-  IDENTITY: 'Tài khoản & Phân quyền',
-  MEMBERSHIP: 'Gói thành viên',
-  SUPPORT: 'Hỗ trợ',
-  CATALOG: 'Danh mục',
 }
 
 function formatAuditActionVn(action: string): string {
@@ -84,6 +144,8 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   const [action, setAction] = useState('')
   const [entityType, setEntityType] = useState('')
   const [entityId, setEntityId] = useState('')
+  const [actionGroup, setActionGroup] = useState('')
+  const [sort, setSort] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
   const pageSize = 50
 
@@ -112,6 +174,8 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
             entityId: entityId.trim() || undefined,
             page,
             pageSize,
+            actionGroup: actionGroup || undefined,
+            sort,
           },
           signal,
         )
@@ -127,7 +191,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [fromDate, toDate, actorId, action, entityType, entityId, page],
+    [fromDate, toDate, actorId, action, entityType, entityId, page, actionGroup, sort],
   )
 
   useEffect(() => {
@@ -159,6 +223,8 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
     setAction('')
     setEntityType('')
     setEntityId('')
+    setActionGroup('')
+    setSort('desc')
     setPage(1)
   }
 
@@ -176,9 +242,9 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
         <section className="rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
           <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Từ ngày</span>
+              <span>Từ thời điểm</span>
               <input
-                type="date"
+                type="datetime-local"
                 value={fromDate}
                 onChange={(e) => {
                   setFromDate(e.target.value)
@@ -188,9 +254,9 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
               />
             </label>
             <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Đến ngày</span>
+              <span>Đến thời điểm</span>
               <input
-                type="date"
+                type="datetime-local"
                 value={toDate}
                 onChange={(e) => {
                   setToDate(e.target.value)
@@ -203,7 +269,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
               <span>Người thực hiện</span>
               <input
                 type="text"
-                placeholder="Tên hoặc ID..."
+                placeholder="Tên, email, SĐT hoặc ID"
                 value={actorId}
                 onChange={(e) => {
                   setActorId(e.target.value)
@@ -258,6 +324,23 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 }}
                 className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-text-secondary">
+              Nhóm thao tác
+              <select value={actionGroup} onChange={(e) => { setActionGroup(e.target.value); setPage(1) }}
+                className="h-9 rounded-md border border-border-default bg-bg-elevated px-2 text-text-primary">
+                <option value="">Tất cả nhóm</option>
+                {Object.entries(ACTION_GROUP_LABEL_MAP).map(([value, label]) =>
+                  <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-text-secondary">
+              Sắp xếp theo thời điểm
+              <select value={sort} onChange={(e) => { setSort(e.target.value === 'asc' ? 'asc' : 'desc'); setPage(1) }}
+                className="h-9 rounded-md border border-border-default bg-bg-elevated px-2 text-text-primary">
+                <option value="desc">Mới nhất trước</option>
+                <option value="asc">Cũ nhất trước</option>
+              </select>
             </label>
           </div>
 
@@ -341,10 +424,10 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                         <p className="font-medium text-text-primary">
                           {formatAuditEntityVn(log.entityType)}
                         </p>
-                        <p className="font-mono text-[11px] text-text-muted">{log.entityId}</p>
+                        <p className="font-mono text-[11px] text-text-muted">{log.entityCode ?? log.entityId}</p>
                       </td>
                       <td className="max-w-[320px] py-[12px] px-[10px] text-text-secondary">
-                        {log.summary}
+                        {log.summary.replace(log.action, formatAuditActionVn(log.action))}
                       </td>
                       <td className="py-[12px] pl-[10px] text-right">
                         <Button
@@ -433,7 +516,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 <div>
                   <span className="text-text-muted">Đối tượng: </span>
                   <strong className="text-text-primary">
-                    {formatAuditEntityVn(selectedLog.entityType)} · {selectedLog.entityId}
+                    {formatAuditEntityVn(selectedLog.entityType)} · {selectedLog.entityCode ?? selectedLog.entityId}
                   </strong>
                 </div>
                 {selectedLog.isEmergency && (
@@ -445,7 +528,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 )}
                 <div className="sm:col-span-2">
                   <span className="text-text-muted">Tóm tắt: </span>
-                  <span className="text-text-primary">{selectedLog.summary}</span>
+                  <span className="text-text-primary">{selectedLog.summary.replace(selectedLog.action, formatAuditActionVn(selectedLog.action))}</span>
                 </div>
                 {selectedLog.reason && (
                   <div className="sm:col-span-2">
