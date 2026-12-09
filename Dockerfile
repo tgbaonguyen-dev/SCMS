@@ -20,10 +20,11 @@ RUN dotnet restore src/SCMS.Api/SCMS.Api.csproj
 COPY backend/src/ src/
 RUN dotnet publish src/SCMS.Api/SCMS.Api.csproj -c Release -o /app/publish --no-restore
 
-# Stage 3: Minimal ASP.NET Core 10 runtime with Vietnamese PDF fonts, tzdata, and bundled SPA
+# Stage 3: Minimal ASP.NET Core 10 runtime with Vietnamese PDF fonts, GSSAPI runtime lib, tzdata, and bundled SPA.
+# Note: Container stays on the default UID so Railway mounted volumes (/data, owned by root) remain writable.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core tzdata \
+    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core libgssapi-krb5-2 tzdata \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend-build /app/publish ./

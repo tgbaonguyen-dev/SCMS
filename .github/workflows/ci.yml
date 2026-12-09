@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (.NET 10 + Postgres 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: scms
+          POSTGRES_PASSWORD: scms
+          POSTGRES_DB: scms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+
+      - name: Enable btree_gist extension in public schema
+        env:
+          PGPASSWORD: scms
+        run: psql -h localhost -U scms -d scms_test -c "CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public;"
+
+      - name: Restore dependencies
+        run: dotnet restore backend/SCMS.slnx
+
+      - name: Verify formatting
+        run: dotnet format backend/SCMS.slnx --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build backend/SCMS.slnx --configuration Release --no-restore
+
+      - name: Test
+        env:
+          SCMS_TEST_POSTGRES: Host=localhost;Port=5432;Database=scms_test;Username=scms;Password=scms
+        run: dotnet test backend/SCMS.slnx --configuration Release --no-build
+
+  frontend:
+    name: Frontend (Lint & Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck & Build
+        run: npm run build
+
+  docs:
+    name: Docs (SRS & DBML Check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install pyyaml
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/tools/package-lock.json
+
+      - name: Install docs tool dependencies
+        working-directory: docs/tools
+        run: npm ci
+
+      - name: Verify SRS and DBML generated outputs
+        run: bash scripts/hooks/check-docs.sh
