@@ -91,10 +91,13 @@ public partial class ControllerAuthorizationTests
         var settings = (await client.GetFromJsonAsync<JsonElement[]>(path))!;
         var payment = settings.Where(row => row.GetProperty("groupName").GetString() == "Thanh toán").ToList();
         Assert.Equal(2, payment.Count);
-        var writes = payment.Select(row => client.PutAsJsonAsync(path, new { items = new[] { new
+        var writes = payment.Select(row => client.PutAsJsonAsync(path, new
+        {
+            items = new[] { new
         {
             key = row.GetProperty("key"), value = "17", rowVersion = row.GetProperty("rowVersion")
-        } } }));
+        } }
+        }));
         var responses = await Task.WhenAll(writes);
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
