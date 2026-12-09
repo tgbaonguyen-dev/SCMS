@@ -109,14 +109,28 @@ export function AffectedSessionsDialog({
         setActionError('Vui lòng nhập lý do đổi lịch / đổi phòng.')
         return
       }
+      if (trimmedReason.length < 5 || trimmedReason.length > 500) {
+        setActionError('Lý do phải từ 5 đến 500 ký tự.')
+        return
+      }
     } else if (mode === 'cancel') {
       if (!trimmedReason) {
         setActionError('Vui lòng nhập lý do hủy buổi học.')
         return
       }
-    } else if (mode === 'push' && isEmergency && !trimmedReason) {
-      setActionError('Thao tác khẩn cấp (dưới 12 giờ) bắt buộc nhập lý do.')
-      return
+      if (trimmedReason.length < 5 || trimmedReason.length > 500) {
+        setActionError('Lý do phải từ 5 đến 500 ký tự.')
+        return
+      }
+    } else if (mode === 'push') {
+      if (isEmergency && !trimmedReason) {
+        setActionError('Thao tác khẩn cấp (dưới 12 giờ) bắt buộc nhập lý do.')
+        return
+      }
+      if (trimmedReason && (trimmedReason.length < 5 || trimmedReason.length > 500)) {
+        setActionError('Lý do phải từ 5 đến 500 ký tự.')
+        return
+      }
     }
 
     setSubmitting(true)
@@ -196,7 +210,7 @@ export function AffectedSessionsDialog({
               return (
                 <li
                   key={session.sessionId}
-                  className="flex flex-col gap-3 rounded-[6px] border border-border-default bg-bg-card p-4"
+                  className="flex flex-col gap-3 rounded-[6px] border border-border-default bg-bg-elevated p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-col gap-0.5">

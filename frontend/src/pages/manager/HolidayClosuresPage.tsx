@@ -177,7 +177,7 @@ function HolidayClosureFormDialog({
         </div>
 
         {/* Step 1: Preview conflicting sessions */}
-        <div className="flex flex-col gap-2 rounded-[6px] border border-border-default bg-bg-card p-3.5">
+        <div className="flex flex-col gap-2 rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-text-primary">
               Bước 1 · Kiểm tra buổi học trùng ngày lễ
@@ -260,7 +260,12 @@ export function HolidayClosuresPage() {
       variant: 'success',
       title: isEdit ? 'Đã cập nhật ngày nghỉ lễ' : 'Đã thêm ngày nghỉ lễ',
     })
-    holidaysQuery.retry()
+    const savedYear = Number(saved.startDate.slice(0, 4))
+    if (selectedYear && savedYear && savedYear !== selectedYear) {
+      setSelectedYear(savedYear)
+    } else {
+      holidaysQuery.retry()
+    }
     if (saved.pendingAffectedSessionCount > 0) {
       setResolving(saved)
     }
@@ -285,7 +290,7 @@ export function HolidayClosuresPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border-default bg-bg-card p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border-default bg-bg-surface p-4">
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           <span>Năm áp dụng</span>
           <select

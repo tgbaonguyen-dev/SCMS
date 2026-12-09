@@ -287,7 +287,7 @@ function RoomClosureFormDialog({
         </CatalogField>
 
         {/* Step 1: Preview conflicting sessions before saving */}
-        <div className="flex flex-col gap-2 rounded-[6px] border border-border-default bg-bg-card p-3.5">
+        <div className="flex flex-col gap-2 rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-text-primary">
               Bước 1 · Kiểm tra buổi học trùng lịch
@@ -413,7 +413,7 @@ export function RoomClosuresPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border-default bg-bg-card p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border-default bg-bg-surface p-4">
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           <span>Phòng tập</span>
           <select
@@ -453,6 +453,7 @@ export function RoomClosuresPage() {
           <input
             aria-label="Đến ngày"
             type="date"
+            min={fromDate || undefined}
             className={managementControl}
             value={toDate}
             onChange={(e) => {
@@ -512,7 +513,9 @@ export function RoomClosuresPage() {
                   </span>
                 </td>
                 <td className={managementCell}>
-                  {isActive && closure.pendingAffectedSessionCount > 0 ? (
+                  {!isActive ? (
+                    <span className="text-text-muted">—</span>
+                  ) : closure.pendingAffectedSessionCount > 0 ? (
                     <StatusDot
                       tone="warning"
                       label={`Cần xử lý ${closure.pendingAffectedSessionCount} buổi`}
