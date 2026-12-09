@@ -2,13 +2,23 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
+import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { ManagementPagination } from '@/components/management/ManagementTable'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
-import { listManagedMembers, type MemberDirectoryItem } from '@/features/members/api/memberManagementApi'
+import {
+  adjustMembershipDaysApi,
+  createCheckInApi,
+  getManagedMember,
+  listManagedMembers,
+  type CheckInResultDto,
+  type ManagedMemberDetailDto,
+  type MemberDirectoryItem,
+} from '@/features/members/api/memberManagementApi'
 import { getPublicMembershipPlansApi, purchaseMembershipApi } from '@/features/membership/api/membershipApi'
 import { cancelMembershipOrderApi, createOrderQrApi } from '@/features/payments/api/paymentsApi'
 import { getReceptionOrderDetailApi, getReceptionOrdersApi } from '@/features/payments/api/receptionBillingApi'
@@ -18,10 +28,17 @@ import type { ReceptionOrderDto } from '@/features/payments/types/receptionBilli
 import { createEnrollmentApi, getPublicClassesApi } from '@/features/scheduling/api/schedulingApi'
 import { EnrollmentClassSummary, type EnrollmentClassOption } from '@/features/scheduling/components/EnrollmentClassSummary'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
+import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVnd } from '@/utils/currency'
-import { formatDateTimeVn } from '@/utils/date'
-import { ACCOUNT_STATUS_META, getEnumMeta, ORDER_STATUS_META, PAYMENT_METHOD_META } from '@/utils/enumLabels'
+import { formatDateTimeVn, formatDateVn } from '@/utils/date'
+import {
+  ACCOUNT_STATUS_META,
+  getEnumMeta,
+  MEMBERSHIP_STATUS_META,
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_META,
+} from '@/utils/enumLabels'
 import { DeskRegistrationForm } from './DeskRegistrationForm'
 
 interface CounterProps {
@@ -32,9 +49,12 @@ const panel = 'grid min-w-0 gap-4 rounded border border-border-default bg-bg-sur
 const errorText = (err: unknown) => err instanceof Error ? err.message : 'Chưa thể hoàn tất thao tác.'
 
 export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
+  const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
   const canView = hasPermission('member.view')
   const canRegister = hasPermission('member.register')
+  const canCheckIn = hasPermission('checkin.create')
+  const canAdjustMembership = hasPermission('membership.adjust')
   const canSell = hasPermission('membership.sell')
   const canEnroll = hasPermission('enrollment.create')
   const canQr = hasPermission('payment.qr')
@@ -42,6 +62,15 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const [registration, setRegistration] = useState(() => location.search.includes('register=1'))
   const registering = canRegister && (registration || !canView)
   const [member, setMember] = useState<MemberDirectoryItem>()
+  const [memberDetail, setMemberDetail] = useState<ManagedMemberDetailDto>()
+  const [detailTick, setDetailTick] = useState(0)
+  const [checkingIn, setCheckingIn] = useState(false)
+  const [lastCheckIn, setLastCheckIn] = useState<CheckInResultDto>()
+  const [adjustOpen, setAdjustOpen] = useState(false)
+  const [adjustDays, setAdjustDays] = useState('7')
+  const [adjustReason, setAdjustReason] = useState('')
+  const [adjusting, setAdjusting] = useState(false)
+  const [adjustError, setAdjustError] = useState('')
   const [search, setSearch] = useState('')
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof listManagedMembers>>>()
   const [lastQuery, setLastQuery] = useState('')
@@ -63,6 +92,19 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const [pendingOrders, setPendingOrders] = useState<ReceptionOrderDto[]>([])
   const submitting = useRef(false)
   const resetOutcome = () => { setRejection(undefined); setPendingOrders([]) }
+
+  useEffect(() => {
+    if (!member || !canView) return
+    const controller = new AbortController()
+    void getManagedMember(member.id, controller.signal)
+      .then((detail) => {
+        if (!controller.signal.aborted) setMemberDetail(detail)
+      })
+      .catch(() => {
+        // Non-blocking: directory summary remains visible
+      })
+    return () => controller.abort()
+  }, [member, canView, detailTick])
 
   useEffect(() => {
     if (!member || !(canSell || canEnroll)) return
@@ -144,7 +186,73 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     }
   }
 
-  return <ReceptionPortalLayout title="Phục vụ tại quầy" activeNav="counter" subtitle="Tra cứu hoặc thêm học viên để bán gói và đăng ký lớp."
+  async function handleOneClickCheckIn() {
+    if (!member || !canCheckIn || checkingIn || busy) return
+    setCheckingIn(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await createCheckInApi(member.id)
+      setLastCheckIn(result)
+      showToast({
+        variant: 'success',
+        title: `Đã check-in cho ${result.memberName}`,
+        description: `Ghi nhận lúc ${formatDateTimeVn(result.checkedInAt)}.`,
+      })
+    } catch (err) {
+      if (!reportAccessDenied(err)) setError(errorText(err))
+    } finally {
+      setCheckingIn(false)
+    }
+  }
+
+  async function handleAdjustDaysSubmit(event: FormEvent) {
+    event.preventDefault()
+    const targetMembershipId = memberDetail?.currentMembershipId
+    if (!targetMembershipId || !canAdjustMembership || adjusting) return
+    const days = Number(adjustDays.trim())
+    const trimmedReason = adjustReason.trim()
+    if (!Number.isInteger(days) || days < 1 || days > 90) {
+      setAdjustError('Số ngày cộng bù phải là số nguyên từ 1 đến 90 ngày.')
+      return
+    }
+    if (!trimmedReason || trimmedReason.length > 1000) {
+      setAdjustError('Vui lòng nhập lý do cộng bù ngày (tối đa 1.000 ký tự).')
+      return
+    }
+    setAdjustError('')
+    setAdjusting(true)
+    try {
+      const updated = await adjustMembershipDaysApi(targetMembershipId, {
+        addedDays: days,
+        reason: trimmedReason,
+      })
+      setAdjustOpen(false)
+      setAdjustDays('7')
+      setAdjustReason('')
+      setDetailTick((t) => t + 1)
+      setNotice(
+        `Đã cộng bù +${days} ngày cho gói thành viên (hết hạn mới: ${formatDateVn(updated.endDate)}).`,
+      )
+      showToast({
+        variant: 'success',
+        title: `Đã cộng bù +${days} ngày gói thành viên`,
+      })
+    } catch (err) {
+      if (!reportAccessDenied(err)) setAdjustError(errorText(err))
+    } finally {
+      setAdjusting(false)
+    }
+  }
+
+  const activeMembershipStatus = memberDetail?.membershipStatus ?? member?.membershipStatus ?? 'NONE'
+  const activeMembershipEndDate = memberDetail?.membershipEndDate ?? member?.membershipEndDate
+  const canAdjustCurrentMembership =
+    canAdjustMembership &&
+    Boolean(memberDetail?.currentMembershipId) &&
+    (activeMembershipStatus === 'ACTIVE' || activeMembershipStatus === 'PENDING_START')
+
+  return <ReceptionPortalLayout title="Phục vụ tại quầy" activeNav="counter" subtitle="Tra cứu hoặc thêm học viên để check-in, cộng bù ngày gói, bán gói và đăng ký lớp."
     onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
     <section className="grid gap-5">
       {!member && <div className="flex flex-wrap gap-3">
@@ -154,11 +262,123 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
       {error && <p role="alert" className="text-status-danger">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {member ? <div className={panel}>
-        <h2 className="text-xl font-bold">{member.fullName} · {member.memberCode}</h2>
-        <p>{member.email} · {getEnumMeta(ACCOUNT_STATUS_META, member.status).label}</p>
-        <Button disabled={busy} variant="secondary" onClick={() => {
-          setMember(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
-        }}>Chọn học viên khác</Button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold">{member.fullName} · {member.memberCode}</h2>
+            <p className="text-sm text-text-secondary">
+              {member.email} · {getEnumMeta(ACCOUNT_STATUS_META, member.status).label}
+            </p>
+            <p className="text-sm text-text-secondary">
+              Gói thành viên:{' '}
+              <strong className="text-text-primary">
+                {activeMembershipStatus === 'NONE'
+                  ? 'Chưa có gói'
+                  : getEnumMeta(MEMBERSHIP_STATUS_META, activeMembershipStatus, activeMembershipStatus).label}
+              </strong>
+              {activeMembershipEndDate ? ` · Hết hạn ${formatDateVn(activeMembershipEndDate)}` : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canCheckIn && member.status !== 'LOCKED' && (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={busy || checkingIn}
+                isLoading={checkingIn}
+                loadingText="Đang check-in…"
+                onClick={() => void handleOneClickCheckIn()}
+              >
+                Check-in vào phòng
+              </Button>
+            )}
+            {canAdjustCurrentMembership && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || adjusting}
+                onClick={() => {
+                  setAdjustError('')
+                  setAdjustOpen(true)
+                }}
+              >
+                Cộng bù ngày gói
+              </Button>
+            )}
+            <Button disabled={busy || checkingIn} variant="secondary" onClick={() => {
+              setMember(undefined); setMemberDetail(undefined); setLastCheckIn(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
+            }}>Chọn học viên khác</Button>
+          </div>
+        </div>
+        {lastCheckIn && lastCheckIn.memberId === member.id && (
+          <InlineBanner
+            variant="success"
+            title={`Check-in thành công · ${lastCheckIn.memberName}`}
+            description={`Ghi nhận lúc ${formatDateTimeVn(lastCheckIn.checkedInAt)}${lastCheckIn.expiresOn ? ` · Gói hết hạn ${formatDateVn(lastCheckIn.expiresOn)}` : ''}.`}
+          />
+        )}
+        {adjustOpen && memberDetail?.currentMembershipId && (
+          <ManagementDialog
+            title="Cộng bù ngày gói thành viên"
+            onClose={() => { if (!adjusting) setAdjustOpen(false) }}
+            compact
+          >
+            <form onSubmit={(e) => void handleAdjustDaysSubmit(e)} className="grid gap-4">
+              <p className="text-sm text-text-secondary">
+                Học viên: <strong className="text-text-primary">{member.fullName}</strong> ({member.memberCode})
+                {activeMembershipEndDate ? ` · Hạn hiện tại: ${formatDateVn(activeMembershipEndDate)}` : ''}
+              </p>
+              <label className="grid gap-1 text-sm">
+                <span>Số ngày cộng bù (1–90 ngày) *</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={90}
+                  required
+                  disabled={adjusting}
+                  value={adjustDays}
+                  onChange={(e) => setAdjustDays(e.target.value)}
+                  className={managementControl}
+                />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span>Lý do cộng bù * ({adjustReason.length}/1.000)</span>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  required
+                  disabled={adjusting}
+                  value={adjustReason}
+                  onChange={(e) => setAdjustReason(e.target.value)}
+                  placeholder="Ví dụ: Bù ngày trung tâm bảo trì phòng tập…"
+                  className={managementControl}
+                />
+              </label>
+              {adjustError && (
+                <p role="alert" className="text-xs text-status-danger">
+                  {adjustError}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={adjusting}
+                  onClick={() => setAdjustOpen(false)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  isLoading={adjusting}
+                  loadingText="Đang lưu…"
+                >
+                  Xác nhận cộng bù
+                </Button>
+              </div>
+            </form>
+          </ManagementDialog>
+        )}
         {(canSell || canEnroll) && member.status !== 'LOCKED' && <form onSubmit={placeOrder} className="grid gap-4">
           <label>Loại đơn <select className={managementControl} disabled={busy} value={kind} onChange={e => {
             if (e.target.value === kind) return

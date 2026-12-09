@@ -172,7 +172,7 @@ export function createSupportTicketApi(
   })
 }
 
-/** UC17 (M12) — POST /api/support-tickets/{id}/replies (Authorize) */
+/** UC17 (M12 / R10) — POST /api/support-tickets/{id}/replies (Authorize) */
 export function replySupportTicketApi(
   ticketId: number | string,
   content: string,
@@ -184,6 +184,23 @@ export function replySupportTicketApi(
       method: 'POST',
       auth: true,
       body: { content },
+      signal,
+    },
+  )
+}
+
+/** UC17 (R10) — PATCH /api/support-tickets/{id}/status (ticket.handle, 1-way NEW -> IN_PROGRESS -> DONE) */
+export function updateSupportTicketStatusApi(
+  ticketId: number | string,
+  status: 'IN_PROGRESS' | 'DONE',
+  signal?: AbortSignal,
+): Promise<BackendSupportTicketDto> {
+  return httpRequest<BackendSupportTicketDto>(
+    `/api/support-tickets/${encodeURIComponent(String(ticketId))}/status`,
+    {
+      method: 'PATCH',
+      auth: true,
+      body: { status },
       signal,
     },
   )

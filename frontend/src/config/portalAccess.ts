@@ -30,6 +30,8 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.MANAGER.ROOMS, role: USER_ROLE.Manager, label: 'Phòng tập', group: 'Danh mục' },
   { path: ROUTES.MANAGER.EQUIPMENT, role: USER_ROLE.Manager, label: 'Thiết bị', group: 'Danh mục' },
   { path: ROUTES.MANAGER.COURSES, role: USER_ROLE.Manager, label: 'Khóa học', group: 'Danh mục' },
+  { path: ROUTES.MANAGER.ROOM_CLOSURES, role: USER_ROLE.Manager, label: 'Chặn phòng', group: 'Danh mục' },
+  { path: ROUTES.MANAGER.HOLIDAY_CLOSURES, role: USER_ROLE.Manager, label: 'Ngày nghỉ lễ', group: 'Danh mục' },
   { path: ROUTES.MANAGER.CLASSES, role: USER_ROLE.Manager, label: 'Lớp học', group: 'Đào tạo' },
   { path: ROUTES.MANAGER.SCHEDULE, role: USER_ROLE.Manager, permission: 'schedule.view_all',
     label: 'Lịch trung tâm', group: 'Đào tạo' },

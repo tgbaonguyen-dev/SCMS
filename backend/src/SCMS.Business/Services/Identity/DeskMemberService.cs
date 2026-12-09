@@ -316,7 +316,8 @@ public sealed class DeskMemberService
             row.MembershipStatus,
             row.MembershipEndDate,
             row.ActiveClasses.Count,
-            row.ActiveClasses.Select(c => new ManagedMemberActiveClassDto(c.Id, c.Name)).ToList());
+            row.ActiveClasses.Select(c => new ManagedMemberActiveClassDto(c.Id, c.Name)).ToList(),
+            row.CurrentMembershipId);
     }
 
     private static string? Optional(string? value)

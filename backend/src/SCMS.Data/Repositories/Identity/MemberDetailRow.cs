@@ -24,4 +24,5 @@ public sealed record MemberDetailRow(
     bool AiConsent,
     string MembershipStatus,
     DateOnly? MembershipEndDate,
-    List<MemberActiveClassRow> ActiveClasses);
+    List<MemberActiveClassRow> ActiveClasses,
+    int? CurrentMembershipId = null);

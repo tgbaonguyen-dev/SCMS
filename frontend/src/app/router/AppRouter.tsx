@@ -74,6 +74,12 @@ const CreateClassPage = lazy(() =>
 const CoursesManagePage = lazy(() =>
   import('@/pages/manager/CoursesManagePage').then((m) => ({ default: m.CoursesManagePage })),
 )
+const HolidayClosuresPage = lazy(() =>
+  import('@/pages/manager/HolidayClosuresPage').then((m) => ({ default: m.HolidayClosuresPage })),
+)
+const RoomClosuresPage = lazy(() =>
+  import('@/pages/manager/RoomClosuresPage').then((m) => ({ default: m.RoomClosuresPage })),
+)
 const EquipmentCatalogPage = lazy(() =>
   import('@/pages/manager/EquipmentCatalogPage').then((m) => ({
     default: m.EquipmentCatalogPage,
@@ -285,6 +291,8 @@ const managementPages = {
   [ROUTES.MANAGER.ROOMS]: RoomsManagePage,
   [ROUTES.MANAGER.EQUIPMENT]: EquipmentCatalogPage,
   [ROUTES.MANAGER.COURSES]: CoursesManagePage,
+  [ROUTES.MANAGER.ROOM_CLOSURES]: RoomClosuresPage,
+  [ROUTES.MANAGER.HOLIDAY_CLOSURES]: HolidayClosuresPage,
   [ROUTES.MANAGER.STAFF]: StaffManagementPage,
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
   [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
@@ -380,6 +388,8 @@ export function AppRouter() {
       [ROUTES.MANAGER.ROOMS]: 'Kinetra — Quản lý phòng tập | SCMS',
       [ROUTES.MANAGER.EQUIPMENT]: 'Kinetra — Danh mục thiết bị | SCMS',
       [ROUTES.MANAGER.COURSES]: 'Kinetra — Khóa học & đề cương | SCMS',
+      [ROUTES.MANAGER.ROOM_CLOSURES]: 'Kinetra — Chặn phòng tập | SCMS',
+      [ROUTES.MANAGER.HOLIDAY_CLOSURES]: 'Kinetra — Ngày nghỉ lễ | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
       [ROUTES.MANAGER.CLASSES]: 'Kinetra — Quản lý lớp học | SCMS',
@@ -696,6 +706,8 @@ export function AppRouter() {
     case ROUTES.MANAGER.ROOMS:
     case ROUTES.MANAGER.EQUIPMENT:
     case ROUTES.MANAGER.COURSES:
+    case ROUTES.MANAGER.ROOM_CLOSURES:
+    case ROUTES.MANAGER.HOLIDAY_CLOSURES:
     case ROUTES.MANAGER.CLASSES:
     case ROUTES.MANAGER.SCHEDULE:
     case ROUTES.MANAGER.PERMISSIONS:
