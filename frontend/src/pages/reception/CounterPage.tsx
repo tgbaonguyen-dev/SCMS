@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
@@ -11,11 +11,12 @@ import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { listManagedMembers, type MemberDirectoryItem } from '@/features/members/api/memberManagementApi'
 import { getPublicMembershipPlansApi, purchaseMembershipApi } from '@/features/membership/api/membershipApi'
 import { cancelMembershipOrderApi, createOrderQrApi } from '@/features/payments/api/paymentsApi'
-import { getReceptionOrderDetailApi } from '@/features/payments/api/receptionBillingApi'
+import { getReceptionOrderDetailApi, getReceptionOrdersApi } from '@/features/payments/api/receptionBillingApi'
 import { CashCollectionModal } from '@/features/payments/components/CashCollectionModal'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
 import type { ReceptionOrderDto } from '@/features/payments/types/receptionBilling.types'
 import { createEnrollmentApi, getPublicClassesApi } from '@/features/scheduling/api/schedulingApi'
+import { EnrollmentClassSummary, type EnrollmentClassOption } from '@/features/scheduling/components/EnrollmentClassSummary'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVnd } from '@/utils/currency'
@@ -23,7 +24,6 @@ import { formatDateTimeVn } from '@/utils/date'
 import { ACCOUNT_STATUS_META, getEnumMeta, ORDER_STATUS_META, PAYMENT_METHOD_META } from '@/utils/enumLabels'
 import { DeskRegistrationForm } from './DeskRegistrationForm'
 
-interface Product { id: number; name: string; price: number }
 interface CounterProps {
   onNavigate: (path: string) => void
   onLoggedOut: (reason: LogoutReason) => void
@@ -52,18 +52,24 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const kind = canSell && (selectedKind === 'plan' || !canEnroll) ? 'plan' : 'class'
   const [method, setMethod] = useState<'VIETQR' | 'CASH'>('VIETQR')
   const paymentMethod = canCash && (method === 'CASH' || !canQr) ? 'CASH' : 'VIETQR'
-  const [products, setProducts] = useState<Product[]>([])
+  const [products, setProducts] = useState<EnrollmentClassOption[]>([])
   const [productId, setProductId] = useState('')
   const [attempt, setAttempt] = useState(0)
   const product = products.find(item => String(item.id) === productId)
   const free = kind === 'class' && product?.price === 0
+  const full = kind === 'class' && product?.seatsLeft !== undefined && product.seatsLeft <= 0
+  // The server's answer for one class and member, and any order that is still waiting for money.
+  const [rejection, setRejection] = useState<{ classId: number; message: string }>()
+  const [pendingOrders, setPendingOrders] = useState<ReceptionOrderDto[]>([])
+  const submitting = useRef(false)
+  const resetOutcome = () => { setRejection(undefined); setPendingOrders([]) }
 
   useEffect(() => {
     if (!member || !(canSell || canEnroll)) return
     const controller = new AbortController()
     async function load() {
       if (kind === 'plan') return getPublicMembershipPlansApi(controller.signal)
-      const items: Product[] = []
+      const items: EnrollmentClassOption[] = []
       for (let page = 1; ; page++) {
         const result = await getPublicClassesApi({ page, pageSize: 50 }, controller.signal)
         items.push(...result.items)
@@ -90,16 +96,21 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
 
   async function placeOrder(event: FormEvent) {
     event.preventDefault()
-    if (busy || !product || !member || !(kind === 'plan' ? canSell : canEnroll) || !(free || canQr || canCash)) return
+    if (submitting.current || busy || !product || full || !member ||
+      !(kind === 'plan' ? canSell : canEnroll) || !(free || canQr || canCash)) return
+    // A ref closes the gap before the disabled state renders.
+    submitting.current = true
     setBusy(true)
     setError('')
     setNotice('')
+    resetOutcome()
     try {
       const result = kind === 'plan'
         ? await purchaseMembershipApi({ memberId: member.id, planId: product.id, paymentMethod })
         : await createEnrollmentApi({ memberId: member.id, classId: product.id, paymentMethod: free ? undefined : paymentMethod })
       if (!result.orderId) {
         setNotice('Đã đăng ký lớp miễn phí cho ' + member.fullName + '.')
+        setAttempt(value => value + 1)
         return
       }
       const params = new URLSearchParams({ orderId: String(result.orderId) })
@@ -108,8 +119,29 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
         catch { params.set('qrFailed', '1') }
       }
       onNavigate(ROUTES.RECEPTION.ORDERS + '?' + params)
-    } catch (err) { setError(errorText(err)) }
-    finally { setBusy(false) }
+    } catch (err) {
+      if (kind === 'plan') setError(errorText(err))
+      else await explainEnrollmentFailure(err, member.id, product.id)
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
+  }
+
+  async function explainEnrollmentFailure(err: unknown, memberId: number, classId: number) {
+    const unknownOutcome = err instanceof ApiError && (err.status === 0 || err.status >= 500)
+    if (unknownOutcome) setError('Chưa xác nhận được kết quả đăng ký. Kiểm tra đơn của học viên trước khi gửi lại.')
+    else setRejection({ classId, message: errorText(err) })
+    // Seats and class status may have changed.
+    setAttempt(value => value + 1)
+    // The request may have reached the server, or an earlier order may still be open.
+    if (!(canQr || canCash) || !(unknownOutcome || (err instanceof ApiError && err.status === 409))) return
+    try {
+      const page = await getReceptionOrdersApi({ memberId: String(memberId), status: 'PENDING', orderType: 'CLASS_ENROLLMENT' })
+      setPendingOrders(page.items)
+    } catch {
+      // The orders screen remains available; the enrollment error above already explains the failure.
+    }
   }
 
   return <ReceptionPortalLayout title="Phục vụ tại quầy" activeNav="counter" subtitle="Tra cứu hoặc thêm học viên để bán gói và đăng ký lớp."
@@ -125,28 +157,39 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
         <h2 className="text-xl font-bold">{member.fullName} · {member.memberCode}</h2>
         <p>{member.email} · {getEnumMeta(ACCOUNT_STATUS_META, member.status).label}</p>
         <Button disabled={busy} variant="secondary" onClick={() => {
-          setMember(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId('')
+          setMember(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
         }}>Chọn học viên khác</Button>
         {(canSell || canEnroll) && member.status !== 'LOCKED' && <form onSubmit={placeOrder} className="grid gap-4">
           <label>Loại đơn <select className={managementControl} disabled={busy} value={kind} onChange={e => {
             if (e.target.value === kind) return
-            setProducts([]); setProductId(''); setKind(e.target.value); setError(''); setNotice('')
+            setProducts([]); setProductId(''); setKind(e.target.value); setError(''); setNotice(''); resetOutcome()
           }}>
             {canSell && <option value="plan">Gói thành viên</option>}
             {canEnroll && <option value="class">Đăng ký lớp</option>}
           </select></label>
           <label>{kind === 'plan' ? 'Gói thành viên' : 'Lớp học'} <select name="product" className={managementControl}
-            value={productId} onChange={e => setProductId(e.target.value)} disabled={busy} required>
+            value={productId} onChange={e => { setProductId(e.target.value); setError(''); setNotice(''); resetOutcome() }} disabled={busy} required>
             <option value="" disabled>Chọn từ danh sách</option>
-            {products.map(p => <option key={p.id} value={p.id}>{p.name} · {formatVnd(p.price)}</option>)}
+            {products.map(p => <option key={p.id} value={p.id}>
+              {p.name} · {formatVnd(p.price)}{kind === 'class' && p.seatsLeft !== undefined && p.seatsLeft <= 0 ? ' · Hết chỗ' : ''}
+            </option>)}
           </select></label>
+          {kind === 'class' && product && <EnrollmentClassSummary option={product}
+            rejection={rejection?.classId === product.id ? rejection.message : undefined} />}
+          {pendingOrders.length > 0 && <div role="status" className="grid gap-2 rounded border border-border-default bg-bg-elevated p-4">
+            <p className="text-sm text-text-secondary">Học viên đang có đơn đăng ký lớp chờ thanh toán.</p>
+            {pendingOrders.map(order => <Button key={order.id} variant="secondary" disabled={busy}
+              onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS + '?orderId=' + order.id)}>
+              Mở đơn {order.orderCode} · {formatVnd(order.amount)}
+            </Button>)}
+          </div>}
           {!products.length && <Button variant="secondary" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Tải lại danh sách</Button>}
           {!free && (canQr || canCash) && <label>Phương thức thanh toán <select className={managementControl}
             value={paymentMethod} onChange={e => setMethod(e.target.value === 'CASH' ? 'CASH' : 'VIETQR')} disabled={busy}>
             {canQr && <option value="VIETQR">{PAYMENT_METHOD_META.VIETQR.label}</option>}
             {canCash && <option value="CASH">{PAYMENT_METHOD_META.CASH.label}</option>}
           </select></label>}
-          <Button type="submit" disabled={busy || !product || !(free || canQr || canCash)}>Xác nhận đăng ký</Button>
+          <Button type="submit" disabled={busy || !product || full || !(free || canQr || canCash)}>Xác nhận đăng ký</Button>
         </form>}
       </div> : registering ? <div className={panel}>
         <DeskRegistrationForm initialSearch={lastQuery} busy={busy} setBusy={setBusy} onCreated={created => {
