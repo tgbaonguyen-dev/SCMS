@@ -1,5 +1,5 @@
 <!-- Title: <type>(<scope>): <subject>, e.g. feat(payments): handle late VietQR webhooks -->
-<!-- Feature branches target dev (Squash and merge). Only dev targets main (Create a merge commit). -->
+<!-- Feature branches target dev (Create a merge commit). Only dev targets main (Create a merge commit). -->
 
 ## Summary
 
