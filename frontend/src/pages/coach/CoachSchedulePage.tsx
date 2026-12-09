@@ -7,12 +7,11 @@ import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { listMyCoachSchedule } from '@/features/scheduling/api/classManagementApi'
-import { CalendarLegend } from '@/features/scheduling/components/CalendarLegend'
 import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
 import { MonthCalendar } from '@/features/scheduling/components/MonthCalendar'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
 import type { CalendarSession } from '@/features/scheduling/types/classManagement.types'
-import { BLOCKED_THEME, sessionEntry, sportLegend } from '@/features/scheduling/utils/calendarEntries'
+import { sessionEntry } from '@/features/scheduling/utils/calendarEntries'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import {
   addDaysIso,
@@ -66,8 +65,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
     : addMonthsIso(anchor, direction))
 
   return (
-    <CoachPortalLayout activeNav="schedule" title="Lịch dạy"
-      subtitle="Phân màu theo bộ môn. Gồm lớp bạn phụ trách và buổi được phân công dạy thay."
+    <CoachPortalLayout activeNav="schedule" title="Lịch Dạy"
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}
       headerAction={canViewCenter ? (
         <Button variant="secondary" onClick={() => setCenterRequested(!showCenter)}>
@@ -81,40 +79,51 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
             description="Hệ thống hiện chỉ cung cấp cho Huấn luyện viên các buổi do chính mình dạy, nên chưa hiển thị được lịch đầy đủ của trung tâm." />
         ) : (
           <>
-            <section aria-label="Điều hướng và chế độ xem lịch"
-              className="flex flex-col gap-3 rounded border border-border-default bg-bg-surface p-4">
+            <section
+              aria-label="Điều hướng và chế độ xem lịch"
+              className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+            >
               <CalendarNavigator unit={view === 'week' ? 'Tuần' : 'Tháng'}
                 title={view === 'week'
                   ? `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`
                   : `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`}
                 onPrevious={() => step(-1)} onNext={() => step(1)}
                 onCurrent={() => setAnchor(today)} onJump={setAnchor} />
-              <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
-                options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+                <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
+                  options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
+                {sessions && inPeriod && entries.length > 0 && (
+                  <p className="font-sans text-xs font-medium tabular-nums text-text-muted">
+                    {summarize(inPeriod, view)}
+                  </p>
+                )}
+              </div>
             </section>
-            {resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải lịch…</p>}
+            {resource.status === 'loading' && (
+              <div
+                role="status"
+                className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+              >
+                <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
+                Đang tải lịch…
+              </div>
+            )}
             {resource.status === 'error' && (
               <InlineBanner variant="error" title="Không tải được lịch dạy" description={resource.message}
                 actionLabel="Thử lại" onAction={retry} />
             )}
             {inPeriod && !inPeriod.length && (
-              <p role="status" className="rounded border border-border-default bg-bg-surface p-5 text-sm text-text-secondary">
+              <p
+                role="status"
+                className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 text-center text-sm text-text-secondary backdrop-blur-md"
+              >
                 Bạn chưa có buổi dạy nào trong khoảng này.
               </p>
             )}
             {sessions && inPeriod && entries.length > 0 && (
-              <>
-                {view === 'week'
-                  ? <WeekCalendar label="Lịch dạy theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
-                  : <MonthCalendar label="Lịch dạy theo tháng" monthIso={anchor} todayIso={today} entries={entries} listOnMobile />}
-                <CalendarLegend
-                  items={[
-                    ...sportLegend(sessions),
-                    ...(sessions.some((session) => session.status === 'CANCELLED')
-                      ? [{ color: BLOCKED_THEME.dotColor, label: 'Đã hủy' }] : []),
-                  ]}
-                  summary={summarize(inPeriod, view)} />
-              </>
+              view === 'week'
+                ? <WeekCalendar label="Lịch dạy theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
+                : <MonthCalendar label="Lịch dạy theo tháng" monthIso={anchor} todayIso={today} entries={entries} listOnMobile />
             )}
           </>
         )}

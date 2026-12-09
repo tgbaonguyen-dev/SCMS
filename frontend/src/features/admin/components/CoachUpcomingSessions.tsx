@@ -40,14 +40,14 @@ export function CoachUpcomingSessions({ coachId }: { coachId: number }) {
   const classes = Array.from(new Map(sessions.map((session) => [session.classId, session.className])))
 
   return (
-    <section aria-label="Buổi dạy chưa diễn ra" className="flex flex-col gap-3 rounded border border-border-divider bg-bg-elevated p-3 text-sm">
+    <section aria-label="Buổi dạy chưa diễn ra" className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0b0d12] p-3.5 text-sm">
       <h3 className="font-semibold text-text-primary">Buổi dạy chưa diễn ra ({sessions.length})</h3>
       {sessions.length ? (
-        <ul className="max-h-48 divide-y divide-border-divider overflow-y-auto">
+        <ul className="max-h-48 divide-y divide-white/[0.06] overflow-y-auto">
           {sessions.map((session) => (
             <li key={session.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
-              <span className="min-w-0 wrap-break-word">{session.className}</span>
-              <span className="text-text-secondary">{formatDateTimeVn(session.startsAt)} · {session.roomName}</span>
+              <span className="min-w-0 wrap-break-word text-text-primary">{session.className}</span>
+              <span className="tabular-nums text-text-secondary">{formatDateTimeVn(session.startsAt)} · {session.roomName}</span>
             </li>
           ))}
         </ul>
