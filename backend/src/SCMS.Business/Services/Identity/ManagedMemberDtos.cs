@@ -25,7 +25,8 @@ public sealed record ManagedMemberDetailDto(
     string MembershipStatus,
     DateOnly? MembershipEndDate,
     int ActiveClassCount,
-    IReadOnlyList<ManagedMemberActiveClassDto> ActiveClasses);
+    IReadOnlyList<ManagedMemberActiveClassDto> ActiveClasses,
+    int? CurrentMembershipId = null);
 
 public sealed record UpdateManagedMemberRequest(
     string? FullName,

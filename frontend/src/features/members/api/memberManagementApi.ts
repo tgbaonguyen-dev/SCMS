@@ -52,6 +52,7 @@ export interface ManagedMemberDetailDto {
   aiConsent: boolean
   membershipStatus: string
   membershipEndDate?: string | null
+  currentMembershipId?: number | null
   activeClassCount: number
   activeClasses: ManagedMemberActiveClass[]
 }
@@ -172,6 +173,44 @@ export interface MemberCheckIn {
   memberId: number
   checkedInAt: string
   recordedByName: string
+}
+
+export interface CheckInResultDto {
+  checkInId: number
+  memberId: number
+  memberName: string
+  checkedInAt: string
+  membershipStatus: string
+  expiresOn?: string | null
+}
+
+/** UC15 (R01) — POST /api/check-ins (checkin.create) */
+export function createCheckInApi(memberId: number) {
+  return httpRequest<CheckInResultDto>('/api/check-ins', {
+    method: 'POST',
+    body: { memberId },
+  })
+}
+
+export interface AdjustedMembershipDto {
+  id: number
+  status: string
+  startDate: string
+  endDate: string
+}
+
+/** UC16 (R01) — POST /api/memberships/{id}/adjust-days (membership.adjust) */
+export function adjustMembershipDaysApi(
+  membershipId: number,
+  body: { addedDays: number; reason: string },
+) {
+  return httpRequest<AdjustedMembershipDto>(
+    `${managementRecordPath('/api/memberships', membershipId)}/adjust-days`,
+    {
+      method: 'POST',
+      body,
+    },
+  )
 }
 
 export function listMemberCheckIns(memberId: number, page: number, signal: AbortSignal) {

@@ -235,7 +235,7 @@ public class AccountRepository
                     .OrderBy(m => m.Status == MembershipStatuses.Active ? 0 : m.Status == MembershipStatuses.PendingStart ? 1 : 2)
                     .ThenBy(m => m.Status == MembershipStatuses.PendingStart ? m.StartDate : DateOnly.MaxValue)
                     .ThenByDescending(m => m.EndDate).ThenBy(m => m.Id)
-                    .Select(m => new { m.Status, m.EndDate }).FirstOrDefault()
+                    .Select(m => new { m.Id, m.Status, m.EndDate }).FirstOrDefault()
             })
             .SingleOrDefaultAsync(ct);
 
@@ -267,7 +267,8 @@ public class AccountRepository
             raw.AiConsent,
             raw.Current == null ? "NONE" : raw.Current.Status,
             raw.Current?.EndDate,
-            classes);
+            classes,
+            raw.Current?.Id);
     }
 
     public Task<bool> MemberCodeExistsAsync(string code, CancellationToken ct = default)
