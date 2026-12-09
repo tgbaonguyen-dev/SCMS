@@ -20,6 +20,20 @@ export interface StaffFilters {
   page: number
 }
 
+export interface StaffDirectoryEntry {
+  id: number
+  fullName: string
+  email: string
+  phone?: string | null
+  roleCode: StaffRoleCode
+  status: string
+  mustChangePassword?: boolean
+  lockReason?: string | null
+  specialty?: string | null
+  assignment?: string | null
+  createdAt?: string
+}
+
 export interface CreateStaffRequest {
   email: string
   fullName: string
@@ -27,18 +41,30 @@ export interface CreateStaffRequest {
   roleCode: StaffRoleCode
 }
 
-interface TemporaryPasswordResponse {
+export interface UpdateStaffRequest {
+  fullName: string
+  phone?: string
+}
+
+export interface TemporaryPasswordResponse {
+  staff: StaffDirectoryEntry
   temporaryPassword: string
 }
 
 export function listManagedStaff(filters: StaffFilters, signal?: AbortSignal) {
-  return httpRequest<PagedResult<unknown>>(
+  return httpRequest<PagedResult<StaffDirectoryEntry>>(
     '/api/staff', { query: { ...filters, pageSize: MANAGEMENT_PAGE_SIZE }, signal },
   )
 }
 
 export function createManagedStaff(body: CreateStaffRequest) {
   return httpRequest<TemporaryPasswordResponse>('/api/staff', { method: 'POST', body })
+}
+
+export function updateManagedStaff(staffId: number, body: UpdateStaffRequest) {
+  return httpRequest<StaffDirectoryEntry>(managementRecordPath('/api/staff', staffId), {
+    method: 'PUT', body,
+  })
 }
 
 export function resetManagedStaffPassword(staffId: number) {
@@ -48,13 +74,13 @@ export function resetManagedStaffPassword(staffId: number) {
 }
 
 export function lockManagedStaff(staffId: number, reason: string) {
-  return httpRequest<unknown>(`${managementRecordPath('/api/staff', staffId)}/lock`, {
+  return httpRequest<StaffDirectoryEntry>(`${managementRecordPath('/api/staff', staffId)}/lock`, {
     method: 'POST', body: { reason },
   })
 }
 
 export function unlockManagedStaff(staffId: number, reason?: string) {
-  return httpRequest<unknown>(`${managementRecordPath('/api/staff', staffId)}/unlock`, {
+  return httpRequest<StaffDirectoryEntry>(`${managementRecordPath('/api/staff', staffId)}/unlock`, {
     method: 'POST', body: reason ? { reason } : {},
   })
 }

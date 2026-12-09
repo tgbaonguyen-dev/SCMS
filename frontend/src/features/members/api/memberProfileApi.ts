@@ -288,7 +288,7 @@ export async function sendChangeEmailOtpApi(
     }
   }
 
-  const raw = await httpRequest<{ cooldownSeconds?: number; expiresInSeconds?: number }>(
+  const raw = await httpRequest<{ cooldownSeconds?: number; expiresInSeconds?: number; maxAttempts?: number }>(
     '/api/users/me/change-email/send-otp',
     {
       method: 'POST',
@@ -304,7 +304,7 @@ export async function sendChangeEmailOtpApi(
   return {
     expiresInSeconds: raw.expiresInSeconds ?? 300,
     resendCooldownSeconds: raw.cooldownSeconds ?? 60,
-    maxAttempts: 5,
+    maxAttempts: raw.maxAttempts ?? 5,
   }
 }
 

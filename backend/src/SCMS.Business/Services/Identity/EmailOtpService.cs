@@ -288,6 +288,7 @@ public sealed class EmailOtpService
             OtpPurpose.Register => "REGISTER",
             OtpPurpose.Activate => "ACTIVATE",
             OtpPurpose.ResetPassword => "RESET_PASSWORD",
+            OtpPurpose.ChangeEmail => "CHANGE_EMAIL",
             _ => throw new ArgumentOutOfRangeException(nameof(purpose))
         };
     }

@@ -20,6 +20,22 @@ public class OtpRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public Task<OtpCode?> GetLatestForUserAsync(string email, string purpose, int userId, CancellationToken ct = default)
+    {
+        return _db.OtpCodes
+            .FromSqlInterpolated($"SELECT * FROM otp_codes WHERE lower(btrim(email)) = lower({email}) AND purpose = {purpose} AND user_id = {userId}")
+            .OrderByDescending(otp => otp.CreatedAt).ThenByDescending(otp => otp.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<OtpCode?> GetLatestActiveForUserAsync(int userId, string purpose, CancellationToken ct = default)
+    {
+        return _db.OtpCodes
+            .Where(otp => otp.UserId == userId && otp.Purpose == purpose && otp.ConsumedAt == null)
+            .OrderByDescending(otp => otp.CreatedAt).ThenByDescending(otp => otp.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public Task<string?> GetEmailAsync(long id, CancellationToken ct = default)
     {
         return _db.OtpCodes.AsNoTracking().Where(otp => otp.Id == id)
