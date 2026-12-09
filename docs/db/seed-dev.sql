@@ -702,57 +702,57 @@ BEGIN
 
     SELECT id INTO v_s_ten_1 FROM sessions WHERE class_id = v_cls_tennis AND seq_no = 1;
 
-    -- [Class 8 - OPEN (ALMOST FULL: 5/6 seats -> <=20% remaining!)] Cầu Lông Nâng Cao K02 (full 12 sessions)
+    -- [Class 8 - OPEN (ALMOST FULL: 5/6 seats -> <=20% remaining!)] Cầu Lông Nâng Cao K02 (19:30-21:00, skips holiday 01-02/01/2027)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
         status, created_by
     ) VALUES (
         v_c_badm_i, 'Cầu Lông Nâng Cao K02', v_coach_minh, v_r_badm, 6, 1650000,
-        v_mon + 8, v_mon + 33, ARRAY[2::smallint, 4::smallint, 6::smallint],
-        TIME '19:00', TIME '20:30', 'OPEN', v_mgr
+        v_mon + 8, v_mon + 36, ARRAY[2::smallint, 4::smallint, 6::smallint],
+        TIME '19:30', TIME '21:00', 'OPEN', v_mgr
     ) RETURNING id INTO v_cls_badm_adv;
 
-    INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
-    VALUES
-        (v_cls_badm_adv, 1,  (v_mon + 8  + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 8  + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 2,  (v_mon + 10 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 10 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 3,  (v_mon + 12 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 12 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 4,  (v_mon + 15 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 15 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 5,  (v_mon + 17 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 17 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 6,  (v_mon + 19 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 19 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 7,  (v_mon + 22 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 22 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 8,  (v_mon + 24 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 24 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 9,  (v_mon + 26 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 26 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 10, (v_mon + 29 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 29 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 11, (v_mon + 31 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 31 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 12, (v_mon + 33 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 33 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED');
+    DECLARE
+        v_d DATE := v_mon + 8;
+        v_seq INT := 1;
+    BEGIN
+        WHILE v_seq <= 12 LOOP
+            IF EXTRACT(ISODOW FROM v_d)::smallint = ANY(ARRAY[2::smallint, 4::smallint, 6::smallint])
+               AND NOT EXISTS (SELECT 1 FROM holiday_closures hc WHERE hc.deleted_at IS NULL AND v_d BETWEEN hc.start_date AND hc.end_date) THEN
+                INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
+                VALUES (v_cls_badm_adv, v_seq, (v_d + TIME '19:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_d + TIME '21:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED');
+                v_seq := v_seq + 1;
+            END IF;
+            v_d := v_d + 1;
+        END LOOP;
+    END;
 
-    -- [Class 9 - OPEN] Bóng Bàn Nhập Môn K01 (Coach Thảo, Room D1, Mon/Wed/Fri 09:30-11:00, full 12 sessions)
+    -- [Class 9 - OPEN] Bóng Bàn Nhập Môn K01 (Coach Thảo, Room D1, Mon/Wed/Fri 09:30-11:00, skips holiday 01-02/01/2027)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
         status, created_by
     ) VALUES (
         v_c_tt_b, 'Bóng Bàn Nhập Môn K01', v_coach_thao, v_r_badm, 8, 1300000,
-        v_mon + 7, v_mon + 32, ARRAY[1::smallint, 3::smallint, 5::smallint],
+        v_mon + 7, v_mon + 35, ARRAY[1::smallint, 3::smallint, 5::smallint],
         TIME '09:30', TIME '11:00', 'OPEN', v_mgr
     ) RETURNING id INTO v_cls_tt;
 
-    INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
-    VALUES
-        (v_cls_tt, 1,  (v_mon + 7  + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 7  + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 2,  (v_mon + 9  + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 9  + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 3,  (v_mon + 11 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 11 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 4,  (v_mon + 14 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 14 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 5,  (v_mon + 16 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 16 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 6,  (v_mon + 18 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 18 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 7,  (v_mon + 21 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 21 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 8,  (v_mon + 23 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 23 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 9,  (v_mon + 25 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 25 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 10, (v_mon + 28 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 28 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 11, (v_mon + 30 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 30 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 12, (v_mon + 32 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 32 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED');
+    DECLARE
+        v_d DATE := v_mon + 7;
+        v_seq INT := 1;
+    BEGIN
+        WHILE v_seq <= 12 LOOP
+            IF EXTRACT(ISODOW FROM v_d)::smallint = ANY(ARRAY[1::smallint, 3::smallint, 5::smallint])
+               AND NOT EXISTS (SELECT 1 FROM holiday_closures hc WHERE hc.deleted_at IS NULL AND v_d BETWEEN hc.start_date AND hc.end_date) THEN
+                INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
+                VALUES (v_cls_tt, v_seq, (v_d + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_d + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED');
+                v_seq := v_seq + 1;
+            END IF;
+            v_d := v_d + 1;
+        END LOOP;
+    END;
 
     -- [Class 10 - DRAFT] Bóng Chuyền Cơ Bản K01 (Coach Nam, Room C1, Tue/Thu/Sat 08:00-09:30)
     INSERT INTO classes (
@@ -782,6 +782,19 @@ BEGIN
         'Số lượng học viên đăng ký trước ngày khai giảng chưa đạt sĩ số tối thiểu (2/6 học viên).',
         NOW() - INTERVAL '2 days', v_mgr
     ) RETURNING id INTO v_cls_cancel;
+
+    -- Sync every class's start_date / end_date to match its actual first & last session
+    UPDATE classes c
+    SET start_date = s_bounds.min_d,
+        end_date   = s_bounds.max_d
+    FROM (
+        SELECT class_id,
+               MIN((starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS min_d,
+               MAX((starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS max_d
+        FROM sessions
+        GROUP BY class_id
+    ) s_bounds
+    WHERE c.id = s_bounds.class_id;
 
     -- =========================================================================
     -- 8.2 MEMBERSHIPS, ORDERS, PAYMENTS, INVOICES & REFUNDS
