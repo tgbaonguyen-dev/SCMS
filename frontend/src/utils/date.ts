@@ -181,6 +181,23 @@ export function startOfWeekIso(isoDate: string): string {
   return addDaysIso(isoDate, day === 0 ? -6 : 1 - day)
 }
 
+/** First day ('YYYY-MM-01') of the month `offset` months away from the month of `isoDate`. */
+export function addMonthsIso(isoDate: string, offset: number): string {
+  const [y, m] = isoDate.split('-').map(Number)
+  const date = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 + offset, 1))
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`
+}
+
+/** Whole weeks (Monday first) that cover the month of `isoDate`, as 'YYYY-MM-DD'. */
+export function monthGridDays(isoDate: string): string[] {
+  const first = addMonthsIso(isoDate, 0)
+  const last = addDaysIso(addMonthsIso(isoDate, 1), -1)
+  const end = addDaysIso(startOfWeekIso(last), 6)
+  const days: string[] = []
+  for (let day = startOfWeekIso(first); day <= end; day = addDaysIso(day, 1)) days.push(day)
+  return days
+}
+
 /** Instant for a Vietnam-local date and 24h time. Vietnam has no daylight saving. */
 export function vnDateTimeToIso(isoDate: string, time: string): string | null {
   if (!DATE_ONLY_RE.test(isoDate) || !TIME_RE.test(time)) return null

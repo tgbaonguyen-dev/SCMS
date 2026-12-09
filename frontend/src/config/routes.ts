@@ -48,6 +48,8 @@ export const ROUTES = {
   },
   COACH: {
     HOME: '/coach',
+    CLASSES: '/coach/classes',
+    CLASS_DETAIL: '/coach/classes/:classId',
     SESSIONS: '/coach/sessions',
     PLANS: '/coach/plans',
     MEMBER_PROFILE: '/coach/member-profile',

@@ -19,12 +19,8 @@ import type {
   BackendCoachMessageDto,
   BackendSessionResultMetricDto,
 } from '@/features/training/api/trainingApi'
+import { CoachRatingStrip } from '@/features/training/components/CoachRatingStrip'
 import { SendClassMessageModal } from '@/features/training/components/SendClassMessageModal'
-import {
-  formatRatingVi,
-  isCoachRatingAuthorized,
-  RATING_UNAVAILABLE_TEXT,
-} from '@/features/training/utils/coachRating'
 import {
   COMPLETION_LEVEL_MAX,
   COMPLETION_LEVEL_MIN,
@@ -47,6 +43,8 @@ import { formatDateTimeVn, formatDateVn } from '@/utils/date'
 export interface SessionTrainingWorkspacePageProps {
   mode?: 'coach' | 'reception'
   initialClassId?: string
+  /** Session to open first, when it belongs to the initial class. */
+  initialSessionId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -116,6 +114,7 @@ function buildResultRows(
 export function SessionTrainingWorkspacePage({
   mode = 'coach',
   initialClassId,
+  initialSessionId,
   onNavigate,
   onLoggedOut,
 }: SessionTrainingWorkspacePageProps) {
@@ -221,7 +220,8 @@ export function SessionTrainingWorkspacePage({
               list[0]
             if (firstClass) {
               setSelectedClassId(String(firstClass.id))
-              const picked = pickDefaultSessionId(firstClass.sessions, viewerCoachId)
+              const requested = firstClass.sessions.find((s) => String(s.id) === initialSessionId)
+              const picked = requested?.id ?? pickDefaultSessionId(firstClass.sessions, viewerCoachId)
               if (picked !== null) commitSelection(String(picked))
             }
           }
@@ -239,7 +239,7 @@ export function SessionTrainingWorkspacePage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [commitSelection, initialClassId, role, session, viewerCoachId])
+  }, [commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
 
   useEffect(() => {
     attendanceRowsRef.current = attendanceRows
@@ -643,43 +643,7 @@ export function SessionTrainingWorkspacePage({
       {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
 
       {/* Coach Anonymous Review Summary Strip (UC48 — never exposes student identity) */}
-      {canViewOwnReview && reviewSummary && (
-        <section className="flex flex-wrap items-center justify-between gap-[12px] rounded-[8px] border border-border-default bg-bg-surface px-[18px] py-[14px]">
-          <div className="flex flex-wrap items-center gap-[16px] font-sans text-[13px]">
-            <span className="font-semibold uppercase tracking-[0.4px] text-brand-orange">
-              Đánh giá ẩn danh của lớp:
-            </span>
-            {isCoachRatingAuthorized(reviewSummary) ? (
-              <>
-                <span className="text-text-primary">
-                  Điểm lớp:{' '}
-                  <strong data-testid="c03-class-rating">
-                    {reviewSummary.avgClassRating != null
-                      ? `${formatRatingVi(reviewSummary.avgClassRating)}★`
-                      : '—'}
-                  </strong>
-                </span>
-                <span className="text-text-primary">
-                  Điểm HLV:{' '}
-                  <strong data-testid="c03-coach-rating">
-                    {reviewSummary.avgCoachRating != null
-                      ? `${formatRatingVi(reviewSummary.avgCoachRating)}★`
-                      : '—'}
-                  </strong>
-                </span>
-                <span className="text-text-muted">({reviewSummary.reviewCount} lượt đánh giá)</span>
-              </>
-            ) : (
-              <span className="text-text-muted" data-testid="c03-rating-hidden">
-                {RATING_UNAVAILABLE_TEXT}
-              </span>
-            )}
-          </div>
-          <span className="font-sans text-[11px] text-text-muted">
-            Danh tính học viên đánh giá được ẩn hoàn toàn.
-          </span>
-        </section>
-      )}
+      {canViewOwnReview && reviewSummary && <CoachRatingStrip summary={reviewSummary} testIdPrefix="c03" />}
 
       {/* STEP 1: ATTENDANCE (C03 / R09) */}
       {activeStep === 'attendance' && (

@@ -10,16 +10,18 @@ import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
 import { useFormInstance } from '@/features/catalog/hooks/useFormInstance'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { deleteDraftClass, getClass, listActiveCoaches, openClass } from '@/features/scheduling/api/classManagementApi'
+import { ClassFactList } from '@/features/scheduling/components/ClassFactList'
 import { CancelClassPanel, ChangeCoachPanel, EditClassPanel } from '@/features/scheduling/components/ClassPanels'
+import { ClassSessionsTable } from '@/features/scheduling/components/ClassSessionsTable'
 import { ClassTrainingLinks } from '@/features/scheduling/components/ClassTrainingLinks'
 import { SchedulingConfirm } from '@/features/scheduling/components/SchedulingConfirm'
 import { useTrainingLinks } from '@/features/scheduling/hooks/useTrainingLinks'
 import type { ClassDetail } from '@/features/scheduling/types/classManagement.types'
-import { formatSessionSlot, formatWeekdays, shortTime, statusTone, translateClosureTypes } from '@/features/scheduling/utils/classSchedule'
+import { formatWeekdays, shortTime, statusTone, translateClosureTypes } from '@/features/scheduling/utils/classSchedule'
 import { useToast } from '@/hooks/useToast'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
-import { CLASS_STATUS_META, formatGenderVn, getEnumMeta, SESSION_STATUS_META } from '@/utils/enumLabels'
+import { CLASS_STATUS_META, formatGenderVn, getEnumMeta } from '@/utils/enumLabels'
 
 type Tab = 'sessions' | 'roster' | 'syllabus' | 'training'
 type DialogKind = 'edit' | 'coach' | 'cancel'
@@ -130,7 +132,7 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
             { value: 'syllabus', label: 'Đề cương' },
             ...(trainingLinks.length ? [{ value: 'training' as const, label: 'Đào tạo' }] : []),
           ]} />
-          {tab === 'sessions' && <SessionsTable record={record} />}
+          {tab === 'sessions' && <ClassSessionsTable sessions={record.sessions} />}
           {tab === 'roster' && (
             <RosterTable record={record} onOpenProfile={profileLink
               ? (memberId) => onNavigate(`${profileLink.path}?classId=${record.id}&memberId=${memberId}`)
@@ -170,7 +172,7 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
 
 function ClassFacts({ record }: { record: ClassDetail }) {
   const paid = record.roster.length
-  const facts = [
+  const facts: [string, string][] = [
     ['Huấn luyện viên', record.coachName],
     ['Phòng tập', record.roomName],
     ['Lịch học', `${formatWeekdays(record.daysOfWeek)} · ${shortTime(record.startTime)}–${shortTime(record.endTime)}`],
@@ -180,43 +182,7 @@ function ClassFacts({ record }: { record: ClassDetail }) {
     ['Đã thanh toán', `${paid} học viên`],
     ['Chờ thanh toán', `${Math.max(0, record.enrolledCount - paid)} học viên`],
   ]
-  return (
-    <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {facts.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-xs text-text-muted">{label}</dt>
-          <dd className="break-words text-sm font-medium text-text-primary">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-function SessionsTable({ record }: { record: ClassDetail }) {
-  return (
-    <ManagementTable label="Buổi học của lớp" headers={['Buổi', 'Thời gian', 'Phòng', 'Huấn luyện viên', 'Trạng thái']}>
-      {record.sessions.length ? record.sessions.map((session) => {
-        const status = getEnumMeta(SESSION_STATUS_META, session.status)
-        return (
-          <tr key={session.id} className={managementRow}>
-            <td className={`${managementCell} font-semibold text-text-primary`}>{session.seqNo}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>{formatSessionSlot(session.startsAt, session.endsAt)}</td>
-            <td className={managementCell}>{session.roomName}</td>
-            <td className={managementCell}>
-              {session.coachName}
-              {session.isSubstitute && <span className="block text-xs text-status-warning">Dạy thay</span>}
-            </td>
-            <td className={managementCell}>
-              <StatusDot tone={statusTone(status)} textClassName="whitespace-nowrap text-text-secondary" label={status.label} />
-              {session.cancelReason && <span className="block max-w-[220px] break-words text-xs text-text-muted">{session.cancelReason}</span>}
-            </td>
-          </tr>
-        )
-      }) : (
-        <tr className={managementRow}><td colSpan={5} className="px-4 py-8">Lớp chưa có buổi học.</td></tr>
-      )}
-    </ManagementTable>
-  )
+  return <ClassFactList facts={facts} />
 }
 
 function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenProfile?: (memberId: number) => void }) {

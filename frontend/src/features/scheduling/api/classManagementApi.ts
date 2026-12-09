@@ -65,6 +65,10 @@ export const deleteDraftClass = (id: number) =>
 export const listSessions = (query: SessionCalendarQuery, signal?: AbortSignal) =>
   httpRequest<CalendarSession[]>(SESSIONS, { query: { ...query }, signal })
 
+/** The signed-in Coach's own sessions, including those taught as a substitute. */
+export const listMyCoachSchedule = (query: Pick<SessionCalendarQuery, 'fromDate' | 'toDate'>, signal?: AbortSignal) =>
+  httpRequest<CalendarSession[]>('/api/coaches/me/schedule', { query: { ...query }, signal })
+
 export const substituteSessionCoach = (id: number, substituteCoachId: number, reason: string) =>
   httpRequest<unknown>(`${sessionPath(id)}/substitute-coach`, { method: 'POST', body: { substituteCoachId, reason } })
 
