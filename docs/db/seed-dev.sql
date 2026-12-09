@@ -646,7 +646,7 @@ BEGIN
     SELECT id INTO v_s_gym_1 FROM sessions WHERE class_id = v_cls_gym AND seq_no = 1;
     SELECT id INTO v_s_gym_2 FROM sessions WHERE class_id = v_cls_gym AND seq_no = 2;
 
-    -- [Class 6 - ONGOING] Bóng Rổ Nền Tảng K01 (Coach Nam, Room C1, Tue/Thu/Sat 15:30-17:00)
+    -- [Class 6 - ONGOING] Bóng Rổ Nền Tảng K01 (Coach Nam, Room C1, Tue/Thu/Sat 15:30-17:00, full 12 sessions)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
@@ -659,16 +659,22 @@ BEGIN
 
     INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, attendance_locked_at)
     VALUES
-        (v_cls_bask, 1, (v_mon - 6 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 6 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'COMPLETED', (v_mon - 6 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
-        (v_cls_bask, 2, (v_mon + 1 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 1 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, CASE WHEN v_mon + 1 < CURRENT_DATE THEN 'COMPLETED' ELSE 'SCHEDULED' END, CASE WHEN v_mon + 1 < CURRENT_DATE THEN (v_mon + 1 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh' ELSE NULL END),
-        (v_cls_bask, 3, (v_mon + 3 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 3 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
-        (v_cls_bask, 4, (v_mon + 5 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 5 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
-        (v_cls_bask, 5, (v_mon + 8 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 8 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
-        (v_cls_bask, 6, (v_mon + 10 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 10 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL);
+        (v_cls_bask, 1,  (v_mon - 6  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 6  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'COMPLETED', (v_mon - 6 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
+        (v_cls_bask, 2,  (v_mon - 4  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 4  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'COMPLETED', (v_mon - 4 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
+        (v_cls_bask, 3,  (v_mon - 2  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 2  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'COMPLETED', (v_mon - 2 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
+        (v_cls_bask, 4,  (v_mon + 1  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 1  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, CASE WHEN v_mon + 1 < CURRENT_DATE THEN 'COMPLETED' ELSE 'SCHEDULED' END, CASE WHEN v_mon + 1 < CURRENT_DATE THEN (v_mon + 1 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh' ELSE NULL END),
+        (v_cls_bask, 5,  (v_mon + 3  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 3  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 6,  (v_mon + 5  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 5  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 7,  (v_mon + 8  + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 8  + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 8,  (v_mon + 10 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 10 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 9,  (v_mon + 12 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 12 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 10, (v_mon + 15 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 15 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 11, (v_mon + 17 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 17 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL),
+        (v_cls_bask, 12, (v_mon + 19 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 19 + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'SCHEDULED', NULL);
 
     SELECT id INTO v_s_bask_1 FROM sessions WHERE class_id = v_cls_bask AND seq_no = 1;
 
-    -- [Class 7 - ONGOING] Tennis Cơ Bản K01 (Coach Thảo, Room E1, Mon/Wed/Fri 16:00-17:30; includes 1 CANCELLED weather session)
+    -- [Class 7 - ONGOING] Tennis Cơ Bản K01 (Coach Thảo, Room E1, Mon/Wed/Fri 16:00-17:30, full 12 sessions)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
@@ -681,16 +687,22 @@ BEGIN
 
     INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, cancel_reason, attendance_locked_at)
     VALUES
-        (v_cls_tennis, 1, (v_mon - 7 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 7 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'COMPLETED', NULL, (v_mon - 7 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
-        (v_cls_tennis, 2, (v_mon - 5 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 5 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'CANCELLED', 'Mưa lớn kéo dài làm trơn mặt sân ngoài trời E1, dời lịch bổ sung cuối khóa.', NULL),
-        (v_cls_tennis, 3, (v_mon     + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon     + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, CASE WHEN v_mon < CURRENT_DATE THEN 'COMPLETED' ELSE 'SCHEDULED' END, NULL, CASE WHEN v_mon < CURRENT_DATE THEN (v_mon + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh' ELSE NULL END),
-        (v_cls_tennis, 4, (v_mon + 2 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 2 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
-        (v_cls_tennis, 5, (v_mon + 4 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 4 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
-        (v_cls_tennis, 6, (v_mon + 7 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 7 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL);
+        (v_cls_tennis, 1,  (v_mon - 7  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 7  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'COMPLETED', NULL, (v_mon - 7 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
+        (v_cls_tennis, 2,  (v_mon - 5  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 5  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'CANCELLED', 'Mưa lớn kéo dài làm trơn mặt sân ngoài trời E1, dời lịch bổ sung cuối khóa.', NULL),
+        (v_cls_tennis, 3,  (v_mon - 3  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon - 3  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'COMPLETED', NULL, (v_mon - 3 + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh'),
+        (v_cls_tennis, 4,  (v_mon      + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon      + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, CASE WHEN v_mon < CURRENT_DATE THEN 'COMPLETED' ELSE 'SCHEDULED' END, NULL, CASE WHEN v_mon < CURRENT_DATE THEN (v_mon + TIME '23:59') AT TIME ZONE 'Asia/Ho_Chi_Minh' ELSE NULL END),
+        (v_cls_tennis, 5,  (v_mon + 2  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 2  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 6,  (v_mon + 4  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 4  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 7,  (v_mon + 7  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 7  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 8,  (v_mon + 9  + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 9  + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 9,  (v_mon + 11 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 11 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 10, (v_mon + 14 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 14 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 11, (v_mon + 16 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 16 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL),
+        (v_cls_tennis, 12, (v_mon + 18 + TIME '16:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 18 + TIME '17:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_tennis, v_coach_thao, 'SCHEDULED', NULL, NULL);
 
     SELECT id INTO v_s_ten_1 FROM sessions WHERE class_id = v_cls_tennis AND seq_no = 1;
 
-    -- [Class 8 - OPEN (ALMOST FULL: 5/6 seats -> <=20% remaining!)] Cầu Lông Nâng Cao K02
+    -- [Class 8 - OPEN (ALMOST FULL: 5/6 seats -> <=20% remaining!)] Cầu Lông Nâng Cao K02 (full 12 sessions)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
@@ -703,11 +715,20 @@ BEGIN
 
     INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
     VALUES
-        (v_cls_badm_adv, 1, (v_mon + 8  + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 8  + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 2, (v_mon + 10 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 10 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
-        (v_cls_badm_adv, 3, (v_mon + 12 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 12 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED');
+        (v_cls_badm_adv, 1,  (v_mon + 8  + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 8  + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 2,  (v_mon + 10 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 10 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 3,  (v_mon + 12 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 12 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 4,  (v_mon + 15 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 15 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 5,  (v_mon + 17 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 17 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 6,  (v_mon + 19 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 19 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 7,  (v_mon + 22 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 22 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 8,  (v_mon + 24 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 24 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 9,  (v_mon + 26 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 26 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 10, (v_mon + 29 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 29 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 11, (v_mon + 31 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 31 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED'),
+        (v_cls_badm_adv, 12, (v_mon + 33 + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 33 + TIME '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_minh, 'SCHEDULED');
 
-    -- [Class 9 - OPEN] Bóng Bàn Nhập Môn K01 (Coach Thảo, Room D1, Mon/Wed/Fri 09:30-11:00)
+    -- [Class 9 - OPEN] Bóng Bàn Nhập Môn K01 (Coach Thảo, Room D1, Mon/Wed/Fri 09:30-11:00, full 12 sessions)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
@@ -720,9 +741,18 @@ BEGIN
 
     INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
     VALUES
-        (v_cls_tt, 1, (v_mon + 7  + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 7  + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 2, (v_mon + 9  + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 9  + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
-        (v_cls_tt, 3, (v_mon + 11 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 11 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED');
+        (v_cls_tt, 1,  (v_mon + 7  + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 7  + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 2,  (v_mon + 9  + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 9  + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 3,  (v_mon + 11 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 11 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 4,  (v_mon + 14 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 14 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 5,  (v_mon + 16 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 16 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 6,  (v_mon + 18 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 18 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 7,  (v_mon + 21 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 21 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 8,  (v_mon + 23 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 23 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 9,  (v_mon + 25 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 25 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 10, (v_mon + 28 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 28 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 11, (v_mon + 30 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 30 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED'),
+        (v_cls_tt, 12, (v_mon + 32 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 32 + TIME '11:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_badm, v_coach_thao, 'SCHEDULED');
 
     -- [Class 10 - DRAFT] Bóng Chuyền Cơ Bản K01 (Coach Nam, Room C1, Tue/Thu/Sat 08:00-09:30)
     INSERT INTO classes (
@@ -1065,6 +1095,53 @@ BEGIN
 
     INSERT INTO refund_records (enrollment_id, amount, transfer_date, reference_code, note, recorded_by, created_at)
     VALUES (v_enr_id, 1400000, CURRENT_DATE - 1, 'FT26120988412', 'Hoàn đủ 100% học phí lớp Bóng Chuyền Cơ Bản Sáng K00 bị hủy do chưa đủ sĩ số tối thiểu.', v_mgr, NOW() - INTERVAL '1 day');
+
+    -- Ensure 100% of ENROLLED / AWAITING_CHOICE / REFUNDED enrollments have a real PAID order,
+    -- payment, and ORIGINAL invoice so cancelling ANY class or viewing ANY member's receipts
+    -- always shows exact paid money (never 0đ!).
+    DECLARE
+        r_enr RECORD;
+        v_seq INT := 18;
+        v_code VARCHAR(10);
+        v_rcpt VARCHAR(20);
+        v_txn  VARCHAR(100);
+    BEGIN
+        FOR r_enr IN
+            SELECT e.id AS enr_id, e.member_id, e.enrolled_at, c.name AS class_name, c.price, u.full_name
+            FROM enrollments e
+            JOIN classes c ON c.id = e.class_id
+            JOIN users u ON u.id = e.member_id
+            WHERE e.status IN ('ENROLLED', 'AWAITING_CHOICE', 'AWAITING_REFUND', 'REFUNDED')
+              AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.enrollment_id = e.id AND o.status = 'PAID')
+            ORDER BY e.id
+        LOOP
+            v_code := 'DH2026' || LPAD(v_seq::text, 4, '0');
+            v_rcpt := 'BN202612-' || LPAD(v_seq::text, 4, '0');
+            v_txn  := 'VQR-202612-' || LPAD(v_seq::text, 4, '0');
+
+            INSERT INTO orders (order_code, member_id, order_type, enrollment_id, amount, status, expires_at, paid_at, created_by, created_at)
+            VALUES (v_code, r_enr.member_id, 'CLASS', r_enr.enr_id, r_enr.price, 'PAID', r_enr.enrolled_at, r_enr.enrolled_at, r_enr.member_id, r_enr.enrolled_at)
+            RETURNING id INTO v_ord_id;
+
+            IF v_seq % 3 = 0 THEN
+                INSERT INTO payments (order_id, method, amount, received_at, cash_received, collected_by, note)
+                VALUES (v_ord_id, 'CASH', r_enr.price, r_enr.enrolled_at, r_enr.price, v_rec_huy, 'Thu học phí tại quầy lễ tân')
+                RETURNING id INTO v_pay_id;
+
+                INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
+                VALUES (v_rcpt, 'ORIGINAL', v_ord_id, v_pay_id, r_enr.full_name, 'Học phí lớp ' || r_enr.class_name, r_enr.price, v_rec_huy, r_enr.enrolled_at);
+            ELSE
+                INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at)
+                VALUES (v_ord_id, 'VIETQR', r_enr.price, v_txn, r_enr.enrolled_at)
+                RETURNING id INTO v_pay_id;
+
+                INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
+                VALUES (v_rcpt, 'ORIGINAL', v_ord_id, v_pay_id, r_enr.full_name, 'Học phí lớp ' || r_enr.class_name, r_enr.price, NULL, r_enr.enrolled_at);
+            END IF;
+
+            v_seq := v_seq + 1;
+        END LOOP;
+    END;
 
     -- =========================================================================
     -- 8.4 ATTENDANCES & DETAILED SESSION RESULTS (including v1.5 auto-absence)
