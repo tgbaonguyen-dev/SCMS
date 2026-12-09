@@ -7,6 +7,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { Eye, Lock, Unlock } from 'lucide-react'
 import { AccountActionDialog, type AccountAction } from '@/components/management/AccountActionDialog'
 import { AccountStatus } from '@/components/management/AccountStatus'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import {
   ManagementFilters,
   ManagementHeading,
@@ -32,6 +33,7 @@ import {
   type MemberDirectoryEntry,
 } from '@/features/members/components/MemberProfileDialog'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { DeskRegistrationForm } from '@/pages/reception/DeskRegistrationForm'
 import { Select } from '@/components/ui/Select'
 
 const membershipFilters = [
@@ -74,6 +76,8 @@ export function MembersManagementPage({
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<MemberDirectoryEntry>()
   const [accountAction, setAccountAction] = useState<{ member: MemberDirectoryEntry; action: AccountAction }>()
+  const [registerOpen, setRegisterOpen] = useState(false)
+  const [registerBusy, setRegisterBusy] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const load = useCallback((signal: AbortSignal) => loadMembers(filters, signal), [loadMembers, filters])
@@ -116,7 +120,13 @@ export function MembersManagementPage({
     <>
       <ManagementHeading
         title="Quản Lý Hội Viên"
-        action={onRegister && hasPermission('member.register') && <Button onClick={onRegister}>Thêm thành viên</Button>}
+        action={
+          hasPermission('member.register') && (
+            <Button onClick={() => (onRegister ? onRegister() : setRegisterOpen(true))}>
+              Thêm thành viên
+            </Button>
+          )
+        }
       />
       {feedback && (
         <InlineBanner variant="success" title="Thành công" description={feedback} />
@@ -235,6 +245,27 @@ export function MembersManagementPage({
           onConfirm={handleAccountActionConfirm}
           onClose={() => setAccountAction(undefined)}
         />
+      )}
+      {registerOpen && (
+        <ManagementDialog
+          title="Thêm Hội Viên Mới"
+          size="wide"
+          onClose={() => {
+            if (!registerBusy) setRegisterOpen(false)
+          }}
+        >
+          <DeskRegistrationForm
+            busy={registerBusy}
+            setBusy={setRegisterBusy}
+            onCreated={(member) => {
+              setRegisterOpen(false)
+              setFeedback(
+                `Đã tạo tài khoản hội viên ${member.fullName} (${member.memberCode}). Hướng dẫn kích hoạt đã được gửi qua email.`,
+              )
+              directory.retry()
+            }}
+          />
+        </ManagementDialog>
       )}
     </>
   )
