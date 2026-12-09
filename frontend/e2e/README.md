@@ -14,6 +14,10 @@ cannot trigger SCMS-78 preparation. The SCMS-78 projects (`scms78-preflight`, `s
 real absolute directory of `playwright.config.ts`, so a checkout directory called `scms-coach-fix` or `coach-x` cannot
 change what runs: verify with `npx playwright test --list`).
 
+The shared audit spec reads G16 and G17 from the running API. On a disposable seeded database,
+set `SCMS_AUDIT_WRITE_E2E=1` to also verify a confirmed settings edit, reload, and audit detail.
+It restores the value through the API. Both changes remain in the append-only audit trail.
+
 ## Which command when (prerequisites and unsupported modes)
 
 * `npm run test:e2e` runs the shared specs against **your** running stack, exactly as before. Unchanged baseline behaviour:
