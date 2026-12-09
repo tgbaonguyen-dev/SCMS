@@ -93,6 +93,17 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
         return Convert.ToInt32(value);
     }
 
+    public int CountNotificationEmails(string email, string title)
+    {
+        int count = 0;
+        foreach (var path in Directory.EnumerateFiles(_mailbox, "*.eml"))
+        {
+            using var message = MimeKit.MimeMessage.Load(path);
+            if (message.Subject == title && message.To.Mailboxes.Any(recipient => recipient.Address == email)) count++;
+        }
+        return count;
+    }
+
     public int CountReceiptEmails(string email)
     {
         return Directory.EnumerateFiles(_mailbox, "*.eml").Select(File.ReadAllText)
