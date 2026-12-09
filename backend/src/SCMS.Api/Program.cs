@@ -128,8 +128,8 @@ if (enablePaymentJobs)
     IRecurringJobManager recurring = app.Services.GetRequiredService<IRecurringJobManager>();
     recurring.AddOrUpdate<PaymentMaintenanceService>("expire-payment-orders",
         job => job.ExpirePendingOrdersAsync(CancellationToken.None), Cron.Minutely);
-    recurring.AddOrUpdate<PaymentMaintenanceService>("reconcile-payment-orders",
-        job => job.ReconcileOrdersAsync(CancellationToken.None), Cron.MinuteInterval(5));
+    recurring.AddOrUpdate<ScheduledReconciliation>("reconcile-payment-orders",
+        job => job.RunAsync(null!, CancellationToken.None), Cron.Minutely);
 }
 
 // One-time CLI helpers for Gemini File Search (100% C#):

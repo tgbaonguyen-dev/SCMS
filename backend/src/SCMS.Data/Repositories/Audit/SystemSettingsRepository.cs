@@ -21,5 +21,9 @@ public sealed class SystemSettingsRepository
     public Task<List<SystemSetting>> GetForUpdateAsync(string[] keys, CancellationToken ct) =>
         _db.SystemSettings.Where(s => keys.Contains(s.Key)).ToListAsync(ct);
 
+    public Task<string?> GetValueAsync(string key, CancellationToken ct) =>
+        _db.SystemSettings.AsNoTracking().Where(setting => setting.Key == key)
+            .Select(setting => setting.Value).SingleOrDefaultAsync(ct);
+
     public void AddLog(AuditLog entry) => _db.AuditLogs.Add(entry);
 }
