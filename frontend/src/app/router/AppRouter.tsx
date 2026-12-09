@@ -59,6 +59,9 @@ const SessionTrainingWorkspacePage = lazy(() =>
 const AuditLogsPage = lazy(() =>
   import('@/pages/manager/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })),
 )
+const CenterSchedulePage = lazy(() =>
+  import('@/pages/manager/CenterSchedulePage').then((m) => ({ default: m.CenterSchedulePage })),
+)
 const ClassesManagePage = lazy(() =>
   import('@/pages/manager/ClassesManagePage').then((m) => ({ default: m.ClassesManagePage })),
 )
@@ -286,6 +289,7 @@ const managementPages = {
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
   [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
   [ROUTES.RECEPTION.SUPPORT]: SupportQueuePage,
+  [ROUTES.MANAGER.SCHEDULE]: CenterSchedulePage,
 } as const
 
 export function AppRouter() {
@@ -380,6 +384,7 @@ export function AppRouter() {
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
       [ROUTES.MANAGER.CLASSES]: 'Kinetra — Quản lý lớp học | SCMS',
       [ROUTES.MANAGER.CLASS_NEW]: 'Kinetra — Tạo lớp học | SCMS',
+      [ROUTES.MANAGER.SCHEDULE]: 'Kinetra — Lịch trung tâm | SCMS',
       [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
@@ -692,6 +697,7 @@ export function AppRouter() {
     case ROUTES.MANAGER.EQUIPMENT:
     case ROUTES.MANAGER.COURSES:
     case ROUTES.MANAGER.CLASSES:
+    case ROUTES.MANAGER.SCHEDULE:
     case ROUTES.MANAGER.PERMISSIONS:
     case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:

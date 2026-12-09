@@ -64,6 +64,7 @@ export const ROUTES = {
     CLASSES: '/manager/classes',
     CLASS_NEW: '/manager/classes/new',
     CLASS_DETAIL: '/manager/classes/:classId',
+    SCHEDULE: '/manager/schedule',
     STAFF: '/manager/staff',
     PERMISSIONS: '/manager/permissions',
     MEMBERSHIP_PLANS: '/manager/plans',
