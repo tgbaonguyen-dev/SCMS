@@ -367,11 +367,14 @@ export function MemberProfileDialog({
   loadProfile = loadManagedMemberProfile,
   onSaved,
   onClose,
+  initialChangeEmail = false,
 }: {
   member: MemberDirectoryEntry
   loadProfile?: (id: number, signal: AbortSignal) => Promise<ManagedMemberProfile | null>
   onSaved?: () => void
   onClose: () => void
+  /** Opens with the change-email form already showing (when the actor may change it). */
+  initialChangeEmail?: boolean
 }) {
   const { session } = useAuth()
   const { hasPermission } = usePortalPermissionCheck()
@@ -383,7 +386,7 @@ export function MemberProfileDialog({
 
   const [tab, setTab] = useState<Tab>('profile')
   const [displayEmail, setDisplayEmail] = useState(member.email)
-  const [showChangeEmail, setShowChangeEmail] = useState(false)
+  const [showChangeEmail, setShowChangeEmail] = useState(initialChangeEmail && canChangeEmail)
   const [emailChangedNotice, setEmailChangedNotice] = useState<string | null>(null)
   const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null)
 

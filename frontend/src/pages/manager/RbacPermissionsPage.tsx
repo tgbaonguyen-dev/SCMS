@@ -54,7 +54,7 @@ function PermissionToggleCell({
   }
 
   return (
-    <div className="inline-flex items-center gap-2.5">
+    <div className="relative inline-flex items-center gap-2.5">
       <Switch
         aria-label={label}
         checked={cell.enabled}

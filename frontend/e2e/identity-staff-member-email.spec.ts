@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.js'
+import type { APIRequestContext } from '@playwright/test'
+import { E2E_API_BASE_URL, getApiToken, loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.js'
 
 const PICKUP_DIR = join(process.cwd(), '..', 'backend', 'src', 'SCMS.Api', 'obj', 'auth-mail')
 
@@ -19,6 +20,25 @@ function readLatestOtpFromPickup(targetEmail: string): string {
     }
   }
   throw new Error(`No OTP email found for ${targetEmail} in ${PICKUP_DIR}`)
+}
+
+/**
+ * Puts a seeded member's email back through the Manager desk API (no member password needed), so a
+ * failing assertion in the middle of the change-email flow cannot leave the shared seed data renamed.
+ */
+async function restoreMemberEmail(request: APIRequestContext, changedEmail: string, originalEmail: string) {
+  const headers = { Authorization: `Bearer ${await getApiToken(request, SEEDED_ACCOUNTS.manager.email)}` }
+  const found = await request.get(`${E2E_API_BASE_URL}/api/members`, { headers, params: { search: changedEmail } })
+  if (!found.ok()) return
+  const member = ((await found.json()) as { items: { id: number; email: string }[] }).items
+    .find((item) => item.email.toLowerCase() === changedEmail.toLowerCase())
+  if (!member) return
+  const base = `${E2E_API_BASE_URL}/api/members/${member.id}/change-email`
+  await request.post(`${base}/send-otp`, { headers, data: { newEmail: originalEmail } })
+  const confirmed = await request.post(`${base}/confirm`, {
+    headers, data: { newEmail: originalEmail, otpCode: readLatestOtpFromPickup(originalEmail) },
+  })
+  expect(confirmed.ok(), `restoring ${originalEmail} failed with HTTP ${confirmed.status()}`).toBeTruthy()
 }
 
 test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () => {
@@ -93,28 +113,32 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
     await expect(memberRow.getByText('Hoạt động')).toBeVisible()
   })
 
-  test('Member changes login email via M03 modal using Pickup OTP and logs in with new email', async ({ page }) => {
+  test('Member changes login email via M03 modal using Pickup OTP and logs in with new email', async ({ page, request }) => {
     const unique = Date.now()
     const originalEmail = 'member.linh@kinetra.local'
     const newEmail = `linh.changed.${unique}@kinetra.local`
 
-    await loginViaUi(page, { email: originalEmail, password: SEEDED_ACCOUNTS.member.password, homePath: '/member' })
-    await page.goto('/member/profile')
-    await page.getByRole('button', { name: /Đổi Email/i }).click()
+    try {
+      await loginViaUi(page, { email: originalEmail, password: SEEDED_ACCOUNTS.member.password, homePath: '/member' })
+      await page.goto('/member/profile')
+      await page.getByRole('button', { name: /Đổi Email/i }).click()
 
-    const modal = page.getByRole('dialog')
-    await modal.locator('#change-email-password').fill(SEEDED_ACCOUNTS.member.password)
-    await modal.locator('#change-email-new').fill(newEmail)
-    await modal.getByRole('button', { name: /Gửi mã xác thực/i }).click()
+      const modal = page.getByRole('dialog')
+      await modal.locator('#change-email-password').fill(SEEDED_ACCOUNTS.member.password)
+      await modal.locator('#change-email-new').fill(newEmail)
+      await modal.getByRole('button', { name: /Gửi mã xác thực/i }).click()
 
-    await expect(modal.getByText(newEmail)).toBeVisible()
-    const otp = readLatestOtpFromPickup(newEmail)
-    await modal.locator('input[inputmode="numeric"]').first().fill(otp)
-    await modal.getByRole('button', { name: /Xác nhận đổi Email/i }).click()
+      await expect(modal.getByText(newEmail)).toBeVisible()
+      const otp = readLatestOtpFromPickup(newEmail)
+      await modal.locator('input[inputmode="numeric"]').first().fill(otp)
+      await modal.getByRole('button', { name: /Xác nhận đổi Email/i }).click()
 
-    // Session revoked -> redirects to login; log in with the new email
-    await expect(page).toHaveURL(/\/login/)
-    await loginViaUi(page, { email: newEmail, password: SEEDED_ACCOUNTS.member.password, homePath: '/member' })
-    await expect(page).toHaveURL(/\/member/)
+      // Session revoked -> redirects to login; log in with the new email
+      await expect(page).toHaveURL(/\/login/)
+      await loginViaUi(page, { email: newEmail, password: SEEDED_ACCOUNTS.member.password, homePath: '/member' })
+      await expect(page).toHaveURL(/\/member/)
+    } finally {
+      await restoreMemberEmail(request, newEmail, originalEmail)
+    }
   })
 })

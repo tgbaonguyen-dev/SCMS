@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
@@ -12,25 +12,40 @@ import type {
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
 import { formatVnd, formatVndInput, parseVndInput } from '@/utils/currency'
+import { stripRuleCodes } from '@/utils/uiCopy'
+
+/** An order that already exists, or a draft that `prepareOrder` turns into one when the cash is confirmed. */
+export type CashCollectionOrder = Pick<ReceptionOrderDto, 'memberName' | 'memberCode' | 'itemName' | 'amount'> &
+  Partial<Pick<ReceptionOrderDto, 'id' | 'orderCode'>>
 
 export interface CashCollectionModalProps {
-  order: ReceptionOrderDto
+  order: CashCollectionOrder
+  /** Required when `order` has no id: creates the order right before the cash is collected. */
+  prepareOrder?: () => Promise<{ id: number; orderCode: string }>
+  /** Shown under the order summary, e.g. the effective dates of a plan. */
+  details?: ReactNode
+  /** When set, the collection is refused and this is shown as the reason. */
+  blockedMessage?: string
   onClose: () => void
   onCollected: (result: CollectCashResponse) => void
 }
 
 /**
- * Screen: R06 · Modal thu tiền mặt tại quầy (UC36)
+ * Screen: R06 · Modal thu tiền mặt tại quầy (UC36); also the single confirm step of the R04 cash plan sale
  * Calculates change amount automatically, calls POST /api/orders/{id}/cash,
  * and immediately exposes the Print / Download PDF receipt button (AC).
  */
-export function CashCollectionModal({ order, onClose, onCollected }: CashCollectionModalProps) {
+export function CashCollectionModal({ order, prepareOrder, details, blockedMessage, onClose, onCollected }: CashCollectionModalProps) {
   const { showToast } = useToast()
   const [amountInput, setAmountInput] = useState<string>(() => formatVndInput(String(order.amount)))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [result, setResult] = useState<CollectCashResponse | null>(null)
+  // A draft becomes an order once; a retry after a failed collection must reuse it, never buy twice.
+  const [created, setCreated] = useState<{ id: number; orderCode: string }>()
+  const orderId = order.id ?? created?.id
+  const orderCode = order.orderCode ?? created?.orderCode
 
   const parsedAmount = parseVndInput(amountInput)
   const amountReceived = Number.isNaN(parsedAmount) ? 0 : parsedAmount
@@ -46,6 +61,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
   }, [order.amount])
 
   const handleConfirmCash = async () => {
+    if (blockedMessage) return
     if (isInsufficient) {
       setErrorMsg('Số tiền khách đưa phải lớn hơn hoặc bằng số tiền phải thu.')
       return
@@ -53,16 +69,23 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
     setIsSubmitting(true)
     setErrorMsg(null)
     try {
-      const res = await collectCashOrderApi(order.id, { amountReceived })
+      let id = orderId
+      if (id === undefined) {
+        if (!prepareOrder) throw new Error('Chưa tạo được đơn hàng.')
+        const draft = await prepareOrder()
+        setCreated(draft)
+        id = draft.id
+      }
+      const res = await collectCashOrderApi(id, { amountReceived })
       setResult(res)
       onCollected(res)
       showToast({
         variant: 'success',
         title: `Thu tiền mặt thành công · ${res.invoice.invoiceCode}`,
-        description: `Đơn ${order.orderCode} đã thanh toán và phát hành biên nhận.`,
+        description: `Đơn ${res.order.orderCode} đã thanh toán và phát hành biên nhận.`,
       })
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể thu tiền mặt lúc này.')
+      setErrorMsg(err instanceof Error ? stripRuleCodes(err.message) : 'Không thể thu tiền mặt lúc này.')
     } finally {
       setIsSubmitting(false)
     }
@@ -87,7 +110,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
         description: 'Mở tệp PDF để in khổ A5 đưa cho khách hàng.',
       })
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể tải PDF biên nhận.')
+      setErrorMsg(err instanceof Error ? stripRuleCodes(err.message) : 'Không thể tải PDF biên nhận.')
     } finally {
       setIsDownloadingPdf(false)
     }
@@ -95,7 +118,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
 
   return (
     <ManagementDialog
-      title={`Thu tiền mặt · Đơn #${order.orderCode}`}
+      title={orderCode ? `Thu tiền mặt · Đơn #${orderCode}` : 'Thu tiền mặt · Bán gói tại quầy'}
       compact
       onClose={() => {
         if (!isSubmitting) onClose()
@@ -121,6 +144,12 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
             </span>
           </div>
         </div>
+
+        {details}
+
+        {blockedMessage && !result && (
+          <InlineBanner variant="warning" title="Chưa thể thu tiền" description={blockedMessage} />
+        )}
 
         {errorMsg && (
           <InlineBanner variant="error" title="Không thể thu tiền" description={errorMsg} />
@@ -191,7 +220,7 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
               <Button
                 type="button"
                 variant="primary"
-                disabled={isInsufficient || isSubmitting}
+                disabled={isInsufficient || isSubmitting || Boolean(blockedMessage)}
                 isLoading={isSubmitting}
                 loadingText="ĐANG XÁC NHẬN THU..."
                 onClick={() => {

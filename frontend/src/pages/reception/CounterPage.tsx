@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
+import { AccountActionDialog } from '@/components/management/AccountActionDialog'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -18,11 +19,14 @@ import {
   createCheckInApi,
   getManagedMember,
   listManagedMembers,
+  listMemberCheckIns,
+  lockManagedMember,
   type CheckInResultDto,
   type ManagedMemberDetailDto,
   type MemberDirectoryItem,
 } from '@/features/members/api/memberManagementApi'
-import { getPublicMembershipPlansApi, purchaseMembershipApi } from '@/features/membership/api/membershipApi'
+import { MemberProfileDialog } from '@/features/members/components/MemberProfileDialog'
+import { CounterPlanSale } from '@/features/membership/components/CounterPlanSale'
 import { cancelMembershipOrderApi, createOrderQrApi } from '@/features/payments/api/paymentsApi'
 import { getReceptionOrderDetailApi, getReceptionOrdersApi } from '@/features/payments/api/receptionBillingApi'
 import { CashCollectionModal } from '@/features/payments/components/CashCollectionModal'
@@ -35,6 +39,7 @@ import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVnd } from '@/utils/currency'
 import { formatDateTimeVn, formatDateVn } from '@/utils/date'
+import { stripRuleCodes } from '@/utils/uiCopy'
 import {
   ACCOUNT_STATUS_META,
   getEnumMeta,
@@ -51,7 +56,7 @@ interface CounterProps {
 }
 const panel = 'grid min-w-0 gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md'
 const recessedControl = `${managementControl} border-white/[0.09] bg-[#0b0d12]`
-const errorText = (err: unknown) => err instanceof Error ? err.message : 'Chưa thể hoàn tất thao tác.'
+const errorText = (err: unknown) => err instanceof Error ? stripRuleCodes(err.message) : 'Chưa thể hoàn tất thao tác.'
 
 export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const { showToast } = useToast()
@@ -62,6 +67,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const canAdjustMembership = hasPermission('membership.adjust')
   const canSell = hasPermission('membership.sell')
   const canEnroll = hasPermission('enrollment.create')
+  const canChangeEmail = hasPermission('member.change_email')
+  const canEditProfile = hasPermission('member.edit')
+  const canLock = hasPermission('member.lock')
   const canQr = hasPermission('payment.qr')
   const canCash = hasPermission('payment.cash')
   const [registration, setRegistration] = useState(() => location.search.includes('register=1'))
@@ -71,6 +79,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const [detailTick, setDetailTick] = useState(0)
   const [checkingIn, setCheckingIn] = useState(false)
   const [lastCheckIn, setLastCheckIn] = useState<CheckInResultDto>()
+  const [profileDialog, setProfileDialog] = useState<'profile' | 'email'>()
+  const [lockOpen, setLockOpen] = useState(false)
+  const [checkInStats, setCheckInStats] = useState<{ total: number; last?: string }>()
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [adjustDays, setAdjustDays] = useState('7')
   const [adjustReason, setAdjustReason] = useState('')
@@ -112,10 +123,18 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   }, [member, canView, detailTick])
 
   useEffect(() => {
-    if (!member || !(canSell || canEnroll)) return
+    if (!member || !canView) return
+    const controller = new AbortController()
+    void listMemberCheckIns(member.id, 1, controller.signal)
+      .then(page => { if (!controller.signal.aborted) setCheckInStats({ total: page.totalCount, last: page.items[0]?.checkedInAt }) })
+      .catch(() => { if (!controller.signal.aborted) setCheckInStats(undefined) })
+    return () => controller.abort()
+  }, [member, canView, lastCheckIn])
+
+  useEffect(() => {
+    if (!member || !canEnroll || kind !== 'class') return
     const controller = new AbortController()
     async function load() {
-      if (kind === 'plan') return getPublicMembershipPlansApi(controller.signal)
       const items: EnrollmentClassOption[] = []
       for (let page = 1; ; page++) {
         const result = await getPublicClassesApi({ page, pageSize: 50 }, controller.signal)
@@ -126,7 +145,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     void load().then(rows => { if (!controller.signal.aborted) setProducts(rows) })
       .catch(err => { if (!controller.signal.aborted) setError(errorText(err)) })
     return () => controller.abort()
-  }, [kind, member, attempt, canSell, canEnroll])
+  }, [kind, member, attempt, canEnroll])
 
   async function lookup(query: string, page = 1) {
     if (busy || !canView) return
@@ -143,8 +162,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
 
   async function placeOrder(event: FormEvent) {
     event.preventDefault()
-    if (submitting.current || busy || !product || full || !member ||
-      !(kind === 'plan' ? canSell : canEnroll) || !(free || canQr || canCash)) return
+    if (submitting.current || busy || !product || full || !member || kind !== 'class' ||
+      !canEnroll || !(free || canQr || canCash)) return
     // A ref closes the gap before the disabled state renders.
     submitting.current = true
     setBusy(true)
@@ -152,9 +171,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     setNotice('')
     resetOutcome()
     try {
-      const result = kind === 'plan'
-        ? await purchaseMembershipApi({ memberId: member.id, planId: product.id, paymentMethod })
-        : await createEnrollmentApi({ memberId: member.id, classId: product.id, paymentMethod: free ? undefined : paymentMethod })
+      const result = await createEnrollmentApi({ memberId: member.id, classId: product.id, paymentMethod: free ? undefined : paymentMethod })
       if (!result.orderId) {
         setNotice('Đã đăng ký lớp miễn phí cho ' + member.fullName + '.')
         setAttempt(value => value + 1)
@@ -167,8 +184,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
       }
       onNavigate(ROUTES.RECEPTION.ORDERS + '?' + params)
     } catch (err) {
-      if (kind === 'plan') setError(errorText(err))
-      else await explainEnrollmentFailure(err, member.id, product.id)
+      await explainEnrollmentFailure(err, member.id, product.id)
     } finally {
       submitting.current = false
       setBusy(false)
@@ -250,6 +266,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     }
   }
 
+  const memberStatus = memberDetail?.status ?? member?.status ?? ''
+  const memberEmail = memberDetail?.email ?? member?.email ?? ''
+  const canDeskChangeEmail = canChangeEmail && (memberStatus === 'ACTIVE' || memberStatus === 'PENDING_ACTIVATION')
   const activeMembershipStatus = memberDetail?.membershipStatus ?? member?.membershipStatus ?? 'NONE'
   const activeMembershipEndDate = memberDetail?.membershipEndDate ?? member?.membershipEndDate
   const canAdjustCurrentMembership =
@@ -275,183 +294,348 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           className={panel}
         >
           <div className="grid min-w-0 gap-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-xl font-bold tracking-[-0.01em] text-text-primary">
-                    <span>{member.fullName}</span>
-                    <span className="whitespace-nowrap font-mono text-base font-semibold text-brand-orange">
-                      · {member.memberCode}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-xl font-bold tracking-[-0.01em] text-text-primary">
+                  <span>{member.fullName}</span>
+                  <span className="whitespace-nowrap font-mono text-base font-semibold text-brand-orange">
+                    · {member.memberCode}
+                  </span>
+                </h2>
+                <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-text-secondary">
+                  <span className="break-all">{memberEmail}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="whitespace-nowrap">
+                    {getEnumMeta(ACCOUNT_STATUS_META, memberStatus || member.status).label}
+                  </span>
+                </p>
+                <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-text-secondary">
+                  <span className="whitespace-nowrap">Gói thành viên:</span>
+                  <strong className="whitespace-nowrap text-text-primary">
+                    {activeMembershipStatus === 'NONE'
+                      ? 'Chưa có gói'
+                      : getEnumMeta(MEMBERSHIP_STATUS_META, activeMembershipStatus, activeMembershipStatus).label}
+                  </strong>
+                  {activeMembershipEndDate && (
+                    <span className="whitespace-nowrap tabular-nums">
+                      · Hết hạn {formatDateVn(activeMembershipEndDate)}
                     </span>
-                  </h2>
-                  <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-text-secondary">
-                    <span className="break-all">{member.email}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="whitespace-nowrap">
-                      {getEnumMeta(ACCOUNT_STATUS_META, member.status).label}
-                    </span>
-                  </p>
-                  <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-text-secondary">
-                    <span className="whitespace-nowrap">Gói thành viên:</span>
-                    <strong className="whitespace-nowrap text-text-primary">
-                      {activeMembershipStatus === 'NONE'
-                        ? 'Chưa có gói'
-                        : getEnumMeta(MEMBERSHIP_STATUS_META, activeMembershipStatus, activeMembershipStatus).label}
-                    </strong>
-                    {activeMembershipEndDate && (
-                      <span className="whitespace-nowrap tabular-nums">
-                        · Hết hạn {formatDateVn(activeMembershipEndDate)}
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {canCheckIn && member.status !== 'LOCKED' && (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      className="whitespace-nowrap"
-                      disabled={busy || checkingIn}
-                      isLoading={checkingIn}
-                      loadingText="Đang check-in…"
-                      onClick={() => void handleOneClickCheckIn()}
-                    >
-                      Check-in vào phòng
-                    </Button>
                   )}
-                  {canAdjustCurrentMembership && (
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {canCheckIn && member.status !== 'LOCKED' && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="whitespace-nowrap"
+                    disabled={busy || checkingIn}
+                    isLoading={checkingIn}
+                    loadingText="Đang check-in…"
+                    onClick={() => void handleOneClickCheckIn()}
+                  >
+                    Check-in vào phòng
+                  </Button>
+                )}
+                {canAdjustCurrentMembership && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    disabled={busy || adjusting}
+                    onClick={() => {
+                      setAdjustError('')
+                      setAdjustOpen(true)
+                    }}
+                  >
+                    Cộng bù ngày gói
+                  </Button>
+                )}
+                {canDeskChangeEmail && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    disabled={busy}
+                    onClick={() => setProfileDialog('email')}
+                  >
+                    Đổi Email hộ
+                  </Button>
+                )}
+                {canEditProfile && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    disabled={busy}
+                    onClick={() => setProfileDialog('profile')}
+                  >
+                    Sửa hồ sơ
+                  </Button>
+                )}
+                {canLock && memberStatus === 'ACTIVE' && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    disabled={busy}
+                    onClick={() => setLockOpen(true)}
+                  >
+                    Khóa tài khoản
+                  </Button>
+                )}
+                <Button
+                  disabled={busy || checkingIn}
+                  variant="secondary"
+                  className="whitespace-nowrap"
+                  onClick={() => {
+                    setMember(undefined); setMemberDetail(undefined); setCheckInStats(undefined); setLastCheckIn(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
+                  }}
+                >
+                  Chọn học viên khác
+                </Button>
+              </div>
+            </div>
+            {lastCheckIn && lastCheckIn.memberId === member.id && (
+              <InlineBanner
+                variant="success"
+                title={`Check-in thành công · ${lastCheckIn.memberName}`}
+                description={`Ghi nhận lúc ${formatDateTimeVn(lastCheckIn.checkedInAt)}${lastCheckIn.expiresOn ? ` · Gói hết hạn ${formatDateVn(lastCheckIn.expiresOn)}` : ''}.`}
+              />
+            )}
+            {canView && (
+              <div className="grid gap-3 md:grid-cols-2">
+                <section aria-label="Lớp đang học" className="min-w-0 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+                  <h3 className="text-sm font-semibold text-text-primary">Lớp đang học</h3>
+                  {!memberDetail ? (
+                    <p className="mt-1 text-sm text-text-secondary">Đang tải…</p>
+                  ) : memberDetail.activeClasses.length ? (
+                    <ul className="mt-1 list-disc pl-5 text-sm text-text-primary">
+                      {memberDetail.activeClasses.map(item => (
+                        <li key={item.id} className="wrap-break-word">{item.name}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-sm text-text-secondary">Chưa có lớp đang học.</p>
+                  )}
+                </section>
+                <section aria-label="Thống kê check-in" className="min-w-0 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+                  <h3 className="text-sm font-semibold text-text-primary">Thống kê check-in</h3>
+                  {!checkInStats ? (
+                    <p className="mt-1 text-sm text-text-secondary">Đang tải…</p>
+                  ) : (
+                    <dl className="mt-1 grid gap-1 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-text-muted">Tổng lượt vào</dt>
+                        <dd className="tabular-nums text-text-primary">{checkInStats.total}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-text-muted">Lần vào gần nhất</dt>
+                        <dd className="tabular-nums text-text-primary">
+                          {checkInStats.last ? formatDateTimeVn(checkInStats.last) : 'Chưa có'}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </section>
+              </div>
+            )}
+            {profileDialog && (
+              <MemberProfileDialog
+                member={{
+                  id: member.id,
+                  fullName: member.fullName,
+                  email: memberEmail,
+                  memberCode: member.memberCode,
+                  phone: member.phone ?? undefined,
+                  status: memberStatus || member.status,
+                }}
+                initialChangeEmail={profileDialog === 'email'}
+                onSaved={() => setDetailTick(value => value + 1)}
+                onClose={() => setProfileDialog(undefined)}
+              />
+            )}
+            {lockOpen && (
+              <AccountActionDialog
+                action="lock"
+                accountName={member.fullName}
+                onConfirm={async reason => {
+                  await lockManagedMember(member.id, reason)
+                  setLockOpen(false)
+                  setMember(current => current && { ...current, status: 'LOCKED' })
+                  setMemberDetail(current => current && { ...current, status: 'LOCKED' })
+                  setDetailTick(value => value + 1)
+                  setNotice(`Đã khóa tài khoản ${member.fullName}.`)
+                }}
+                onClose={() => setLockOpen(false)}
+              />
+            )}
+            {adjustOpen && memberDetail?.currentMembershipId && (
+              <ManagementDialog
+                title="Cộng bù ngày gói thành viên"
+                onClose={() => { if (!adjusting) setAdjustOpen(false) }}
+                compact
+              >
+                <form onSubmit={(e) => void handleAdjustDaysSubmit(e)} className="grid gap-4">
+                  <p className="text-sm text-text-secondary">
+                    Học viên: <strong className="text-text-primary">{member.fullName}</strong> (
+                    <span className="whitespace-nowrap font-mono">{member.memberCode}</span>)
+                    {activeMembershipEndDate ? (
+                      <span className="whitespace-nowrap tabular-nums">
+                        {` · Hạn hiện tại: ${formatDateVn(activeMembershipEndDate)}`}
+                      </span>
+                    ) : ''}
+                  </p>
+                  <label className="grid gap-1 text-sm">
+                    <span>Số ngày cộng bù (1–90 ngày) *</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      required
+                      disabled={adjusting}
+                      value={adjustDays}
+                      onChange={(e) => setAdjustDays(e.target.value)}
+                      className={recessedControl}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    <span>Lý do cộng bù * ({adjustReason.length}/1.000)</span>
+                    <textarea
+                      rows={3}
+                      maxLength={1000}
+                      required
+                      disabled={adjusting}
+                      value={adjustReason}
+                      onChange={(e) => setAdjustReason(e.target.value)}
+                      placeholder="Ví dụ: Bù ngày trung tâm bảo trì phòng tập…"
+                      className={recessedControl}
+                    />
+                  </label>
+                  {adjustError && (
+                    <p role="alert" className="text-xs text-status-danger">
+                      {adjustError}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       type="button"
                       variant="secondary"
-                      className="whitespace-nowrap"
-                      disabled={busy || adjusting}
-                      onClick={() => {
-                        setAdjustError('')
-                        setAdjustOpen(true)
-                      }}
+                      disabled={adjusting}
+                      onClick={() => setAdjustOpen(false)}
                     >
-                      Cộng bù ngày gói
+                      Hủy
                     </Button>
-                  )}
-                  <Button
-                    disabled={busy || checkingIn}
-                    variant="secondary"
-                    className="whitespace-nowrap"
-                    onClick={() => {
-                      setMember(undefined); setMemberDetail(undefined); setLastCheckIn(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      isLoading={adjusting}
+                      loadingText="Đang lưu…"
+                    >
+                      Xác nhận cộng bù
+                    </Button>
+                  </div>
+                </form>
+              </ManagementDialog>
+            )}
+            {(canSell || canEnroll) && member.status !== 'LOCKED' && (
+              <div className="grid gap-4 border-t border-white/[0.07] pt-4">
+                <label className="grid gap-1 text-sm">
+                  Loại đơn
+                  <Select
+                    className={recessedControl}
+                    disabled={busy}
+                    value={kind}
+                    onChange={e => {
+                      if (e.target.value === kind) return
+                      setProducts([]); setProductId(''); setKind(e.target.value); setError(''); setNotice(''); resetOutcome()
                     }}
                   >
-                    Chọn học viên khác
-                  </Button>
-                </div>
-              </div>
-              {lastCheckIn && lastCheckIn.memberId === member.id && (
-                <InlineBanner
-                  variant="success"
-                  title={`Check-in thành công · ${lastCheckIn.memberName}`}
-                  description={`Ghi nhận lúc ${formatDateTimeVn(lastCheckIn.checkedInAt)}${lastCheckIn.expiresOn ? ` · Gói hết hạn ${formatDateVn(lastCheckIn.expiresOn)}` : ''}.`}
-                />
-              )}
-              {adjustOpen && memberDetail?.currentMembershipId && (
-                <ManagementDialog
-                  title="Cộng bù ngày gói thành viên"
-                  onClose={() => { if (!adjusting) setAdjustOpen(false) }}
-                  compact
-                >
-                  <form onSubmit={(e) => void handleAdjustDaysSubmit(e)} className="grid gap-4">
-                    <p className="text-sm text-text-secondary">
-                      Học viên: <strong className="text-text-primary">{member.fullName}</strong> (
-                      <span className="whitespace-nowrap font-mono">{member.memberCode}</span>)
-                      {activeMembershipEndDate ? (
-                        <span className="whitespace-nowrap tabular-nums">
-                          {` · Hạn hiện tại: ${formatDateVn(activeMembershipEndDate)}`}
-                        </span>
-                      ) : ''}
-                    </p>
+                    {canSell && <option value="plan">Gói thành viên</option>}
+                    {canEnroll && <option value="class">Đăng ký lớp</option>}
+                  </Select>
+                </label>
+                {kind === 'plan' ? (
+                  <CounterPlanSale
+                    member={member}
+                    hasActiveOrQueued={activeMembershipStatus === 'ACTIVE' || activeMembershipStatus === 'PENDING_START'}
+                    canCash={canCash}
+                    canQr={canQr}
+                    onNavigateToOrder={(orderId, qrFailed) => onNavigate(ROUTES.RECEPTION.ORDERS + '?' + new URLSearchParams(
+                      qrFailed ? { orderId: String(orderId), qrFailed: '1' } : { orderId: String(orderId) }))}
+                    onSold={result => {
+                      setDetailTick(value => value + 1)
+                      setNotice(`Đã thu tiền mặt và kích hoạt gói cho ${member.fullName} (biên nhận ${result.invoice.invoiceCode}).`)
+                    }}
+                  />
+                ) : (
+                  <form onSubmit={placeOrder} className="grid gap-4">
                     <label className="grid gap-1 text-sm">
-                      <span>Số ngày cộng bù (1–90 ngày) *</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={90}
-                        required
-                        disabled={adjusting}
-                        value={adjustDays}
-                        onChange={(e) => setAdjustDays(e.target.value)}
+                      Lớp học
+                      <Select
+                        name="product"
                         className={recessedControl}
-                      />
-                    </label>
-                    <label className="grid gap-1 text-sm">
-                      <span>Lý do cộng bù * ({adjustReason.length}/1.000)</span>
-                      <textarea
-                        rows={3}
-                        maxLength={1000}
+                        value={productId}
+                        onChange={e => { setProductId(e.target.value); setError(''); setNotice(''); resetOutcome() }}
+                        disabled={busy}
                         required
-                        disabled={adjusting}
-                        value={adjustReason}
-                        onChange={(e) => setAdjustReason(e.target.value)}
-                        placeholder="Ví dụ: Bù ngày trung tâm bảo trì phòng tập…"
-                        className={recessedControl}
-                      />
+                      >
+                        <option value="" disabled>Chọn từ danh sách</option>
+                        {products.map(p => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} · {formatVnd(p.price)}{p.seatsLeft !== undefined && p.seatsLeft <= 0 ? ' · Hết chỗ' : ''}
+                          </option>
+                        ))}
+                      </Select>
                     </label>
-                    {adjustError && (
-                      <p role="alert" className="text-xs text-status-danger">
-                        {adjustError}
-                      </p>
+                    {product && (
+                      <EnrollmentClassSummary
+                        option={product}
+                        rejection={rejection?.classId === product.id ? rejection.message : undefined}
+                      />
                     )}
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={adjusting}
-                        onClick={() => setAdjustOpen(false)}
-                      >
-                        Hủy
+                    {pendingOrders.length > 0 && (
+                      <div role="status" className="grid gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+                        <p className="text-sm text-text-secondary">Học viên đang có đơn đăng ký lớp chờ thanh toán.</p>
+                        {pendingOrders.map(order => (
+                          <Button
+                            key={order.id}
+                            variant="secondary"
+                            disabled={busy}
+                            className="justify-start whitespace-nowrap"
+                            onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS + '?orderId=' + order.id)}
+                          >
+                            Mở đơn {order.orderCode} · {formatVnd(order.amount)}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                    {!products.length && (
+                      <Button variant="secondary" onClick={() => { setError(''); setAttempt(value => value + 1) }}>
+                        Tải lại danh sách
                       </Button>
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        isLoading={adjusting}
-                        loadingText="Đang lưu…"
-                      >
-                        Xác nhận cộng bù
-                      </Button>
-                    </div>
+                    )}
+                    {!free && (canQr || canCash) && (
+                      <label className="grid gap-1 text-sm">
+                        Phương thức thanh toán
+                        <Select
+                          className={recessedControl}
+                          value={paymentMethod}
+                          onChange={e => setMethod(e.target.value === 'CASH' ? 'CASH' : 'VIETQR')}
+                          disabled={busy}
+                        >
+                          {canQr && <option value="VIETQR">{PAYMENT_METHOD_META.VIETQR.label}</option>}
+                          {canCash && <option value="CASH">{PAYMENT_METHOD_META.CASH.label}</option>}
+                        </Select>
+                      </label>
+                    )}
+                    <Button type="submit" disabled={busy || !product || full || !(free || canQr || canCash)}>
+                      Xác nhận đăng ký
+                    </Button>
                   </form>
-                </ManagementDialog>
-              )}
-              {(canSell || canEnroll) && member.status !== 'LOCKED' && <form onSubmit={placeOrder} className="grid gap-4 border-t border-white/[0.07] pt-4">
-                <label className="grid gap-1 text-sm">Loại đơn <Select className={recessedControl} disabled={busy} value={kind} onChange={e => {
-                  if (e.target.value === kind) return
-                  setProducts([]); setProductId(''); setKind(e.target.value); setError(''); setNotice(''); resetOutcome()
-                }}>
-                  {canSell && <option value="plan">Gói thành viên</option>}
-                  {canEnroll && <option value="class">Đăng ký lớp</option>}
-                </Select></label>
-                <label className="grid gap-1 text-sm">{kind === 'plan' ? 'Gói thành viên' : 'Lớp học'} <Select name="product" className={recessedControl}
-                  value={productId} onChange={e => { setProductId(e.target.value); setError(''); setNotice(''); resetOutcome() }} disabled={busy} required>
-                  <option value="" disabled>Chọn từ danh sách</option>
-                  {products.map(p => <option key={p.id} value={p.id}>
-                    {p.name} · {formatVnd(p.price)}{kind === 'class' && p.seatsLeft !== undefined && p.seatsLeft <= 0 ? ' · Hết chỗ' : ''}
-                  </option>)}
-                </Select></label>
-                {kind === 'class' && product && <EnrollmentClassSummary option={product}
-                  rejection={rejection?.classId === product.id ? rejection.message : undefined} />}
-                {pendingOrders.length > 0 && <div role="status" className="grid gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
-                  <p className="text-sm text-text-secondary">Học viên đang có đơn đăng ký lớp chờ thanh toán.</p>
-                  {pendingOrders.map(order => <Button key={order.id} variant="secondary" disabled={busy}
-                    className="justify-start whitespace-nowrap"
-                    onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS + '?orderId=' + order.id)}>
-                    Mở đơn {order.orderCode} · {formatVnd(order.amount)}
-                  </Button>)}
-                </div>}
-                {!products.length && <Button variant="secondary" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Tải lại danh sách</Button>}
-                {!free && (canQr || canCash) && <label className="grid gap-1 text-sm">Phương thức thanh toán <Select className={recessedControl}
-                  value={paymentMethod} onChange={e => setMethod(e.target.value === 'CASH' ? 'CASH' : 'VIETQR')} disabled={busy}>
-                  {canQr && <option value="VIETQR">{PAYMENT_METHOD_META.VIETQR.label}</option>}
-                  {canCash && <option value="CASH">{PAYMENT_METHOD_META.CASH.label}</option>}
-                </Select></label>}
-                <Button type="submit" disabled={busy || !product || full || !(free || canQr || canCash)}>Xác nhận đăng ký</Button>
-              </form>}
+                )}
+              </div>
+            )}
           </div>
         </motion.div>
       ) : registering ? (
@@ -476,39 +660,52 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           className={panel}
         >
           <div className="grid min-w-0 gap-4">
-              <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void lookup(search.trim()) }}>
-                <label className="grid gap-1 text-sm">Tên, mã học viên, email hoặc số điện thoại<input className={recessedControl}
-                  minLength={3} required value={search} onChange={event => setSearch(event.target.value)} /></label>
-                <Button type="submit" disabled={busy || search.trim().length < 3}>Tra cứu</Button>
-              </form>
-              {busy && !matches && <ListRowsSkeleton rows={3} label="Đang tra cứu học viên…" />}
-              {matches && matches.totalCount > 0 && (
-                <p className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
-                  Tìm thấy <strong className="text-brand-orange"><AnimatedNumber value={matches.totalCount} /></strong> học viên khớp yêu cầu
-                </p>
-              )}
-              {matches?.items.length === 0 && <p role="status">Không tìm thấy học viên.</p>}
-              {matches && matches.items.length > 0 && (
-                <div className="grid gap-2">
-                  {matches.items.map(m => (
-                    <Button
-                      disabled={busy}
-                      variant="secondary"
-                      key={m.id}
-                      className="h-auto justify-start rounded-lg border-white/[0.07] bg-white/[0.02] py-2.5 text-left hover:border-white/[0.14] hover:bg-white/[0.05]"
-                      onClick={() => { setMember(m); setError('') }}
-                    >
-                      <span className="flex flex-wrap items-center gap-x-1.5">
-                        <span className="font-semibold text-text-primary">{m.fullName}</span>
-                        <span className="whitespace-nowrap font-mono text-xs text-brand-orange">· {m.memberCode}</span>
-                        <span className="break-all text-xs text-text-secondary">· {m.email}</span>
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {matches && matches.totalCount > matches.pageSize && <ManagementPagination page={matches.page}
-                totalCount={matches.totalCount} onPage={page => void lookup(lastQuery, page)} />}
+            <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void lookup(search.trim()) }}>
+              <label className="grid gap-1 text-sm">
+                Tên, mã học viên, email hoặc số điện thoại
+                <input
+                  className={recessedControl}
+                  minLength={3}
+                  required
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                />
+              </label>
+              <Button type="submit" disabled={busy || search.trim().length < 3}>Tra cứu</Button>
+            </form>
+            {busy && !matches && <ListRowsSkeleton rows={3} label="Đang tra cứu học viên…" />}
+            {matches && matches.totalCount > 0 && (
+              <p className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
+                Tìm thấy <strong className="text-brand-orange"><AnimatedNumber value={matches.totalCount} /></strong> học viên khớp yêu cầu
+              </p>
+            )}
+            {matches?.items.length === 0 && <p role="status">Không tìm thấy học viên.</p>}
+            {matches && matches.items.length > 0 && (
+              <div className="grid gap-2">
+                {matches.items.map(m => (
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    key={m.id}
+                    className="h-auto justify-start rounded-lg border-white/[0.07] bg-white/[0.02] py-2.5 text-left hover:border-white/[0.14] hover:bg-white/[0.05]"
+                    onClick={() => { setMember(m); setError('') }}
+                  >
+                    <span className="flex flex-wrap items-center gap-x-1.5">
+                      <span className="font-semibold text-text-primary">{m.fullName}</span>
+                      <span className="whitespace-nowrap font-mono text-xs text-brand-orange">· {m.memberCode}</span>
+                      <span className="break-all text-xs text-text-secondary">· {m.email}</span>
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            )}
+            {matches && matches.totalCount > matches.pageSize && (
+              <ManagementPagination
+                page={matches.page}
+                totalCount={matches.totalCount}
+                onPage={page => void lookup(lastQuery, page)}
+              />
+            )}
           </div>
         </motion.div>
       )}

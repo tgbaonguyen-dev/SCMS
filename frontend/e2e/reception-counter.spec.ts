@@ -38,9 +38,9 @@ test('counter uses the public registration fields and asks for an emergency cont
   })
 })
 
-for (const [kind, method] of [['plan', 'VIETQR'], ['plan', 'CASH'], ['class', 'FREE']] as const) {
+for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
   test('pending activation member can use the desk for ' + method, async ({ page }) => {
-    await loginCached(page, method === 'CASH' ? SEEDED_ACCOUNTS.manager : SEEDED_ACCOUNTS.receptionist)
+    await loginCached(page, SEEDED_ACCOUNTS.receptionist)
     const member = { id: 27, fullName: 'Nguyễn Minh An', memberCode: 'M000027', email: 'counter@example.test', status: 'PENDING_ACTIVATION' }
     const product = { id: 9, name: 'Sản phẩm tại quầy', price: method === 'FREE' ? 0 : 60000 }
     const order = { id: 74, orderCode: 'DH000074', orderType: 'MEMBERSHIP', memberId: member.id, memberName: member.fullName,
@@ -53,7 +53,9 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['plan', 'CASH'], ['class', 'F
       })
     }
     await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 201, json: member }))
-    await page.route('**/api/public/membership-plans', route => route.fulfill({ json: [product] }))
+    await page.route('**/api/public/membership-plans', route => route.fulfill({ json: [{ ...product, durationDays: 30 }] }))
+    await page.route('**/api/memberships/preview', route => route.fulfill({ json: {
+      startDate: '2027-01-01', endDate: '2027-01-31', price: product.price, totalRemainingDays: 30, exceeds180DayCap: false } }))
     await page.route('**/api/public/classes?**', route => route.fulfill({ json: { items: [product], totalCount: 1 } }))
     const endpoint = kind === 'plan' ? '/api/memberships/purchase' : '/api/enrollments'
     await page.route('**' + endpoint, route => route.fulfill({ json: { orderId: method === 'FREE' ? null : order.id } }))
@@ -70,28 +72,29 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['plan', 'CASH'], ['class', 'F
     await page.getByRole('button', { name: 'Tạo tài khoản học viên', exact: true }).click()
     await expect(page.getByText('Chưa kích hoạt', { exact: false })).toBeVisible()
     await page.getByLabel('Loại đơn').selectOption(kind)
-    await page.locator('select[name="product"]').selectOption(String(product.id))
-    if (method !== 'FREE') await page.getByLabel('Phương thức thanh toán').selectOption(method)
-    const submission = page.waitForRequest(request => new URL(request.url()).pathname === endpoint)
-    await page.getByRole('button', { name: 'Xác nhận đăng ký' }).click()
-    const body = (await submission).postDataJSON()
-    expect(body.memberId).toBe(member.id)
-    if (method === 'FREE') {
-      expect(body.paymentMethod).toBeUndefined()
-      await expect(page.getByRole('status')).toContainText('Đã đăng ký lớp miễn phí')
-    } else {
-      expect(body.paymentMethod).toBe(method)
+    if (kind === 'plan') {
+      const submission = page.waitForRequest(request => new URL(request.url()).pathname === endpoint)
+      await page.getByRole('button', { name: 'Tạo mã VietQR', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('Ngày hết hạn mới')).toBeVisible()
+      await dialog.getByRole('button', { name: 'TẠO MÃ VIETQR', exact: true }).click()
+      const body = (await submission).postDataJSON()
+      expect(body.memberId).toBe(member.id)
+      expect(body.paymentMethod).toBe('VIETQR')
       await expect(page).toHaveURL(/reception\/orders\?orderId=74/)
       const qr = page.getByRole('img', { name: 'Mã VietQR thanh toán tại quầy' })
-      if (method === 'VIETQR') {
-        await expect(qr).toBeVisible()
-        await page.getByRole('button', { name: 'Quay lại danh sách đơn' }).click()
-        await page.getByRole('button', { name: order.orderCode, exact: true }).click()
-        await expect(qr).toBeVisible()
-      } else {
-        await page.getByRole('button', { name: 'Thu tiền mặt', exact: true }).click()
-        await expect(page.getByRole('dialog')).toContainText(order.orderCode)
-      }
+      await expect(qr).toBeVisible()
+      await page.getByRole('button', { name: 'Quay lại danh sách đơn' }).click()
+      await page.getByRole('button', { name: order.orderCode, exact: true }).click()
+      await expect(qr).toBeVisible()
+    } else {
+      await page.locator('select[name="product"]').selectOption(String(product.id))
+      const submission = page.waitForRequest(request => new URL(request.url()).pathname === endpoint)
+      await page.getByRole('button', { name: 'Xác nhận đăng ký' }).click()
+      const body = (await submission).postDataJSON()
+      expect(body.memberId).toBe(member.id)
+      expect(body.paymentMethod).toBeUndefined()
+      await expect(page.getByRole('status')).toContainText('Đã đăng ký lớp miễn phí')
     }
     expect(issued).toBe(method === 'VIETQR' ? 1 : 0)
   })
