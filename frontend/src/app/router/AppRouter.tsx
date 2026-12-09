@@ -38,6 +38,15 @@ const CoachAiRecommendationPage = lazy(() =>
     default: m.CoachAiRecommendationPage,
   })),
 )
+const CoachClassDetailPage = lazy(() =>
+  import('@/pages/coach/CoachClassDetailPage').then((m) => ({ default: m.CoachClassDetailPage })),
+)
+const CoachClassesPage = lazy(() =>
+  import('@/pages/coach/CoachClassesPage').then((m) => ({ default: m.CoachClassesPage })),
+)
+const CoachSchedulePage = lazy(() =>
+  import('@/pages/coach/CoachSchedulePage').then((m) => ({ default: m.CoachSchedulePage })),
+)
 const CoachMemberProfilePage = lazy(() =>
   import('@/pages/coach/CoachMemberProfilePage').then((m) => ({
     default: m.CoachMemberProfilePage,
@@ -241,13 +250,6 @@ interface HomeQuickAction {
   variant: 'primary' | 'secondary'
 }
 
-const COACH_HOME_ACTIONS: readonly HomeQuickAction[] = [
-  { path: ROUTES.COACH.SESSIONS, label: 'ĐIỂM DANH & KẾT QUẢ', variant: 'primary' },
-  { path: ROUTES.COACH.PLANS, label: 'KẾ HOẠCH TẬP LUYỆN', variant: 'secondary' },
-  { path: ROUTES.COACH.MEMBER_PROFILE, label: 'HỒ SƠ HỌC VIÊN', variant: 'secondary' },
-  { path: ROUTES.COACH.AI_RECOMMENDATIONS, label: 'GỢI Ý BÀI TẬP AI', variant: 'secondary' },
-]
-
 const RECEPTION_HOME_ACTIONS: readonly HomeQuickAction[] = [
   { path: ROUTES.RECEPTION.ORDERS, label: 'ĐƠN & BIÊN NHẬN', variant: 'primary' },
   { path: ROUTES.RECEPTION.NEEDS_ACTION, label: 'CẦN XỬ LÝ / HOÀN TIỀN', variant: 'secondary' },
@@ -367,7 +369,8 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
-      [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
+      [ROUTES.COACH.HOME]: 'Kinetra — Lịch dạy | SCMS',
+      [ROUTES.COACH.CLASSES]: 'Kinetra — Lớp của tôi | SCMS',
       [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên | SCMS',
@@ -406,6 +409,8 @@ export function AppRouter() {
       document.title = 'Kinetra — Hồ sơ Huấn luyện viên | SCMS'
     } else if (pathname.startsWith(`${ROUTES.MANAGER.CLASSES}/`) && pathname !== ROUTES.MANAGER.CLASS_NEW) {
       document.title = 'Kinetra — Chi tiết quản lý lớp | SCMS'
+    } else if (pathname.startsWith(`${ROUTES.COACH.CLASSES}/`)) {
+      document.title = 'Kinetra — Chi tiết lớp của tôi | SCMS'
     } else if (pathname.startsWith('/member/my-classes/')) {
       document.title = 'Kinetra — Tiến độ lớp học | SCMS'
     } else if (titleMap[pathname]) {
@@ -526,7 +531,10 @@ export function AppRouter() {
   // `/manager/classes/new` and `/manager/classes/{id}` share the class list's access rule and menu entry.
   const classSegment = getDetailId(pathname, `${ROUTES.MANAGER.CLASSES}/`)
   const classDetailId = classSegment && /^[1-9]\d{0,8}$/.test(classSegment) ? classSegment : undefined
-  const routePath = classDetailId || pathname === ROUTES.MANAGER.CLASS_NEW ? ROUTES.MANAGER.CLASSES : pathname
+  const coachClassSegment = getDetailId(pathname, `${ROUTES.COACH.CLASSES}/`)
+  const coachClassId = coachClassSegment && /^[1-9]\d{0,8}$/.test(coachClassSegment) ? coachClassSegment : undefined
+  const routePath = classDetailId || pathname === ROUTES.MANAGER.CLASS_NEW ? ROUTES.MANAGER.CLASSES
+    : coachClassId ? ROUTES.COACH.CLASSES : pathname
 
   switch (routePath) {
     case ROUTES.SHARED.FORBIDDEN:
@@ -725,6 +733,7 @@ export function AppRouter() {
     case ROUTES.RECEPTION.NEEDS_ACTION:
     case ROUTES.RECEPTION.CASH_SUMMARY:
     case ROUTES.COACH.HOME:
+    case ROUTES.COACH.CLASSES:
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
     case ROUTES.COACH.MEMBER_PROFILE:
@@ -741,16 +750,12 @@ export function AppRouter() {
         </h1>
       )
       if (pathname === ROUTES.COACH.HOME) {
-        content = (
-          <>
-            {content}
-            <PortalHomeQuickActions
-              role={session.user.role}
-              actions={COACH_HOME_ACTIONS}
-              onNavigate={navigate}
-            />
-          </>
-        )
+        content = <CoachSchedulePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      } else if (pathname === ROUTES.COACH.CLASSES) {
+        content = <CoachClassesPage coachId={Number(session.user.id)} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      } else if (coachClassId) {
+        content = <CoachClassDetailPage key={coachClassId} classId={Number(coachClassId)}
+          coachId={Number(session.user.id)} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.RECEPTION.HOME) {
         content = (
           <>
@@ -796,6 +801,7 @@ export function AppRouter() {
           <SessionTrainingWorkspacePage
             mode="coach"
             initialClassId={routeState.classId}
+            initialSessionId={routeState.sessionId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />

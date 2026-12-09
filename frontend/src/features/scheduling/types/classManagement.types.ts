@@ -53,6 +53,8 @@ export interface ClassRosterItem {
   trainingGoal?: string | null
   hasHealthFlag?: boolean | null
   injuryNote?: string | null
+  /** Present only when the server released this member's sensitive fields to the viewer. */
+  aiConsent?: boolean | null
 }
 
 export interface ClassDetail extends ClassListItem {
