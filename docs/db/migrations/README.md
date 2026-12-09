@@ -11,8 +11,8 @@ Thư mục lưu các script SQL nâng cấp **từ phiên bản DB cũ lên phi�
 |---|---|---|
 | `001_v1.1_to_v1.2_email_auth.sql` | `v1.1` → `v1.2` | Chuyển đăng nhập & OTP từ SMS (SĐT) sang Email, đặt `users.phone` tùy chọn, đổi quyền `member.change_phone` → `member.change_email` |
 | `002_v1.2_to_v1.3_training_plan_soft_delete.sql` | `v1.2` → `v1.3` | Bổ sung xóa mềm `deleted_at` cho `training_plans` & `equipment` (kèm partial index) và `applied_plan_id`/`applied_at` cho `ai_recommendations` |
-
 | `003_v1.3_to_v1.4_payment_qr.sql` | `v1.3` → `v1.4` | Lưu lượt cấp QR và ràng buộc duy nhất cho liên kết payOS |
+| `004_v1.4_to_v1.5_automatic_absence.sql` | `v1.4` → `v1.5` | Cho phép hệ thống ghi Vắng khi chốt buổi, giữ các dòng điểm danh hiện có và lưu yêu cầu hủy QR chờ xử lý |
 
 ## Cách chạy
 

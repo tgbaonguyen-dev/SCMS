@@ -25,6 +25,7 @@ test.describe('G13 Room Closures & G14 Holiday Closures (UC25 / UC26)', () => {
     const updatedNote = `${uniqueNote} (đã sửa)`
 
     await page.getByRole('button', { name: 'Tạo lịch chặn phòng' }).click()
+    await page.getByRole('dialog').getByRole('combobox', { name: 'Phòng tập' }).selectOption({ index: 1 })
     await page.getByLabel('Ngày bắt đầu').fill('2027-08-10')
     await page.getByLabel('Giờ bắt đầu (24h)').fill('08:00')
     await page.getByLabel('Ngày kết thúc').fill('2027-08-10')

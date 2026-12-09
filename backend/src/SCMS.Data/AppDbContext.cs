@@ -916,6 +916,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.PaidAt).HasColumnName("paid_at");
             entity.Property(e => e.QrCreatedAt).HasColumnName("qr_created_at");
             entity.Property(e => e.QrIssuedBy).HasColumnName("qr_issued_by");
+            entity.Property(e => e.QrCancelPending).HasColumnName("qr_cancel_pending");
+            entity.HasIndex(e => e.Id, "idx_orders_pending_qr_cancel").HasFilter("qr_cancel_pending");
             entity.Property(e => e.QrBlockedAt).HasColumnName("qr_blocked_at");
             entity.HasIndex(e => e.ProviderRef, "uq_orders_provider_ref").IsUnique().HasFilter("provider_ref IS NOT NULL");
             entity.HasIndex(e => new { e.QrIssuedBy, e.QrCreatedAt }, "idx_orders_qr_issuer_time").HasFilter("qr_created_at IS NOT NULL");

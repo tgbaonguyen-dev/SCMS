@@ -1,6 +1,6 @@
 # Thiết kế hệ thống – SCMS (Kinetra)
 
-Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.4-2026-12-08/`.
+Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.5-2026-12-09/`.
 
 ---
 
@@ -11,6 +11,16 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 - **Tác vụ nền:** Hangfire lưu trực tiếp trên PostgreSQL (schema riêng), không dùng Redis. Xử lý cả 11 tác vụ định kỳ lẫn hàng đợi gửi + retry Email (`[AutomaticRetry]`).
 - **Tích hợp ngoài:** Đi qua interface (`IPaymentGateway`, `IEmailSender`, `IAiClient`), mỗi interface đều có bản giả lập cho môi trường dev/test (không dùng SMS). Riêng `IAiClient` đã có bản thật `GeminiAiClient` gọi REST Interactions API (`gemini-3.5-flash-lite` với `thinking_level: "minimal"` + File Search Store lọc metadata theo môn trên 10 giáo trình PDF chính thống + Structured Output, `store: false`), tự fallback về `MockAiClient` khi chưa cấu hình `Gemini:ApiKey`.
 - **Biểu đồ kiến trúc:** Lưu tại `docs/design/diagrams/` (C4 C1–C3, ERD xuất PNG, biểu đồ hoạt động/trạng thái).
+
+### Lịch vận hành trung tâm (SCMS-55)
+
+`CenterJobs:Enabled` bật mặc định ngoài Development. Tám lịch chạy theo `Asia/Ho_Chi_Minh`. Job lớp và buổi chạy mỗi phút. Job gói chạy 00:05, nhắc gói 08:00, nhắc buổi mỗi 5 phút, cảnh báo sĩ số mỗi giờ. Hạn chọn và lời mời đánh giá chạy lúc 00:00. API đánh giá kiểm tra hạn theo `finished_at` và số ngày cấu hình.
+
+Job chốt điểm danh kiểm tra mỗi phút để áp dụng cả giờ chốt tùy chỉnh. Với 23:59, job chốt sau khi hết phút đó. Học viên đã ghi danh chưa có dòng điểm danh được ghi Vắng với `recorded_by = NULL`. Dòng đã có và người ghi được giữ nguyên.
+
+Khi đơn quá hạn, hệ thống lưu trạng thái hết hạn, nhả chỗ và đánh dấu QR cần hủy trong cùng giao dịch. Job `cancel-expired-order-qr` chạy mỗi phút, chỉ xóa dấu sau khi payOS xác nhận hoặc đơn đã chuyển trạng thái.
+
+Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng một giao dịch PostgreSQL. Tin nhắn lớp có chọn email và lời nhắc hết hạn gói đưa ID thông báo vào Hangfire. Worker chờ giao dịch ghi hoàn tất trước khi đọc người nhận và nội dung. Resend nhận khóa idempotency theo ID thông báo. SMTP dùng Message-ID ổn định. Ở Development, khi tắt worker và chọn Pickup, thư được ghi vào hộp thư cục bộ.
 
 ### Lưu trữ ảnh nội bộ (`POST /api/uploads/images`)
 
@@ -44,7 +54,7 @@ Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ s�
 
 ---
 
-## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.4-2026-12-08)
+## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.5-2026-12-09)
 
 | Hạng mục | Quy ước đã chốt | Lý do |
 |---|---|---|

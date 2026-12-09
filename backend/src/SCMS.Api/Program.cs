@@ -7,6 +7,7 @@ using SCMS.Api.Authentication;
 using SCMS.Api.Email;
 using SCMS.Api.Hosting;
 using SCMS.Api.Middleware;
+using SCMS.Api.Notifications;
 using SCMS.Api.OpenApi;
 using SCMS.Api.Payments;
 using SCMS.Api.Uploads;
@@ -145,6 +146,8 @@ if (!app.Environment.IsDevelopment())
             app.Environment.EnvironmentName);
     }
 }
+
+app.RegisterCenterJobs();
 
 // One-time CLI helpers for Gemini File Search (100% C#):
 //   dotnet run --project backend/src/SCMS.Api -- --manage-knowledge

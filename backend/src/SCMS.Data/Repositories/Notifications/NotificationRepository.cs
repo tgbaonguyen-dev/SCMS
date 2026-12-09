@@ -41,6 +41,10 @@ public class NotificationRepository : INotificationRepository
         return (items, totalCount, unreadCount);
     }
 
+    public Task<NotificationEmailRow?> GetEmailAsync(long id, CancellationToken ct) =>
+        _db.Notifications.AsNoTracking().Where(n => n.Id == id)
+            .Select(n => new NotificationEmailRow(n.User.Email, n.Title, n.Content)).SingleOrDefaultAsync(ct);
+
     public Task<Notification?> GetByIdForUserAsync(long id, int userId, CancellationToken ct = default)
     {
         return _db.Notifications.FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId, ct);

@@ -33,6 +33,11 @@ internal sealed class PaymentRecurringJobsHostedService : BackgroundService
                     Cron.Minutely);
 
                 _recurringJobManager.AddOrUpdate<PaymentMaintenanceService>(
+                    "cancel-expired-order-qr",
+                    job => job.CancelExpiredQrAsync(CancellationToken.None),
+                    Cron.Minutely);
+
+                _recurringJobManager.AddOrUpdate<PaymentMaintenanceService>(
                     "reconcile-payment-orders",
                     job => job.ReconcileOrdersAsync(CancellationToken.None),
                     Cron.MinuteInterval(5));

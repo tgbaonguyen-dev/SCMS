@@ -45,6 +45,9 @@ public sealed class ResendEmailSender : IEmailSender
         return SendAsync(email, "Kinetra | Hướng dẫn kích hoạt tài khoản", text, attachments: null, ct);
     }
 
+    public Task SendNotificationAsync(long id, string email, string title, string content, CancellationToken ct)
+        => SendAsync(email, title, content, null, ct, $"notification-{id}");
+
     public Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf, CancellationToken ct = default)
     {
         string text = $"Thanh toán đã được ghi nhận. Biên nhận {receiptNo}, số tiền {amount:N0} VND. " +
@@ -61,7 +64,7 @@ public sealed class ResendEmailSender : IEmailSender
         string subject,
         string text,
         ResendAttachment[]? attachments,
-        CancellationToken ct)
+        CancellationToken ct, string? idempotencyKey = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -88,6 +91,7 @@ public sealed class ResendEmailSender : IEmailSender
             };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
             request.Headers.Add("Accept", "application/json");
+            if (idempotencyKey != null) request.Headers.Add("Idempotency-Key", idempotencyKey);
 
             using HttpResponseMessage response = await _http.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode)

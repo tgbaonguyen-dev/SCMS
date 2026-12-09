@@ -115,8 +115,23 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
 
   test('Member changes login email via M03 modal using Pickup OTP and logs in with new email', async ({ page, request }) => {
     const unique = Date.now()
-    const originalEmail = 'member.linh@kinetra.local'
+    const originalEmail = `e2e.member.${unique}@kinetra.local`
     const newEmail = `linh.changed.${unique}@kinetra.local`
+
+    const profile = { fullName: 'Lê Thanh Linh', dateOfBirth: '2000-01-01', gender: 'FEMALE' }
+    const register = `${E2E_API_BASE_URL}/api/auth/register`
+    const password = SEEDED_ACCOUNTS.member.password
+    await expect(await request.post(`${register}/send-otp`, {
+      data: { ...profile, email: originalEmail },
+    })).toBeOK()
+    const verified = await request.post(`${register}/verify-otp`, {
+      data: { email: originalEmail, otpCode: readLatestOtpFromPickup(originalEmail) },
+    })
+    await expect(verified).toBeOK()
+    const { verificationToken } = await verified.json()
+    await expect(await request.post(`${register}/complete`, {
+      data: { ...profile, verificationToken, password, confirmPassword: password, aiConsent: false },
+    })).toBeOK()
 
     try {
       await loginViaUi(page, { email: originalEmail, password: SEEDED_ACCOUNTS.member.password, homePath: '/member' })

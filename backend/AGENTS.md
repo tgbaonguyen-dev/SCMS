@@ -57,7 +57,7 @@ Health endpoints: `/health` only says the process is up (no database call, used 
 
 ## Agreed direction
 
-Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.4-2026-12-08/scms.dbml` (always use the latest `docs/db/v*/` folder):
+Recorded in `docs/design/DESIGN.md`, `docs/HANDOFF.md` §6, and `docs/db/v1.5-2026-12-09/scms.dbml` (always use the latest `docs/db/v*/` folder):
 
 - 3-layer `Api → Business → Data` plus a shared `Domain` project; shared code goes in a `Common` folder of an existing project (no Contracts/BuildingBlocks projects). Business is foldered by domain (Identity, Membership, Scheduling, Payments, Training, Support, AI, Reporting, Notifications, Audit).
 - ASP.NET Core 10 (.NET 8 left support in November 2026), EF Core + Npgsql, PostgreSQL 17, Hangfire (PostgreSQL storage, also handles Email retry queue), JWT + refresh tokens, FluentValidation, Serilog, Swagger, ClosedXML, QuestPDF, xUnit + Testcontainers, Docker Compose. No Redis.
