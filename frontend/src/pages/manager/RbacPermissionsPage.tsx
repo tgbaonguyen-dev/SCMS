@@ -42,7 +42,7 @@ function PermissionSwitch({
   cell, label, onChange,
 }: { cell: PermissionCell; label: string; onChange: (enabled: boolean) => void }) {
   return (
-    <label className="inline-flex items-center gap-2">
+    <label className="relative inline-flex items-center gap-2">
       <input
         className="peer sr-only"
         type="checkbox"
