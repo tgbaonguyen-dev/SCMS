@@ -71,7 +71,7 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
       }))
 }
 
-const clock = (minutes: number) =>
+export const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.round(minutes % 60)).padStart(2, '0')}`
 
 /** Legend of the sports actually on screen; sports sharing a colour share one entry. */

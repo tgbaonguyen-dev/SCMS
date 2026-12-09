@@ -1,25 +1,19 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementFilters, ManagementHeading } from '@/components/management/ManagementTable'
 import { managementControl } from '@/components/management/managementPresentation'
-import { Button } from '@/components/ui/Button'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures } from '@/features/catalog/api/closureApi'
 import { useFormInstance } from '@/features/catalog/hooks/useFormInstance'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { listActiveCoaches, listSessions } from '@/features/scheduling/api/classManagementApi'
+import { CalendarLegend } from '@/features/scheduling/components/CalendarLegend'
+import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
 import { SessionPanel } from '@/features/scheduling/components/SessionPanel'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
 import { BLOCKED_THEME, closureEntries, sessionEntry, sportLegend } from '@/features/scheduling/utils/calendarEntries'
 import { useToast } from '@/hooks/useToast'
-import {
-  addDaysIso,
-  formatDateVn,
-  maskVnDateInput,
-  startOfWeekIso,
-  todayIsoVn,
-  vnDisplayToIsoDate,
-} from '@/utils/date'
+import { addDaysIso, formatDateVn, startOfWeekIso, todayIsoVn } from '@/utils/date'
 
 type View = 'room' | 'coach'
 
@@ -28,8 +22,6 @@ export function CenterSchedulePage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeekIso(todayIsoVn()))
   const [view, setView] = useState<View>('room')
   const [resourceId, setResourceId] = useState('')
-  const [jump, setJump] = useState('')
-  const [jumpError, setJumpError] = useState(false)
   const dialog = useFormInstance<{ classId: number; sessionId: number }>()
   const [saving, setSaving] = useState(false)
   const weekEnd = addDaysIso(weekStart, 6)
@@ -77,35 +69,17 @@ export function CenterSchedulePage() {
     change()
   }
 
-  function goTo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const date = vnDisplayToIsoDate(jump)
-    setJumpError(!date)
-    if (date) show(() => setWeekStart(startOfWeekIso(date)))
-  }
-
   return (
     <>
       <ManagementHeading title="Lịch trung tâm"
         description="Buổi học của mọi lớp đã mở theo tuần. Chọn một buổi để dời lịch, đổi người dạy hoặc hủy." />
       <section aria-label="Điều hướng và bộ lọc lịch"
         className="flex flex-col gap-3 rounded border border-border-default bg-bg-surface p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" className="px-3 py-2.5" onClick={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}>Tuần trước</Button>
-            <p role="status" className="text-sm font-semibold text-text-primary max-sm:order-first max-sm:w-full">
-              {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
-            </p>
-            <Button variant="secondary" className="px-3 py-2.5" onClick={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}>Tuần sau</Button>
-            <Button variant="ghost" className="px-3 py-2.5" onClick={() => show(() => setWeekStart(startOfWeekIso(today)))}>Tuần này</Button>
-          </div>
-          <form noValidate onSubmit={goTo} className="flex items-center gap-2">
-            <input aria-label="Đi tới ngày" placeholder="dd/mm/yyyy" inputMode="numeric" aria-invalid={jumpError}
-              className={`${managementControl} w-[140px] ${jumpError ? 'border-status-danger' : ''}`} value={jump}
-              onChange={(event) => { setJump(maskVnDateInput(event.target.value)); setJumpError(false) }} />
-            <Button type="submit" variant="secondary" className="px-3 py-2.5">Đi tới</Button>
-          </form>
-        </div>
+        <CalendarNavigator unit="Tuần" title={`${formatDateVn(weekStart)} – ${formatDateVn(weekEnd)}`}
+          onPrevious={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}
+          onNext={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}
+          onCurrent={() => show(() => setWeekStart(startOfWeekIso(today)))}
+          onJump={(date) => show(() => setWeekStart(startOfWeekIso(date)))} />
         <div className="flex flex-wrap items-center gap-3">
           <ManagementFilters<View> label="Chế độ xem lịch" value={view}
             onChange={(next) => show(() => { setView(next); setResourceId('') })}
@@ -153,20 +127,9 @@ export function CenterSchedulePage() {
       {sessions && entries.length > 0 && (
         <>
           <WeekCalendar label="Lịch tuần theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border-default bg-bg-surface px-4 py-2.5 text-xs">
-            <ul aria-label="Chú giải màu" className="flex flex-wrap gap-x-4 gap-y-1 text-text-secondary">
-              {[...sportLegend(sessions), ...(blocks.length ? [{ color: BLOCKED_THEME.dotColor, label: 'Chặn phòng' }] : [])]
-                .map((item) => (
-                  <li key={item.label} className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: item.color }} />
-                    {item.label}
-                  </li>
-                ))}
-            </ul>
-            <p className="text-text-muted">
-              {sessions.length} buổi lớp{blockCount ? ` · ${blockCount} khung chặn phòng` : ''}
-            </p>
-          </div>
+          <CalendarLegend
+            items={[...sportLegend(sessions), ...(blocks.length ? [{ color: BLOCKED_THEME.dotColor, label: 'Chặn phòng' }] : [])]}
+            summary={`${sessions.length} buổi lớp${blockCount ? ` · ${blockCount} khung chặn phòng` : ''}`} />
         </>
       )}
     </>
