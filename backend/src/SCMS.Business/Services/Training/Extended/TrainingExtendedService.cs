@@ -9,6 +9,7 @@ using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Notifications;
 using SCMS.Business.Services.Training.Core;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Scheduling;
@@ -36,6 +37,7 @@ public class TrainingExtendedService : ITrainingExtendedService
     private readonly IValidator<SendCoachMessageRequest> _messageValidator;
     private readonly ILogger<TrainingExtendedService> _logger;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly INotificationEmailQueue? _emailQueue;
 
     public TrainingExtendedService(
         ITrainingExtendedRepository extendedRepository,
@@ -49,7 +51,8 @@ public class TrainingExtendedService : ITrainingExtendedService
         IValidator<SaveBodyMeasurementRequest> bodyValidator,
         IValidator<SendCoachMessageRequest> messageValidator,
         ILogger<TrainingExtendedService> logger,
-        IPermissionChecker? permissionChecker = null)
+        IPermissionChecker? permissionChecker = null,
+        INotificationEmailQueue? emailQueue = null)
     {
         _extendedRepository = extendedRepository;
         _coreRepository = coreRepository;
@@ -62,6 +65,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         _bodyValidator = bodyValidator;
         _messageValidator = messageValidator;
         _logger = logger;
+        _emailQueue = emailQueue;
         _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
     }
 
@@ -175,7 +179,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
 
         _extendedRepository.AddMessage(message);
-        _extendedRepository.AddNotifications(recipientIds.Select(uid => new Notification
+        var notifications = recipientIds.Select(uid => new Notification
         {
             UserId = uid,
             EventType = request.IsHomework ? "COACH_HOMEWORK" : "COACH_MESSAGE",
@@ -183,10 +187,17 @@ public class TrainingExtendedService : ITrainingExtendedService
             Content = message.Content,
             Link = $"/member/my-classes/{classId}",
             CreatedAt = now
-        }));
-
-        // TODO: enqueue email delivery when message.SendEmail is true once shared notification email sender / Hangfire job merges.
-        await _unitOfWork.SaveChangesAsync(ct);
+        }).ToList();
+        _extendedRepository.AddNotifications(notifications);
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.SaveChangesAsync(token);
+            if (request.SendEmail)
+            {
+                var queue = _emailQueue ?? throw new InvalidOperationException("Notification email queue is required.");
+                foreach (var notification in notifications) await queue.EnqueueAsync(notification.Id, token);
+            }
+        }, ct);
 
         _logger.LogInformation("Coach {CoachId} sent message {MessageId} to {Count} members in class {ClassId}",
             _currentUser.UserId, message.Id, recipientIds.Count, classId);
