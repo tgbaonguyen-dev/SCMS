@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Printer } from 'lucide-react'
+import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { AnimatedNumber, AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { KpiGridSkeleton, TableCardSkeleton } from '@/components/ui/Skeleton'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
@@ -12,6 +17,7 @@ import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn, formatTimeVn, todayIso } from '@/utils/date'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface ReceptionCashSummaryPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -91,25 +97,23 @@ export function ReceptionCashSummaryPage({
   return (
     <ReceptionPortalLayout
       activeNav="cash-summary"
-      badgeText="CHỐT QUỸ TIỀN MẶT TRONG NGÀY"
-      title="Chốt quỹ tiền mặt cá nhân"
-      subtitle="Tổng hợp số tiền mặt và danh sách toàn bộ giao dịch bạn tự thu tại quầy trong ngày để đối chiếu và bàn giao cuối ca."
+      title="Chốt Quỹ Ngày"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
         <div className="flex flex-wrap items-end gap-[10px]">
           <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-            <span>Ngày chốt quỹ</span>
-            <input
-              type="date"
+            <span className="whitespace-nowrap">Ngày chốt quỹ</span>
+            <DatePicker
               value={summary?.date ?? date}
               readOnly
-              className="h-[38px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+              className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
             />
           </label>
           <Button
             type="button"
             variant="secondary"
+            className="whitespace-nowrap"
             isLoading={isLoading}
             loadingText="Đang tải..."
             onClick={() => {
@@ -118,7 +122,7 @@ export function ReceptionCashSummaryPage({
           >
             Làm mới
           </Button>
-          <Button type="button" variant="primary" onClick={() => window.print()}>
+          <Button type="button" variant="primary" className="whitespace-nowrap" onClick={() => window.print()}>
             In bảng kê chốt quỹ
           </Button>
         </div>
@@ -129,116 +133,142 @@ export function ReceptionCashSummaryPage({
           <InlineBanner variant="error" title="Không tải được chốt quỹ" description={errorMsg} />
         )}
 
-        {/* Summary KPI Strip */}
-        <section className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
-          <div className="rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            <p className="font-sans text-[12px] uppercase tracking-[0.4px] text-text-muted">
-              Nhân viên thu / Ngày
-            </p>
-            <p className="mt-[8px] font-display text-[22px] font-bold text-text-primary">
-              {summary?.collectorName || session?.user.fullName || 'Lễ tân'}
-            </p>
-            <p className="mt-[4px] font-mono text-[12px] text-text-secondary">{formatDateVn(date)}</p>
-          </div>
+        {isLoading && !summary ? (
+          <>
+            <KpiGridSkeleton count={3} />
+            <section className="flex flex-col gap-[14px]">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+                Chi tiết giao dịch tiền mặt trong ngày
+              </h2>
+              <TableCardSkeleton columns={5} rows={4} label="Đang tải dữ liệu chốt quỹ..." />
+            </section>
+          </>
+        ) : (
+          <>
+            {/* Unified Hairline Telemetry Strip */}
+            <motion.section
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24 }}
+              className="grid grid-cols-1 divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            >
+              <div className="flex flex-col justify-between p-5">
+                <p className="font-sans text-[12px] font-medium text-text-muted">
+                  Nhân viên thu
+                </p>
+                <p className="mt-2 font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
+                  {summary?.collectorName || session?.user.fullName || 'Lễ tân'}
+                </p>
+                <p className="mt-1 whitespace-nowrap font-mono text-[12px] tabular-nums text-text-secondary">
+                  {formatDateVn(date)}
+                </p>
+              </div>
 
-          <div className="rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            <p className="font-sans text-[12px] uppercase tracking-[0.4px] text-text-muted">
-              Số giao dịch tiền mặt
-            </p>
-            <p className="mt-[8px] font-display text-[32px] font-bold text-text-primary">
-              {summary ? summary.transactionCount : '—'}
-            </p>
-            <p className="mt-[4px] font-sans text-[12px] text-text-secondary">
-              Chỉ tính các biên nhận tiền mặt đang hiệu lực
-            </p>
-          </div>
+              <div className="flex flex-col justify-between p-5">
+                <p className="font-sans text-[12px] font-medium text-text-muted">
+                  Số giao dịch tiền mặt
+                </p>
+                <p className="mt-2 whitespace-nowrap font-display text-[30px] font-bold tabular-nums leading-none text-text-primary">
+                  {summary ? <AnimatedNumber value={summary.transactionCount} /> : '—'}
+                </p>
+                <p className="mt-1 font-sans text-[12px] text-text-muted">
+                  Biên nhận thu tiền mặt trong ca
+                </p>
+              </div>
 
-          <div className="rounded-[8px] border border-brand-orange/40 bg-bg-surface p-[20px]">
-            <p className="font-sans text-[12px] uppercase tracking-[0.4px] text-brand-orange">
-              Tổng tiền mặt phải bàn giao
-            </p>
-            <p className="mt-[8px] font-display text-[30px] font-bold text-emerald-400">
-              {summary ? formatVnd(summary.totalCashVnd) : '—'}
-            </p>
-            <p className="mt-[4px] font-sans text-[12px] text-text-secondary">
-              Khớp số liệu đối soát doanh thu tiền mặt
-            </p>
-          </div>
-        </section>
+              <div className="flex flex-col justify-between p-5">
+                <p className="font-sans text-[12px] font-medium text-brand-orange">
+                  Tổng tiền mặt phải bàn giao
+                </p>
+                <p className="mt-2 whitespace-nowrap font-display text-[30px] font-bold tabular-nums leading-none text-emerald-400">
+                  {summary ? <AnimatedVnd value={summary.totalCashVnd} /> : '—'}
+                </p>
+                <p className="mt-1 font-sans text-[12px] text-text-muted">
+                  Đối chiếu trực tiếp cuối ngày
+                </p>
+              </div>
+            </motion.section>
 
-        {/* Transactions Table */}
-        <section className="rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-          <h2 className="mb-[14px] font-display text-[20px] font-bold uppercase text-text-primary">
-            Chi tiết giao dịch tiền mặt trong ngày
-          </h2>
+            {/* Transactions Table */}
+            <section className="flex flex-col gap-[14px]">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+                Chi tiết giao dịch tiền mặt trong ngày
+              </h2>
 
-          {isLoading ? (
-            <p className="py-[24px] text-center font-sans text-[14px] text-text-muted">
-              Đang tải dữ liệu chốt quỹ...
-            </p>
-          ) : !summary || summary.transactions.length === 0 ? (
-            <p className="py-[24px] text-center font-sans text-[14px] text-text-muted">
-              Chưa ghi nhận giao dịch tiền mặt nào trong ngày {formatDateVn(date)}.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left font-sans text-[13px]">
-                <thead>
-                  <tr className="border-b border-border-default text-[11px] uppercase tracking-[0.5px] text-text-muted">
-                    <th className="py-[10px] pr-[12px]">Giờ thu</th>
-                    <th className="py-[10px] px-[10px]">Mã đơn / Biên nhận</th>
-                    <th className="py-[10px] px-[10px]">Học viên</th>
-                    <th className="py-[10px] px-[10px]">Nội dung</th>
-                    <th className="py-[10px] px-[10px] text-right">Số tiền mặt</th>
-                    <th className="py-[10px] pl-[10px] text-right">Biên nhận</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {summary.transactions.map((tx) => (
-                    <tr key={`${tx.orderId}-${tx.invoiceId ?? 0}`}>
-                      <td className="py-[12px] pr-[12px] font-mono text-[12px] text-text-secondary">
-                        {formatTimeVn(tx.paidAt)}
-                      </td>
-                      <td className="py-[12px] px-[10px]">
-                        <p className="font-mono font-semibold text-brand-orange">{tx.orderCode}</p>
-                        {tx.invoiceCode && (
-                          <p className="font-mono text-[11px] text-text-muted">{tx.invoiceCode}</p>
-                        )}
-                      </td>
-                      <td className="py-[12px] px-[10px]">
-                        <p className="font-medium text-text-primary">{tx.memberName}</p>
-                        <p className="font-mono text-[11px] text-text-muted">{tx.memberCode}</p>
-                      </td>
-                      <td className="py-[12px] px-[10px] text-text-secondary">
-                        {tx.itemDescription}
-                      </td>
-                      <td className="py-[12px] px-[10px] text-right font-display text-[16px] font-bold text-emerald-400">
-                        {formatVnd(tx.amountVnd)}
-                      </td>
-                      <td className="py-[12px] pl-[10px] text-right">
-                        {tx.invoiceId ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            isLoading={downloadingId === tx.invoiceId}
-                            loadingText="Đang tải..."
-                            onClick={() => {
-                              void handleDownloadInvoice(tx.invoiceId!, tx.invoiceCode)
-                            }}
-                          >
-                            In PDF
-                          </Button>
-                        ) : (
-                          <span className="text-[12px] text-text-muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+              {isLoading ? (
+                <TableCardSkeleton columns={5} rows={4} label="Đang tải dữ liệu chốt quỹ..." />
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
+                  {!summary || summary.transactions.length === 0 ? (
+                    <p className="px-4 py-[24px] text-center font-sans text-[14px] text-text-muted">
+                      Chưa ghi nhận giao dịch tiền mặt nào trong ngày {formatDateVn(date)}.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-sans text-[13px]">
+                        <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
+                          <tr>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ thu</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn / Biên nhận</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
+                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền mặt</th>
+                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Biên nhận</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.05]">
+                          {summary.transactions.map((tx) => (
+                            <tr
+                              key={`${tx.orderId}-${tx.invoiceId ?? 0}`}
+                              className="transition-colors hover:bg-white/[0.03]"
+                            >
+                              <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
+                                {formatTimeVn(tx.paidAt)}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3">
+                                <p className="font-mono font-semibold text-brand-orange">{tx.orderCode}</p>
+                                {tx.invoiceCode && (
+                                  <p className="font-mono text-[11px] text-text-muted">{tx.invoiceCode}</p>
+                                )}
+                              </td>
+                              <td className="px-4 py-3">
+                                <p className="whitespace-nowrap font-medium text-text-primary">{tx.memberName}</p>
+                                <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{tx.memberCode}</p>
+                              </td>
+                              <td className="min-w-[200px] px-4 py-3 text-text-secondary">
+                                {tx.itemDescription}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-emerald-400">
+                                {formatVnd(tx.amountVnd)}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right">
+                                {tx.invoiceId ? (
+                                  <TableActionGroup>
+                                    <TableIconAction
+                                      label="In PDF"
+                                      aria-label="In PDF"
+                                      disabled={downloadingId === tx.invoiceId}
+                                      icon={<Printer className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => {
+                                        void handleDownloadInvoice(tx.invoiceId!, tx.invoiceCode)
+                                      }}
+                                    />
+                                  </TableActionGroup>
+                                ) : (
+                                  <span className="text-[12px] text-text-muted">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </ReceptionPortalLayout>
   )

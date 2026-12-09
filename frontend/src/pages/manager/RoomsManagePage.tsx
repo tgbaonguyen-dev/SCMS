@@ -1,9 +1,17 @@
 import { useCallback, useState } from 'react'
+import { Eye, PauseCircle, Pencil, PlayCircle } from 'lucide-react'
+import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { ManagementHeading, ManagementPagination } from '@/components/management/ManagementTable'
+import {
+  ManagementHeading,
+  ManagementPagination,
+  TableActionGroup,
+  TableIconAction,
+} from '@/components/management/ManagementTable'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { CardGridSkeleton } from '@/components/ui/Skeleton'
 import { getRoom, listAll, listRooms, listSports, updateRoom } from '@/features/catalog/api/catalogApi'
 import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
 import { CatalogFilterBar, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
@@ -17,9 +25,11 @@ import { toRoomInput } from '@/features/catalog/schemas/catalogRecords'
 import type { RoomListItemDto } from '@/features/catalog/types/catalog.types'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
+import { Select } from '@/components/ui/Select'
 
-function RoomCard({ room, busy, onDetail, onEdit, onStatus }: {
+function RoomCard({ room, index, busy, onDetail, onEdit, onStatus }: {
   room: RoomListItemDto
+  index: number
   busy: boolean
   onDetail: () => void
   onEdit: () => void
@@ -30,23 +40,66 @@ function RoomCard({ room, busy, onDetail, onEdit, onStatus }: {
   const active = room.status === 'ACTIVE'
 
   return (
-    <li className="flex min-w-0 flex-col overflow-hidden rounded border border-border-divider bg-[#14161b]">
-      <RoomImage src={room.imageUrls[0]} alt="" className="h-[140px] w-full" />
-      <div className="flex grow flex-col gap-2 p-4 text-xs">
-        <h2 className="break-words font-display text-[15px] font-bold leading-tight">{room.name}</h2>
-        <StatusDot tone={active ? 'success' : 'muted'} textClassName="text-text-secondary" label={active ? 'Hoạt động' : 'Ngừng sử dụng'} />
-        <p className="text-text-secondary">Môn: {room.sports.map((sport) => sport.name).join(', ') || '—'}</p>
-        <p className="text-text-muted">
-          Sức chứa: {room.capacity} người · {total} thiết bị{broken > 0 && ` (${broken} đang hỏng)`}
-        </p>
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          <Button variant="secondary" aria-label={`Chi tiết phòng ${room.name}`} onClick={onDetail}>Chi tiết</Button>
-          <Button variant="secondary" aria-label={`Sửa phòng ${room.name}`} onClick={onEdit}>Sửa</Button>
-          <Button variant="ghost" disabled={busy} aria-label={`${active ? 'Ngừng sử dụng' : 'Sử dụng lại'} phòng ${room.name}`}
-            onClick={onStatus}>{active ? 'Ngừng sử dụng' : 'Sử dụng lại'}</Button>
+    <motion.li
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.24) }}
+      className="h-full min-w-0"
+    >
+      <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md transition-colors hover:border-white/[0.16]">
+        <RoomImage src={room.imageUrls[0]} alt="" className="aspect-[16/10] w-full shrink-0" />
+        <div className="flex min-w-0 grow flex-col gap-2.5 p-4 text-xs">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="min-w-0 break-words font-display text-[15px] font-bold leading-snug text-text-primary">
+              {room.name}
+            </h2>
+            <StatusDot
+              tone={active ? 'success' : 'muted'}
+              textClassName="shrink-0 whitespace-nowrap text-text-secondary"
+              label={active ? 'Hoạt động' : 'Ngừng sử dụng'}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="truncate text-text-secondary">
+              Môn: {room.sports.map((sport) => sport.name).join(', ') || '—'}
+            </p>
+            <p className="tabular-nums text-text-muted">
+              Sức chứa: {room.capacity} người · {total} thiết bị{broken > 0 && ` (${broken} đang hỏng)`}
+            </p>
+          </div>
+          <div className="mt-auto flex items-center justify-end border-t border-white/[0.07] pt-3">
+            <TableActionGroup>
+              <TableIconAction
+                label={`Chi tiết phòng ${room.name}`}
+                aria-label={`Chi tiết phòng ${room.name}`}
+                icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                onClick={onDetail}
+              />
+              <TableIconAction
+                label={`Sửa phòng ${room.name}`}
+                aria-label={`Sửa phòng ${room.name}`}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                onClick={onEdit}
+              />
+              <TableIconAction
+                label={`${active ? 'Ngừng sử dụng' : 'Sử dụng lại'} phòng ${room.name}`}
+                aria-label={`${active ? 'Ngừng sử dụng' : 'Sử dụng lại'} phòng ${room.name}`}
+                tone={active ? 'default' : 'accent'}
+                disabled={busy}
+                icon={
+                  active ? (
+                    <PauseCircle className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <PlayCircle className="h-4 w-4" aria-hidden="true" />
+                  )
+                }
+                onClick={onStatus}
+              />
+            </TableActionGroup>
+          </div>
         </div>
-      </div>
-    </li>
+      </article>
+    </motion.li>
   )
 }
 
@@ -86,48 +139,51 @@ export function RoomsManagePage() {
 
   return (
     <>
-      <ManagementHeading title="Quản lý phòng tập"
-        description="Không gian tập, môn được phép tổ chức, sức chứa tối đa, thiết bị và lịch chặn phòng."
+      <ManagementHeading title="Phòng Tập"
         action={<Button onClick={() => form.open({})}>Thêm phòng mới</Button>} />
-      <CatalogFilterBar label="Tìm phòng" placeholder="Tìm theo tên, loại hoặc vị trí…" searchText={list.searchText}
-        onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
-        <select aria-label="Lọc theo môn" className={managementControl} value={list.query.sportId ?? ''}
-          onChange={(event) => list.setFilter({ sportId: event.target.value ? Number(event.target.value) : undefined })}>
-          <option value="">Tất cả môn</option>
-          {sports.resource.status === 'ready' && sports.resource.data.map((sport) => <option key={sport.id} value={sport.id}>{sport.name}</option>)}
-        </select>
-        <select aria-label="Trạng thái phòng" className={managementControl} value={list.query.status}
-          onChange={(event) => list.setFilter({ status: event.target.value })}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE">Hoạt động</option>
-          <option value="INACTIVE">Ngừng sử dụng</option>
-        </select>
-      </CatalogFilterBar>
+      <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
+        <CatalogFilterBar label="Tìm phòng" placeholder="Tìm theo tên, loại hoặc vị trí…" searchText={list.searchText}
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
+          <Select aria-label="Lọc theo môn" className={managementControl} value={list.query.sportId ?? ''}
+            onChange={(event) => list.setFilter({ sportId: event.target.value ? Number(event.target.value) : undefined })}>
+            <option value="">Tất cả môn</option>
+            {sports.resource.status === 'ready' && sports.resource.data.map((sport) => <option key={sport.id} value={sport.id}>{sport.name}</option>)}
+          </Select>
+          <Select aria-label="Trạng thái phòng" className={managementControl} value={list.query.status}
+            onChange={(event) => list.setFilter({ status: event.target.value })}>
+            <option value="">Tất cả trạng thái</option>
+            <option value="ACTIVE">Hoạt động</option>
+            <option value="INACTIVE">Ngừng sử dụng</option>
+          </Select>
+        </CatalogFilterBar>
+      </div>
       {sports.resource.status === 'error' && (
         <InlineBanner variant="warning" title="Chưa tải được bộ lọc môn" description={sports.resource.message}
           actionLabel="Thử lại" onAction={sports.retry} />
       )}
       <CatalogWriteError message={write.error} />
-      {list.resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải danh sách phòng…</p>}
+      {list.resource.status === 'loading' && (
+        <CardGridSkeleton count={3} columns={3} label="Đang tải danh sách phòng…" />
+      )}
       {list.resource.status === 'error' && (
         <InlineBanner variant="error" title="Không tải được danh sách phòng" description={list.resource.message}
           actionLabel="Thử lại" onAction={list.reload} />
       )}
       {list.data && !list.data.items.length && (
-        <p role="status" className="rounded border border-border-divider px-4 py-10 text-sm text-text-secondary">
+        <p role="status" className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-10 text-center text-sm text-text-secondary backdrop-blur-md">
           {list.isFiltered ? 'Không có phòng phù hợp với bộ lọc.' : 'Chưa có phòng nào.'}
         </p>
       )}
       {list.data && list.data.items.length > 0 && (
         <ul aria-label="Danh sách phòng" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 min-[90rem]:grid-cols-4">
-          {list.data.items.map((room) => (
-            <RoomCard key={`${room.id}-${room.imageUrls[0] ?? ''}`} room={room} busy={write.pending}
+          {list.data.items.map((room, index) => (
+            <RoomCard key={`${room.id}-${room.imageUrls[0] ?? ''}`} room={room} index={index} busy={write.pending}
               onDetail={() => detail.open({ roomId: room.id })} onEdit={() => form.open({ roomId: room.id })}
               onStatus={() => room.status === 'ACTIVE' ? setDeactivating(room) : setStatus(room, 'ACTIVE')} />
           ))}
         </ul>
       )}
-      <div className="overflow-hidden rounded border border-border-divider">
+      <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
         <ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />
       </div>
       {form.current && (() => {

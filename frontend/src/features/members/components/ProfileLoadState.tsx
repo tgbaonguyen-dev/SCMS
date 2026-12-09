@@ -1,4 +1,5 @@
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 
 export type ProfileLoadStatus =
   | { kind: 'loading' }
@@ -14,15 +15,7 @@ export function ProfileLoadState({
   onRetry: () => void
 }) {
   if (status.kind === 'loading') {
-    return (
-      <section
-        role="status"
-        aria-busy="true"
-        className="rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[26px] font-sans text-[14px] text-text-secondary backdrop-blur-[8px]"
-      >
-        Đang tải hồ sơ...
-      </section>
-    )
+    return <DetailPanelSkeleton sections={2} label="Đang tải hồ sơ..." />
   }
 
   return status.kind === 'empty' ? (

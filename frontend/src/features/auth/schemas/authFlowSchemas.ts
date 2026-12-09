@@ -6,6 +6,11 @@ import {
   normalizeEmail,
 } from '@/lib/validation/common'
 import { isValidVietnamPhone, normalizePhoneNumber } from '@/lib/validation/phone'
+import {
+  isValidMemberDob,
+  MAX_MEMBER_AGE,
+  MIN_MEMBER_AGE,
+} from '@/features/members/schemas/memberProfileValidation'
 import type {
   ChangePasswordErrors,
   ChangePasswordValues,
@@ -44,6 +49,8 @@ export function validateRegisterInfo(values: RegisterInfoValues): {
     errors.dateOfBirth = 'Vui lòng chọn ngày sinh.'
   } else if (!isPastOrTodayDate(values.dateOfBirth)) {
     errors.dateOfBirth = 'Ngày sinh không được ở tương lai.'
+  } else if (!isValidMemberDob(values.dateOfBirth)) {
+    errors.dateOfBirth = `Độ tuổi đăng ký hợp lệ từ ${MIN_MEMBER_AGE} đến ${MAX_MEMBER_AGE} tuổi.`
   }
 
   if (!values.gender) {

@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { Eye, Pencil, X } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -7,6 +8,8 @@ import {
   ManagementPagination,
   ManagementTable,
   ManagementTableState,
+  TableActionGroup,
+  TableIconAction,
 } from '@/components/management/ManagementTable'
 import {
   managementCell,
@@ -43,6 +46,8 @@ import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatDateTimeVn, formatDateVn, formatTimeVn, todayIsoVn } from '@/utils/date'
 import { CLOSURE_STATUS_META, CLOSURE_TYPE_META, getEnumMeta } from '@/utils/enumLabels'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 const columns = [
   'Phòng & loại chặn',
@@ -173,7 +178,7 @@ function RoomClosureFormDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CatalogField label="Phòng tập" required>
             {(field) => (
-              <select
+              <Select
                 {...field}
                 value={roomId}
                 disabled={Boolean(closure) || pending}
@@ -188,13 +193,13 @@ function RoomClosureFormDialog({
                     {r.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </CatalogField>
 
           <CatalogField label="Loại chặn phòng" required>
             {(field) => (
-              <select
+              <Select
                 {...field}
                 value={closureType}
                 disabled={pending}
@@ -203,7 +208,7 @@ function RoomClosureFormDialog({
                 <option value="MAINTENANCE">Bảo trì</option>
                 <option value="EVENT">Sự kiện</option>
                 <option value="OTHER">Khác</option>
-              </select>
+              </Select>
             )}
           </CatalogField>
         </div>
@@ -211,9 +216,8 @@ function RoomClosureFormDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CatalogField label="Ngày bắt đầu" required>
             {(field) => (
-              <input
+              <DatePicker
                 {...field}
-                type="date"
                 value={startDate}
                 disabled={pending}
                 onChange={(e) => {
@@ -242,9 +246,8 @@ function RoomClosureFormDialog({
 
           <CatalogField label="Ngày kết thúc" required>
             {(field) => (
-              <input
+              <DatePicker
                 {...field}
-                type="date"
                 value={endDate}
                 min={startDate || undefined}
                 disabled={pending}
@@ -287,7 +290,7 @@ function RoomClosureFormDialog({
         </CatalogField>
 
         {/* Step 1: Preview conflicting sessions before saving */}
-        <div className="flex flex-col gap-2 rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
+        <div className="flex flex-col gap-2 rounded-[8px] border border-white/[0.08] bg-white/[0.03] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-text-primary">
               Bước 1 · Kiểm tra buổi học trùng lịch
@@ -406,17 +409,16 @@ export function RoomClosuresPage() {
   return (
     <>
       <ManagementHeading
-        title="Chặn phòng tập"
-        description="Lập lịch chặn phòng cho bảo trì hoặc sự kiện, xem trước và xử lý các buổi học bị trùng lịch."
+        title="Chặn Phòng"
         action={
           <Button onClick={() => setEditing({ open: true })}>Tạo lịch chặn phòng</Button>
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border-default bg-bg-surface p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           <span>Phòng tập</span>
-          <select
+          <Select
             aria-label="Lọc theo phòng tập"
             className={managementControl}
             value={roomFilter ?? ''}
@@ -431,14 +433,13 @@ export function RoomClosuresPage() {
                 {r.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           <span>Từ ngày</span>
-          <input
+          <DatePicker
             aria-label="Từ ngày"
-            type="date"
             className={managementControl}
             value={fromDate}
             onChange={(e) => {
@@ -450,9 +451,8 @@ export function RoomClosuresPage() {
 
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           <span>Đến ngày</span>
-          <input
+          <DatePicker
             aria-label="Đến ngày"
-            type="date"
             min={fromDate || undefined}
             className={managementControl}
             value={toDate}
@@ -497,69 +497,75 @@ export function RoomClosuresPage() {
             const isActive = closure.status === 'ACTIVE'
             return (
               <tr key={closure.id} className={managementRow}>
-                <td className={managementCell}>
+                <td className={`${managementCell} whitespace-nowrap`}>
                   <span className="block font-semibold text-text-primary">{closure.roomName}</span>
                   <span className="block text-xs text-text-muted">{typeMeta.label}</span>
                 </td>
-                <td className={`${managementCell} whitespace-nowrap`}>
+                <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
                   <span className="block">{formatDateTimeVn(closure.startsAt)}</span>
                   <span className="block text-xs text-text-muted">
                     đến {formatDateTimeVn(closure.endsAt)}
                   </span>
                 </td>
-                <td className={`${managementCell} max-w-[240px]`}>
+                <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
                   <span className="line-clamp-2 text-text-secondary">
                     {closure.reason || '—'}
                   </span>
                 </td>
-                <td className={managementCell}>
+                <td className={`${managementCell} whitespace-nowrap`}>
                   {!isActive ? (
                     <span className="text-text-muted">—</span>
                   ) : closure.pendingAffectedSessionCount > 0 ? (
                     <StatusDot
                       tone="warning"
+                      textClassName="whitespace-nowrap"
                       label={`Cần xử lý ${closure.pendingAffectedSessionCount} buổi`}
                     />
                   ) : (
-                    <StatusDot tone="success" label="Không có buổi trùng" />
+                    <StatusDot tone="success" textClassName="whitespace-nowrap" label="Không có buổi trùng" />
                   )}
                 </td>
-                <td className={managementCell}>
+                <td className={`${managementCell} whitespace-nowrap`}>
                   <StatusDot
                     tone={isActive ? 'warning' : 'muted'}
+                    textClassName="whitespace-nowrap"
                     label={statusMeta.label}
                   />
                 </td>
-                <td className={`${managementCell} whitespace-nowrap`}>
-                  <div className="flex flex-wrap gap-2">
-                    {isActive && (
-                      <>
-                        <Button
-                          variant={closure.pendingAffectedSessionCount > 0 ? 'primary' : 'secondary'}
-                          onClick={() => setResolving(closure)}
-                        >
-                          {closure.pendingAffectedSessionCount > 0
+                <td className={`${managementCell} whitespace-nowrap text-right`}>
+                  {isActive && (
+                    <TableActionGroup>
+                      <TableIconAction
+                        label={
+                          closure.pendingAffectedSessionCount > 0
                             ? `Xử lý buổi (${closure.pendingAffectedSessionCount})`
-                            : 'Buổi ảnh hưởng'}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          aria-label={`Sửa lịch chặn ${closure.roomName}`}
-                          onClick={() => setEditing({ open: true, closure })}
-                        >
-                          Sửa
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          disabled={write.pending}
-                          aria-label={`Hủy lịch chặn ${closure.roomName}`}
-                          onClick={() => setCancelling(closure)}
-                        >
-                          Hủy chặn
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                            : 'Buổi ảnh hưởng'
+                        }
+                        aria-label={
+                          closure.pendingAffectedSessionCount > 0
+                            ? `Xử lý buổi (${closure.pendingAffectedSessionCount})`
+                            : 'Buổi ảnh hưởng'
+                        }
+                        tone={closure.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
+                        icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                        onClick={() => setResolving(closure)}
+                      />
+                      <TableIconAction
+                        label={`Sửa lịch chặn ${closure.roomName}`}
+                        aria-label={`Sửa lịch chặn ${closure.roomName}`}
+                        icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                        onClick={() => setEditing({ open: true, closure })}
+                      />
+                      <TableIconAction
+                        label={`Hủy lịch chặn ${closure.roomName}`}
+                        aria-label={`Hủy lịch chặn ${closure.roomName}`}
+                        tone="danger"
+                        disabled={write.pending}
+                        icon={<X className="h-4 w-4" aria-hidden="true" />}
+                        onClick={() => setCancelling(closure)}
+                      />
+                    </TableActionGroup>
+                  )}
                 </td>
               </tr>
             )

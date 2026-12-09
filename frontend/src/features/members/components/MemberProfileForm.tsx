@@ -6,8 +6,15 @@ import { managementControl } from '@/components/management/managementPresentatio
 import { ApiError } from '@/lib/http/httpClient'
 import { isPastOrTodayDate, isValidFullName } from '@/lib/validation/common'
 import { isValidVietnamPhone } from '@/lib/validation/phone'
+import {
+  getMemberDobBounds,
+  isValidMemberDob,
+  MAX_MEMBER_AGE,
+  MIN_MEMBER_AGE,
+} from '@/features/members/schemas/memberProfileValidation'
 import { todayIso } from '@/utils/date'
 import { updateManagedMember } from '../api/memberManagementApi'
+import { Select } from '@/components/ui/Select'
 
 export interface MemberProfileFields {
   fullName: string
@@ -24,6 +31,7 @@ function validateProfile(fields: MemberProfileFields) {
   const errors: Partial<Record<keyof MemberProfileFields, string>> = {}
   if (!isValidFullName(fields.fullName)) errors.fullName = 'Nhập họ tên từ 2 đến 100 ký tự.'
   if (!isPastOrTodayDate(fields.dateOfBirth)) errors.dateOfBirth = 'Nhập ngày sinh hợp lệ.'
+  else if (!isValidMemberDob(fields.dateOfBirth)) errors.dateOfBirth = `Thành viên cần từ ${MIN_MEMBER_AGE} đến ${MAX_MEMBER_AGE} tuổi.`
   if (!fields.gender) errors.gender = 'Chọn giới tính.'
   if (fields.phone && !isValidVietnamPhone(fields.phone)) errors.phone = 'Nhập 10 chữ số bắt đầu bằng 0.'
   if (fields.trainingGoal.trim().length > 2000) errors.trainingGoal = 'Tối đa 2.000 ký tự.'
@@ -112,10 +120,13 @@ export function MemberProfileForm({
         </div>
       )}
       <TextField label="Họ tên" required readOnly={!canEdit} value={form.fullName} error={errors.fullName} onChange={(e) => change('fullName', e.target.value)} />
-      <TextField label="Ngày sinh" type="date" required readOnly={!canEdit} max={todayIso()} value={form.dateOfBirth} error={errors.dateOfBirth} onChange={(e) => change('dateOfBirth', e.target.value)} />
+      <TextField label="Ngày sinh" type="date" required readOnly={!canEdit} min={getMemberDobBounds().min} max={getMemberDobBounds().max} value={form.dateOfBirth} error={errors.dateOfBirth} onChange={(e) => {
+        change('dateOfBirth', e.target.value)
+        setErrors((prev) => ({ ...prev, emergencyContactName: undefined, emergencyContactPhone: undefined }))
+      }} />
       <label className="grid gap-2 text-sm">
         Giới tính
-        <select
+        <Select
           aria-invalid={Boolean(errors.gender)}
           aria-describedby={errors.gender ? 'scms-member-gender-error' : undefined}
           required
@@ -128,7 +139,7 @@ export function MemberProfileForm({
           <option value="MALE">Nam</option>
           <option value="FEMALE">Nữ</option>
           <option value="OTHER">Khác</option>
-        </select>
+        </Select>
         {errors.gender && <span role="alert" id="scms-member-gender-error" className="text-xs text-status-danger">{errors.gender}</span>}
       </label>
       <TextField label="Số điện thoại" type="tel" readOnly={!canEdit} value={form.phone} error={errors.phone} onChange={(e) => change('phone', e.target.value)} />

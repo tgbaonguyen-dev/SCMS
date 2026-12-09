@@ -6,7 +6,7 @@ RUN npm ci
 COPY frontend/ ./
 ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-RUN npm run build
+RUN npx tsc -p tsconfig.app.json --noEmit && npx vite build
 
 # Stage 2: Restore and publish .NET 10 backend
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend-build
@@ -20,10 +20,11 @@ RUN dotnet restore src/SCMS.Api/SCMS.Api.csproj
 COPY backend/src/ src/
 RUN dotnet publish src/SCMS.Api/SCMS.Api.csproj -c Release -o /app/publish --no-restore
 
-# Stage 3: Minimal ASP.NET Core 10 runtime with Vietnamese PDF fonts, tzdata, and bundled SPA
+# Stage 3: Minimal ASP.NET Core 10 runtime with Vietnamese PDF fonts, GSSAPI runtime lib, tzdata, and bundled SPA.
+# Note: Container stays on the default UID so Railway mounted volumes (/data, owned by root) remain writable.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core tzdata \
+    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core libgssapi-krb5-2 tzdata \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend-build /app/publish ./

@@ -3,6 +3,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { TextField } from '@/components/ui/TextField'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
@@ -160,12 +161,13 @@ export function MembershipPlanDialog({
   }
 
   return (
-    <ManagementDialog title={title} onClose={close}>
+    <ManagementDialog title={title} compact={action.kind === 'sale' || action.kind === 'delete'} onClose={close}>
       <div className="space-y-4" aria-busy={busy}>
         {error && <InlineBanner variant="error" title="Không thể lưu thay đổi" description={error} />}
         {action.kind === 'create' && <PlanForm busy={busy} onClose={close} onSave={save} />}
-        {action.kind === 'edit' && detail.resource.status === 'loading' &&
-          <p role="status" className="text-sm text-text-secondary">Đang tải chi tiết gói…</p>}
+        {action.kind === 'edit' && detail.resource.status === 'loading' && (
+          <DetailPanelSkeleton sections={2} label="Đang tải chi tiết gói…" />
+        )}
         {detail.resource.status === 'ready' &&
           <PlanForm plan={detail.resource.data} busy={busy} onClose={close} onSave={save} />}
         {detail.resource.status === 'error' &&

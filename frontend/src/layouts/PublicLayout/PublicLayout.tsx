@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { motion } from 'motion/react'
 import boltIcon from '@/assets/icons/kinetra-bolt.svg'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
@@ -99,9 +100,8 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
       {/* TopAnnouncementBar (Figma 1:62) */}
       <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 bg-brand-orange px-4 py-1.5 font-sans text-[11px] font-semibold tracking-[0.36px] text-text-inverse uppercase sm:px-6 lg:px-[80px] lg:text-[12px]">
         <span>SUPPORT@KINETRA.VN &nbsp;/&nbsp; 1900 6868</span>
-        <span className="hidden md:inline">
-          GIỜ MỞ CỬA: &nbsp;THỨ 2 – THỨ 6 [ {weekdayText} ] &nbsp;/&nbsp; THỨ 7 – CHỦ NHẬT [{' '}
-          {weekendText} ]
+        <span>
+          GIỜ MỞ CỬA: &nbsp;T2–T6 [ {weekdayText} ] &nbsp;/&nbsp; T7–CN [ {weekendText} ]
         </span>
       </div>
 
@@ -131,11 +131,19 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.path)}
-                  className={`cursor-pointer whitespace-nowrap py-1 font-sans text-[12px] font-semibold tracking-[0.36px] uppercase transition-colors ${
+                  className={`relative cursor-pointer whitespace-nowrap py-1.5 font-sans text-[12px] font-semibold tracking-[0.36px] uppercase transition-colors ${
                     isActive ? 'text-brand-orange' : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   {item.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="public-nav-indicator"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                      className="absolute inset-x-0 -bottom-[2px] h-[2px] rounded-full bg-brand-orange"
+                    />
+                  )}
                 </button>
               )
             })}
@@ -283,92 +291,103 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
       <main className="flex-1">{children}</main>
 
       {/* Footer (Figma 1:87) */}
-      <footer className="border-t border-border-divider bg-[#050505] px-6 pt-[64px] pb-[40px] lg:px-[80px]">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-[36px]">
-          <div className="grid grid-cols-1 gap-[32px] sm:grid-cols-2 lg:grid-cols-4">
-            <div className="flex flex-col gap-[12px]">
-              <div className="flex items-center gap-[8px]">
-                <img src={boltIcon} alt="" width={18} height={18} className="shrink-0" />
-                <p className="font-display text-[22px] font-bold leading-[1.25] text-text-primary">
+      <footer className="border-t border-border-divider bg-[#060607] px-6 pt-12 pb-8 lg:px-[80px]">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1.1fr] lg:gap-10">
+            {/* Brand Column */}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <img src={boltIcon} alt="" width={16} height={16} className="shrink-0" />
+                <span className="font-display text-[19px] font-bold leading-none text-text-primary">
                   Kinetra
-                </p>
+                </span>
               </div>
-              <p className="max-w-[340px] font-sans text-[14px] leading-[1.55] text-text-muted">
-                Trung tâm thể thao đa môn chuẩn đề cương. Tự tập với gói thành viên theo thời hạn
-                hoặc học lớp trọn khóa cùng đội ngũ Coach.
+              <p className="max-w-[300px] font-sans text-[13px] leading-[1.6] text-text-muted">
+                Trung tâm thể thao đa môn tại Thủ Đức. Tập tự do theo gói thời hạn hoặc học lớp
+                trọn khóa cùng HLV.
               </p>
-            </div>
-
-            <div className="flex flex-col gap-[8px]">
-              <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-primary uppercase">
-                GIỜ MỞ CỬA
-              </p>
-              <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                Thứ 2 – Thứ 6: {weekdayText}
-              </p>
-              <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                Thứ 7 – Chủ nhật: {weekendText}
-              </p>
-              <p className="font-sans text-[13px] font-medium text-text-muted">
+              <p className="font-sans text-[12px] text-text-muted/80">
                 Nguyễn Cơ Thạch, Thủ Đức, TP.HCM
               </p>
             </div>
 
-            <div className="flex flex-col items-start gap-[8px]">
-              <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-primary uppercase">
-                KHÁM PHÁ
+            {/* Navigation Column */}
+            <div className="flex flex-col items-start gap-2.5">
+              <p className="font-sans text-[11px] font-semibold tracking-[0.1em] text-text-muted uppercase">
+                Khám phá
               </p>
-              <button
-                type="button"
-                onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
-                className="cursor-pointer font-sans text-[14px] text-text-secondary transition-colors hover:text-brand-orange"
-              >
-                Danh sách lớp đang mở
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate(ROUTES.PUBLIC.PLANS)}
-                className="cursor-pointer font-sans text-[14px] text-text-secondary transition-colors hover:text-brand-orange"
-              >
-                Gói thành viên 30/90/180 ngày
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate(ROUTES.PUBLIC.COACHES)}
-                className="cursor-pointer font-sans text-[14px] text-text-secondary transition-colors hover:text-brand-orange"
-              >
-                Đội ngũ Huấn luyện viên
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate(ROUTES.PUBLIC.SUPPORT)}
-                className="cursor-pointer font-sans text-[14px] text-text-secondary transition-colors hover:text-brand-orange"
-              >
-                Gửi phiếu hỗ trợ
-              </button>
+              <div className="flex flex-col items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
+                  className="cursor-pointer font-sans text-[13px] text-text-secondary transition-colors hover:text-brand-orange"
+                >
+                  Lớp học đang mở
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(ROUTES.PUBLIC.PLANS)}
+                  className="cursor-pointer font-sans text-[13px] text-text-secondary transition-colors hover:text-brand-orange"
+                >
+                  Gói thành viên
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(ROUTES.PUBLIC.COACHES)}
+                  className="cursor-pointer font-sans text-[13px] text-text-secondary transition-colors hover:text-brand-orange"
+                >
+                  Huấn luyện viên
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(ROUTES.PUBLIC.SUPPORT)}
+                  className="cursor-pointer font-sans text-[13px] text-text-secondary transition-colors hover:text-brand-orange"
+                >
+                  Hỗ trợ
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-col gap-[8px]">
-              <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-primary uppercase">
-                THANH TOÁN &amp; HỖ TRỢ
+            {/* Opening Hours Column */}
+            <div className="flex flex-col gap-2.5">
+              <p className="font-sans text-[11px] font-semibold tracking-[0.1em] text-text-muted uppercase">
+                Giờ mở cửa
               </p>
-              <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                VietQR tự động xác nhận qua webhook
+              <div className="flex flex-col gap-1.5 font-sans text-[13px]">
+                <div className="flex items-center justify-between gap-4 max-w-[210px]">
+                  <span className="text-text-muted">Thứ 2 – Thứ 6</span>
+                  <span className="font-medium tabular-nums text-text-primary">{weekdayText}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4 max-w-[210px]">
+                  <span className="text-text-muted">Thứ 7 – CN</span>
+                  <span className="font-medium tabular-nums text-text-primary">{weekendText}</span>
+                </div>
+              </div>
+              <p className="font-sans text-[12px] text-text-muted/80">
+                Lớp học tự động tránh ngày nghỉ lễ.
               </p>
-              <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                Tiền mặt &amp; xuất biên nhận nội bộ tại quầy
+            </div>
+
+            {/* Contact Column */}
+            <div className="flex flex-col gap-2.5">
+              <p className="font-sans text-[11px] font-semibold tracking-[0.1em] text-text-muted uppercase">
+                Liên hệ
               </p>
-              <p className="font-sans text-[13px] font-medium text-text-muted">
-                Hotline: 1900 6868 · support@kinetra.vn
-              </p>
+              <div className="flex flex-col gap-1.5 font-sans text-[13px]">
+                <p className="font-medium tabular-nums text-text-primary">1900 6868</p>
+                <p className="text-text-secondary">support@kinetra.vn</p>
+                <p className="pt-0.5 text-[12px] text-text-muted/80">
+                  Thanh toán VietQR &amp; tiền mặt tại quầy
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="h-px w-full bg-border-divider" />
-
-          <div className="flex flex-col justify-between gap-2 font-sans text-[13px] font-medium text-text-muted sm:flex-row">
-            <p>© 2026 Kinetra Sports Center. Hệ thống Quản lý Trung tâm Thể thao.</p>
-            <p>Chính sách hủy lớp · Điều khoản gói 180 ngày · Quyền riêng tư AI</p>
+          <div className="flex flex-col justify-between gap-2 border-t border-border-divider pt-6 font-sans text-[12px] text-text-muted sm:flex-row sm:items-center">
+            <p>© 2026 Kinetra Sports Center.</p>
+            <p className="text-text-muted/80">
+              Chính sách hủy lớp · Điều khoản gói thành viên · Quyền riêng tư AI
+            </p>
           </div>
         </div>
       </footer>

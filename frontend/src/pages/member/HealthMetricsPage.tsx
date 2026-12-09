@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { motion } from 'motion/react'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import { reportAccessDenied } from '@/config/portalAccess'
@@ -19,6 +21,8 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { addDaysIso, formatDateVn, todayIso } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface HealthMetricsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -717,66 +721,92 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
   return (
     <MemberPortalLayout
       activeNav="health"
-      title="SỨC KHỎE & CHỈ SỐ CƠ THỂ"
-      subtitle="Ghi nhận chỉ số theo ngày (4 nhóm · 15 thông số không bắt buộc), tự động tính BMI & tỷ lệ eo/hông."
+      title="Sức Khỏe & Chỉ Số"
+      subtitle=""
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* Top 4 KPI Cards */}
-      <section className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
-        <div className="flex flex-col gap-1.5 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[22px]">
-          <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-text-muted uppercase">
-            CÂN NẶNG GẦN NHẤT
+      {/* Unified Hairline Telemetry Strip */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className="grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+      >
+        <div className="flex flex-col gap-1.5 px-6 py-5">
+          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+            Cân nặng gần nhất
           </span>
-          <p className="font-display text-[30px] font-bold text-text-primary">
-            {latest?.weightKg !== undefined ? `${latest.weightKg} kg` : '—'}
+          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-text-primary">
+            {latest?.weightKg !== undefined ? (
+              <AnimatedNumber value={latest.weightKg} decimals={1} suffix=" kg" />
+            ) : (
+              '—'
+            )}
           </p>
-          <span className="font-sans text-[12px] text-text-muted">
+          <span className="font-sans text-[12px] tabular-nums text-text-muted">
             {latest ? `Ngày ${formatDateVn(latest.measuredOn)} · ${latest.method}` : 'Chưa có dữ liệu'}
           </span>
         </div>
 
-        <div className="flex flex-col gap-1.5 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[22px]">
-          <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-            CHỈ SỐ BMI (TỰ TÍNH)
+        <div className="flex flex-col gap-1.5 px-6 py-5">
+          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
+            Chỉ số BMI (tự tính)
           </span>
-          <p className="font-display text-[30px] font-bold text-brand-orange">
-            {latest?.bmi !== undefined ? latest.bmi.toFixed(1) : '—'}
+          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-brand-orange">
+            {latest?.bmi !== undefined ? (
+              <AnimatedNumber value={latest.bmi} decimals={1} />
+            ) : (
+              '—'
+            )}
           </p>
-          <span className="font-sans text-[12px] text-text-secondary">
+          <span className="font-sans text-[12px] tabular-nums text-text-secondary">
             {latest?.heightCm ? `Chiều cao ${latest.heightCm} cm` : 'Cần cân nặng + chiều cao'}
           </span>
         </div>
 
-        <div className="flex flex-col gap-1.5 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[22px]">
-          <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-text-muted uppercase">
-            % MỠ CƠ THỂ
+        <div className="flex flex-col gap-1.5 px-6 py-5">
+          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+            % Mỡ cơ thể
           </span>
-          <p className="font-display text-[30px] font-bold text-text-primary">
-            {latest?.bodyFatPct !== undefined ? `${latest.bodyFatPct}%` : '—'}
+          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-text-primary">
+            {latest?.bodyFatPct !== undefined ? (
+              <AnimatedNumber value={latest.bodyFatPct} decimals={1} suffix="%" />
+            ) : (
+              '—'
+            )}
           </p>
-          <span className="font-sans text-[12px] text-text-secondary">
+          <span className="font-sans text-[12px] tabular-nums text-text-secondary">
             {latest?.skeletalMuscleKg ? `Cơ xương: ${latest.skeletalMuscleKg} kg` : 'Không bắt buộc'}
           </span>
         </div>
 
-        <div className="flex flex-col gap-1.5 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[22px]">
-          <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-text-muted uppercase">
-            TỶ LỆ EO / HÔNG (WHR)
+        <div className="flex flex-col gap-1.5 px-6 py-5">
+          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+            Tỷ lệ Eo / Hông (WHR)
           </span>
-          <p className="font-display text-[30px] font-bold text-text-primary">
-            {latest?.waistHipRatio !== undefined ? latest.waistHipRatio.toFixed(2) : '—'}
+          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-text-primary">
+            {latest?.waistHipRatio !== undefined ? (
+              <AnimatedNumber value={latest.waistHipRatio} decimals={2} />
+            ) : (
+              '—'
+            )}
           </p>
-          <span className="font-sans text-[12px] text-text-secondary">
+          <span className="font-sans text-[12px] tabular-nums text-text-secondary">
             {latest?.waistCm && latest?.hipCm
               ? `Eo ${latest.waistCm} / Hông ${latest.hipCm} cm`
               : 'Cần vòng eo + vòng hông'}
           </span>
         </div>
-      </section>
+      </motion.section>
 
       {/* Trend Chart + Add Button */}
-      <section className="flex flex-col gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
+      >
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-2">
             {CHART_METRICS.map((m) => (
@@ -787,10 +817,10 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   setSelectedMetric(m.key)
                   setHoveredPointIdx(null)
                 }}
-                className={`cursor-pointer rounded-[4px] border px-3 py-1.5 font-sans text-[12px] font-semibold uppercase transition-colors ${
+                className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold uppercase transition-colors ${
                   selectedMetric === m.key
                     ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                    : 'border-border-subtle bg-[#121212] text-text-secondary hover:text-text-primary'
+                    : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
                 }`}
               >
                 {m.label}
@@ -799,13 +829,13 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-[4px] border border-border-subtle bg-[#121212] p-1">
+            <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1">
               {DATE_RANGE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setDateRange(opt.id)}
-                  className={`cursor-pointer rounded-[3px] px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors ${
                     dateRange === opt.id
                       ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:text-text-primary'
@@ -822,13 +852,13 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         </div>
 
         {plotted.length === 0 ? (
-          <div className="rounded-[4px] border border-border-subtle bg-[#0d0d0d] p-8 text-center">
+          <div className="rounded-lg border border-white/[0.07] bg-[#0b0d12] p-8 text-center">
             <p className="font-sans text-[14px] text-text-secondary">
               Chưa có dữ liệu cho chỉ số {activeMetricMeta.label} trong khoảng thời gian đã chọn.
             </p>
           </div>
         ) : (
-          <div className="w-full overflow-x-auto rounded-[4px] border border-border-subtle bg-[#0c0c0c] p-4">
+          <div className="w-full overflow-x-auto rounded-lg border border-white/[0.07] bg-[#0b0d12] p-4">
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               className="h-[230px] w-full min-w-[440px]"
@@ -949,21 +979,21 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             </svg>
           </div>
         )}
-      </section>
+      </motion.section>
 
       {/* Add / Edit Measurement Form (4 Groups, 15 Optional Metrics) */}
       {isFormOpen ? (
         <section
           ref={formSectionRef}
-          className="flex flex-col gap-[18px] rounded-[4px] border border-brand-orange/60 bg-[#111] p-[26px]"
+          className="flex flex-col gap-4 rounded-xl border border-brand-orange/40 bg-[#0e0e12]/90 p-6 backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-                CHIA 4 NHÓM (MỌI CHỈ SỐ KHÔNG BẮT BUỘC — NHẬP TỐI THIỂU 1 CHỈ SỐ)
+              <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
+                Chia 4 nhóm · Mọi chỉ số không bắt buộc (nhập tối thiểu 1 chỉ số)
               </span>
-              <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
-                {editingRecordId ? 'CHỈNH SỬA LẦN ĐO (TRONG 24H)' : 'GHI NHẬN LẦN ĐO MỚI'}
+              <h2 className="mt-0.5 font-display text-[20px] font-semibold text-text-primary">
+                {editingRecordId ? 'Chỉnh sửa lần đo (trong 24h)' : 'Ghi nhận lần đo mới'}
               </h2>
             </div>
             <button
@@ -979,20 +1009,19 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             <InlineBanner variant="error" title="Dữ liệu chưa hợp lệ" description={formError} />
           ) : null}
 
-          <form onSubmit={handleSaveMeasurement} className="flex flex-col gap-[20px]" noValidate>
+          <form onSubmit={handleSaveMeasurement} className="flex flex-col gap-5" noValidate>
             {/* Group 1: Basic */}
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
               <div className="flex flex-col gap-1">
                 <label htmlFor="bm-date" className="font-sans text-[12px] font-medium text-text-secondary">
                   Ngày đo <span className="text-brand-orange">*</span>
                 </label>
-                <input
+                <DatePicker
                   id="bm-date"
-                  type="date"
                   max={todayIso()}
                   value={form.measuredOn}
                   onChange={(e) => setForm((f) => ({ ...f, measuredOn: e.target.value }))}
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
 
@@ -1000,19 +1029,19 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                 <label htmlFor="bm-method" className="font-sans text-[12px] font-medium text-text-secondary">
                   Phương pháp đo
                 </label>
-                <select
+                <Select
                   id="bm-method"
                   value={form.method}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, method: e.target.value as MeasurementMethod }))
                   }
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value="InBody">InBody (Máy đo thành phần)</option>
                   <option value="Cân thông thường">Cân thông thường</option>
                   <option value="Thước dây">Thước dây</option>
                   <option value="Khác">Khác</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1">
@@ -1026,7 +1055,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.weightKg}
                   onChange={(e) => setForm((f) => ({ ...f, weightKg: e.target.value }))}
                   placeholder="VD: 69.8"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
 
@@ -1041,7 +1070,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.heightCm}
                   onChange={(e) => setForm((f) => ({ ...f, heightCm: e.target.value }))}
                   placeholder="VD: 174"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
             </div>
@@ -1059,7 +1088,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.bodyFatPct}
                   onChange={(e) => setForm((f) => ({ ...f, bodyFatPct: e.target.value }))}
                   placeholder="VD: 18.5"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -1073,7 +1102,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.skeletalMuscleKg}
                   onChange={(e) => setForm((f) => ({ ...f, skeletalMuscleKg: e.target.value }))}
                   placeholder="VD: 33.8"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -1087,7 +1116,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.visceralFat}
                   onChange={(e) => setForm((f) => ({ ...f, visceralFat: e.target.value }))}
                   placeholder="VD: 6"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -1101,7 +1130,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.bmrKcal}
                   onChange={(e) => setForm((f) => ({ ...f, bmrKcal: e.target.value }))}
                   placeholder="VD: 1690"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
             </div>
@@ -1127,7 +1156,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                     step="0.1"
                     value={form[field.key]}
                     onChange={(e) => setForm((f) => ({ ...f, [field.key]: e.target.value }))}
-                    className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </div>
               ))}
@@ -1145,7 +1174,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.restingHr}
                   onChange={(e) => setForm((f) => ({ ...f, restingHr: e.target.value }))}
                   placeholder="VD: 64"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -1158,7 +1187,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.systolicBp}
                   onChange={(e) => setForm((f) => ({ ...f, systolicBp: e.target.value }))}
                   placeholder="VD: 118"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -1171,7 +1200,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   value={form.diastolicBp}
                   onChange={(e) => setForm((f) => ({ ...f, diastolicBp: e.target.value }))}
                   placeholder="VD: 76"
-                  className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </div>
             </div>
@@ -1187,12 +1216,12 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                 value={form.note}
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                 placeholder="VD: Đo buổi sáng trước khi ăn..."
-                className="h-[40px] rounded-[4px] border border-border-subtle bg-[#181716] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
             </div>
 
             {/* Live calculated BMI & WHR preview */}
-            <div className="flex flex-wrap items-center gap-4 rounded-[4px] border border-border-subtle bg-[#181716] px-4 py-2.5 font-sans text-[12px]">
+            <div className="flex flex-wrap items-center gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-2.5 font-sans text-[12px] tabular-nums">
               <span className="text-text-muted">Tự động tính trực tiếp:</span>
               <span className="text-text-primary">
                 BMI:{' '}
@@ -1221,17 +1250,17 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       ) : null}
 
       {/* Measurement History Table (UC50) */}
-      <section className="flex flex-col gap-[14px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
+      <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-            LỊCH SỬ CÁC LẦN ĐO ({sortedRecords.length})
+          <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+            Lịch sử các lần đo ({sortedRecords.length})
           </h2>
           <span className="font-sans text-[12px] text-text-muted">
             Chỉ sửa/xóa được bản ghi tự nhập trong vòng 24 giờ
           </span>
         </div>
 
-        <div className="flex flex-col divide-y divide-border-divider">
+        <div className="flex flex-col divide-y divide-white/[0.06]">
           {sortedRecords.map((rec) => {
             const editable = canModifyRecord(rec)
             return (
@@ -1241,89 +1270,89 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-sans text-[14px] font-semibold text-brand-orange">
+                    <span className="font-sans text-[14px] font-semibold tabular-nums text-brand-orange">
                       {formatDateVn(rec.measuredOn)}
                     </span>
-                    <span className="rounded-[3px] border border-border-strong bg-bg-elevated px-2 py-0.5 font-sans text-[11px] text-text-secondary">
+                    <span className="rounded-md border border-white/[0.09] bg-[#0b0d12] px-2 py-0.5 font-sans text-[11px] text-text-secondary">
                       {rec.method}
                     </span>
                     <span className="font-sans text-[12px] text-text-muted">
                       Người nhập: {rec.enteredByName}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-1.5 font-sans text-[12px]">
+                  <div className="mt-1 flex flex-wrap gap-1.5 font-sans text-[12px] tabular-nums">
                     {rec.weightKg !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Cân nặng: <strong>{rec.weightKg} kg</strong>
                       </span>
                     )}
                     {rec.heightCm !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Chiều cao: <strong>{rec.heightCm} cm</strong>
                       </span>
                     )}
                     {rec.bmi !== undefined && (
-                      <span className="rounded-[3px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
+                      <span className="rounded-md border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
                         BMI: <strong>{rec.bmi.toFixed(1)}</strong>
                       </span>
                     )}
                     {rec.bodyFatPct !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         % Mỡ: <strong>{rec.bodyFatPct}%</strong>
                       </span>
                     )}
                     {rec.skeletalMuscleKg !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Cơ xương: <strong>{rec.skeletalMuscleKg} kg</strong>
                       </span>
                     )}
                     {rec.visceralFat !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Mỡ nội tạng: <strong>{rec.visceralFat}</strong>
                       </span>
                     )}
                     {rec.bmrKcal !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         BMR: <strong>{rec.bmrKcal} kcal</strong>
                       </span>
                     )}
                     {rec.waistCm !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Eo: <strong>{rec.waistCm} cm</strong>
                       </span>
                     )}
                     {rec.hipCm !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Hông: <strong>{rec.hipCm} cm</strong>
                       </span>
                     )}
                     {rec.waistHipRatio !== undefined && (
-                      <span className="rounded-[3px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
+                      <span className="rounded-md border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
                         WHR: <strong>{rec.waistHipRatio.toFixed(2)}</strong>
                       </span>
                     )}
                     {rec.chestCm !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Ngực: <strong>{rec.chestCm} cm</strong>
                       </span>
                     )}
                     {rec.bicepCm !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Bắp tay: <strong>{rec.bicepCm} cm</strong>
                       </span>
                     )}
                     {rec.thighCm !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Đùi: <strong>{rec.thighCm} cm</strong>
                       </span>
                     )}
                     {rec.restingHr !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Nhịp tim nghỉ: <strong>{rec.restingHr} bpm</strong>
                       </span>
                     )}
                     {rec.systolicBp !== undefined && rec.diastolicBp !== undefined && (
-                      <span className="rounded-[3px] border border-border-subtle bg-[#151413] px-2 py-0.5 text-text-primary">
+                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
                         Huyết áp: <strong>{rec.systolicBp}/{rec.diastolicBp} mmHg</strong>
                       </span>
                     )}

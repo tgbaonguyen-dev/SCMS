@@ -29,7 +29,7 @@ fi
 node tools/split_dbml.js >/dev/null
 node tools/gen_db_readme.js >/dev/null
 
-latest_db=$(ls -1d db/v* 2>/dev/null | sort | tail -n1)
+latest_db=$(ls -1d db/v* 2>/dev/null | sort -V | tail -n1)
 stale=$(git status --porcelain -- requirements/SRS-SCMS-VI.md "$latest_db/modules" "$latest_db/README.md")
 if [ -n "$stale" ]; then
   echo "pre-push: generated docs were out of date and have been rebuilt:" >&2

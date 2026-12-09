@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 import { OtpInput } from '@/components/ui/OtpInput'
 import { TextField } from '@/components/ui/TextField'
@@ -70,16 +71,6 @@ export function ChangeEmailModal({
     setErrorMsg(null)
     onClose()
   }, [isSubmitting, onClose])
-
-  // On window: focus drops to <body> when the focused button is disabled during a request.
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') resetAndClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, resetAndClose])
 
   if (!open) return null
 
@@ -163,31 +154,8 @@ export function ChangeEmailModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-[4px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="change-email-modal-title"
-    >
-      <div className="flex max-h-full w-full max-w-[520px] flex-col gap-[20px] overflow-y-auto rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[36px] py-[32px] shadow-2xl backdrop-blur-[8px]">
-        <div className="flex items-center justify-between gap-3">
-          <h2
-            id="change-email-modal-title"
-            className="font-display text-[22px] leading-[1.25] font-bold uppercase text-text-primary"
-          >
-            ĐỔI EMAIL
-          </h2>
-          <button
-            type="button"
-            onClick={resetAndClose}
-            disabled={isSubmitting}
-            aria-label="Đóng hộp thoại"
-            className="cursor-pointer font-sans text-[13px] font-medium text-text-muted hover:text-text-primary disabled:cursor-not-allowed"
-          >
-            Đóng
-          </button>
-        </div>
-
+    <ManagementDialog title="ĐỔI EMAIL" compact onClose={resetAndClose}>
+      <div className="flex flex-col gap-[18px]">
         <p className="font-sans text-[13px] leading-[1.5] font-medium text-brand-orange">
           * Thông tin bắt buộc · Email mới phải chưa từng đăng ký trên hệ thống.
         </p>
@@ -295,6 +263,6 @@ export function ChangeEmailModal({
           </form>
         )}
       </div>
-    </div>
+    </ManagementDialog>
   )
 }

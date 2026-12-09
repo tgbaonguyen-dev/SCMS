@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Check, Copy } from 'lucide-react'
+import { motion } from 'motion/react'
 import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { AnimatedVnd, CountdownFlow } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
+import { BorderBeam } from '@/components/ui/motion/BorderBeam'
 import { env } from '@/config/env'
 import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
@@ -25,7 +30,6 @@ import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
-import { formatMmSs } from '@/utils/format'
 
 export interface QrPaymentPageProps {
   orderId?: string
@@ -71,6 +75,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
     setAttempt(value => value + 1)
   }
   const [isCancelling, setIsCancelling] = useState(false)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const prevStatusRef = useRef<PaymentOrder['status'] | null>(order?.status ?? null)
 
   const fetchOrder = useCallback(
@@ -183,6 +188,10 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
   const handleCopyText = (label: string, value: string) => {
     void navigator.clipboard?.writeText(value)
+    setCopiedKey(label)
+    window.setTimeout(() => {
+      setCopiedKey((prev) => (prev === label ? null : prev))
+    }, 1800)
     showToast({
       variant: 'success',
       title: `Đã sao chép ${label}`,
@@ -222,14 +231,15 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
     return (
       <MemberPortalLayout
         activeNav="memberships"
-        title="THANH TOÁN VIETQR"
-        subtitle="Đang tải thông tin đơn thanh toán và mã VietQR..."
+        title="Thanh Toán VietQR"
+        subtitle="Quét mã QR bằng ứng dụng ngân hàng để xác nhận tự động."
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
       >
-        <div className="rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] font-sans text-[14px] text-text-secondary">
-          Đang kết nối máy chủ thanh toán...
-        </div>
+        <DetailPanelSkeleton
+          sections={2}
+          label="Đang tải thông tin đơn thanh toán và mã VietQR..."
+        />
       </MemberPortalLayout>
     )
   }
@@ -238,12 +248,12 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
     return (
       <MemberPortalLayout
         activeNav="memberships"
-        title="THANH TOÁN VIETQR"
-        subtitle={errorMsg ? "Kiểm tra thông tin đơn thanh toán." : "Không tìm thấy đơn hàng nào đang chờ thanh toán."}
+        title="Thanh Toán VietQR"
+        subtitle={errorMsg ? 'Kiểm tra thông tin đơn thanh toán.' : 'Không có đơn hàng đang chờ thanh toán.'}
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
       >
-        <div className="flex flex-col items-start gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px]">
+        <div className="flex flex-col items-start gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md">
           {errorMsg ? (
             <InlineBanner variant="error" title="Không tải được đơn hàng" description={errorMsg} actionLabel="Thử lại" onAction={retry} />
           ) : (
@@ -274,8 +284,8 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
   return (
     <MemberPortalLayout
       activeNav={order.orderType === ORDER_TYPE.Membership ? 'memberships' : 'schedule'}
-      title="THANH TOÁN VIETQR"
-      subtitle="Quét mã QR bằng ứng dụng ngân hàng. Hệ thống tự động kiểm tra và xác nhận ngay khi tiền về."
+      title="Thanh Toán VietQR"
+      subtitle="Quét mã QR bằng ứng dụng ngân hàng. Hệ thống tự động xác nhận khi nhận giao dịch."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -299,10 +309,16 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
       {/* STATE 1: PENDING (UC35 — 15-minute countdown, NO refresh QR button per BR-4) */}
       {effectiveStatus === ORDER_STATUS.Pending && (
-        <section className="flex flex-col gap-[20px]">
-          <div className="flex flex-col items-center gap-[32px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-6 py-8 backdrop-blur-[8px] lg:flex-row lg:px-[40px] lg:py-[36px]">
-            {/* White QR Matrix Box */}
-            <div className="flex h-[290px] w-[260px] shrink-0 flex-col items-center justify-center gap-[10px] rounded-[4px] bg-white p-[24px]">
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28 }}
+          className="flex flex-col gap-5"
+        >
+          <div className="relative flex flex-col items-center gap-8 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-8 backdrop-blur-md lg:flex-row lg:px-10 lg:py-9">
+            <BorderBeam durationSeconds={7} />
+            {/* White QR Matrix Box — crisp high-contrast white padding for reliable scanning */}
+            <div className="flex w-[240px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-xl bg-white p-3 shadow-sm">
               {order.qrContent ? (
                 <QRCodeSVG role="img" aria-label={`Mã VietQR cho đơn ${order.orderCode}`} value={order.qrContent} size={190} marginSize={4} />
               ) : order.qrCodeUrl ? (
@@ -322,7 +338,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                   className="block shrink-0 object-contain"
                 />
               ) : (
-                <div className="flex h-[190px] w-[190px] flex-col items-center justify-center rounded-[4px] border border-dashed border-neutral-400 bg-neutral-100 p-3 text-center">
+                <div className="flex h-[190px] w-[190px] flex-col items-center justify-center rounded-lg border border-dashed border-neutral-400 bg-neutral-100 p-3 text-center">
                   <span className="font-sans text-[12px] font-semibold text-neutral-700">
                     Mã QR chưa sẵn sàng
                   </span>
@@ -331,88 +347,98 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                   </span>
                 </div>
               )}
-              <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-inverse">
+              <p className="pb-1 font-sans text-[11px] font-semibold tracking-[0.48px] text-neutral-900">
                 VIETQR · NAPAS 24/7
               </p>
             </div>
 
             {/* Right QR Details */}
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-[16px]">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-4">
               <div className="flex w-full flex-wrap items-center justify-between gap-2">
                 <StatusDot tone="orange" label="Đang chờ thanh toán (tự động kiểm tra mỗi 3 giây)" />
-                <p className="font-display text-[22px] font-bold leading-[1.25] text-brand-orange">
-                  HẾT HẠN SAU {formatMmSs(secondsLeft)}
+                <p className="inline-flex items-baseline gap-2 font-display text-[20px] font-bold leading-[1.25] tabular-nums text-brand-orange">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.48px] text-text-muted">
+                    Hết hạn sau
+                  </span>
+                  <CountdownFlow secondsLeft={secondsLeft} />
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <p className="font-display text-[36px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[40px]">
-                  {formatVnd(order.amountVnd)}
+                <p className="font-display text-[36px] font-bold leading-[1.15] tabular-nums text-text-primary sm:text-[40px]">
+                  <AnimatedVnd value={order.amountVnd} />
                 </p>
                 <button
                   type="button"
                   onClick={() => handleCopyText('số tiền', String(order.amountVnd))}
-                  className="cursor-pointer rounded-[3px] border border-border-strong px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.12] bg-white/[0.03] px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange hover:bg-brand-orange/10"
                 >
-                  Sao chép số tiền
+                  {copiedKey === 'số tiền' ? (
+                    <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copiedKey === 'số tiền' ? 'Đã chép' : 'Sao chép số tiền'}</span>
                 </button>
               </div>
 
-              <div className="flex flex-col gap-[2px]">
-                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted">
-                  Đơn hàng
-                </span>
-                <p className="font-sans text-[14px] text-text-primary">
-                  #{order.orderCode} · {order.itemName}
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-[4px]">
-                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted">
-                  Ngân hàng thụ hưởng
-                </span>
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="flex w-full flex-col gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
+                    Đơn hàng
+                  </span>
                   <p className="font-sans text-[14px] text-text-primary">
-                    {[order.bankName, order.bankAccountNumber, order.bankAccountName]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
+                    <span className="font-mono font-semibold text-brand-orange">#{order.orderCode}</span>{' '}
+                    · {order.itemName}
                   </p>
-                  {order.bankAccountNumber && (
+                </div>
+
+                <div className="flex flex-col gap-1 border-t border-white/[0.06] pt-3">
+                  <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
+                    Ngân hàng thụ hưởng
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <p className="font-sans text-[14px] text-text-primary">
+                      {[order.bankName, order.bankAccountNumber, order.bankAccountName]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
+                    </p>
+                    {order.bankAccountNumber && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText('số tài khoản', order.bankAccountNumber)}
+                        className="cursor-pointer rounded-md border border-white/[0.12] bg-white/[0.03] px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange hover:bg-brand-orange/10"
+                      >
+                        Sao chép STK
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1 border-t border-white/[0.06] pt-3">
+                  <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
+                    Nội dung chuyển khoản
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <p className="font-sans text-[14px] font-semibold text-text-primary">
+                      <span className="font-mono">{order.transferContent}</span>{' '}
+                      <span className="font-normal text-text-secondary">
+                        (không sửa nội dung để tự động xác nhận)
+                      </span>
+                    </p>
                     <button
                       type="button"
-                      onClick={() => handleCopyText('số tài khoản', order.bankAccountNumber)}
-                      className="cursor-pointer rounded-[3px] border border-border-strong px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange"
+                      onClick={() => handleCopyText('nội dung chuyển khoản', order.transferContent)}
+                      className="cursor-pointer rounded-md border border-white/[0.12] bg-white/[0.03] px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange hover:bg-brand-orange/10"
                     >
-                      Sao chép STK
+                      Sao chép
                     </button>
-                  )}
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-[4px]">
-                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted">
-                  Nội dung chuyển khoản
-                </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="font-sans text-[14px] font-semibold text-text-primary">
-                    {order.transferContent}{' '}
-                    <span className="font-normal text-text-secondary">
-                      (không sửa nội dung để tự động xác nhận)
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText('nội dung chuyển khoản', order.transferContent)}
-                    className="cursor-pointer rounded-[3px] border border-border-strong px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange"
-                  >
-                    Sao chép
-                  </button>
-                </div>
-              </div>
-
-              <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-                Mã QR chỉ có hiệu lực 15 phút và không làm mới. Nếu quá hạn, vui lòng tạo lại
-                đơn mới.
+              <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
+                Mã QR chỉ có hiệu lực 15 phút và không làm mới. Nếu quá hạn, vui lòng tạo lại đơn mới.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -430,7 +456,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               </div>
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {effectiveStatus === ORDER_STATUS.Cancelled && order.orderType === ORDER_TYPE.Membership && (
@@ -445,27 +471,27 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
       {/* STATE 2: PAID SUCCESS */}
       {effectiveStatus === ORDER_STATUS.Paid && (
-        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[16px] font-bold text-text-primary">
+            <span className="font-display text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="success" label="ĐÃ THANH TOÁN" />
           </div>
 
-          <div className="flex flex-col gap-[6px]">
-            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
-              THANH TOÁN THÀNH CÔNG
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+              Thanh toán thành công
             </h2>
-            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+            <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
               Hệ thống đã xác nhận giao dịch VietQR tự động và kích hoạt {order.itemName}.
             </p>
           </div>
 
-          <div className="flex w-full flex-col gap-[10px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[20px] font-sans text-[13px]">
+          <div className="flex w-full flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5 font-sans text-[13px]">
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Mã đơn hàng</span>
-              <span className="font-semibold text-text-primary">#{order.orderCode}</span>
+              <span className="font-mono font-semibold text-text-primary">#{order.orderCode}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Sản phẩm</span>
@@ -473,7 +499,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             </div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Số tiền đã thanh toán</span>
-              <span className="font-semibold text-status-success">
+              <span className="font-semibold tabular-nums text-status-success">
                 {formatVnd(order.amountVnd)} (VietQR{order.bankName && ` · ${order.bankName}`})
               </span>
             </div>
@@ -487,7 +513,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             )}
           </div>
 
-          <div className="flex flex-wrap gap-[12px]">
+          <div className="flex flex-wrap gap-3">
             <Button
               type="button"
               variant="primary"
@@ -516,47 +542,47 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
       {/* STATE 3: EXPIRED 15 MIN */}
       {effectiveStatus === ORDER_STATUS.Expired && (
-        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[16px] font-bold text-text-primary">
+            <span className="font-display text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="warning" label="ĐƠN HẾT HẠN · 00:00" />
           </div>
 
-          <div className="flex flex-col gap-[6px]">
-            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
-              MÃ THANH TOÁN ĐÃ HẾT HẠN
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+              Mã thanh toán đã hết hạn
             </h2>
-            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+            <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
               Đơn thanh toán chỉ có hiệu lực trong 15 phút và không thể gia hạn mã QR cũ. Vui lòng
               không chuyển khoản vào mã này.
             </p>
           </div>
 
-          <div className="flex w-full flex-col items-center gap-[24px] sm:flex-row">
-            <div className="flex h-[180px] w-[180px] shrink-0 flex-col items-center justify-center gap-[6px] rounded-[4px] border border-[#2b3038] bg-[#23272e]">
-              <span className="font-display text-[28px] font-bold text-status-warning">00:00</span>
-              <span className="font-sans text-[12px] font-semibold text-text-muted">
-                MÃ QR ĐÃ KHÓA
+          <div className="flex w-full flex-col items-center gap-6 sm:flex-row">
+            <div className="flex h-[170px] w-[170px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-[#0b0d12]">
+              <span className="font-display text-[28px] font-bold tabular-nums text-status-warning">00:00</span>
+              <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
+                Mã QR đã khóa
               </span>
             </div>
-            <div className="flex flex-col gap-[10px]">
+            <div className="flex flex-col gap-2.5">
               <p className="font-sans text-[14px] font-semibold text-text-primary">
                 Đơn #{order.orderCode} · {order.itemName} ({formatVnd(order.amountVnd)})
               </p>
-              <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+              <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
                 Chỗ giữ tạm của bạn đã được giải phóng. Nhấn tạo đơn mới để nhận mã VietQR khác với
                 thời hạn 15 phút mới.
               </p>
-              <p className="font-sans text-[12px] leading-[1.45] text-text-muted">
+              <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
                 Nếu bạn lỡ chuyển khoản sau khi hết giờ, giao dịch sẽ tự động chuyển sang mục Cần xử
                 lý để trung tâm đối soát.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-[12px]">
+          <div className="flex flex-wrap gap-3">
             <Button
               type="button"
               variant="primary"
@@ -584,19 +610,19 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
       {/* STATE 4: ANOMALY / NEEDS RESOLUTION */}
       {effectiveStatus === ORDER_STATUS.NeedsResolution && (
-        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[16px] font-bold text-text-primary">
+            <span className="font-display text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="danger" label="CẦN XỬ LÝ BẤT THƯỜNG" />
           </div>
 
-          <div className="flex flex-col gap-[6px]">
-            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
-              GIAO DỊCH ĐANG CHỜ ĐỐI SOÁT
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+              Giao dịch đang chờ đối soát
             </h2>
-            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+            <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
               Hệ thống đã ghi nhận tiền chuyển khoản của bạn cho {order.itemName}, nhưng giao dịch
               cần nhân viên kiểm tra thủ công.
             </p>
@@ -604,14 +630,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
           <InlineBanner
             variant="error"
-            title={`Tiền của bạn được bảo đảm an toàn · Mã đối soát #${order.anomalyCode ?? order.orderCode}`}
+            title={`Giao dịch đã ghi nhận · Mã đối soát #${order.anomalyCode ?? order.orderCode}`}
             description="Lễ tân hoặc Quản lý sẽ liên hệ trong giờ mở cửa để hỗ trợ hoàn tất đơn, chuyển lớp khác còn chỗ hoặc hoàn tiền 100%."
           />
 
-          <div className="flex w-full flex-col gap-[8px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[16px] font-sans text-[13px]">
+          <div className="flex w-full flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 font-sans text-[13px]">
             <div className="flex items-start justify-between gap-4">
               <span className="text-text-muted">Số tiền đã nhận</span>
-              <span className="font-medium text-text-primary">{formatVnd(order.amountVnd)}</span>
+              <span className="font-medium tabular-nums text-text-primary">{formatVnd(order.amountVnd)}</span>
             </div>
             {order.anomalyReason && (
               <div className="flex items-start justify-between gap-4">
@@ -629,7 +655,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-[12px]">
+          <div className="flex flex-wrap gap-3">
             <Button
               type="button"
               variant="primary"
@@ -650,25 +676,25 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
       {/* STATE 5: CANCELLED */}
       {effectiveStatus === ORDER_STATUS.Cancelled && (
-        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[16px] font-bold text-text-primary">
+            <span className="font-display text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="muted" label="ĐÃ HỦY ĐƠN" />
           </div>
 
-          <div className="flex flex-col gap-[6px]">
-            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
-              ĐƠN THANH TOÁN ĐÃ ĐƯỢC HỦY
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+              Đơn thanh toán đã được hủy
             </h2>
-            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+            <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
               Đơn #{order.orderCode} ({order.itemName} · {formatVnd(order.amountVnd)}) đã bị hủy và
               chỗ giữ tạm đã được giải phóng. Vui lòng không chuyển khoản vào mã QR cũ.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-[12px]">
+          <div className="flex flex-wrap gap-3">
             <Button
               type="button"
               variant="primary"
@@ -696,26 +722,26 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
       {/* STATE 6: RESOLVED */}
       {effectiveStatus === ORDER_STATUS.Resolved && (
-        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] p-[32px] backdrop-blur-[8px] sm:p-[40px]">
+        <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[16px] font-bold text-text-primary">
+            <span className="font-display text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="success" label="ĐÃ ĐỐI SOÁT & XỬ LÝ" />
           </div>
 
-          <div className="flex flex-col gap-[6px]">
-            <h2 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary">
-              GIAO DỊCH ĐÃ ĐƯỢC XỬ LÝ XONG
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+              Giao dịch đã được xử lý xong
             </h2>
-            <p className="font-sans text-[13px] leading-[1.45] text-text-secondary">
+            <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
               Trung tâm đã hoàn tất đối soát đơn #{order.orderCode} ({order.itemName} ·{' '}
               {formatVnd(order.amountVnd)}). Vui lòng kiểm tra gói thành viên, lịch học hoặc mục
               Biên nhận của bạn.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-[12px]">
+          <div className="flex flex-wrap gap-3">
             <Button
               type="button"
               variant="primary"

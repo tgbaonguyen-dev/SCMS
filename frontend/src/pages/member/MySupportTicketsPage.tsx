@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
@@ -30,6 +31,7 @@ import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
 import { formatDateVn } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
 
 export interface MySupportTicketsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -181,10 +183,11 @@ function TicketCard({
   const latestReply = ticket.replies[ticket.replies.length - 1]
 
   return (
-    <article className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] px-[22px] py-[20px] backdrop-blur-[8px]">
+    <article className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-5 py-5 backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-          #{ticket.ticketCode} · {ticket.category} · {formatDateTimeVn(ticket.createdAtIso)}
+        <span className="font-sans text-[12px] font-medium text-text-muted">
+          <span className="font-mono font-semibold text-text-secondary">#{ticket.ticketCode}</span> ·{' '}
+          {ticket.category} · <span className="tabular-nums">{formatDateTimeVn(ticket.createdAtIso)}</span>
         </span>
         <StatusDot
           tone={statusStyle.tone}
@@ -193,21 +196,21 @@ function TicketCard({
         />
       </div>
 
-      <button type="button" aria-expanded={isExpanded} onClick={onToggle} className="text-left">
-        <h2 className="font-display text-[20px] font-bold leading-[1.3] break-words text-text-primary transition-colors hover:text-brand-orange">
+      <button type="button" aria-expanded={isExpanded} onClick={onToggle} className="cursor-pointer text-left">
+        <h2 className="font-display text-[19px] font-bold leading-[1.3] break-words text-text-primary transition-colors hover:text-brand-orange">
           {ticket.title}
         </h2>
       </button>
 
       {ticket.roomName || ticket.equipmentName ? (
-        <div className="flex flex-wrap gap-[8px]">
+        <div className="flex flex-wrap gap-2">
           {ticket.roomName ? (
-            <span className="rounded-[3px] border border-border-strong bg-bg-elevated px-[10px] py-[3px] font-sans text-[11px] font-medium text-text-secondary">
+            <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 font-sans text-[11px] font-medium text-text-secondary">
               Phòng: {ticket.roomName}
             </span>
           ) : null}
           {ticket.equipmentName ? (
-            <span className="rounded-[3px] border border-border-strong bg-bg-elevated px-[10px] py-[3px] font-sans text-[11px] font-medium text-text-secondary">
+            <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 font-sans text-[11px] font-medium text-text-secondary">
               Thiết bị: {ticket.equipmentName}
             </span>
           ) : null}
@@ -224,11 +227,9 @@ function TicketCard({
       ) : null}
 
       {isExpanded ? (
-        <div className="flex flex-col gap-[12px] border-t border-border-subtle pt-[12px]">
+        <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-3">
           {thread.isLoading && (
-            <p role="status" className="font-sans text-[12px] text-text-muted">
-              Đang tải chuỗi phản hồi...
-            </p>
+            <ListRowsSkeleton rows={3} label="Đang tải chuỗi phản hồi..." />
           )}
           {thread.error && (
             <InlineBanner
@@ -245,33 +246,33 @@ function TicketCard({
           {detail && (
             <>
               <div>
-                <p className="font-sans text-[11px] font-semibold tracking-[0.48px] text-text-muted uppercase">
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
                   Nội dung yêu cầu
                 </p>
-                <p className="mt-[4px] font-sans text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-text-secondary">
+                <p className="mt-1 font-sans text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-text-secondary">
                   {detail.content}
                 </p>
               </div>
 
               {detail.replies.length > 0 ? (
-                <div className="flex flex-col gap-[8px]">
-                  <p className="font-sans text-[11px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+                <div className="flex flex-col gap-2">
+                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
                     Phản hồi ({detail.replies.length})
                   </p>
                   {detail.replies.map((reply) => (
                     <div
                       key={reply.id}
-                      className="rounded-[4px] border border-border-subtle bg-[#0e0e0e] p-[12px]"
+                      className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-sans text-[12px] font-semibold text-text-primary">
                           {reply.authorRole} {reply.authorName}
                         </span>
-                        <span className="font-sans text-[11px] text-text-muted">
+                        <span className="font-sans text-[11px] tabular-nums text-text-muted">
                           {formatDateTimeVn(reply.createdAtIso)}
                         </span>
                       </div>
-                      <p className="mt-[4px] font-sans text-[13px] leading-[1.55] break-words whitespace-pre-wrap text-text-secondary">
+                      <p className="mt-1 font-sans text-[13px] leading-[1.55] break-words whitespace-pre-wrap text-text-secondary">
                         {reply.content}
                       </p>
                     </div>
@@ -288,7 +289,7 @@ function TicketCard({
                   type="button"
                   onClick={onRefresh}
                   disabled={thread.isLoading}
-                  className="self-start font-sans text-[12px] font-semibold text-brand-orange disabled:opacity-60"
+                  className="cursor-pointer self-start font-sans text-[12px] font-semibold text-brand-orange hover:underline disabled:opacity-60"
                 >
                   Làm mới phản hồi
                 </button>
@@ -305,7 +306,7 @@ function TicketCard({
           )}
 
           {detail && !isDone ? (
-            <div className="flex flex-col gap-[8px] border-t border-border-subtle pt-[10px]">
+            <div className="flex flex-col gap-2 border-t border-white/[0.07] pt-3">
               <textarea
                 rows={3}
                 aria-label="Nội dung phản hồi"
@@ -314,11 +315,11 @@ function TicketCard({
                 value={draft}
                 onChange={(e) => onDraftChange(e.target.value)}
                 placeholder="Nhập thêm thông tin hoặc phản hồi cho lễ tân..."
-                className="w-full resize-y rounded-[4px] border border-[#2a2725] bg-[#151413] p-[12px] font-sans text-[13px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                className="w-full resize-y rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3 font-sans text-[13px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className={`font-sans text-[11px] ${
+                  className={`font-sans text-[11px] tabular-nums ${
                     draft.trim().length > TICKET_LIMITS.reply
                       ? 'font-semibold text-status-danger'
                       : 'text-text-muted'
@@ -341,7 +342,7 @@ function TicketCard({
           ) : null}
 
           {detail && isDone && (
-            <div className="flex flex-col gap-[8px] border-t border-border-subtle pt-[10px]">
+            <div className="flex flex-col gap-2 border-t border-white/[0.07] pt-3">
               <p className="font-sans text-[12px] text-text-muted">
                 Phiếu đã xong nên chỉ xem được. Cần trao đổi tiếp, hãy tạo phiếu mới.
               </p>
@@ -351,7 +352,7 @@ function TicketCard({
                   rows={3}
                   aria-label="Nội dung chưa gửi"
                   value={draft}
-                  className="w-full resize-none rounded-[4px] border border-[#2a2725] bg-[#151413] p-[12px] font-sans text-[13px] text-text-secondary"
+                  className="w-full resize-none rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3 font-sans text-[13px] text-text-secondary"
                 />
               )}
             </div>
@@ -655,37 +656,37 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   return (
     <MemberPortalLayout
       activeNav="support"
-      title="PHIẾU HỖ TRỢ CỦA TÔI"
-      subtitle="Gửi yêu cầu tới lễ tân và theo dõi phản hồi. Bấm Làm mới để xem cập nhật mới nhất."
+      title="Phiếu Hỗ Trợ"
+      subtitle="Gửi yêu cầu tới lễ tân và theo dõi phản hồi."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      <div className="grid grid-cols-1 items-start gap-[24px] xl:grid-cols-[1fr_420px]">
-        {/* Left: My Tickets List (Figma 37:338) */}
-        <section className="flex min-w-0 flex-col gap-[16px]">
-          <div className="flex flex-wrap items-center gap-[8px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_420px]">
+        {/* Left: My Tickets List */}
+        <section className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
             {STATUS_FILTERS.map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 aria-pressed={statusFilter === pill.id}
                 onClick={() => changeFilters({ status: pill.id })}
-                className={`rounded-[4px] border px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase transition-colors ${
+                className={`cursor-pointer whitespace-nowrap rounded-lg border px-3.5 py-2 font-sans text-[12px] font-semibold transition-colors ${
                   statusFilter === pill.id
-                    ? 'border-brand-orange bg-bg-elevated text-brand-orange'
-                    : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-text-primary'
+                    ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                    : 'border-white/[0.08] bg-[#121318]/90 text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
                 }`}
               >
                 {pill.label}
               </button>
             ))}
-            <select
+            <Select
               aria-label="Lọc theo loại yêu cầu"
               value={categoryFilter}
               onChange={(e) =>
                 changeFilters({ category: e.target.value as 'all' | TicketCategory })
               }
-              className="h-[36px] rounded-[4px] border border-border-subtle bg-bg-elevated px-[10px] font-sans text-[12px] text-text-primary"
+              className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-brand-orange focus:outline-none"
             >
               <option value="all">Mọi loại yêu cầu</option>
               {CATEGORY_OPTIONS.map((opt) => (
@@ -693,12 +694,12 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                   {opt}
                 </option>
               ))}
-            </select>
+            </Select>
             {!env.useMockApi && (
               <button
                 type="button"
                 onClick={() => refresh()}
-                className="ml-auto font-sans text-[12px] font-semibold text-brand-orange"
+                className="ml-auto cursor-pointer whitespace-nowrap font-sans text-[12px] font-semibold text-brand-orange hover:underline"
               >
                 Làm mới danh sách
               </button>
@@ -730,11 +731,9 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             </p>
           )}
           {list.resource.status === 'loading' && !listData ? (
-            <p role="status" className="font-sans text-[14px] text-text-secondary">
-              Đang tải phiếu hỗ trợ...
-            </p>
+            <ListRowsSkeleton rows={4} label="Đang tải phiếu hỗ trợ..." />
           ) : list.resource.status === 'error' && !listData ? null : visibleTickets.length === 0 ? (
-            <div className="rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] text-center">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 text-center backdrop-blur-md">
               <p className="font-sans text-[14px] text-text-secondary">
                 {statusFilter === 'all' && categoryFilter === 'all' && page === 1
                   ? 'Bạn chưa có phiếu hỗ trợ nào.'
@@ -742,7 +741,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-[14px]">
+            <div className="flex flex-col gap-3.5">
               {visibleTickets.map((ticket) => (
                 <TicketCard
                   key={ticket.id}
@@ -770,7 +769,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
           )}
 
           {totalPages !== null && (totalPages > 1 || page > 1) && (
-            <nav aria-label="Phân trang phiếu hỗ trợ" className="flex items-center gap-[12px]">
+            <nav aria-label="Phân trang phiếu hỗ trợ" className="flex items-center gap-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -779,7 +778,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
               >
                 Trang trước
               </Button>
-              <span className="font-sans text-[13px] text-text-secondary">
+              <span className="font-sans text-[13px] tabular-nums text-text-secondary">
                 Trang {page} / {totalPages} · {totalCount} phiếu
               </span>
               <Button
@@ -794,16 +793,16 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
           )}
         </section>
 
-        {/* Right: Quick Create Ticket Form (Figma 37:355) */}
-        <aside className="sticky top-[24px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
+        {/* Right: Quick Create Ticket Form */}
+        <aside className="sticky top-6 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
           <form onSubmit={handleSubmit} noValidate>
             {/* Locked while sending: success clears the form, so later edits would be lost. */}
-            <fieldset disabled={isCreating} className="flex min-w-0 flex-col gap-[16px]">
+            <fieldset disabled={isCreating} className="flex min-w-0 flex-col gap-4">
               <div>
-                <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
-                  TẠO PHIẾU NHANH
+                <h2 className="font-display text-[20px] font-bold tracking-tight text-text-primary">
+                  Tạo phiếu nhanh
                 </h2>
-                <p className="mt-[2px] font-sans text-[13px] text-text-muted">
+                <p className="mt-0.5 font-sans text-[12px] text-text-muted">
                   <span className="text-brand-orange">*</span> Thông tin bắt buộc
                 </p>
               </div>
@@ -816,34 +815,34 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                 />
               ) : null}
 
-              <div className="flex flex-col gap-[6px]">
+              <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="ticket-category"
                   className="font-sans text-[13px] font-medium text-text-primary"
                 >
                   Loại yêu cầu <span className="text-brand-orange">*</span>
                 </label>
-                <select
+                <Select
                   id="ticket-category"
                   value={category}
                   onChange={(e) => {
                     setCategory(e.target.value as TicketCategory)
                     clearFieldError('room', 'equipment')
                   }}
-                  className="h-[44px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[14px] font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[44px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   {CATEGORY_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               {/* Conditional Facility Fields (UC17) */}
               {isFacilityCategory ? (
-                <div className="flex flex-col gap-[12px] rounded-[4px] border border-brand-orange/35 bg-brand-orange/5 p-[14px]">
-                  <p className="font-sans text-[11px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+                <div className="flex flex-col gap-3 rounded-lg border border-brand-orange/30 bg-brand-orange/[0.05] p-3.5">
+                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
                     Thông tin cơ sở vật chất
                   </p>
 
@@ -856,7 +855,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                       onAction={rooms.retry}
                     />
                   )}
-                  <div className="flex flex-col gap-[6px]">
+                  <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="ticket-room"
                       className="font-sans text-[13px] font-medium text-text-primary"
@@ -864,7 +863,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                       Phòng tập / Khu vực <span className="text-brand-orange">*</span>
                     </label>
                     {env.useMockApi ? (
-                      <select
+                      <Select
                         id="ticket-room"
                         value={roomName}
                         {...fieldA11y('ticket-room', fieldErrors.room)}
@@ -872,16 +871,16 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                           setRoomName(e.target.value)
                           clearFieldError('room')
                         }}
-                        className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
+                        className="h-[42px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
                       >
                         {FACILITY_ROOMS.map((name) => (
                           <option key={name} value={name}>
                             {name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
-                      <select
+                      <Select
                         id="ticket-room"
                         value={selectedRoomId}
                         disabled={rooms.resource.status !== 'ready'}
@@ -891,7 +890,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                           setSelectedEquipmentId('')
                           clearFieldError('room', 'equipment')
                         }}
-                        className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
+                        className="h-[42px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
                       >
                         <option value="">
                           {rooms.resource.status === 'loading' ? 'Đang tải phòng...' : 'Chọn phòng'}
@@ -901,7 +900,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                             {item.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                     <FieldError id="ticket-room" message={fieldErrors.room} />
                   </div>
@@ -915,7 +914,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                       onAction={room.retry}
                     />
                   )}
-                  <div className="flex flex-col gap-[6px]">
+                  <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="ticket-equipment"
                       className="font-sans text-[13px] font-medium text-text-primary"
@@ -933,10 +932,10 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                           clearFieldError('equipment')
                         }}
                         placeholder="VD: Máy chạy bộ số 3, Bao cát nặng #5..."
-                        className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60 placeholder:text-text-muted"
+                        className="h-[42px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none disabled:opacity-60"
                       />
                     ) : (
-                      <select
+                      <Select
                         id="ticket-equipment"
                         value={equipmentId}
                         disabled={equipmentOptions.length === 0}
@@ -945,7 +944,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                           setSelectedEquipmentId(e.target.value)
                           clearFieldError('equipment')
                         }}
-                        className="h-[42px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
+                        className="h-[42px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
                       >
                         <option value="">
                           {room.resource.status === 'loading' ? 'Đang tải thiết bị...' : 'Chọn thiết bị'}
@@ -955,7 +954,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                             {item.equipmentName}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     )}
                     <FieldError id="ticket-equipment" message={fieldErrors.equipment} />
                     {room.resource.status === 'ready' && equipmentOptions.length === 0 && (
@@ -968,7 +967,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                 </div>
               ) : null}
 
-              <div className="flex flex-col gap-[6px]">
+              <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="ticket-title"
                   className="font-sans text-[13px] font-medium text-text-primary"
@@ -985,12 +984,12 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                     clearFieldError('title')
                   }}
                   placeholder="Nhập tóm tắt vấn đề cần hỗ trợ"
-                  className="h-[44px] w-full rounded-[4px] border border-[#2a2725] bg-[#151413] px-[14px] font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                  className="h-[44px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
                 />
                 <FieldError id="ticket-title" message={titleError} />
               </div>
 
-              <div className="flex flex-col gap-[6px]">
+              <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="ticket-content"
                   className="font-sans text-[13px] font-medium text-text-primary"
@@ -1007,7 +1006,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                     clearFieldError('content')
                   }}
                   placeholder="Mô tả rõ tình huống, mã đơn hoặc phòng tập..."
-                  className="w-full resize-none rounded-[4px] border border-[#2a2725] bg-[#151413] p-[14px] font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                  className="w-full resize-none rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
                 />
                 <FieldError id="ticket-content" message={contentError} />
               </div>

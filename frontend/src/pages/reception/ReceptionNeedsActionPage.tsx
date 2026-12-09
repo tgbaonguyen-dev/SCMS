@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ArrowRightLeft, Banknote, Check } from 'lucide-react'
+import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getNeedsActionQueueApi,
@@ -16,6 +22,8 @@ import type {
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface ReceptionNeedsActionPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -214,141 +222,162 @@ export function ReceptionNeedsActionPage({
   return (
     <ReceptionPortalLayout
       activeNav="needs-action"
-      badgeText="HÀNG ĐỢI CẦN XỬ LÝ NGOẠI LỆ & HOÀN TIỀN"
-      title="Hàng đợi Cần xử lý"
-      subtitle="Xử lý đơn lệch tiền / quá hạn / hết chỗ, giao dịch chuyển khoản trùng và các yêu cầu chờ hoàn tiền ngoài hệ thống. Xử lý xong mục sẽ tự biến khỏi hàng đợi."
+      title="Cần Xử Lý"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
       <div className="flex flex-col gap-[20px]">
         {/* Type Filter Chips */}
-        <section className="flex flex-wrap items-center justify-between gap-[12px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
-          <div className="flex flex-wrap items-center gap-[8px]">
-            {TYPE_FILTERS.map((chip) => {
-              const active = typeFilter === chip.id
-              return (
-                <button
-                  key={chip.id || 'all'}
-                  type="button"
-                  onClick={() => setTypeFilter(chip.id)}
-                  className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase transition-colors ${
-                    active
-                      ? 'bg-brand-orange text-white'
-                      : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              )
-            })}
-          </div>
-          <span className="font-sans text-[13px] text-text-muted">
-            Còn <strong className="text-brand-orange">{totalCount}</strong> mục chờ xử lý
-          </span>
-        </section>
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24 }}
+          className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+        >
+          <section className="flex flex-wrap items-center justify-between gap-[12px]">
+            <div className="flex flex-wrap items-center gap-[8px]">
+              {TYPE_FILTERS.map((chip) => {
+                const active = typeFilter === chip.id
+                return (
+                  <button
+                    key={chip.id || 'all'}
+                    type="button"
+                    onClick={() => setTypeFilter(chip.id)}
+                    className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
+                      active
+                        ? 'border-brand-orange bg-brand-orange text-[#09090b]'
+                        : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">
+              Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ xử lý
+            </span>
+          </section>
+        </motion.div>
 
         {errorMsg && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
 
         {/* Queue List */}
         {isLoading ? (
-          <div className="rounded-[8px] border border-border-default bg-bg-surface p-[28px] text-center font-sans text-[14px] text-text-muted">
-            Đang tải hàng đợi cần xử lý...
-          </div>
+          <ListRowsSkeleton rows={4} label="Đang tải hàng đợi cần xử lý..." />
         ) : items.length === 0 ? (
-          <div className="rounded-[8px] border border-border-default bg-bg-surface p-[32px] text-center">
-            <p className="font-display text-[20px] font-bold uppercase text-emerald-400">
-              Hàng đợi sạch — Không còn mục nào chờ xử lý
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24 }}
+            className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-8 text-center backdrop-blur-md"
+          >
+            <p className="font-display text-[19px] font-bold text-emerald-400">
+              Không còn mục nào chờ xử lý
             </p>
             <p className="mt-[6px] font-sans text-[13px] text-text-muted">
-              Tất cả các trường hợp ngoại lệ thanh toán và hoàn tiền trong bộ lọc đã được giải quyết.
+              Tất cả trường hợp ngoại lệ thanh toán và hoàn tiền trong bộ lọc đã được giải quyết.
             </p>
-          </div>
+          </motion.div>
         ) : (
           <div className="flex flex-col gap-[14px]">
-            {items.map((item) => {
+            {items.map((item, idx) => {
               const meta = getTypeMeta(item.type)
               const isBusy = processingId === item.id
               return (
-                <article
+                <motion.div
                   key={`${item.sourceType}-${item.id}`}
-                  className="flex flex-col gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.2) }}
+                  className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-[12px]">
-                    <div className="flex flex-col gap-[6px]">
-                      <div className="flex flex-wrap items-center gap-[10px]">
-                        <StatusDot tone={meta.tone} label={meta.label} />
-                        <span className="font-mono text-[13px] font-semibold text-brand-orange">
-                          {item.referenceCode}
-                        </span>
+                  <article className="flex flex-col gap-[14px]">
+                    <div className="flex flex-wrap items-start justify-between gap-[12px]">
+                      <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
+                        <div className="flex flex-wrap items-center gap-[10px]">
+                          <StatusDot tone={meta.tone} label={meta.label} className="whitespace-nowrap" />
+                          <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-orange">
+                            {item.referenceCode}
+                          </span>
+                        </div>
+                        <h2 className="break-words font-display text-[19px] font-bold tracking-[-0.01em] text-text-primary">
+                          {item.targetName}
+                        </h2>
+                        <p className="flex flex-wrap items-center gap-x-1.5 font-sans text-[13px] text-text-secondary">
+                          <span className="whitespace-nowrap">
+                            Học viên:{' '}
+                            <strong className="text-text-primary">{item.memberName}</strong> (
+                            <span className="font-mono">{item.memberCode}</span>)
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="whitespace-nowrap">
+                            Phải thu:{' '}
+                            <strong className="tabular-nums text-text-primary">
+                              {item.expectedAmount === null ? '—' : formatVnd(item.expectedAmount)}
+                            </strong>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="whitespace-nowrap">
+                            Đã nhận:{' '}
+                            <strong className="tabular-nums text-emerald-400">
+                              {formatVnd(item.receivedAmount)}
+                            </strong>
+                          </span>
+                        </p>
+                        <p className="break-words font-sans text-[13px] text-amber-300">{item.reason}</p>
                       </div>
-                      <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                        {item.targetName}
-                      </h2>
-                      <p className="font-sans text-[13px] text-text-secondary">
-                        Học viên: <strong className="text-text-primary">{item.memberName}</strong> (
-                        {item.memberCode}) · Phải thu:{' '}
-                        <strong className="text-text-primary">
-                          {item.expectedAmount === null ? '—' : formatVnd(item.expectedAmount)}
-                        </strong>{' '}
-                        · Đã nhận:{' '}
-                        <strong className="text-emerald-400">
-                          {formatVnd(item.receivedAmount)}
-                        </strong>
-                      </p>
-                      <p className="font-sans text-[13px] text-amber-300">{item.reason}</p>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-[8px]">
-                      {item.type === 'NEEDS_ACTION' && canResolvePayment && (
-                        <>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={isBusy}
-                            isLoading={isBusy}
-                            loadingText="Đang xử lý..."
-                            onClick={() => {
-                              void handleAccept(item)
-                            }}
-                          >
-                            Chấp nhận đơn
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setTransferTarget(item)
-                              setSelectedTargetClassId(
-                                String(item.availableTargetClasses?.[0]?.id ?? ''),
-                              )
-                              setTransferNote('')
-                              setErrorMsg(null)
-                            }}
-                          >
-                            Chuyển lớp
-                          </Button>
-                        </>
-                      )}
-                      {canRecordRefund && (
-                        <Button
-                          type="button"
-                          variant="primary"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setRefundTarget(item)
-                            setRefundAmount(String(item.receivedAmount))
-                            setRefundReferenceCode('')
-                            setRefundReason(item.reason)
-                            setErrorMsg(null)
-                          }}
-                        >
-                          Ghi nhận đã hoàn tiền
-                        </Button>
-                      )}
+                      <div className="shrink-0">
+                        <TableActionGroup>
+                          {item.type === 'NEEDS_ACTION' && canResolvePayment && (
+                            <>
+                              <TableIconAction
+                                label="Chấp nhận đơn"
+                                aria-label="Chấp nhận đơn"
+                                disabled={isBusy}
+                                icon={<Check className="h-4 w-4" aria-hidden="true" />}
+                                onClick={() => {
+                                  void handleAccept(item)
+                                }}
+                              />
+                              <TableIconAction
+                                label="Chuyển lớp"
+                                aria-label="Chuyển lớp"
+                                disabled={isBusy}
+                                icon={<ArrowRightLeft className="h-4 w-4" aria-hidden="true" />}
+                                onClick={() => {
+                                  setTransferTarget(item)
+                                  setSelectedTargetClassId(
+                                    String(item.availableTargetClasses?.[0]?.id ?? ''),
+                                  )
+                                  setTransferNote('')
+                                  setErrorMsg(null)
+                                }}
+                              />
+                            </>
+                          )}
+                          {canRecordRefund && (
+                            <TableIconAction
+                              label="Ghi nhận đã hoàn tiền"
+                              aria-label="Ghi nhận đã hoàn tiền"
+                              tone="accent"
+                              disabled={isBusy}
+                              icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+                              onClick={() => {
+                                setRefundTarget(item)
+                                setRefundAmount(String(item.receivedAmount))
+                                setRefundReferenceCode('')
+                                setRefundReason(item.reason)
+                                setErrorMsg(null)
+                              }}
+                            />
+                          )}
+                        </TableActionGroup>
+                      </div>
                     </div>
-                  </div>
-                </article>
+                  </article>
+                </motion.div>
               )
             })}
           </div>
@@ -356,51 +385,44 @@ export function ReceptionNeedsActionPage({
 
         {/* Transfer Class Modal */}
         {transferTarget && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
-            role="dialog"
-            aria-modal="true"
+          <ManagementDialog
+            title={`Chuyển lớp · ${transferTarget.referenceCode}`}
+            compact
+            onClose={() => {
+              if (processingId !== transferTarget.id) setTransferTarget(null)
+            }}
           >
-            <div className="flex w-full max-w-[520px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
-              <div>
-                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-                  CHUYỂN LỚP CHO ĐƠN NGOẠI LỆ ({transferTarget.referenceCode})
-                </p>
-                <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
-                  Chọn lớp đích còn chỗ
-                </h2>
-              </div>
-
+            <div className="flex flex-col gap-[16px]">
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Lớp đích *
                 </span>
                 {transferTarget.availableTargetClasses &&
                 transferTarget.availableTargetClasses.length > 0 ? (
-                  <select
+                  <Select
                     value={selectedTargetClassId}
                     onChange={(e) => setSelectedTargetClassId(e.target.value)}
-                    className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
                     {transferTarget.availableTargetClasses.map((cls) => (
                       <option key={cls.id} value={String(cls.id)}>
                         {cls.name} (còn {cls.seatsLeft} chỗ)
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 ) : (
                   <input
                     type="number"
                     placeholder="Nhập mã lớp đích (classId)..."
                     value={selectedTargetClassId}
                     onChange={(e) => setSelectedTargetClassId(e.target.value)}
-                    className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 )}
               </label>
 
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Ghi chú xử lý (tùy chọn)
                 </span>
                 <input
@@ -408,7 +430,7 @@ export function ReceptionNeedsActionPage({
                   value={transferNote}
                   onChange={(e) => setTransferNote(e.target.value)}
                   placeholder="Khách đồng ý chuyển sang lớp khác..."
-                  className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
@@ -429,32 +451,29 @@ export function ReceptionNeedsActionPage({
                     void handleConfirmTransfer()
                   }}
                 >
-                  XÁC NHẬN CHUYỂN LỚP
+                  Xác nhận chuyển lớp
                 </Button>
               </div>
             </div>
-          </div>
+          </ManagementDialog>
         )}
 
         {/* Record Refund Modal (POST /api/refunds) */}
         {refundTarget && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
-            role="dialog"
-            aria-modal="true"
+          <ManagementDialog
+            title={`Ghi nhận hoàn tiền · ${refundTarget.referenceCode}`}
+            compact
+            onClose={() => {
+              if (processingId !== refundTarget.id) setRefundTarget(null)
+            }}
           >
-            <div className="flex w-full max-w-[540px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
-              <div>
-                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-                  GHI NHẬN HOÀN TIỀN NGOÀI HỆ THỐNG
-                </p>
-                <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
-                  {refundTarget.referenceCode} · {refundTarget.memberName}
-                </h2>
-              </div>
+            <div className="flex flex-col gap-[16px]">
+              <p className="font-sans text-[13px] text-text-secondary">
+                Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong>
+              </p>
 
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Số tiền đã hoàn (VND) *
                 </span>
                 <input
@@ -462,24 +481,23 @@ export function ReceptionNeedsActionPage({
                   inputMode="numeric"
                   value={refundAmount}
                   readOnly
-                  className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[15px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-mono text-[15px] font-bold tabular-nums text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Ngày chuyển tiền hoàn *
                 </span>
-                <input
-                  type="date"
+                <DatePicker
                   required
                   value={transferDate}
                   onChange={(e) => setTransferDate(e.target.value)}
-                  className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
                 />
               </label>
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Mã tham chiếu giao dịch hoàn tiền *
                 </span>
                 <input
@@ -487,19 +505,19 @@ export function ReceptionNeedsActionPage({
                   value={refundReferenceCode}
                   onChange={(e) => setRefundReferenceCode(e.target.value)}
                   placeholder="VD: FT263370918273 hoặc PHIEUCHI012"
-                  className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Lý do hoàn tiền *
                 </span>
                 <textarea
                   rows={2}
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
-                  className="rounded-[6px] border border-border-strong bg-bg-elevated p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
@@ -516,11 +534,11 @@ export function ReceptionNeedsActionPage({
                     void handleConfirmRefund()
                   }}
                 >
-                  XÁC NHẬN ĐÃ HOÀN TIỀN
+                  Xác nhận đã hoàn tiền
                 </Button>
               </div>
             </div>
-          </div>
+          </ManagementDialog>
         )}
       </div>
     </ReceptionPortalLayout>

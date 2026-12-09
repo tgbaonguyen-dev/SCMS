@@ -52,8 +52,17 @@ internal static class EmailRegistration
         {
             string connectionString = configuration.GetConnectionString("Default") ??
                 throw new InvalidOperationException("The Default connection string is required for the email retry queue.");
-            services.AddHangfire(config => config.UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(connectionString)));
-            services.AddHangfireServer();
+            services.AddHangfire(config => config.UsePostgreSqlStorage(
+                storage => storage.UseNpgsqlConnection(connectionString),
+                new PostgreSqlStorageOptions
+                {
+                    QueuePollInterval = TimeSpan.FromSeconds(5)
+                }));
+            services.AddHangfireServer(options =>
+            {
+                options.WorkerCount = 2;
+                options.ShutdownTimeout = TimeSpan.FromSeconds(10);
+            });
         }
         if (isLiveEmail || ((enablePaymentJobs || enableCenterJobs) && section["Mode"] == EmailOptions.Pickup))
         {

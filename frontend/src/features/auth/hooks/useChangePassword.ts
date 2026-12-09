@@ -65,7 +65,7 @@ export function useChangePassword({ onSuccess }: UseChangePasswordOptions = {}) 
       showToast({
         variant: 'success',
         title: 'Đổi mật khẩu thành công',
-        description: 'Các phiên đăng nhập trên thiết bị khác đã được thu hồi an toàn.',
+        description: 'Đã đăng xuất khỏi các thiết bị khác.',
       })
       onSuccess?.()
     } catch (error) {

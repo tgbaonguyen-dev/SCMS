@@ -18,6 +18,10 @@ public class RailwayConfigurationTests
         Assert.Equal("postgres", parsed.Username);
         Assert.Equal("p@ss:word", parsed.Password);
         Assert.Equal(SslMode.Require, parsed.SslMode);
+        Assert.Equal(15, parsed.MaxPoolSize);
+        Assert.Equal(30, parsed.KeepAlive);
+        Assert.Equal(60, parsed.ConnectionIdleLifetime);
+        Assert.Equal(GssEncryptionMode.Disable, parsed.GssEncryptionMode);
     }
 
     [Fact]

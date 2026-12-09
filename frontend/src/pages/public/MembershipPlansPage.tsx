@@ -1,13 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import heroPlansPhoto from '@/assets/images/hero-plans.jpg'
+import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { Button } from '@/components/ui/Button'
+import { CardGridSkeleton } from '@/components/ui/Skeleton'
+import { AthleticPageHero, ScrollProgressBar } from '@/components/ui/motion/ScrollCraft'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { isMembershipPurchaseAvailable } from '@/features/membership/api/membershipApi'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
-import { formatVnd } from '@/utils/currency'
+import { cn } from '@/utils/cn'
 
 export interface MembershipPlansPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -15,27 +20,27 @@ export interface MembershipPlansPageProps {
 
 const PLAN_FAQ = [
   {
-    q: 'Mua gói thành viên có bắt buộc khi muốn đăng ký lớp học theo khóa không?',
-    a: 'Không. Gói thành viên tự tập và lớp học trọn khóa cùng Coach hoàn toàn độc lập — bạn chỉ mua đúng dịch vụ mình cần.',
+    q: 'Đăng ký lớp học theo khóa có cần mua gói thành viên không?',
+    a: 'Không. Gói tự tập và lớp học cùng HLV tách biệt hoàn toàn, bạn chỉ mua dịch vụ mình cần.',
   },
   {
-    q: 'Mua thêm gói khi gói cũ chưa hết hạn thì tính ngày như thế nào?',
-    a: 'Gói mới tự động nối tiếp bắt đầu từ ngày kế tiếp ngày hết hạn của gói hiện tại, với tổng thời hạn còn lại tối đa không vượt quá 180 ngày.',
+    q: 'Mua thêm gói khi gói cũ còn hạn thì tính ngày thế nào?',
+    a: 'Gói mới tự động nối tiếp sau ngày hết hạn của gói hiện tại, tổng thời hạn cộng dồn tối đa 180 ngày.',
   },
   {
-    q: 'Gói thành viên có tự động trừ tiền gia hạn hàng tháng không?',
-    a: 'Không. Kinetra chỉ thu một lần qua VietQR hoặc tiền mặt tại quầy và nhắc bạn trước ngày hết hạn 7 ngày.',
+    q: 'Gói có tự động trừ tiền gia hạn mỗi tháng không?',
+    a: 'Không. Bạn thanh toán một lần qua VietQR hoặc tại quầy, hệ thống chỉ gửi nhắc trước ngày hết hạn 7 ngày.',
   },
 ] as const
 
 /**
- * Screen: P04 · Bảng giá gói thành viên | UC19, UC15 | Figma: 03 · Website Screens (3:364)
+ * Screen: P04 · Bảng giá gói thành viên | UC19, UC15
  */
 export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
   const { session, isAuthenticated } = useAuth()
   const { plans, plansStatus, reloadPlans } = useMemberPortal()
+  const [openFaq, setOpenFaq] = useState<number>(0)
 
-  // Re-read on each visit so stopped or removed plans disappear and prices are current.
   useEffect(() => {
     const timer = window.setTimeout(() => void reloadPlans(), 0)
     return () => window.clearTimeout(timer)
@@ -45,29 +50,22 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
 
   return (
     <PublicLayout activeNav="plans" onNavigate={onNavigate}>
-      {/* Header */}
-      <section className="border-b border-border-divider bg-[#0b0b0b] px-6 py-[56px] lg:px-[80px]">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-[14px]">
-          <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-            Gói thành viên hạ tầng · Tự tập không giới hạn
-          </p>
-          <h1 className="font-display text-[36px] font-bold leading-[1.2] uppercase sm:text-[44px]">
-            <span className="font-medium text-brand-orange">BẢNG GIÁ GÓI · </span>
-            <span className="text-text-primary">NỐI TIẾP TỐI ĐA 180 NGÀY</span>
-          </h1>
-          <p className="max-w-[780px] font-sans text-[15px] leading-[1.6] text-text-secondary">
-            Toàn quyền sử dụng khu tự tập Gym, Sàn Functional và Hồ bơi 25m trong suốt giờ mở cửa.
-            Thanh toán một lần qua VietQR hoặc tại quầy lễ tân, kèm biên nhận nội bộ khổ A5.
-          </p>
-        </div>
-      </section>
+      <ScrollProgressBar />
 
-      {/* Plans Grid (Figma 3:370) */}
-      <section className="border-b border-border-divider px-6 py-[64px] lg:px-[80px]">
+      <AthleticPageHero
+        imageSrc={heroPlansPhoto}
+        imageAlt="Khu vực tập tự do tại Kinetra Sports Center"
+        imagePosition="center center"
+        title="GÓI HỘI VIÊN TỰ TẬP"
+        accentSubtitle="30 · 90 · 180 NGÀY"
+      />
+
+      {/* Plans Grid */}
+      <section className="border-b border-white/[0.08] px-6 py-[64px] lg:px-[80px]">
         {plansStatus === 'loading' ? (
-          <p role="status" className="text-center font-sans text-[14px] text-text-secondary">
-            Đang tải bảng giá...
-          </p>
+          <div className="mx-auto max-w-[1280px]">
+            <CardGridSkeleton count={3} columns={3} label="Đang tải bảng giá..." />
+          </div>
         ) : plansStatus === 'error' ? (
           <InlineBanner
             variant="error"
@@ -82,107 +80,71 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
             Hiện chưa có gói thành viên nào đang bán.
           </p>
         ) : (
-        <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-[24px] lg:grid-cols-3">
-          {plans.map((plan) => {
-            const isHighlighted = plan.durationDays === 90
-            const perDay = Math.round(plan.priceVnd / plan.durationDays / 100) * 100
-
-            return (
-              <article
-                key={plan.id}
-                className={`flex flex-col justify-between gap-[20px] rounded-[4px] bg-[#080808] p-[28px] ${
-                  isHighlighted ? 'border-2 border-brand-orange' : 'border border-border-divider'
-                }`}
-              >
-                <div className="flex flex-col gap-[12px]">
-                  <span
-                    className={`font-sans text-[12px] font-semibold tracking-[0.48px] uppercase ${
-                      isHighlighted ? 'text-brand-orange' : 'text-text-muted'
-                    }`}
-                  >
-                    {plan.badge ?? 'LINH HOẠT'}
-                  </span>
-                  <h2 className="font-display text-[24px] font-bold text-text-primary">
-                    {plan.name}
-                  </h2>
-                  <p className="font-display text-[32px] font-bold leading-[1.2] text-text-primary">
-                    {formatVnd(plan.priceVnd)}
-                  </p>
-                  <p className="font-sans text-[13px] font-medium text-text-muted">
-                    Thời hạn {plan.durationDays} ngày · ~{formatVnd(perDay)} / ngày
-                  </p>
-
-                  <div className="my-1 h-px w-full bg-white/10" />
-
-                  <ul className="flex flex-col gap-[10px] font-sans text-[13px] leading-[1.55] text-text-secondary">
-                    <li className="flex items-start gap-[10px]">
-                      <span className="mt-2 h-[2px] w-[8px] shrink-0 bg-brand-orange" />
-                      <span>{plan.description}</span>
-                    </li>
-                    <li className="flex items-start gap-[10px]">
-                      <span className="mt-2 h-[2px] w-[8px] shrink-0 bg-brand-orange" />
-                      <span>Ghi nhận lượt vào nhanh tại quầy lễ tân suốt 7 ngày/tuần</span>
-                    </li>
-                    <li className="flex items-start gap-[10px]">
-                      <span className="mt-2 h-[2px] w-[8px] shrink-0 bg-brand-orange" />
-                      <span>
-                        Mua nối tiếp cộng dồn tối đa 180 ngày · Cộng bù ngày nếu khu tập bảo trì
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-[10px]">
-                      <span className="mt-2 h-[2px] w-[8px] shrink-0 bg-brand-orange" />
-                      <span>
-                        Thanh toán qua VietQR hoặc tại quầy · Xuất biên nhận nội bộ PDF khổ A5
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-
-                {isStaff ? (
-                  <p className="rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-2.5 text-center font-sans text-[12px] text-text-muted">
-                    Nhân sự chỉ xem bảng giá
-                  </p>
-                ) : (
-                  <Button
-                    type="button"
-                    variant={isHighlighted ? 'primary' : 'secondary'}
-                    fullWidth
-                    onClick={() =>
-                      isAuthenticated
-                        ? onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
-                        : onNavigate(ROUTES.AUTH.LOGIN, {
-                            returnTo: `${ROUTES.MEMBER.MEMBERSHIP_CHECKOUT}?planId=${encodeURIComponent(plan.id)}`,
-                          })
-                    }
-                  >
-                    {isMembershipPurchaseAvailable ? 'MUA GÓI VIETQR' : 'CHỌN GÓI'}
-                  </Button>
-                )}
-              </article>
-            )
-          })}
-        </div>
+          <MembershipPlanCards
+            plans={plans}
+            isStaff={isStaff}
+            staffNotice="Nhân sự chỉ xem bảng giá"
+            ctaLabel={isMembershipPurchaseAvailable ? 'ĐĂNG KÝ GÓI' : 'CHỌN GÓI'}
+            notchBgClass="bg-bg-canvas"
+            showPolicyNote
+            className="mx-auto max-w-[1280px]"
+            onSelectPlan={(plan) =>
+              isAuthenticated
+                ? onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
+                : onNavigate(ROUTES.AUTH.LOGIN, {
+                    returnTo: `${ROUTES.MEMBER.MEMBERSHIP_CHECKOUT}?planId=${encodeURIComponent(plan.id)}`,
+                  })
+            }
+          />
         )}
       </section>
 
-      {/* Rules & FAQ */}
+      {/* Interactive Accordion FAQ */}
       <section className="px-6 py-[64px] lg:px-[80px]">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-[24px]">
-          <h2 className="font-display text-[26px] font-bold uppercase text-text-primary">
-            ĐIỀU KHOẢN &amp; CÂU HỎI THƯỜNG GẶP
+        <div className="mx-auto flex max-w-[920px] flex-col gap-[24px]">
+          <h2 className="font-display text-[26px] font-bold tracking-[-0.02em] text-text-primary">
+            Câu hỏi thường gặp
           </h2>
-          <div className="grid grid-cols-1 gap-[18px] md:grid-cols-3">
-            {PLAN_FAQ.map((item) => (
-              <div
-                key={item.q}
-                className="flex flex-col gap-[10px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[22px]"
-              >
-                <h3 className="font-sans text-[14px] font-semibold leading-[1.45] text-text-primary">
-                  {item.q}
-                </h3>
-                <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">{item.a}</p>
-              </div>
-            ))}
+          <div className="divide-y divide-white/[0.08] overflow-hidden rounded-[10px] border border-white/[0.09] bg-[#101013]">
+            {PLAN_FAQ.map((item, idx) => {
+              const isOpen = openFaq === idx
+              return (
+                <div key={item.q}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                  >
+                    <span className="font-sans text-[14px] font-medium text-text-primary">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        'size-4 shrink-0 text-text-muted transition-transform duration-200',
+                        isOpen && 'rotate-180 text-brand-orange',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <p className="px-5 pb-4 font-sans text-[13.5px] leading-[1.65] text-text-secondary">
+                          {item.a}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )
+            })}
           </div>
         </div>
       </section>

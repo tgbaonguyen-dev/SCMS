@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { managementControl } from '@/components/management/managementPresentation'
@@ -10,6 +10,7 @@ import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
 import { createSupportTicketApi, type BackendSupportTicketDto } from '../api/supportApi'
+import { Select } from '@/components/ui/Select'
 
 /** Limits mirror the backend validator (CreateSupportTicketRequestValidator). */
 const TITLE_MAX_LENGTH = 150
@@ -54,6 +55,13 @@ function FacilityReportForm({
   const [error, setError] = useState('')
   const submissionLock = useRef<typeof submission>('idle')
   const id = useId()
+
+  useEffect(() => {
+    const opener = document.activeElement
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [])
   const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const roomsQuery = useManagementQuery(loadRooms, { auxiliary: true })
   const loadRoom = useCallback((signal: AbortSignal) => getRoom(Number(roomId), signal), [roomId])
@@ -116,7 +124,7 @@ function FacilityReportForm({
         </p>
         <div className="grid gap-2">
           <label className="text-sm" htmlFor={`${id}-room`}>Phòng tập *</label>
-          <select id={`${id}-room`} className={managementControl} required value={roomId}
+          <Select id={`${id}-room`} className={managementControl} required value={roomId}
             disabled={submitting || rooms.length === 0} onChange={(event) => {
               setRoomId(event.target.value)
               setEquipmentId('')
@@ -127,14 +135,14 @@ function FacilityReportForm({
             {rooms.map((item) => <option key={item.id} value={item.id}>
               {item.name}{item.location ? ` (${item.location})` : ''}
             </option>)}
-          </select>
+          </Select>
         </div>
         {roomsQuery.resource.status === 'error' &&
           <InlineBanner variant="error" title="Không tải được danh sách phòng" description={roomsQuery.resource.message}
             actionLabel="Thử lại" onAction={roomsQuery.retry} />}
         <div className="grid gap-2">
           <label className="text-sm" htmlFor={`${id}-equipment`}>Thiết bị gặp sự cố *</label>
-          <select id={`${id}-equipment`} className={managementControl} required
+          <Select id={`${id}-equipment`} className={managementControl} required
             value={equipmentId} disabled={submitting || !room?.equipments.length}
             onChange={(event) => setEquipmentId(event.target.value)}>
             <option value="">{roomQuery.resource.status === 'loading' ? 'Đang tải thiết bị…'
@@ -142,7 +150,7 @@ function FacilityReportForm({
             {room?.equipments.map((item) => <option key={item.equipmentId} value={item.equipmentId}>
               {item.equipmentName} ({item.totalQty} {item.unit})
             </option>)}
-          </select>
+          </Select>
         </div>
         {roomQuery.resource.status === 'error' &&
           <InlineBanner variant="error" title="Không tải được chi tiết phòng" description={roomQuery.resource.message}
