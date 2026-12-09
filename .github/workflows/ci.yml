@@ -36,6 +36,11 @@ jobs:
         with:
           global-json-file: backend/global.json
 
+      - name: Enable btree_gist extension in public schema
+        env:
+          PGPASSWORD: scms
+        run: psql -h localhost -U scms -d scms_test -c "CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public;"
+
       - name: Restore dependencies
         run: dotnet restore backend/SCMS.slnx
 
@@ -85,6 +90,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install pyyaml
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
