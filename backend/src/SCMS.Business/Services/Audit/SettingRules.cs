@@ -6,7 +6,7 @@ namespace SCMS.Business.Services.Audit;
 
 internal static class SettingRules
 {
-    private static readonly Dictionary<string, (int Min, int Max)> IntegerRanges = new()
+    private static readonly Dictionary<string, (int Min, int Max)> _integerRanges = new()
     {
         ["auth.otp_expiry_minutes"] = (1, 30),
         ["auth.otp_max_attempts"] = (1, 10),
@@ -29,11 +29,11 @@ internal static class SettingRules
     };
 
     public static (int Min, int Max)? GetRange(string key)
-        => IntegerRanges.TryGetValue(key, out var range) ? range : null;
+        => _integerRanges.TryGetValue(key, out var range) ? range : null;
 
     public static void Validate(string key, string value)
     {
-        if (IntegerRanges.TryGetValue(key, out var range))
+        if (_integerRanges.TryGetValue(key, out var range))
         {
             if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int number) ||
                 number < range.Min || number > range.Max)
