@@ -59,6 +59,18 @@ const SessionTrainingWorkspacePage = lazy(() =>
 const AuditLogsPage = lazy(() =>
   import('@/pages/manager/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })),
 )
+const CenterSchedulePage = lazy(() =>
+  import('@/pages/manager/CenterSchedulePage').then((m) => ({ default: m.CenterSchedulePage })),
+)
+const ClassesManagePage = lazy(() =>
+  import('@/pages/manager/ClassesManagePage').then((m) => ({ default: m.ClassesManagePage })),
+)
+const ClassManageDetailPage = lazy(() =>
+  import('@/pages/manager/ClassManageDetailPage').then((m) => ({ default: m.ClassManageDetailPage })),
+)
+const CreateClassPage = lazy(() =>
+  import('@/pages/manager/CreateClassPage').then((m) => ({ default: m.CreateClassPage })),
+)
 const CoursesManagePage = lazy(() =>
   import('@/pages/manager/CoursesManagePage').then((m) => ({ default: m.CoursesManagePage })),
 )
@@ -285,6 +297,7 @@ const managementPages = {
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
   [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
   [ROUTES.RECEPTION.SUPPORT]: SupportQueuePage,
+  [ROUTES.MANAGER.SCHEDULE]: CenterSchedulePage,
 } as const
 
 export function AppRouter() {
@@ -379,6 +392,9 @@ export function AppRouter() {
       [ROUTES.MANAGER.HOLIDAY_CLOSURES]: 'Kinetra — Ngày nghỉ lễ | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
+      [ROUTES.MANAGER.CLASSES]: 'Kinetra — Quản lý lớp học | SCMS',
+      [ROUTES.MANAGER.CLASS_NEW]: 'Kinetra — Tạo lớp học | SCMS',
+      [ROUTES.MANAGER.SCHEDULE]: 'Kinetra — Lịch trung tâm | SCMS',
       [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
@@ -388,6 +404,8 @@ export function AppRouter() {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
     } else if (pathname.startsWith('/coaches/')) {
       document.title = 'Kinetra — Hồ sơ Huấn luyện viên | SCMS'
+    } else if (pathname.startsWith(`${ROUTES.MANAGER.CLASSES}/`) && pathname !== ROUTES.MANAGER.CLASS_NEW) {
+      document.title = 'Kinetra — Chi tiết quản lý lớp | SCMS'
     } else if (pathname.startsWith('/member/my-classes/')) {
       document.title = 'Kinetra — Tiến độ lớp học | SCMS'
     } else if (titleMap[pathname]) {
@@ -505,7 +523,12 @@ export function AppRouter() {
     )
   }
 
-  switch (pathname) {
+  // `/manager/classes/new` and `/manager/classes/{id}` share the class list's access rule and menu entry.
+  const classSegment = getDetailId(pathname, `${ROUTES.MANAGER.CLASSES}/`)
+  const classDetailId = classSegment && /^[1-9]\d{0,8}$/.test(classSegment) ? classSegment : undefined
+  const routePath = classDetailId || pathname === ROUTES.MANAGER.CLASS_NEW ? ROUTES.MANAGER.CLASSES : pathname
+
+  switch (routePath) {
     case ROUTES.SHARED.FORBIDDEN:
       return <ErrorPage status={403} onNavigate={navigate} />
 
@@ -685,6 +708,8 @@ export function AppRouter() {
     case ROUTES.MANAGER.COURSES:
     case ROUTES.MANAGER.ROOM_CLOSURES:
     case ROUTES.MANAGER.HOLIDAY_CLOSURES:
+    case ROUTES.MANAGER.CLASSES:
+    case ROUTES.MANAGER.SCHEDULE:
     case ROUTES.MANAGER.PERMISSIONS:
     case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:
@@ -706,7 +731,7 @@ export function AppRouter() {
     case ROUTES.COACH.PROFILE:
     case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
-      const staffRoute = internalRoutes.find((route) => route.path === pathname)
+      const staffRoute = internalRoutes.find((route) => route.path === routePath)
       if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
       if (!session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       const Page = managementPages[pathname as keyof typeof managementPages]
@@ -812,6 +837,12 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.MANAGER.CLASS_NEW) {
+        content = <CreateClassPage onNavigate={navigate} />
+      } else if (classDetailId) {
+        content = <ClassManageDetailPage key={classDetailId} classId={Number(classDetailId)} onNavigate={navigate} />
+      } else if (pathname === ROUTES.MANAGER.CLASSES) {
+        content = <ClassesManagePage onNavigate={navigate} />
       } else if (pathname === ROUTES.MANAGER.REVIEWS) {
         content = <ManagerReviewsPage />
       } else if (pathname === ROUTES.MANAGER.HOME) {

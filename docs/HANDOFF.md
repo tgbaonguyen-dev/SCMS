@@ -213,6 +213,20 @@ Các thao tác Cổng Học viên sau có chốt bỏ kết quả khi phiên đ�
 - **Xác nhận độc lập sau khắc phục (05/12):** reviewer tự chạy `lint`, `tsc -b`, `build`, `build.py vi`, `git diff --check` (đạt), chạy lại bộ 16 ca (16/16) và 2 ca bổ sung (2/2); các bộ hồi quy khác chỉ soát bằng chứng.
 - Script kiểm thử nằm ngoài repo (`reports/scms-32/`, `reports/scms-32-delta/`, `reports/scms-32-review/`, `reports/scms-32-remediation/`).
 
+## SCMS-48: Lớp học & lịch cho Quản lý và Lễ tân (09/12/2026)
+
+Nhánh `feat/class-scheduling-workflows`, đã merge `dev` `08c04b0` (`#98`, `#99`, `#100`) vào nhánh. **Chưa push, chưa mở PR.** Chỉ sửa frontend và tài liệu. `C01`, `C02` thuộc `SCMS-84`, không làm ở nhánh này.
+
+- **Đã làm:** `G10` tạo lớp & xem trước lịch (`/manager/classes/new`), `G11` danh sách và chi tiết lớp (`/manager/classes`, `/manager/classes/:classId`, có lối xem đào tạo chỉ đọc theo quyền), `G12` lịch tuần theo trục giờ, theo phòng/Huấn luyện viên, có khối chặn phòng (`/manager/schedule`, quyền `schedule.view_all`), `R05` đăng ký lớp hộ trong luồng quầy có sẵn (`/reception/counter`). Nối API thật.
+- **Cho SCMS-84 `C01`:** dùng lại `features/scheduling/components/WeekCalendar.tsx`, `utils/calendarEntries.ts` và `utils/sportTheme.ts` (chung bảng màu với lịch học viên), không dựng lịch thứ hai.
+- **Hành vi cần biết:** `G10` tạo lớp ở trạng thái Nháp, mở đăng ký từ `G11` (`UC23`); xem trước không giữ chỗ nên được kiểm lại ngay trước khi tạo; sau lỗi mạng, form tìm lớp trùng thông tin trước khi gửi lại (không phải idempotency). Form sửa lớp/buổi đọc lại dữ liệu trước khi ghi và không ghi nếu đã đổi (không phải khóa đồng thời phía server). `R05` không coi đã tạo mã QR là đã thanh toán.
+- **Phụ thuộc component dùng chung:** chưa có `Modal`, `DateField`, `TimeField` của `SCMS-75`. Form dùng panel trong trang; `ConfirmDestructiveModal` được bọc thêm focus/Escape tại `SchedulingConfirm`.
+- **Sai lệch Backend:** `docs/design/SCMS-48-BACKEND-GAPS.md` (8 điểm khác đặc tả, 1 mâu thuẫn tài liệu cần chốt).
+- **Dùng chung với `G13`/`G14`:** `G12` đọc chặn phòng, dời và hủy buổi qua `features/catalog/api/closureApi.ts`.
+- **Kiểm chứng sau khi merge `dev`:** `oxlint`, `tsc -b && vite build`, `git diff --check` pass. `e2e/class-scheduling.spec.ts` 18/18, 0 skip, trên PostgreSQL dùng một lần (`PaymentJobs__Enabled=true node scripts/e2e-scms78.mjs --shared-only class-scheduling.spec.ts`), gồm ca chặn phòng/ngày lễ tạo ở `G13`/`G14` hiện đúng ở `G12` và bản xem trước `G10`; các ca ghi dữ liệu tự bỏ qua khi chạy `npm run test:e2e` trên stack riêng. `npm run test:e2e:all`: 172 pass, 4 fail, 2 chưa chạy (chạy riêng thì pass).
+- **4 ca fail đều có sẵn trên `dev` `08c04b0`** (đã chạy `test:e2e:all` trên bản xuất sạch): `transaction-history.spec.ts` (do `identity-staff-member-email.spec.ts` đổi email `member.linh`), `coach-manager-readonly.spec.ts` ca Lễ tân `R09` (regex bắt cả nút "Thông báo" trên header), 2 ca chỉ số cơ thể trong `coach-member-profile.spec.ts` (chưa tìm nguyên nhân).
+- **Lỗi chập chờn trên `dev`:** ca `G13` trong `closures-g13-g14.spec.ts` fail một lần trên bản sạch `08c04b0`. Mở form "Tạo lịch chặn phòng" trước khi danh sách phòng tải xong thì ô phòng để trống.
+
 ## 3d. SCMS-40: Danh mục Quản lý G06–G09 (04–05/12/2026)
 
 Đã merge PR `#73` vào `dev` (`30e574a`). Chỉ sửa frontend và tài liệu.
@@ -382,9 +396,9 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
    - **SCMS-27, R03:** Tạo tài khoản Chưa kích hoạt và gửi hướng dẫn UC02 qua email. Nhân viên có thể bán gói hoặc ghi danh ngay tại quầy.
    - **SCMS-33 (tiếp theo sau `#68`, `#72`):** R01 chờ tìm thành viên (`SCMS-21/29`); R02 chờ chi tiết, sửa, khóa/mở khóa (`SCMS-21`) và OTP đổi Email tại quầy (`SCMS-20`); R04 chờ chọn thành viên, VietQR, đọc đơn và xác nhận thu tiền mặt (`SCMS-49/51/52`). Phần `UC17` đã xong ở BE (`#69`) và `M12` (`#72`), còn đồng bộ `C09`/`R10` (tiêu đề nhập tay `1–150`, nội dung/phản hồi `1–2.000`, nút mở `C09` ở sidebar Cổng HLV theo `ticket.facility`, luồng 1 chiều `NEW → IN_PROGRESS → DONE` khóa phiếu `DONE`); tạo phiếu hộ & quyền động trên `R10` chờ `SCMS-18`/`SCMS-21`.
    - **Các màn & task FE còn lại (theo dõi trên Jira, tạm hoãn giao diện sáng):**
-     - Quầy lễ tân: `R05` (dựng trước bằng mock hoặc chờ BE).
-     - Cổng HLV: `C01`, `C02` (`SCMS-48`, BE đã sẵn sàng).
-     - Cổng Quản lý: `G10`–`G12` (`SCMS-48`) và `G13`–`G14` (`SCMS-40`, BE 2 bước `UC25`/`UC26` đã merge ở `#75`).
+     - Quầy lễ tân: `R05` đã làm trên nhánh `SCMS-48`, chờ PR.
+     - Cổng HLV: `C01`, `C02` (`SCMS-84`, BE đã sẵn sàng).
+     - Cổng Quản lý: `G10`–`G12` đã làm trên nhánh `SCMS-48` (chờ PR); `G13`–`G14` đã merge ở `#98`.
      - Các task FE củng cố & tích hợp mới tạo (06/12/2026):
        - **`SCMS-71`:** sửa lỗi tích hợp trên `dev` (route `M10` hủy lớp, điểm mở `M09`, ẩn CTA Staff trang công khai, tràn Sidebar & Chuông `X01` trong `InternalPortalLayout`).
        - **`SCMS-72`:** tích hợp upload ảnh thật `POST /api/uploads/images` (`M02`, `C08`, `G06`, `G07`), thêm nút "Mở lại" khóa học trên `G09` (`POST /api/courses/{id}/reopen`), dọn adapter phòng trùng lặp & bổ sung `React.lazy()`.
