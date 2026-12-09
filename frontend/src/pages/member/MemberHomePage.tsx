@@ -299,17 +299,9 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
                 )}
               </p>
               <p className="font-sans text-[12px] font-medium leading-[1.5] tabular-nums text-text-muted">
-                {membershipSummary.upcomingPlanName ? (
-                  <>
-                    Gói nối tiếp: {membershipSummary.upcomingPlanName} · Tối đa +
-                    <AnimatedNumber value={membershipSummary.maxAdditionalDays} /> ngày
-                  </>
-                ) : (
-                  <>
-                    Gói nối tiếp: Chưa có · Tối đa +
-                    <AnimatedNumber value={membershipSummary.maxAdditionalDays} /> ngày
-                  </>
-                )}
+                {membershipSummary.upcomingPlanName
+                  ? `Gói nối tiếp: ${membershipSummary.upcomingPlanName}`
+                  : 'Gói nối tiếp: Chưa có'}
               </p>
             </div>
 

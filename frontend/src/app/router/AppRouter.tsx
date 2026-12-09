@@ -718,7 +718,7 @@ export function AppRouter() {
       } else if (pathname === ROUTES.RECEPTION.HOME) {
         content = <ReceptionHomePage staffName={session.user.fullName} onNavigate={navigate} />
       } else if (pathname === ROUTES.MANAGER.MEMBERS) {
-        content = <MembersManagementPage onRegister={() => navigate(ROUTES.RECEPTION.COUNTER + '?register=1')} />
+        content = <MembersManagementPage />
       } else if (pathname === ROUTES.RECEPTION.COUNTER) {
         content = <CounterPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.RECEPTION.ORDERS && routeState.orderId) {

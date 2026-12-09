@@ -51,6 +51,26 @@ function getTypeMeta(type: NeedsActionItemType): {
   }
 }
 
+function formatNeedsActionReason(reason: string): string {
+  const key = reason.trim().toUpperCase()
+  switch (key) {
+    case 'AMOUNT_MISMATCH':
+      return 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.'
+    case 'LATE_FULL':
+      return 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.'
+    case 'CANCELLED_ORDER':
+      return 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.'
+    case 'DUPLICATE_PAYMENT':
+      return 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.'
+    case 'CLASS_CANCELLED':
+      return 'Trung tâm hủy lớp — chờ xử lý hoàn tiền hoặc chuyển lớp cho học viên.'
+    case 'AWAITING_REFUND':
+      return 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.'
+    default:
+      return reason
+  }
+}
+
 /**
  * Screen: R08 · Hàng đợi Cần xử lý (UC37, FR-3.6)
  * Supports ACCEPT, TRANSFER_CLASS, and Record Refund (POST /api/refunds with referenceCode).
@@ -325,7 +345,9 @@ export function ReceptionNeedsActionPage({
                             </strong>
                           </span>
                         </p>
-                        <p className="break-words font-sans text-[13px] text-amber-300">{item.reason}</p>
+                        <p className="break-words font-sans text-[13px] text-amber-300">
+                          {formatNeedsActionReason(item.reason)}
+                        </p>
                       </div>
 
                       <div className="shrink-0">
@@ -368,7 +390,7 @@ export function ReceptionNeedsActionPage({
                                 setRefundTarget(item)
                                 setRefundAmount(String(item.receivedAmount))
                                 setRefundReferenceCode('')
-                                setRefundReason(item.reason)
+                                setRefundReason(formatNeedsActionReason(item.reason))
                                 setErrorMsg(null)
                               }}
                             />
@@ -478,11 +500,13 @@ export function ReceptionNeedsActionPage({
                 </span>
                 <input
                   type="text"
-                  inputMode="numeric"
-                  value={refundAmount}
+                  value={formatVnd(Number(refundAmount) || 0)}
                   readOnly
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-mono text-[15px] font-bold tabular-nums text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] cursor-not-allowed rounded-lg border border-white/[0.08] bg-white/[0.03] px-[12px] font-mono text-[15px] font-bold tabular-nums text-emerald-400 focus:outline-none"
                 />
+                <span className="font-sans text-[11px] text-text-muted">
+                  Tự động khớp đúng số tiền trung tâm đã ghi nhận thu từ học viên.
+                </span>
               </label>
 
               <label className="flex flex-col gap-[6px]">
