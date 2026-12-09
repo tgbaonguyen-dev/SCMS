@@ -318,18 +318,23 @@ export async function listCoachClassesApi(
     return MOCK_COACH_CLASSES
   }
 
-  const listRes = await httpRequest<PagedResult<BackendClassListItemDto>>('/api/classes', {
-    method: 'GET',
-    auth: true,
-    query: {
-      coachId: coachId !== undefined && coachId !== '' ? Number(coachId) : undefined,
-      page: 1,
-      pageSize: 50,
-    },
-    signal,
-  })
-
-  const baseItems = listRes.items ?? []
+  // Every page: a screen opened for a given class (class management) must find it in this list.
+  const baseItems: BackendClassListItemDto[] = []
+  for (let page = 1; page <= 20; page += 1) {
+    const listRes = await httpRequest<PagedResult<BackendClassListItemDto>>('/api/classes', {
+      method: 'GET',
+      auth: true,
+      query: {
+        coachId: coachId !== undefined && coachId !== '' ? Number(coachId) : undefined,
+        page,
+        pageSize: 50,
+      },
+      signal,
+    })
+    const items = listRes.items ?? []
+    baseItems.push(...items)
+    if (items.length < 50 || baseItems.length >= (listRes.totalCount ?? 0)) break
+  }
   const detailed = await Promise.allSettled(
     baseItems.map((cls) =>
       httpRequest<BackendClassDetailDto>(`/api/classes/${cls.id}`, {
