@@ -1492,10 +1492,10 @@ BEGIN
         -- Manager
         (v_mgr, 'TICKET_CREATED', 'Phiếu báo hỏng thiết bị mới',
          'HLV Trần Quang Minh báo hỏng 2 phao lưng tập bơi tại Hồ bơi Trong nhà B1.',
-         '/reception/support', NULL, NOW() - INTERVAL '3 hours'),
+         '/manager/support', NULL, NOW() - INTERVAL '3 hours'),
         (v_mgr, 'PAYMENT_REVIEW', 'Đơn hàng cần xử lý lệch tiền',
          'Đơn DH20260016 (Trần Đăng Khoa) chuyển khoản 450.000đ/500.000đ, đang chờ xử lý.',
-         '/reception/needs-action', NULL, NOW() - INTERVAL '4 hours'),
+         '/manager/needs-action', NULL, NOW() - INTERVAL '4 hours'),
         (v_mgr, 'PAYMENT_CONFIRMED', 'Thu tiền mặt tại quầy',
          'Lễ tân Lê Thị Lan vừa thu 1.650.000đ cho đơn DH20260015 (Cầu Lông Nâng Cao K02).',
          '/manager/transactions', NOW() - INTERVAL '20 minutes', NOW() - INTERVAL '30 minutes'),

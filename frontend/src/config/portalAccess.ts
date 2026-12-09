@@ -38,6 +38,8 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.MANAGER.REVIEWS, role: USER_ROLE.Manager, label: 'Đánh Giá Lớp/HLV', group: 'Đào Tạo' },
   { path: ROUTES.MANAGER.REPORTS, role: USER_ROLE.Manager, label: 'Báo Cáo', group: 'Tài Chính' },
   { path: ROUTES.MANAGER.TRANSACTIONS, role: USER_ROLE.Manager, label: 'Lịch Sử Giao Dịch', group: 'Tài Chính' },
+  { path: ROUTES.MANAGER.NEEDS_ACTION, role: USER_ROLE.Manager, label: 'Cần Xử Lý', group: 'Tài Chính' },
+  { path: ROUTES.MANAGER.SUPPORT, role: USER_ROLE.Manager, label: 'Phiếu Hỗ Trợ', group: 'Hệ Thống' },
   { path: ROUTES.MANAGER.AUDIT_LOGS, role: USER_ROLE.Manager, label: 'Nhật Ký Thao Tác', group: 'Hệ Thống' },
   { path: ROUTES.MANAGER.SETTINGS, role: USER_ROLE.Manager, label: 'Cấu Hình Hệ Thống', group: 'Hệ Thống' },
   { path: ROUTES.COACH.HOME, role: USER_ROLE.Coach, label: 'Tổng Quan', group: 'Tổng Quan' },

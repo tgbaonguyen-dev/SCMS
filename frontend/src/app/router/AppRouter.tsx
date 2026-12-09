@@ -253,6 +253,7 @@ const managementPages = {
   [ROUTES.MANAGER.STAFF]: StaffManagementPage,
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
   [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
+  [ROUTES.MANAGER.SUPPORT]: SupportQueuePage,
   [ROUTES.RECEPTION.SUPPORT]: SupportQueuePage,
   [ROUTES.MANAGER.SCHEDULE]: CenterSchedulePage,
 } as const
@@ -355,6 +356,8 @@ export function AppRouter() {
       [ROUTES.MANAGER.CLASS_NEW]: 'Kinetra — Tạo lớp học | SCMS',
       [ROUTES.MANAGER.SCHEDULE]: 'Kinetra — Lịch trung tâm | SCMS',
       [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
+      [ROUTES.MANAGER.NEEDS_ACTION]: 'Kinetra — Đơn cần xử lý & Hoàn tiền | SCMS',
+      [ROUTES.MANAGER.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
       [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống | SCMS',
@@ -679,6 +682,8 @@ export function AppRouter() {
     case ROUTES.MANAGER.REVIEWS:
     case ROUTES.MANAGER.REPORTS:
     case ROUTES.MANAGER.TRANSACTIONS:
+    case ROUTES.MANAGER.NEEDS_ACTION:
+    case ROUTES.MANAGER.SUPPORT:
     case ROUTES.MANAGER.AUDIT_LOGS:
     case ROUTES.MANAGER.SETTINGS:
     case ROUTES.RECEPTION.HOME:
@@ -732,7 +737,7 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
-      } else if (pathname === ROUTES.RECEPTION.NEEDS_ACTION) {
+      } else if (pathname === ROUTES.RECEPTION.NEEDS_ACTION || pathname === ROUTES.MANAGER.NEEDS_ACTION) {
         content = (
           <ReceptionNeedsActionPage
             onNavigate={navigate}
