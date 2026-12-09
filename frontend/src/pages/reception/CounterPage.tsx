@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Search, UserPlus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -279,10 +280,40 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   return <ReceptionPortalLayout title="Phục Vụ Tại Quầy" activeNav="counter"
     onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
     <section className="grid gap-5">
-      {!member && <div className="flex flex-wrap gap-3">
-        {canView && <Button disabled={busy} variant={!registering ? 'primary' : 'secondary'} onClick={() => { setRegistration(false); setError('') }}>Tìm học viên</Button>}
-        {canRegister && <Button disabled={busy} variant={registering ? 'primary' : 'secondary'} onClick={() => { setRegistration(true); setError('') }}>Thêm học viên</Button>}
-      </div>}
+      {!member && (
+        <div className="inline-flex w-fit items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0e0e12]/90 p-1 backdrop-blur-md">
+          {canView && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => { setRegistration(false); setError('') }}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                !registering
+                  ? 'bg-brand-orange text-text-inverse'
+                  : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              Tìm học viên
+            </button>
+          )}
+          {canRegister && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => { setRegistration(true); setError('') }}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                registering
+                  ? 'bg-brand-orange text-text-inverse'
+                  : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+              }`}
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              Thêm học viên
+            </button>
+          )}
+        </div>
+      )}
       {error && <p role="alert" className="text-status-danger">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {member ? (
@@ -660,18 +691,35 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           className={panel}
         >
           <div className="grid min-w-0 gap-4">
-            <form className="grid gap-3" onSubmit={event => { event.preventDefault(); void lookup(search.trim()) }}>
-              <label className="grid gap-1 text-sm">
+            <form
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={event => { event.preventDefault(); void lookup(search.trim()) }}
+            >
+              <label className="grid min-w-0 flex-1 gap-1.5 text-[13px] font-medium text-text-secondary">
                 Tên, mã học viên, email hoặc số điện thoại
-                <input
-                  className={recessedControl}
-                  minLength={3}
-                  required
-                  value={search}
-                  onChange={event => setSearch(event.target.value)}
-                />
+                <div className="relative">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+                  />
+                  <input
+                    className={`${recessedControl} w-full pl-9`}
+                    minLength={3}
+                    required
+                    placeholder="Nhập ít nhất 3 ký tự (VD: HV00001, Nguyễn Văn An, email, SĐT)…"
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                  />
+                </div>
               </label>
-              <Button type="submit" disabled={busy || search.trim().length < 3}>Tra cứu</Button>
+              <Button
+                type="submit"
+                variant="primary"
+                className="min-h-[42px] shrink-0 px-6"
+                disabled={busy || search.trim().length < 3}
+              >
+                Tra cứu
+              </Button>
             </form>
             {busy && !matches && <ListRowsSkeleton rows={3} label="Đang tra cứu học viên…" />}
             {matches && matches.totalCount > 0 && (
