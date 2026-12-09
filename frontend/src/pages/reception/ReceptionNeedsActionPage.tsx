@@ -390,7 +390,7 @@ export function ReceptionNeedsActionPage({
                                 setRefundTarget(item)
                                 setRefundAmount(String(item.receivedAmount))
                                 setRefundReferenceCode('')
-                                setRefundReason(item.reason)
+                                setRefundReason(formatNeedsActionReason(item.reason))
                                 setErrorMsg(null)
                               }}
                             />
@@ -500,11 +500,13 @@ export function ReceptionNeedsActionPage({
                 </span>
                 <input
                   type="text"
-                  inputMode="numeric"
-                  value={refundAmount}
+                  value={formatVnd(Number(refundAmount) || 0)}
                   readOnly
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-mono text-[15px] font-bold tabular-nums text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] cursor-not-allowed rounded-lg border border-white/[0.08] bg-white/[0.03] px-[12px] font-mono text-[15px] font-bold tabular-nums text-emerald-400 focus:outline-none"
                 />
+                <span className="font-sans text-[11px] text-text-muted">
+                  Tự động khớp đúng số tiền trung tâm đã ghi nhận thu từ học viên.
+                </span>
               </label>
 
               <label className="flex flex-col gap-[6px]">
