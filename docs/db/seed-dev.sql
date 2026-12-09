@@ -1492,24 +1492,24 @@ BEGIN
         -- Manager
         (v_mgr, 'TICKET_CREATED', 'Phiếu báo hỏng thiết bị mới',
          'HLV Trần Quang Minh báo hỏng 2 phao lưng tập bơi tại Hồ bơi Trong nhà B1.',
-         '/manager/tickets', NULL, NOW() - INTERVAL '3 hours'),
+         '/reception/support', NULL, NOW() - INTERVAL '3 hours'),
         (v_mgr, 'PAYMENT_REVIEW', 'Đơn hàng cần xử lý lệch tiền',
          'Đơn DH20260016 (Trần Đăng Khoa) chuyển khoản 450.000đ/500.000đ, đang chờ xử lý.',
-         '/manager/payments', NULL, NOW() - INTERVAL '4 hours'),
+         '/reception/needs-action', NULL, NOW() - INTERVAL '4 hours'),
         (v_mgr, 'PAYMENT_CONFIRMED', 'Thu tiền mặt tại quầy',
          'Lễ tân Lê Thị Lan vừa thu 1.650.000đ cho đơn DH20260015 (Cầu Lông Nâng Cao K02).',
-         '/manager/payments', NOW() - INTERVAL '20 minutes', NOW() - INTERVAL '30 minutes'),
+         '/manager/transactions', NOW() - INTERVAL '20 minutes', NOW() - INTERVAL '30 minutes'),
 
         -- Receptionists
         (v_rec_lan, 'PAYMENT_REVIEW', 'Đơn DH20260016 cần xử lý lệch tiền',
          'Học viên Trần Đăng Khoa chuyển thiếu 50.000đ cho Gói Hội Viên 1 Tháng.',
-         '/reception/payments/review', NULL, NOW() - INTERVAL '4 hours'),
+         '/reception/needs-action', NULL, NOW() - INTERVAL '4 hours'),
         (v_rec_lan, 'TICKET_CREATED', 'Phiếu hỗ trợ mới từ học viên',
          'Lê Minh Tuấn gửi câu hỏi về lịch học lớp Bơi Ếch Cơ Bản K01.',
-         '/reception/tickets', NULL, NOW() - INTERVAL '2 hours'),
+         '/reception/support', NULL, NOW() - INTERVAL '2 hours'),
         (v_rec_lan, 'TICKET_CREATED', 'Phiếu báo hỏng thiết bị mới',
          'HLV Trần Quang Minh báo hỏng 2 phao lưng tập bơi tại Hồ bơi Trong nhà B1.',
-         '/reception/tickets', NULL, NOW() - INTERVAL '3 hours'),
+         '/reception/support', NULL, NOW() - INTERVAL '3 hours'),
 
         -- Coaches
         (v_coach_minh, 'CLASS_REVIEW_MILESTONE', 'Lớp Cầu Lông Cơ Bản K00 đã đủ lượt đánh giá',
