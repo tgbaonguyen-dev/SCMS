@@ -240,6 +240,24 @@ Nhánh `feat/coach-schedule-class-detail`, nền `2a2c5f5` (`origin/dev`). **Ch�
 - **4 ca fail không phải do nhánh này:** chạy `test:e2e:all` trên bản xuất sạch của `2a2c5f5` cho đúng 4 ca fail và 2 ca chưa chạy như trên (`transaction-history`, `R09` trong `coach-manager-readonly`, hai ca chỉ số cơ thể trong `coach-member-profile`).
 - **Lưu ý khi viết E2E:** các spec của nhánh này dùng dữ liệu tiền tố `E2E84` ở tháng 3/2032, vì spec dùng chung `class-scheduling` tạo lớp của coach.minh từ tháng 3/2027. Quyền HLV bật/tắt qua `PUT /api/permissions/roles/COACH`; sửa SQL không có tác dụng trong 5 phút do backend lưu cache quyền.
 
+## SCMS-25 / SCMS-33: sửa lỗi nghiệm thu quầy và nhân sự (09/12/2026)
+
+Nhánh `fix/staff-reception-acceptance`, nền `4b07db0` (`dev`). **Chưa push, chưa mở PR.** Chỉ sửa frontend và tài liệu; Backend, schema, SRS, Jira, Figma không đổi.
+
+- **G04:** trang cuộn ngang ở 390/768px do ô `sr-only` của công tắc quyền định vị theo trang thay vì theo vùng cuộn của bảng. Đã đặt `relative` cho nhãn công tắc.
+- **G03:** khi khóa HLV còn buổi, hộp thoại liệt kê các buổi chưa diễn ra (đọc từ `GET /api/sessions?coachId=`, dữ liệu thật) kèm liên kết sang lớp (đổi HLV, `UC31`) và lịch trung tâm (dạy thay từng buổi).
+- **R04:** mỗi gói có nút "Thu tiền mặt" / "Tạo mã VietQR"; bấm mở xem trước từ `POST /api/memberships/preview` (ngày bắt đầu, ngày hết hạn, cảnh báo trần 180 ngày, chặn xác nhận khi vượt). Với tiền mặt, `CashCollectionModal` (dùng chung với R06) tạo đơn và thu tiền trong một lần xác nhận, nên luồng là: chọn học viên, bấm "Thu tiền mặt", xác nhận (3 click). Không còn bước `/reception/orders` riêng cho đơn tiền mặt. Validation số tiền và xác nhận bắt buộc vẫn giữ.
+- **R02:** thêm "Đổi Email hộ" (`member.change_email`), "Sửa hồ sơ" (`member.edit`), "Khóa tài khoản" (`member.lock`) bằng `MemberProfileDialog` và `AccountActionDialog` của G02; thêm thẻ "Lớp đang học" (`activeClasses` của chi tiết học viên) và "Thống kê check-in" (tổng lượt và lần gần nhất từ `GET /api/check-ins`).
+- **Mã BR:** `stripRuleCodes` (`utils/uiCopy.ts`) bỏ mã như `(BR-10)` khỏi thông báo lỗi ở quầy.
+- **Test:** `identity-staff-member-email` khôi phục email `member.linh` trong `finally` (qua API Quản lý), không còn làm hỏng `transaction-history`. Thêm `staff-reception-acceptance.spec.ts`.
+
+### Bị chặn, cần BE hoặc PO
+
+- **BE (SCMS-25):** `409 COACH_HAS_UPCOMING_SESSIONS` vẫn chưa có `upcomingSessions[]` như API-SPEC. FE dùng tạm API lịch trung tâm; khi BE bổ sung thì chuyển sang đọc từ lỗi và bỏ lần gọi thêm.
+- **BE (SCMS-33):** thông báo vượt trần 180 ngày của `POST /api/memberships/purchase` còn mã `(BR-10)` và chưa theo câu chữ UC15. FE đã bỏ mã và chặn trước bằng bước xem trước, nhưng câu gốc cần BE sửa.
+- **PO (SCMS-33 / R10):** NEW → DONE trực tiếp vẫn được cả FE và BE chấp nhận, UC17 ghi "theo thứ tự". Chưa đổi gì chờ quyết định.
+- **Cách đếm click:** repo và SRS không định nghĩa "dưới 3 click". Đã đếm như báo cáo nghiệm thu (không tính gõ phím và Enter; R01 được tính đạt ở 3), nên bán gói tiền mặt là 3 click. Nếu PO hiểu "dưới 3" là tối đa 2 thì cần quyết định thêm.
+
 ## 3d. SCMS-40: Danh mục Quản lý G06–G09 (04–05/12/2026)
 
 Đã merge PR `#73` vào `dev` (`30e574a`). Chỉ sửa frontend và tài liệu.
