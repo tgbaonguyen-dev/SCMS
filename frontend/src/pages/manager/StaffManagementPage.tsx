@@ -22,6 +22,7 @@ import {
   type StaffDirectoryEntry,
   type StaffFilters,
 } from '@/features/admin/api/staffManagementApi'
+import { CoachUpcomingSessions } from '@/features/admin/components/CoachUpcomingSessions'
 import { StaffFormDialog } from '@/features/admin/components/StaffFormDialog'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useAuth } from '@/hooks/useAuth'
@@ -165,6 +166,7 @@ export function StaffManagementPage({
         <AccountActionDialog
           action={accountAction.action}
           accountName={accountAction.staff.fullName}
+          renderConflict={(code) => code === 'COACH_HAS_UPCOMING_SESSIONS' && <CoachUpcomingSessions coachId={accountAction.staff.id} />}
           onConfirm={handleAccountActionConfirm}
           onClose={() => setAccountAction(undefined)}
         />
