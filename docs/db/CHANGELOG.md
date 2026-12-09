@@ -4,6 +4,10 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
+## `v1.5-2026-12-09` (42 bảng, 7 module)
+
+UC42 lưu dòng Vắng do hệ thống chốt với `attendances.recorded_by = NULL`. Ràng buộc `ck_attendances_automatic_absence` bắt buộc có người ghi cho các trạng thái khác. Đơn hết hạn có QR lưu cờ `orders.qr_cancel_pending` cùng giao dịch nhả chỗ. Hangfire dùng chỉ mục riêng để tìm và thử lại các lần hủy QR đang chờ. Máy đang dùng v1.4 chạy migration 004 trước khi bật job.
+
 ## `v1.4-2026-12-08` (42 bảng, 7 module)
 
 Đơn hàng lưu thời điểm phát hành VietQR, người cấp và thời điểm chặn để tính hạn mức cho học viên. Mỗi liên kết payOS chỉ được gắn với một đơn. Migration 003 giữ nguyên dữ liệu và khôi phục thời điểm cấp mã đã được ghi nhận. Nếu đã có mã liên kết trùng, cần đối soát trước khi nâng cấp.

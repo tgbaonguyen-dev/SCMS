@@ -37,6 +37,8 @@ public partial class Order
 
     public DateTime? QrBlockedAt { get; set; }
 
+    public bool QrCancelPending { get; set; }
+
     public string? ProviderRef { get; set; }
 
     public string? QrContent { get; set; }
