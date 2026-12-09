@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, ListFilter, MapPin } from 'lucide-react'
+import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Select'
+import { DetailPanelSkeleton, TableCardSkeleton } from '@/components/ui/Skeleton'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
+import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
+import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
+import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import {
   getClassMessagesApi,
   getCoachReviewSummaryApi,
@@ -42,7 +50,14 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
-import { formatDateTimeVn, formatDateVn } from '@/utils/date'
+import {
+  addDaysIso,
+  formatDateTimeVn,
+  formatDateVn,
+  formatTimeVn,
+  startOfWeekIso,
+  todayIsoVn,
+} from '@/utils/date'
 
 export interface SessionTrainingWorkspacePageProps {
   mode?: 'coach' | 'reception'
@@ -52,7 +67,23 @@ export interface SessionTrainingWorkspacePageProps {
 }
 
 type SessionStepTab = 'attendance' | 'results' | 'messages'
+type PickerViewMode = 'calendar' | 'quick'
 type AttendanceStatusValue = 'PRESENT' | 'LATE' | 'ABSENT'
+
+function toVnDateIso(isoInstant?: string | null): string | null {
+  if (!isoInstant) return null
+  const ms = Date.parse(isoInstant)
+  if (Number.isNaN(ms)) return null
+  return todayIsoVn(new Date(ms))
+}
+
+function toVnMinutes(dateIso: string, isoInstant?: string | null): number | null {
+  if (!isoInstant) return null
+  const ms = Date.parse(isoInstant)
+  const dayStartMs = Date.parse(`${dateIso}T00:00:00+07:00`)
+  if (Number.isNaN(ms) || Number.isNaN(dayStartMs)) return null
+  return Math.min(1440, Math.max(0, (ms - dayStartMs) / 60_000))
+}
 
 interface AttendanceDraftRow {
   memberId: number
@@ -90,20 +121,23 @@ function buildResultRows(
   }>,
   previousDrafts: ResultDraftRow[],
 ): ResultDraftRow[] {
-  const storedById = new Map(stored.map((r) => [r.memberId, r]))
-  const draftById = new Map(previousDrafts.map((r) => [r.memberId, r]))
-  return attendance
+  const safeAttendance = Array.isArray(attendance) ? attendance : []
+  const safeStored = Array.isArray(stored) ? stored : []
+  const safeDrafts = Array.isArray(previousDrafts) ? previousDrafts : []
+  const storedById = new Map(safeStored.map((r) => [r.memberId, r]))
+  const draftById = new Map(safeDrafts.map((r) => [r.memberId, r]))
+  return safeAttendance
     .filter((a) => isAttended(a.status))
     .map((a) => {
       const draft = draftById.get(a.memberId)
-      if (draft) return { ...draft, memberName: a.memberName }
+      if (draft) return { ...draft, memberName: a.memberName, metrics: Array.isArray(draft.metrics) ? draft.metrics : [] }
       const saved = storedById.get(a.memberId)
       return {
         memberId: a.memberId,
         memberName: a.memberName,
         completionLevel: saved?.completionLevel ?? null,
         notes: saved?.notes ?? '',
-        metrics: saved?.metrics ?? [],
+        metrics: Array.isArray(saved?.metrics) ? saved.metrics : [],
       }
     })
 }
@@ -136,6 +170,16 @@ export function SessionTrainingWorkspacePage({
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
   const [selectedSessionId, setSelectedSessionId] = useState<string>('')
   const [activeStep, setActiveStep] = useState<SessionStepTab>('attendance')
+
+  // Weekly calendar picker state (defaults to calendar unless navigated with a specific class or in reception mode)
+  const todayIso = useMemo(() => todayIsoVn(), [])
+  const [pickerView, setPickerView] = useState<PickerViewMode>(
+    initialClassId || mode === 'reception' ? 'quick' : 'calendar',
+  )
+  const [sessionModalOpen, setSessionModalOpen] = useState(false)
+  const [weekStart, setWeekStart] = useState<string>(() => startOfWeekIso(todayIsoVn()))
+  const [calendarClassFilter, setCalendarClassFilter] = useState<string>(initialClassId ?? '')
+  const weekEnd = useMemo(() => addDaysIso(weekStart, 6), [weekStart])
 
   // Step 1: Attendance state
   const [attendanceEditable, setAttendanceEditable] = useState(true)
@@ -213,8 +257,13 @@ export function SessionTrainingWorkspacePage({
       setIsLoading(true)
       const coachId = role === USER_ROLE.Coach ? session?.user.id : undefined
       void listStaffClassesWithDetailsApi(coachId, controller.signal)
-        .then((list) => {
+        .then((rawList) => {
           if (!controller.signal.aborted) {
+            const list = (Array.isArray(rawList) ? rawList : []).map((cls) => ({
+              ...cls,
+              sessions: Array.isArray(cls?.sessions) ? cls.sessions : [],
+              roster: Array.isArray(cls?.roster) ? cls.roster : [],
+            }))
             setClasses(list)
             const firstClass =
               (initialClassId ? list.find((c) => String(c.id) === initialClassId) : undefined) ??
@@ -222,7 +271,12 @@ export function SessionTrainingWorkspacePage({
             if (firstClass) {
               setSelectedClassId(String(firstClass.id))
               const picked = pickDefaultSessionId(firstClass.sessions, viewerCoachId)
-              if (picked !== null) commitSelection(String(picked))
+              if (picked !== null) {
+                commitSelection(String(picked))
+                const pickedSession = firstClass.sessions.find((s) => s.id === picked)
+                const pickedDateIso = toVnDateIso(pickedSession?.startsAt)
+                if (pickedDateIso) setWeekStart(startOfWeekIso(pickedDateIso))
+              }
             }
           }
         })
@@ -254,6 +308,14 @@ export function SessionTrainingWorkspacePage({
     () => classes.find((c) => String(c.id) === selectedClassId) ?? null,
     [classes, selectedClassId],
   )
+  const selectedClassSessions = useMemo(
+    () => (Array.isArray(selectedClass?.sessions) ? selectedClass.sessions : []),
+    [selectedClass],
+  )
+  const selectedClassRoster = useMemo(
+    () => (Array.isArray(selectedClass?.roster) ? selectedClass.roster : []),
+    [selectedClass],
+  )
 
   const loadSessionData = useCallback(
     async (signal?: AbortSignal) => {
@@ -270,9 +332,10 @@ export function SessionTrainingWorkspacePage({
       try {
         const attRes = await getSessionAttendancesApi(requestedSessionId, signal)
         if (!isCurrent()) return
-        const attendance: AttendanceDraftRow[] = attRes.items.map((item) => ({
+        const rawAttItems = Array.isArray(attRes?.items) ? attRes.items : []
+        const attendance: AttendanceDraftRow[] = rawAttItems.map((item) => ({
           memberId: item.memberId,
-          memberName: item.memberName,
+          memberName: item.memberName ?? `Học viên #${item.memberId}`,
           memberCode: item.memberCode ?? `HV-${item.memberId}`,
           status:
             item.status === 'PRESENT' || item.status === 'LATE' || item.status === 'ABSENT'
@@ -295,20 +358,20 @@ export function SessionTrainingWorkspacePage({
         // A different session must never inherit drafts from the previous one. Decide NOW: React may run the updater
         // below later, after `loadedSessionIdRef` was already updated.
         const inheritDrafts = loadedSessionIdRef.current === requestedSessionId
-        setAttendanceEditable(attRes.isEditable)
+        setAttendanceEditable(Boolean(attRes?.isEditable))
         setAttendanceRows(attendance)
         attendanceRowsRef.current = attendance
         setConfirmIncomplete(false)
         if (results && messagesPage) {
-          setResultsEditable(results.isEditable)
-          const stored = results.items
+          setResultsEditable(Boolean(results.isEditable))
+          const stored = Array.isArray(results.items) ? results.items : []
           setResultRows((prev) => buildResultRows(attendance, stored, inheritDrafts ? prev : []))
-          setMessages(messagesPage.items ?? [])
+          setMessages(Array.isArray(messagesPage.items) ? messagesPage.items : [])
 
           if (role === USER_ROLE.Coach) {
             void getCoachReviewSummaryApi(selectedClassId, signal)
               .then((summary) => {
-                if (!signal?.aborted) setReviewSummary(summary)
+                if (!signal?.aborted) setReviewSummary(summary ?? null)
               })
               .catch(() => {
                 // ignore if no reviews yet
@@ -342,9 +405,82 @@ export function SessionTrainingWorkspacePage({
   const handleClassSelect = (nextClassId: string) => {
     setSelectedClassId(nextClassId)
     const cls = classes.find((c) => String(c.id) === nextClassId)
-    const picked = cls ? pickDefaultSessionId(cls.sessions, viewerCoachId) : null
+    const clsSessions = Array.isArray(cls?.sessions) ? cls.sessions : []
+    const picked = cls ? pickDefaultSessionId(clsSessions, viewerCoachId) : null
     selectSession(picked !== null ? String(picked) : '')
+    if (picked !== null) {
+      const pickedSession = clsSessions.find((s) => s.id === picked)
+      const dateIso = toVnDateIso(pickedSession?.startsAt)
+      if (dateIso) setWeekStart(startOfWeekIso(dateIso))
+    }
   }
+
+  const handleSessionDropdownChange = (nextSessionId: string) => {
+    selectSession(nextSessionId)
+    const ses = selectedClassSessions.find((s) => String(s.id) === nextSessionId)
+    const dateIso = toVnDateIso(ses?.startsAt)
+    if (dateIso) setWeekStart(startOfWeekIso(dateIso))
+  }
+
+  const handleCalendarSessionSelect = useCallback(
+    (classId: number, sessionId: number) => {
+      setSelectedClassId(String(classId))
+      commitSelection(String(sessionId))
+      if (mode !== 'reception') {
+        setSessionModalOpen(true)
+      }
+    },
+    [commitSelection, mode],
+  )
+
+  const calendarSessionItems = useMemo(() => {
+    const items: Array<{ classId: number; sessionId: number; entry: Omit<CalendarEntry, 'onSelect'> }> = []
+    for (const cls of classes) {
+      if (calendarClassFilter && String(cls.id) !== calendarClassFilter) continue
+      const sessions = Array.isArray(cls.sessions) ? cls.sessions : []
+      for (const ses of sessions) {
+        const dateIso = toVnDateIso(ses?.startsAt)
+        if (!dateIso || dateIso < weekStart || dateIso > weekEnd) continue
+        const startMinutes = toVnMinutes(dateIso, ses.startsAt)
+        if (startMinutes === null) continue
+        const parsedEnd = toVnMinutes(dateIso, ses.endsAt)
+        const endMinutes = parsedEnd !== null && parsedEnd > startMinutes ? parsedEnd : startMinutes + 60
+        const statusUpper = (ses.status ?? '').toUpperCase()
+        const cancelled = statusUpper === 'CANCELLED'
+        const isOtherCoach = viewerCoachId !== undefined && ses.coachId !== viewerCoachId
+        const note = cancelled
+          ? 'Đã hủy'
+          : isOtherCoach
+            ? `${ses.coachName || 'HLV khác'} phụ trách`
+            : undefined
+        const timeRange = `${formatTimeVn(ses.startsAt)}–${formatTimeVn(ses.endsAt)}`
+        const roomLabel = ses.roomName || 'Chưa xếp phòng'
+        items.push({
+          classId: cls.id,
+          sessionId: ses.id,
+          entry: {
+            key: `coach-session-${cls.id}-${ses.id}`,
+            dateIso,
+            startMinutes,
+            endMinutes,
+            title: `${cls.name} · Buổi #${ses.seqNo}`,
+            meta: `${timeRange} · ${roomLabel}`,
+            note,
+            theme: cancelled ? BLOCKED_THEME : getSportTheme(cls.sportName ?? ''),
+            cancelled,
+            selected: String(ses.id) === selectedSessionId,
+            label: `${cls.name} Buổi #${ses.seqNo} · ${timeRange} · ${roomLabel}${note ? ` · ${note}` : ''}`,
+          },
+        })
+      }
+    }
+    return items
+  }, [classes, calendarClassFilter, weekStart, weekEnd, viewerCoachId, selectedSessionId])
+
+  const calendarEntries: CalendarEntry[] = calendarSessionItems.map(({ classId, sessionId, entry }) => ({
+    ...entry,
+    onSelect: () => handleCalendarSessionSelect(classId, sessionId),
+  }))
 
   /**
    * True only while the rows on screen are the complete, committed dataset of the CURRENTLY selected session.
@@ -362,8 +498,8 @@ export function SessionTrainingWorkspacePage({
   const markedRows = attendanceRows.filter((r) => r.status !== null)
 
   const selectedSessionInfo = useMemo(
-    () => selectedClass?.sessions.find((x) => String(x.id) === selectedSessionId) ?? null,
-    [selectedClass, selectedSessionId],
+    () => selectedClassSessions.find((x) => String(x.id) === selectedSessionId) ?? null,
+    [selectedClassSessions, selectedSessionId],
   )
   const ownedByViewer =
     !selectedSessionInfo || viewerCoachId === undefined
@@ -372,8 +508,8 @@ export function SessionTrainingWorkspacePage({
         selectedClass?.coachId === viewerCoachId
   const lockReason = selectedSessionInfo
     ? getSessionLockReason({
-        status: selectedSessionInfo.status,
-        startsAt: selectedSessionInfo.startsAt,
+        status: selectedSessionInfo.status ?? '',
+        startsAt: selectedSessionInfo.startsAt ?? '',
         isEditable: loadedSessionId === selectedSessionId ? attendanceEditable : null,
         ownedByViewer,
       })
@@ -512,11 +648,11 @@ export function SessionTrainingWorkspacePage({
       if (latestSessionRef.current === sessionIdAtSubmit) {
         const fresh = await getSessionResultsApi(sessionIdAtSubmit)
         if (latestSessionRef.current === sessionIdAtSubmit && loadedSessionIdRef.current === sessionIdAtSubmit) {
-          setResultsEditable(fresh.isEditable)
+          setResultsEditable(Boolean(fresh?.isEditable))
           // Rows that were NOT part of this save (e.g. a note typed for a member who has no score yet) stay as drafts.
           const savedIds = new Set(candidates.map((r) => r.memberId))
           const keptDrafts = resultRowsRef.current.filter((r) => !savedIds.has(r.memberId))
-          setResultRows(buildResultRows(attendanceRowsRef.current, fresh.items, keptDrafts))
+          setResultRows(buildResultRows(attendanceRowsRef.current, Array.isArray(fresh?.items) ? fresh.items : [], keptDrafts))
         }
       }
     } catch (err) {
@@ -544,153 +680,87 @@ export function SessionTrainingWorkspacePage({
   const canSaveResults = datasetReady && !hardLocked && (isManager ? !resultsEditable : resultsEditable)
   const loadFailed = loadFailedSessionId !== '' && loadFailedSessionId === selectedSessionId && !datasetReady
 
-  const workspaceContent: ReactNode = (
-    <div className="flex flex-col gap-[20px]">
-      {/* Class & Session Selector Bar */}
-      <section className="flex flex-wrap items-end justify-between gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
-        <div className="flex w-full min-w-0 flex-wrap items-end gap-[12px] sm:w-auto">
-          <label className="flex w-full min-w-0 flex-col gap-[4px] font-sans text-[12px] text-text-secondary sm:w-auto">
-            <span>Lớp học</span>
-            <select
-              value={selectedClassId}
-              onChange={(e) => handleClassSelect(e.target.value)}
-              className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] sm:w-auto sm:min-w-[240px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-            >
-              {classes.length === 0 ? (
-                <option value="">Chưa có lớp học</option>
-              ) : (
-                classes.map((cls) => (
-                  <option key={cls.id} value={String(cls.id)}>
-                    {cls.name} ({cls.sportName})
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
+  const selectedSessionWeekIso = toVnDateIso(selectedSessionInfo?.startsAt)
+  const selectedSessionInOtherWeek =
+    selectedSessionWeekIso !== null &&
+    (selectedSessionWeekIso < weekStart || selectedSessionWeekIso > weekEnd)
 
-          <label className="flex w-full min-w-0 flex-col gap-[4px] font-sans text-[12px] text-text-secondary sm:w-auto">
-            <span>Buổi học</span>
-            <select
-              value={selectedSessionId}
-              onChange={(e) => selectSession(e.target.value)}
-              className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] sm:w-auto sm:min-w-[260px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-            >
-              {(selectedClass?.sessions ?? []).length === 0 ? (
-                <option value="">Chưa có buổi học</option>
-              ) : (
-                (selectedClass?.sessions ?? []).map((ses) => (
-                  <option key={ses.id} value={String(ses.id)}>
-                    Buổi #{ses.seqNo} · {formatDateTimeVn(ses.startsAt)}
-                    {ses.status.toUpperCase() === 'CANCELLED' ? ' · Đã hủy' : ''}
-                    {viewerCoachId !== undefined && ses.coachId !== viewerCoachId
-                      ? ` · ${ses.coachName} phụ trách`
-                      : ''}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
-        </div>
+  const showInlineWorkspace = pickerView === 'quick' || mode === 'reception'
+  const sessionDialogTitle =
+    selectedClass && selectedSessionInfo
+      ? `${selectedClass.name} · Buổi #${selectedSessionInfo.seqNo}`
+      : 'Chi tiết buổi học'
 
-        {/* Seamless 3-Step Workflow Switcher */}
-        <div className="flex flex-wrap items-center gap-[8px]" role="tablist">
+  const stepTabsNode: ReactNode = (
+    <div
+      className="inline-flex flex-wrap items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#0b0d12] p-1"
+      role="tablist"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeStep === 'attendance'}
+        onClick={() => setActiveStep('attendance')}
+        className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+          activeStep === 'attendance'
+            ? 'bg-[#ff7a00] text-[#090a0f]'
+            : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+        }`}
+      >
+        1. Điểm danh ({markedRows.length}/{attendanceRows.length})
+      </button>
+      {!isReceptionOnly && (
+        <>
           <button
             type="button"
             role="tab"
-            aria-selected={activeStep === 'attendance'}
-            onClick={() => setActiveStep('attendance')}
-            className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
-              activeStep === 'attendance'
-                ? 'bg-brand-orange text-text-inverse'
-                : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
+            aria-selected={activeStep === 'results'}
+            onClick={() => setActiveStep('results')}
+            className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+              activeStep === 'results'
+                ? 'bg-[#ff7a00] text-[#090a0f]'
+                : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
             }`}
           >
-            1. Điểm danh ({markedRows.length}/{attendanceRows.length})
+            2. Kết quả buổi ({resultRows.filter((r) => r.completionLevel !== null).length}/{resultRows.length})
           </button>
-          {!isReceptionOnly && (
-            <>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeStep === 'results'}
-                onClick={() => setActiveStep('results')}
-                className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
-                  activeStep === 'results'
-                    ? 'bg-brand-orange text-text-inverse'
-                    : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                2. Kết quả buổi ({resultRows.filter((r) => r.completionLevel !== null).length}/{resultRows.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeStep === 'messages'}
-                onClick={() => setActiveStep('messages')}
-                className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
-                  activeStep === 'messages'
-                    ? 'bg-brand-orange text-text-inverse'
-                    : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                3. Tin &amp; BTVN ({messages.length})
-              </button>
-            </>
-          )}
-        </div>
-      </section>
-
-      {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
-
-      {/* Coach Anonymous Review Summary Strip (UC48 — never exposes student identity) */}
-      {canViewOwnReview && reviewSummary && (
-        <section className="flex flex-wrap items-center justify-between gap-[12px] rounded-[8px] border border-border-default bg-bg-surface px-[18px] py-[14px]">
-          <div className="flex flex-wrap items-center gap-[16px] font-sans text-[13px]">
-            <span className="font-semibold uppercase tracking-[0.4px] text-brand-orange">
-              Đánh giá ẩn danh của lớp:
-            </span>
-            {isCoachRatingAuthorized(reviewSummary) ? (
-              <>
-                <span className="text-text-primary">
-                  Điểm lớp:{' '}
-                  <strong data-testid="c03-class-rating">
-                    {reviewSummary.avgClassRating != null
-                      ? `${formatRatingVi(reviewSummary.avgClassRating)}★`
-                      : '—'}
-                  </strong>
-                </span>
-                <span className="text-text-primary">
-                  Điểm HLV:{' '}
-                  <strong data-testid="c03-coach-rating">
-                    {reviewSummary.avgCoachRating != null
-                      ? `${formatRatingVi(reviewSummary.avgCoachRating)}★`
-                      : '—'}
-                  </strong>
-                </span>
-                <span className="text-text-muted">({reviewSummary.reviewCount} lượt đánh giá)</span>
-              </>
-            ) : (
-              <span className="text-text-muted" data-testid="c03-rating-hidden">
-                {RATING_UNAVAILABLE_TEXT}
-              </span>
-            )}
-          </div>
-          <span className="font-sans text-[11px] text-text-muted">
-            Danh tính học viên đánh giá được ẩn hoàn toàn.
-          </span>
-        </section>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeStep === 'messages'}
+            onClick={() => setActiveStep('messages')}
+            className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+              activeStep === 'messages'
+                ? 'bg-[#ff7a00] text-[#090a0f]'
+                : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+            }`}
+          >
+            3. Tin &amp; BTVN ({messages.length})
+          </button>
+        </>
       )}
+    </div>
+  )
+
+  const stepPanelsNode: ReactNode = (
+    <>
 
       {/* STEP 1: ATTENDANCE (C03 / R09) */}
       {activeStep === 'attendance' && (
-        <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-          <div className="flex flex-wrap items-center justify-between gap-[10px]">
-            <div>
-              <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
+        <motion.section
+          key="attendance"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Điểm danh buổi học
               </h2>
               <p
-                className={`font-sans text-[12px] ${lockMessage ? 'text-status-warning' : 'text-text-muted'}`}
+                className={`mt-0.5 font-sans text-[12px] ${lockMessage ? 'text-status-warning' : 'text-text-muted'}`}
                 role={lockMessage ? 'status' : undefined}
                 data-testid="session-lock-reason"
               >
@@ -712,13 +782,9 @@ export function SessionTrainingWorkspacePage({
           </div>
 
           {isLoading || (selectedSessionId !== '' && !datasetReady && !loadFailed) ? (
-            <p
-              role="status"
-              className="py-[20px] text-center font-sans text-[14px] text-text-muted"
-              data-testid="session-loading"
-            >
-              Đang tải danh sách điểm danh...
-            </p>
+            <div data-testid="session-loading">
+              <TableCardSkeleton columns={5} rows={5} label="Đang tải danh sách điểm danh..." />
+            </div>
           ) : loadFailed ? (
             <div className="flex flex-col items-center gap-[10px] py-[20px]" data-testid="session-load-failed">
               <p className="text-center font-sans text-[14px] text-text-muted">
@@ -733,9 +799,9 @@ export function SessionTrainingWorkspacePage({
               Chưa có học viên đã thanh toán trong buổi học này.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <div className="mb-[10px] flex flex-wrap items-center justify-between gap-[8px]">
-                <p className="font-sans text-[12px] text-text-muted" data-testid="attendance-progress">
+            <div className="flex flex-col gap-[10px]">
+              <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                <p className="font-sans text-[12px] tabular-nums text-text-muted" data-testid="attendance-progress">
                   Đã đánh dấu {markedRows.length}/{attendanceRows.length} học viên
                   {unmarkedCount > 0 ? ` · ${unmarkedCount} học viên chưa điểm danh` : ''}
                 </p>
@@ -748,82 +814,90 @@ export function SessionTrainingWorkspacePage({
                   {markedRows.length === 0 ? 'Tất cả có mặt' : `Số còn lại có mặt (${unmarkedCount})`}
                 </Button>
               </div>
-              <table className="w-full border-collapse text-left font-sans text-[13px]">
-                <thead>
-                  <tr className="border-b border-border-default text-[11px] uppercase text-text-muted">
-                    <th className="py-[10px] pr-[12px]">Học viên</th>
-                    <th className="py-[10px] px-[10px]">Trạng thái điểm danh</th>
-                    {!isReceptionOnly && <th className="py-[10px] pl-[10px] text-right">Hồ sơ</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {attendanceRows.map((row, idx) => (
-                    <tr key={row.memberId}>
-                      <td className="py-[12px] pr-[12px]">
-                        <p className="font-medium text-text-primary">{row.memberName}</p>
-                        <p className="font-mono text-[11px] text-text-muted">{row.memberCode}</p>
-                      </td>
-                      <td className="py-[12px] px-[10px]">
-                        <div className="flex flex-wrap gap-[6px]">
-                          {(
-                            [
-                              { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
-                              { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
-                              { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
-                            ] as const
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              disabled={!canSaveAttendance}
-                              aria-pressed={row.status === opt.id}
-                              onClick={() => {
-                                setAttendanceRows((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, status: opt.id } : r)),
-                                )
-                              }}
-                              className={`cursor-pointer min-h-[36px] rounded-[4px] border px-[12px] py-[5px] text-[12px] font-semibold transition-colors disabled:opacity-50 ${
-                                row.status === opt.id
-                                  ? opt.activeCls
-                                  : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                          {row.status === null && (
-                            <span className="self-center font-sans text-[12px] text-text-muted">
-                              Chưa điểm danh
-                            </span>
+              <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left font-sans text-[13px]">
+                    <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
+                      <tr>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái điểm danh</th>
+                        {!isReceptionOnly && (
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Hồ sơ</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {attendanceRows.map((row, idx) => (
+                        <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
+                          <td className="px-4 py-3">
+                            <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
+                            <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
+                                {(
+                                  [
+                                    { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
+                                    { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
+                                    { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
+                                  ] as const
+                                ).map((opt) => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={!canSaveAttendance}
+                                    aria-pressed={row.status === opt.id}
+                                    onClick={() => {
+                                      setAttendanceRows((prev) =>
+                                        prev.map((r, i) => (i === idx ? { ...r, status: opt.id } : r)),
+                                      )
+                                    }}
+                                    className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                                      row.status === opt.id
+                                        ? opt.activeCls
+                                        : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                              {row.status === null && (
+                                <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                                  Chưa điểm danh
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          {!isReceptionOnly && (
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() =>
+                                  onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
+                                    classId: selectedClassId,
+                                    memberId: String(row.memberId),
+                                  })
+                                }
+                              >
+                                Hồ sơ HV
+                              </Button>
+                            </td>
                           )}
-                        </div>
-                      </td>
-                      {!isReceptionOnly && (
-                        <td className="py-[12px] pl-[10px] text-right">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() =>
-                              onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
-                                classId: selectedClassId,
-                                memberId: String(row.memberId),
-                              })
-                            }
-                          >
-                            Hồ sơ HV
-                          </Button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
           {!attendanceEditable && isManager && (
-            <label className="flex flex-col gap-[6px]">
-              <span className="font-sans text-[12px] font-semibold uppercase text-amber-400">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-sans text-[12px] font-semibold text-amber-400">
                 Lý do Quản lý sửa sau hạn chốt (bắt buộc) *
               </span>
               <input
@@ -831,7 +905,7 @@ export function SessionTrainingWorkspacePage({
                 value={attendanceOverrideReason}
                 onChange={(e) => setAttendanceOverrideReason(e.target.value)}
                 placeholder="Nhập lý do điều chỉnh điểm danh sau hạn chốt..."
-                className="h-[40px] rounded-[6px] border border-amber-500/50 bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary"
+                className="h-[40px] rounded-lg border border-amber-500/40 bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-amber-400 focus:outline-none"
               />
             </label>
           )}
@@ -840,13 +914,13 @@ export function SessionTrainingWorkspacePage({
             <div
               role="alertdialog"
               aria-label="Xác nhận lưu điểm danh chưa đầy đủ"
-              className="flex flex-col gap-[10px] rounded-[6px] border border-status-warning bg-bg-elevated p-[14px]"
+              className="flex flex-col gap-2.5 rounded-lg border border-status-warning/50 bg-[#121318]/90 p-3.5"
             >
               <p className="font-sans text-[13px] text-text-primary">
                 Còn {unmarkedCount} học viên chưa được điểm danh. Chỉ {markedRows.length} học viên
                 đã đánh dấu sẽ được lưu; các học viên còn lại giữ nguyên trạng thái chưa điểm danh.
               </p>
-              <div className="flex flex-wrap justify-end gap-[8px]">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="secondary" onClick={() => setConfirmIncomplete(false)}>
                   Quay lại điểm danh
                 </Button>
@@ -865,7 +939,7 @@ export function SessionTrainingWorkspacePage({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-[10px] border-t border-border-default pt-[14px]">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/[0.07] pt-3.5">
             <Button
               type="button"
               variant="primary"
@@ -877,29 +951,34 @@ export function SessionTrainingWorkspacePage({
               LƯU ĐIỂM DANH
             </Button>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* STEP 2: SESSION RESULTS (C03 — Completion 1-5 + Dynamic Metrics) */}
       {!isReceptionOnly && activeStep === 'results' && (
-        <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-          <div className="flex flex-wrap items-center justify-between gap-[10px]">
-            <div>
-              <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
+        <motion.section
+          key="results"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Ghi kết quả từng học viên
               </h2>
-              <p className="font-sans text-[12px] text-text-muted">
-                Chấm mức hoàn thành (1–5) và nhập chỉ số (tốc độ, mức tạ, số hiệp...) cho học viên có mặt hoặc đi trễ.
-                Học viên vắng hoặc chưa điểm danh không có kết quả và dữ liệu đã lưu của họ được giữ nguyên.
+              <p className="mt-0.5 font-sans text-[12px] text-text-muted">
+                Chấm mức hoàn thành (1–5) và nhập chỉ số buổi tập cho học viên có mặt hoặc đi trễ.
               </p>
               {lockMessage && (
-                <p className="font-sans text-[12px] text-status-warning" role="status">
+                <p className="mt-0.5 font-sans text-[12px] text-status-warning" role="status">
                   {lockMessage}
                 </p>
               )}
             </div>
             {canSendMessage && (
-              <div className="flex items-center gap-[8px]">
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="secondary"
@@ -913,28 +992,32 @@ export function SessionTrainingWorkspacePage({
           </div>
 
           {selectedSessionId !== '' && !datasetReady ? (
-            <p
-              role="status"
-              className="py-[20px] text-center font-sans text-[14px] text-text-muted"
-              data-testid="session-results-unavailable"
-            >
-              {loadFailed
-                ? 'Không tải được dữ liệu buổi học này nên chưa thể ghi kết quả. Quay lại Bước 1 để thử tải lại.'
-                : 'Đang tải dữ liệu buổi học...'}
-            </p>
+            loadFailed ? (
+              <p
+                role="status"
+                className="py-5 text-center font-sans text-[14px] text-text-muted"
+                data-testid="session-results-unavailable"
+              >
+                Không tải được dữ liệu buổi học này nên chưa thể ghi kết quả. Quay lại Bước 1 để thử tải lại.
+              </p>
+            ) : (
+              <div data-testid="session-results-unavailable">
+                <DetailPanelSkeleton sections={2} label="Đang tải dữ liệu buổi học..." />
+              </div>
+            )
           ) : resultRows.length === 0 ? (
-            <p className="py-[20px] text-center font-sans text-[14px] text-text-muted">
+            <p className="py-5 text-center font-sans text-[14px] text-text-muted">
               Chưa có học viên có mặt hoặc đi trễ trong buổi này. Hãy lưu điểm danh ở Bước 1 trước.
             </p>
           ) : (
-            <div className="flex flex-col gap-[14px]">
+            <div className="flex flex-col gap-3.5">
               {resultRows.map((row, rowIdx) => (
                 <div
                   key={row.memberId}
-                  className="flex flex-col gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px]"
+                  className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-[#121318]/90 p-4 transition-colors hover:border-white/[0.12]"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-[10px]">
-                    <div className="flex items-center gap-[10px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <strong className="font-sans text-[15px] text-text-primary">
                         {row.memberName}
                       </strong>
@@ -952,8 +1035,10 @@ export function SessionTrainingWorkspacePage({
                       </Button>
                     </div>
 
-                    <div className="flex items-center gap-[6px]">
-                      <span className="font-sans text-[12px] text-text-muted">Mức hoàn thành:</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                        Mức hoàn thành:
+                      </span>
                       {Array.from(
                         { length: COMPLETION_LEVEL_MAX - COMPLETION_LEVEL_MIN + 1 },
                         (_, i) => COMPLETION_LEVEL_MIN + i,
@@ -971,10 +1056,10 @@ export function SessionTrainingWorkspacePage({
                               ),
                             )
                           }
-                          className={`h-[32px] w-[32px] cursor-pointer rounded-[4px] border font-mono text-[13px] font-bold disabled:opacity-50 ${
+                          className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
                             row.completionLevel === lvl
-                              ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                              : 'border-border-default bg-bg-surface text-text-secondary'
+                              ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                              : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
                           }`}
                         >
                           {lvl}
@@ -995,13 +1080,13 @@ export function SessionTrainingWorkspacePage({
                         prev.map((r, i) => (i === rowIdx ? { ...r, notes: val } : r)),
                       )
                     }}
-                    className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary disabled:opacity-50"
+                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
                   />
 
                   {/* Dynamic metrics */}
-                  <div className="flex flex-col gap-[8px]">
+                  <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
+                      <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-text-muted">
                         Chỉ số buổi tập ({row.metrics.length})
                       </span>
                       <button
@@ -1019,14 +1104,14 @@ export function SessionTrainingWorkspacePage({
                             ),
                           )
                         }
-                        className="cursor-pointer font-sans text-[12px] font-semibold text-brand-orange hover:underline disabled:opacity-50"
+                        className="cursor-pointer font-sans text-[12px] font-semibold text-[#ff7a00] hover:underline disabled:opacity-50"
                       >
                         + Thêm chỉ số
                       </button>
                     </div>
 
                     {row.metrics.map((metric, mIdx) => (
-                      <div key={mIdx} className="grid grid-cols-12 gap-[8px]">
+                      <div key={mIdx} className="grid grid-cols-12 gap-2">
                         <input
                           type="text"
                           placeholder="Tên chỉ số (VD: Plank)"
@@ -1049,7 +1134,7 @@ export function SessionTrainingWorkspacePage({
                               ),
                             )
                           }}
-                          className="col-span-5 h-[34px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] font-sans text-[12px] text-text-primary"
+                          className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                         />
                         <input
                           type="text"
@@ -1073,7 +1158,7 @@ export function SessionTrainingWorkspacePage({
                               ),
                             )
                           }}
-                          className="col-span-3 h-[34px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] font-mono text-[12px] text-text-primary"
+                          className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-mono text-[12px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none"
                         />
                         <input
                           type="text"
@@ -1097,7 +1182,7 @@ export function SessionTrainingWorkspacePage({
                               ),
                             )
                           }}
-                          className="col-span-3 h-[34px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] font-sans text-[12px] text-text-primary"
+                          className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -1111,7 +1196,7 @@ export function SessionTrainingWorkspacePage({
                               ),
                             )
                           }
-                          className="col-span-1 cursor-pointer rounded-[4px] border border-rose-500/30 text-[12px] text-rose-400 hover:bg-rose-500/10"
+                          className="col-span-1 cursor-pointer rounded-md border border-rose-500/30 bg-[#0b0d12] text-[12px] text-rose-400 transition-colors hover:bg-rose-500/10"
                         >
                           ×
                         </button>
@@ -1132,7 +1217,7 @@ export function SessionTrainingWorkspacePage({
             <div
               role="status"
               data-testid="c03-unsaved-drafts"
-              className="rounded-[6px] border border-status-warning p-[12px] font-sans text-[12px] text-status-warning"
+              className="rounded-lg border border-status-warning/50 bg-[#121318]/80 p-3 font-sans text-[12px] text-status-warning"
             >
               Chưa lưu: {unsavedDraftNames.join(', ')} đã có ghi chú hoặc chỉ số nhưng chưa chấm mức hoàn thành (1–5).
               Hệ thống chỉ lưu kết quả khi có mức hoàn thành, nên phần đã nhập được giữ lại dưới dạng bản nháp.
@@ -1140,8 +1225,8 @@ export function SessionTrainingWorkspacePage({
           )}
 
           {resultErrors.length > 0 && (
-            <div role="alert" className="rounded-[6px] border border-status-danger p-[12px]">
-              <ul className="list-disc pl-[18px] font-sans text-[12px] text-status-danger">
+            <div role="alert" className="rounded-lg border border-status-danger/50 bg-[#121318]/80 p-3">
+              <ul className="list-disc pl-4 font-sans text-[12px] text-status-danger">
                 {resultErrors.map((msg) => (
                   <li key={msg}>{msg}</li>
                 ))}
@@ -1150,20 +1235,20 @@ export function SessionTrainingWorkspacePage({
           )}
 
           {!resultsEditable && isManager && (
-            <label className="flex flex-col gap-[6px]">
-              <span className="font-sans text-[12px] font-semibold uppercase text-amber-400">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-sans text-[12px] font-semibold text-amber-400">
                 Lý do Quản lý sửa kết quả sau hạn chốt (bắt buộc) *
               </span>
               <input
                 type="text"
                 value={resultsOverrideReason}
                 onChange={(e) => setResultsOverrideReason(e.target.value)}
-                className="h-[40px] rounded-[6px] border border-amber-500/50 bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary"
+                className="h-[40px] rounded-lg border border-amber-500/40 bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-amber-400 focus:outline-none"
               />
             </label>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-[10px] border-t border-border-default pt-[14px]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.07] pt-3.5">
             <Button type="button" variant="secondary" onClick={() => setActiveStep('messages')}>
               Tiếp sang Bước 3: Tin &amp; BTVN →
             </Button>
@@ -1180,22 +1265,28 @@ export function SessionTrainingWorkspacePage({
               LƯU KẾT QUẢ BUỔI HỌC
             </Button>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* STEP 3: MESSAGES & HOMEWORK (C07) */}
       {!isReceptionOnly && activeStep === 'messages' && (
-        <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-          <div className="flex flex-wrap items-center justify-between gap-[10px]">
-            <div>
-              <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
+        <motion.section
+          key="messages"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Tin nhắn &amp; Bài tập về nhà của lớp
               </h2>
-              <p className="font-sans text-[12px] text-text-muted">
-                {canSendMessage
-                  ? 'Gửi thông báo hoặc bài tập về nhà ngay sau buổi tập (tùy chọn gửi kèm email).'
-                  : 'Chỉ xem: chỉ Huấn luyện viên phụ trách mới được gửi thông báo hoặc bài tập về nhà.'}
-              </p>
+              {!canSendMessage && (
+                <p className="mt-0.5 font-sans text-[12px] text-text-muted">
+                  Chỉ xem: chỉ Huấn luyện viên phụ trách mới được gửi thông báo hoặc bài tập về nhà.
+                </p>
+              )}
             </div>
             {canSendMessage && (
               <Button
@@ -1210,23 +1301,23 @@ export function SessionTrainingWorkspacePage({
           </div>
 
           {messages.length === 0 ? (
-            <p className="py-[20px] text-center font-sans text-[14px] text-text-muted">
+            <p className="py-5 text-center font-sans text-[14px] text-text-muted">
               Chưa có tin nhắn hoặc bài tập về nhà nào cho lớp này.
             </p>
           ) : (
-            <ul className="flex flex-col gap-[10px]">
+            <ul className="flex flex-col gap-2.5">
               {messages.map((msg) => (
                 <li
                   key={msg.id}
-                  className="flex flex-col gap-[6px] rounded-[6px] border border-border-default bg-bg-elevated p-[14px]"
+                  className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 transition-colors hover:border-white/[0.12]"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-[8px]">
-                    <div className="flex items-center gap-[8px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span
-                        className={`rounded-[4px] px-[8px] py-[2px] font-sans text-[11px] font-semibold uppercase ${
+                        className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-sans text-[11px] font-semibold uppercase ${
                           msg.isHomework
-                            ? 'bg-brand-orange/20 text-brand-orange'
-                            : 'bg-sky-500/20 text-sky-300'
+                            ? 'bg-[#ff7a00]/15 text-[#ff7a00]'
+                            : 'bg-sky-500/15 text-sky-300'
                         }`}
                       >
                         {msg.isHomework ? 'Bài tập về nhà' : 'Thông báo'}
@@ -1235,7 +1326,7 @@ export function SessionTrainingWorkspacePage({
                         {msg.title}
                       </strong>
                     </div>
-                    <span className="font-mono text-[11px] text-text-muted">
+                    <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-text-muted">
                       {formatDateTimeVn(msg.sentAt)}
                     </span>
                   </div>
@@ -1251,14 +1342,330 @@ export function SessionTrainingWorkspacePage({
               ))}
             </ul>
           )}
-        </section>
+        </motion.section>
+      )}
+    </>
+  )
+
+  const workspaceContent: ReactNode = (
+    <div className="flex flex-col gap-[20px]">
+      {/* View Toggle & Weekly Calendar Picker */}
+      <section
+        aria-label="Chọn buổi học theo lịch tuần"
+        className="flex flex-col gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Chế độ chọn buổi học"
+            className="inline-flex items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#090a0f] p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={pickerView === 'calendar'}
+              onClick={() => setPickerView('calendar')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+                pickerView === 'calendar'
+                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+              }`}
+            >
+              <CalendarDays className="size-3.5" aria-hidden="true" />
+              Lịch tuần
+            </button>
+            <button
+              type="button"
+              aria-pressed={pickerView === 'quick'}
+              onClick={() => {
+                setPickerView('quick')
+                setSessionModalOpen(false)
+              }}
+              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+                pickerView === 'quick'
+                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+              }`}
+            >
+              <ListFilter className="size-3.5" aria-hidden="true" />
+              Chọn nhanh
+            </button>
+          </div>
+
+          {pickerView === 'calendar' ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center rounded-[6px] border border-white/[0.09] bg-[#090a0f] p-0.5">
+                <button
+                  type="button"
+                  aria-label="Tuần trước"
+                  onClick={() => setWeekStart((prev) => addDaysIso(prev, -7))}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWeekStart(startOfWeekIso(todayIso))}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-[4px] px-3 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:bg-white/[0.07]"
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  aria-label="Tuần sau"
+                  onClick={() => setWeekStart((prev) => addDaysIso(prev, 7))}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <span className="whitespace-nowrap font-display text-[14px] font-bold tabular-nums text-text-primary">
+                {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
+              </span>
+
+              {classes.length > 1 && (
+                <Select
+                  aria-label="Lọc lớp trên lịch tuần"
+                  value={calendarClassFilter}
+                  onChange={(e) => setCalendarClassFilter(e.target.value)}
+                  className="h-[34px] max-w-[220px] rounded-[6px] border border-white/[0.09] bg-[#090a0f] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                >
+                  <option value="">Tất cả lớp ({classes.length})</option>
+                  {classes.map((cls) => (
+                    <option key={cls.id} value={String(cls.id)}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+          ) : (
+            <span className="font-sans text-[12px] tabular-nums text-text-muted">
+              {classes.length} lớp được phân công
+            </span>
+          )}
+        </div>
+
+        {pickerView === 'calendar' && (
+          <div className="flex flex-col gap-2.5">
+            {isLoading ? (
+              <TableCardSkeleton columns={5} rows={4} label="Đang tải lịch tuần..." />
+            ) : classes.length === 0 ? (
+              <p className="rounded-[8px] border border-white/[0.07] bg-[#0b0d12]/80 py-6 text-center font-sans text-[13px] text-text-muted">
+                Chưa có lớp học nào được phân công.
+              </p>
+            ) : (
+              <>
+                <WeekCalendar
+                  label="Lịch tuần các buổi học"
+                  weekStart={weekStart}
+                  todayIso={todayIso}
+                  entries={calendarEntries}
+                />
+                {calendarEntries.length === 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-white/[0.07] bg-[#0b0d12]/80 px-3.5 py-2.5 font-sans text-[12px] text-text-muted">
+                    <span>
+                      Không có buổi học nào trong tuần {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}.
+                    </span>
+                    {selectedSessionInOtherWeek && selectedSessionWeekIso && (
+                      <button
+                        type="button"
+                        onClick={() => setWeekStart(startOfWeekIso(selectedSessionWeekIso))}
+                        className="cursor-pointer font-semibold text-[#ff7a00] hover:underline"
+                      >
+                        Về tuần của buổi đang chọn
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Inline Selected-Session Header Bar + Quick Selectors + 3-Step Tabs (Quick / Reception mode) */}
+      {showInlineWorkspace && (
+        <div id="session-workspace-anchor" className="scroll-mt-4">
+          <section className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
+            {selectedClass && selectedSessionInfo && (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] pb-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full bg-[#ff7a00]"
+                  />
+                  <strong className="font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">
+                    {selectedClass.name}
+                  </strong>
+                  <span className="rounded-[4px] border border-white/[0.09] bg-[#121318] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-text-primary">
+                    Buổi #{selectedSessionInfo.seqNo}
+                  </span>
+                  {(selectedSessionInfo.status ?? '').toUpperCase() === 'CANCELLED' && (
+                    <span className="rounded-[4px] bg-rose-500/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-rose-300">
+                      Đã hủy
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[12px] text-text-secondary">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <Clock className="size-3.5 text-text-muted" aria-hidden="true" />
+                    {formatDateVn(selectedSessionInfo.startsAt)} · {formatTimeVn(selectedSessionInfo.startsAt)}–{formatTimeVn(selectedSessionInfo.endsAt)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="size-3.5 text-text-muted" aria-hidden="true" />
+                    {selectedSessionInfo.roomName || 'Chưa xếp phòng'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-end justify-between gap-3.5">
+              <div className="flex w-full min-w-0 flex-wrap items-end gap-3 sm:w-auto">
+                <label className="flex w-full min-w-0 flex-col gap-1 font-sans text-[12px] text-text-secondary sm:w-auto">
+                  <span>Lớp học</span>
+                  <Select
+                    value={selectedClassId}
+                    onChange={(e) => handleClassSelect(e.target.value)}
+                    className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none sm:w-auto sm:min-w-[240px]"
+                  >
+                    {classes.length === 0 ? (
+                      <option value="">Chưa có lớp học</option>
+                    ) : (
+                      classes.map((cls) => (
+                        <option key={cls.id} value={String(cls.id)}>
+                          {cls.name} ({cls.sportName})
+                        </option>
+                      ))
+                    )}
+                  </Select>
+                </label>
+
+                <label className="flex w-full min-w-0 flex-col gap-1 font-sans text-[12px] text-text-secondary sm:w-auto">
+                  <span>Buổi học</span>
+                  <Select
+                    value={selectedSessionId}
+                    onChange={(e) => handleSessionDropdownChange(e.target.value)}
+                    className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none sm:w-auto sm:min-w-[260px]"
+                  >
+                    {selectedClassSessions.length === 0 ? (
+                      <option value="">Chưa có buổi học</option>
+                    ) : (
+                      selectedClassSessions.map((ses) => (
+                        <option key={ses.id} value={String(ses.id)}>
+                          Buổi #{ses.seqNo} · {formatDateTimeVn(ses.startsAt)}
+                          {(ses.status ?? '').toUpperCase() === 'CANCELLED' ? ' · Đã hủy' : ''}
+                          {viewerCoachId !== undefined && ses.coachId !== viewerCoachId
+                            ? ` · ${ses.coachName} phụ trách`
+                            : ''}
+                        </option>
+                      ))
+                    )}
+                  </Select>
+                </label>
+              </div>
+
+              {/* Seamless 3-Step Workflow Switcher */}
+              {stepTabsNode}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {errorMsg && !sessionModalOpen && (
+        <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />
+      )}
+
+      {/* Coach Anonymous Review Summary Telemetry Strip (UC48 — never exposes student identity) */}
+      {canViewOwnReview && reviewSummary && (
+        <motion.section
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22 }}
+          className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md"
+        >
+          {isCoachRatingAuthorized(reviewSummary) ? (
+            <div className="grid grid-cols-1 divide-y divide-white/[0.07] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="flex flex-col gap-0.5 px-4 py-3">
+                <span className="font-sans text-[12px] text-text-muted">Điểm lớp (ẩn danh)</span>
+                <strong
+                  className="font-display text-[20px] font-bold tabular-nums text-text-primary"
+                  data-testid="c03-class-rating"
+                >
+                  {reviewSummary.avgClassRating != null
+                    ? `${formatRatingVi(reviewSummary.avgClassRating)}★`
+                    : '—'}
+                </strong>
+              </div>
+              <div className="flex flex-col gap-0.5 px-4 py-3">
+                <span className="font-sans text-[12px] text-text-muted">Điểm HLV</span>
+                <strong
+                  className="font-display text-[20px] font-bold tabular-nums text-[#ff7a00]"
+                  data-testid="c03-coach-rating"
+                >
+                  {reviewSummary.avgCoachRating != null
+                    ? `${formatRatingVi(reviewSummary.avgCoachRating)}★`
+                    : '—'}
+                </strong>
+              </div>
+              <div className="flex flex-col gap-0.5 px-4 py-3">
+                <span className="font-sans text-[12px] text-text-muted">Lượt đánh giá</span>
+                <strong className="font-display text-[20px] font-bold tabular-nums text-text-primary">
+                  {reviewSummary.reviewCount}
+                </strong>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 font-sans text-[13px]">
+              <span className="font-medium text-text-secondary">Đánh giá ẩn danh của lớp</span>
+              <span className="text-text-muted" data-testid="c03-rating-hidden">
+                {RATING_UNAVAILABLE_TEXT}
+              </span>
+            </div>
+          )}
+        </motion.section>
+      )}
+
+      {showInlineWorkspace && stepPanelsNode}
+
+      {!showInlineWorkspace && sessionModalOpen && (
+        <ManagementDialog
+          title={sessionDialogTitle}
+          size="wide"
+          onClose={() => setSessionModalOpen(false)}
+        >
+          <div className="flex flex-col gap-4">
+            {selectedSessionInfo && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-3.5 py-2.5 font-sans text-[12px] text-text-secondary">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <Clock className="size-3.5 text-text-muted" aria-hidden="true" />
+                  {formatDateVn(selectedSessionInfo.startsAt)} · {formatTimeVn(selectedSessionInfo.startsAt)}–{formatTimeVn(selectedSessionInfo.endsAt)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="size-3.5 text-text-muted" aria-hidden="true" />
+                  {selectedSessionInfo.roomName || 'Chưa xếp phòng'}
+                </span>
+                {(selectedSessionInfo.status ?? '').toUpperCase() === 'CANCELLED' && (
+                  <span className="rounded-[4px] bg-rose-500/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-rose-300">
+                    Đã hủy
+                  </span>
+                )}
+              </div>
+            )}
+            {errorMsg && (
+              <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />
+            )}
+            {stepTabsNode}
+            {stepPanelsNode}
+          </div>
+        </ManagementDialog>
       )}
 
       {canSendMessage && isMessageModalOpen && selectedClass && (
         <SendClassMessageModal
           classId={selectedClass.id}
           className={selectedClass.name}
-          roster={selectedClass.roster}
+          roster={selectedClassRoster}
           onClose={() => setIsMessageModalOpen(false)}
           onSent={(sent) => setMessages((prev) => [sent, ...prev])}
         />
@@ -1270,9 +1677,7 @@ export function SessionTrainingWorkspacePage({
     return (
       <CoachPortalLayout
         activeNav="sessions"
-        badgeText="ĐIỂM DANH, KẾT QUẢ & BTVN"
-        title="Điều hành buổi học liền mạch"
-        subtitle="Điểm danh học viên, chấm mức hoàn thành 1–5 kèm chỉ số động và gửi bài tập về nhà ngay trên cùng một màn hình."
+        title="Điểm Danh & Kết Quả"
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
@@ -1294,12 +1699,9 @@ export function SessionTrainingWorkspacePage({
 
   return (
     <>
-      <div className="mb-[20px] flex flex-col gap-[6px] border-b border-border-default pb-[16px]">
-        <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-          {isReceptionOnly ? 'LỄ TÂN ĐIỂM DANH HỘ' : 'ĐIỂM DANH & KẾT QUẢ'}
-        </p>
-        <h1 className="font-display text-[28px] font-bold uppercase text-text-primary sm:text-[34px]">
-          {isReceptionOnly ? 'Điểm danh hộ buổi học' : 'Điểm danh & Kết quả buổi học'}
+      <div className="mb-5 flex flex-col gap-1.5 border-b border-white/[0.08] pb-4">
+        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+          {isReceptionOnly ? 'Điểm Danh Hộ Buổi Học' : 'Điểm Danh & Kết Quả'}
         </h1>
       </div>
       {workspaceContent}

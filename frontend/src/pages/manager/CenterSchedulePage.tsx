@@ -1,8 +1,10 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { ManagementFilters, ManagementHeading } from '@/components/management/ManagementTable'
+import { ManagementHeading } from '@/components/management/ManagementTable'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { TableCardSkeleton } from '@/components/ui/Skeleton'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures } from '@/features/catalog/api/closureApi'
 import { useFormInstance } from '@/features/catalog/hooks/useFormInstance'
@@ -10,7 +12,7 @@ import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { listActiveCoaches, listSessions } from '@/features/scheduling/api/classManagementApi'
 import { SessionPanel } from '@/features/scheduling/components/SessionPanel'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
-import { BLOCKED_THEME, closureEntries, sessionEntry, sportLegend } from '@/features/scheduling/utils/calendarEntries'
+import { closureEntries, sessionEntry } from '@/features/scheduling/utils/calendarEntries'
 import { useToast } from '@/hooks/useToast'
 import {
   addDaysIso,
@@ -20,6 +22,7 @@ import {
   todayIsoVn,
   vnDisplayToIsoDate,
 } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
 
 type View = 'room' | 'coach'
 
@@ -61,7 +64,6 @@ export function CenterSchedulePage() {
   const today = todayIsoVn()
   const blocks = view === 'room' && closures.resource.status === 'ready'
     ? closureEntries(closures.resource.data, weekStart) : []
-  const blockCount = new Set(blocks.map((block) => block.key.split('-')[1])).size
   const entries = sessions ? [
     ...sessions.map((session) => sessionEntry(session, view, {
       selected: dialog.current?.value.sessionId === session.id,
@@ -86,37 +88,96 @@ export function CenterSchedulePage() {
 
   return (
     <>
-      <ManagementHeading title="Lịch trung tâm"
-        description="Buổi học của mọi lớp đã mở theo tuần. Chọn một buổi để dời lịch, đổi người dạy hoặc hủy." />
-      <section aria-label="Điều hướng và bộ lọc lịch"
-        className="flex flex-col gap-3 rounded border border-border-default bg-bg-surface p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" className="px-3 py-2.5" onClick={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}>Tuần trước</Button>
-            <p role="status" className="text-sm font-semibold text-text-primary max-sm:order-first max-sm:w-full">
-              {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
-            </p>
-            <Button variant="secondary" className="px-3 py-2.5" onClick={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}>Tuần sau</Button>
-            <Button variant="ghost" className="px-3 py-2.5" onClick={() => show(() => setWeekStart(startOfWeekIso(today)))}>Tuần này</Button>
-          </div>
-          <form noValidate onSubmit={goTo} className="flex items-center gap-2">
-            <input aria-label="Đi tới ngày" placeholder="dd/mm/yyyy" inputMode="numeric" aria-invalid={jumpError}
-              className={`${managementControl} w-[140px] ${jumpError ? 'border-status-danger' : ''}`} value={jump}
-              onChange={(event) => { setJump(maskVnDateInput(event.target.value)); setJumpError(false) }} />
-            <Button type="submit" variant="secondary" className="px-3 py-2.5">Đi tới</Button>
-          </form>
-        </div>
+      <ManagementHeading title="Lịch Trung Tâm" />
+      <section
+        aria-label="Điều hướng và bộ lọc lịch"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#0e1017]/90 px-4 py-3 backdrop-blur-md"
+      >
         <div className="flex flex-wrap items-center gap-3">
-          <ManagementFilters<View> label="Chế độ xem lịch" value={view}
-            onChange={(next) => show(() => { setView(next); setResourceId('') })}
-            options={[{ value: 'room', label: 'Theo phòng' }, { value: 'coach', label: 'Theo HLV' }]} />
-          <select aria-label={view === 'room' ? 'Lọc theo phòng' : 'Lọc theo Huấn luyện viên'}
-            className={managementControl} value={resourceId} onChange={(event) => show(() => setResourceId(event.target.value))}>
+          <div className="inline-flex items-center rounded-[6px] border border-white/[0.09] bg-[#090a0f] p-0.5">
+            <button
+              type="button"
+              aria-label="Tuần trước"
+              onClick={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => show(() => setWeekStart(startOfWeekIso(today)))}
+              className="inline-flex h-8 cursor-pointer items-center rounded-[4px] px-3 text-xs font-semibold text-text-primary transition-colors hover:bg-white/[0.07]"
+            >
+              Tuần này
+            </button>
+            <button
+              type="button"
+              aria-label="Tuần sau"
+              onClick={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
+            >
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          <p role="status" className="whitespace-nowrap font-display text-[15px] font-bold tabular-nums text-text-primary">
+            {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Chế độ xem lịch"
+            className="inline-flex rounded-[6px] border border-white/[0.09] bg-[#090a0f] p-0.5"
+          >
+            {(
+              [
+                { value: 'room', label: 'Theo phòng' },
+                { value: 'coach', label: 'Theo HLV' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={view === opt.value}
+                onClick={() => show(() => { setView(opt.value); setResourceId('') })}
+                className={`cursor-pointer rounded-[4px] px-3 py-1.5 font-sans text-xs font-semibold transition-colors ${
+                  view === opt.value
+                    ? 'bg-brand-orange text-[#09090b]'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <Select
+            aria-label={view === 'room' ? 'Lọc theo phòng' : 'Lọc theo Huấn luyện viên'}
+            className={`${managementControl} min-h-9 py-1.5 text-xs`}
+            value={resourceId}
+            onChange={(event) => show(() => setResourceId(event.target.value))}
+          >
             <option value="">{view === 'room' ? 'Tất cả phòng' : 'Tất cả Huấn luyện viên'}</option>
             {view === 'room'
               ? roomList?.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)
               : coachList?.map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
-          </select>
+          </Select>
+
+          <form noValidate onSubmit={goTo} className="flex items-center gap-1.5">
+            <input
+              aria-label="Đi tới ngày"
+              placeholder="dd/mm/yyyy"
+              inputMode="numeric"
+              aria-invalid={jumpError}
+              className={`${managementControl} min-h-9 w-[124px] py-1.5 text-xs ${jumpError ? 'border-status-danger' : ''}`}
+              value={jump}
+              onChange={(event) => { setJump(maskVnDateInput(event.target.value)); setJumpError(false) }}
+            />
+            <Button type="submit" variant="secondary" className="min-h-9 px-3 py-1.5 text-[11px]">
+              Đi tới
+            </Button>
+          </form>
         </div>
       </section>
       {filterError && (
@@ -140,34 +201,20 @@ export function CenterSchedulePage() {
             }} />
         )
       })()}
-      {resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải lịch…</p>}
+      {resource.status === 'loading' && (
+        <TableCardSkeleton columns={5} rows={6} label="Đang tải lịch…" />
+      )}
       {resource.status === 'error' && (
         <InlineBanner variant="error" title="Không tải được lịch" description={resource.message}
           actionLabel="Thử lại" onAction={retry} />
       )}
       {sessions && !sessions.length && (
-        <p role="status" className="rounded border border-border-default bg-bg-surface p-5 text-sm text-text-secondary">
+        <p role="status" className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-6 text-center text-sm text-text-secondary backdrop-blur-md">
           Không có buổi học nào trong tuần này.
         </p>
       )}
       {sessions && entries.length > 0 && (
-        <>
-          <WeekCalendar label="Lịch tuần theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border-default bg-bg-surface px-4 py-2.5 text-xs">
-            <ul aria-label="Chú giải màu" className="flex flex-wrap gap-x-4 gap-y-1 text-text-secondary">
-              {[...sportLegend(sessions), ...(blocks.length ? [{ color: BLOCKED_THEME.dotColor, label: 'Chặn phòng' }] : [])]
-                .map((item) => (
-                  <li key={item.label} className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: item.color }} />
-                    {item.label}
-                  </li>
-                ))}
-            </ul>
-            <p className="text-text-muted">
-              {sessions.length} buổi lớp{blockCount ? ` · ${blockCount} khung chặn phòng` : ''}
-            </p>
-          </div>
-        </>
+        <WeekCalendar label="Lịch tuần theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
       )}
     </>
   )

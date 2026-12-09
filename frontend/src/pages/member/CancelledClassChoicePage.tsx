@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
+import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
@@ -9,6 +11,7 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
 
 export interface CancelledClassChoicePageProps {
   noticeId?: string
@@ -130,17 +133,17 @@ export function CancelledClassChoicePage({
   return (
     <MemberPortalLayout
       activeNav="schedule"
-      title="CHỌN PHƯƠNG ÁN LỚP BỊ HỦY"
+      title="Lựa Chọn Xử Lý Lớp Hủy"
       subtitle={
         notice
-          ? `Trung tâm đã hủy lớp ${notice.className} (đã thanh toán ${formatVnd(notice.paidAmountVnd)}). Vui lòng chọn phương án trong ${notice.daysLeftToChoose} ngày.`
-          : 'Không có lớp học bị hủy nào đang chờ bạn xử lý.'
+          ? `Lớp ${notice.className} đã hủy (${formatVnd(notice.paidAmountVnd)}). Hạn chọn phương án: ${notice.daysLeftToChoose} ngày.`
+          : 'Không có lớp học bị hủy nào đang chờ xử lý.'
       }
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
       {!notice ? (
-        <div className="flex flex-col items-start gap-4 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px]">
+        <div className="flex flex-col items-start gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md">
           <p className="font-sans text-[14px] text-text-secondary">
             Hiện tại bạn không có thông báo hủy lớp nào cần xử lý.
           </p>
@@ -154,7 +157,7 @@ export function CancelledClassChoicePage({
         </div>
       ) : notice.status !== 'PendingChoice' ? (
         /* Already Resolved State */
-        <section className="flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]">
+        <section className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md">
           <StatusDot
             tone="success"
             label={
@@ -164,7 +167,7 @@ export function CancelledClassChoicePage({
             }
             textClassName="text-status-success"
           />
-          <h2 className="font-display text-[24px] font-bold uppercase text-text-primary">
+          <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
             {notice.className}
           </h2>
           <p className="max-w-[680px] font-sans text-[14px] leading-[1.6] text-text-secondary">
@@ -172,7 +175,7 @@ export function CancelledClassChoicePage({
               ? `Yêu cầu hoàn tiền ${formatVnd(notice.paidAmountVnd)} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
               : `Bạn đã chuyển sang lớp ${notice.transferredToClassName ?? 'mới'}. Bạn có thể kiểm tra lịch buổi học mới trong Lịch học của tôi.`}
           </p>
-          <div className="flex flex-wrap gap-[12px] pt-[4px]">
+          <div className="flex flex-wrap gap-3 pt-1">
             <Button
               type="button"
               variant="primary"
@@ -190,8 +193,8 @@ export function CancelledClassChoicePage({
           </div>
         </section>
       ) : (
-        /* Pending Choice — Figma 37:196 2-Column Options */
-        <div className="flex flex-col gap-[20px]">
+        /* Pending Choice — 2-Column Options */
+        <div className="flex flex-col gap-5">
           {isChoiceExpired ? (
             <InlineBanner
               variant="error"
@@ -214,187 +217,205 @@ export function CancelledClassChoicePage({
             />
           ) : null}
 
-          <section className="grid grid-cols-1 gap-[24px] lg:grid-cols-2">
-            {/* PHƯƠNG ÁN 01: HOÀN TIỀN 100% (Figma 37:231) */}
-            <div className="flex flex-col justify-between gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]">
-              <div className="flex flex-col gap-[12px]">
-                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-                  PHƯƠNG ÁN 01
-                </span>
-                <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
-                  HOÀN TIỀN 100%
-                </h2>
-                <p className="font-display text-[30px] font-bold leading-[1.2] text-text-primary">
-                  {formatVnd(notice.paidAmountVnd)}
-                </p>
-                <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                  Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
-                  nhận hoàn trong 3–5 ngày làm việc.
-                </p>
-              </div>
-
-              {confirmRefundStep ? (
-                <div className="flex flex-col gap-[10px] rounded-[4px] border border-brand-orange/40 bg-brand-orange/10 p-[14px]">
-                  <p className="font-sans text-[13px] font-medium text-text-primary">
-                    Xác nhận chọn hoàn tiền {formatVnd(notice.paidAmountVnd)}? Lựa chọn này không
-                    thể hoàn tác sau khi gửi.
-                  </p>
-                  <div className="flex flex-wrap gap-[10px]">
-                    <Button type="button" variant="primary" onClick={handleConfirmRefund}>
-                      XÁC NHẬN HOÀN TIỀN
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setConfirmRefundStep(false)}
-                    >
-                      QUAY LẠI
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={isChoiceExpired}
-                    onClick={() => {
-                      setConfirmTransferStep(false)
-                      setConfirmRefundStep(true)
-                    }}
-                  >
-                    CHỌN HOÀN TIỀN
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            {/* PHƯƠNG ÁN 02: CHUYỂN SANG LỚP KHÁC (Figma 37:238) */}
-            <div className="flex flex-col justify-between gap-[18px] rounded-[4px] border border-brand-orange/60 bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]">
-              <div className="flex flex-col gap-[12px]">
-                <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                  PHƯƠNG ÁN 02 · KHUYẾN NGHỊ
-                </span>
-                <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
-                  CHUYỂN SANG LỚP KHÁC
-                </h2>
-
-                <div className="flex flex-col gap-[6px]">
-                  <label
-                    htmlFor="transfer-target-class"
-                    className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase"
-                  >
-                    Chọn lớp thay thế đang mở
-                  </label>
-                  <select
-                    id="transfer-target-class"
-                    disabled={isChoiceExpired}
-                    value={selectedTarget?.id ?? ''}
-                    onChange={(e) => {
-                      setSelectedTargetId(e.target.value)
-                      setConfirmTransferStep(false)
-                    }}
-                    className="h-[44px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
-                  >
-                    {transferableClasses.map((cls) => {
-                      const noticeCoursePrefix = notice.className.split('—')[0]?.trim().toLowerCase() ?? ''
-                      const isSameCourse =
-                        cls.courseName.trim().toLowerCase() === noticeCoursePrefix ||
-                        notice.className.toLowerCase().includes(cls.courseName.trim().toLowerCase())
-                      const tag = isSameCourse
-                        ? '[Cùng khóa] '
-                        : cls.sportName === notice.sportName
-                          ? '[Cùng môn] '
-                          : ''
-                      return (
-                        <option key={cls.id} value={cls.id}>
-                          {tag}
-                          {cls.name} ({cls.priceVnd === 0 ? 'Miễn phí' : formatVnd(cls.priceVnd)}) ·
-                          Khai giảng {formatDateVn(cls.startDateIso)}
-                        </option>
-                      )
-                    })}
-                  </select>
-                </div>
-
-                {selectedTarget ? (
-                  <div className="rounded-[4px] border border-border-subtle bg-[#0d0d0d] p-[14px]">
-                    <p className="font-sans text-[13px] font-semibold text-text-primary">
-                      {selectedTarget.name} · Coach {selectedTarget.coachName}
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* PHƯƠNG ÁN 01: HOÀN TIỀN 100% */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.34, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="h-full rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md sm:p-7">
+                <div className="flex h-full flex-col justify-between gap-5">
+                  <div className="flex flex-col gap-3">
+                    <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
+                      Phương án 01
+                    </span>
+                    <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
+                      Hoàn tiền 100%
+                    </h2>
+                    <p className="whitespace-nowrap font-display text-[30px] font-bold leading-[1.2] tabular-nums text-text-primary">
+                      <AnimatedVnd value={notice.paidAmountVnd} />
                     </p>
-                    <p className="mt-[4px] font-sans text-[12px] text-text-secondary">
-                      {selectedTarget.scheduleRuleLabel} · {selectedTarget.roomName} · Còn{' '}
-                      {selectedTarget.capacity - selectedTarget.enrolledCount}/
-                      {selectedTarget.capacity} chỗ
+                    <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
+                      Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
+                      nhận hoàn trong 3–5 ngày làm việc.
                     </p>
                   </div>
-                ) : null}
 
-                <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
-                  {priceDifference > 0 ? (
-                    <>
-                      Chênh lệch cần trả thêm qua VietQR:{' '}
-                      <span className="font-semibold text-brand-orange">
-                        +{formatVnd(priceDifference)}
-                      </span>
-                      . Đơn chênh lệch có hiệu lực 15 phút.
-                    </>
+                  {confirmRefundStep ? (
+                    <div className="flex flex-col gap-2.5 rounded-lg border border-brand-orange/35 bg-brand-orange/10 p-3.5">
+                      <p className="font-sans text-[13px] font-medium text-text-primary">
+                        Xác nhận chọn hoàn tiền {formatVnd(notice.paidAmountVnd)}? Lựa chọn này không
+                        thể hoàn tác sau khi gửi.
+                      </p>
+                      <div className="flex flex-wrap gap-2.5">
+                        <Button type="button" variant="primary" onClick={handleConfirmRefund}>
+                          XÁC NHẬN HOÀN TIỀN
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setConfirmRefundStep(false)}
+                        >
+                          QUAY LẠI
+                        </Button>
+                      </div>
+                    </div>
                   ) : (
-                    <>
-                      Chênh lệch cần trả thêm:{' '}
-                      <span className="font-semibold text-status-success">0 ₫ (Miễn phí)</span>.
-                      Lớp mới có học phí bằng hoặc thấp hơn nên được chuyển ngay (không hoàn phần
-                      chênh lệch).
-                    </>
+                    <div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={isChoiceExpired}
+                        onClick={() => {
+                          setConfirmTransferStep(false)
+                          setConfirmRefundStep(true)
+                        }}
+                      >
+                        CHỌN HOÀN TIỀN
+                      </Button>
+                    </div>
                   )}
-                </p>
+                </div>
               </div>
+            </motion.div>
 
-              {confirmTransferStep && selectedTarget ? (
-                <div className="flex flex-col gap-[10px] rounded-[4px] border border-brand-orange/40 bg-brand-orange/10 p-[14px]">
-                  <p className="font-sans text-[13px] font-medium text-text-primary">
-                    Xác nhận chuyển sang lớp <strong>{selectedTarget.name}</strong>
-                    {priceDifference > 0
-                      ? ` và thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trong 15 phút`
-                      : ' (miễn phí, không hoàn phần chênh lệch nếu thấp hơn)'}
-                    ? Lựa chọn này không thể hoàn tác.
-                  </p>
-                  <div className="flex flex-wrap gap-[10px]">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      disabled={isChoiceExpired}
-                      onClick={() => void handleConfirmTransfer()}
-                    >
-                      ĐỒNG Ý CHUYỂN LỚP
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setConfirmTransferStep(false)}
-                    >
-                      QUAY LẠI
-                    </Button>
+            {/* PHƯƠNG ÁN 02: CHUYỂN SANG LỚP KHÁC */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.34, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="h-full rounded-xl border border-brand-orange/40 bg-[#0e0e12]/90 p-6 backdrop-blur-md sm:p-7">
+                <div className="flex h-full flex-col justify-between gap-5">
+                  <div className="flex flex-col gap-3">
+                    <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
+                      Phương án 02 · Khuyến nghị
+                    </span>
+                    <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
+                      Chuyển sang lớp khác
+                    </h2>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor="transfer-target-class"
+                        className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted"
+                      >
+                        Chọn lớp thay thế đang mở
+                      </label>
+                      <Select
+                        id="transfer-target-class"
+                        disabled={isChoiceExpired}
+                        value={selectedTarget?.id ?? ''}
+                        onChange={(e) => {
+                          setSelectedTargetId(e.target.value)
+                          setConfirmTransferStep(false)
+                        }}
+                        className="h-[44px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-60"
+                      >
+                        {transferableClasses.map((cls) => {
+                          const noticeCoursePrefix = notice.className.split('—')[0]?.trim().toLowerCase() ?? ''
+                          const isSameCourse =
+                            cls.courseName.trim().toLowerCase() === noticeCoursePrefix ||
+                            notice.className.toLowerCase().includes(cls.courseName.trim().toLowerCase())
+                          const tag = isSameCourse
+                            ? '[Cùng khóa] '
+                            : cls.sportName === notice.sportName
+                              ? '[Cùng môn] '
+                              : ''
+                          return (
+                            <option key={cls.id} value={cls.id}>
+                              {tag}
+                              {cls.name} ({cls.priceVnd === 0 ? 'Miễn phí' : formatVnd(cls.priceVnd)}) ·
+                              Khai giảng {formatDateVn(cls.startDateIso)}
+                            </option>
+                          )
+                        })}
+                      </Select>
+                    </div>
+
+                    {selectedTarget ? (
+                      <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5">
+                        <p className="font-sans text-[13px] font-semibold text-text-primary">
+                          {selectedTarget.name} · Coach {selectedTarget.coachName}
+                        </p>
+                        <p className="mt-1 font-sans text-[12px] text-text-secondary">
+                          {selectedTarget.scheduleRuleLabel} · {selectedTarget.roomName} · Còn{' '}
+                          {selectedTarget.capacity - selectedTarget.enrolledCount}/
+                          {selectedTarget.capacity} chỗ
+                        </p>
+                      </div>
+                    ) : null}
+
+                    <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
+                      {priceDifference > 0 ? (
+                        <>
+                          Chênh lệch cần trả thêm qua VietQR:{' '}
+                          <span className="whitespace-nowrap font-semibold tabular-nums text-brand-orange">
+                            +{formatVnd(priceDifference)}
+                          </span>
+                          . Đơn chênh lệch có hiệu lực 15 phút.
+                        </>
+                      ) : (
+                        <>
+                          Chênh lệch cần trả thêm:{' '}
+                          <span className="whitespace-nowrap font-semibold text-status-success">
+                            0 ₫ (Miễn phí)
+                          </span>
+                          . Lớp mới có học phí bằng hoặc thấp hơn nên được chuyển ngay (không hoàn phần
+                          chênh lệch).
+                        </>
+                      )}
+                    </p>
                   </div>
+
+                  {confirmTransferStep && selectedTarget ? (
+                    <div className="flex flex-col gap-2.5 rounded-lg border border-brand-orange/35 bg-brand-orange/10 p-3.5">
+                      <p className="font-sans text-[13px] font-medium text-text-primary">
+                        Xác nhận chuyển sang lớp <strong>{selectedTarget.name}</strong>
+                        {priceDifference > 0
+                          ? ` và thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trong 15 phút`
+                          : ' (miễn phí, không hoàn phần chênh lệch nếu thấp hơn)'}
+                        ? Lựa chọn này không thể hoàn tác.
+                      </p>
+                      <div className="flex flex-wrap gap-2.5">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={isChoiceExpired}
+                          onClick={() => void handleConfirmTransfer()}
+                        >
+                          ĐỒNG Ý CHUYỂN LỚP
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setConfirmTransferStep(false)}
+                        >
+                          QUAY LẠI
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={!selectedTarget || isChoiceExpired}
+                        onClick={() => {
+                          setConfirmRefundStep(false)
+                          setConfirmTransferStep(true)
+                        }}
+                      >
+                        {priceDifference > 0
+                          ? `CHUYỂN LỚP & TRẢ THÊM ${formatVnd(priceDifference)}`
+                          : 'CHỌN CHUYỂN LỚP MIỄN PHÍ'}
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    disabled={!selectedTarget || isChoiceExpired}
-                    onClick={() => {
-                      setConfirmRefundStep(false)
-                      setConfirmTransferStep(true)
-                    }}
-                  >
-                    {priceDifference > 0
-                      ? `CHUYỂN LỚP & TRẢ THÊM ${formatVnd(priceDifference)}`
-                      : 'CHỌN CHUYỂN LỚP MIỄN PHÍ'}
-                  </Button>
-                </div>
-              )}
-            </div>
+              </div>
+            </motion.div>
           </section>
         </div>
       )}

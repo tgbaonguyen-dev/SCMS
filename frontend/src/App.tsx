@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { MotionConfig } from 'motion/react'
 import { AuthProvider } from '@/app/providers/AuthProvider'
 import { MemberPortalProvider } from '@/app/providers/MemberPortalProvider'
 import { ToastProvider } from '@/app/providers/ToastProvider'
@@ -14,15 +15,17 @@ function SessionScopedErrorBoundary({ children }: { children: ReactNode }) {
 
 function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <MemberPortalProvider>
-          <SessionScopedErrorBoundary>
-            <AppRouter />
-          </SessionScopedErrorBoundary>
-        </MemberPortalProvider>
-      </AuthProvider>
-    </ToastProvider>
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
+        <AuthProvider>
+          <MemberPortalProvider>
+            <SessionScopedErrorBoundary>
+              <AppRouter />
+            </SessionScopedErrorBoundary>
+          </MemberPortalProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </MotionConfig>
   )
 }
 

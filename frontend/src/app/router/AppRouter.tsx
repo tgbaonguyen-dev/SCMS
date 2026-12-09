@@ -1,20 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { canAccessPortalRoute, internalRoutes } from '@/config/portalAccess'
+import { PageLoadingSkeleton } from '@/components/ui/Skeleton'
+import { internalRoutes } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import {
   LOGOUT_REASON,
   USER_ROLE,
   type LoginResponse,
   type LogoutReason,
-  type UserRole,
 } from '@/features/auth/types/auth.types'
 import type { ReportTabType } from '@/features/reporting/types/manager.types'
 import { useAuth } from '@/hooks/useAuth'
 import { ErrorPage } from '@/pages/shared/ErrorPage'
 import { InternalPortalRoute } from './InternalPortalRoute'
-import { usePortalPermissionCheck } from './portalPermissionsContext'
 
+const CoachHomePage = lazy(() => import('@/pages/coach/CoachHomePage').then(m => ({ default: m.CoachHomePage })))
+const ReceptionHomePage = lazy(() => import('@/pages/reception/ReceptionHomePage').then(m => ({ default: m.ReceptionHomePage })))
 const CounterPage = lazy(() => import('@/pages/reception/CounterPage').then(m => ({ default: m.CounterPage })))
 const DeskOrderDetail = lazy(() => import('@/pages/reception/CounterPage').then(m => ({ default: m.DeskOrderDetail })))
 const TransactionHistoryPage = lazy(() => import('@/pages/shared/TransactionHistoryPage').then(m => ({ default: m.TransactionHistoryPage })))
@@ -205,11 +205,10 @@ const NotificationsPage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div
-      role="status"
-      className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 text-sm text-text-secondary"
-    >
-      Đang tải trang…
+    <div className="min-h-screen bg-[#070708] px-6 py-10 lg:px-[48px]">
+      <div className="mx-auto max-w-[1360px]">
+        <PageLoadingSkeleton label="Đang tải trang…" />
+      </div>
     </div>
   )
 }
@@ -233,57 +232,6 @@ function getDetailId(pathname: string, prefix: string): string | undefined {
   } catch {
     // Invalid percent encoding is handled as an unknown route.
   }
-}
-
-interface HomeQuickAction {
-  path: string
-  label: string
-  variant: 'primary' | 'secondary'
-}
-
-const COACH_HOME_ACTIONS: readonly HomeQuickAction[] = [
-  { path: ROUTES.COACH.SESSIONS, label: 'ĐIỂM DANH & KẾT QUẢ', variant: 'primary' },
-  { path: ROUTES.COACH.PLANS, label: 'KẾ HOẠCH TẬP LUYỆN', variant: 'secondary' },
-  { path: ROUTES.COACH.MEMBER_PROFILE, label: 'HỒ SƠ HỌC VIÊN', variant: 'secondary' },
-  { path: ROUTES.COACH.AI_RECOMMENDATIONS, label: 'GỢI Ý BÀI TẬP AI', variant: 'secondary' },
-]
-
-const RECEPTION_HOME_ACTIONS: readonly HomeQuickAction[] = [
-  { path: ROUTES.RECEPTION.ORDERS, label: 'ĐƠN & BIÊN NHẬN', variant: 'primary' },
-  { path: ROUTES.RECEPTION.NEEDS_ACTION, label: 'CẦN XỬ LÝ / HOÀN TIỀN', variant: 'secondary' },
-  { path: ROUTES.RECEPTION.CASH_SUMMARY, label: 'CHỐT QUỸ NGÀY', variant: 'secondary' },
-  { path: ROUTES.RECEPTION.ATTENDANCE, label: 'ĐIỂM DANH HỘ', variant: 'secondary' },
-]
-
-function PortalHomeQuickActions({
-  role,
-  actions,
-  onNavigate,
-}: {
-  role: UserRole
-  actions: readonly HomeQuickAction[]
-  onNavigate: (path: string) => void
-}) {
-  const { permissions } = usePortalPermissionCheck()
-  const visibleActions = actions.filter((action) => {
-    const route = internalRoutes.find((entry) => entry.path === action.path)
-    return route ? canAccessPortalRoute(route, role, permissions) : true
-  })
-  if (visibleActions.length === 0) return null
-  return (
-    <div className="flex flex-wrap gap-3">
-      {visibleActions.map((action) => (
-        <Button
-          key={action.path}
-          type="button"
-          variant={action.variant}
-          onClick={() => onNavigate(action.path)}
-        >
-          {action.label}
-        </Button>
-      ))}
-    </div>
-  )
 }
 
 const managementPages = {
@@ -741,27 +689,9 @@ export function AppRouter() {
         </h1>
       )
       if (pathname === ROUTES.COACH.HOME) {
-        content = (
-          <>
-            {content}
-            <PortalHomeQuickActions
-              role={session.user.role}
-              actions={COACH_HOME_ACTIONS}
-              onNavigate={navigate}
-            />
-          </>
-        )
+        content = <CoachHomePage coachName={session.user.fullName} onNavigate={navigate} />
       } else if (pathname === ROUTES.RECEPTION.HOME) {
-        content = (
-          <>
-            {content}
-            <PortalHomeQuickActions
-              role={session.user.role}
-              actions={RECEPTION_HOME_ACTIONS}
-              onNavigate={navigate}
-            />
-          </>
-        )
+        content = <ReceptionHomePage staffName={session.user.fullName} onNavigate={navigate} />
       } else if (pathname === ROUTES.MANAGER.MEMBERS) {
         content = <MembersManagementPage onRegister={() => navigate(ROUTES.RECEPTION.COUNTER + '?register=1')} />
       } else if (pathname === ROUTES.RECEPTION.COUNTER) {

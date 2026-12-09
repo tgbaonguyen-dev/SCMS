@@ -1,10 +1,13 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { Eye, Pencil, Trash2 } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import {
   ManagementHeading,
   ManagementTable,
   ManagementTableState,
+  TableActionGroup,
+  TableIconAction,
 } from '@/components/management/ManagementTable'
 import {
   managementCell,
@@ -34,6 +37,8 @@ import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatDateVn, formatTimeVn, todayIsoVn } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 const columns = ['Tên ngày nghỉ lễ', 'Khoảng ngày', 'Buổi bị ảnh hưởng', 'Thao tác']
 
@@ -145,9 +150,8 @@ function HolidayClosureFormDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CatalogField label="Từ ngày" required>
             {(field) => (
-              <input
+              <DatePicker
                 {...field}
-                type="date"
                 value={startDate}
                 disabled={pending}
                 onChange={(e) => {
@@ -161,9 +165,8 @@ function HolidayClosureFormDialog({
 
           <CatalogField label="Đến ngày" required>
             {(field) => (
-              <input
+              <DatePicker
                 {...field}
-                type="date"
                 value={endDate}
                 min={startDate || undefined}
                 disabled={pending}
@@ -177,7 +180,7 @@ function HolidayClosureFormDialog({
         </div>
 
         {/* Step 1: Preview conflicting sessions */}
-        <div className="flex flex-col gap-2 rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
+        <div className="flex flex-col gap-2 rounded-[8px] border border-white/[0.08] bg-white/[0.03] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-text-primary">
               Bước 1 · Kiểm tra buổi học trùng ngày lễ
@@ -283,17 +286,16 @@ export function HolidayClosuresPage() {
   return (
     <>
       <ManagementHeading
-        title="Ngày nghỉ lễ toàn trung tâm"
-        description="Khai báo lịch nghỉ lễ theo năm, xem trước và xử lý các buổi học trùng ngày nghỉ (dời xuống cuối khóa, dời ngày hoặc hủy buổi)."
+        title="Ngày Nghỉ Lễ"
         action={
           <Button onClick={() => setEditing({ open: true })}>Thêm ngày nghỉ lễ</Button>
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[6px] border border-border-default bg-bg-surface p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
         <label className="flex flex-col gap-1 text-xs text-text-secondary">
           <span>Năm áp dụng</span>
-          <select
+          <Select
             aria-label="Lọc theo năm"
             className={managementControl}
             value={selectedYear ?? ''}
@@ -307,7 +309,7 @@ export function HolidayClosuresPage() {
                 Năm {y}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -321,50 +323,57 @@ export function HolidayClosuresPage() {
         {holidays && holidays.length > 0 ? (
           holidays.map((holiday) => (
             <tr key={holiday.id} className={managementRow}>
-              <td className={managementCell}>
+              <td className={`${managementCell} whitespace-nowrap`}>
                 <span className="font-semibold text-text-primary">{holiday.name}</span>
               </td>
-              <td className={`${managementCell} whitespace-nowrap`}>
+              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
                 {holiday.startDate === holiday.endDate
                   ? formatDateVn(holiday.startDate)
                   : `${formatDateVn(holiday.startDate)} – ${formatDateVn(holiday.endDate)}`}
               </td>
-              <td className={managementCell}>
+              <td className={`${managementCell} whitespace-nowrap`}>
                 {holiday.pendingAffectedSessionCount > 0 ? (
                   <StatusDot
                     tone="warning"
+                    textClassName="whitespace-nowrap"
                     label={`Cần xử lý ${holiday.pendingAffectedSessionCount} buổi`}
                   />
                 ) : (
-                  <StatusDot tone="success" label="Không có buổi trùng" />
+                  <StatusDot tone="success" textClassName="whitespace-nowrap" label="Không có buổi trùng" />
                 )}
               </td>
-              <td className={`${managementCell} whitespace-nowrap`}>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant={holiday.pendingAffectedSessionCount > 0 ? 'primary' : 'secondary'}
+              <td className={`${managementCell} whitespace-nowrap text-right`}>
+                <TableActionGroup>
+                  <TableIconAction
+                    label={
+                      holiday.pendingAffectedSessionCount > 0
+                        ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
+                        : 'Buổi ảnh hưởng'
+                    }
+                    aria-label={
+                      holiday.pendingAffectedSessionCount > 0
+                        ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
+                        : 'Buổi ảnh hưởng'
+                    }
+                    tone={holiday.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
+                    icon={<Eye className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => setResolving(holiday)}
-                  >
-                    {holiday.pendingAffectedSessionCount > 0
-                      ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
-                      : 'Buổi ảnh hưởng'}
-                  </Button>
-                  <Button
-                    variant="secondary"
+                  />
+                  <TableIconAction
+                    label={`Sửa ngày lễ ${holiday.name}`}
                     aria-label={`Sửa ngày lễ ${holiday.name}`}
+                    icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => setEditing({ open: true, holiday })}
-                  >
-                    Sửa
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={write.pending}
+                  />
+                  <TableIconAction
+                    label={`Xóa ngày lễ ${holiday.name}`}
                     aria-label={`Xóa ngày lễ ${holiday.name}`}
+                    tone="danger"
+                    disabled={write.pending}
+                    icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => setDeleting(holiday)}
-                  >
-                    Xóa
-                  </Button>
-                </div>
+                  />
+                </TableActionGroup>
               </td>
             </tr>
           ))

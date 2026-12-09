@@ -28,9 +28,12 @@ import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVndInput } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
 
-const panel = 'flex min-w-0 flex-col gap-4 rounded border border-border-default bg-bg-surface p-5'
-const panelTitle = 'font-display text-base font-bold uppercase text-text-primary'
+const panel =
+  'flex min-w-0 flex-col gap-4 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md'
+const panelTitle =
+  'border-b border-white/[0.07] pb-[12px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary'
 
 const EMPTY: ClassDraft = {
   courseId: '', name: '', coachId: '', maxStudents: '', price: '', roomId: '',
@@ -217,9 +220,10 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
 
   return (
     <>
-      <ManagementHeading title="Tạo lớp học mới"
-        description="Sinh lịch theo số buổi chuẩn của khóa, bỏ qua ngày nghỉ lễ và kiểm tra trùng phòng, trùng Huấn luyện viên. Lớp mới ở trạng thái Nháp."
-        action={<Button variant="secondary" onClick={() => onNavigate(ROUTES.MANAGER.CLASSES)}>Quay lại danh sách lớp</Button>} />
+      <ManagementHeading
+        title="Tạo Lớp Học"
+        action={<Button variant="secondary" onClick={() => onNavigate(ROUTES.MANAGER.CLASSES)}>Quay lại danh sách lớp</Button>}
+      />
       {loadError && (
         <InlineBanner variant="error" title="Không tải được dữ liệu tạo lớp" description={loadError}
           actionLabel="Thử lại" onAction={() => { courses.retry(); coaches.retry() }} />
@@ -231,10 +235,10 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
             <CatalogField label="Khóa học" required error={errors.courseId}
               hint={course ? `${course.sportName} · ${course.standardSessions} buổi${course.minStudents ? ` · tối thiểu ${course.minStudents} học viên` : ''}` : undefined}>
               {(field) => (
-                <select {...field} value={draft.courseId} onChange={(event) => chooseCourse(event.target.value)}>
+                <Select {...field} value={draft.courseId} onChange={(event) => chooseCourse(event.target.value)}>
                   <option value="">{courseList ? 'Chọn khóa học' : 'Đang tải…'}</option>
                   {courseList?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
+                </Select>
               )}
             </CatalogField>
             <CatalogField label="Tên lớp" required error={errors.name}>
@@ -243,10 +247,10 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
             </CatalogField>
             <CatalogField label="Huấn luyện viên phụ trách" required error={errors.coachId}>
               {(field) => (
-                <select {...field} value={draft.coachId} onChange={(event) => change({ coachId: event.target.value })}>
+                <Select {...field} value={draft.coachId} onChange={(event) => change({ coachId: event.target.value })}>
                   <option value="">{coachList ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
                   {coachList?.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}
-                </select>
+                </Select>
               )}
             </CatalogField>
             <CatalogField label="Sĩ số tối đa" required error={errors.maxStudents}>
@@ -258,13 +262,13 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                 : roomList && !roomList.length ? 'Không có phòng hoạt động phù hợp môn và đủ sức chứa.'
                   : roomDropped ? 'Phòng đã chọn không còn phù hợp, hãy chọn lại.' : undefined}>
               {(field) => (
-                <select {...field} value={room ? draft.roomId : ''} disabled={!roomList?.length}
+                <Select {...field} value={room ? draft.roomId : ''} disabled={!roomList?.length}
                   onChange={(event) => { setRoomDropped(false); change({ roomId: event.target.value }) }}>
                   <option value="">{rooms.resource.status === 'loading' ? 'Đang tải phòng…' : 'Chọn phòng'}</option>
                   {roomList?.map((item) => (
                     <option key={item.id} value={item.id}>{item.name} (tối đa {item.capacity})</option>
                   ))}
-                </select>
+                </Select>
               )}
             </CatalogField>
             <CatalogField label="Học phí (₫)" required error={errors.price}>
@@ -312,7 +316,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
               onAction={createError.existingId
                 ? () => onNavigate(`${ROUTES.MANAGER.CLASSES}/${createError.existingId}`) : undefined} />
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
             <p className="text-xs text-text-muted"><span className="text-brand-orange">*</span> Thông tin bắt buộc</p>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="secondary" disabled={creating} isLoading={checking} loadingText="Đang kiểm tra…">
@@ -345,23 +349,27 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                 description={conflictCount
                   ? 'Đổi giờ, phòng hoặc Huấn luyện viên rồi xem trước lại.'
                   : `${result.sessions.length} buổi, kết thúc ngày ${formatDateVn(result.endDate)}.`} />
-              <p className="text-xs text-text-muted">
+              <p className="text-xs tabular-nums text-text-muted">
                 {conflictCount ? `${result.sessions.length} buổi, kết thúc ngày ${formatDateVn(result.endDate)}. ` : ''}
                 Kết quả chỉ đúng tại thời điểm kiểm tra, chưa giữ phòng hay lịch Huấn luyện viên.
               </p>
               <ol aria-label="Danh sách buổi dự kiến" tabIndex={0}
-                className="flex max-h-[520px] flex-col gap-2 overflow-y-auto">
+                className="flex max-h-[520px] flex-col gap-2 overflow-y-auto pr-0.5">
                 {result.sessions.map((session) => {
                   const conflicts = result.conflicts.filter((item) => item.seqNo === session.seqNo)
                   return (
                     <li key={session.seqNo}
-                      className={`flex flex-col gap-1 rounded border p-3 text-xs ${conflicts.length ? 'border-status-danger/60 bg-status-danger/10' : 'border-border-default bg-bg-elevated'}`}>
+                      className={`flex flex-col gap-1 rounded-[6px] border p-3 text-xs ${conflicts.length ? 'border-rose-500/40 bg-rose-500/[0.08]' : 'border-white/[0.07] bg-white/[0.02]'}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-text-primary">Buổi {String(session.seqNo).padStart(2, '0')}</span>
+                        <span className="font-display text-[13px] font-semibold tabular-nums text-text-primary">
+                          Buổi {String(session.seqNo).padStart(2, '0')}
+                        </span>
                         <StatusDot tone={conflicts.length ? 'danger' : 'success'} textClassName="text-text-secondary"
                           label={conflicts.length ? 'Xung đột' : 'Hợp lệ'} />
                       </div>
-                      <span className="text-text-secondary">{formatSessionSlot(session.startsAt, session.endsAt)}</span>
+                      <span className="tabular-nums text-text-secondary">
+                        {formatSessionSlot(session.startsAt, session.endsAt)}
+                      </span>
                       {conflicts.map((conflict, index) => {
                         const { label, detail } = describeConflict(conflict)
                         return (

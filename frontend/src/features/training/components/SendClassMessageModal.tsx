@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 import {
   sendClassMessageApi,
@@ -8,6 +9,8 @@ import {
 import type { BackendCoachMessageDto } from '@/features/training/api/trainingApi'
 import { useToast } from '@/hooks/useToast'
 import { todayIso } from '@/utils/date'
+import { DatePicker } from '@/components/ui/DatePicker'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 const TITLE_MAX_LENGTH = 150
 const CONTENT_MAX_LENGTH = 2000
@@ -68,20 +71,11 @@ export function SendClassMessageModal({
       ? enrolledRoster.length
       : selectedMemberIds.filter((id) => enrolledRoster.some((m) => m.memberId === id)).length
 
-  // Dialog lifecycle: remember the opener, close on Escape (unless sending), restore focus.
-  const onCloseRef = useRef(onClose)
-  useEffect(() => {
-    onCloseRef.current = onClose
-  })
+  // Restore focus to opener when dialog unmounts.
   useEffect(() => {
     openerRef.current = document.activeElement as HTMLElement | null
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !submittingRef.current) onCloseRef.current()
-    }
-    document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('keydown', onKey)
-      openerRef.current?.focus?.()
+      if (openerRef.current?.isConnected) openerRef.current.focus()
     }
   }, [])
 
@@ -155,34 +149,13 @@ export function SendClassMessageModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="c07-message-modal-title"
+    <ManagementDialog
+      title={`Gửi thông báo / BTVN — ${className}`}
+      onClose={() => {
+        if (!submittingRef.current) onClose()
+      }}
     >
-      <form
-        noValidate
-        onSubmit={handleReview}
-        className="flex max-h-[90vh] w-full max-w-[620px] flex-col gap-[16px] overflow-y-auto rounded-[8px] border border-border-strong bg-bg-surface p-[24px]"
-      >
-        <div className="flex items-start justify-between gap-[12px] border-b border-border-default pb-[12px]">
-          <div>
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-              GỬI THÔNG BÁO / BÀI TẬP VỀ NHÀ
-            </p>
-            <h2
-              id="c07-message-modal-title"
-              className="mt-[4px] font-display text-[22px] font-bold uppercase text-text-primary"
-            >
-              {className}
-            </h2>
-          </div>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Đóng
-          </Button>
-        </div>
-
+      <form noValidate onSubmit={handleReview} className="flex flex-col gap-[16px]">
         <p className="font-sans text-[13px] text-text-muted">
           <span className="text-brand-orange">*</span> Thông tin bắt buộc · Không có chức năng nộp bài
           hay chấm điểm.
@@ -199,10 +172,10 @@ export function SendClassMessageModal({
             <button
               type="button"
               onClick={() => setRecipientScope('CLASS')}
-              className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold ${
+              className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                 recipientScope === 'CLASS'
-                  ? 'border-brand-orange bg-brand-orange/15 text-brand-orange'
-                  : 'border-border-default bg-bg-elevated text-text-secondary'
+                  ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                  : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
               }`}
             >
               Cả lớp ({enrolledRoster.length} HV)
@@ -210,10 +183,10 @@ export function SendClassMessageModal({
             <button
               type="button"
               onClick={() => setRecipientScope('MEMBER')}
-              className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold ${
+              className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                 recipientScope === 'MEMBER'
-                  ? 'border-brand-orange bg-brand-orange/15 text-brand-orange'
-                  : 'border-border-default bg-bg-elevated text-text-secondary'
+                  ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                  : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
               }`}
             >
               Chọn học viên ({selectedMemberIds.length})
@@ -227,12 +200,12 @@ export function SendClassMessageModal({
                   key={m.memberId}
                   className="flex cursor-pointer items-center gap-[10px] px-[6px] py-[6px] font-sans text-[13px] text-text-primary"
                 >
-                  <input
-                    type="checkbox"
-                    checked={selectedMemberIds.includes(m.memberId)}
-                    onChange={() => toggleMember(m.memberId)}
-                    className="h-[15px] w-[15px] accent-brand-orange"
-                  />
+                  <Checkbox
+ 
+ checked={selectedMemberIds.includes(m.memberId)}
+ onChange={() => toggleMember(m.memberId)}
+ className="h-[15px] w-[15px] accent-brand-orange"
+ />
                   <span>
                     {m.memberName}{' '}
                     <span className="font-mono text-[11px] text-text-muted">
@@ -275,23 +248,23 @@ export function SendClassMessageModal({
 
         <div className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px] sm:grid-cols-2">
           <label className="flex cursor-pointer items-center gap-[8px] font-sans text-[13px] text-text-primary">
-            <input
-              type="checkbox"
-              checked={isHomework}
-              onChange={(e) => setIsHomework(e.target.checked)}
-              className="h-[16px] w-[16px] accent-brand-orange"
-            />
+            <Checkbox
+ 
+ checked={isHomework}
+ onChange={(e) => setIsHomework(e.target.checked)}
+ className="h-[16px] w-[16px] accent-brand-orange"
+ />
             <span>Đánh dấu là Bài tập về nhà</span>
           </label>
 
           <div className="flex items-start gap-[8px] font-sans text-[13px] text-text-muted" data-testid="c07-email-unsupported">
-            <input
-              type="checkbox"
-              checked={false}
-              disabled
-              aria-label="Gửi kèm email thông báo (chưa hỗ trợ)"
-              className="mt-[2px] h-[16px] w-[16px]"
-            />
+            <Checkbox
+ 
+ checked={false}
+ disabled
+ aria-label="Gửi kèm email thông báo (chưa hỗ trợ)"
+ className="mt-[2px] h-[16px] w-[16px]"
+ />
             <span>
               Gửi kèm email thông báo
               <span className="block text-[12px]">
@@ -305,13 +278,13 @@ export function SendClassMessageModal({
               <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
                 Hạn hoàn thành BTVN (tùy chọn)
               </span>
-              <input
-                type="date"
-                value={dueDate}
-                min={todayIso()}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-              />
+              <DatePicker
+ 
+ value={dueDate}
+ min={todayIso()}
+ onChange={(e) => setDueDate(e.target.value)}
+ className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+ />
             </label>
           )}
         </div>
@@ -365,6 +338,6 @@ export function SendClassMessageModal({
           )}
         </div>
       </form>
-    </div>
+    </ManagementDialog>
   )
 }

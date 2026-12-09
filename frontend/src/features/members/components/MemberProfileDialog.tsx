@@ -10,6 +10,7 @@ import {
 } from '@/components/management/ManagementTable'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { TextField } from '@/components/ui/TextField'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import type { ManagementResource } from '@/features/management/managementQuery'
@@ -116,7 +117,7 @@ function ProfileLoadState({
 }: { resource: ManagementResource<ManagedMemberProfile | null>; onRetry: () => void }) {
   switch (resource.status) {
     case 'loading':
-      return <InlineBanner variant="info" title="Đang tải hồ sơ" description="Vui lòng chờ trong giây lát." />
+      return <DetailPanelSkeleton sections={2} label="Đang tải hồ sơ thành viên…" />
     case 'error':
       return <InlineBanner variant="error" title="Không tải được hồ sơ thành viên" description={resource.message} actionLabel="Thử lại" onAction={onRetry} />
     case 'unavailable':
@@ -139,54 +140,122 @@ function MemberHealth({
   const data = resource.status === 'ready' ? resource.data : undefined
 
   return (
-    <>
-      <section className="space-y-2 rounded border border-border-divider bg-bg-elevated p-4 text-sm">
-        <h3 className="font-semibold">Ghi chú chấn thương và PAR-Q+</h3>
-        {profile ? (
-          <>
-            <p className="whitespace-pre-wrap text-text-secondary">{profile.injuryNotes || 'Chưa có ghi chú chấn thương.'}</p>
-            {profile.healthDeclaration?.length ? (
-              <dl className="space-y-2">
-                {profile.healthDeclaration.map(({ question, answer }) => (
-                  <div key={question} className="flex justify-between gap-2"><dt>{question}</dt><dd>{answer}</dd></div>
-                ))}
-              </dl>
-            ) : <p className="text-text-muted">Chưa có khai báo PAR-Q+.</p>}
-          </>
-        ) : <ProfileLoadState resource={profileResource} onRetry={onRetryProfile} />}
+    <div className="flex flex-col gap-4">
+      <section className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#161822] text-sm">
+        <div className="border-b border-white/[0.07] px-4 py-3">
+          <h3 className="font-display text-[15px] font-bold text-text-primary">
+            Ghi chú chấn thương & PAR-Q+
+          </h3>
+        </div>
+        <div className="space-y-3 p-4">
+          {profile ? (
+            <>
+              <p className="rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2 text-[13px] whitespace-pre-wrap text-text-secondary">
+                {profile.injuryNotes || 'Chưa có ghi chú chấn thương.'}
+              </p>
+              {profile.healthDeclaration?.length ? (
+                <dl className="divide-y divide-white/[0.06]">
+                  {profile.healthDeclaration.map(({ question, answer }) => {
+                    const isYes = answer.trim().toLowerCase() === 'có'
+                    return (
+                      <div key={question} className="flex items-start justify-between gap-4 py-2.5 text-[13px]">
+                        <dt className="text-text-secondary">{question}</dt>
+                        <dd
+                          className={`shrink-0 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold ${
+                            isYes
+                              ? 'border-amber-500/35 bg-amber-500/12 text-amber-300'
+                              : 'border-white/[0.08] bg-white/[0.04] text-text-muted'
+                          }`}
+                        >
+                          {answer}
+                        </dd>
+                      </div>
+                    )
+                  })}
+                </dl>
+              ) : (
+                <p className="text-[13px] text-text-muted">Chưa có khai báo PAR-Q+.</p>
+              )}
+            </>
+          ) : (
+            <ProfileLoadState resource={profileResource} onRetry={onRetryProfile} />
+          )}
+        </div>
       </section>
-      <ManagementTable
-        label="Chỉ số cơ thể"
-        headers={['Ngày đo', 'Chỉ số và ghi chú']}
-        busy={resource.status === 'loading'}
-      >
-        {data?.length ? data.map((item) => (
-          <tr key={item.id} className={managementRow}>
-            <th scope="row" className={`${managementCell} whitespace-nowrap font-medium`}>
-              {dateFormat.format(new Date(item.measuredOn))}
-              {item.method && <span className="block text-xs text-text-muted">{measurementMethods[item.method] ?? item.method}</span>}
-            </th>
-            <td className={managementCell}>
-              <dl className="flex max-w-[min(70vw,34rem)] flex-wrap gap-x-5 gap-y-2">
-                {metricFields.map((field) => {
-                  const value = item[field]
-                  if (value == null) return null
-                  return (
-                    <div key={field}>
-                      <dt className="text-xs text-text-muted">{metricLabels[field]}</dt>
-                      <dd className="text-text-primary">{metricFormat.format(value)}</dd>
-                    </div>
-                  )
-                })}
-              </dl>
-              {item.note && <p className="mt-2 max-w-[min(70vw,34rem)] wrap-break-word whitespace-pre-wrap">{item.note}</p>}
-            </td>
-          </tr>
-        )) : (
-          <ManagementTableState columns={2} resource={resource} empty="Chưa có lần đo nào." unavailable="Chỉ số cơ thể chưa khả dụng." onRetry={retry} />
+
+      <section aria-label="Chỉ số cơ thể" className="flex flex-col gap-3">
+        <h3 className="font-display text-[15px] font-bold text-text-primary">
+          Chỉ số cơ thể
+        </h3>
+        {resource.status === 'loading' && (
+          <DetailPanelSkeleton sections={1} label="Đang tải chỉ số cơ thể…" />
         )}
-      </ManagementTable>
-    </>
+        {resource.status === 'error' && (
+          <InlineBanner
+            variant="error"
+            title="Không tải được chỉ số cơ thể"
+            description={resource.message}
+            actionLabel="Thử lại"
+            onAction={retry}
+          />
+        )}
+        {resource.status === 'unavailable' && (
+          <p className="rounded-[8px] border border-white/[0.08] bg-[#161822] p-4 text-[13px] text-text-muted">
+            Chỉ số cơ thể chưa khả dụng.
+          </p>
+        )}
+        {data && data.length === 0 && (
+          <p className="rounded-[8px] border border-white/[0.08] bg-[#161822] p-4 text-[13px] text-text-muted">
+            Chưa có lần đo nào.
+          </p>
+        )}
+        {data && data.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {data.map((item) => (
+              <article
+                key={item.id}
+                className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#161822]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[12px]">
+                  <span className="font-display font-bold tabular-nums text-text-primary">
+                    {dateFormat.format(new Date(item.measuredOn))}
+                  </span>
+                  {item.method && (
+                    <span className="text-text-muted">
+                      {measurementMethods[item.method] ?? item.method}
+                    </span>
+                  )}
+                </div>
+                <div className="p-4">
+                  <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {metricFields.map((field) => {
+                      const value = item[field]
+                      if (value == null) return null
+                      return (
+                        <div
+                          key={field}
+                          className="rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2"
+                        >
+                          <dt className="text-[11px] text-text-muted">{metricLabels[field]}</dt>
+                          <dd className="mt-0.5 font-display text-[16px] font-bold tabular-nums text-text-primary">
+                            {metricFormat.format(value)}
+                          </dd>
+                        </div>
+                      )
+                    })}
+                  </dl>
+                  {item.note && (
+                    <p className="mt-3 rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2 text-[12px] whitespace-pre-wrap text-text-secondary">
+                      {item.note}
+                    </p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   )
 }
 
@@ -325,8 +394,13 @@ export function MemberProfileDialog({
   return (
     <ManagementDialog title={member.fullName} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-text-secondary">{member.memberCode} · {displayEmail}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.08] bg-[#181b25] px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+            <span className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-brand-orange">
+              {member.memberCode}
+            </span>
+            <span className="min-w-0 break-words text-text-secondary">{displayEmail}</span>
+          </div>
           {canChangeEmail && !showChangeEmail && (
             <Button variant="secondary" onClick={() => { setShowChangeEmail(true); setEmailChangedNotice(null) }}>
               Đổi Email
@@ -353,9 +427,21 @@ export function MemberProfileDialog({
           />
         )}
         {tab === 'profile' && (member.membership || member.classNames) && (
-          <dl className="grid gap-3 rounded border border-border-divider bg-bg-elevated p-4 text-sm sm:grid-cols-2">
-            {member.membership && <div><dt className="text-text-muted">Gói thành viên</dt><dd>{member.membership}</dd></div>}
-            {member.classNames && <div><dt className="text-text-muted">Lớp đang học</dt><dd>{member.classNames}</dd></div>}
+          <dl className="grid divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.09] bg-[#171a24] text-sm sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            {member.membership && (
+              <div className="min-w-0 px-4 py-3">
+                <dt className="text-[11px] font-medium text-text-muted">Gói thành viên</dt>
+                <dd className="mt-1 break-words font-medium text-text-primary">{member.membership}</dd>
+              </div>
+            )}
+            {member.classNames && (
+              <div className="min-w-0 px-4 py-3">
+                <dt className="text-[11px] font-medium text-text-muted">Lớp đang học</dt>
+                <dd className="mt-1 break-words font-display text-[16px] font-bold tabular-nums text-brand-orange">
+                  {member.classNames}
+                </dd>
+              </div>
+            )}
           </dl>
         )}
         <ManagementFilters<Tab>

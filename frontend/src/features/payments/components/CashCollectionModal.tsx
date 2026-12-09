@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 import {
   collectCashOrderApi,
@@ -93,30 +94,14 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="r06-cash-modal-title"
+    <ManagementDialog
+      title={`Thu tiền mặt · Đơn #${order.orderCode}`}
+      compact
+      onClose={() => {
+        if (!isSubmitting) onClose()
+      }}
     >
-      <div className="flex w-full max-w-[560px] flex-col gap-[18px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
-        <div className="flex items-start justify-between gap-[12px] border-b border-border-default pb-[14px]">
-          <div>
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-brand-orange">
-              THU TIỀN MẶT TẠI QUẦY
-            </p>
-            <h2
-              id="r06-cash-modal-title"
-              className="mt-[4px] font-display text-[22px] font-bold uppercase text-text-primary"
-            >
-              Đơn #{order.orderCode}
-            </h2>
-          </div>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Đóng
-          </Button>
-        </div>
-
+      <div className="flex flex-col gap-[18px]">
         {/* Order Summary */}
         <div className="flex flex-col gap-[8px] rounded-[6px] border border-border-default bg-bg-elevated p-[14px] font-sans text-[13px]">
           <div className="flex justify-between gap-4">
@@ -171,7 +156,11 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
                       setAmountInput(formatVndInput(String(preset)))
                       setErrorMsg(null)
                     }}
-                    className="cursor-pointer rounded-[4px] border border-border-default bg-bg-elevated px-[10px] py-[5px] font-mono text-[12px] text-text-secondary transition-colors hover:border-brand-orange hover:text-brand-orange"
+                    className={`cursor-pointer rounded-[4px] border px-[10px] py-[5px] font-mono text-[12px] transition-colors ${
+                      amountReceived === preset
+                        ? 'border-brand-orange bg-brand-orange font-semibold text-text-inverse'
+                        : 'border-border-default bg-bg-elevated text-text-secondary hover:border-brand-orange hover:text-text-primary'
+                    }`}
                   >
                     {formatVnd(preset)}
                   </button>
@@ -241,6 +230,6 @@ export function CashCollectionModal({ order, onClose, onCollected }: CashCollect
           </div>
         )}
       </div>
-    </div>
+    </ManagementDialog>
   )
 }

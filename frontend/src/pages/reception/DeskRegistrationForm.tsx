@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { motion } from 'motion/react'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
 import { RegistrationFields } from '@/features/auth/components/RegistrationFields'
@@ -59,29 +60,45 @@ export function DeskRegistrationForm({ initialSearch = '', busy, setBusy, onCrea
 
   return <>
     {error && <p role="alert" className="text-status-danger">{error}</p>}
-    <form noValidate className="grid gap-4" onSubmit={register}>
-      <h2 className="text-xl font-bold">Tạo tài khoản học viên</h2>
-      <p className="text-[13px] text-text-muted"><span className="text-brand-orange">*</span> Thông tin bắt buộc</p>
+    <form noValidate className="grid min-w-0 gap-4" onSubmit={register}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-xl font-bold tracking-[-0.01em] text-text-primary">Tạo tài khoản học viên</h2>
+        <p className="whitespace-nowrap text-[13px] text-text-muted">
+          <span className="text-brand-orange">*</span> Thông tin bắt buộc
+        </p>
+      </div>
       <RegistrationFields values={profile} errors={errors} disabled={busy} onChange={(field, value) => {
         setProfile(previous => ({ ...previous, [field]: value }))
         if (field === 'dateOfBirth' && !isUnder16(value)) setContact(emptyContact)
         setErrors(previous => ({ ...previous, [field]: undefined }))
         setError('')
       }} />
-      {minor && <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2">Người liên hệ khẩn cấp cho học viên dưới 16 tuổi</legend>
-        <TextField label="Họ tên người liên hệ" required disabled={busy} value={contact.emergencyContactName}
-          error={errors.emergencyContactName} onChange={event => {
-            setContact({ ...contact, emergencyContactName: event.target.value })
-            setErrors({ ...errors, emergencyContactName: undefined })
-          }} />
-        <TextField label="Số điện thoại người liên hệ" type="tel" required disabled={busy} value={contact.emergencyContactPhone}
-          error={errors.emergencyContactPhone} onChange={event => {
-            setContact({ ...contact, emergencyContactPhone: event.target.value })
-            setErrors({ ...errors, emergencyContactPhone: undefined })
-          }} />
-      </fieldset>}
-      <Button type="submit" isLoading={busy} loadingText="Đang lưu…">Tạo tài khoản học viên</Button>
+      {minor && (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <fieldset className="grid min-w-0 gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-semibold text-text-primary">
+              Người liên hệ khẩn cấp cho học viên dưới 16 tuổi
+            </legend>
+            <TextField label="Họ tên người liên hệ" required disabled={busy} value={contact.emergencyContactName}
+              error={errors.emergencyContactName} onChange={event => {
+                setContact({ ...contact, emergencyContactName: event.target.value })
+                setErrors({ ...errors, emergencyContactName: undefined })
+              }} />
+            <TextField label="Số điện thoại người liên hệ" type="tel" required disabled={busy} value={contact.emergencyContactPhone}
+              error={errors.emergencyContactPhone} onChange={event => {
+                setContact({ ...contact, emergencyContactPhone: event.target.value })
+                setErrors({ ...errors, emergencyContactPhone: undefined })
+              }} />
+          </fieldset>
+        </motion.div>
+      )}
+      <Button type="submit" className="whitespace-nowrap" isLoading={busy} loadingText="Đang lưu…">
+        Tạo tài khoản học viên
+      </Button>
     </form>
   </>
 }

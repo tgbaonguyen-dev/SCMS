@@ -1,4 +1,8 @@
+import { motion } from 'motion/react'
+import heroSupportPhoto from '@/assets/images/hero-support.jpg'
 import { Button } from '@/components/ui/Button'
+import { AthleticPageHero } from '@/components/ui/motion/ScrollCraft'
+import { SpotlightCard } from '@/components/ui/motion/SpotlightCard'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { useAuth } from '@/hooks/useAuth'
@@ -27,7 +31,7 @@ const SUPPORT_TOPICS = [
   {
     tag: 'CƠ SỞ VẬT CHẤT',
     title: 'Báo hỏng thiết bị phòng tập',
-    body: 'Học viên có thể gửi phiếu hỗ trợ loại "Cơ sở vật chất" kèm tên phòng và thiết bị trong Cổng Học viên để bộ phận kỹ thuật xử lý kịp thời.',
+    body: 'Học viên có thể gửi phiếu hỗ trợ loại "Cơ sở vật chất" kèm tên phòng và thiết bị trong Cổng Học viên để bộ phận kỹ thuật kiểm tra và sửa chữa.',
   },
 ] as const
 
@@ -43,98 +47,103 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
 
   return (
     <PublicLayout activeNav="support" onNavigate={onNavigate}>
-      <section className="border-b border-border-divider bg-[#0b0b0b] px-6 py-[56px] lg:px-[80px]">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-[14px]">
-          <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-            Trung tâm hỗ trợ học viên &amp; khách thăm
-          </p>
-          <h1 className="font-display text-[36px] font-bold leading-[1.2] uppercase sm:text-[44px]">
-            HỖ TRỢ &amp; <span className="text-brand-orange">GIẢI ĐÁP NHANH</span>
-          </h1>
-          <p className="max-w-[760px] font-sans text-[15px] leading-[1.6] text-text-secondary">
-            Đội ngũ lễ tân Kinetra trực tiếp tiếp nhận phiếu hỗ trợ trực tuyến và tại quầy xuyên
-            suốt giờ mở cửa.
-          </p>
-        </div>
-      </section>
+      <AthleticPageHero
+        imageSrc={heroSupportPhoto}
+        imageAlt="Quầy hỗ trợ Kinetra Sports Center"
+        imagePosition="center center"
+        title="HỖ TRỢ & GIẢI ĐÁP"
+        accentSubtitle="HOTLINE 1900 6868"
+      />
 
       <section className="px-6 py-[64px] lg:px-[80px]">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-[28px] lg:grid-cols-[1fr_380px]">
-          <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2">
-            {SUPPORT_TOPICS.map((topic) => (
-              <article
+        <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-stretch gap-[24px] lg:grid-cols-[1fr_380px]">
+          <div className="grid auto-rows-fr grid-cols-1 gap-[18px] sm:grid-cols-2">
+            {SUPPORT_TOPICS.map((topic, idx) => (
+              <motion.div
                 key={topic.title}
-                className="flex flex-col gap-[10px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px]"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                className="h-full"
               >
-                <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-                  {topic.tag}
-                </span>
-                <h2 className="font-display text-[19px] font-bold leading-[1.3] text-text-primary">
-                  {topic.title}
-                </h2>
-                <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-                  {topic.body}
-                </p>
-              </article>
+                <SpotlightCard className="h-full rounded-[4px] border border-white/[0.1] bg-[rgba(14,14,16,0.88)] p-[24px] transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-orange/50">
+                  <article className="flex h-full flex-col gap-[10px]">
+                    <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
+                      {topic.tag}
+                    </span>
+                    <h2 className="font-display text-[19px] font-bold leading-[1.3] text-text-primary">
+                      {topic.title}
+                    </h2>
+                    <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
+                      {topic.body}
+                    </p>
+                  </article>
+                </SpotlightCard>
+              </motion.div>
             ))}
           </div>
 
-          <aside className="flex flex-col gap-[16px] rounded-[4px] border border-brand-orange bg-[#0e0e0e] p-[28px]">
-            <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-              GỬI PHIẾU HỖ TRỢ TRỰC TUYẾN
-            </span>
-            <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
-              CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
-            </h2>
-            <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
-              {isSupportQueueStaff
-                ? 'Bạn đang đăng nhập bằng tài khoản nhân sự vận hành. Mở hàng đợi phiếu hỗ trợ để tra cứu và phản hồi yêu cầu từ học viên.'
-                : isCoach
-                  ? 'Bạn đang đăng nhập bằng tài khoản Huấn luyện viên. Quay về Cổng Huấn luyện viên để theo dõi lớp dạy và học viên.'
-                  : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn trực tiếp với tài khoản và theo dõi phản hồi theo thời gian thực.'}
-            </p>
-
-            <Button
-              type="button"
-              variant="primary"
-              fullWidth
-              onClick={() =>
-                onNavigate(
-                  isSupportQueueStaff
-                    ? ROUTES.RECEPTION.SUPPORT
-                    : isCoach
-                      ? ROUTES.COACH.HOME
-                      : isAuthenticated
-                        ? ROUTES.MEMBER.SUPPORT
-                        : `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(ROUTES.MEMBER.SUPPORT)}`,
-                )
-              }
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+            className="h-full"
+          >
+            <SpotlightCard
+              spotlightColor="rgba(255, 122, 0, 0.18)"
+              className="h-full rounded-[4px] border border-brand-orange bg-[#0e0e0e] p-[28px] shadow-[0_0_32px_-20px_rgba(255,122,0,0.45)]"
             >
-              {isSupportQueueStaff
-                ? 'MỞ HÀNG ĐỢI PHIẾU HỖ TRỢ'
-                : isCoach
-                  ? 'VỀ CỔNG HUẤN LUYỆN VIÊN'
-                  : isAuthenticated
-                    ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI'
-                    : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
-            </Button>
+              <aside className="flex h-full flex-col justify-between gap-6">
+                <div className="flex flex-col gap-[16px]">
+                  <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+                    GỬI PHIẾU HỖ TRỢ TRỰC TUYẾN
+                  </span>
+                  <h2 className="font-display text-[22px] font-bold leading-[1.25] uppercase text-text-primary">
+                    CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
+                  </h2>
+                  <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
+                    {isSupportQueueStaff
+                      ? 'Bạn đang đăng nhập bằng tài khoản nhân sự vận hành. Mở hàng đợi phiếu hỗ trợ để tra cứu và phản hồi yêu cầu từ học viên.'
+                      : isCoach
+                        ? 'Bạn đang đăng nhập bằng tài khoản Huấn luyện viên. Quay về Cổng Huấn luyện viên để theo dõi lớp dạy và học viên.'
+                        : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn với tài khoản và theo dõi phản hồi từ lễ tân.'}
+                  </p>
 
-            <Button
-              type="button"
-              variant="secondary"
-              fullWidth
-              onClick={() => onNavigate(ROUTES.AUTH.ACTIVATE)}
-            >
-              KÍCH HOẠT TÀI KHOẢN ĐĂNG KÝ TẠI QUẦY
-            </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    fullWidth
+                    onClick={() =>
+                      onNavigate(
+                        isSupportQueueStaff
+                          ? ROUTES.RECEPTION.SUPPORT
+                          : isCoach
+                            ? ROUTES.COACH.HOME
+                            : isAuthenticated
+                              ? ROUTES.MEMBER.SUPPORT
+                              : `${ROUTES.AUTH.LOGIN}?returnTo=${encodeURIComponent(ROUTES.MEMBER.SUPPORT)}`,
+                      )
+                    }
+                  >
+                    {isSupportQueueStaff
+                      ? 'MỞ HÀNG ĐỢI PHIẾU HỖ TRỢ'
+                      : isCoach
+                        ? 'VỀ CỔNG HUẤN LUYỆN VIÊN'
+                        : isAuthenticated
+                          ? 'MỞ PHIẾU HỖ TRỢ CỦA TÔI'
+                          : 'ĐĂNG NHẬP ĐỂ GỬI PHIẾU'}
+                  </Button>
+                </div>
 
-            <div className="border-t border-border-divider pt-[12px] font-sans text-[13px] text-text-muted">
-              <p className="font-semibold text-text-primary">Liên hệ trực tiếp:</p>
-              <p>Hotline: 1900 6868</p>
-              <p>Email: support@kinetra.vn</p>
-              <p>Quầy lễ tân: Nguyễn Cơ Thạch, Thủ Đức, TP.HCM</p>
-            </div>
-          </aside>
+                <div className="flex flex-col gap-1 border-t border-border-divider pt-4 font-sans text-[13px] text-text-muted">
+                  <p className="font-semibold text-text-primary">Liên hệ trực tiếp</p>
+                  <p>Hotline: 1900 6868</p>
+                  <p>Email: support@kinetra.vn</p>
+                  <p>Quầy lễ tân: Nguyễn Cơ Thạch, Thủ Đức, TP.HCM</p>
+                </div>
+              </aside>
+            </SpotlightCard>
+          </motion.div>
         </div>
       </section>
     </PublicLayout>

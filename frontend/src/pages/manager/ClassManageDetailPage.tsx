@@ -4,6 +4,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementFilters, ManagementHeading, ManagementTable } from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { ROUTES } from '@/config/routes'
 import { CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
@@ -66,9 +67,11 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
 
   return (
     <>
-      <ManagementHeading title={record?.name ?? 'Chi tiết lớp học'}
-        description={record ? `${record.sportName} · ${record.courseName}` : 'Thông tin, buổi học và học viên của lớp.'}
-        action={back} />
+      <ManagementHeading
+        title={record?.name ?? 'Chi tiết lớp học'}
+        description={record ? `${record.sportName} · ${record.courseName}` : undefined}
+        action={back}
+      />
       {dialog.current && (() => {
         const { key, value } = dialog.current
         const common = {
@@ -88,15 +91,17 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
         )
       })()}
       <CatalogWriteError message={write.error && translateClosureTypes(write.error)} />
-      {resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải lớp học…</p>}
+      {resource.status === 'loading' && (
+        <DetailPanelSkeleton sections={2} label="Đang tải lớp học…" />
+      )}
       {resource.status === 'error' && (
         <InlineBanner variant="error" title="Không tải được lớp học" description={resource.message}
           actionLabel="Thử lại" onAction={retry} />
       )}
       {record && status && (
         <>
-          <section aria-label="Thông tin lớp" className="flex flex-col gap-4 rounded border border-border-default bg-bg-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section aria-label="Thông tin lớp" className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
               <StatusDot tone={statusTone(status)} textClassName="text-text-primary" label={status.label} />
               <div className="flex flex-wrap gap-2">
                 {record.status === 'DRAFT' && (
@@ -138,14 +143,14 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
           )}
           {tab === 'training' && <ClassTrainingLinks classId={record.id} links={trainingLinks} onNavigate={onNavigate} />}
           {tab === 'syllabus' && (
-            <section className="flex flex-col gap-4 rounded border border-border-default bg-bg-surface p-5 text-sm">
+            <section className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] text-sm backdrop-blur-md">
               <div>
-                <h2 className="mb-1 font-semibold text-text-primary">Mục tiêu đầu ra</h2>
-                <p className="whitespace-pre-wrap break-words text-text-secondary">{record.learningOutcomes || 'Chưa có nội dung.'}</p>
+                <h2 className="mb-1.5 font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">Mục tiêu đầu ra</h2>
+                <p className="whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{record.learningOutcomes || 'Chưa có nội dung.'}</p>
               </div>
-              <div>
-                <h2 className="mb-1 font-semibold text-text-primary">Đề cương</h2>
-                <p className="whitespace-pre-wrap break-words text-text-secondary">{record.syllabus || 'Chưa có nội dung.'}</p>
+              <div className="border-t border-white/[0.07] pt-4">
+                <h2 className="mb-1.5 font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">Đề cương</h2>
+                <p className="whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{record.syllabus || 'Chưa có nội dung.'}</p>
               </div>
             </section>
           )}
@@ -170,22 +175,28 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
 
 function ClassFacts({ record }: { record: ClassDetail }) {
   const paid = record.roster.length
-  const facts = [
-    ['Huấn luyện viên', record.coachName],
-    ['Phòng tập', record.roomName],
-    ['Lịch học', `${formatWeekdays(record.daysOfWeek)} · ${shortTime(record.startTime)}–${shortTime(record.endTime)}`],
-    ['Thời gian', `${formatDateVn(record.startDate)} – ${formatDateVn(record.endDate)}`],
-    ['Học phí', record.price === 0 ? 'Miễn phí' : formatVnd(record.price)],
-    ['Sĩ số tối đa', `${record.maxStudents} học viên`],
-    ['Đã thanh toán', `${paid} học viên`],
-    ['Chờ thanh toán', `${Math.max(0, record.enrolledCount - paid)} học viên`],
+  const facts: Array<[string, string, boolean]> = [
+    ['Huấn luyện viên', record.coachName, false],
+    ['Phòng tập', record.roomName, false],
+    ['Lịch học', `${formatWeekdays(record.daysOfWeek)} · ${shortTime(record.startTime)}–${shortTime(record.endTime)}`, false],
+    ['Thời gian', `${formatDateVn(record.startDate)} – ${formatDateVn(record.endDate)}`, false],
+    ['Học phí', record.price === 0 ? 'Miễn phí' : formatVnd(record.price), true],
+    ['Sĩ số tối đa', `${record.maxStudents} học viên`, true],
+    ['Đã thanh toán', `${paid} học viên`, true],
+    ['Chờ thanh toán', `${Math.max(0, record.enrolledCount - paid)} học viên`, true],
   ]
   return (
-    <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {facts.map(([label, value]) => (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+      {facts.map(([label, value, isMetric]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-xs text-text-muted">{label}</dt>
-          <dd className="break-words text-sm font-medium text-text-primary">{value}</dd>
+          <dt className="font-sans text-[12px] text-text-muted">{label}</dt>
+          <dd
+            className={`mt-1 break-words tabular-nums text-text-primary ${
+              isMetric ? 'font-display text-[15px] font-bold' : 'text-sm font-medium'
+            }`}
+          >
+            {value}
+          </dd>
         </div>
       ))}
     </dl>
@@ -199,8 +210,8 @@ function SessionsTable({ record }: { record: ClassDetail }) {
         const status = getEnumMeta(SESSION_STATUS_META, session.status)
         return (
           <tr key={session.id} className={managementRow}>
-            <td className={`${managementCell} font-semibold text-text-primary`}>{session.seqNo}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>{formatSessionSlot(session.startsAt, session.endsAt)}</td>
+            <td className={`${managementCell} font-display font-semibold tabular-nums text-text-primary`}>{session.seqNo}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatSessionSlot(session.startsAt, session.endsAt)}</td>
             <td className={managementCell}>{session.roomName}</td>
             <td className={managementCell}>
               {session.coachName}
@@ -230,9 +241,9 @@ function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenPro
         <tr key={item.enrollmentId} className={managementRow}>
           <td className={managementCell}>
             <span className="block font-semibold text-text-primary">{item.memberName}</span>
-            <span className="block text-xs text-text-muted">{item.memberCode}</span>
+            <span className="block font-mono text-xs tabular-nums text-text-muted">{item.memberCode}</span>
           </td>
-          <td className={`${managementCell} whitespace-nowrap`}>
+          <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
             {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
           </td>
           <td className={managementCell}><span className="block max-w-[260px] break-words">{item.trainingGoal || '—'}</span></td>

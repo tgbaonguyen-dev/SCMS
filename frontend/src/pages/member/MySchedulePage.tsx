@@ -2,15 +2,18 @@ import { useMemo, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
 import { ORDER_STATUS, type PaymentOrder } from '@/features/payments/types/payment.types'
+import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
 import type {
   MemberClassSession,
   MemberEnrollment,
 } from '@/features/scheduling/types/scheduling.types'
+import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
 import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -35,9 +38,12 @@ const WEEK_DAYS = [
   { dayOfWeek: 7, label: 'Chủ nhật' },
 ] as const
 
-const TIME_MARKERS = ['06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00']
-const GRID_START_HOUR = 6
-const PX_PER_HOUR = 36
+function parseTimeToMinutes(hhmm: string): number {
+  const [hStr, mStr] = hhmm.split(':')
+  const h = Number(hStr ?? '6')
+  const m = Number(mStr ?? '0')
+  return Math.max(0, Math.min(24 * 60, h * 60 + m))
+}
 
 function getTodayVietnamIso(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -96,13 +102,6 @@ function buildMonthCalendarCells(year: number, month: number): Array<{
   return cells
 }
 
-function parseHourDecimal(hhmm: string): number {
-  const [hStr, mStr] = hhmm.split(':')
-  const h = Number(hStr ?? '6')
-  const m = Number(mStr ?? '0')
-  return h + m / 60
-}
-
 interface PendingOrderRowProps {
   order: PaymentOrder
   onPay: (orderId: string) => void
@@ -113,26 +112,29 @@ function PendingOrderRow({ order, onPay, onCancel }: PendingOrderRowProps) {
   const { secondsLeft, isExpired } = useOrderCountdown(order.expiresAtMs, true)
 
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-[4px] border border-brand-orange/40 bg-[#0d0d0d] p-[18px] sm:flex-row sm:items-center">
-      <div className="flex flex-col gap-[4px]">
+    <div className="flex flex-col justify-between gap-4 rounded-lg border border-brand-orange/35 bg-[#121318]/90 p-4 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-col gap-[4px]">
         <div className="flex flex-wrap items-center gap-[10px]">
-          <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+          <span className="whitespace-nowrap font-mono text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
             {order.orderCode}
           </span>
           <StatusDot
             tone={isExpired ? 'danger' : 'warning'}
             label={isExpired ? 'Đã hết hạn' : `Còn ${formatMmSs(secondsLeft)}`}
+            className="whitespace-nowrap tabular-nums"
             textClassName={isExpired ? 'text-status-danger' : 'text-brand-orange'}
           />
         </div>
         <p className="font-display text-[18px] font-bold text-text-primary">{order.itemName}</p>
         <p className="font-sans text-[13px] text-text-secondary">
           {order.itemSubtitle} · Số tiền:{' '}
-          <span className="font-semibold text-text-primary">{formatVnd(order.amountVnd)}</span>
+          <span className="whitespace-nowrap font-semibold tabular-nums text-text-primary">
+            {formatVnd(order.amountVnd)}
+          </span>
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-[10px]">
+      <div className="flex shrink-0 flex-wrap items-center gap-[10px]">
         <Button type="button" variant="primary" disabled={isExpired} onClick={() => onPay(order.id)}>
           THANH TOÁN QR
         </Button>
@@ -192,25 +194,50 @@ export function MySchedulePage({
     [displayedMonth.year, displayedMonth.month],
   )
 
-  const weekDates = useMemo(
-    () =>
-      WEEK_DAYS.map((d, idx) => {
-        const iso = addDaysIso(weekStartIso, idx)
-        return {
-          ...d,
-          iso,
-          shortDate: `${iso.slice(8, 10)}/${iso.slice(5, 7)}`,
-        }
-      }),
-    [weekStartIso],
-  )
-
   const weekSessions = useMemo(
     () =>
       sessions.filter(
         (s) => s.dateIso >= weekStartIso && s.dateIso <= weekEndIso,
       ),
     [sessions, weekEndIso, weekStartIso],
+  )
+
+  const weekCalendarEntries = useMemo<CalendarEntry[]>(
+    () =>
+      weekSessions.map((session) => {
+        const isCancelled = session.status === 'Cancelled'
+        const isCompleted = session.status === 'Completed'
+        const note = isCancelled
+          ? 'Đã hủy'
+          : isCompleted
+            ? 'Đã hoàn thành'
+            : session.isSubstituteCoach
+              ? `HLV dạy thay · ${session.coachName}`
+              : `Coach ${session.coachName}`
+        return {
+          key: session.id,
+          dateIso: session.dateIso,
+          startMinutes: parseTimeToMinutes(session.startTime),
+          endMinutes: parseTimeToMinutes(session.endTime),
+          title: session.className,
+          meta: `${session.startTime} · ${session.roomName}`,
+          note,
+          theme: isCancelled ? BLOCKED_THEME : getSportTheme(session.sportName),
+          cancelled: isCancelled,
+          selected: selectedSessionId === session.id,
+          label: [
+            `${session.startTime}–${session.endTime}`,
+            session.className,
+            session.roomName,
+            session.coachName,
+            isCancelled ? 'Đã hủy' : isCompleted ? 'Đã hoàn thành' : undefined,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          onSelect: () => setSelectedSessionId(session.id),
+        }
+      }),
+    [weekSessions, selectedSessionId],
   )
 
   const allSortedSessions = useMemo(
@@ -231,8 +258,9 @@ export function MySchedulePage({
     return map
   }, [allSortedSessions])
 
-  const selectedSession: MemberClassSession | undefined =
-    sessions.find((s) => s.id === selectedSessionId) ?? weekSessions[0] ?? allSortedSessions[0]
+  const selectedSession: MemberClassSession | undefined = selectedSessionId
+    ? sessions.find((s) => s.id === selectedSessionId)
+    : undefined
 
   const handleCancelOrder = async (orderId: string) => {
     const res = await cancelPendingOrder(orderId)
@@ -274,8 +302,8 @@ export function MySchedulePage({
   return (
     <MemberPortalLayout
       activeNav="schedule"
-      title="LỊCH HỌC CỦA TÔI"
-      subtitle="Phân màu theo bộ môn · Nhấn vào từng buổi để xem chi tiết phòng, HLV hoặc hủy trước khai giảng."
+      title="Lịch Học Của Tôi"
+      subtitle=""
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -293,25 +321,25 @@ export function MySchedulePage({
       ) : null}
 
       {/* Top Control Bar (Figma 150:66) */}
-      <section className="flex flex-col justify-between gap-[12px] rounded-[6px] border border-[rgba(255,255,255,0.08)] bg-[rgba(17,19,24,0.86)] px-[16px] py-[12px] backdrop-blur-[8px] lg:flex-row lg:items-center">
-        <div className="flex flex-wrap items-center gap-[10px]">
+      <section className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md lg:flex-row lg:items-center">
+        <div className="flex flex-wrap items-center gap-2.5">
           {viewMode === 'week' ? (
             <>
               <button
                 type="button"
                 onClick={() => setWeekOffset((prev) => prev - 1)}
-                className="cursor-pointer rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[#1c1f26] px-[14px] py-[8px] font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange"
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tuần trước
               </button>
-              <span className="font-sans text-[13px] font-semibold text-text-primary">
+              <span className="whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
                 Tuần {weekStartIso.slice(8, 10)}/{weekStartIso.slice(5, 7)} –{' '}
                 {weekEndIso.slice(8, 10)}/{weekEndIso.slice(5, 7)}/{weekEndIso.slice(0, 4)}
               </span>
               <button
                 type="button"
                 onClick={() => setWeekOffset((prev) => prev + 1)}
-                className="cursor-pointer rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[#1c1f26] px-[14px] py-[8px] font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange"
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tuần sau
               </button>
@@ -319,7 +347,7 @@ export function MySchedulePage({
                 <button
                   type="button"
                   onClick={() => setWeekOffset(0)}
-                  className="cursor-pointer font-sans text-[12px] font-medium text-brand-orange hover:underline"
+                  className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
                 >
                   Về tuần hiện tại
                 </button>
@@ -330,17 +358,17 @@ export function MySchedulePage({
               <button
                 type="button"
                 onClick={() => setMonthOffset((prev) => prev - 1)}
-                className="cursor-pointer rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[#1c1f26] px-[14px] py-[8px] font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange"
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tháng trước
               </button>
-              <span className="font-sans text-[13px] font-semibold text-text-primary">
+              <span className="whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
                 Tháng {String(displayedMonth.month).padStart(2, '0')}/{displayedMonth.year}
               </span>
               <button
                 type="button"
                 onClick={() => setMonthOffset((prev) => prev + 1)}
-                className="cursor-pointer rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[#1c1f26] px-[14px] py-[8px] font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange"
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tháng sau
               </button>
@@ -348,14 +376,14 @@ export function MySchedulePage({
                 <button
                   type="button"
                   onClick={() => setMonthOffset(0)}
-                  className="cursor-pointer font-sans text-[12px] font-medium text-brand-orange hover:underline"
+                  className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
                 >
                   Về tháng hiện tại
                 </button>
               ) : null}
             </>
           ) : (
-            <span className="font-sans text-[13px] font-semibold text-text-secondary">
+            <span className="whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-secondary">
               {viewMode === 'list'
                 ? `Toàn bộ lịch học (${allSortedSessions.length} buổi)`
                 : `Đơn đang chờ thanh toán (${pendingOrders.length})`}
@@ -363,14 +391,14 @@ export function MySchedulePage({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-[8px]">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setViewMode('week')}
-            className={`cursor-pointer rounded-[4px] px-[12px] py-[7px] font-sans text-[12px] font-semibold transition-colors ${
+            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
               viewMode === 'week'
-                ? 'bg-brand-orange text-[#0a0a0a]'
-                : 'border border-[rgba(255,255,255,0.1)] bg-[#1c1f26] text-text-secondary hover:text-text-primary'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
             }`}
           >
             Tuần
@@ -378,10 +406,10 @@ export function MySchedulePage({
           <button
             type="button"
             onClick={() => setViewMode('month')}
-            className={`cursor-pointer rounded-[4px] px-[12px] py-[7px] font-sans text-[12px] font-semibold transition-colors ${
+            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
               viewMode === 'month'
-                ? 'bg-brand-orange text-[#0a0a0a]'
-                : 'border border-[rgba(255,255,255,0.1)] bg-[#1c1f26] text-text-secondary hover:text-text-primary'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
             }`}
           >
             Tháng
@@ -389,10 +417,10 @@ export function MySchedulePage({
           <button
             type="button"
             onClick={() => setViewMode('list')}
-            className={`cursor-pointer rounded-[4px] px-[12px] py-[7px] font-sans text-[12px] font-semibold transition-colors ${
+            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
               viewMode === 'list'
-                ? 'bg-brand-orange text-[#0a0a0a]'
-                : 'border border-[rgba(255,255,255,0.1)] bg-[#1c1f26] text-text-secondary hover:text-text-primary'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
             }`}
           >
             Danh sách
@@ -400,10 +428,10 @@ export function MySchedulePage({
           <button
             type="button"
             onClick={() => setViewMode('pending')}
-            className={`cursor-pointer rounded-[4px] px-[12px] py-[7px] font-sans text-[12px] font-semibold transition-colors ${
+            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
               viewMode === 'pending'
-                ? 'bg-brand-orange text-[#0a0a0a]'
-                : 'border border-[rgba(255,255,255,0.12)] bg-[#1c1f26] text-text-primary hover:border-brand-orange'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                : 'border-white/[0.09] bg-[#0b0d12] text-text-primary hover:border-brand-orange/60'
             }`}
           >
             Đơn chờ thanh toán ({pendingOrders.length})
@@ -413,13 +441,13 @@ export function MySchedulePage({
 
       {/* Main Tab Area */}
       {viewMode === 'pending' ? (
-        <section className="flex flex-col gap-[14px] rounded-[6px] border border-[rgba(255,255,255,0.09)] bg-[rgba(17,19,24,0.88)] p-[24px] backdrop-blur-[8px]">
+        <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                ĐƠN CHỜ THANH TOÁN ({pendingOrders.length})
+              <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+                Đơn chờ thanh toán ({pendingOrders.length})
               </h2>
-              <p className="font-sans text-[13px] text-text-secondary">
+              <p className="mt-0.5 font-sans text-[13px] text-text-secondary">
                 Đơn VietQR giữ chỗ trong 15 phút. Nếu không thanh toán, đơn sẽ tự hết hạn và trả
                 lại chỗ.
               </p>
@@ -434,13 +462,13 @@ export function MySchedulePage({
           </div>
 
           {pendingOrders.length === 0 ? (
-            <div className="rounded-[4px] border border-border-subtle bg-[#0c0c0c] p-[28px] text-center">
+            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-7 text-center">
               <p className="font-sans text-[14px] text-text-secondary">
                 Bạn không có đơn nào đang chờ thanh toán.
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-[12px]">
+            <div className="flex flex-col gap-3">
               {pendingOrders.map((order) => (
                 <PendingOrderRow
                   key={order.id}
@@ -454,14 +482,14 @@ export function MySchedulePage({
         </section>
       ) : viewMode === 'month' ? (
         /* 7-COLUMN MONTH CALENDAR GRID */
-        <section className="flex flex-col gap-[12px]">
-          <div className="overflow-x-auto rounded-[6px] border border-[rgba(255,255,255,0.09)] bg-[rgba(17,19,24,0.88)] backdrop-blur-[8px]">
+        <section className="flex flex-col gap-3">
+          <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="min-w-[780px]">
-              <div className="grid grid-cols-7 border-b border-[rgba(255,255,255,0.09)] bg-[rgba(28,31,38,0.88)]">
+              <div className="grid grid-cols-7 border-b border-white/[0.07] bg-[#121318]/90">
                 {WEEK_DAYS.map((day) => (
                   <div
                     key={day.dayOfWeek}
-                    className="flex h-[40px] items-center justify-center border-l border-[rgba(255,255,255,0.06)] font-sans text-[12px] font-semibold text-[#c2c7d1] first:border-l-0"
+                    className="flex h-[40px] items-center justify-center border-l border-white/[0.06] font-sans text-[12px] font-semibold text-[#c2c7d1] first:border-l-0"
                   >
                     {day.label}
                   </div>
@@ -475,13 +503,13 @@ export function MySchedulePage({
                   return (
                     <div
                       key={cell.iso}
-                      className={`min-h-[112px] border-t border-l border-[rgba(255,255,255,0.06)] p-2 first:border-l-0 ${
+                      className={`min-h-[112px] border-t border-l border-white/[0.06] p-2 first:border-l-0 ${
                         !cell.inCurrentMonth ? 'bg-black/25 opacity-55' : ''
                       } ${isToday ? 'bg-[rgba(255,122,0,0.06)]' : ''}`}
                     >
                       <div className="mb-1.5 flex items-center justify-between">
                         <span
-                          className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 font-sans text-[11px] font-semibold ${
+                          className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 font-sans text-[11px] font-semibold tabular-nums ${
                             isToday
                               ? 'bg-brand-orange text-[#0a0a0a]'
                               : cell.inCurrentMonth
@@ -508,14 +536,14 @@ export function MySchedulePage({
                               key={session.id}
                               type="button"
                               onClick={() => setSelectedSessionId(session.id)}
-                              className={`cursor-pointer truncate rounded-[3px] border px-1.5 py-1 text-left font-sans text-[11px] transition-colors ${
+                              className={`cursor-pointer truncate rounded-md border px-1.5 py-1 text-left font-sans text-[11px] transition-colors ${
                                 isCancelled
                                   ? 'border-status-danger/40 bg-status-danger/10 text-status-danger line-through opacity-80'
                                   : `${theme.bg} text-[#f7f7fa]`
                               } ${
                                 isSelected
                                   ? 'border-brand-orange ring-1 ring-brand-orange'
-                                  : 'border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.3)]'
+                                  : 'border-white/[0.1] hover:border-white/[0.3]'
                               }`}
                               title={`${session.startTime}–${session.endTime} · ${session.className}${isCancelled ? ' (Đã hủy)' : ''}`}
                             >
@@ -538,9 +566,9 @@ export function MySchedulePage({
           </div>
         </section>
       ) : viewMode === 'list' ? (
-        <section className="flex flex-col gap-[14px] rounded-[6px] border border-[rgba(255,255,255,0.09)] bg-[rgba(17,19,24,0.88)] p-[24px] backdrop-blur-[8px]">
-          <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-            DANH SÁCH CÁC BUỔI HỌC ({allSortedSessions.length} BUỔI)
+        <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
+          <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+            Danh sách các buổi học ({allSortedSessions.length} buổi)
           </h2>
 
           {allSortedSessions.length === 0 ? (
@@ -548,7 +576,7 @@ export function MySchedulePage({
               Chưa có buổi học nào trong lịch. Hãy khám phá danh sách lớp đang mở để đăng ký.
             </p>
           ) : (
-            <div className="flex flex-col divide-y divide-border-subtle/60">
+            <div className="flex flex-col divide-y divide-white/[0.06]">
               {allSortedSessions.map((session) => {
                 const theme = getSportTheme(session.sportName)
                 const isSelected = selectedSession?.id === session.id
@@ -558,13 +586,13 @@ export function MySchedulePage({
                     key={session.id}
                     type="button"
                     onClick={() => setSelectedSessionId(session.id)}
-                    className={`flex cursor-pointer flex-col justify-between gap-2 px-[12px] py-[14px] text-left transition-colors sm:flex-row sm:items-center ${
-                      isSelected ? 'bg-[rgba(255,122,0,0.08)]' : 'hover:bg-white/[0.03]'
+                    className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg px-3 py-3.5 text-left transition-colors sm:flex-row sm:items-center ${
+                      isSelected ? 'bg-brand-orange/[0.08]' : 'hover:bg-white/[0.03]'
                     } ${isCancelled ? 'opacity-70' : ''}`}
                   >
-                    <div className="flex items-center gap-[12px]">
+                    <div className="flex items-center gap-3">
                       <span
-                        className="h-[34px] w-[4px] shrink-0 rounded-[2px]"
+                        className="h-[34px] w-[4px] shrink-0 rounded-full"
                         style={{ backgroundColor: isCancelled ? '#ef4444' : theme.dotColor }}
                       />
                       <div>
@@ -575,24 +603,24 @@ export function MySchedulePage({
                         >
                           {session.className} · Buổi {session.sessionNumber}/{session.totalSessions}
                         </p>
-                        <p className="font-sans text-[12px] text-text-secondary">
+                        <p className="font-sans text-[12px] tabular-nums text-text-secondary">
                           {formatDateVn(session.dateIso)} · {session.startTime}–{session.endTime} ·{' '}
                           {session.roomName} · Coach {session.coachName}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-[8px]">
+                    <div className="flex shrink-0 items-center gap-2">
                       {isCancelled ? (
-                        <span className="rounded-[3px] border border-status-danger/40 bg-status-danger/15 px-[8px] py-[2px] font-sans text-[11px] font-semibold text-status-danger">
+                        <span className="whitespace-nowrap rounded-md border border-status-danger/40 bg-status-danger/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-status-danger">
                           Đã hủy
                         </span>
                       ) : session.isSubstituteCoach ? (
-                        <span className="rounded-[3px] border border-brand-orange/40 bg-brand-orange/15 px-[8px] py-[2px] font-sans text-[11px] font-semibold text-brand-orange">
+                        <span className="whitespace-nowrap rounded-md border border-brand-orange/40 bg-brand-orange/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-brand-orange">
                           HLV dạy thay
                         </span>
                       ) : null}
-                      <span className="font-sans text-[12px] font-medium text-text-muted">
+                      <span className="whitespace-nowrap font-sans text-[12px] font-medium text-text-muted">
                         {session.sportName}
                       </span>
                     </div>
@@ -603,284 +631,60 @@ export function MySchedulePage({
           )}
         </section>
       ) : (
-        /* WEEKLY TIME-GRID CALENDAR — Figma 150:78 */
-        <div className="flex flex-col gap-[14px]">
-          <div className="overflow-x-auto rounded-[6px] border border-[rgba(255,255,255,0.09)] bg-[rgba(17,19,24,0.88)] backdrop-blur-[8px]">
-            <div className="min-w-[880px]">
-              {/* Calendar Header */}
-              <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-[rgba(255,255,255,0.09)] bg-[rgba(28,31,38,0.88)]">
-                <div className="flex h-[44px] items-center justify-end pr-[10px] font-sans text-[12px] font-medium text-[#858c99]">
-                  Giờ
-                </div>
-                {weekDates.map((day) => {
-                  const isHighlightedToday = day.iso === todayVnIso
-                  return (
-                    <div
-                      key={day.iso}
-                      className={`relative flex h-[44px] items-center justify-center border-l border-[rgba(255,255,255,0.06)] font-sans text-[12px] font-semibold ${
-                        isHighlightedToday
-                          ? 'bg-[rgba(255,122,0,0.12)] text-brand-orange'
-                          : 'text-[#c2c7d1]'
-                      }`}
-                    >
-                      {isHighlightedToday ? (
-                        <span className="absolute inset-x-0 top-0 h-[2px] bg-brand-orange" />
-                      ) : null}
-                      {day.label} · {day.shortDate}
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Calendar Grid Body (06:00 -> 22:00 = 16 hours * 36px = 576px) */}
-              <div
-                className="relative grid grid-cols-[56px_repeat(7,1fr)]"
-                style={{ height: `${16 * PX_PER_HOUR + 20}px` }}
-              >
-                {/* Time Labels Column */}
-                <div className="relative">
-                  {TIME_MARKERS.map((marker) => {
-                    const topPx = (parseHourDecimal(marker) - GRID_START_HOUR) * PX_PER_HOUR + 8
-                    return (
-                      <span
-                        key={marker}
-                        style={{ top: `${topPx}px` }}
-                        className="absolute right-[10px] -translate-y-1/2 font-sans text-[11px] text-[#858c99]"
-                      >
-                        {marker}
-                      </span>
-                    )
-                  })}
-                </div>
-
-                {/* 7 Day Columns */}
-                {weekDates.map((day) => {
-                  const isHighlightedToday = day.iso === todayVnIso
-                  const daySessions = weekSessions.filter((s) => s.dateIso === day.iso)
-
-                  return (
-                    <div
-                      key={day.iso}
-                      className={`relative border-l border-[rgba(255,255,255,0.06)] ${
-                        isHighlightedToday ? 'bg-[rgba(255,122,0,0.03)]' : ''
-                      }`}
-                    >
-                      {/* Horizontal 2-hour guide lines */}
-                      {TIME_MARKERS.map((marker) => {
-                        const topPx = (parseHourDecimal(marker) - GRID_START_HOUR) * PX_PER_HOUR + 8
-                        return (
-                          <div
-                            key={marker}
-                            style={{ top: `${topPx}px` }}
-                            className="pointer-events-none absolute inset-x-0 h-px bg-[rgba(255,255,255,0.05)]"
-                          />
-                        )
-                      })}
-
-                      {/* Session Blocks */}
-                      {daySessions.map((session) => {
-                        const startH = parseHourDecimal(session.startTime)
-                        const endH = parseHourDecimal(session.endTime)
-                        const topPx = Math.max(4, (startH - GRID_START_HOUR) * PX_PER_HOUR + 8)
-                        const heightPx = Math.max(48, (endH - startH) * PX_PER_HOUR)
-                        const theme = getSportTheme(session.sportName)
-                        const isSelected = selectedSession?.id === session.id
-                        const isCancelled = session.status === 'Cancelled'
-
-                        return (
-                          <button
-                            key={session.id}
-                            type="button"
-                            onClick={() => setSelectedSessionId(session.id)}
-                            style={{ top: `${topPx}px`, height: `${heightPx}px` }}
-                            className={`absolute inset-x-[4px] flex cursor-pointer flex-col justify-center overflow-hidden rounded-[6px] border px-[10px] pl-[13px] text-left transition-all ${
-                              isCancelled
-                                ? 'border-dashed border-status-danger/50 bg-[rgba(40,16,18,0.85)] opacity-75'
-                                : theme.bg
-                            } ${
-                              isSelected
-                                ? 'border-brand-orange ring-1 ring-brand-orange'
-                                : isCancelled
-                                  ? ''
-                                  : 'border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.3)]'
-                            }`}
-                          >
-                            <span
-                              className={`absolute top-[5px] bottom-[5px] left-[4px] w-[3.5px] rounded-[2px] ${
-                                isCancelled ? 'bg-status-danger' : theme.bar
-                              }`}
-                            />
-                            <span
-                              className={`truncate font-sans text-[12px] font-semibold ${
-                                isCancelled ? 'text-text-muted line-through' : 'text-[#f7f7fa]'
-                              }`}
-                            >
-                              {session.className.split('—')[0]?.trim()}
-                            </span>
-                            <span
-                              className={`truncate font-sans text-[11px] font-medium ${
-                                isCancelled ? 'text-status-danger' : theme.metaText
-                              }`}
-                            >
-                              {isCancelled
-                                ? `${session.startTime} · Đã hủy`
-                                : `${session.startTime} · ${session.roomName}`}
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Legend Footer (Figma 150:143) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[rgba(255,255,255,0.08)] bg-[rgba(17,19,24,0.86)] px-[16px] py-[10px] backdrop-blur-[8px]">
-            <div className="flex flex-wrap items-center gap-[18px]">
-              {[
-                { label: 'Boxing', color: '#ff7a00' },
-                { label: 'Pilates & Yoga', color: '#0fba82' },
-                { label: 'HIIT & CrossFit', color: '#38bdf7' },
-                { label: 'Bơi lội', color: '#828cf7' },
-                { label: 'Cầu lông', color: '#f59e0b' },
-                { label: 'Buổi đã hủy', color: '#ef4444' },
-              ].map((legend) => (
-                <span
-                  key={legend.label}
-                  className="flex items-center gap-[7px] font-sans text-[12px] font-medium text-[#c2c7d1]"
-                >
-                  <span
-                    className="h-[7px] w-[7px] rounded-full"
-                    style={{ backgroundColor: legend.color }}
-                  />
-                  {legend.label}
-                </span>
-              ))}
-            </div>
-            <p className="font-sans text-[12px] text-[#858c99]">
-              {weekSessions.length} buổi trong tuần · Không trùng lịch
-            </p>
-          </div>
-        </div>
+        /* 3-SHIFT WEEK BOARD — unified with Manager & Coach */
+        <WeekCalendar
+          weekStart={weekStartIso}
+          todayIso={todayVnIso}
+          entries={weekCalendarEntries}
+          label="Lịch học tuần này"
+        />
       )}
 
-      {/* Selected Session Detail + Enrolled Classes (UC28 Cancel Before Start) */}
-      <section className="grid grid-cols-1 gap-[20px] xl:grid-cols-2">
-        {/* Selected Session Inspector */}
-        <div className="flex flex-col gap-[14px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
-          <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-            CHI TIẾT BUỔI HỌC ĐANG CHỌN
-          </p>
-          {selectedSession ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-[20px] font-bold text-text-primary">
-                  {selectedSession.className}
-                </h3>
-                <StatusDot
-                  tone="success"
-                  label={`Buổi ${selectedSession.sessionNumber}/${selectedSession.totalSessions}`}
-                  textClassName="text-text-secondary"
-                />
-              </div>
-
-              <dl className="grid grid-cols-2 gap-[12px] font-sans text-[13px]">
-                <div>
-                  <dt className="text-text-muted">Ngày & giờ</dt>
-                  <dd className="font-medium text-text-primary">
-                    {formatDateVn(selectedSession.dateIso)} · {selectedSession.startTime}–
-                    {selectedSession.endTime}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted">Phòng tập</dt>
-                  <dd className="font-medium text-text-primary">{selectedSession.roomName}</dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted">Huấn luyện viên</dt>
-                  <dd className="font-medium text-text-primary">
-                    {selectedSession.coachName}
-                    {selectedSession.isSubstituteCoach ? ' (Dạy thay)' : ''}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted">Bộ môn</dt>
-                  <dd className="font-medium text-text-primary">{selectedSession.sportName}</dd>
-                </div>
-              </dl>
-
-              <div className="flex flex-wrap gap-2 pt-[4px]">
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() =>
-                    onNavigate(ROUTES.MEMBER.MY_CLASSES, { classId: selectedSession.classId })
-                  }
-                >
-                  CHI TIẾT LỚP &amp; KẾT QUẢ TẬP
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() =>
-                    onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: selectedSession.classId })
-                  }
-                >
-                  XEM ĐỀ CƯƠNG CÔNG KHAI
-                </Button>
-              </div>
-            </>
-          ) : (
-            <p className="font-sans text-[14px] text-text-secondary">
-              Chọn một buổi học trên lịch để xem chi tiết phòng tập và huấn luyện viên.
-            </p>
-          )}
+      {/* Enrolled Classes List with Cancel Option (UC28, BR-5) */}
+      <section className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-[16px] font-semibold tracking-[-0.01em] text-text-primary">
+            Lớp học đã đăng ký ({enrollments.filter((e) => e.status === 'Enrolled').length})
+          </h2>
+          <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+            Hủy trước khai giảng · Không hoàn tiền
+          </span>
         </div>
 
-        {/* Enrolled Classes List with Cancel Option (UC28, BR-5) */}
-        <div className="flex flex-col gap-[14px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-              LỚP HỌC ĐÃ ĐĂNG KÝ ({enrollments.filter((e) => e.status === 'Enrolled').length})
-            </p>
-            <span className="font-sans text-[11px] text-text-muted">
-              Hủy trước khai giảng · Không hoàn tiền
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-[10px]">
-            {enrollments.map((enrollment) => (
-              <div
-                key={enrollment.id}
-                className="flex flex-col justify-between gap-3 rounded-[4px] border border-border-subtle bg-[#0e0e0e] p-[14px] sm:flex-row sm:items-center"
-              >
-                <div className="flex flex-col gap-[2px]">
-                  <p className="font-sans text-[14px] font-semibold text-text-primary">
-                    {enrollment.className}
-                  </p>
-                  <p className="font-sans text-[12px] text-text-secondary">
-                    {enrollment.scheduleRuleLabel} · {enrollment.roomName} · Khai giảng{' '}
+        <div className="flex flex-col gap-2.5">
+          {enrollments.map((enrollment) => (
+            <div
+              key={enrollment.id}
+              className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center"
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <p className="font-sans text-[14px] font-semibold text-text-primary">
+                  {enrollment.className}
+                </p>
+                <p className="font-sans text-[12px] text-text-secondary">
+                  {enrollment.scheduleRuleLabel} · {enrollment.roomName} · Khai giảng{' '}
+                  <span className="whitespace-nowrap tabular-nums">
                     {formatDateVn(enrollment.startDateIso)}
-                  </p>
-                </div>
+                  </span>
+                </p>
+              </div>
 
-                {enrollment.status === 'Cancelled' ? (
-                  <StatusDot
-                    tone="danger"
-                    label="Đã hủy"
-                    className="shrink-0 whitespace-nowrap"
-                    textClassName="text-status-danger"
-                  />
-                ) : enrollment.hasStarted ? (
-                  <StatusDot
-                    tone="success"
-                    label="Đang học"
-                    className="shrink-0 whitespace-nowrap"
-                    textClassName="text-status-success"
-                  />
-                ) : (
+              {enrollment.status === 'Cancelled' ? (
+                <StatusDot
+                  tone="danger"
+                  label="Đã hủy"
+                  className="shrink-0 whitespace-nowrap"
+                  textClassName="text-status-danger"
+                />
+              ) : enrollment.hasStarted ? (
+                <StatusDot
+                  tone="success"
+                  label="Đang học"
+                  className="shrink-0 whitespace-nowrap"
+                  textClassName="text-status-success"
+                />
+              ) : (
+                <div className="shrink-0">
                   <Button
                     type="button"
                     variant="secondary"
@@ -888,12 +692,121 @@ export function MySchedulePage({
                   >
                     HỦY ĐĂNG KÝ
                   </Button>
-                )}
-              </div>
-            ))}
-          </div>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </section>
+
+      {selectedSession ? (
+        <ManagementDialog
+          compact
+          title={selectedSession.className}
+          onClose={() => setSelectedSessionId(null)}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-sans text-[12px] font-medium text-text-secondary">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor:
+                      selectedSession.status === 'Cancelled'
+                        ? '#ef4444'
+                        : getSportTheme(selectedSession.sportName).dotColor,
+                  }}
+                />
+                {selectedSession.sportName} · Buổi {selectedSession.sessionNumber}/
+                {selectedSession.totalSessions}
+              </span>
+              <StatusDot
+                tone={
+                  selectedSession.status === 'Cancelled'
+                    ? 'danger'
+                    : selectedSession.status === 'Completed'
+                      ? 'success'
+                      : 'info'
+                }
+                label={
+                  selectedSession.status === 'Cancelled'
+                    ? 'Đã hủy'
+                    : selectedSession.status === 'Completed'
+                      ? 'Đã hoàn thành'
+                      : 'Sắp diễn ra'
+                }
+                className="shrink-0 whitespace-nowrap"
+                textClassName={
+                  selectedSession.status === 'Cancelled'
+                    ? 'text-status-danger'
+                    : selectedSession.status === 'Completed'
+                      ? 'text-status-success'
+                      : 'text-text-secondary'
+                }
+              />
+            </div>
+
+            <dl className="grid grid-cols-2 gap-3.5 rounded-[8px] border border-white/[0.07] bg-white/[0.02] p-3.5 font-sans text-[13px]">
+              <div>
+                <dt className="text-[11px] text-text-muted">Ngày &amp; giờ</dt>
+                <dd className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-text-primary">
+                  {formatDateVn(selectedSession.dateIso)} · {selectedSession.startTime}–
+                  {selectedSession.endTime}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-text-muted">Phòng tập</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">
+                  {selectedSession.roomName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-text-muted">Huấn luyện viên</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">
+                  {selectedSession.coachName}
+                  {selectedSession.isSubstituteCoach ? ' (Dạy thay)' : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-text-muted">Trạng thái điểm danh</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">
+                  {selectedSession.status === 'Cancelled'
+                    ? 'Buổi đã hủy'
+                    : selectedSession.status === 'Completed'
+                      ? 'Đã hoàn thành'
+                      : 'Chưa diễn ra'}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  const classId = selectedSession.classId
+                  setSelectedSessionId(null)
+                  onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId })
+                }}
+              >
+                Xem chi tiết lớp
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  const classId = selectedSession.classId
+                  setSelectedSessionId(null)
+                  onNavigate(ROUTES.MEMBER.MY_CLASSES, { classId })
+                }}
+              >
+                Lớp của tôi
+              </Button>
+            </div>
+          </div>
+        </ManagementDialog>
+      ) : null}
 
       <ConfirmDestructiveModal
         open={Boolean(enrollmentToCancel)}

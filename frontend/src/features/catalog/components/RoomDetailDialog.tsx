@@ -3,6 +3,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { getRoom, listAll, listEquipment, replaceRoomEquipment } from '../api/catalogApi'
 import { useCatalogMutation } from '../hooks/useCatalogMutation'
@@ -10,6 +11,7 @@ import { validateEquipmentLines, type EquipmentLineDraft, type EquipmentLineErro
 import type { EquipmentDto, RoomClosureSummaryDto, RoomDetailDto, RoomEquipmentDto } from '../types/catalog.types'
 import { CatalogField, CatalogWriteError } from './CatalogControls'
 import { RoomImage } from './RoomImage'
+import { Select } from '@/components/ui/Select'
 
 const closureTypes: Record<RoomClosureSummaryDto['closureType'], string> = {
   MAINTENANCE: 'Bảo trì', EVENT: 'Sự kiện', OTHER: 'Khác',
@@ -121,11 +123,11 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <select aria-label="Thiết bị cần thêm" className={`${managementControl} grow basis-[220px]`} value={choice}
+        <Select aria-label="Thiết bị cần thêm" className={`${managementControl} grow basis-[220px]`} value={choice}
           disabled={pending} onChange={(event) => setChoice(event.target.value)}>
           <option value="">{available.length ? 'Chọn thiết bị trong danh mục…' : 'Không còn thiết bị để thêm'}</option>
           {available.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.category}</option>)}
-        </select>
+        </Select>
         <Button variant="secondary" disabled={!choice || pending} onClick={add}>Thêm vào phòng</Button>
       </div>
       {confirmingRemoval && (
@@ -159,7 +161,9 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
 
   return (
     <ManagementDialog title={room?.name ?? 'Chi tiết phòng'} onClose={() => { if (!saving) onClose() }}>
-      {resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải chi tiết phòng…</p>}
+      {resource.status === 'loading' && (
+        <DetailPanelSkeleton sections={2} label="Đang tải chi tiết phòng…" />
+      )}
       {resource.status === 'error' && (
         <InlineBanner variant="error" title="Không tải được chi tiết phòng" description={resource.message}
           actionLabel="Thử lại" onAction={retry} />

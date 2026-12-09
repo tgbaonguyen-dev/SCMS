@@ -14,6 +14,7 @@ import {
   type StaffDirectoryEntry,
   type StaffRoleCode,
 } from '../api/staffManagementApi'
+import { Select } from '@/components/ui/Select'
 
 export type { StaffDirectoryEntry }
 
@@ -92,7 +93,7 @@ export function StaffFormDialog({
           onChange={(event) => { setPhone(event.target.value); setApiError(null) }} />
         <label className="grid gap-2 text-sm">
           Vai trò <span className="sr-only">(bắt buộc)</span>
-          <select
+          <Select
             className={managementControl}
             required
             disabled={Boolean(staff)}
@@ -103,7 +104,7 @@ export function StaffFormDialog({
           >
             <option value="">Chọn vai trò</option>
             {Object.entries(STAFF_ROLES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
+          </Select>
           {submitted && invalidRole && <span id="scms-staff-role-error" role="alert" className="text-xs text-status-danger">Chọn vai trò nhân sự.</span>}
         </label>
         <div className="flex flex-wrap justify-end gap-2">

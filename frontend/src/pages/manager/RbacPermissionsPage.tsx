@@ -1,5 +1,5 @@
-import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { useState } from 'react'
+import { Lock, RotateCcw } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -8,60 +8,66 @@ import {
   ManagementTable,
   ManagementTableState,
 } from '@/components/management/ManagementTable'
+import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
-import { getRolePermissionMatrix, resetRolePermissions, saveRolePermissions, type EditableRoleCode } from '@/features/admin/api/rolePermissionsApi'
+import { Switch } from '@/components/ui/Switch'
+import {
+  getRolePermissionMatrix,
+  resetRolePermissions,
+  saveRolePermissions,
+  type EditableRoleCode,
+} from '@/features/admin/api/rolePermissionsApi'
 import { STAFF_ROLES } from '@/features/admin/api/staffManagementApi'
-import { togglePermission, type PermissionCell, type PermissionRow } from '@/features/admin/components/rolePermissionDraft'
+import {
+  togglePermission,
+  type PermissionCell,
+  type PermissionRow,
+} from '@/features/admin/components/rolePermissionDraft'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { cn } from '@/utils/cn'
 
 const roles: readonly EditableRoleCode[] = ['COACH', 'RECEPTIONIST']
-const headers = ['Nhóm & tên quyền', 'Ràng buộc hệ thống', 'Huấn luyện viên', 'Lễ tân']
-const permissionGroups = ['Thành viên', 'Gói', 'Lớp', 'Thanh toán', 'Đào tạo', 'Hỗ trợ', 'Báo cáo']
+const headers = ['Quyền thao tác', 'Huấn luyện viên', 'Lễ tân']
+const fallbackGroups = ['Thành viên', 'Gói', 'Lớp', 'Thanh toán', 'Đào tạo', 'Hỗ trợ', 'Báo cáo']
 
-function RoleSummary() {
-  return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <div className="rounded border border-border-divider bg-[#14161b] p-4">
-        <h2 className="font-semibold">Quản lý</h2>
-        <p className="mt-1 text-xs leading-relaxed text-text-secondary">Toàn quyền cố định.</p>
-      </div>
-      <div className="rounded border border-border-divider bg-[#14161b] p-4">
-        <h2 className="font-semibold text-brand-orange">Huấn luyện viên</h2>
-        <p className="mt-1 text-xs leading-relaxed text-text-secondary">Quyền xem sức khỏe áp dụng cho lớp thuộc phạm vi phụ trách.</p>
-      </div>
-      <div className="rounded border border-border-divider bg-[#14161b] p-4">
-        <h2 className="font-semibold text-status-info">Lễ tân</h2>
-        <p className="mt-1 text-xs leading-relaxed text-text-secondary">Lễ tân không được xem ghi chú chấn thương, PAR-Q+ hoặc chỉ số cơ thể.</p>
-      </div>
-    </div>
-  )
-}
+function PermissionToggleCell({
+  cell,
+  label,
+  changed,
+  onChange,
+}: {
+  cell: PermissionCell
+  label: string
+  changed: boolean
+  onChange: (enabled: boolean) => void
+}) {
+  if (cell.isCore) {
+    return (
+      <span
+        title="Quyền lõi hệ thống, không thể tắt"
+        className="inline-flex items-center gap-1.5 rounded-[6px] border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-text-muted"
+      >
+        <Lock className="size-3 text-status-success" aria-hidden="true" />
+        <span>Khóa lõi</span>
+      </span>
+    )
+  }
 
-function PermissionSwitch({
-  cell, label, onChange,
-}: { cell: PermissionCell; label: string; onChange: (enabled: boolean) => void }) {
   return (
-    <label className="inline-flex items-center gap-2">
-      <input
-        className="peer sr-only"
-        type="checkbox"
-        role="switch"
+    <div className="inline-flex items-center gap-2.5">
+      <Switch
         aria-label={label}
         checked={cell.enabled}
-        disabled={cell.isCore}
-        onChange={(event) => onChange(event.target.checked)}
+        onCheckedChange={onChange}
       />
-      <span
-        aria-hidden="true"
-        className={cn(
-          'relative inline-block h-4 w-8 shrink-0 rounded-full bg-border-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-orange',
-          'after:absolute after:top-[2px] after:left-[2px] after:size-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4',
-          cell.isCore ? 'peer-checked:bg-status-success/50' : 'peer-checked:bg-brand-orange',
-        )}
-      />
-      <span className="text-xs">{cell.isCore ? 'Khóa lõi' : cell.enabled ? 'Bật' : 'Tắt'}</span>
-    </label>
+      {changed && (
+        <span
+          aria-hidden="true"
+          className="size-1.5 rounded-full bg-brand-orange"
+          title="Chưa lưu"
+        />
+      )}
+    </div>
   )
 }
 
@@ -83,9 +89,12 @@ export function RbacPermissionsPage({
   const [savedRoles, setSavedRoles] = useState<EditableRoleCode[]>([])
   const [saveError, setSaveError] = useState('')
   const [notice, setNotice] = useState('')
+  const [selectedGroup, setSelectedGroup] = useState<string>('')
+
   const rows = draft?.base === matrix ? (draft?.rows ?? matrix) : matrix
   const preview = previewState?.base === matrix ? previewState : undefined
   const savedById = new Map(matrix?.map((row) => [row.id, row]))
+
   const groups = new Map<string, PermissionRow[]>()
   for (const row of rows ?? []) {
     const group = groups.get(row.group)
@@ -93,18 +102,28 @@ export function RbacPermissionsPage({
     else groups.set(row.group, [row])
   }
 
+  const groupNames = groups.size ? Array.from(groups.keys()) : fallbackGroups
+  const activeGroup = selectedGroup && groups.has(selectedGroup) ? selectedGroup : (groupNames[0] ?? '')
+  const visibleRows = groups.get(activeGroup) ?? []
+
   function changesBetween(candidate?: PermissionRow[]) {
-    return (candidate ?? []).flatMap((row) => roles.flatMap((role) => {
-      const cell = row.roles[role]
-      const saved = savedById.get(row.id)?.roles[role]
-      return cell && saved && cell.enabled !== saved.enabled
-        ? [{ code: row.code, name: row.name, role, enabled: cell.enabled }]
-        : []
-    }))
+    return (candidate ?? []).flatMap((row) =>
+      roles.flatMap((role) => {
+        const cell = row.roles[role]
+        const saved = savedById.get(row.id)?.roles[role]
+        return cell && saved && cell.enabled !== saved.enabled
+          ? [{ code: row.code, name: row.name, group: row.group, role, enabled: cell.enabled }]
+          : []
+      }),
+    )
   }
 
   const draftChanges = changesBetween(rows)
   const previewChanges = changesBetween(preview?.rows)
+
+  function groupChangeCount(groupName: string) {
+    return draftChanges.filter((c) => c.group === groupName).length
+  }
 
   function closePreview() {
     if (saving) return
@@ -152,9 +171,12 @@ export function RbacPermissionsPage({
       resetRole: role,
       rows: matrix.map((row) => {
         const cell = row.roles[role]
-        return cell ? {
-          ...row, roles: { ...row.roles, [role]: { ...cell, enabled: cell.isCore || cell.isDefault } },
-        } : row
+        return cell
+          ? {
+              ...row,
+              roles: { ...row.roles, [role]: { ...cell, enabled: cell.isCore || cell.isDefault } },
+            }
+          : row
       }),
     })
   }
@@ -162,89 +184,196 @@ export function RbacPermissionsPage({
   return (
     <>
       <ManagementHeading
-        title="Phân quyền vai trò (35 quyền)"
-        description="Quyền Quản lý và Học viên cố định. Cấu hình quyền của Huấn luyện viên và Lễ tân theo quyền lõi và quan hệ cha–con."
-        action={<Button disabled={!matrix?.length || draftChanges.length > 0} onClick={() => setChooseRole(true)}>Khôi phục mặc định</Button>}
+        title="Phân Quyền Vai Trò"
+        action={
+          <Button
+            variant="secondary"
+            disabled={!matrix?.length || draftChanges.length > 0}
+            onClick={() => setChooseRole(true)}
+          >
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            Khôi phục mặc định
+          </Button>
+        }
       />
-      <RoleSummary />
-      {notice && <p role="status">{notice}</p>}
-      <ManagementTable label="Ma trận phân quyền" headers={headers} busy={resource.status === 'loading'}>
-        {groups.size ? Array.from(groups, ([group, permissions]) => [
-          <tr key={`group-${group}`} className="border-t border-border-divider bg-bg-elevated">
-            <th colSpan={headers.length} className={`${managementCell} font-semibold text-text-primary`}>{group}</th>
-          </tr>,
-          ...permissions.map((row) => (
-            <tr key={row.id} className={managementRow}>
-              <th scope="row" className={`${managementCell} font-semibold text-text-primary`}>{row.name}</th>
-              <td className={managementCell}>
-                {row.parentId == null ? '—' : `Cần ${savedById.get(row.parentId)?.name ?? 'quyền cha'}`}
-              </td>
-              {roles.map((role) => {
-                const cell = row.roles[role]
-                return (
-                  <td key={role} className={managementCell}>
-                    {cell && matrix && rows && (
-                      <PermissionSwitch
-                        cell={cell}
-                        label={`${row.name} · ${STAFF_ROLES[role]}`}
-                        onChange={(enabled) => setDraft({ base: matrix, rows: togglePermission(rows, role, row, enabled) })}
-                      />
+
+      {notice && (
+        <InlineBanner
+          variant="success"
+          title={notice}
+          description="Thay đổi phân quyền đã được áp dụng."
+        />
+      )}
+
+      {/* Module segmented tab bar */}
+      <div
+        role="tablist"
+        aria-label="Phân nhóm quyền theo phân hệ"
+        className="flex flex-wrap items-center gap-1 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-1.5 backdrop-blur-md"
+      >
+        {groupNames.map((groupName) => {
+          const isActive = groupName === activeGroup
+          const count = groups.get(groupName)?.length ?? 0
+          const dirty = groupChangeCount(groupName)
+          return (
+            <button
+              key={groupName}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setSelectedGroup(groupName)}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-2 rounded-[6px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150',
+                isActive
+                  ? 'bg-brand-orange font-semibold text-[#09090b]'
+                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary',
+              )}
+            >
+              <span>{groupName}</span>
+              {count > 0 && (
+                <span
+                  className={cn(
+                    'text-[11px] tabular-nums',
+                    isActive ? 'text-[#09090b]/70' : 'text-text-muted',
+                  )}
+                >
+                  {count}
+                </span>
+              )}
+              {dirty > 0 && (
+                <span
+                  aria-label={`${dirty} thay đổi chưa lưu`}
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    isActive ? 'bg-[#09090b]' : 'bg-brand-orange',
+                  )}
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
+        {visibleRows.length ? (
+          visibleRows.map((row) => {
+            const parentName = row.parentId != null ? savedById.get(row.parentId)?.name : undefined
+            return (
+              <tr key={row.id} className={managementRow}>
+                <th scope="row" className={`${managementCell} font-medium text-text-primary`}>
+                  <div className="flex flex-col gap-0.5">
+                    <span>{row.name}</span>
+                    {parentName && (
+                      <span className="text-[11px] font-normal text-text-muted">
+                        Yêu cầu: {parentName}
+                      </span>
                     )}
-                  </td>
-                )
-              })}
-            </tr>
-          )),
-        ]) : (
-          <>
-            {resource.status === 'unavailable' && permissionGroups.map((group) => (
-              <tr key={group} className={managementRow}>
-                <th scope="row" className={`${managementCell} font-semibold text-text-primary`}>{group}</th>
-                <td className={managementCell}>—</td>
-                <td className={managementCell}>—</td>
-                <td className={managementCell}>—</td>
+                  </div>
+                </th>
+                {roles.map((role) => {
+                  const cell = row.roles[role]
+                  const savedCell = savedById.get(row.id)?.roles[role]
+                  const isDirty = Boolean(cell && savedCell && cell.enabled !== savedCell.enabled)
+                  return (
+                    <td key={role} className={`${managementCell} w-[180px]`}>
+                      {cell && matrix && rows ? (
+                        <PermissionToggleCell
+                          cell={cell}
+                          changed={isDirty}
+                          label={`${row.name} · ${STAFF_ROLES[role]}`}
+                          onChange={(enabled) =>
+                            setDraft({ base: matrix, rows: togglePermission(rows, role, row, enabled) })
+                          }
+                        />
+                      ) : (
+                        <span className="text-text-muted/50">—</span>
+                      )}
+                    </td>
+                  )
+                })}
               </tr>
-            ))}
-            <ManagementTableState
-              columns={headers.length}
-              resource={resource}
-              unavailable="Chưa tải được ma trận quyền."
-              empty="Chưa có quyền nào để hiển thị."
-              onRetry={retry}
-            />
-          </>
+            )
+          })
+        ) : (
+          <ManagementTableState
+            columns={headers.length}
+            resource={resource}
+            unavailable="Chưa tải được ma trận quyền."
+            empty="Chưa có quyền nào trong phân hệ này."
+            onRetry={retry}
+          />
         )}
       </ManagementTable>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" disabled={!draftChanges.length} onClick={() => setDraft(undefined)}>Hủy thay đổi</Button>
-        <Button disabled={!draftChanges.length || !rows} onClick={() => matrix && rows && setPreview({ base: matrix, rows })}>Xem thay đổi</Button>
+
+      {/* Action footer */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md">
+        <span className="text-xs text-text-muted">
+          {draftChanges.length > 0 ? (
+            <>
+              Đang có <strong className="font-semibold tabular-nums text-brand-orange">{draftChanges.length} thay đổi</strong> chưa lưu
+            </>
+          ) : (
+            'Quản lý có toàn quyền cố định · Thay đổi áp dụng ngay sau khi xác nhận.'
+          )}
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" disabled={!draftChanges.length} onClick={() => setDraft(undefined)}>
+            Hủy thay đổi
+          </Button>
+          <Button
+            disabled={!draftChanges.length || !rows}
+            onClick={() => matrix && rows && setPreview({ base: matrix, rows })}
+          >
+            Xem & lưu ({draftChanges.length})
+          </Button>
+        </div>
       </div>
 
       {chooseRole && (
-        <ManagementDialog title="Khôi phục quyền mặc định" onClose={() => setChooseRole(false)}>
+        <ManagementDialog title="Khôi phục quyền mặc định" compact onClose={() => setChooseRole(false)}>
           <div className="flex flex-wrap gap-2">
-            {roles.map((role) => <Button key={role} variant="secondary" onClick={() => previewDefaults(role)}>{STAFF_ROLES[role]}</Button>)}
+            {roles.map((role) => (
+              <Button key={role} variant="secondary" onClick={() => previewDefaults(role)}>
+                {STAFF_ROLES[role]}
+              </Button>
+            ))}
           </div>
         </ManagementDialog>
       )}
       {preview && (
-        <ManagementDialog title={preview.resetRole ? 'Xem trước khôi phục mặc định' : 'Xem trước thay đổi quyền'} onClose={closePreview}>
+        <ManagementDialog
+          title={preview.resetRole ? 'Xem trước khôi phục mặc định' : 'Xem trước thay đổi quyền'}
+          compact
+          onClose={closePreview}
+        >
           <div className="flex flex-col gap-4">
             {previewChanges.length ? (
-              <ul className="divide-y divide-border-divider rounded border border-border-divider">
+              <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
                 {previewChanges.map(({ code, name, role, enabled }) => (
-                  <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 p-3 text-sm">
-                    <span>{STAFF_ROLES[role]} · {name}</span>
+                  <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
+                    <span className="text-text-primary">
+                      <span className="text-text-muted">{STAFF_ROLES[role]}</span> · {name}
+                    </span>
                     <StatusDot label={enabled ? 'Bật' : 'Tắt'} tone={enabled ? 'success' : 'muted'} />
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-text-secondary">Không có thay đổi để lưu.</p>}
-            {savedRoles.length > 0 && <p role="status">Đã lưu quyền của {savedRoles.map((role) => STAFF_ROLES[role]).join(', ')}.</p>}
+            ) : (
+              <p className="text-sm text-text-secondary">Không có thay đổi để lưu.</p>
+            )}
+            {savedRoles.length > 0 && (
+              <p role="status" className="text-xs text-status-success">
+                Đã lưu quyền của {savedRoles.map((role) => STAFF_ROLES[role]).join(', ')}.
+              </p>
+            )}
             {saveError && <InlineBanner variant="error" title="Chưa lưu được thay đổi" description={saveError} />}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" disabled={saving} onClick={closePreview}>Quay lại</Button>
-              <Button disabled={saving || !previewChanges.length} onClick={() => void confirmChanges()}>{saving ? 'Đang lưu…' : 'Xác nhận'}</Button>
+              <Button variant="secondary" disabled={saving} onClick={closePreview}>
+                Quay lại
+              </Button>
+              <Button disabled={saving || !previewChanges.length} onClick={() => void confirmChanges()}>
+                {saving ? 'Đang lưu…' : 'Xác nhận'}
+              </Button>
             </div>
           </div>
         </ManagementDialog>

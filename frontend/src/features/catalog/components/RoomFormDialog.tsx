@@ -1,6 +1,7 @@
 import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { TextField } from '@/components/ui/TextField'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
@@ -12,6 +13,7 @@ import { validateRoom, type FieldErrors, type RoomDraft } from '../schemas/catal
 import type { RoomDetailDto, RoomListItemDto } from '../types/catalog.types'
 import { CatalogField, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from './CatalogControls'
 import { CatalogRecordDialog } from './CatalogRecordDialog'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 interface RoomFormProps {
   onClose: () => void
@@ -184,7 +186,14 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
         </div>
         <fieldset aria-describedby={errors.sportIds ? 'scms-room-sports-error' : undefined} className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-medium">Môn phù hợp <span aria-hidden="true" className="text-brand-orange">*</span></legend>
-          {sports.resource.status === 'loading' && <p role="status" className="text-xs text-text-muted">Đang tải danh sách môn…</p>}
+          {sports.resource.status === 'loading' && (
+            <div role="status" className="flex flex-wrap gap-x-5 gap-y-2">
+              <span className="sr-only">Đang tải danh sách môn…</span>
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-5 w-24 rounded-[4px]" />
+              ))}
+            </div>
+          )}
           {sports.resource.status === 'error' && (
             <InlineBanner variant="error" title="Không tải được danh sách môn" description={sports.resource.message}
               actionLabel="Thử lại" onAction={sports.retry} />
@@ -195,10 +204,10 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {options.map((sport) => (
               <label key={sport.id} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" className="size-4 accent-brand-orange" checked={draft.sportIds.includes(sport.id)}
-                  onChange={(event) => set({ sportIds: event.target.checked
-                    ? [...draft.sportIds, sport.id]
-                    : draft.sportIds.filter((id) => id !== sport.id) })} />
+                <Checkbox className="size-4 accent-brand-orange" checked={draft.sportIds.includes(sport.id)}
+ onChange={(event) => set({ sportIds: event.target.checked
+ ? [...draft.sportIds, sport.id]
+ : draft.sportIds.filter((id) => id !== sport.id) })} />
                 {sport.name}{sport.status !== 'ACTIVE' && ' (ngừng sử dụng)'}
               </label>
             ))}

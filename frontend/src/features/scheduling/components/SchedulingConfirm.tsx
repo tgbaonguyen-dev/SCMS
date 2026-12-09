@@ -1,44 +1,23 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { ConfirmDestructiveModal, type ConfirmDestructiveModalProps } from '@/components/feedback/ConfirmDestructiveModal'
 
 /**
- * The shared confirmation modal with the keyboard behaviour the UI standard asks for and the
- * component does not have yet: focus on "back", focus kept inside, Escape cancels, focus returned.
+ * Confirmation modal wrapper ensuring initial keyboard focus lands on the cancel ("Quay lại")
+ * action button while delegating focus trapping, Escape dismissal, and focus restoration to
+ * @base-ui/react/dialog inside ConfirmDestructiveModal.
  */
 export function SchedulingConfirm(props: Omit<ConfirmDestructiveModalProps, 'open'>) {
-  const container = useRef<HTMLDivElement>(null)
-  const cancelRef = useRef(props.onCancel)
-  useEffect(() => { cancelRef.current = props.onCancel })
-
   useEffect(() => {
     const opener = document.activeElement
-    const buttons = () => [...(container.current?.querySelectorAll('button') ?? [])]
-    buttons()[0]?.focus()
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        cancelRef.current()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const items = buttons()
-      const next = items.indexOf(document.activeElement as HTMLButtonElement) + (event.shiftKey ? -1 : 1)
-      event.preventDefault()
-      items[(next + items.length) % items.length]?.focus()
-    }
-    document.addEventListener('keydown', onKey, true)
+    const frame = window.requestAnimationFrame(() => {
+      const firstButton = document.querySelector<HTMLButtonElement>('[role="dialog"] button')
+      firstButton?.focus()
+    })
     return () => {
-      document.removeEventListener('keydown', onKey, true)
-      document.body.style.overflow = overflow
+      window.cancelAnimationFrame(frame)
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
   }, [])
 
-  return (
-    <div ref={container}>
-      <ConfirmDestructiveModal open {...props} />
-    </div>
-  )
+  return <ConfirmDestructiveModal open {...props} />
 }

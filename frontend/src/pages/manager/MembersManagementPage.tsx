@@ -4,6 +4,7 @@ import { getEnumMeta, MEMBERSHIP_STATUS_META } from '@/utils/enumLabels'
 import type { PagedResult } from '@/types/api.types'
 import { accountStatuses, managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useState, type FormEvent } from 'react'
+import { Eye, Lock, Unlock } from 'lucide-react'
 import { AccountActionDialog, type AccountAction } from '@/components/management/AccountActionDialog'
 import { AccountStatus } from '@/components/management/AccountStatus'
 import {
@@ -12,6 +13,8 @@ import {
   ManagementPagination,
   ManagementTable,
   ManagementTableState,
+  TableActionGroup,
+  TableIconAction,
 } from '@/components/management/ManagementTable'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -29,6 +32,7 @@ import {
   type MemberDirectoryEntry,
 } from '@/features/members/components/MemberProfileDialog'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { Select } from '@/components/ui/Select'
 
 const membershipFilters = [
   { value: '', label: 'Tất cả gói' },
@@ -111,14 +115,13 @@ export function MembersManagementPage({
   return (
     <>
       <ManagementHeading
-        title="Quản lý thành viên"
-        description="Tra cứu hồ sơ, gói thành viên, lớp đang học và thông tin sức khỏe."
+        title="Quản Lý Hội Viên"
         action={onRegister && hasPermission('member.register') && <Button onClick={onRegister}>Thêm thành viên</Button>}
       />
       {feedback && (
         <InlineBanner variant="success" title="Thành công" description={feedback} />
       )}
-      <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-2">
           <form onSubmit={submitSearch} className="flex min-w-0 grow basis-[340px] items-stretch gap-2">
             <input
@@ -133,11 +136,11 @@ export function MembersManagementPage({
           </form>
           <ManagementFilters label="Trạng thái gói thành viên" options={membershipFilters} value={filters.membershipStatus} onChange={(membershipStatus) => setFilter({ membershipStatus })} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Trạng thái tài khoản" className={managementControl} value={filters.status} onChange={(event) => setFilter({ status: event.target.value })}>
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
+          <Select aria-label="Trạng thái tài khoản" className={managementControl} value={filters.status} onChange={(event) => setFilter({ status: event.target.value })}>
             {accountStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="Lớp đang học"
             className={`${managementControl} max-w-full`}
             disabled={!options?.length}
@@ -149,13 +152,13 @@ export function MembersManagementPage({
                 : options?.length ? 'Tất cả lớp' : 'Lớp đang học'}
             </option>
             {options?.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
+          </Select>
           <Button variant="ghost" onClick={clearFilters}>Xóa bộ lọc</Button>
         </div>
         {classes.resource.status === 'error' && (
           <InlineBanner variant="error" title="Không tải được danh sách lớp" description={classes.resource.message} actionLabel="Thử lại" onAction={classes.retry} />
         )}
-      </div>
+      </section>
       <ManagementTable
         label="Danh sách thành viên"
         headers={columns}
@@ -164,22 +167,44 @@ export function MembersManagementPage({
       >
         {data?.items.length ? data.items.map((member) => (
           <tr key={member.id} className={managementRow}>
-            <td className={managementCell}>
+            <td className={`${managementCell} whitespace-nowrap`}>
               <span className="block font-semibold text-text-primary">{member.fullName}</span>
-              <span className="block text-xs text-text-muted">{member.memberCode}{member.phone && ` · ${member.phone}`}</span>
+              <span className="block text-xs tabular-nums text-text-muted">{member.memberCode}{member.phone && ` · ${member.phone}`}</span>
             </td>
-            <td className={managementCell}>{member.email}</td>
-            <td className={managementCell}>{member.membership || '—'}</td>
-            <td className={managementCell}>{member.classNames || '—'}</td>
-            <td className={managementCell}>—</td>
-            <td className={managementCell}><AccountStatus status={member.status} /></td>
-            <td className={`${managementCell} space-x-2`}>
-              <Button variant="secondary" onClick={() => setSelected(member)}>Chi tiết</Button>
-              {canLockMember && (member.status === 'ACTIVE' || member.status === 'LOCKED') && (
-                <Button variant="secondary" onClick={() => setAccountAction({
-                  member, action: member.status === 'ACTIVE' ? 'lock' : 'unlock',
-                })}>{member.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</Button>
-              )}
+            <td className={`${managementCell} whitespace-nowrap`}>{member.email}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.classNames || '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap`}>—</td>
+            <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={member.status} /></td>
+            <td className={`${managementCell} whitespace-nowrap text-right`}>
+              <TableActionGroup>
+                <TableIconAction
+                  label="Chi tiết"
+                  aria-label="Chi tiết"
+                  icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => setSelected(member)}
+                />
+                {canLockMember && (member.status === 'ACTIVE' || member.status === 'LOCKED') && (
+                  <TableIconAction
+                    label={member.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+                    aria-label={member.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+                    tone={member.status === 'ACTIVE' ? 'danger' : 'accent'}
+                    icon={
+                      member.status === 'ACTIVE' ? (
+                        <Lock className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Unlock className="h-4 w-4" aria-hidden="true" />
+                      )
+                    }
+                    onClick={() =>
+                      setAccountAction({
+                        member,
+                        action: member.status === 'ACTIVE' ? 'lock' : 'unlock',
+                      })
+                    }
+                  />
+                )}
+              </TableActionGroup>
             </td>
           </tr>
         )) : (

@@ -47,18 +47,12 @@ export function LoginForm({
       className="flex w-full flex-col items-start gap-[22px]"
     >
       {/* Header */}
-      <div className="flex flex-col items-start gap-[8px]">
-        <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-          Cổng thành viên &amp; nhân sự
-        </p>
-        <h1 className="font-display text-[32px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[40px]">
-          ĐĂNG NHẬP TÀI KHOẢN
+      <div className="flex flex-col items-start gap-[6px]">
+        <h1 className="font-display text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-text-primary sm:text-[34px]">
+          Đăng nhập
         </h1>
-        <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
-          Sử dụng địa chỉ email đã đăng ký và mật khẩu của bạn.
-        </p>
-        <p className="font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-          <span className="text-brand-orange">*</span> Thông tin bắt buộc
+        <p className="font-sans text-[14px] font-normal leading-[1.5] text-text-secondary">
+          Dành cho thành viên và nhân sự Kinetra.
         </p>
       </div>
 
@@ -93,27 +87,29 @@ export function LoginForm({
         onChange={(event) => onFieldChange('email', event.target.value)}
       />
 
-      {/* Password Field with embedded Forgot Password trigger */}
-      <TextField
-        label="Mật khẩu"
-        required
-        type="password"
-        autoComplete="current-password"
-        placeholder="Nhập mật khẩu của bạn"
-        value={values.password}
-        error={fieldErrors.password}
-        disabled={isSubmitting}
-        onChange={(event) => onFieldChange('password', event.target.value)}
-        rightAdornment={
+      {/* Password Field + cleanly placed Forgot Password link */}
+      <div className="flex w-full flex-col gap-[8px]">
+        <TextField
+          label="Mật khẩu"
+          required
+          type="password"
+          autoComplete="current-password"
+          placeholder="Nhập mật khẩu của bạn"
+          value={values.password}
+          error={fieldErrors.password}
+          disabled={isSubmitting}
+          onChange={(event) => onFieldChange('password', event.target.value)}
+        />
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={onForgotPassword}
-            className="cursor-pointer font-sans text-[12px] font-semibold uppercase leading-[1.25] tracking-[0.36px] text-brand-orange transition-opacity hover:opacity-85"
+            className="cursor-pointer font-sans text-[12px] font-medium text-brand-orange transition-opacity hover:opacity-85"
           >
-            QUÊN MẬT KHẨU?
+            Quên mật khẩu?
           </button>
-        }
-      />
+        </div>
+      </div>
 
       {/* Primary Submit CTA */}
       <Button

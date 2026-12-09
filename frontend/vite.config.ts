@@ -12,6 +12,9 @@ export default defineConfig({
     },
   },
   server: {
+    watch: {
+      ignored: ['**/playwright-report/**', '**/test-results/**'],
+    },
     proxy: {
       '/uploads': {
         target: process.env.VITE_API_BASE_URL || 'http://localhost:5012',

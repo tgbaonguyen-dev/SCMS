@@ -55,7 +55,7 @@ export function AccountActionDialog({
   }
 
   return (
-    <ManagementDialog title={actionLabels[action]} onClose={onClose}>
+    <ManagementDialog title={actionLabels[action]} compact onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
         <p className="text-sm text-text-secondary">
           {action === 'reset'
