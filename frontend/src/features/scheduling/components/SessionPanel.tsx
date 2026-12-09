@@ -2,15 +2,14 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementFilters } from '@/components/management/ManagementTable'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
+import { cancelAffectedSession, rescheduleAffectedSession } from '@/features/catalog/api/closureApi'
 import { CatalogField, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
 import { isOutdated } from '@/features/catalog/schemas/catalogRecords'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
-  cancelSession,
   getClass,
   getEligibleRooms,
-  rescheduleSession,
   substituteSessionCoach,
   type CoachOption,
 } from '@/features/scheduling/api/classManagementApi'
@@ -209,8 +208,8 @@ function RescheduleForm(props: ActionProps) {
     }
     setErrors(next)
     if (Object.values(next).some(Boolean) || !startsAt || !endsAt || !room) return
-    write.save(() => rescheduleSession(session.id, {
-      newStartsAt: startsAt, newEndsAt: endsAt, newRoomId: room.id, isEmergency: emergency, reason: text || undefined,
+    write.save(() => rescheduleAffectedSession(session.id, {
+      newStartsAt: startsAt, newEndsAt: endsAt, newRoomId: room.id, isEmergency: emergency, reason: text,
     }), 'Đã dời buổi học')
   }
 
@@ -307,7 +306,7 @@ function CancelSessionForm(props: ActionProps) {
     const text = reason.trim()
     setError(text.length < 5 ? 'Lý do hủy cần từ 5 đến 500 ký tự.' : undefined)
     if (text.length < 5) return
-    write.save(() => cancelSession(session.id, text, emergency), 'Đã hủy buổi học')
+    write.save(() => cancelAffectedSession(session.id, { reason: text, isEmergency: emergency }), 'Đã hủy buổi học')
   }
 
   return (

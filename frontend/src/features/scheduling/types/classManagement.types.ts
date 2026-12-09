@@ -131,23 +131,3 @@ export interface SessionCalendarQuery {
   roomId?: number
   coachId?: number
 }
-
-export interface RescheduleSessionInput {
-  newStartsAt: string
-  newEndsAt: string
-  newRoomId: number
-  isEmergency: boolean
-  reason?: string
-}
-
-/** Matches RoomClosureDto. */
-export interface RoomClosure {
-  id: number
-  roomId: number
-  roomName: string
-  closureType: string
-  startsAt: string
-  endsAt: string
-  reason?: string | null
-  status: string
-}

@@ -4,9 +4,10 @@ import { ManagementFilters, ManagementHeading } from '@/components/management/Ma
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
+import { listRoomClosures } from '@/features/catalog/api/closureApi'
 import { useFormInstance } from '@/features/catalog/hooks/useFormInstance'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
-import { listActiveCoaches, listRoomClosures, listSessions } from '@/features/scheduling/api/classManagementApi'
+import { listActiveCoaches, listSessions } from '@/features/scheduling/api/classManagementApi'
 import { SessionPanel } from '@/features/scheduling/components/SessionPanel'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
 import { BLOCKED_THEME, closureEntries, sessionEntry, sportLegend } from '@/features/scheduling/utils/calendarEntries'
@@ -41,11 +42,13 @@ export function CenterSchedulePage() {
   }, signal), [weekStart, weekEnd, view, resourceId])
   const { resource, retry } = useManagementQuery(load)
   // Closures belong to rooms, so only the room view draws them.
-  const loadClosures = useCallback((signal: AbortSignal) => listRoomClosures({
+  const loadClosures = useCallback((signal: AbortSignal) => listAll((paging, pageSignal) => listRoomClosures({
+    page: paging.page,
+    pageSize: paging.pageSize,
     fromDate: weekStart,
     toDate: weekEnd,
     roomId: resourceId ? Number(resourceId) : undefined,
-  }, signal), [weekStart, weekEnd, resourceId])
+  }, pageSignal), signal), [weekStart, weekEnd, resourceId])
   const closures = useManagementQuery(view === 'room' ? loadClosures : undefined, { auxiliary: true })
   const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(loadRooms, { auxiliary: true })

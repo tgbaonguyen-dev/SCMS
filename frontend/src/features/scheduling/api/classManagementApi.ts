@@ -10,8 +10,6 @@ import type {
   CreateClassInput,
   EligibleRoom,
   PreviewScheduleInput,
-  RescheduleSessionInput,
-  RoomClosure,
   SchedulePreview,
   SessionCalendarQuery,
   UpdateClassInput,
@@ -67,12 +65,6 @@ export const deleteDraftClass = (id: number) =>
 export const listSessions = (query: SessionCalendarQuery, signal?: AbortSignal) =>
   httpRequest<CalendarSession[]>(SESSIONS, { query: { ...query }, signal })
 
-export const rescheduleSession = (id: number, body: RescheduleSessionInput) =>
-  httpRequest<unknown>(`${sessionPath(id)}/reschedule`, { method: 'PUT', body })
-
-export const cancelSession = (id: number, reason: string, isEmergency: boolean) =>
-  httpRequest<unknown>(`${sessionPath(id)}/cancel`, { method: 'POST', body: { reason, isEmergency } })
-
 export const substituteSessionCoach = (id: number, substituteCoachId: number, reason: string) =>
   httpRequest<unknown>(`${sessionPath(id)}/substitute-coach`, { method: 'POST', body: { substituteCoachId, reason } })
 
@@ -84,14 +76,6 @@ export function listActiveCoaches(signal?: AbortSignal): Promise<CoachOption[]> 
     (query, innerSignal) => httpRequest('/api/staff', {
       query: { ...query, roleCode: 'COACH', status: 'ACTIVE' }, signal: innerSignal,
     }),
-    signal,
-  )
-}
-
-/** Closures of any room that touch the date range. Includes cancelled ones: filter on `status`. */
-export function listRoomClosures(range: { fromDate: string; toDate: string; roomId?: number }, signal?: AbortSignal) {
-  return listAll<RoomClosure>(
-    (query, innerSignal) => httpRequest('/api/room-closures', { query: { ...query, ...range }, signal: innerSignal }),
     signal,
   )
 }

@@ -1,5 +1,6 @@
 import type { CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
-import type { CalendarSession, RoomClosure } from '@/features/scheduling/types/classManagement.types'
+import type { RoomClosureDto } from '@/features/catalog/types/closure.types'
+import type { CalendarSession } from '@/features/scheduling/types/classManagement.types'
 import { formatTimeRange } from '@/features/scheduling/utils/classSchedule'
 import { type CalendarTheme, getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import { addDaysIso, formatTimeVn, todayIsoVn } from '@/utils/date'
@@ -44,7 +45,7 @@ export function sessionEntry(
 }
 
 /** One read-only block for every day of the week that an active closure touches. */
-export function closureEntries(closures: RoomClosure[], weekStart: string): CalendarEntry[] {
+export function closureEntries(closures: RoomClosureDto[], weekStart: string): CalendarEntry[] {
   return Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)).flatMap((dateIso) =>
     closures
       .filter((closure) => closure.status === 'ACTIVE'
