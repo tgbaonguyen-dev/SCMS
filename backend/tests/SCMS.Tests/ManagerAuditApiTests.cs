@@ -59,6 +59,50 @@ public partial class ControllerAuthorizationTests
     }
 
     [PostgresFact]
+    public async Task OpeningHoursAreAtomicAndVisibleOnThePublicPortal()
+    {
+        string token = await SeedAndLoginAsync("hours.manager@example.test", "MANAGER", 1);
+        using var client = _pgFixture.CreateIsolatedClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        const string path = "/api/system-settings";
+        var settings = (await client.GetFromJsonAsync<JsonElement[]>(path))!;
+        var hours = settings.Single(row => row.GetProperty("key").GetString() == "center.opening_hours");
+        var version = hours.GetProperty("rowVersion");
+        var week = Enumerable.Range(1, 7).Select(day => new { day, open = "08:00", close = "18:30", closed = day == 7 });
+        var edit = new { key = "center.opening_hours", value = JsonSerializer.Serialize(week), rowVersion = version };
+        var invalid = new { key = "training.attendance_cutoff_time", value = "25:00", rowVersion = version };
+        using var rejected = await client.PutAsJsonAsync(path, new { items = new[] { edit, invalid } });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal(0, await _pgFixture.CountAsync("SELECT count(*) FROM audit_logs WHERE entity_id = 'center.opening_hours'"));
+        using var saved = await client.PutAsJsonAsync(path, new { items = new[] { edit } });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var publicHours = (await _pgFixture.Client.GetFromJsonAsync<JsonElement[]>("/api/public/opening-hours"))!;
+        Assert.Equal("18:30", publicHours[0].GetProperty("close").GetString());
+        Assert.True(publicHours[6].GetProperty("closed").GetBoolean());
+    }
+
+    [PostgresFact]
+    public async Task ConcurrentEditsToSiblingSettingsHaveOneWinner()
+    {
+        string token = await SeedAndLoginAsync("parallel.manager@example.test", "MANAGER", 1);
+        using var client = _pgFixture.CreateIsolatedClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        const string path = "/api/system-settings";
+        var settings = (await client.GetFromJsonAsync<JsonElement[]>(path))!;
+        var payment = settings.Where(row => row.GetProperty("groupName").GetString() == "Thanh toán").ToList();
+        Assert.Equal(2, payment.Count);
+        var writes = payment.Select(row => client.PutAsJsonAsync(path, new { items = new[] { new
+        {
+            key = row.GetProperty("key"), value = "17", rowVersion = row.GetProperty("rowVersion")
+        } } }));
+        var responses = await Task.WhenAll(writes);
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        foreach (var response in responses) response.Dispose();
+        Assert.Equal(1, await _pgFixture.CountAsync("SELECT count(*) FROM audit_logs WHERE entity_id LIKE 'payment.%' AND action = 'SYSTEM_SETTING_UPDATED'"));
+    }
+
+    [PostgresFact]
     public async Task StaffCannotReadAuditOrManageSettings()
     {
         string token = await SeedAndLoginAsync("audit.coach@example.test", "COACH", 2);
