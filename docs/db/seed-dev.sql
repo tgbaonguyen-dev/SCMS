@@ -1046,7 +1046,17 @@ BEGIN
     -- Class 11 (CANCELLED):
     --   Member An: AWAITING_CHOICE (hạn 5 ngày nữa -> test thẳng màn M10 chọn chuyển lớp/hoàn tiền!)
     INSERT INTO enrollments (class_id, member_id, status, enrolled_at, choice_deadline, created_by)
-    VALUES (v_cls_cancel, v_m_an, 'AWAITING_CHOICE', NOW() - INTERVAL '10 days', NOW() + INTERVAL '5 days', v_m_an);
+    VALUES (v_cls_cancel, v_m_an, 'AWAITING_CHOICE', NOW() - INTERVAL '10 days', NOW() + INTERVAL '5 days', v_m_an)
+    RETURNING id INTO v_enr_id;
+
+    INSERT INTO orders (order_code, member_id, order_type, enrollment_id, amount, status, expires_at, paid_at, created_by, created_at)
+    VALUES ('DH20260017', v_m_an, 'CLASS', v_enr_id, 1400000, 'PAID', NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days', v_m_an, NOW() - INTERVAL '10 days')
+    RETURNING id INTO v_ord_id;
+    INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at)
+    VALUES (v_ord_id, 'VIETQR', 1400000, 'VQR-202612-0017', NOW() - INTERVAL '10 days')
+    RETURNING id INTO v_pay_id;
+    INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
+    VALUES ('BN202612-0017', 'ORIGINAL', v_ord_id, v_pay_id, 'Nguyễn Văn An', 'Học phí lớp Bóng Chuyền Cơ Bản Sáng K00', 1400000, NULL, NOW() - INTERVAL '10 days');
 
     --   Member Đức: REFUNDED + refund_records (đã hoàn tiền chuyển khoản ngân hàng)
     INSERT INTO enrollments (class_id, member_id, status, enrolled_at, cancelled_at, created_by)

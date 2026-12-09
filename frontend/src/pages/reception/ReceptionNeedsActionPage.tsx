@@ -51,6 +51,26 @@ function getTypeMeta(type: NeedsActionItemType): {
   }
 }
 
+function formatNeedsActionReason(reason: string): string {
+  const key = reason.trim().toUpperCase()
+  switch (key) {
+    case 'AMOUNT_MISMATCH':
+      return 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.'
+    case 'LATE_FULL':
+      return 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.'
+    case 'CANCELLED_ORDER':
+      return 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.'
+    case 'DUPLICATE_PAYMENT':
+      return 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.'
+    case 'CLASS_CANCELLED':
+      return 'Trung tâm hủy lớp — chờ xử lý hoàn tiền hoặc chuyển lớp cho học viên.'
+    case 'AWAITING_REFUND':
+      return 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.'
+    default:
+      return reason
+  }
+}
+
 /**
  * Screen: R08 · Hàng đợi Cần xử lý (UC37, FR-3.6)
  * Supports ACCEPT, TRANSFER_CLASS, and Record Refund (POST /api/refunds with referenceCode).
@@ -325,7 +345,9 @@ export function ReceptionNeedsActionPage({
                             </strong>
                           </span>
                         </p>
-                        <p className="break-words font-sans text-[13px] text-amber-300">{item.reason}</p>
+                        <p className="break-words font-sans text-[13px] text-amber-300">
+                          {formatNeedsActionReason(item.reason)}
+                        </p>
                       </div>
 
                       <div className="shrink-0">
