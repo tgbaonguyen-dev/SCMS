@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { AlertTriangle, Pencil, Search, Trash2, UserRound, Users, X } from 'lucide-react'
+import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import {
   createProgressNoteApi,
@@ -38,12 +42,21 @@ import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiv
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface CoachMemberProfilePageProps {
   initialClassId?: string
   initialMemberId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'HV'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase()
 }
 
 /**
@@ -60,8 +73,10 @@ export function CoachMemberProfilePage({
   const { showToast } = useToast()
 
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
+  const [classesLoading, setClassesLoading] = useState(true)
   const [selectedClassId, setSelectedClassId] = useState(initialClassId ?? '')
   const [selectedMemberId, setSelectedMemberId] = useState(initialMemberId ?? '')
+  const [rosterSearch, setRosterSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'notes' | 'measurements'>('notes')
 
   const [profile, setProfile] = useState<ClassMemberProfileDto | null>(null)
@@ -151,11 +166,13 @@ export function CoachMemberProfilePage({
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      setClassesLoading(true)
       const coachId = session?.user.role === USER_ROLE.Coach ? session.user.id : undefined
       void listStaffClassesWithDetailsApi(coachId, controller.signal)
         .then((list) => {
           if (!controller.signal.aborted) {
             setClasses(list)
+            setClassesLoading(false)
             setListError(null)
             const firstClass =
               (initialClassId ? list.find((c) => String(c.id) === initialClassId) : undefined) ??
@@ -176,6 +193,7 @@ export function CoachMemberProfilePage({
         })
         .catch((err) => {
           if (!controller.signal.aborted) {
+            setClassesLoading(false)
             setListError(
               err instanceof Error ? err.message : 'Không tải được danh sách lớp phụ trách.',
             )
@@ -192,6 +210,17 @@ export function CoachMemberProfilePage({
     () => classes.find((c) => String(c.id) === selectedClassId) ?? null,
     [classes, selectedClassId],
   )
+
+  const roster = useMemo(() => selectedClass?.roster ?? [], [selectedClass])
+
+  const filteredRoster = useMemo(() => {
+    const q = rosterSearch.trim().toLowerCase()
+    if (!q) return roster
+    return roster.filter((m) => {
+      const code = (m.memberCode ?? `HV-${m.memberId}`).toLowerCase()
+      return m.memberName.toLowerCase().includes(q) || code.includes(q)
+    })
+  }, [roster, rosterSearch])
 
   const loadMemberData = useCallback(
     async (signal?: AbortSignal) => {
@@ -396,9 +425,7 @@ export function CoachMemberProfilePage({
   return (
     <CoachPortalLayout
       activeNav="member-profile"
-      badgeText="HỒ SƠ HỌC VIÊN TRONG LỚP"
-      title="Hồ sơ học viên & Theo dõi tiến độ"
-      subtitle="Xem mục tiêu, cảnh báo sức khỏe PAR-Q+, viết nhận xét tiến độ và ghi nhận chỉ số cơ thể cho học viên."
+      title="Hồ Sơ Học Viên"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
@@ -409,44 +436,7 @@ export function CoachMemberProfilePage({
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-[20px]">
-        {/* Class & Member Selectors */}
-        <section className="flex flex-wrap items-end gap-[12px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
-          <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-            <span>Lớp học</span>
-            <select
-              value={selectedClassId}
-              onChange={(e) => {
-                const nextCid = e.target.value
-                const cls = classes.find((c) => String(c.id) === nextCid)
-                selectContext(nextCid, cls?.roster[0] ? String(cls.roster[0].memberId) : '')
-              }}
-              className="h-[38px] min-w-[240px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary"
-            >
-              {classes.map((cls) => (
-                <option key={cls.id} value={String(cls.id)}>
-                  {cls.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-            <span>Học viên trong lớp</span>
-            <select
-              value={selectedMemberId}
-              onChange={(e) => selectContext(selectedClassId, e.target.value)}
-              className="h-[38px] min-w-[240px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary"
-            >
-              {(selectedClass?.roster ?? []).map((m) => (
-                <option key={m.memberId} value={String(m.memberId)}>
-                  {m.memberName} ({m.memberCode ?? `HV-${m.memberId}`})
-                </option>
-              ))}
-            </select>
-          </label>
-        </section>
-
+      <div className="flex flex-col gap-5">
         {listError && (
           <InlineBanner
             variant="error"
@@ -459,149 +449,385 @@ export function CoachMemberProfilePage({
             }}
           />
         )}
-        {memberLoadError && (
-          <InlineBanner
-            variant="error"
-            title="Không tải được hồ sơ học viên"
-            description={memberLoadError}
-            actionLabel="Thử lại"
-            onAction={() => setReloadTick((t) => t + 1)}
-          />
-        )}
-        {memberLoading && !memberLoadError && (
-          <p role="status" className="font-sans text-[13px] text-text-muted">
-            Đang tải hồ sơ học viên...
-          </p>
-        )}
-        {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
 
-        {/* Member Summary & PAR-Q+ Warning Banner */}
-        {profile && (
-          <section className="flex flex-col gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
-            <div className="flex flex-wrap items-start justify-between gap-[12px]">
-              <div>
-                <h2 className="font-display text-[24px] font-bold uppercase text-text-primary">
-                  {profile.fullName}{' '}
-                  <span className="font-mono text-[14px] text-brand-orange">
-                    ({profile.memberCode ?? `HV-${profile.memberId}`})
-                  </span>
-                </h2>
-                <p className="mt-[4px] font-sans text-[13px] text-text-secondary">
-                  {formatGenderVn(profile.gender)} · {profile.age ? `${profile.age} tuổi` : '—'} · Mục tiêu:{' '}
-                  <strong className="text-text-primary">
-                    {profile.trainingGoal ?? 'Chưa cập nhật'}
-                  </strong>
-                </p>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+          {/* Left Column — Class & Student Roster Panel */}
+          <aside className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md lg:sticky lg:top-6">
+            {/* Class selector & Roster search */}
+            <div className="flex flex-col gap-3 border-b border-white/[0.07] p-4">
+              <label className="flex flex-col gap-1.5 font-sans text-[12px] font-medium text-text-secondary">
+                <span>Lớp học</span>
+                <Select
+                  value={selectedClassId}
+                  disabled={classesLoading || classes.length === 0}
+                  onChange={(e) => {
+                    const nextCid = e.target.value
+                    const cls = classes.find((c) => String(c.id) === nextCid)
+                    setRosterSearch('')
+                    selectContext(nextCid, cls?.roster[0] ? String(cls.roster[0].memberId) : '')
+                  }}
+                  className="h-[38px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                >
+                  {classes.length === 0 ? (
+                    <option value="">
+                      {classesLoading ? 'Đang tải lớp học...' : 'Chưa có lớp phụ trách'}
+                    </option>
+                  ) : (
+                    classes.map((cls) => (
+                      <option key={cls.id} value={String(cls.id)}>
+                        {cls.name}
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </label>
+
+              {/* Accessible native fallback select synced with roster for keyboard/automation compatibility */}
+              <label className="sr-only">
+                <span>Học viên trong lớp</span>
+                <select
+                  tabIndex={-1}
+                  value={selectedMemberId}
+                  onChange={(e) => selectContext(selectedClassId, e.target.value)}
+                >
+                  {roster.map((m) => (
+                    <option key={m.memberId} value={String(m.memberId)}>
+                      {m.memberName} ({m.memberCode ?? `HV-${m.memberId}`})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={rosterSearch}
+                  onChange={(e) => setRosterSearch(e.target.value)}
+                  placeholder="Tìm học viên theo tên, mã HV..."
+                  aria-label="Tìm học viên theo tên hoặc mã học viên"
+                  disabled={classesLoading || roster.length === 0}
+                  className="h-[36px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] pr-8 pl-8 font-sans text-[12.5px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                />
+                {rosterSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setRosterSearch('')}
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    className="absolute top-1/2 right-2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text-primary"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </div>
-              {latestMeasurement && (
-                <div className="flex gap-[12px] font-sans text-[12px]">
-                  <div className="rounded-[6px] border border-border-default bg-bg-elevated px-[12px] py-[8px]">
-                    <span className="text-text-muted">BMI: </span>
-                    <strong className="font-mono text-brand-orange">
-                      {latestMeasurement.bmi ?? '—'}
-                    </strong>
-                  </div>
-                  <div className="rounded-[6px] border border-border-default bg-bg-elevated px-[12px] py-[8px]">
-                    <span className="text-text-muted">Eo/Hông: </span>
-                    <strong className="font-mono text-emerald-400">
-                      {latestMeasurement.waistHipRatio ?? '—'}
-                    </strong>
-                  </div>
-                </div>
+            </div>
+
+            {/* Roster header */}
+            <div className="flex items-center justify-between border-b border-white/[0.06] bg-white/[0.015] px-4 py-2.5">
+              <span className="font-sans text-[12px] font-semibold tabular-nums text-text-secondary">
+                Học viên ({roster.length})
+              </span>
+              {rosterSearch.trim() && roster.length > 0 && (
+                <span className="font-sans text-[11px] tabular-nums text-text-muted">
+                  {filteredRoster.length} kết quả
+                </span>
               )}
             </div>
 
-            {canViewInjury && (
-              <>
-                {profile.hasHealthFlag ? (
-                  <InlineBanner
-                    variant="warning"
-                    title="CẢNH BÁO SỨC KHỎE PAR-Q+"
-                    description={`${profile.healthNote || 'Học viên có câu trả lời "Có" trong bảng sàng lọc PAR-Q+.'}${profile.injuryNote ? ` Ghi chú chấn thương: ${profile.injuryNote}` : ''}`}
-                  />
-                ) : profile.injuryNote ? (
-                  <InlineBanner
-                    variant="info"
-                    title="Ghi chú chấn thương"
-                    description={profile.injuryNote}
-                  />
-                ) : null}
-
-                <details
-                  className="rounded-[6px] border border-border-default bg-bg-elevated p-[14px]"
-                  data-testid="parq-details"
+            {/* Roster body */}
+            <div className="max-h-[340px] overflow-y-auto p-2 lg:max-h-[calc(100vh-260px)]">
+              {classesLoading ? (
+                <div className="flex flex-col gap-1.5 p-1" aria-label="Đang tải danh sách học viên">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div
+                      key={idx}
+                      className="flex animate-pulse items-center gap-3 rounded-lg px-2.5 py-2"
+                    >
+                      <div className="h-9 w-9 shrink-0 rounded-full bg-white/[0.07]" />
+                      <div className="flex flex-1 flex-col gap-1.5">
+                        <div className="h-3.5 w-3/4 rounded bg-white/[0.08]" />
+                        <div className="h-2.5 w-1/3 rounded bg-white/[0.05]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : classes.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                  <Users className="h-6 w-6 text-text-muted/70" aria-hidden="true" />
+                  <p className="font-sans text-[12.5px] text-text-muted">
+                    Chưa có lớp học nào được phân công.
+                  </p>
+                </div>
+              ) : roster.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                  <Users className="h-6 w-6 text-text-muted/70" aria-hidden="true" />
+                  <p className="font-sans text-[12.5px] text-text-muted">
+                    Lớp này chưa có học viên đăng ký.
+                  </p>
+                </div>
+              ) : filteredRoster.length === 0 ? (
+                <div className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
+                  <Search className="h-5 w-5 text-text-muted/70" aria-hidden="true" />
+                  <p className="font-sans text-[12.5px] text-text-muted">
+                    Không tìm thấy học viên phù hợp.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRosterSearch('')}
+                    className="cursor-pointer font-sans text-[12px] font-medium text-brand-orange hover:underline"
+                  >
+                    Xóa tìm kiếm
+                  </button>
+                </div>
+              ) : (
+                <ul
+                  role="listbox"
+                  aria-label="Danh sách học viên trong lớp"
+                  className="flex flex-col gap-1"
                 >
-                  <summary className="cursor-pointer font-sans text-[13px] font-semibold text-text-primary">
-                    Chi tiết 9 câu sàng lọc sức khỏe PAR-Q+
-                  </summary>
-                  <ol className="mt-[12px] flex flex-col gap-[8px]">
-                    {PAR_Q_QUESTIONS.map((item, index) => {
-                      const answer = profile.healthDeclaration?.[index]
-                      const label =
-                        answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời / không áp dụng'
-                      return (
-                        <li
-                          key={item.key}
-                          className="flex flex-wrap items-start justify-between gap-[8px] font-sans text-[13px] leading-[1.5] text-text-secondary"
+                  {filteredRoster.map((m) => {
+                    const memberIdStr = String(m.memberId)
+                    const isSelected = memberIdStr === selectedMemberId
+                    const code = m.memberCode ?? `HV-${m.memberId}`
+                    return (
+                      <li key={m.memberId} role="presentation">
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => selectContext(selectedClassId, memberIdStr)}
+                          className={`relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                            isSelected
+                              ? 'border-brand-orange/45 bg-brand-orange/10'
+                              : 'border-transparent bg-transparent hover:border-white/[0.07] hover:bg-white/[0.03]'
+                          }`}
                         >
-                          <span>
-                            {index + 1}. {item.question}
+                          {isSelected && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-brand-orange"
+                            />
+                          )}
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-[12px] font-bold tracking-wide ${
+                              isSelected
+                                ? 'bg-brand-orange/20 text-brand-orange'
+                                : 'bg-white/[0.06] text-text-secondary'
+                            }`}
+                          >
+                            {getInitials(m.memberName)}
                           </span>
-                          <strong className={answer === true ? 'text-status-warning' : 'text-text-primary'}>
-                            {label}
-                          </strong>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                </details>
-              </>
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="flex items-center gap-1.5">
+                              <span
+                                className={`truncate font-sans text-[13px] font-semibold ${
+                                  isSelected ? 'text-text-primary' : 'text-text-primary/90'
+                                }`}
+                              >
+                                {m.memberName}
+                              </span>
+                              {canViewInjury && m.hasHealthFlag && (
+                                <AlertTriangle
+                                  className="h-3.5 w-3.5 shrink-0 text-status-warning"
+                                  aria-label="Có cảnh báo sức khỏe PAR-Q+"
+                                />
+                              )}
+                            </span>
+                            <span className="truncate font-mono text-[11px] tabular-nums text-text-muted">
+                              {code}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          </aside>
+
+          {/* Right Column — Student Detail Workspace */}
+          <div className="flex min-w-0 flex-col gap-5">
+            {memberLoadError && (
+              <InlineBanner
+                variant="error"
+                title="Không tải được hồ sơ học viên"
+                description={memberLoadError}
+                actionLabel="Thử lại"
+                onAction={() => setReloadTick((t) => t + 1)}
+              />
             )}
-          </section>
-        )}
+            {memberLoading && !memberLoadError && (
+              <DetailPanelSkeleton sections={3} label="Đang tải hồ sơ học viên..." />
+            )}
+            {errorMsg && (
+              <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />
+            )}
 
-        {/* Sub-tabs */}
-        <div className="flex gap-[8px]">
-          <button
-            type="button"
-            onClick={() => setActiveTab('notes')}
-            className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
-              activeTab === 'notes'
-                ? 'bg-brand-orange text-text-inverse'
-                : 'border border-border-default bg-bg-surface text-text-secondary'
-            }`}
-          >
-            Nhận xét tiến độ ({notes.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('measurements')}
-            className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase ${
-              activeTab === 'measurements'
-                ? 'bg-brand-orange text-text-inverse'
-                : 'border border-border-default bg-bg-surface text-text-secondary'
-            }`}
-          >
-            Chỉ số cơ thể ({measurements.length})
-          </button>
-        </div>
+            {!classesLoading && !memberLoading && !memberLoadError && !selectedMemberId && (
+              <section className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-14 text-center backdrop-blur-md">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.05] text-text-muted">
+                  <UserRound className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <p className="font-sans text-[14px] font-medium text-text-primary">
+                  {classes.length === 0
+                    ? 'Chưa có lớp học nào được phân công'
+                    : roster.length === 0
+                      ? 'Lớp học hiện tại chưa có học viên'
+                      : 'Chọn một học viên để xem hồ sơ'}
+                </p>
+                <p className="max-w-sm font-sans text-[12.5px] text-text-muted">
+                  {roster.length > 0
+                    ? 'Nhấn vào tên học viên ở danh sách bên trái để xem thông tin sức khỏe PAR-Q+, nhận xét tiến độ và chỉ số cơ thể.'
+                    : 'Khi có học viên đăng ký vào lớp, danh sách sẽ hiển thị ở cột bên trái.'}
+                </p>
+              </section>
+            )}
 
-        {/* TAB 1: PROGRESS NOTES */}
-        {activeTab === 'notes' && (
-          <section className="flex flex-col gap-[16px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
+            {/* Member Summary & PAR-Q+ Warning Banner */}
+            {profile && (
+              <motion.section
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24 }}
+                className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
+                      {profile.fullName}{' '}
+                      <span className="whitespace-nowrap font-mono text-[13px] text-[#ff7a00]">
+                        ({profile.memberCode ?? `HV-${profile.memberId}`})
+                      </span>
+                    </h2>
+                    <p className="mt-1 font-sans text-[13px] text-text-secondary">
+                      {formatGenderVn(profile.gender)} · {profile.age ? `${profile.age} tuổi` : '—'} · Mục tiêu:{' '}
+                      <strong className="text-text-primary">
+                        {profile.trainingGoal ?? 'Chưa cập nhật'}
+                      </strong>
+                    </p>
+                  </div>
+                  {latestMeasurement && (
+                    <div className="inline-grid shrink-0 grid-cols-2 divide-x divide-white/[0.07] rounded-lg border border-white/[0.08] bg-[#0b0d12] font-sans text-[12px]">
+                      <div className="flex flex-col gap-0.5 whitespace-nowrap px-3.5 py-2">
+                        <span className="text-[11px] text-text-muted">BMI</span>
+                        <strong className="font-display text-[16px] font-bold tabular-nums text-[#ff7a00]">
+                          {latestMeasurement.bmi ?? '—'}
+                        </strong>
+                      </div>
+                      <div className="flex flex-col gap-0.5 whitespace-nowrap px-3.5 py-2">
+                        <span className="text-[11px] text-text-muted">Eo/Hông</span>
+                        <strong className="font-display text-[16px] font-bold tabular-nums text-emerald-400">
+                          {latestMeasurement.waistHipRatio ?? '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {canViewInjury && (
+                  <>
+                    {profile.hasHealthFlag ? (
+                      <InlineBanner
+                        variant="warning"
+                        title="CẢNH BÁO SỨC KHỎE PAR-Q+"
+                        description={`${profile.healthNote || 'Học viên có câu trả lời "Có" trong bảng sàng lọc PAR-Q+.'}${profile.injuryNote ? ` Ghi chú chấn thương: ${profile.injuryNote}` : ''}`}
+                      />
+                    ) : profile.injuryNote ? (
+                      <InlineBanner
+                        variant="info"
+                        title="Ghi chú chấn thương"
+                        description={profile.injuryNote}
+                      />
+                    ) : null}
+
+                    <details
+                      className="rounded-lg border border-white/[0.07] bg-[#121318]/90 p-3.5"
+                      data-testid="parq-details"
+                    >
+                      <summary className="cursor-pointer font-sans text-[13px] font-semibold text-text-primary">
+                        Chi tiết 9 câu sàng lọc sức khỏe PAR-Q+
+                      </summary>
+                      <ol className="mt-3 flex flex-col gap-2">
+                        {PAR_Q_QUESTIONS.map((item, index) => {
+                          const answer = profile.healthDeclaration?.[index]
+                          const label =
+                            answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời / không áp dụng'
+                          return (
+                            <li
+                              key={item.key}
+                              className="flex flex-wrap items-start justify-between gap-2 font-sans text-[13px] leading-[1.5] text-text-secondary"
+                            >
+                              <span>
+                                {index + 1}. {item.question}
+                              </span>
+                              <strong className={answer === true ? 'text-status-warning' : 'text-text-primary'}>
+                                {label}
+                              </strong>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    </details>
+                  </>
+                )}
+              </motion.section>
+            )}
+
+            {/* Sub-tabs */}
+            {selectedMemberId && (
+              <div className="inline-flex flex-wrap gap-1 self-start rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('notes')}
+                  className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+                    activeTab === 'notes'
+                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+                  }`}
+                >
+                  Nhận xét tiến độ ({notes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('measurements')}
+                  className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+                    activeTab === 'measurements'
+                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+                  }`}
+                >
+                  Chỉ số cơ thể ({measurements.length})
+                </button>
+              </div>
+            )}
+
+            {/* TAB 1: PROGRESS NOTES */}
+            {selectedMemberId && activeTab === 'notes' && (
+          <motion.section
+            key="notes"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+          >
             {canWriteProgressNote ? (
             <form
               onSubmit={(e) => {
                 void handleAddNote(e)
               }}
-              className="flex flex-col gap-[10px]"
+              className="flex flex-col gap-2.5"
             >
               <textarea
                 rows={3}
                 value={newNoteContent}
                 onChange={(e) => setNewNoteContent(e.target.value)}
                 placeholder="Viết nhận xét tiến độ cho học viên..."
-                className="rounded-[6px] border border-border-default bg-bg-elevated p-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
               />
               <div className="flex justify-end">
                 <Button
@@ -622,25 +848,25 @@ export function CoachMemberProfilePage({
             )}
 
             {notes.length === 0 ? (
-              <p className="py-[16px] text-center font-sans text-[13px] text-text-muted">
+              <p className="py-4 text-center font-sans text-[13px] text-text-muted">
                 Chưa có nhận xét tiến độ nào cho học viên này.
               </p>
             ) : (
-              <ul className="flex flex-col gap-[10px]">
+              <ul className="flex flex-col gap-2.5">
                 {notes.map((n) => (
                   <li
                     key={n.id}
-                    className="flex flex-col gap-[8px] rounded-[6px] border border-border-default bg-bg-elevated p-[14px]"
+                    className="flex flex-col gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 transition-colors hover:border-white/[0.12]"
                   >
                     {editingNoteId === n.id ? (
-                      <div className="flex flex-col gap-[8px]">
+                      <div className="flex flex-col gap-2">
                         <textarea
                           rows={2}
                           value={editingNoteContent}
                           onChange={(e) => setEditingNoteContent(e.target.value)}
-                          className="rounded-[4px] border border-border-default bg-bg-surface p-[8px] font-sans text-[13px] text-text-primary"
+                          className="rounded-md border border-white/[0.09] bg-[#0b0d12] p-2.5 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                         />
-                        <div className="flex justify-end gap-[8px]">
+                        <div className="flex justify-end gap-2">
                           <Button
                             type="button"
                             variant="secondary"
@@ -664,32 +890,35 @@ export function CoachMemberProfilePage({
                         <p className="whitespace-pre-wrap font-sans text-[13px] text-text-primary">
                           {n.content}
                         </p>
-                        <div className="flex flex-wrap items-center justify-between gap-[8px] text-[11px] text-text-muted">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
                           <span>
-                            {n.coachName} · <time dateTime={n.createdAt}>{formatDateTimeVn(n.createdAt)}</time>
+                            {n.coachName} ·{' '}
+                            <time dateTime={n.createdAt} className="whitespace-nowrap tabular-nums">
+                              {formatDateTimeVn(n.createdAt)}
+                            </time>
                           </span>
                           {canModifyNote(n) ? (
-                            <div className="flex gap-[8px]">
+                            <div className="flex gap-2">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setEditingNoteId(n.id)
                                   setEditingNoteContent(n.content)
                                 }}
-                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-brand-orange hover:underline"
+                                className="inline-flex min-h-[36px] cursor-pointer items-center whitespace-nowrap px-2 font-semibold text-[#ff7a00] hover:underline"
                               >
                                 Sửa
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeletingNoteId(n.id)}
-                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-rose-400 hover:underline"
+                                className="inline-flex min-h-[36px] cursor-pointer items-center whitespace-nowrap px-2 font-semibold text-rose-400 hover:underline"
                               >
                                 Xóa
                               </button>
                             </div>
                           ) : (
-                            <span>
+                            <span className="whitespace-nowrap">
                               {String(n.coachId) === String(session?.user.id)
                                 ? 'Đã khóa sau 24 giờ'
                                 : 'Chỉ tác giả được sửa'}
@@ -702,46 +931,51 @@ export function CoachMemberProfilePage({
                 ))}
               </ul>
             )}
-          </section>
+          </motion.section>
         )}
 
         {/* TAB 2: BODY MEASUREMENTS */}
-        {activeTab === 'measurements' && (
-          <section className="flex flex-col gap-[20px] rounded-[8px] border border-border-default bg-bg-surface p-[20px]">
+        {selectedMemberId && activeTab === 'measurements' && (
+          <motion.section
+            key="measurements"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+          >
             {canRecordHealth ? (
             <form
               onSubmit={(e) => {
                 void handleSaveMeasurement(e)
               }}
-              className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px] sm:grid-cols-3 lg:grid-cols-4"
+              className="grid grid-cols-1 gap-3 rounded-lg border border-white/[0.07] bg-[#121318]/90 p-4 sm:grid-cols-3 lg:grid-cols-4"
             >
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+              <label className="flex flex-col gap-1 font-sans text-[12px] text-text-secondary">
                 <span>Ngày đo *</span>
-                <input
-                  type="date"
+                <DatePicker
                   value={measureForm.measuredOn}
                   max={todayIso()}
                   onChange={(e) => setMeasureForm((f) => ({ ...f, measuredOn: e.target.value }))}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
+                  className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                 />
               </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+              <label className="flex flex-col gap-1 font-sans text-[12px] text-text-secondary">
                 <span>Phương pháp</span>
-                <select
+                <Select
                   value={measureForm.method}
                   onChange={(e) => setMeasureForm((f) => ({ ...f, method: e.target.value }))}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
+                  className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                 >
                   <option value="BODY_COMPOSITION">Máy đo thành phần cơ thể</option>
                   <option value="SCALE">Cân thông thường</option>
                   <option value="TAPE">Thước dây</option>
                   <option value="OTHER">Khác</option>
-                </select>
+                </Select>
               </label>
               {MEASUREMENT_FIELDS.map((field) => (
                 <label
                   key={field.key}
-                  className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary"
+                  className="flex flex-col gap-1 font-sans text-[12px] text-text-secondary"
                 >
                   <span>
                     {field.label} ({field.unit})
@@ -755,7 +989,7 @@ export function CoachMemberProfilePage({
                     onChange={(e) =>
                       setMeasureForm((f) => ({ ...f, [field.key]: e.target.value }))
                     }
-                    className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary aria-[invalid=true]:border-status-danger"
+                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 text-[13px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none aria-[invalid=true]:border-status-danger"
                   />
                   {measureErrors[field.key] && (
                     <span role="alert" className="text-[12px] text-status-danger">
@@ -764,14 +998,14 @@ export function CoachMemberProfilePage({
                   )}
                 </label>
               ))}
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary sm:col-span-3 lg:col-span-4">
+              <label className="flex flex-col gap-1 font-sans text-[12px] text-text-secondary sm:col-span-3 lg:col-span-4">
                 <span>Ghi chú</span>
                 <input
                   type="text"
                   maxLength={MEASUREMENT_NOTE_MAX}
                   value={measureForm.note}
                   onChange={(e) => setMeasureForm((f) => ({ ...f, note: e.target.value }))}
-                  className="h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[8px] text-[13px] text-text-primary"
+                  className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                 />
               </label>
               {measureErrors.form && (
@@ -807,83 +1041,86 @@ export function CoachMemberProfilePage({
                 Chưa có lịch sử đo chỉ số cơ thể.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left font-sans text-[13px]">
-                  <thead>
-                    <tr className="border-b border-border-default text-[11px] uppercase text-text-muted">
-                      <th className="py-[8px] pr-[10px]">Ngày đo</th>
-                      <th className="py-[8px] px-[8px]">Cân nặng</th>
-                      <th className="py-[8px] px-[8px]">BMI</th>
-                      <th className="py-[8px] px-[8px]">Mỡ %</th>
-                      <th className="py-[8px] px-[8px]">Eo/Hông</th>
-                      <th className="py-[8px] px-[8px]">Chỉ số khác</th>
-                      <th className="py-[8px] pl-[8px] text-right">Thao tác (24h)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-default">
-                    {measurements.map((m) => (
-                      <tr key={m.id}>
-                        <td className="py-[10px] pr-[10px] font-mono text-text-primary">
-                          {formatDateVn(m.measuredOn)}
-                        </td>
-                        <td className="py-[10px] px-[8px] text-text-secondary">
-                          {m.weightKg ? `${m.weightKg} kg` : '—'}
-                        </td>
-                        <td className="py-[10px] px-[8px] font-semibold text-brand-orange">
-                          {m.bmi ?? '—'}
-                        </td>
-                        <td className="py-[10px] px-[8px] text-text-secondary">
-                          {m.bodyFatPct ? `${m.bodyFatPct}%` : '—'}
-                        </td>
-                        <td className="py-[10px] px-[8px] text-text-secondary">
-                          {m.waistHipRatio ?? '—'}
-                        </td>
-                        <td className="py-[10px] px-[8px] text-[12px] text-text-secondary">
-                          {MEASUREMENT_FIELDS.filter(
-                            (f) =>
-                              !['weightKg', 'bodyFatPct'].includes(f.key) &&
-                              m[f.key] !== null &&
-                              m[f.key] !== undefined,
-                          )
-                            .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
-                            .join(' · ') || '—'}
-                        </td>
-                        <td className="py-[10px] pl-[8px] text-right">
-                          {!canRecordHealth ? (
-                            <span className="text-[11px] text-text-muted">Chỉ xem</span>
-                          ) : m.canEdit ? (
-                            <div className="flex justify-end gap-[8px]">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingMeasureId(m.id)
-                                  setMeasureForm(measurementFormFrom(m))
-                                  setMeasureErrors({})
-                                }}
-                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-brand-orange hover:underline"
-                              >
-                                Sửa
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletingMeasureId(m.id)}
-                                className="inline-flex min-h-[36px] cursor-pointer items-center px-[8px] font-semibold text-rose-400 hover:underline"
-                              >
-                                Xóa
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-text-muted">Đã khóa (&gt;24h)</span>
-                          )}
-                        </td>
+              <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left font-sans text-[13px]">
+                    <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
+                      <tr>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày đo</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Cân nặng</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">BMI</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Mỡ %</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Eo/Hông</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Chỉ số khác</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác (24h)</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {measurements.map((m) => (
+                        <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
+                          <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums text-text-primary">
+                            {formatDateVn(m.measuredOn)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                            {m.weightKg ? `${m.weightKg} kg` : '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-[#ff7a00]">
+                            {m.bmi ?? '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                            {m.bodyFatPct ? `${m.bodyFatPct}%` : '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                            {m.waistHipRatio ?? '—'}
+                          </td>
+                          <td className="min-w-[180px] px-4 py-3 text-[12px] text-text-secondary">
+                            {MEASUREMENT_FIELDS.filter(
+                              (f) =>
+                                !['weightKg', 'bodyFatPct'].includes(f.key) &&
+                                m[f.key] !== null &&
+                                m[f.key] !== undefined,
+                            )
+                              .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
+                              .join(' · ') || '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
+                            {!canRecordHealth ? (
+                              <span className="text-[11px] text-text-muted">Chỉ xem</span>
+                            ) : m.canEdit ? (
+                              <TableActionGroup>
+                                <TableIconAction
+                                  label="Sửa"
+                                  aria-label="Sửa"
+                                  icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                                  onClick={() => {
+                                    setEditingMeasureId(m.id)
+                                    setMeasureForm(measurementFormFrom(m))
+                                    setMeasureErrors({})
+                                  }}
+                                />
+                                <TableIconAction
+                                  label="Xóa"
+                                  aria-label="Xóa"
+                                  tone="danger"
+                                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                                  onClick={() => setDeletingMeasureId(m.id)}
+                                />
+                              </TableActionGroup>
+                            ) : (
+                              <span className="text-[11px] text-text-muted">Đã khóa (&gt;24h)</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
-          </section>
+          </motion.section>
         )}
+          </div>
+        </div>
 
         <ConfirmDestructiveModal
           open={deletingNoteId !== null}

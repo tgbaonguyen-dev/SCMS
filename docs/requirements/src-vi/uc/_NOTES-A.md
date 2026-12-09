@@ -149,7 +149,7 @@
 - UC41: Giờ mở cửa nhập theo 7 dòng từ Thứ Hai đến Chủ nhật, mỗi dòng có Giờ mở, Giờ đóng và ô "Nghỉ". Mỗi ngày chỉ có một khung giờ.
 - UC41: Giờ chốt điểm danh cấu hình dạng HH:mm trong ngày diễn ra buổi. Tác vụ "Chốt điểm danh" (mặc định 00:00) phải chạy theo giá trị này.
 - UC42: Huấn luyện viên mở buổi từ "Lịch dạy", Lễ tân mở từ lịch toàn trung tâm. Danh sách điểm danh có ảnh và mã thành viên.
-- UC42: Lưu nhiều lần trước hạn chốt thì hệ thống giữ người ghi cuối và thời điểm ghi cuối cho từng học viên.
+- UC42: Lưu nhiều lần trước hạn chốt thì hệ thống giữ người ghi cuối và thời điểm ghi cuối cho từng học viên. Khi chốt buổi, hệ thống lưu Vắng cho học viên chưa đánh dấu, để trống người ghi và lưu thời điểm chốt. Khi Quản lý sửa sau chốt, hệ thống ghi nhận người sửa.
 - UC43: Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo.
 - UC43: Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh.
 - UC43: Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi.

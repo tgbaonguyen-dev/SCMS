@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton, Skeleton } from '@/components/ui/Skeleton'
 import { TextField } from '@/components/ui/TextField'
 import { env } from '@/config/env'
 import { canAccessPortalRoute, isAccessDenied } from '@/config/portalAccess'
@@ -29,8 +31,8 @@ import {
 } from '@/lib/uploads/imageUpload'
 
 const editAccess = { role: USER_ROLE.Coach, permission: 'coach_profile.edit_own' } as const
-const fieldLabel = 'text-[13px] font-medium text-text-primary'
-const fieldBox = 'w-full rounded-[4px] border border-border-strong bg-bg-surface px-3.5 py-3 text-sm leading-relaxed'
+const fieldLabel = 'text-[13px] font-medium text-text-secondary'
+const fieldBox = 'w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-3 text-sm leading-relaxed'
 
 interface Draft {
   avatarUrl: string | null
@@ -219,174 +221,198 @@ export function CoachProfilePage({ userId }: { userId: string }) {
   }
 
   return (
-    <section className="flex flex-col items-start gap-6">
-      <header className="space-y-1">
-        <h1 className="font-display text-[28px] font-bold uppercase leading-tight sm:text-[40px]">
-          Hồ sơ công khai của tôi
+    <section className="flex flex-col items-start gap-5">
+      <header className="w-full border-b border-white/[0.08] pb-3.5">
+        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+          Hồ Sơ HLV
         </h1>
-        <p className="text-sm text-text-secondary">
-          Hiển thị trên trang Đội ngũ Huấn luyện viên và Chi tiết lớp.
-        </p>
       </header>
 
-      <div className="flex w-full max-w-[700px] flex-col gap-[18px] rounded-[4px] border border-border-default bg-bg-surface p-4 sm:p-7">
-        {loadError ? (
-          <InlineBanner variant="error" title="Không thể tải hồ sơ" description={loadError}
-            actionLabel="Thử lại" onAction={retry} />
-        ) : !profile ? (
-          <p role="status" className="text-sm text-text-secondary">Đang tải hồ sơ…</p>
-        ) : (
-          <>
-            <p data-testid="coach-rating" className="text-sm text-text-secondary">
-              {reviewSummary === undefined
-                ? 'Đang tải điểm đánh giá…'
-                : reviewSummary === null
-                  ? 'Chưa tải được điểm đánh giá.'
-                  : isCoachRatingAuthorized(reviewSummary) && reviewSummary.avgCoachRating != null
-                    ? `Điểm đánh giá trung bình của bạn: ${formatRatingVi(reviewSummary.avgCoachRating)} / 5,0 (${reviewSummary.reviewCount} lượt đánh giá ẩn danh)`
-                    : RATING_UNAVAILABLE_TEXT}
-            </p>
-            <div className="flex items-center gap-4">
-              {(draft ? draft.avatarUrl : profile.avatarUrl) && (
-                <img
-                  src={resolveUploadedImageUrl(draft ? draft.avatarUrl : profile.avatarUrl)}
-                  alt=""
-                  className="size-14 rounded-full object-cover"
-                />
-              )}
-              <p className="min-w-0 break-words font-semibold">{profile.fullName}</p>
-            </div>
-            {permissionFailed && (
-              <InlineBanner variant="warning" title="Chưa xác minh được quyền chỉnh sửa"
-                description="Bạn vẫn có thể xem hồ sơ." actionLabel="Thử lại" onAction={retry} />
-            )}
-            {saved && (
-              <InlineBanner variant="success" title="Đã cập nhật hồ sơ Huấn luyện viên"
-                description="Thông tin hồ sơ đã được lưu." />
-            )}
-            {saveError && (
-              <InlineBanner variant="error" title="Không thể lưu hồ sơ" description={saveError} />
-            )}
-
-            {draft ? (
-              <form onSubmit={(event) => void save(event)} noValidate aria-busy={saving || uploadingAvatar}>
-                <fieldset disabled={saving || uploadingAvatar} className="flex min-w-0 flex-col gap-[18px]">
-                  <div className="flex flex-col gap-2">
-                    <span className={fieldLabel}>Ảnh hồ sơ Huấn luyện viên</span>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <label
-                        className={`inline-flex h-[40px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3.5 text-xs font-semibold uppercase tracking-[0.36px] text-text-primary transition-colors ${
-                          saving || uploadingAvatar
-                            ? 'cursor-not-allowed opacity-60'
-                            : 'cursor-pointer hover:border-brand-orange'
-                        }`}
-                      >
-                        {uploadingAvatar ? 'Đang tải ảnh…' : 'Tải ảnh hồ sơ'}
-                        <input
-                          type="file"
-                          accept={IMAGE_UPLOAD_ACCEPT}
-                          disabled={saving || uploadingAvatar}
-                          onChange={(event) => void handleAvatarUpload(event)}
-                          className="hidden"
-                        />
-                      </label>
-                      {draft.avatarUrl && (
-                        <Button
-                          variant="ghost"
-                          onClick={() => setDraft({ ...draft, avatarUrl: null })}
-                        >
-                          Xóa ảnh
-                        </Button>
-                      )}
-                      <span className="text-xs text-text-muted">JPG, PNG hoặc WEBP, tối đa 5 MB.</span>
-                    </div>
-                    {uploadError && (
-                      <p role="alert" className="text-xs text-status-danger">
-                        {uploadError}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label className={fieldLabel} htmlFor="coach-profile-bio">Giới thiệu ngắn</label>
-                    <textarea id="coach-profile-bio" rows={3} value={draft.bio}
-                      className={`${fieldBox} text-text-primary focus:border-brand-orange focus:outline-none`}
-                      aria-invalid={Boolean(errors.bio)}
-                      aria-describedby={errors.bio ? 'coach-profile-bio-error' : undefined}
-                      onChange={(event) => setDraft({ ...draft, bio: event.target.value })} />
-                    {errors.bio && <p role="alert" id="coach-profile-bio-error" className="text-xs text-status-danger">{errors.bio}</p>}
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
-                    <TextField label="Số năm kinh nghiệm" inputMode="numeric"
-                      value={draft.yearsExperience} error={errors.yearsExperience}
-                      onChange={(event) => setDraft({ ...draft, yearsExperience: event.target.value })} />
-                    <TextField label="Chuyên môn" value={draft.specialties} error={errors.specialties}
-                      onChange={(event) => setDraft({ ...draft, specialties: event.target.value })} />
-                  </div>
-                  <fieldset className="min-w-0 space-y-2" aria-describedby={errors.certifications ? 'coach-profile-certifications-error' : undefined}>
-                    <legend className={fieldLabel}>Chứng chỉ</legend>
-                    {draft.certifications.map(({ id, name }, index) => (
-                      <div key={id} className="flex items-end gap-2">
-                        <TextField label={`Chứng chỉ ${index + 1}`} value={name}
-                          onChange={(event) => setDraft({
-                            ...draft,
-                            certifications: draft.certifications.map((entry) =>
-                              entry.id === id ? { ...entry, name: event.target.value } : entry),
-                          })} />
-                        <Button variant="secondary" aria-label={`Xóa chứng chỉ ${index + 1}`}
-                          onClick={() => setDraft({
-                            ...draft, certifications: draft.certifications.filter((entry) => entry.id !== id),
-                          })}>
-                          Xóa
-                        </Button>
-                      </div>
-                    ))}
-                    {errors.certifications && (
-                      <p role="alert" id="coach-profile-certifications-error" className="text-xs text-status-danger">
-                        {errors.certifications}
-                      </p>
-                    )}
-                    <Button variant="secondary" disabled={draft.certifications.length >= 20}
-                      onClick={() => setDraft({
-                        ...draft, certifications: [...draft.certifications, { id: nextCertificateId.current++, name: '' }],
-                      })}>
-                      Thêm chứng chỉ
-                    </Button>
-                  </fieldset>
-                  <div className="flex flex-wrap gap-3">
-                    <Button type="submit" isLoading={saving} loadingText="Đang lưu…">Lưu hồ sơ công khai</Button>
-                    <Button variant="ghost" onClick={() => { setDraft(undefined); setSaveError('') }}>Hủy</Button>
-                  </div>
-                </fieldset>
-              </form>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24 }}
+        className="flex w-full max-w-[720px] flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-7"
+      >
+            {loadError ? (
+              <InlineBanner variant="error" title="Không thể tải hồ sơ" description={loadError}
+                actionLabel="Thử lại" onAction={retry} />
+            ) : !profile ? (
+              <DetailPanelSkeleton sections={2} label="Đang tải hồ sơ…" />
             ) : (
               <>
-                <dl className="space-y-[18px]">
-                  <div className="space-y-2">
-                    <dt className={fieldLabel}>Giới thiệu ngắn</dt>
-                    <dd className={`${fieldBox} whitespace-pre-wrap break-words text-text-secondary`}>{profile.bio || 'Chưa cập nhật'}</dd>
-                  </div>
-                  <div className="space-y-2">
-                    <dt className={fieldLabel}>Số năm kinh nghiệm &amp; Chuyên môn</dt>
-                    <dd className={`${fieldBox} break-words text-text-secondary`}>
-                      {[
-                        profile.yearsExperience === null ? null : `${profile.yearsExperience} năm kinh nghiệm`,
-                        profile.specialties,
-                      ].filter(Boolean).join(' · ') || 'Chưa cập nhật'}
-                    </dd>
-                  </div>
-                  <div className="space-y-2">
-                    <dt className={fieldLabel}>Chứng chỉ</dt>
-                    <dd className={`${fieldBox} break-words text-text-secondary`}>
-                      {profile.certifications.join(' · ') || 'Chưa cập nhật'}
-                    </dd>
-                  </div>
-                </dl>
-                {canEdit && <Button className="self-start" onClick={startEditing}>Sửa hồ sơ</Button>}
+                <div
+                  data-testid="coach-rating"
+                  className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 text-sm tabular-nums text-text-secondary"
+                >
+                  {reviewSummary === undefined ? (
+                    <div role="status" className="flex items-center">
+                      <span className="sr-only">Đang tải điểm đánh giá…</span>
+                      <Skeleton className="h-5 w-32" />
+                    </div>
+                  ) : reviewSummary === null ? (
+                    'Chưa tải được điểm đánh giá.'
+                  ) : isCoachRatingAuthorized(reviewSummary) && reviewSummary.avgCoachRating != null ? (
+                    `Điểm đánh giá trung bình của bạn: ${formatRatingVi(reviewSummary.avgCoachRating)} / 5,0 (${reviewSummary.reviewCount} lượt đánh giá ẩn danh)`
+                  ) : (
+                    RATING_UNAVAILABLE_TEXT
+                  )}
+                </div>
+                <div className="flex items-center gap-4">
+                  {(draft ? draft.avatarUrl : profile.avatarUrl) && (
+                    <img
+                      src={resolveUploadedImageUrl(draft ? draft.avatarUrl : profile.avatarUrl)}
+                      alt=""
+                      className="size-14 shrink-0 rounded-full border border-white/[0.1] object-cover"
+                    />
+                  )}
+                  <p className="min-w-0 break-words font-display text-[18px] font-bold text-text-primary">{profile.fullName}</p>
+                </div>
+                {permissionFailed && (
+                  <InlineBanner variant="warning" title="Chưa xác minh được quyền chỉnh sửa"
+                    description="Bạn vẫn có thể xem hồ sơ." actionLabel="Thử lại" onAction={retry} />
+                )}
+                {saved && (
+                  <InlineBanner variant="success" title="Đã cập nhật hồ sơ Huấn luyện viên"
+                    description="Thông tin hồ sơ đã được lưu." />
+                )}
+                {saveError && (
+                  <InlineBanner variant="error" title="Không thể lưu hồ sơ" description={saveError} />
+                )}
+
+                {draft ? (
+                  <motion.form
+                    key="edit"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
+                    onSubmit={(event) => void save(event)}
+                    noValidate
+                    aria-busy={saving || uploadingAvatar}
+                  >
+                    <fieldset disabled={saving || uploadingAvatar} className="flex min-w-0 flex-col gap-[18px]">
+                      <div className="flex flex-col gap-2">
+                        <span className={fieldLabel}>Ảnh hồ sơ Huấn luyện viên</span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label
+                            className={`inline-flex h-[40px] items-center justify-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-[#121318] px-3.5 text-xs font-semibold uppercase tracking-[0.04em] text-text-primary transition-colors ${
+                              saving || uploadingAvatar
+                                ? 'cursor-not-allowed opacity-60'
+                                : 'cursor-pointer hover:border-[#ff7a00]'
+                            }`}
+                          >
+                            {uploadingAvatar ? 'Đang tải ảnh…' : 'Tải ảnh hồ sơ'}
+                            <input
+                              type="file"
+                              accept={IMAGE_UPLOAD_ACCEPT}
+                              disabled={saving || uploadingAvatar}
+                              onChange={(event) => void handleAvatarUpload(event)}
+                              className="hidden"
+                            />
+                          </label>
+                          {draft.avatarUrl && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => setDraft({ ...draft, avatarUrl: null })}
+                            >
+                              Xóa ảnh
+                            </Button>
+                          )}
+                          <span className="text-xs text-text-muted">JPG, PNG hoặc WEBP, tối đa 5 MB.</span>
+                        </div>
+                        {uploadError && (
+                          <p role="alert" className="text-xs text-status-danger">
+                            {uploadError}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <label className={fieldLabel} htmlFor="coach-profile-bio">Giới thiệu ngắn</label>
+                        <textarea id="coach-profile-bio" rows={3} value={draft.bio}
+                          className={`${fieldBox} text-text-primary focus:border-[#ff7a00] focus:outline-none`}
+                          aria-invalid={Boolean(errors.bio)}
+                          aria-describedby={errors.bio ? 'coach-profile-bio-error' : undefined}
+                          onChange={(event) => setDraft({ ...draft, bio: event.target.value })} />
+                        {errors.bio && <p role="alert" id="coach-profile-bio-error" className="text-xs text-status-danger">{errors.bio}</p>}
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
+                        <TextField label="Số năm kinh nghiệm" inputMode="numeric"
+                          value={draft.yearsExperience} error={errors.yearsExperience}
+                          onChange={(event) => setDraft({ ...draft, yearsExperience: event.target.value })} />
+                        <TextField label="Chuyên môn" value={draft.specialties} error={errors.specialties}
+                          onChange={(event) => setDraft({ ...draft, specialties: event.target.value })} />
+                      </div>
+                      <fieldset className="min-w-0 space-y-2" aria-describedby={errors.certifications ? 'coach-profile-certifications-error' : undefined}>
+                        <legend className={fieldLabel}>Chứng chỉ</legend>
+                        {draft.certifications.map(({ id, name }, index) => (
+                          <div key={id} className="flex items-end gap-2">
+                            <TextField label={`Chứng chỉ ${index + 1}`} value={name}
+                              onChange={(event) => setDraft({
+                                ...draft,
+                                certifications: draft.certifications.map((entry) =>
+                                  entry.id === id ? { ...entry, name: event.target.value } : entry),
+                              })} />
+                            <Button variant="secondary" aria-label={`Xóa chứng chỉ ${index + 1}`}
+                              onClick={() => setDraft({
+                                ...draft, certifications: draft.certifications.filter((entry) => entry.id !== id),
+                              })}>
+                              Xóa
+                            </Button>
+                          </div>
+                        ))}
+                        {errors.certifications && (
+                          <p role="alert" id="coach-profile-certifications-error" className="text-xs text-status-danger">
+                            {errors.certifications}
+                          </p>
+                        )}
+                        <Button variant="secondary" disabled={draft.certifications.length >= 20}
+                          onClick={() => setDraft({
+                            ...draft, certifications: [...draft.certifications, { id: nextCertificateId.current++, name: '' }],
+                          })}>
+                          Thêm chứng chỉ
+                        </Button>
+                      </fieldset>
+                      <div className="flex flex-wrap gap-3">
+                        <Button type="submit" isLoading={saving} loadingText="Đang lưu…">Lưu hồ sơ công khai</Button>
+                        <Button variant="ghost" onClick={() => { setDraft(undefined); setSaveError('') }}>Hủy</Button>
+                      </div>
+                    </fieldset>
+                  </motion.form>
+                ) : (
+                  <motion.div
+                    key="view"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="flex flex-col gap-[18px]"
+                  >
+                    <dl className="space-y-[18px]">
+                      <div className="space-y-2">
+                        <dt className={fieldLabel}>Giới thiệu ngắn</dt>
+                        <dd className={`${fieldBox} whitespace-pre-wrap break-words text-text-secondary`}>{profile.bio || 'Chưa cập nhật'}</dd>
+                      </div>
+                      <div className="space-y-2">
+                        <dt className={fieldLabel}>Số năm kinh nghiệm &amp; Chuyên môn</dt>
+                        <dd className={`${fieldBox} break-words text-text-secondary`}>
+                          {[
+                            profile.yearsExperience === null ? null : `${profile.yearsExperience} năm kinh nghiệm`,
+                            profile.specialties,
+                          ].filter(Boolean).join(' · ') || 'Chưa cập nhật'}
+                        </dd>
+                      </div>
+                      <div className="space-y-2">
+                        <dt className={fieldLabel}>Chứng chỉ</dt>
+                        <dd className={`${fieldBox} break-words text-text-secondary`}>
+                          {profile.certifications.join(' · ') || 'Chưa cập nhật'}
+                        </dd>
+                      </div>
+                    </dl>
+                    {canEdit && <Button className="self-start" onClick={startEditing}>Sửa hồ sơ</Button>}
+                  </motion.div>
+                )}
               </>
             )}
-          </>
-        )}
-      </div>
+      </motion.div>
     </section>
   )
 }

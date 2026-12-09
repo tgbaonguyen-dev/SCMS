@@ -489,7 +489,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       if (preview.exceedsCap) {
         return {
           ok: false,
-          error: `Vượt trần 180 ngày. Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
+          error: `Tổng thời hạn gói tối đa là 180 ngày. Bạn có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
         }
       }
 

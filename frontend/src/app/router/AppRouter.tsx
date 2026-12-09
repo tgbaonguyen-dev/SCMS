@@ -1,20 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { canAccessPortalRoute, internalRoutes } from '@/config/portalAccess'
+import { PageLoadingSkeleton } from '@/components/ui/Skeleton'
+import { internalRoutes } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import {
   LOGOUT_REASON,
   USER_ROLE,
   type LoginResponse,
   type LogoutReason,
-  type UserRole,
 } from '@/features/auth/types/auth.types'
 import type { ReportTabType } from '@/features/reporting/types/manager.types'
 import { useAuth } from '@/hooks/useAuth'
 import { ErrorPage } from '@/pages/shared/ErrorPage'
 import { InternalPortalRoute } from './InternalPortalRoute'
-import { usePortalPermissionCheck } from './portalPermissionsContext'
 
+const CoachHomePage = lazy(() => import('@/pages/coach/CoachHomePage').then(m => ({ default: m.CoachHomePage })))
+const ReceptionHomePage = lazy(() => import('@/pages/reception/ReceptionHomePage').then(m => ({ default: m.ReceptionHomePage })))
 const CounterPage = lazy(() => import('@/pages/reception/CounterPage').then(m => ({ default: m.CounterPage })))
 const DeskOrderDetail = lazy(() => import('@/pages/reception/CounterPage').then(m => ({ default: m.DeskOrderDetail })))
 const TransactionHistoryPage = lazy(() => import('@/pages/shared/TransactionHistoryPage').then(m => ({ default: m.TransactionHistoryPage })))
@@ -38,6 +38,15 @@ const CoachAiRecommendationPage = lazy(() =>
     default: m.CoachAiRecommendationPage,
   })),
 )
+const CoachClassDetailPage = lazy(() =>
+  import('@/pages/coach/CoachClassDetailPage').then((m) => ({ default: m.CoachClassDetailPage })),
+)
+const CoachClassesPage = lazy(() =>
+  import('@/pages/coach/CoachClassesPage').then((m) => ({ default: m.CoachClassesPage })),
+)
+const CoachSchedulePage = lazy(() =>
+  import('@/pages/coach/CoachSchedulePage').then((m) => ({ default: m.CoachSchedulePage })),
+)
 const CoachMemberProfilePage = lazy(() =>
   import('@/pages/coach/CoachMemberProfilePage').then((m) => ({
     default: m.CoachMemberProfilePage,
@@ -58,6 +67,18 @@ const SessionTrainingWorkspacePage = lazy(() =>
 )
 const AuditLogsPage = lazy(() =>
   import('@/pages/manager/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })),
+)
+const CenterSchedulePage = lazy(() =>
+  import('@/pages/manager/CenterSchedulePage').then((m) => ({ default: m.CenterSchedulePage })),
+)
+const ClassesManagePage = lazy(() =>
+  import('@/pages/manager/ClassesManagePage').then((m) => ({ default: m.ClassesManagePage })),
+)
+const ClassManageDetailPage = lazy(() =>
+  import('@/pages/manager/ClassManageDetailPage').then((m) => ({ default: m.ClassManageDetailPage })),
+)
+const CreateClassPage = lazy(() =>
+  import('@/pages/manager/CreateClassPage').then((m) => ({ default: m.CreateClassPage })),
 )
 const CoursesManagePage = lazy(() =>
   import('@/pages/manager/CoursesManagePage').then((m) => ({ default: m.CoursesManagePage })),
@@ -193,11 +214,10 @@ const NotificationsPage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div
-      role="status"
-      className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 text-sm text-text-secondary"
-    >
-      Đang tải trang…
+    <div className="min-h-screen bg-[#070708] px-6 py-10 lg:px-[48px]">
+      <div className="mx-auto max-w-[1360px]">
+        <PageLoadingSkeleton label="Đang tải trang…" />
+      </div>
     </div>
   )
 }
@@ -223,57 +243,6 @@ function getDetailId(pathname: string, prefix: string): string | undefined {
   }
 }
 
-interface HomeQuickAction {
-  path: string
-  label: string
-  variant: 'primary' | 'secondary'
-}
-
-const COACH_HOME_ACTIONS: readonly HomeQuickAction[] = [
-  { path: ROUTES.COACH.SESSIONS, label: 'ĐIỂM DANH & KẾT QUẢ', variant: 'primary' },
-  { path: ROUTES.COACH.PLANS, label: 'KẾ HOẠCH TẬP LUYỆN', variant: 'secondary' },
-  { path: ROUTES.COACH.MEMBER_PROFILE, label: 'HỒ SƠ HỌC VIÊN', variant: 'secondary' },
-  { path: ROUTES.COACH.AI_RECOMMENDATIONS, label: 'GỢI Ý BÀI TẬP AI', variant: 'secondary' },
-]
-
-const RECEPTION_HOME_ACTIONS: readonly HomeQuickAction[] = [
-  { path: ROUTES.RECEPTION.ORDERS, label: 'ĐƠN & BIÊN NHẬN', variant: 'primary' },
-  { path: ROUTES.RECEPTION.NEEDS_ACTION, label: 'CẦN XỬ LÝ / HOÀN TIỀN', variant: 'secondary' },
-  { path: ROUTES.RECEPTION.CASH_SUMMARY, label: 'CHỐT QUỸ NGÀY', variant: 'secondary' },
-  { path: ROUTES.RECEPTION.ATTENDANCE, label: 'ĐIỂM DANH HỘ', variant: 'secondary' },
-]
-
-function PortalHomeQuickActions({
-  role,
-  actions,
-  onNavigate,
-}: {
-  role: UserRole
-  actions: readonly HomeQuickAction[]
-  onNavigate: (path: string) => void
-}) {
-  const { permissions } = usePortalPermissionCheck()
-  const visibleActions = actions.filter((action) => {
-    const route = internalRoutes.find((entry) => entry.path === action.path)
-    return route ? canAccessPortalRoute(route, role, permissions) : true
-  })
-  if (visibleActions.length === 0) return null
-  return (
-    <div className="flex flex-wrap gap-3">
-      {visibleActions.map((action) => (
-        <Button
-          key={action.path}
-          type="button"
-          variant={action.variant}
-          onClick={() => onNavigate(action.path)}
-        >
-          {action.label}
-        </Button>
-      ))}
-    </div>
-  )
-}
-
 const managementPages = {
   [ROUTES.MANAGER.SPORTS]: SportsManagePage,
   [ROUTES.MANAGER.ROOMS]: RoomsManagePage,
@@ -285,6 +254,7 @@ const managementPages = {
   [ROUTES.MANAGER.PERMISSIONS]: RbacPermissionsPage,
   [ROUTES.MANAGER.MEMBERSHIP_PLANS]: MembershipPlansManagePage,
   [ROUTES.RECEPTION.SUPPORT]: SupportQueuePage,
+  [ROUTES.MANAGER.SCHEDULE]: CenterSchedulePage,
 } as const
 
 export function AppRouter() {
@@ -354,7 +324,9 @@ export function AppRouter() {
       [ROUTES.MEMBER.SUPPORT]: 'Kinetra — Phiếu hỗ trợ | SCMS',
       [ROUTES.PUBLIC.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
       [ROUTES.MEMBER.CLASSES]: 'Kinetra — Khám phá & Đăng ký lớp | SCMS',
-      [ROUTES.COACH.HOME]: 'Kinetra — Cổng Huấn luyện viên | SCMS',
+      [ROUTES.COACH.HOME]: 'Kinetra — Tổng quan Huấn luyện viên | SCMS',
+      '/coach/schedule': 'Kinetra — Lịch dạy | SCMS',
+      [ROUTES.COACH.CLASSES]: 'Kinetra — Lớp phụ trách | SCMS',
       [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên | SCMS',
@@ -379,6 +351,9 @@ export function AppRouter() {
       [ROUTES.MANAGER.HOLIDAY_CLOSURES]: 'Kinetra — Ngày nghỉ lễ | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
+      [ROUTES.MANAGER.CLASSES]: 'Kinetra — Quản lý lớp học | SCMS',
+      [ROUTES.MANAGER.CLASS_NEW]: 'Kinetra — Tạo lớp học | SCMS',
+      [ROUTES.MANAGER.SCHEDULE]: 'Kinetra — Lịch trung tâm | SCMS',
       [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
@@ -388,6 +363,10 @@ export function AppRouter() {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
     } else if (pathname.startsWith('/coaches/')) {
       document.title = 'Kinetra — Hồ sơ Huấn luyện viên | SCMS'
+    } else if (pathname.startsWith(`${ROUTES.MANAGER.CLASSES}/`) && pathname !== ROUTES.MANAGER.CLASS_NEW) {
+      document.title = 'Kinetra — Chi tiết quản lý lớp | SCMS'
+    } else if (pathname.startsWith(`${ROUTES.COACH.CLASSES}/`)) {
+      document.title = 'Kinetra — Chi tiết lớp của tôi | SCMS'
     } else if (pathname.startsWith('/member/my-classes/')) {
       document.title = 'Kinetra — Tiến độ lớp học | SCMS'
     } else if (titleMap[pathname]) {
@@ -505,7 +484,15 @@ export function AppRouter() {
     )
   }
 
-  switch (pathname) {
+  // `/manager/classes/new` and `/manager/classes/{id}` share the class list's access rule and menu entry.
+  const classSegment = getDetailId(pathname, `${ROUTES.MANAGER.CLASSES}/`)
+  const classDetailId = classSegment && /^[1-9]\d{0,8}$/.test(classSegment) ? classSegment : undefined
+  const coachClassSegment = getDetailId(pathname, `${ROUTES.COACH.CLASSES}/`)
+  const coachClassId = coachClassSegment && /^[1-9]\d{0,8}$/.test(coachClassSegment) ? coachClassSegment : undefined
+  const routePath = classDetailId || pathname === ROUTES.MANAGER.CLASS_NEW ? ROUTES.MANAGER.CLASSES
+    : coachClassId ? ROUTES.COACH.CLASSES : pathname
+
+  switch (routePath) {
     case ROUTES.SHARED.FORBIDDEN:
       return <ErrorPage status={403} onNavigate={navigate} />
 
@@ -685,6 +672,8 @@ export function AppRouter() {
     case ROUTES.MANAGER.COURSES:
     case ROUTES.MANAGER.ROOM_CLOSURES:
     case ROUTES.MANAGER.HOLIDAY_CLOSURES:
+    case ROUTES.MANAGER.CLASSES:
+    case ROUTES.MANAGER.SCHEDULE:
     case ROUTES.MANAGER.PERMISSIONS:
     case ROUTES.MANAGER.MEMBERSHIP_PLANS:
     case ROUTES.MANAGER.REVIEWS:
@@ -700,13 +689,15 @@ export function AppRouter() {
     case ROUTES.RECEPTION.NEEDS_ACTION:
     case ROUTES.RECEPTION.CASH_SUMMARY:
     case ROUTES.COACH.HOME:
+    case '/coach/schedule':
+    case ROUTES.COACH.CLASSES:
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
     case ROUTES.COACH.MEMBER_PROFILE:
     case ROUTES.COACH.PROFILE:
     case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
-      const staffRoute = internalRoutes.find((route) => route.path === pathname)
+      const staffRoute = internalRoutes.find((route) => route.path === routePath)
       if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
       if (!session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       const Page = managementPages[pathname as keyof typeof managementPages]
@@ -716,27 +707,16 @@ export function AppRouter() {
         </h1>
       )
       if (pathname === ROUTES.COACH.HOME) {
-        content = (
-          <>
-            {content}
-            <PortalHomeQuickActions
-              role={session.user.role}
-              actions={COACH_HOME_ACTIONS}
-              onNavigate={navigate}
-            />
-          </>
-        )
+        content = <CoachHomePage coachName={session.user.fullName} onNavigate={navigate} />
+      } else if (pathname === '/coach/schedule') {
+        content = <CoachSchedulePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      } else if (pathname === ROUTES.COACH.CLASSES) {
+        content = <CoachClassesPage coachId={Number(session.user.id)} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      } else if (coachClassId) {
+        content = <CoachClassDetailPage key={coachClassId} classId={Number(coachClassId)}
+          coachId={Number(session.user.id)} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.RECEPTION.HOME) {
-        content = (
-          <>
-            {content}
-            <PortalHomeQuickActions
-              role={session.user.role}
-              actions={RECEPTION_HOME_ACTIONS}
-              onNavigate={navigate}
-            />
-          </>
-        )
+        content = <ReceptionHomePage staffName={session.user.fullName} onNavigate={navigate} />
       } else if (pathname === ROUTES.MANAGER.MEMBERS) {
         content = <MembersManagementPage onRegister={() => navigate(ROUTES.RECEPTION.COUNTER + '?register=1')} />
       } else if (pathname === ROUTES.RECEPTION.COUNTER) {
@@ -771,6 +751,7 @@ export function AppRouter() {
           <SessionTrainingWorkspacePage
             mode="coach"
             initialClassId={routeState.classId}
+            initialSessionId={routeState.sessionId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -812,6 +793,12 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.MANAGER.CLASS_NEW) {
+        content = <CreateClassPage onNavigate={navigate} />
+      } else if (classDetailId) {
+        content = <ClassManageDetailPage key={classDetailId} classId={Number(classDetailId)} onNavigate={navigate} />
+      } else if (pathname === ROUTES.MANAGER.CLASSES) {
+        content = <ClassesManagePage onNavigate={navigate} />
       } else if (pathname === ROUTES.MANAGER.REVIEWS) {
         content = <ManagerReviewsPage />
       } else if (pathname === ROUTES.MANAGER.HOME) {

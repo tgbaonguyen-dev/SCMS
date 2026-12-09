@@ -46,24 +46,30 @@ export function InternalPortalLayout({ role, user, permissions, path, onNavigate
       onClick: () => onNavigate(route.path) })
     groups.set(route.group, group)
   }
+  if (canReportFacility) {
+    const personalGroup = groups.get('Cá Nhân') ?? { label: 'Cá Nhân', items: [] }
+    personalGroup.items.push({
+      id: 'report-facility',
+      label: 'Báo Hỏng Thiết Bị',
+      onClick: () => setFacilityOpen(true),
+    })
+    groups.set('Cá Nhân', personalGroup)
+  }
 
   return (
     <DashboardLayout
       portalLabel={brand.label}
       backgroundImage={brand.pattern}
       navGroups={[...groups.values()]}
-      navItems={
-        canReportFacility
-          ? [{ id: 'report-facility', label: 'Báo hỏng thiết bị', onClick: () => setFacilityOpen(true) }]
-          : []
-      }
+      navItems={[]}
       onChangePassword={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
-      topbar={(
-        <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border-divider pb-4">
-          <p className="text-xs font-semibold tracking-wide text-text-muted">{brand.label}</p>
-          {notifications}
-        </header>
-      )}
+      topbar={
+        notifications ? (
+          <div className="flex min-w-0 items-center justify-end">
+            {notifications}
+          </div>
+        ) : undefined
+      }
       userFullName={user.fullName}
       userEmail={user.email}
       isLoggingOut={isLoggingOut}

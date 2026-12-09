@@ -1,9 +1,16 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { StatusDot } from '@/components/domain/StatusDot'
+import { PauseCircle, Pencil, PlayCircle, Trash2 } from 'lucide-react'
+import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { managementControl } from '@/components/management/managementPresentation'
-import { ManagementHeading, ManagementPagination } from '@/components/management/ManagementTable'
+import {
+  ManagementHeading,
+  ManagementPagination,
+  TableActionGroup,
+  TableIconAction,
+} from '@/components/management/ManagementTable'
 import { Button } from '@/components/ui/Button'
+import { CardGridSkeleton } from '@/components/ui/Skeleton'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { listManagedMembershipPlans } from '@/features/membership/api/membershipPlanManagementApi'
@@ -43,8 +50,7 @@ export function MembershipPlansManagePage() {
 
   return (
     <>
-      <ManagementHeading title="Gói thành viên (Membership)"
-        description="Gói theo thời hạn, cộng dồn tối đa 180 ngày khi mua mới và không tự động gia hạn."
+      <ManagementHeading title="Gói Thành Viên"
         action={<Button onClick={() => setAction({ kind: 'create' })}>Tạo gói thành viên</Button>} />
       <form className="flex max-w-lg gap-2" onSubmit={submitSearch}>
         <input className={`${managementControl} w-full`} type="search" aria-label="Tìm gói thành viên"
@@ -52,7 +58,9 @@ export function MembershipPlansManagePage() {
         <Button variant="secondary" type="submit">Tìm</Button>
       </form>
       {notice && <p role="status" className="text-sm text-status-success">{notice}</p>}
-      {resource.status === 'loading' && <p role="status" className="text-sm text-text-secondary">Đang tải danh mục gói…</p>}
+      {resource.status === 'loading' && (
+        <CardGridSkeleton count={3} columns={3} label="Đang tải danh mục gói…" />
+      )}
       {resource.status === 'error' &&
         <InlineBanner variant="error" title="Không tải được danh mục gói" description={resource.message}
           actionLabel="Thử lại" onAction={retry} />}
@@ -63,40 +71,117 @@ export function MembershipPlansManagePage() {
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((plan) => (
-            <article key={plan.id} className="flex min-w-0 flex-col gap-3 rounded border border-border-subtle bg-[#14171d]/80 backdrop-blur-sm p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="min-w-0 break-words font-display text-lg font-bold uppercase">{plan.name}</h2>
-                <StatusDot tone={plan.isActive ? 'success' : 'muted'}
-                  label={plan.isActive ? 'Đang bán' : 'Ngừng bán'} />
-              </div>
-              <p className="font-display text-[30px] font-bold text-brand-orange">
-                {Number.isSafeInteger(plan.price) ? formatVnd(plan.price) : 'Giá vượt phạm vi hiển thị'}
-              </p>
-              <p className="text-sm">Thời hạn sử dụng {plan.durationDays} ngày</p>
-              <p className="text-sm text-text-secondary">{plan.soldCount} bản ghi gói của học viên</p>
-              {plan.description && <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">{plan.description}</p>}
-              <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                <Button variant="secondary" className="px-3" onClick={() => setAction({ kind: 'edit', plan })}>Chỉnh sửa</Button>
-                <Button variant="secondary" className="px-3" onClick={() => setAction({ kind: 'sale', plan })}>
-                  {plan.isActive ? 'Ngừng bán' : 'Bán lại'}
-                </Button>
-                {plan.soldCount === 0 && (
-                  <Button variant="ghost" className="px-3 text-status-danger"
-                    onClick={() => setAction({ kind: 'delete', plan })}>Xóa</Button>
-                )}
-              </div>
-            </article>
-          ))}
+          {data.items.map((plan, index) => {
+            const safePrice = Number.isSafeInteger(plan.price)
+            const perDayCost = safePrice
+              ? Math.round(plan.price / Math.max(1, plan.durationDays))
+              : null
+
+            return (
+              <motion.article
+                key={plan.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.24) }}
+                className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md transition-colors hover:border-white/[0.16]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-1 right-3 select-none font-display text-[56px] font-bold leading-none tabular-nums text-white/[0.04]"
+                >
+                  {plan.durationDays}D
+                </span>
+
+                <div className="relative flex flex-1 flex-col gap-4 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="min-w-0 break-words font-display text-[17px] font-bold uppercase text-text-primary">
+                      {plan.name}
+                    </h2>
+                    <span
+                      className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-sans text-[11px] font-semibold ${
+                        plan.isActive
+                          ? 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-400'
+                          : 'border-white/[0.08] bg-white/[0.04] text-zinc-400'
+                      }`}
+                    >
+                      {plan.isActive ? 'Đang bán' : 'Ngừng bán'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 divide-x divide-white/[0.07] rounded-[6px] border border-white/[0.07] bg-white/[0.02]">
+                    <div className="px-3 py-2">
+                      <p className="font-sans text-[11px] text-text-muted">Thời hạn</p>
+                      <p className="mt-0.5 font-sans text-[13px] font-semibold tabular-nums text-text-primary">
+                        {plan.durationDays} ngày
+                      </p>
+                    </div>
+                    <div className="px-3 py-2">
+                      <p className="font-sans text-[11px] text-text-muted">Đã bán</p>
+                      <p className="mt-0.5 font-sans text-[13px] font-semibold tabular-nums text-text-primary">
+                        {plan.soldCount} lượt
+                      </p>
+                    </div>
+                  </div>
+
+                  {plan.description && (
+                    <p className="line-clamp-2 break-words font-sans text-[13px] leading-relaxed text-text-secondary">
+                      {plan.description}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-dashed border-white/[0.12] px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-[24px] font-bold leading-tight tabular-nums text-brand-orange">
+                      {safePrice ? formatVnd(plan.price) : 'Giá vượt phạm vi hiển thị'}
+                    </p>
+                    {perDayCost !== null && (
+                      <p className="mt-0.5 font-sans text-[11.5px] tabular-nums text-text-muted">
+                        ~{formatVnd(perDayCost)}/ngày
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="shrink-0">
+                    <TableActionGroup>
+                      <TableIconAction
+                        label="Chỉnh sửa"
+                        aria-label="Chỉnh sửa"
+                        icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                        onClick={() => setAction({ kind: 'edit', plan })}
+                      />
+                      <TableIconAction
+                        label={plan.isActive ? 'Ngừng bán' : 'Bán lại'}
+                        aria-label={plan.isActive ? 'Ngừng bán' : 'Bán lại'}
+                        tone={plan.isActive ? 'default' : 'accent'}
+                        icon={
+                          plan.isActive ? (
+                            <PauseCircle className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <PlayCircle className="h-4 w-4" aria-hidden="true" />
+                          )
+                        }
+                        onClick={() => setAction({ kind: 'sale', plan })}
+                      />
+                      {plan.soldCount === 0 && (
+                        <TableIconAction
+                          label="Xóa"
+                          aria-label="Xóa"
+                          tone="danger"
+                          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                          onClick={() => setAction({ kind: 'delete', plan })}
+                        />
+                      )}
+                    </TableActionGroup>
+                  </div>
+                </div>
+              </motion.article>
+            )
+          })}
         </div>
         {(page > 1 || data.totalCount > MANAGEMENT_PAGE_SIZE) &&
           <ManagementPagination page={page} totalCount={data.totalCount} onPage={setPage} />}
       </>}
-      <aside className="space-y-1 rounded border border-border-subtle bg-[#14171d]/80 backdrop-blur-sm p-4 text-sm text-text-secondary">
-        <h2 className="font-display font-bold uppercase text-text-primary">Quy tắc áp dụng cho gói thành viên</h2>
-        <p>Ngừng bán vẫn giữ gói trong danh mục quản lý. Có thể mở bán lại khi cần.</p>
-        <p>Gói đã có bản ghi thành viên chỉ có thể ngừng bán. Giá và thời hạn của lượt mua trước được giữ nguyên.</p>
-      </aside>
       {action &&
         <MembershipPlanDialog action={action} onClose={() => setAction(undefined)} onSaved={saved} onRefresh={retry} />}
     </>

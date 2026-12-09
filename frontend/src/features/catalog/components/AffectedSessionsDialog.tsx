@@ -3,6 +3,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
 import { useToast } from '@/hooks/useToast'
@@ -18,6 +19,9 @@ import {
 } from '../api/closureApi'
 import type { RoomListItemDto } from '../types/catalog.types'
 import type { AffectedSessionDto } from '../types/closure.types'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 type ResolutionMode = 'push' | 'reschedule' | 'cancel'
 
@@ -194,9 +198,7 @@ export function AffectedSessionsDialog({
         )}
 
         {loading ? (
-          <p role="status" className="text-sm text-text-muted">
-            Đang tải danh sách buổi học bị ảnh hưởng…
-          </p>
+          <ListRowsSkeleton rows={3} label="Đang tải danh sách buổi học bị ảnh hưởng…" />
         ) : sessions.length === 0 ? (
           <InlineBanner
             variant="success"
@@ -213,11 +215,11 @@ export function AffectedSessionsDialog({
                   className="flex flex-col gap-3 rounded-[6px] border border-border-default bg-bg-elevated p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex flex-col gap-0.5">
-                      <p className="font-semibold text-text-primary">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <p className="break-words font-semibold text-text-primary">
                         {session.className} · Buổi #{session.seqNo}
                       </p>
-                      <p className="text-xs text-text-secondary">
+                      <p className="break-words text-xs text-text-secondary">
                         {formatDateVn(session.startsAt)} · {formatTimeVn(session.startsAt)}–
                         {formatTimeVn(session.endsAt)} · {session.roomName} · HLV {session.coachName}
                       </p>
@@ -266,17 +268,17 @@ export function AffectedSessionsDialog({
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <label className="flex flex-col gap-1 text-xs text-text-secondary">
                             <span>Ngày mới *</span>
-                            <input
-                              type="date"
-                              value={newDate}
-                              min={todayIsoVn()}
-                              onChange={(e) => setNewDate(e.target.value)}
-                              className={managementControl}
-                            />
+                            <DatePicker
+ 
+ value={newDate}
+ min={todayIsoVn()}
+ onChange={(e) => setNewDate(e.target.value)}
+ className={managementControl}
+ />
                           </label>
                           <label className="flex flex-col gap-1 text-xs text-text-secondary">
                             <span>Phòng tập *</span>
-                            <select
+                            <Select
                               value={newRoomId}
                               onChange={(e) => setNewRoomId(e.target.value)}
                               className={managementControl}
@@ -287,7 +289,7 @@ export function AffectedSessionsDialog({
                                   {r.name} (sức chứa {r.capacity})
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </label>
                           <label className="flex flex-col gap-1 text-xs text-text-secondary">
                             <span>Giờ bắt đầu (24h) *</span>
@@ -311,12 +313,12 @@ export function AffectedSessionsDialog({
                       )}
 
                       <label className="flex items-center gap-2 text-xs text-text-secondary">
-                        <input
-                          type="checkbox"
-                          checked={isEmergency}
-                          onChange={(e) => setIsEmergency(e.target.checked)}
-                          className="size-4 accent-brand-orange"
-                        />
+                        <Checkbox
+ 
+ checked={isEmergency}
+ onChange={(e) => setIsEmergency(e.target.checked)}
+ className="size-4 accent-brand-orange"
+ />
                         <span>Xử lý khẩn cấp (cho phép vượt quy định trước 12 giờ)</span>
                       </label>
 

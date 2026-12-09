@@ -47,6 +47,19 @@ internal sealed class SmtpEmailSender : IEmailSender
         await DeliverAsync(message, ct);
     }
 
+    public async Task SendNotificationAsync(long id, string email, string title, string content, CancellationToken ct)
+    {
+        using var message = new MimeMessage
+        {
+            MessageId = $"notification-{id}@kinetra.local",
+            Subject = title,
+            Body = new TextPart("plain") { Text = content }
+        };
+        message.From.Add(MailboxAddress.Parse(_options.From));
+        message.To.Add(MailboxAddress.Parse(email));
+        await DeliverAsync(message, ct);
+    }
+
     public async Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf,
         CancellationToken ct = default)
     {

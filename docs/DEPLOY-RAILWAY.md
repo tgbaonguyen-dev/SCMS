@@ -50,14 +50,16 @@ Railway — Service SCMS (1 container duy nhất: React SPA + .NET 10 API + Hang
 
 ---
 
-### Bước 2: Nạp Schema DB `v1.4` & đóng Public TCP Proxy
+### Bước 2: Nạp Schema DB `v1.5` & đóng Public TCP Proxy
+
+Nếu PostgreSQL đang chạy v1.4, chạy `docs/db/migrations/004_v1.4_to_v1.5_automatic_absence.sql` trước khi bật phiên bản backend mới.
 > **Lưu ý quan trọng:** Host `postgres.railway.internal` chỉ phân giải được *bên trong* mạng nội bộ Railway — không thể chạy `psql` trực tiếp từ máy cá nhân vào host này.
 
 1. Mở service **Postgres** → tab **Settings → Networking** → bấm **Add Public Access** (bật tạm TCP Proxy) để Railway sinh biến `DATABASE_PUBLIC_URL`.
 2. Chuyển sang tab **Variables** của **Postgres** → copy giá trị `DATABASE_PUBLIC_URL`.
 3. Chạy từ máy local để nạp schema (và dữ liệu mẫu nếu cần):
    ```bash
-   psql "<DATABASE_PUBLIC_URL>" -f docs/db/v1.4-2026-12-08/schema.sql
+   psql "<DATABASE_PUBLIC_URL>" -f docs/db/v1.5-2026-12-09/schema.sql
    # Tùy chọn: nạp tài khoản & dữ liệu mẫu demo
    psql "<DATABASE_PUBLIC_URL>" -f docs/db/seed-dev.sql
    ```

@@ -1,4 +1,3 @@
-using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +7,7 @@ using SCMS.Api.Authentication;
 using SCMS.Api.Email;
 using SCMS.Api.Hosting;
 using SCMS.Api.Middleware;
+using SCMS.Api.Notifications;
 using SCMS.Api.OpenApi;
 using SCMS.Api.Payments;
 using SCMS.Api.Uploads;
@@ -15,13 +15,15 @@ using SCMS.Business;
 using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Services.Interfaces;
-using SCMS.Business.Services.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Personal settings for this machine (git-ignored). Values here override
 // appsettings.json and appsettings.Development.json.
-builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+builder.Configuration.AddJsonFile(
+    "appsettings.Local.json",
+    optional: true,
+    reloadOnChange: builder.Environment.IsDevelopment());
 
 // User Secrets override appsettings.Local.json in Development (stored outside the repo).
 if (builder.Environment.IsDevelopment())
@@ -119,18 +121,33 @@ builder.Services.AddControllers()
 builder.Services.AddApiDocumentation();
 builder.Services.AddHealthChecks();
 
-var app = builder.Build();
-
 bool enablePaymentJobs = builder.Configuration.GetValue<bool?>("PaymentJobs:Enabled") ??
     !builder.Environment.IsDevelopment();
 if (enablePaymentJobs)
 {
-    IRecurringJobManager recurring = app.Services.GetRequiredService<IRecurringJobManager>();
-    recurring.AddOrUpdate<PaymentMaintenanceService>("expire-payment-orders",
-        job => job.ExpirePendingOrdersAsync(CancellationToken.None), Cron.Minutely);
-    recurring.AddOrUpdate<ScheduledReconciliation>("reconcile-payment-orders",
-        job => job.RunAsync(null!, CancellationToken.None), Cron.Minutely);
+    builder.Services.AddHostedService<PaymentRecurringJobsHostedService>();
 }
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Uploads:RootPath"]))
+    {
+        app.Logger.LogCritical(
+            "Uploads:RootPath is not configured in {Environment}. Uploaded images will use the ephemeral container filesystem and be lost on redeploy. Mount a Railway Volume or set Uploads__RootPath.",
+            app.Environment.EnvironmentName);
+    }
+
+    if (string.IsNullOrWhiteSpace(builder.Configuration["DataProtection:KeysPath"]))
+    {
+        app.Logger.LogCritical(
+            "DataProtection:KeysPath is not configured in {Environment}. DataProtection keys will be stored on the ephemeral container filesystem and queued OTP/email jobs will fail after redeploy. Mount a Railway Volume or set DataProtection__KeysPath.",
+            app.Environment.EnvironmentName);
+    }
+}
+
+app.RegisterCenterJobs();
 
 // One-time CLI helpers for Gemini File Search (100% C#):
 //   dotnet run --project backend/src/SCMS.Api -- --manage-knowledge
@@ -168,10 +185,23 @@ app.UseForwardedHeaders();
 // CORS must wrap GlobalExceptionMiddleware so error responses still carry CORS headers.
 app.UseCors("Frontend");
 app.UseMiddleware<GlobalExceptionMiddleware>();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(builder.Configuration["RAILWAY_ENVIRONMENT"]))
 {
     app.UseHttpsRedirection();
 }
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
 
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -181,6 +211,14 @@ app.UseStaticFiles(new StaticFileOptions
         if (ctx.Context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
         {
             ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        }
+        else if (ctx.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=31536000, immutable";
+        }
+        else if (string.Equals(ctx.File.Name, "index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
         }
     }
 });
@@ -242,6 +280,7 @@ if (File.Exists(spaIndexPath))
             return;
         }
 
+        context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
         context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.SendFileAsync(spaIndexPath);
     }).AllowAnonymous();

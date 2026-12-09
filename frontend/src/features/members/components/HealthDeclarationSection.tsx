@@ -115,12 +115,10 @@ export function HealthDeclarationSection({
                             answers: { ...value.answers, [item.key]: option.value },
                           })
                         }
-                        className={`cursor-pointer rounded-[3px] border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                        className={`cursor-pointer rounded-[3px] border px-3 py-1.5 font-sans text-[12px] transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                           active
-                            ? option.value === 'YES'
-                              ? 'border-status-warning bg-status-warning/20 text-status-warning'
-                              : 'border-brand-orange bg-brand-orange/20 text-brand-orange'
-                            : 'border-border-subtle bg-[#121212] text-text-muted hover:text-text-secondary'
+                            ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
+                            : 'border-border-subtle bg-[#121212] font-semibold text-text-muted hover:border-border-strong hover:text-text-secondary'
                         }`}
                       >
                         {option.label}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 
 /**
@@ -26,7 +27,7 @@ export function CatalogRecordDialog<T>({ title, load, onClose, onOutdated, child
       {resource.status === 'error'
         ? <InlineBanner variant="error" title="Không tải được dữ liệu mới nhất" description={resource.message}
             actionLabel="Thử lại" onAction={retry} />
-        : <p role="status" className="text-sm text-text-muted">Đang tải dữ liệu mới nhất…</p>}
+        : <DetailPanelSkeleton sections={2} label="Đang tải dữ liệu mới nhất…" />}
     </ManagementDialog>
   )
 }

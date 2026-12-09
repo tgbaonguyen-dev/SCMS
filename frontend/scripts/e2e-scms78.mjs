@@ -5,7 +5,7 @@
  * It PROVISIONS AND OWNS everything the destructive SCMS-78 fixtures touch, so no pre-existing database can ever be
  * modified:
  *   1. a new PostgreSQL 17 container (`scms78-e2e-<run id>`, label `scms78-e2e.owner=<run id>`) on a random loopback port;
- *   2. schema v1.4 + docs/db/seed-dev.sql, plus an ownership marker table inside that database;
+ *   2. schema v1.5 + docs/db/seed-dev.sql, plus an ownership marker table inside that database;
  *   3. a test backend started by this script, connected ONLY to that database, on :5012;
  *   4. the Vite dev server on :5173 (the backend's CORS origin);
  *   5. Playwright with SCMS78_E2E=1 (the only way the SCMS-78 projects exist).
@@ -219,7 +219,7 @@ async function provisionDatabase(name, dbName, id, labelId) {
     run('docker', ['exec', '-i', name, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', ...extra, '-U', pgUser, '-d', dbName], {
       input: readFileSync(file, 'utf8'),
     })
-  psql(join(ROOT, 'docs', 'db', 'v1.4-2026-12-08', 'schema.sql'))
+  psql(join(ROOT, 'docs', 'db', 'v1.5-2026-12-09', 'schema.sql'))
   psql(join(ROOT, 'docs', 'db', 'seed-dev.sql'))
   run('docker', [
     'exec', '-i', name, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', pgUser, '-d', dbName, '-c',

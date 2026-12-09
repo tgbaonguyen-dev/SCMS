@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { MemberPageHeader } from '@/components/domain/MemberPageHeader'
 import { ROUTES } from '@/config/routes'
 import { useLogout } from '@/features/auth/hooks/useLogout'
@@ -10,7 +11,7 @@ import {
   type NotificationItemDto,
 } from '@/features/notifications/api/notificationsApi'
 import { useAuth } from '@/hooks/useAuth'
-import { DashboardLayout, type DashboardNavItem } from './DashboardLayout'
+import { DashboardLayout, type DashboardNavGroup } from './DashboardLayout'
 
 export type MemberNavId =
   | 'home'
@@ -87,8 +88,17 @@ export function MemberPortalLayout({
         setIsBellOpen(false)
       }
     }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsBellOpen(false)
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isBellOpen])
 
   const handleMarkItemRead = (item: NotificationItemDto) => {
@@ -139,72 +149,92 @@ export function MemberPortalLayout({
       })
   }
 
-  const navItems: DashboardNavItem[] = [
+  const navGroups: DashboardNavGroup[] = [
     {
-      id: 'home',
-      label: 'Trang chủ',
-      active: activeNav === 'home',
-      onClick: () => onNavigate(ROUTES.MEMBER.HOME),
+      label: 'Tổng Quan',
+      items: [
+        {
+          id: 'home',
+          label: 'Trang Chủ',
+          active: activeNav === 'home',
+          onClick: () => onNavigate(ROUTES.MEMBER.HOME),
+        },
+      ],
     },
     {
-      id: 'schedule',
-      label: 'Lịch học của tôi',
-      active: activeNav === 'schedule',
-      onClick: () => onNavigate(ROUTES.MEMBER.SCHEDULE),
+      label: 'Lịch & Lớp Học',
+      items: [
+        {
+          id: 'schedule',
+          label: 'Lịch Học Của Tôi',
+          active: activeNav === 'schedule',
+          onClick: () => onNavigate(ROUTES.MEMBER.SCHEDULE),
+        },
+        {
+          id: 'my-classes',
+          label: 'Lớp Của Tôi',
+          active: activeNav === 'my-classes',
+          onClick: () => onNavigate(ROUTES.MEMBER.MY_CLASSES),
+        },
+        {
+          id: 'classes',
+          label: 'Khám Phá Lớp',
+          active: activeNav === 'classes',
+          onClick: () => onNavigate(ROUTES.PUBLIC.CLASSES),
+        },
+      ],
     },
     {
-      id: 'my-classes',
-      label: 'Lớp của tôi',
-      active: activeNav === 'my-classes',
-      onClick: () => onNavigate(ROUTES.MEMBER.MY_CLASSES),
+      label: 'Gói & Thanh Toán',
+      items: [
+        {
+          id: 'memberships',
+          label: 'Gói Của Tôi',
+          active: activeNav === 'memberships',
+          onClick: () => onNavigate(ROUTES.MEMBER.MEMBERSHIPS),
+        },
+        {
+          id: 'receipts',
+          label: 'Biên Nhận',
+          active: activeNav === 'receipts',
+          onClick: () => onNavigate(ROUTES.MEMBER.RECEIPTS),
+        },
+        {
+          id: 'transactions',
+          label: 'Lịch Sử Giao Dịch',
+          active: activeNav === 'transactions',
+          onClick: () => onNavigate(ROUTES.MEMBER.TRANSACTIONS),
+        },
+      ],
     },
     {
-      id: 'classes',
-      label: 'Khám phá & Đăng ký lớp',
-      active: activeNav === 'classes',
-      onClick: () => onNavigate(ROUTES.PUBLIC.CLASSES),
-    },
-    {
-      id: 'memberships',
-      label: 'Gói của tôi',
-      active: activeNav === 'memberships',
-      onClick: () => onNavigate(ROUTES.MEMBER.MEMBERSHIPS),
-    },
-    {
-      id: 'health',
-      label: 'Sức khỏe & Chỉ số',
-      active: activeNav === 'health',
-      onClick: () => onNavigate(ROUTES.MEMBER.HEALTH),
-    },
-    {
-      id: 'receipts',
-      label: 'Biên nhận',
-      active: activeNav === 'receipts',
-      onClick: () => onNavigate(ROUTES.MEMBER.RECEIPTS),
-    },
-    {
-      id: 'transactions',
-      label: 'Lịch sử giao dịch',
-      active: activeNav === 'transactions',
-      onClick: () => onNavigate(ROUTES.MEMBER.TRANSACTIONS),
-    },
-    {
-      id: 'notifications',
-      label: unreadCount > 0 ? `Thông báo (${unreadCount})` : 'Thông báo',
-      active: activeNav === 'notifications',
-      onClick: () => onNavigate(ROUTES.SHARED.NOTIFICATIONS),
-    },
-    {
-      id: 'support',
-      label: 'Phiếu hỗ trợ',
-      active: activeNav === 'support',
-      onClick: () => onNavigate(ROUTES.MEMBER.SUPPORT),
-    },
-    {
-      id: 'profile',
-      label: 'Hồ sơ cá nhân',
-      active: activeNav === 'profile',
-      onClick: () => onNavigate(ROUTES.MEMBER.PROFILE),
+      label: 'Cá Nhân',
+      items: [
+        {
+          id: 'health',
+          label: 'Sức Khỏe & Chỉ Số',
+          active: activeNav === 'health',
+          onClick: () => onNavigate(ROUTES.MEMBER.HEALTH),
+        },
+        {
+          id: 'notifications',
+          label: unreadCount > 0 ? `Thông Báo (${unreadCount})` : 'Thông Báo',
+          active: activeNav === 'notifications',
+          onClick: () => onNavigate(ROUTES.SHARED.NOTIFICATIONS),
+        },
+        {
+          id: 'support',
+          label: 'Phiếu Hỗ Trợ',
+          active: activeNav === 'support',
+          onClick: () => onNavigate(ROUTES.MEMBER.SUPPORT),
+        },
+        {
+          id: 'profile',
+          label: 'Hồ Sơ Cá Nhân',
+          active: activeNav === 'profile',
+          onClick: () => onNavigate(ROUTES.MEMBER.PROFILE),
+        },
+      ],
     },
   ]
 
@@ -236,81 +266,91 @@ export function MemberPortalLayout({
         )}
       </button>
 
-      {isBellOpen && (
-        <div
-          role="menu"
-          className="absolute right-0 z-40 mt-[8px] w-[340px] rounded-[6px] border border-border-strong bg-bg-surface shadow-2xl"
-        >
-          <div className="flex items-center justify-between border-b border-border-default px-[14px] py-[12px]">
-            <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-text-primary">
-              Thông báo ({unreadCount} chưa đọc)
-            </span>
-            {unreadCount > 0 && (
+      <AnimatePresence>
+        {isBellOpen && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-0 z-40 mt-[8px] w-[348px] origin-top-right overflow-hidden rounded-[10px] border border-white/[0.12] bg-[#121215]/95 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-[14px] py-[12px]">
+              <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-text-primary">
+                Thông báo ({unreadCount} chưa đọc)
+              </span>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllRead}
+                  className="cursor-pointer font-sans text-[11px] font-semibold text-brand-orange hover:underline"
+                >
+                  Đọc tất cả
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-[300px] divide-y divide-white/[0.06] overflow-y-auto p-1">
+              {recentNotifications.length === 0 ? (
+                <p className="px-[14px] py-[20px] text-center font-sans text-[13px] text-text-muted">
+                  Chưa có thông báo nào.
+                </p>
+              ) : (
+                recentNotifications.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleMarkItemRead(item)}
+                    className={`flex w-full cursor-pointer items-start gap-[10px] rounded-[7px] px-[12px] py-[10px] text-left transition-colors hover:bg-white/[0.06] ${
+                      item.isRead ? '' : 'bg-brand-orange/[0.08]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full ${
+                        item.isRead ? 'bg-border-strong' : 'bg-brand-orange'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-sans text-[13px] font-semibold text-text-primary">
+                        {item.title}
+                      </p>
+                      <p className="line-clamp-2 font-sans text-[12px] text-text-secondary">
+                        {item.content}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="border-t border-white/[0.08] p-[10px]">
               <button
                 type="button"
-                onClick={handleMarkAllRead}
-                className="cursor-pointer font-sans text-[11px] font-semibold text-brand-orange hover:underline"
+                role="menuitem"
+                onClick={() => {
+                  setIsBellOpen(false)
+                  onNavigate(ROUTES.SHARED.NOTIFICATIONS)
+                }}
+                className="w-full cursor-pointer rounded-[6px] bg-white/[0.06] py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-orange transition-colors hover:bg-brand-orange hover:text-text-inverse"
               >
-                Đọc tất cả
+                Xem tất cả thông báo
               </button>
-            )}
-          </div>
-
-          <div className="max-h-[300px] divide-y divide-border-default overflow-y-auto">
-            {recentNotifications.length === 0 ? (
-              <p className="px-[14px] py-[20px] text-center font-sans text-[13px] text-text-muted">
-                Chưa có thông báo nào.
-              </p>
-            ) : (
-              recentNotifications.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleMarkItemRead(item)}
-                  className={`flex w-full cursor-pointer items-start gap-[10px] px-[14px] py-[12px] text-left transition-colors hover:bg-bg-elevated ${
-                    item.isRead ? '' : 'bg-[rgba(255,122,0,0.06)]'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`mt-[6px] h-[7px] w-[7px] shrink-0 rounded-full ${
-                      item.isRead ? 'bg-border-strong' : 'bg-brand-orange'
-                    }`}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-sans text-[13px] font-semibold text-text-primary">
-                      {item.title}
-                    </p>
-                    <p className="line-clamp-2 font-sans text-[12px] text-text-secondary">
-                      {item.content}
-                    </p>
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-
-          <div className="border-t border-border-default p-[10px]">
-            <button
-              type="button"
-              onClick={() => {
-                setIsBellOpen(false)
-                onNavigate(ROUTES.SHARED.NOTIFICATIONS)
-              }}
-              className="w-full cursor-pointer rounded-[4px] bg-bg-elevated py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-orange transition-colors hover:bg-brand-orange hover:text-text-inverse"
-            >
-              Xem tất cả thông báo
-            </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 
   return (
     <DashboardLayout
       portalLabel="Cổng Học viên"
-      navItems={navItems}
+      navGroups={navGroups}
+      navItems={[]}
+      topbar={<div className="flex min-w-0 items-center justify-end">{notificationBellSlot}</div>}
       userFullName={session?.user.fullName ?? 'Học viên Kinetra'}
       userEmail={session?.user.email ?? ''}
       isLoggingOut={isLoggingOut}
@@ -322,8 +362,6 @@ export function MemberPortalLayout({
       <MemberPageHeader
         title={title}
         subtitle={subtitle}
-        unreadNotifications={unreadCount}
-        notificationSlot={notificationBellSlot}
         onExploreClassesClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
       />
 

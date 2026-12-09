@@ -25,10 +25,10 @@ test.describe('Public & error routes smoke', () => {
     await expect(page).toHaveURL(/\/coaches/)
 
     await page.goto('/login')
-    await expect(page.getByRole('heading', { name: 'ĐĂNG NHẬP TÀI KHOẢN' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /đăng nhập/i })).toBeVisible()
 
     await page.goto('/route-khong-ton-tai-e2e')
-    await expect(page.getByText('MÃ LỖI 404')).toBeVisible()
+    await expect(page.getByText('404', { exact: true })).toBeVisible()
 
     expect(pageErrors).toEqual([])
   })

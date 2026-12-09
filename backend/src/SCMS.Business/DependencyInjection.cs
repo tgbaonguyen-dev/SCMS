@@ -76,6 +76,7 @@ public static class DependencyInjection
         services.AddScoped<IPublicPortalService, PublicPortalService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<CenterJobs>();
 
         // Payment services
         services.AddOptions<PayOsOptions>().Bind(configuration.GetSection("PayOs"))

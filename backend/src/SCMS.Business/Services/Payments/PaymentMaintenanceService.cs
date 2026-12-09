@@ -32,45 +32,77 @@ public sealed class PaymentMaintenanceService
     public async Task ExpirePendingOrdersAsync(CancellationToken ct = default)
     {
         DateTime now = DateTime.UtcNow;
-        IReadOnlyList<int> ids = await _payments.GetExpiredPendingOrderIdsAsync(now, ct);
-        foreach (int id in ids)
+        int lastId = 0;
+        while (true)
         {
-            Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-            if (order == null || order.Status != OrderStatuses.Pending || order.ExpiresAt > now)
-            {
-                continue;
-            }
+            var ids = await _payments.GetExpiredPendingOrderIdsAsync(now, lastId, ct);
+            if (ids.Count == 0) return;
+            foreach (int id in ids) await ExpireOrderAsync(id, now, ct);
+            lastId = ids[^1];
+            _payments.ClearTracking();
+        }
+    }
 
-            order.Status = OrderStatuses.Expired;
-            if (order.Membership?.Status == MembershipStatuses.PendingPayment)
-            {
-                order.Membership.Status = MembershipStatuses.Cancelled;
-            }
+    private async Task ExpireOrderAsync(int id, DateTime now, CancellationToken ct)
+    {
+        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
+        if (order == null || order.Status != OrderStatuses.Pending || order.ExpiresAt > now)
+        {
+            return;
+        }
 
-            if (order.Enrollment?.Status == EnrollmentStatuses.PendingPayment)
-            {
-                order.Enrollment.Status = EnrollmentStatuses.Expired;
-                order.Enrollment.Class.UpdatedAt = now;
-            }
+        order.Status = OrderStatuses.Expired;
+        order.QrCancelPending = order.ProviderRef != null;
+        if (order.Membership?.Status == MembershipStatuses.PendingPayment)
+        {
+            order.Membership.Status = MembershipStatuses.Cancelled;
+        }
 
-            try
+        if (order.Enrollment?.Status == EnrollmentStatuses.PendingPayment)
+        {
+            order.Enrollment.Status = EnrollmentStatuses.Expired;
+            order.Enrollment.Class.UpdatedAt = now;
+        }
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            _payments.ClearTracking();
+            _logger.LogInformation(exception, "Order {OrderId} changed during expiry", id);
+        }
+    }
+
+    public async Task CancelExpiredQrAsync(CancellationToken ct = default)
+    {
+        int lastId = 0;
+        while (true)
+        {
+            var ids = await _payments.GetPendingQrCancellationIdsAsync(lastId, ct);
+            if (ids.Count == 0) return;
+            foreach (int id in ids)
             {
-                await _unitOfWork.SaveChangesAsync(ct);
-                if (order.ProviderRef != null)
+                try
                 {
-                    await _gateway.CancelQrAsync(order.ProviderRef, ct);
+                    await _unitOfWork.ExecuteInTransactionAsync(async token =>
+                    {
+                        await _unitOfWork.AcquireAdvisoryLockAsync($"expired-qr:{id}", token);
+                        var order = await _payments.GetPendingQrCancellationAsync(id, token);
+                        if (order == null) return;
+                        if (order.Status == OrderStatuses.Expired && order.ProviderRef != null)
+                            await _gateway.CancelQrAsync(order.ProviderRef, token);
+                        await _payments.ClearPendingQrCancellationAsync(id, token);
+                    }, ct);
+                }
+                catch (Exception exception) when (exception is HttpRequestException ||
+                    (exception is OperationCanceledException && !ct.IsCancellationRequested))
+                {
+                    _logger.LogWarning(exception, "Will retry cancellation of expired QR for order {OrderId}", id);
                 }
             }
-            catch (DbUpdateConcurrencyException exception)
-            {
-                _payments.ClearTracking();
-                _logger.LogInformation(exception, "Order {OrderId} changed during expiry", id);
-            }
-            catch (Exception exception) when (exception is HttpRequestException ||
-                (exception is OperationCanceledException && !ct.IsCancellationRequested))
-            {
-                _logger.LogWarning(exception, "Could not cancel expired QR for order {OrderId}", id);
-            }
+            lastId = ids[^1];
         }
     }
 

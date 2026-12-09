@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
 import { reportAccessDenied } from '@/config/portalAccess'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
@@ -17,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface MyReceiptsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -256,14 +260,14 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   return (
     <MemberPortalLayout
       activeNav="receipts"
-      title="BIÊN NHẬN THANH TOÁN CỦA TÔI"
-      subtitle="Chứng từ nội bộ xác nhận đã thu tiền (không phải hóa đơn điện tử). Tải bản PDF khổ A5 trực tiếp từ máy chủ bất cứ lúc nào."
+      title="Biên Nhận"
+      subtitle="Biên nhận thu tiền nội bộ (không phải hóa đơn điện tử), hỗ trợ tải PDF khổ A5."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
       {/* Search & Date Range Filter Row */}
-      <section className="flex flex-col gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[16px] backdrop-blur-[8px]">
-        <div className="flex flex-wrap items-end justify-between gap-[12px]">
+      <section className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <input
             type="search"
             value={searchQuery}
@@ -272,35 +276,33 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               setPage(1)
             }}
             placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
-            className="h-[40px] w-full rounded-[4px] border border-border-strong bg-bg-input px-[14px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none sm:max-w-[340px]"
+            className="h-[40px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none sm:max-w-[340px]"
           />
 
-          <div className="flex flex-wrap items-end gap-[10px]">
-            <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-muted">
+          <div className="flex flex-wrap items-end gap-2.5">
+            <label className="flex flex-col gap-1 font-sans text-[11px] text-text-muted">
               <span>Từ ngày</span>
-              <input
-                type="date"
+              <DatePicker
                 value={fromDate}
                 onChange={(e) => {
                   setFromDate(e.target.value)
                   setPage(1)
                 }}
-                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-input px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
             </label>
-            <label className="flex flex-col gap-[4px] font-sans text-[11px] text-text-muted">
+            <label className="flex flex-col gap-1 font-sans text-[11px] text-text-muted">
               <span>Đến ngày</span>
-              <input
-                type="date"
+              <DatePicker
                 value={toDate}
                 onChange={(e) => {
                   setToDate(e.target.value)
                   setPage(1)
                 }}
-                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-input px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
             </label>
-            <div className="flex items-center gap-[6px]">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: 'all', label: 'Tất cả' },
@@ -315,10 +317,10 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                     setMethodFilter(item.id)
                     setPage(1)
                   }}
-                  className={`h-[38px] cursor-pointer rounded-[4px] border px-[12px] font-sans text-[12px] font-semibold uppercase transition-colors ${
+                  className={`h-[38px] cursor-pointer whitespace-nowrap rounded-lg border px-3 font-sans text-[12px] font-semibold transition-colors ${
                     methodFilter === item.id
-                      ? 'border-brand-orange bg-bg-elevated text-brand-orange'
-                      : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-text-primary'
+                      ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                      : 'border-white/[0.08] bg-[#121318]/90 text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
                   }`}
                 >
                   {item.label}
@@ -333,19 +335,22 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         <InlineBanner variant="error" title="Không tải được biên nhận" description={errorMsg} />
       )}
 
-      <div className="grid grid-cols-1 items-start gap-[24px] xl:grid-cols-[1fr_400px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_410px]">
         {/* Receipts List Table */}
-        <section className="flex flex-col gap-[8px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.34, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+        >
           {isLoading ? (
-            <p className="py-[24px] text-center font-sans text-[14px] text-text-secondary">
-              Đang tải danh sách biên nhận...
-            </p>
+            <ListRowsSkeleton rows={4} label="Đang tải danh sách biên nhận..." />
           ) : filteredReceipts.length === 0 ? (
-            <p className="py-[24px] text-center font-sans text-[14px] text-text-secondary">
+            <p className="py-6 text-center font-sans text-[14px] text-text-secondary">
               Chưa có biên nhận thanh toán nào phù hợp.
             </p>
           ) : (
-            <div className="flex flex-col divide-y divide-border-subtle/60">
+            <div className="flex flex-col divide-y divide-white/[0.07]">
               {filteredReceipts.map((receipt) => {
                 const statusMeta = getReceiptStatusMeta(receipt.status)
                 const isSelected = selectedReceipt?.id === receipt.id
@@ -353,27 +358,31 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                   <div
                     key={receipt.id}
                     onClick={() => setSelectedReceiptId(receipt.id)}
-                    className={`flex cursor-pointer flex-col justify-between gap-3 rounded-[4px] px-[12px] py-[14px] transition-colors lg:flex-row lg:items-center ${
-                      isSelected ? 'bg-[rgba(255,122,0,0.08)]' : 'hover:bg-white/[0.03]'
+                    className={`flex cursor-pointer flex-col justify-between gap-3 rounded-lg px-3 py-3.5 transition-colors lg:flex-row lg:items-center ${
+                      isSelected
+                        ? 'bg-brand-orange/[0.08] ring-1 ring-inset ring-brand-orange/25'
+                        : 'hover:bg-white/[0.03]'
                     }`}
                   >
-                    <div className="flex flex-col gap-[4px] lg:w-[155px]">
-                      <span className="font-sans text-[13px] font-semibold text-brand-orange">
+                    <div className="flex flex-col gap-1 lg:w-[165px] lg:shrink-0">
+                      <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-orange">
                         #{receipt.receiptCode}
                       </span>
                       <StatusDot
                         tone={statusMeta.tone}
                         label={statusMeta.label}
+                        className="whitespace-nowrap"
                         textClassName="text-text-muted text-[11px]"
                       />
                     </div>
 
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                       <p className="font-sans text-[14px] font-medium text-text-primary">
                         {receipt.itemDescription}
                       </p>
                       <p className="font-sans text-[12px] text-text-muted">
-                        Đơn {receipt.orderCode} · Ngày {formatDateVn(receipt.issuedAtIso)}
+                        Đơn <span className="whitespace-nowrap font-mono">{receipt.orderCode}</span> · Ngày{' '}
+                        <span className="whitespace-nowrap tabular-nums">{formatDateVn(receipt.issuedAtIso)}</span>
                       </p>
                       {receipt.note ? (
                         <p className="mt-0.5 font-sans text-[11px] text-status-warning">
@@ -382,10 +391,10 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                       ) : null}
                     </div>
 
-                    <div className="flex items-center justify-between gap-[14px] lg:justify-end">
+                    <div className="flex shrink-0 items-center justify-between gap-3.5 lg:justify-end">
                       <div className="text-left lg:text-right">
                         <p
-                          className={`font-display text-[17px] font-bold ${
+                          className={`whitespace-nowrap font-display text-[17px] font-bold tabular-nums ${
                             receipt.status === RECEIPT_STATUS.Voided
                               ? 'text-text-muted line-through'
                               : 'text-text-primary'
@@ -393,7 +402,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                         >
                           {formatVnd(receipt.amountVnd)}
                         </p>
-                        <p className="font-sans text-[12px] text-text-secondary">
+                        <p className="whitespace-nowrap font-sans text-[12px] text-text-secondary">
                           {methodLabel(receipt.paymentMethod)}
                         </p>
                       </div>
@@ -419,7 +428,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
           )}
 
           {totalPages > 1 && (
-            <div className="mt-[12px] flex items-center justify-end gap-[10px] border-t border-border-subtle/60 pt-[12px]">
+            <div className="mt-3 flex items-center justify-end gap-2.5 border-t border-white/[0.07] pt-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -428,7 +437,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               >
                 Trang trước
               </Button>
-              <span className="font-sans text-[13px] text-text-secondary">
+              <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-secondary">
                 Trang {page} / {totalPages}
               </span>
               <Button
@@ -441,133 +450,156 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               </Button>
             </div>
           )}
-        </section>
+        </motion.section>
 
-        {/* Interactive A5 Receipt Preview Panel (UC38) */}
-        <aside className="sticky top-[24px] flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[rgba(24,20,18,0.86)] p-[24px] backdrop-blur-[8px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-              XEM TRƯỚC BIÊN NHẬN A5
-            </span>
-            <span className="font-sans text-[11px] text-text-muted">
-              {isLoadingDetail ? 'Đang tải chi tiết...' : 'Nội bộ'}
-            </span>
-          </div>
-
-          {selectedReceipt ? (
-            <>
-              <div className="rounded-[4px] bg-[#fafafa] p-[20px] text-[#111]">
-                <div className="flex items-start justify-between border-b-2 border-[#c2410c] pb-[10px]">
-                  <div>
-                    <p className="font-display text-[16px] font-bold tracking-[0.4px] text-[#111]">
-                      KINETRA SPORTS CENTER
-                    </p>
-                    <p className="font-sans text-[10px] text-[#333]">
-                      128 Nguyễn Cơ Thạch, Thủ Đức, TP.HCM
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-sans text-[12px] font-bold text-[#9a3412]">
-                      {selectedReceipt.receiptCode}
-                    </p>
-                    <p className="font-sans text-[10px] font-medium text-[#333]">
-                      {formatDateVn(selectedReceipt.issuedAtIso)}
-                    </p>
-                  </div>
-                </div>
-
-                {selectedReceipt.status !== RECEIPT_STATUS.Issued && (
-                  <div
-                    className={`mt-[10px] rounded-[3px] border px-2.5 py-1.5 text-center font-sans text-[11px] font-bold uppercase ${
-                      selectedReceipt.status === RECEIPT_STATUS.Voided
-                        ? 'border-red-700 bg-red-50 text-red-800'
-                        : 'border-amber-700 bg-amber-50 text-amber-900'
-                    }`}
-                  >
-                    {selectedReceipt.status === RECEIPT_STATUS.Voided
-                      ? 'BIÊN NHẬN ĐÃ HỦY (VOIDED) — KHÔNG CÒN GIÁ TRỊ'
-                      : 'BIÊN NHẬN ĐÃ ĐIỀU CHỈNH (ADJUSTED)'}
-                  </div>
-                )}
-
-                <h3 className="mt-[12px] text-center font-display text-[15px] font-bold uppercase text-[#111]">
-                  BIÊN NHẬN THANH TOÁN NỘI BỘ
-                </h3>
-                <p className="mb-[14px] text-center font-sans text-[10px] italic text-[#333]">
-                  Biên nhận nội bộ, không phải hóa đơn điện tử
-                </p>
-
-                <dl className="flex flex-col gap-[8px] font-sans text-[12px]">
-                  <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="text-[#333]">Học viên</dt>
-                    <dd className="font-semibold text-[#111]">
-                      {selectedReceipt.memberName} ({selectedReceipt.memberCode})
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="text-[#333]">Mã đơn</dt>
-                    <dd className="font-medium text-[#111]">{selectedReceipt.orderCode}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="shrink-0 whitespace-nowrap text-[#333]">Nội dung</dt>
-                    <dd className="text-right font-medium text-[#111]">
-                      {selectedReceipt.itemDescription}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                    <dt className="text-[#333]">Phương thức</dt>
-                    <dd className="font-medium text-[#111]">
-                      {methodLabel(selectedReceipt.paymentMethod)}
-                    </dd>
-                  </div>
-                  {selectedReceipt.collectorName ? (
-                    <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                      <dt className="text-[#333]">Người thu</dt>
-                      <dd className="font-medium text-[#111]">{selectedReceipt.collectorName}</dd>
-                    </div>
-                  ) : null}
-                  {selectedReceipt.note ? (
-                    <div className="flex justify-between gap-2 border-b border-[#e5e5e5] pb-[6px]">
-                      <dt className="shrink-0 text-[#333]">Ghi chú / Điều chỉnh</dt>
-                      <dd className="text-right font-medium text-[#9a3412]">
-                        {selectedReceipt.note}
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div className="flex items-baseline justify-between gap-2 pt-[4px]">
-                    <dt className="font-semibold text-[#222]">Tổng số tiền</dt>
-                    <dd
-                      className={`font-display text-[18px] font-bold ${
-                        selectedReceipt.status === RECEIPT_STATUS.Voided
-                          ? 'text-[#666] line-through'
-                          : 'text-[#111]'
-                      }`}
-                    >
-                      {formatVnd(selectedReceipt.amountVnd)}
-                    </dd>
-                  </div>
-                </dl>
+        {/* Interactive Digital Receipt Card Preview Panel (UC38) */}
+        <motion.aside
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.34, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="sticky top-6"
+        >
+          <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="whitespace-nowrap font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
+                  Biên nhận điện tử · A5
+                </span>
+                <span className="whitespace-nowrap font-sans text-[11px] text-text-muted">
+                  {isLoadingDetail ? 'Đang tải chi tiết...' : 'Kinetra Sports Center'}
+                </span>
               </div>
 
-              <Button
-                type="button"
-                variant="primary"
-                fullWidth
-                isLoading={downloadingId === selectedReceipt.id}
-                loadingText="ĐANG TẢI PDF..."
-                onClick={() => {
-                  void handleDownloadPdf(selectedReceipt)
-                }}
-              >
-                XUẤT / TẢI PDF KHỔ A5
-              </Button>
-            </>
-          ) : (
-            <p className="font-sans text-[13px] text-text-secondary">
-              Chọn một biên nhận ở bảng bên trái để xem chi tiết.
-            </p>
-          )}
-        </aside>
+              {selectedReceipt ? (
+                <>
+                  <div className="rounded-xl border border-white/[0.08] bg-[#121318]/90 p-5">
+                    {/* Top: Receipt Code + Status */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[13px] font-semibold text-brand-orange">
+                        #{selectedReceipt.receiptCode}
+                      </span>
+                      <StatusDot
+                        tone={getReceiptStatusMeta(selectedReceipt.status).tone}
+                        label={getReceiptStatusMeta(selectedReceipt.status).label}
+                        className="whitespace-nowrap"
+                        textClassName="text-[11px] text-text-secondary"
+                      />
+                    </div>
+
+                    {selectedReceipt.status !== RECEIPT_STATUS.Issued && (
+                      <div
+                        className={`mt-3 rounded-lg border px-3 py-2 text-center font-sans text-[11px] font-semibold uppercase tracking-[0.36px] ${
+                          selectedReceipt.status === RECEIPT_STATUS.Voided
+                            ? 'border-status-danger/40 bg-status-danger/10 text-status-danger'
+                            : 'border-status-warning/40 bg-status-warning/10 text-status-warning'
+                        }`}
+                      >
+                        {selectedReceipt.status === RECEIPT_STATUS.Voided
+                          ? 'Biên nhận đã hủy (Voided) — Không còn giá trị'
+                          : 'Biên nhận đã điều chỉnh (Adjusted)'}
+                      </div>
+                    )}
+
+                    {/* Hero VND Amount + Order Code Pill */}
+                    <div className="mt-4 flex flex-col items-start gap-2">
+                      <span className="font-sans text-[11px] font-medium uppercase tracking-[0.48px] text-text-muted">
+                        Tổng số tiền thanh toán
+                      </span>
+                      <p
+                        className={`whitespace-nowrap font-display text-[32px] font-bold leading-[1.15] tabular-nums ${
+                          selectedReceipt.status === RECEIPT_STATUS.Voided
+                            ? 'text-text-muted line-through'
+                            : 'text-text-primary'
+                        }`}
+                      >
+                        <AnimatedVnd value={selectedReceipt.amountVnd} />
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#0b0d12] px-2.5 py-1 font-mono text-[11px] font-semibold text-text-secondary">
+                          Đơn #{selectedReceipt.orderCode}
+                        </span>
+                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-sans text-[11px] font-medium text-text-secondary">
+                          {methodLabel(selectedReceipt.paymentMethod)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Dashed Tear-line */}
+                    <hr className="my-4 border-t border-dashed border-white/[0.1]" />
+
+                    {/* 2-Column Metadata Grid */}
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 font-sans text-[12px]">
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-[11px] text-text-muted">Học viên</dt>
+                        <dd className="font-medium text-text-primary">
+                          {selectedReceipt.memberName}
+                        </dd>
+                        <dd className="font-mono text-[11px] text-text-muted">
+                          {selectedReceipt.memberCode}
+                        </dd>
+                      </div>
+
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-[11px] text-text-muted">Ngày phát hành</dt>
+                        <dd className="font-medium tabular-nums text-text-primary">
+                          {formatDateVn(selectedReceipt.issuedAtIso)}
+                        </dd>
+                      </div>
+
+                      <div className="col-span-2 flex flex-col gap-0.5">
+                        <dt className="text-[11px] text-text-muted">Nội dung thanh toán</dt>
+                        <dd className="font-medium leading-[1.45] text-text-primary">
+                          {selectedReceipt.itemDescription}
+                        </dd>
+                      </div>
+
+                      {selectedReceipt.collectorName ? (
+                        <div className="col-span-2 flex flex-col gap-0.5">
+                          <dt className="text-[11px] text-text-muted">Người thu</dt>
+                          <dd className="font-medium text-text-primary">
+                            {selectedReceipt.collectorName}
+                          </dd>
+                        </div>
+                      ) : null}
+
+                      {selectedReceipt.note ? (
+                        <div className="col-span-2 flex flex-col gap-0.5 rounded-lg border border-status-warning/25 bg-status-warning/[0.06] p-2.5">
+                          <dt className="text-[11px] font-medium text-status-warning">
+                            Ghi chú / Điều chỉnh
+                          </dt>
+                          <dd className="leading-[1.45] text-text-primary">
+                            {selectedReceipt.note}
+                          </dd>
+                        </div>
+                      ) : null}
+                    </dl>
+
+                    <p className="mt-4 border-t border-white/[0.06] pt-3 text-center font-sans text-[11px] text-text-muted">
+                      Biên nhận nội bộ, không phải hóa đơn điện tử · 128 Nguyễn Cơ Thạch, Thủ Đức
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="primary"
+                    fullWidth
+                    isLoading={downloadingId === selectedReceipt.id}
+                    loadingText="ĐANG TẢI PDF..."
+                    onClick={() => {
+                      void handleDownloadPdf(selectedReceipt)
+                    }}
+                  >
+                    XUẤT / TẢI PDF KHỔ A5
+                  </Button>
+                </>
+              ) : (
+                <p className="font-sans text-[13px] text-text-secondary">
+                  Chọn một biên nhận ở bảng bên trái để xem chi tiết.
+                </p>
+              )}
+            </div>
+          </div>
+        </motion.aside>
       </div>
     </MemberPortalLayout>
   )

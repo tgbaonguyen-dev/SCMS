@@ -35,7 +35,7 @@ export function Button({
       type={type}
       disabled={disabled || isLoading}
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center rounded-[3px] px-[24px] py-[12px]',
+        'inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] px-[24px] py-[12px]',
         'font-sans text-[12px] font-semibold uppercase leading-[1.25] tracking-[0.36px]',
         'transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange',
         'disabled:cursor-not-allowed disabled:opacity-60',

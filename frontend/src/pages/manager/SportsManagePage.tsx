@@ -1,7 +1,15 @@
 import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
+import { PauseCircle, Pencil, PlayCircle, Trash2 } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
-import { ManagementHeading, ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
+import {
+  ManagementHeading,
+  ManagementPagination,
+  ManagementTable,
+  ManagementTableState,
+  TableActionGroup,
+  TableIconAction,
+} from '@/components/management/ManagementTable'
 import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
@@ -22,6 +30,7 @@ import {
   resolveUploadedImageUrl,
   uploadImageApi,
 } from '@/lib/uploads/imageUpload'
+import { Select } from '@/components/ui/Select'
 
 const columns = ['Tên môn học', 'Số khóa học', 'Trạng thái', 'Thao tác']
 
@@ -129,10 +138,10 @@ function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormP
             onChange={(event) => set({ imageUrl: event.target.value })} />
           <div className="flex flex-wrap items-center gap-3">
             <label
-              className={`inline-flex h-[36px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3 text-xs font-semibold uppercase tracking-[0.32px] text-text-primary transition-colors ${
+              className={`inline-flex h-[36px] items-center justify-center rounded-[6px] border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-semibold uppercase tracking-[0.32px] text-text-primary transition-colors ${
                 pending || uploadingImage
                   ? 'cursor-not-allowed opacity-60'
-                  : 'cursor-pointer hover:border-brand-orange'
+                  : 'cursor-pointer hover:border-brand-orange/70 hover:bg-white/[0.07]'
               }`}
             >
               {uploadingImage ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
@@ -151,7 +160,7 @@ function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormP
             <img
               src={resolveUploadedImageUrl(draft.imageUrl.trim())}
               alt="Xem trước ảnh môn học"
-              className="h-24 w-40 rounded border border-border-divider object-cover"
+              className="h-24 w-40 rounded-[6px] border border-white/[0.08] object-cover"
             />
           )}
         </div>
@@ -203,41 +212,68 @@ export function SportsManagePage() {
 
   return (
     <>
-      <ManagementHeading title="Quản lý môn học"
-        description="Danh mục bộ môn tại trung tâm, làm cơ sở tạo khóa học và khai báo môn phù hợp cho phòng."
+      <ManagementHeading title="Môn Học"
         action={<Button onClick={() => form.open({})}>Thêm môn học</Button>} />
-      <CatalogFilterBar label="Tìm môn học" placeholder="Tìm theo tên môn…" searchText={list.searchText}
-        onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
-        <select aria-label="Trạng thái môn học" className={managementControl} value={list.query.status}
-          onChange={(event) => list.setFilter({ status: event.target.value })}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE">Đang sử dụng</option>
-          <option value="INACTIVE">Ngừng sử dụng</option>
-        </select>
-      </CatalogFilterBar>
+      <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
+        <CatalogFilterBar label="Tìm môn học" placeholder="Tìm theo tên môn…" searchText={list.searchText}
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
+          <Select aria-label="Trạng thái môn học" className={managementControl} value={list.query.status}
+            onChange={(event) => list.setFilter({ status: event.target.value })}>
+            <option value="">Tất cả trạng thái</option>
+            <option value="ACTIVE">Đang sử dụng</option>
+            <option value="INACTIVE">Ngừng sử dụng</option>
+          </Select>
+        </CatalogFilterBar>
+      </div>
       <CatalogWriteError message={write.error} />
       <ManagementTable label="Danh sách môn học" headers={columns} busy={list.resource.status === 'loading'}
         footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
         {list.data?.items.length ? list.data.items.map((sport) => (
           <tr key={sport.id} className={managementRow}>
-            <td className={`${managementCell} max-w-[360px]`}>
-              <span className="block font-semibold text-text-primary">{sport.name}</span>
+            <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
+              <span className="block whitespace-nowrap font-semibold text-text-primary">{sport.name}</span>
               {sport.description && <span className="block truncate text-xs text-text-muted">{sport.description}</span>}
             </td>
-            <td className={managementCell}>{sport.courseCount} khóa học</td>
-            <td className={managementCell}>
-              <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="text-text-secondary"
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{sport.courseCount} khóa học</td>
+            <td className={`${managementCell} whitespace-nowrap`}>
+              <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-nowrap text-text-secondary"
                 label={sport.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'} />
             </td>
-            <td className={`${managementCell} space-x-2 whitespace-nowrap`}>
-              <Button variant="secondary" aria-label={`Sửa môn ${sport.name}`} onClick={() => form.open({ sportId: sport.id })}>Sửa</Button>
-              {sport.status === 'ACTIVE'
-                ? <Button variant="secondary" disabled={write.pending} aria-label={`Ngừng sử dụng môn ${sport.name}`}
-                    onClick={() => setConfirm({ sport, action: 'deactivate' })}>Ngừng sử dụng</Button>
-                : <Button variant="secondary" disabled={write.pending} aria-label={`Sử dụng lại môn ${sport.name}`}
-                    onClick={() => setStatus(sport, 'ACTIVE')}>Sử dụng lại</Button>}
-              <Button variant="ghost" disabled={write.pending} aria-label={`Xóa môn ${sport.name}`}
-                onClick={() => setConfirm({ sport, action: 'delete' })}>Xóa</Button>
+            <td className={`${managementCell} whitespace-nowrap text-right`}>
+              <TableActionGroup>
+                <TableIconAction
+                  label={`Sửa môn ${sport.name}`}
+                  aria-label={`Sửa môn ${sport.name}`}
+                  icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => form.open({ sportId: sport.id })}
+                />
+                {sport.status === 'ACTIVE' ? (
+                  <TableIconAction
+                    label={`Ngừng sử dụng môn ${sport.name}`}
+                    aria-label={`Ngừng sử dụng môn ${sport.name}`}
+                    disabled={write.pending}
+                    icon={<PauseCircle className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setConfirm({ sport, action: 'deactivate' })}
+                  />
+                ) : (
+                  <TableIconAction
+                    label={`Sử dụng lại môn ${sport.name}`}
+                    aria-label={`Sử dụng lại môn ${sport.name}`}
+                    tone="accent"
+                    disabled={write.pending}
+                    icon={<PlayCircle className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setStatus(sport, 'ACTIVE')}
+                  />
+                )}
+                <TableIconAction
+                  label={`Xóa môn ${sport.name}`}
+                  aria-label={`Xóa môn ${sport.name}`}
+                  tone="danger"
+                  disabled={write.pending}
+                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => setConfirm({ sport, action: 'delete' })}
+                />
+              </TableActionGroup>
             </td>
           </tr>
         )) : (

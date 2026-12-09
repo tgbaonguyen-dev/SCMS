@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
 import { reportAccessDenied } from '@/config/portalAccess'
@@ -16,7 +18,7 @@ import {
   ClassReviewModal,
   type SubmittedReviewData,
 } from '@/features/training/components/ClassReviewModal'
-import { TrainingPlanContent } from '@/features/training/components/TrainingPlanContent'
+import { TrainingPlanContentView } from '@/features/training/components/TrainingPlanContentView'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -360,12 +362,12 @@ function mapSummaryToTrainingPatch(
     attendances,
     plans: (summary.trainingPlans ?? []).map((p) => ({
       id: String(p.id),
-      title: p.title,
-      versionNo: p.currentVersionNo,
-      scope: p.scope.toUpperCase() === 'MEMBER' ? 'MEMBER' : 'CLASS',
-      effectiveDateIso: toVnIsoDate(p.effectiveDate),
-      updatedAtIso: toVnIsoDate(p.createdAt),
-      content: p.content,
+      title: p.title ?? 'Kế hoạch tập',
+      versionNo: p.currentVersionNo ?? 1,
+      scope: (p.scope ?? '').toUpperCase() === 'MEMBER' ? 'MEMBER' : 'CLASS',
+      effectiveDateIso: p.effectiveDate ? toVnIsoDate(p.effectiveDate) : '',
+      updatedAtIso: p.createdAt ? toVnIsoDate(p.createdAt) : '',
+      content: typeof p.content === 'string' ? p.content : '',
     })),
     results: (summary.results ?? []).map((r) => ({
       sessionNumber: r.seqNo,
@@ -643,12 +645,12 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
     return (
       <MemberPortalLayout
         activeNav="my-classes"
-        title="LỚP CỦA TÔI & TIẾN ĐỘ TẬP LUYỆN"
-        subtitle="Theo dõi điểm danh, kế hoạch tập luyện, kết quả từng buổi, nhận xét tiến độ và tin nhắn từ Huấn luyện viên."
+        title="Chi Tiết Lớp Học"
+        subtitle=""
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
       >
-        <div className="flex flex-col items-center gap-4 rounded-[4px] border border-border-subtle bg-bg-elevated p-10 text-center">
+        <div className="flex flex-col items-center gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-10 text-center backdrop-blur-md">
           <p className="font-sans text-[15px] text-text-secondary">
             Bạn chưa có lớp học nào đang tham gia hoặc đã hoàn thành.
           </p>
@@ -665,37 +667,41 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
   return (
     <MemberPortalLayout
       activeNav="my-classes"
-      title="LỚP CỦA TÔI & TIẾN ĐỘ TẬP LUYỆN"
-      subtitle="Theo dõi điểm danh, kế hoạch tập hiện hành, kết quả từng buổi, nhận xét và bài tập về nhà từ Huấn luyện viên."
+      title="Chi Tiết Lớp Học"
+      subtitle=""
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
       {/* Class Switcher Row (UC47 Step 1) */}
-      <section className="grid grid-cols-1 gap-[16px] md:grid-cols-2">
-        {classes.map((cls) => {
+      <section className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+        {classes.map((cls, idx) => {
           const isSelected = cls.id === currentClass.id
           const clsUnread = cls.messages.filter((m) => !m.isRead).length
           const isCompleted = cls.status === 'COMPLETED'
           const hasReview = Boolean(reviewsByClass[cls.id])
 
           return (
-            <div
+            <motion.div
               key={cls.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
               onClick={() => setSelectedClassId(cls.id)}
-              className={`flex cursor-pointer flex-col justify-between gap-3 rounded-[4px] border p-[20px] transition-colors ${
+              className={`flex h-full cursor-pointer flex-col justify-between gap-2.5 rounded-[8px] border p-4 backdrop-blur-md transition-colors ${
                 isSelected
-                  ? 'border-brand-orange bg-[rgba(255,122,0,0.08)]'
-                  : 'border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] hover:border-border-strong'
+                  ? 'border-[#ff7a00]/60 bg-[#121318]/90 ring-1 ring-[#ff7a00]/20'
+                  : 'border-white/[0.08] bg-[#0e0e12]/90 hover:border-white/[0.16]'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StatusDot
                   tone={isCompleted ? 'muted' : 'success'}
                   label={isCompleted ? 'Đã kết thúc' : 'Đang học'}
+                  className="shrink-0 whitespace-nowrap"
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   {clsUnread > 0 ? (
-                    <span className="rounded-[3px] bg-brand-orange px-2 py-0.5 font-sans text-[11px] font-bold text-text-inverse">
+                    <span className="whitespace-nowrap rounded-md border border-[#ff7a00]/30 bg-[#ff7a00]/15 px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-[#ff7a00]">
                       {clsUnread} tin chưa xem
                     </span>
                   ) : null}
@@ -716,20 +722,27 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
               </div>
 
               <div>
-                <h2 className="font-display text-[20px] font-bold text-text-primary">{cls.name}</h2>
-                <p className="mt-1 font-sans text-[13px] text-text-secondary">
+                <h2 className="font-display text-[18px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
+                  {cls.name}
+                </h2>
+                <p className="mt-1 font-sans text-[12.5px] tabular-nums text-text-secondary">
                   Coach {cls.coachName} · {cls.scheduleLabel} · {cls.roomName}
                 </p>
               </div>
-            </div>
+            </motion.div>
           )
         })}
       </section>
 
       {/* 5 Training Tabs (UC47 Step 2) */}
-      <section className="flex flex-col gap-[20px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px]">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-divider pb-[14px]">
-          <div className="flex flex-wrap items-center gap-2">
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'attendance', label: 'Điểm danh' },
@@ -748,10 +761,10 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`cursor-pointer rounded-[4px] border px-3.5 py-2 font-sans text-[12px] font-semibold uppercase transition-colors ${
+                  className={`cursor-pointer whitespace-nowrap rounded-[6px] border px-3 py-1.5 font-sans text-[13px] tabular-nums transition-colors ${
                     active
-                      ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                      : 'border-border-subtle bg-[#121212] text-text-secondary hover:text-text-primary'
+                      ? 'border-[#ff7a00] bg-[#ff7a00] font-semibold text-text-inverse'
+                      : 'border-white/[0.08] bg-[#0b0d12]/80 font-medium text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
                   }`}
                 >
                   {tab.label}
@@ -771,18 +784,24 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         {/* TAB 1: ATTENDANCE */}
         {activeTab === 'attendance' && (
-          <div className="flex flex-col gap-[16px]">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-border-subtle bg-[#0e0e0e] px-5 py-3.5">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-5 py-3.5">
               <span className="font-sans text-[13px] text-text-secondary">
                 Tỷ lệ tham gia các buổi đã chốt của lớp{' '}
                 <strong className="text-text-primary">{currentClass.name}</strong>
               </span>
-              <span className="font-display text-[22px] font-bold text-status-success">
-                {attendanceRate !== null ? `${attendanceRate}% Có mặt` : 'Chưa có buổi điểm danh'}
+              <span className="whitespace-nowrap font-display text-[22px] font-bold tabular-nums text-status-success">
+                {attendanceRate !== null ? (
+                  <>
+                    <AnimatedNumber value={attendanceRate} suffix="%" /> Có mặt
+                  </>
+                ) : (
+                  'Chưa có buổi điểm danh'
+                )}
               </span>
             </div>
 
-            <div className="flex flex-col divide-y divide-border-divider">
+            <div className="flex flex-col divide-y divide-white/[0.06]">
               {currentClass.attendances.map((row) => {
                 const badge = getAttendanceBadge(row.status)
                 return (
@@ -791,15 +810,15 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                     className="flex flex-wrap items-center justify-between gap-3 py-3 font-sans text-[13px]"
                   >
                     <div className="flex items-center gap-4">
-                      <span className="w-[74px] font-semibold text-brand-orange">
+                      <span className="w-[74px] font-semibold tabular-nums text-brand-orange">
                         Buổi {String(row.sessionNumber).padStart(2, '0')}
                       </span>
-                      <span className="text-text-primary">
+                      <span className="tabular-nums text-text-primary">
                         {getVnWeekdayLabel(row.dateIso)
                           ? `${getVnWeekdayLabel(row.dateIso)}, ${formatDateVn(row.dateIso)}`
                           : formatDateVn(row.dateIso)}
                       </span>
-                      <span className="text-text-muted">{row.timeRange}</span>
+                      <span className="tabular-nums text-text-muted">{row.timeRange}</span>
                     </div>
                     <StatusDot tone={badge.tone} label={badge.label} />
                   </div>
@@ -811,37 +830,50 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         {/* TAB 2: TRAINING PLANS */}
         {activeTab === 'plans' && (
-          <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
             {currentClass.plans.length === 0 ? (
-              <p className="font-sans text-[14px] text-text-secondary">Chưa có dữ liệu kế hoạch tập.</p>
+              <p className="font-sans text-[14px] text-text-secondary">
+                Chưa có dữ liệu kế hoạch tập.
+              </p>
             ) : (
               currentClass.plans.map((plan) => (
                 <article
                   key={plan.id}
-                  className="flex flex-col gap-[10px] rounded-[4px] border border-border-strong bg-[#0e0e0e] p-[22px]"
+                  className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#121318]/80 p-5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-[3px] px-2.5 py-0.5 font-sans text-[11px] font-semibold uppercase ${
-                        plan.scope === 'MEMBER'
-                          ? 'bg-brand-orange/20 text-brand-orange'
-                          : 'bg-white/10 text-text-secondary'
-                      }`}
-                    >
-                      {plan.scope === 'MEMBER' ? 'Kế hoạch cá nhân' : 'Kế hoạch cả lớp'} · v
-                      {plan.versionNo}
-                    </span>
-                    <span className="font-sans text-[12px] text-text-muted">
-                      Hiệu lực: {formatDateVn(plan.effectiveDateIso)}
-                    </span>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span
+                          className={`font-sans text-[12px] font-medium ${
+                            plan.scope === 'MEMBER' ? 'text-[#ff7a00]' : 'text-text-secondary'
+                          }`}
+                        >
+                          {plan.scope === 'MEMBER' ? 'Kế hoạch cá nhân' : 'Kế hoạch cả lớp'}
+                        </span>
+                        <span aria-hidden="true" className="text-white/20">
+                          ·
+                        </span>
+                        <span className="inline-flex items-center rounded-md border border-[#ff7a00]/30 bg-[#ff7a00]/12 px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tabular-nums text-[#ff7a00]">
+                          V{plan.versionNo}
+                        </span>
+                        <span aria-hidden="true" className="text-white/20">
+                          ·
+                        </span>
+                        <span className="font-sans text-[12px] tabular-nums text-text-muted">
+                          Hiệu lực {formatDateVn(plan.effectiveDateIso)}
+                        </span>
+                      </div>
+                      <span className="font-sans text-[11.5px] tabular-nums text-text-muted">
+                        Cập nhật {formatDateVn(plan.updatedAtIso)}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-[18px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
+                      {plan.title}
+                    </h3>
                   </div>
-                  <h3 className="font-display text-[19px] font-bold text-text-primary">
-                    {plan.title}
-                  </h3>
-                  <TrainingPlanContent content={plan.content} />
-                  <p className="font-sans text-[11px] text-text-muted">
-                    Cập nhật lần cuối: {formatDateVn(plan.updatedAtIso)}
-                  </p>
+
+                  <TrainingPlanContentView content={plan.content} />
                 </article>
               ))
             )}
@@ -850,28 +882,28 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         {/* TAB 3: SESSION RESULTS */}
         {activeTab === 'results' && (
-          <div className="flex flex-col gap-[14px]">
+          <div className="flex flex-col gap-3.5">
             {currentClass.results.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có dữ liệu kết quả buổi.</p>
             ) : (
               currentClass.results.map((res) => (
                 <article
                   key={res.sessionNumber}
-                  className="flex flex-col gap-[10px] rounded-[4px] border border-border-subtle bg-[#0e0e0e] p-[20px]"
+                  className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans text-[13px] font-semibold text-brand-orange">
+                    <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
                       Buổi {String(res.sessionNumber).padStart(2, '0')}
                       {res.dateIso ? ` · ${formatDateVn(res.dateIso)}` : ''}
                     </span>
                     <StatusDot tone="success" label={res.completionLevel} />
                   </div>
                   <p className="font-sans text-[14px] text-text-secondary">{res.note}</p>
-                  <div className="flex flex-wrap gap-2.5 pt-1">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     {res.metrics.map((m) => (
                       <span
                         key={m.name}
-                        className="rounded-[3px] border border-border-strong bg-bg-elevated px-3 py-1 font-sans text-[12px] text-text-primary"
+                        className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-3 py-1 font-sans text-[12px] tabular-nums text-text-primary"
                       >
                         {m.name}: <strong className="text-brand-orange">{m.value}</strong> {m.unit}
                       </span>
@@ -885,18 +917,18 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         {/* TAB 4: PROGRESS NOTES */}
         {activeTab === 'notes' && (
-          <div className="flex flex-col gap-[12px]">
+          <div className="flex flex-col gap-3">
             {currentClass.progressNotes.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có nhận xét tiến độ.</p>
             ) : (
               currentClass.progressNotes.map((note) => (
                 <article
                   key={note.id}
-                  className="flex flex-col gap-1.5 rounded-[4px] border border-border-subtle bg-[#0e0e0e] p-[18px]"
+                  className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4"
                 >
                   <div className="flex items-center justify-between font-sans text-[12px]">
                     <span className="font-semibold text-brand-orange">Coach {note.coachName}</span>
-                    <span className="text-text-muted">{formatDateVn(note.dateIso)}</span>
+                    <span className="tabular-nums text-text-muted">{formatDateVn(note.dateIso)}</span>
                   </div>
                   <p className="font-sans text-[14px] leading-[1.6] text-text-primary">
                     {note.content}
@@ -909,7 +941,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         {/* TAB 5: COACH MESSAGES & HOMEWORK */}
         {activeTab === 'messages' && (
-          <div className="flex flex-col gap-[14px]">
+          <div className="flex flex-col gap-3.5">
             {currentClass.messages.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">
                 Chưa có tin nhắn hay bài tập về nhà nào từ Huấn luyện viên.
@@ -918,30 +950,30 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
               currentClass.messages.map((msg) => (
                 <article
                   key={msg.id}
-                  className={`flex flex-col gap-2.5 rounded-[4px] border p-[20px] ${
+                  className={`flex flex-col gap-2.5 rounded-lg border p-5 ${
                     msg.isRead
-                      ? 'border-border-subtle bg-[#0e0e0e]'
-                      : 'border-brand-orange/60 bg-brand-orange/5'
+                      ? 'border-white/[0.07] bg-white/[0.02]'
+                      : 'border-brand-orange/50 bg-brand-orange/[0.06]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {msg.isHomework ? (
-                        <span className="rounded-[3px] bg-brand-orange px-2.5 py-0.5 font-sans text-[11px] font-bold text-text-inverse uppercase">
+                        <span className="rounded-md bg-brand-orange px-2.5 py-0.5 font-sans text-[11px] font-bold text-text-inverse uppercase">
                           BÀI TẬP VỀ NHÀ
                         </span>
                       ) : (
-                        <span className="rounded-[3px] border border-border-strong bg-bg-elevated px-2.5 py-0.5 font-sans text-[11px] font-semibold text-text-secondary uppercase">
+                        <span className="rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 py-0.5 font-sans text-[11px] font-semibold text-text-secondary uppercase">
                           THÔNG BÁO LỚP
                         </span>
                       )}
                       {msg.dueDateIso ? (
-                        <span className="font-sans text-[12px] font-medium text-brand-orange">
+                        <span className="font-sans text-[12px] font-medium tabular-nums text-brand-orange">
                           Hạn: {formatDateVn(msg.dueDateIso)}
                         </span>
                       ) : null}
                     </div>
-                    <span className="font-sans text-[12px] text-text-muted">
+                    <span className="font-sans text-[12px] tabular-nums text-text-muted">
                       {formatDateVn(msg.sentAtIso)} · Coach {msg.coachName}
                     </span>
                   </div>
@@ -973,7 +1005,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             )}
           </div>
         )}
-      </section>
+      </motion.section>
 
       <ClassReviewModal
         key={`${currentClass.id}:${existingReview?.submittedAtIso ?? 'new'}`}

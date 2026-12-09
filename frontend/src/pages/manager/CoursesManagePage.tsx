@@ -1,10 +1,19 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { BookOpen, PauseCircle, Pencil, PlayCircle, Trash2 } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
-import { ManagementHeading, ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
+import {
+  ManagementHeading,
+  ManagementPagination,
+  ManagementTable,
+  ManagementTableState,
+  TableActionGroup,
+  TableIconAction,
+} from '@/components/management/ManagementTable'
 import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { Drawer } from '@/components/ui/Drawer'
 import { TextField } from '@/components/ui/TextField'
 import { createCourse, deleteCourse, discontinueCourse, getCourse, listAll, listCourses, listSports, reopenCourse, updateCourse } from '@/features/catalog/api/catalogApi'
 import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
@@ -19,6 +28,7 @@ import { COURSE_LEVELS, type CourseDto, type CourseLevel, type SportDto } from '
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { formatVnd } from '@/utils/currency'
+import { Select } from '@/components/ui/Select'
 
 const columns = ['Khóa học', 'Số buổi & học phí', 'Sĩ số & lớp', 'Mục tiêu đầu ra', 'Trạng thái', 'Thao tác']
 const levelLabel = (course: CourseDto) => course.level ? COURSE_LEVELS[course.level] ?? course.level : 'Chưa phân cấp'
@@ -115,11 +125,11 @@ function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onCl
         <CatalogField label="Môn học" required error={errors.sportId}
           hint={sports && !options.length ? 'Chưa có môn đang sử dụng. Hãy tạo môn học trước.' : undefined}>
           {(field) => (
-            <select {...field} value={options.length ? draft.sportId : ''} disabled={!options.length}
+            <Select {...field} value={options.length ? draft.sportId : ''} disabled={!options.length}
               onChange={(event) => set({ sportId: event.target.value })}>
               <option value="">{sports ? 'Chọn môn học' : 'Đang tải…'}</option>
               {options.map((sport) => <option key={sport.id} value={sport.id}>{sport.name}</option>)}
-            </select>
+            </Select>
           )}
         </CatalogField>
         <TextField label="Tên khóa học" required value={draft.name} maxLength={150} error={errors.name}
@@ -127,10 +137,10 @@ function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onCl
         <div className="grid gap-4 sm:grid-cols-2">
           <CatalogField label="Cấp độ">
             {(field) => (
-              <select {...field} value={draft.level} onChange={(event) => set({ level: event.target.value as CourseLevel | '' })}>
+              <Select {...field} value={draft.level} onChange={(event) => set({ level: event.target.value as CourseLevel | '' })}>
                 <option value="">Không chọn</option>
                 {Object.entries(COURSE_LEVELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </Select>
             )}
           </CatalogField>
           <TextField label="Số buổi chuẩn" required inputMode="numeric" value={draft.standardSessions}
@@ -193,23 +203,24 @@ export function CoursesManagePage() {
 
   return (
     <>
-      <ManagementHeading title="Khóa học & đề cương"
-        description="Mỗi khóa học định nghĩa môn, trình độ, số buổi, mục tiêu đầu ra, đề cương, giá gợi ý và sĩ số tối thiểu để mở lớp."
+      <ManagementHeading title="Khóa Học"
         action={<Button onClick={() => form.open({})}>Tạo khóa học</Button>} />
-      <CatalogFilterBar label="Tìm khóa học" placeholder="Tìm theo tên khóa hoặc môn…" searchText={list.searchText}
-        onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
-        <select aria-label="Lọc theo môn" className={managementControl} value={list.query.sportId ?? ''}
-          onChange={(event) => list.setFilter({ sportId: event.target.value ? Number(event.target.value) : undefined })}>
-          <option value="">Tất cả môn</option>
-          {sportList?.map((sport) => <option key={sport.id} value={sport.id}>{sport.name}</option>)}
-        </select>
-        <select aria-label="Trạng thái khóa học" className={managementControl} value={list.query.status}
-          onChange={(event) => list.setFilter({ status: event.target.value })}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE">Hoạt động</option>
-          <option value="DISCONTINUED">Ngừng mở</option>
-        </select>
-      </CatalogFilterBar>
+      <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
+        <CatalogFilterBar label="Tìm khóa học" placeholder="Tìm theo tên khóa hoặc môn…" searchText={list.searchText}
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
+          <Select aria-label="Lọc theo môn" className={managementControl} value={list.query.sportId ?? ''}
+            onChange={(event) => list.setFilter({ sportId: event.target.value ? Number(event.target.value) : undefined })}>
+            <option value="">Tất cả môn</option>
+            {sportList?.map((sport) => <option key={sport.id} value={sport.id}>{sport.name}</option>)}
+          </Select>
+          <Select aria-label="Trạng thái khóa học" className={managementControl} value={list.query.status}
+            onChange={(event) => list.setFilter({ status: event.target.value })}>
+            <option value="">Tất cả trạng thái</option>
+            <option value="ACTIVE">Hoạt động</option>
+            <option value="DISCONTINUED">Ngừng mở</option>
+          </Select>
+        </CatalogFilterBar>
+      </div>
       {sportsError && (
         <InlineBanner variant="warning" title="Chưa tải được danh sách môn" description={sportsError}
           actionLabel="Thử lại" onAction={sports.retry} />
@@ -219,37 +230,66 @@ export function CoursesManagePage() {
         footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
         {list.data?.items.length ? list.data.items.map((course) => (
           <tr key={course.id} className={managementRow}>
-            <td className={managementCell}>
-              <span className="block max-w-[220px] break-words font-semibold text-text-primary">{course.name}</span>
-              <span className="block text-xs text-text-muted">{course.sportName} · {levelLabel(course)}</span>
+            <td className={`${managementCell} min-w-[200px] max-w-[300px]`}>
+              <span className="block break-words font-semibold text-text-primary">{course.name}</span>
+              <span className="block whitespace-nowrap text-xs text-text-muted">{course.sportName} · {levelLabel(course)}</span>
             </td>
-            <td className={managementCell}>
-              <span className="block">{course.standardSessions} buổi</span>
-              <span className="block">{formatVnd(course.suggestedPrice)}</span>
+            <td className={`${managementCell} whitespace-nowrap`}>
+              <span className="block whitespace-nowrap">{course.standardSessions} buổi</span>
+              <span className="block whitespace-nowrap tabular-nums text-xs text-text-muted">{formatVnd(course.suggestedPrice)}</span>
             </td>
-            <td className={managementCell}>
-              <span className="block">Tối thiểu {course.minStudents ?? '—'}</span>
-              <span className="block">{course.classCount} lớp</span>
+            <td className={`${managementCell} whitespace-nowrap`}>
+              <span className="block whitespace-nowrap">Tối thiểu {course.minStudents ?? '—'}</span>
+              <span className="block whitespace-nowrap text-xs text-text-muted">{course.classCount} lớp</span>
             </td>
-            <td className={managementCell}><span className="line-clamp-2 w-[180px]">{course.learningOutcomes}</span></td>
-            <td className={managementCell}>
-              <StatusDot tone={course.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="text-text-secondary"
+            <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
+              <span className="line-clamp-2 text-text-secondary">{course.learningOutcomes}</span>
+            </td>
+            <td className={`${managementCell} whitespace-nowrap`}>
+              <StatusDot tone={course.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-nowrap text-text-secondary"
                 label={course.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng mở'} />
             </td>
-            <td className={managementCell}>
-              <div className="grid w-[240px] grid-cols-2 gap-2">
-              <Button variant="secondary" className="whitespace-nowrap px-3 py-2" aria-label={`Đề cương ${course.name}`} onClick={() => setSyllabus(course)}>Đề cương</Button>
-              <Button variant="secondary" className="whitespace-nowrap px-3 py-2" aria-label={`Sửa khóa ${course.name}`} onClick={() => form.open({ courseId: course.id })}>Sửa</Button>
-              {course.status === 'ACTIVE' ? (
-                <Button variant="secondary" className="whitespace-nowrap px-3 py-2" disabled={write.pending} aria-label={`Ngừng mở khóa ${course.name}`}
-                  onClick={() => setConfirm({ course, action: 'discontinue' })}>Ngừng mở</Button>
-              ) : (
-                <Button variant="secondary" className="whitespace-nowrap px-3 py-2" disabled={write.pending} aria-label={`Mở lại khóa ${course.name}`}
-                  onClick={() => setConfirm({ course, action: 'reopen' })}>Mở lại</Button>
-              )}
-              <Button variant="ghost" className="px-3 py-2" disabled={write.pending} aria-label={`Xóa khóa ${course.name}`}
-                onClick={() => setConfirm({ course, action: 'delete' })}>Xóa</Button>
-              </div>
+            <td className={`${managementCell} whitespace-nowrap text-right`}>
+              <TableActionGroup>
+                <TableIconAction
+                  label={`Đề cương ${course.name}`}
+                  aria-label={`Đề cương ${course.name}`}
+                  icon={<BookOpen className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => setSyllabus(course)}
+                />
+                <TableIconAction
+                  label={`Sửa khóa ${course.name}`}
+                  aria-label={`Sửa khóa ${course.name}`}
+                  icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => form.open({ courseId: course.id })}
+                />
+                {course.status === 'ACTIVE' ? (
+                  <TableIconAction
+                    label={`Ngừng mở khóa ${course.name}`}
+                    aria-label={`Ngừng mở khóa ${course.name}`}
+                    disabled={write.pending}
+                    icon={<PauseCircle className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setConfirm({ course, action: 'discontinue' })}
+                  />
+                ) : (
+                  <TableIconAction
+                    label={`Mở lại khóa ${course.name}`}
+                    aria-label={`Mở lại khóa ${course.name}`}
+                    tone="accent"
+                    disabled={write.pending}
+                    icon={<PlayCircle className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setConfirm({ course, action: 'reopen' })}
+                  />
+                )}
+                <TableIconAction
+                  label={`Xóa khóa ${course.name}`}
+                  aria-label={`Xóa khóa ${course.name}`}
+                  tone="danger"
+                  disabled={write.pending}
+                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => setConfirm({ course, action: 'delete' })}
+                />
+              </TableActionGroup>
             </td>
           </tr>
         )) : (
@@ -267,21 +307,46 @@ export function CoursesManagePage() {
             onSaved={(title) => { form.close(key); saved(title) }} />
         )
       })()}
-      {syllabus && (
-        <ManagementDialog title={syllabus.name} onClose={() => setSyllabus(undefined)}>
+      <Drawer
+        open={Boolean(syllabus)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setSyllabus(undefined)
+        }}
+        side="right"
+        eyebrow={syllabus ? `${syllabus.sportName} · ${levelLabel(syllabus)}` : undefined}
+        title={syllabus?.name ?? ''}
+        description={
+          syllabus
+            ? `${syllabus.standardSessions} buổi chuẩn · Học phí gợi ý ${formatVnd(syllabus.suggestedPrice)}`
+            : undefined
+        }
+        footer={
+          <Button type="button" variant="secondary" onClick={() => setSyllabus(undefined)}>
+            Đóng
+          </Button>
+        }
+      >
+        {syllabus && (
           <div className="flex flex-col gap-4 text-sm">
-            <p className="text-text-muted">{syllabus.sportName} · {levelLabel(syllabus)} · {syllabus.standardSessions} buổi</p>
-            <section>
-              <h3 className="mb-1 font-semibold">Mục tiêu đầu ra</h3>
-              <p className="whitespace-pre-wrap break-words text-text-secondary">{syllabus.learningOutcomes}</p>
+            <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
+              <h3 className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange">
+                Mục tiêu đầu ra
+              </h3>
+              <p className="whitespace-pre-wrap break-words leading-[1.6] text-text-secondary">
+                {syllabus.learningOutcomes}
+              </p>
             </section>
-            <section>
-              <h3 className="mb-1 font-semibold">Đề cương</h3>
-              <p className="whitespace-pre-wrap break-words text-text-secondary">{syllabus.syllabus}</p>
+            <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
+              <h3 className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange">
+                Đề cương chi tiết
+              </h3>
+              <p className="whitespace-pre-wrap break-words leading-[1.65] text-text-secondary">
+                {syllabus.syllabus}
+              </p>
             </section>
           </div>
-        </ManagementDialog>
-      )}
+        )}
+      </Drawer>
       {confirm && (confirm.action === 'delete' ? (
         <CatalogConfirm title={`Xóa khóa ${confirm.course.name}?`}
           description="Chỉ xóa được khóa chưa từng có lớp. Khóa đã có lớp hãy chuyển sang Ngừng mở."

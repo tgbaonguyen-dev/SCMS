@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import { motion } from 'motion/react'
 import kinetraBoltIcon from '@/assets/icons/kinetra-bolt.svg'
-import authPatternBg from '@/assets/images/auth-pattern-bg.png'
+import { PortalBackdrop } from '@/components/ui/PortalBackdrop'
 
 export interface AuthCardLayoutProps {
   topRightLabel?: string
@@ -20,19 +21,16 @@ export function AuthCardLayout({
   children,
 }: AuthCardLayoutProps) {
   return (
-    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-bg-sidebar px-4 py-10 sm:px-6 sm:py-[64px]">
-      {/* Subtle textured backdrop matching Figma opacity-18 */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-bg-sidebar" />
-        <img
-          src={authPatternBg}
-          alt=""
-          className="h-full w-full object-cover opacity-[0.18]"
-        />
-      </div>
+    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#070708] px-4 py-10 sm:px-6 sm:py-[64px]">
+      <PortalBackdrop variant="auth" />
 
       {/* Centered Glass Auth Card */}
-      <main className="relative z-10 flex w-full max-w-[540px] flex-col items-start gap-[22px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(19,22,28,0.78)] px-6 py-8 backdrop-blur-[8px] sm:px-[44px] sm:py-[40px]">
+      <motion.main
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28 }}
+        className="relative z-10 flex w-full max-w-[540px] flex-col items-start gap-[22px] rounded-[6px] border border-white/[0.1] bg-[rgba(14,15,19,0.84)] px-6 py-8 shadow-[0_24px_64px_-24px_rgba(0,0,0,0.85)] backdrop-blur-[12px] sm:px-[44px] sm:py-[40px]"
+      >
         <header className="flex w-full items-center justify-between gap-4">
           <div className="flex items-center gap-[8px]">
             <img
@@ -51,19 +49,19 @@ export function AuthCardLayout({
             <button
               type="button"
               onClick={onTopRightClick}
-              className="cursor-pointer font-sans text-[13px] font-medium leading-[1.5] text-text-muted transition-colors hover:text-text-primary"
+              className="shrink-0 cursor-pointer whitespace-nowrap font-sans text-[13px] font-medium leading-[1.5] text-text-muted transition-colors hover:text-text-primary"
             >
               {topRightLabel}
             </button>
           ) : topRightStaticText ? (
-            <span className="font-sans text-[12px] font-medium leading-[1.45] text-text-muted">
+            <span className="shrink-0 whitespace-nowrap font-sans text-[12px] font-medium leading-[1.45] text-text-muted">
               {topRightStaticText}
             </span>
           ) : null}
         </header>
 
         <div className="flex w-full flex-col items-start gap-[22px]">{children}</div>
-      </main>
+      </motion.main>
     </div>
   )
 }

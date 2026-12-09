@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
@@ -17,18 +17,22 @@ export function AccountActionDialog({
   action,
   accountName,
   requireUnlockReason = false,
+  renderConflict,
   onConfirm,
   onClose,
 }: {
   action: AccountAction
   accountName: string
   requireUnlockReason?: boolean
+  /** Extra content shown under a rejected action, chosen by the server's error code. */
+  renderConflict?: (code: string) => ReactNode
   onConfirm: (reason: string) => Promise<void>
   onClose: () => void
 }) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [apiError, setApiError] = useState<string | null>(null)
+  const [apiErrorCode, setApiErrorCode] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const needsReason = action === 'lock' || (action === 'unlock' && requireUnlockReason)
@@ -44,18 +48,20 @@ export function AccountActionDialog({
     }
     setError('')
     setApiError(null)
+    setApiErrorCode('')
     setSubmitting(true)
     try {
       await onConfirm(trimmed)
     } catch (err) {
       setApiError(err instanceof ApiError ? err.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.')
+      setApiErrorCode(err instanceof ApiError ? err.code : '')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <ManagementDialog title={actionLabels[action]} onClose={onClose}>
+    <ManagementDialog title={actionLabels[action]} compact onClose={onClose}>
       <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
         <p className="text-sm text-text-secondary">
           {action === 'reset'
@@ -67,6 +73,7 @@ export function AccountActionDialog({
         {apiError && (
           <InlineBanner variant="error" title="Thao tác thất bại" description={apiError} />
         )}
+        {apiError && renderConflict?.(apiErrorCode)}
         {action !== 'reset' && (
           <TextField
             label={action === 'lock' ? 'Lý do khóa' : requireUnlockReason ? 'Lý do mở khóa' : 'Lý do mở khóa (tùy chọn)'}

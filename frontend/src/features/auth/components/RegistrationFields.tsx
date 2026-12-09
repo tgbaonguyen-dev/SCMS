@@ -1,7 +1,9 @@
 import { useId } from 'react'
 import { TextField } from '@/components/ui/TextField'
 import { GENDER, type RegisterInfoErrors, type RegisterInfoValues } from '@/features/auth/types/auth.types'
+import { getMemberDobBounds } from '@/features/members/schemas/memberProfileValidation'
 import { cn } from '@/utils/cn'
+import { Select } from '@/components/ui/Select'
 
 interface RegistrationFieldsProps {
   values: RegisterInfoValues
@@ -12,6 +14,7 @@ interface RegistrationFieldsProps {
 
 export function RegistrationFields({ values, errors, disabled, onChange }: RegistrationFieldsProps) {
   const genderId = useId()
+  const dobBounds = getMemberDobBounds()
   return (
     <>
       <TextField
@@ -44,6 +47,8 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
           label="Ngày sinh"
           required
           type="date"
+          min={dobBounds.min}
+          max={dobBounds.max}
           value={values.dateOfBirth}
           error={errors.dateOfBirth}
           disabled={disabled}
@@ -62,7 +67,7 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
               *
             </span>
           </label>
-          <select
+          <Select
             id={genderId}
             required
             value={values.gender}
@@ -83,7 +88,7 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
             <option value={GENDER.Male}>Nam</option>
             <option value={GENDER.Female}>Nữ</option>
             <option value={GENDER.Other}>Khác</option>
-          </select>
+          </Select>
           {errors.gender && (
             <p role="alert" className="font-sans text-[12px] leading-[1.45] text-status-danger">
               {errors.gender}

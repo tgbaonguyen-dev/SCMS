@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ArrowDown, ArrowUp, BookOpen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { motion } from 'motion/react'
+import { AiContextTrace, AiThinkingPanel } from '@/components/ai/AiThinkingPanel'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { ListRowsSkeleton, Skeleton } from '@/components/ui/Skeleton'
 import { ROUTES } from '@/config/routes'
 import {
   applyAiRecommendationApi,
@@ -30,6 +36,9 @@ import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface CoachAiRecommendationPageProps {
   initialClassId?: string
@@ -98,6 +107,16 @@ function clampDateToRange(dateIso: string, minIso?: string, maxIso?: string): st
   return dateIso
 }
 
+function splitReasonCitation(reason: string): { main: string; citation: string | null } {
+  const trimmed = reason.trim()
+  if (!trimmed) return { main: '', citation: null }
+  const match = trimmed.match(/^(.*?)\s*\(([^()]{4,})\)\s*\.?$/)
+  if (!match || !match[1].trim()) {
+    return { main: trimmed, citation: null }
+  }
+  return { main: match[1].trim(), citation: match[2].trim() }
+}
+
 /**
  * Screen: C05 · Gợi ý bài tập bằng AI | UC49 (FR-5.1–FR-5.8, FR-1.6, NFR-4, NFR-5)
  * Flow: Select scope (CLASS/MEMBER) + extraPrompt → POST /api/ai/recommendations → poll GET /{id}
@@ -146,6 +165,17 @@ export function CoachAiRecommendationPage({
   const [extraPrompt, setExtraPrompt] = useState<string>('')
   const [requestError, setRequestError] = useState<string | null>(null)
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false)
+  const [submittingSeconds, setSubmittingSeconds] = useState(0)
+
+  useEffect(() => {
+    if (!isSubmittingRequest) return
+    const timer = window.setInterval(() => {
+      setSubmittingSeconds((prev) => prev + 1)
+    }, 1000)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [isSubmittingRequest])
 
   // Active recommendation & polling state
   const [activeRec, setActiveRec] = useState<AiRecommendationDetail | null>(null)
@@ -156,9 +186,10 @@ export function CoachAiRecommendationPage({
   const pollIntervalRef = useRef<number | null>(null)
   const elapsedIntervalRef = useRef<number | null>(null)
 
-  // Editable exercises state (review/edit/delete before applying)
+  // Editable exercises state (review/edit/delete/reorder/insert before applying)
   const [editableExercises, setEditableExercises] = useState<AiExerciseItem[]>([])
   const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null)
+  const [draftNewExerciseId, setDraftNewExerciseId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<{
     name: string
     setsOrDuration: string
@@ -307,8 +338,13 @@ export function CoachAiRecommendationPage({
       const coachFilterId = role === USER_ROLE.Coach ? userId : undefined
       const classesList = await listCoachClassesApi(coachFilterId)
       setCoachClasses(classesList)
+      const firstActiveClass = classesList.find((c) => {
+        const status = (c.status ?? '').toUpperCase()
+        return status !== 'FINISHED' && status !== 'CANCELLED'
+      })
       const defaultClass =
         (initialClassId ? classesList.find((c) => c.id === initialClassId) : undefined) ??
+        firstActiveClass ??
         classesList[0]
       if (defaultClass) {
         setSelectedClassId((prev) => prev || defaultClass.id)
@@ -432,6 +468,7 @@ export function CoachAiRecommendationPage({
       setActiveRec(rec)
       setEditableExercises(rec.exercises.map((ex) => ({ ...ex })))
       setEditingExerciseId(null)
+      setDraftNewExerciseId(null)
       setEditError(null)
       setAppliedResult(
         rec.appliedPlanId && rec.appliedPlanVersion
@@ -548,6 +585,7 @@ export function CoachAiRecommendationPage({
       return
     }
 
+    setSubmittingSeconds(0)
     setIsSubmittingRequest(true)
     try {
       const initialDetail = await createAiRecommendationApi(
@@ -563,6 +601,7 @@ export function CoachAiRecommendationPage({
       setActiveRec(initialDetail)
       setEditableExercises([])
       setEditingExerciseId(null)
+      setDraftNewExerciseId(null)
 
       const historyRes = await readHistoryFirstPage(coachClasses)
       applyHistoryPage(historyRes)
@@ -605,6 +644,7 @@ export function CoachAiRecommendationPage({
         })
     } finally {
       setIsSubmittingRequest(false)
+      setSubmittingSeconds(0)
     }
   }
 
@@ -618,6 +658,10 @@ export function CoachAiRecommendationPage({
 
   const handleStartEditExercise = (ex: AiExerciseItem) => {
     if (!isCoachUser) return
+    if (draftNewExerciseId && draftNewExerciseId !== ex.id) {
+      setEditableExercises((prev) => prev.filter((item) => item.id !== draftNewExerciseId))
+      setDraftNewExerciseId(null)
+    }
     setEditingExerciseId(ex.id)
     setEditDraft({
       name: ex.name,
@@ -644,7 +688,7 @@ export function CoachAiRecommendationPage({
       return
     }
     if (reason.length > 2000) {
-      setEditError('Lý do gợi ý tối đa 2.000 ký tự.')
+      setEditError('Ghi chú / lý do gợi ý tối đa 2.000 ký tự.')
       return
     }
 
@@ -662,6 +706,17 @@ export function CoachAiRecommendationPage({
       ),
     )
     setEditingExerciseId(null)
+    setDraftNewExerciseId(null)
+    setEditError(null)
+    setApplyError(null)
+  }
+
+  const handleCancelEditExercise = () => {
+    if (draftNewExerciseId && editingExerciseId === draftNewExerciseId) {
+      setEditableExercises((prev) => prev.filter((ex) => ex.id !== draftNewExerciseId))
+      setDraftNewExerciseId(null)
+    }
+    setEditingExerciseId(null)
     setEditError(null)
   }
 
@@ -671,6 +726,63 @@ export function CoachAiRecommendationPage({
     if (editingExerciseId === exerciseId) {
       setEditingExerciseId(null)
     }
+    if (draftNewExerciseId === exerciseId) {
+      setDraftNewExerciseId(null)
+    }
+    setEditError(null)
+    setApplyError(null)
+  }
+
+  const handleMoveExercise = (index: number, direction: 'up' | 'down') => {
+    if (!isCoachUser) return
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    setEditableExercises((prev) => {
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev
+      const next = [...prev]
+      const [moved] = next.splice(index, 1)
+      next.splice(targetIndex, 0, moved)
+      return next
+    })
+    setApplyError(null)
+  }
+
+  const handleInsertExerciseAt = (insertIndex: number) => {
+    if (!isCoachUser) return
+    const newId = `ex-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const newItem: AiExerciseItem = {
+      id: newId,
+      name: '',
+      setsOrDuration: '',
+      difficulty: EXERCISE_DIFFICULTY.Medium,
+      reason: '',
+      selected: true,
+    }
+    setEditableExercises((prev) => {
+      let adjustedIndex = insertIndex
+      let base = prev
+      if (draftNewExerciseId && editingExerciseId === draftNewExerciseId) {
+        const removedIdx = prev.findIndex((ex) => ex.id === draftNewExerciseId)
+        if (removedIdx !== -1) {
+          base = prev.filter((ex) => ex.id !== draftNewExerciseId)
+          if (removedIdx < adjustedIndex) {
+            adjustedIndex -= 1
+          }
+        }
+      }
+      const safeIndex = Math.max(0, Math.min(adjustedIndex, base.length))
+      const next = [...base]
+      next.splice(safeIndex, 0, newItem)
+      return next
+    })
+    setDraftNewExerciseId(newId)
+    setEditingExerciseId(newId)
+    setEditDraft({
+      name: '',
+      setsOrDuration: '',
+      difficulty: EXERCISE_DIFFICULTY.Medium,
+      reason: '',
+    })
+    setEditError(null)
     setApplyError(null)
   }
 
@@ -694,6 +806,7 @@ export function CoachAiRecommendationPage({
     setEditableExercises([])
     setActiveRec(null)
     setEditingExerciseId(null)
+    setDraftNewExerciseId(null)
     setAppliedResult(null)
     showToast({
       variant: 'info',
@@ -719,9 +832,50 @@ export function CoachAiRecommendationPage({
       return
     }
 
-    const selected = editableExercises.filter((ex) => ex.selected)
+    let currentExercises = editableExercises
+    if (editingExerciseId !== null) {
+      const name = editDraft.name.trim()
+      const setsOrDuration = editDraft.setsOrDuration.trim()
+      const reason = editDraft.reason.trim()
+      if (!name || name.length > 150) {
+        setEditError('Tên bài tập bắt buộc và tối đa 150 ký tự.')
+        setApplyError('Vui lòng hoàn tất thông tin bước đang chỉnh sửa trước khi đưa vào kế hoạch.')
+        return
+      }
+      if (!setsOrDuration || setsOrDuration.length > 50) {
+        setEditError('Số hiệp hoặc thời lượng bắt buộc và tối đa 50 ký tự.')
+        setApplyError('Vui lòng hoàn tất thông tin bước đang chỉnh sửa trước khi đưa vào kế hoạch.')
+        return
+      }
+      if (reason.length > 2000) {
+        setEditError('Ghi chú / lý do gợi ý tối đa 2.000 ký tự.')
+        setApplyError('Vui lòng hoàn tất thông tin bước đang chỉnh sửa trước khi đưa vào kế hoạch.')
+        return
+      }
+      currentExercises = editableExercises.map((ex) =>
+        ex.id === editingExerciseId
+          ? {
+              ...ex,
+              name,
+              setsOrDuration,
+              difficulty: editDraft.difficulty,
+              reason,
+            }
+          : ex,
+      )
+      setEditableExercises(currentExercises)
+      setEditingExerciseId(null)
+      setDraftNewExerciseId(null)
+      setEditError(null)
+    }
+
+    const selected = currentExercises.filter((ex) => ex.selected)
     if (selected.length === 0) {
       setApplyError('Chưa có bài nào được chọn.')
+      return
+    }
+    if (selected.some((ex) => !ex.name.trim() || !ex.setsOrDuration.trim())) {
+      setApplyError('Có bước đã chọn chưa nhập đủ tên bài tập hoặc số hiệp / thời lượng.')
       return
     }
 
@@ -911,26 +1065,24 @@ export function CoachAiRecommendationPage({
   return (
     <CoachPortalLayout
       activeNav="ai"
-      badgeText="TRỢ LÝ GỢI Ý BÀI TẬP AI"
-      title="GỢI Ý BÀI TẬP BẰNG AI"
-      subtitle="Nhận danh sách bài tập đề xuất dựa trên dữ liệu đã ẩn danh, xem/sửa/xóa từng bài rồi duyệt đưa vào kế hoạch tập. AI không bao giờ tự lưu vào kế hoạch."
+      title="Gợi Ý Bài Tập AI"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
-        <div className="flex flex-wrap items-center gap-[10px]">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div
             className={[
-              'flex items-center gap-[8px] rounded-[4px] border px-[12px] py-[8px]',
+              'flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 backdrop-blur-md',
               quota.remaining === 0
                 ? 'border-status-danger/40 bg-status-danger/10 text-status-danger'
                 : quota.remaining <= 5
-                  ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
-                  : 'border-border-default bg-bg-elevated text-text-primary',
+                  ? 'border-[#ff7a00]/40 bg-[#ff7a00]/10 text-[#ff7a00]'
+                  : 'border-white/[0.08] bg-[#0e0e12]/90 text-text-primary',
             ].join(' ')}
           >
             <span className="font-sans text-[12px] text-text-secondary">Lượt hôm nay:</span>
-            <span className="font-display text-[16px] font-bold">
-              {quota.remaining}/{quota.dailyLimit}
+            <span className="font-display text-[16px] font-bold tabular-nums">
+              <AnimatedNumber value={quota.remaining} />/{quota.dailyLimit}
             </span>
             <span className="font-sans text-[11px] text-text-muted">còn lại</span>
           </div>
@@ -945,15 +1097,15 @@ export function CoachAiRecommendationPage({
       }
     >
       {/* Top Tabs */}
-      <div className="mb-[20px] flex flex-wrap items-center gap-[8px] border-b border-border-default pb-[12px]">
+      <div className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1">
         <button
           type="button"
           onClick={() => setActiveTab('workspace')}
           className={[
-            'rounded-[4px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] transition-colors',
+            'cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold uppercase tracking-[0.03em] transition-colors',
             activeTab === 'workspace'
-              ? 'bg-brand-orange text-text-inverse'
-              : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary',
+              ? 'bg-[#ff7a00] text-[#090a0f]'
+              : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
           ].join(' ')}
         >
           TẠO & DUYỆT GỢI Ý
@@ -962,10 +1114,10 @@ export function CoachAiRecommendationPage({
           type="button"
           onClick={() => setActiveTab('history')}
           className={[
-            'rounded-[4px] px-[14px] py-[8px] font-sans text-[12px] font-semibold uppercase tracking-[0.4px] transition-colors',
+            'cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold uppercase tracking-[0.03em] tabular-nums transition-colors',
             activeTab === 'history'
-              ? 'bg-brand-orange text-text-inverse'
-              : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary',
+              ? 'bg-[#ff7a00] text-[#090a0f]'
+              : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
           ].join(' ')}
         >
           LỊCH SỬ GỢI Ý ({historyItems.length})
@@ -975,7 +1127,7 @@ export function CoachAiRecommendationPage({
       {initialError && (
         <div
           role="alert"
-          className="mb-[20px] flex flex-col items-start gap-[12px] rounded-[6px] border border-status-danger bg-bg-elevated p-[20px]"
+          className="mb-5 flex flex-col items-start gap-3 rounded-xl border border-status-danger/50 bg-[#0e0e12]/90 p-5 backdrop-blur-md"
         >
           <p className="font-sans text-[14px] text-text-primary">{initialError}</p>
           <Button
@@ -992,20 +1144,17 @@ export function CoachAiRecommendationPage({
       )}
 
       {activeTab === 'workspace' ? (
-        <div className="grid grid-cols-1 gap-[24px] xl:grid-cols-[400px_1fr]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[400px_1fr]">
           {/* Left Panel: Request Configuration */}
           {isCoachUser ? (
           <form
             onSubmit={handleCreateRecommendation}
-            className="flex flex-col gap-[16px] self-start rounded-[6px] border border-border-default bg-bg-elevated p-[20px]"
+            className="flex flex-col gap-4 self-start rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
           >
-            <div className="flex items-center justify-between gap-[8px]">
-              <h2 className="font-display text-[18px] font-bold uppercase text-text-primary">
-                1. THIẾT LẬP YÊU CẦU AI
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                1. Thiết lập yêu cầu AI
               </h2>
-              <span className="rounded-[4px] border border-border-default bg-bg-surface px-[8px] py-[2px] font-sans text-[11px] font-medium text-text-muted">
-                Đề xuất có duyệt trước khi lưu
-              </span>
             </div>
 
             {requestError && (
@@ -1017,33 +1166,52 @@ export function CoachAiRecommendationPage({
             )}
 
             {/* Class selector */}
-            <label className="flex flex-col gap-[6px]">
-              <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-sans text-[12px] font-medium text-text-secondary">
                 Lớp phụ trách *
               </span>
-              <select
+              <Select
                 value={selectedClassId}
                 onChange={(e) => handleClassChange(e.target.value)}
-                className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[42px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[14px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
               >
                 {coachClasses.length === 0 ? (
                   <option value="">Chưa có lớp phụ trách</option>
                 ) : (
-                  coachClasses.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.name} ({cls.members.length} HV)
-                    </option>
-                  ))
+                  coachClasses.map((cls) => {
+                    const st = (cls.status ?? '').toUpperCase()
+                    const statusTag =
+                      st === 'FINISHED'
+                        ? ' · Đã kết thúc'
+                        : st === 'CANCELLED'
+                          ? ' · Đã hủy'
+                          : ''
+                    return (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.name} ({cls.members.length} HV{statusTag})
+                      </option>
+                    )
+                  })
                 )}
-              </select>
+              </Select>
+              {(() => {
+                const st = (selectedClass?.status ?? '').toUpperCase()
+                if (st !== 'FINISHED' && st !== 'CANCELLED') return null
+                return (
+                  <p className="font-sans text-[12px] leading-[1.45] text-status-warning">
+                    Lớp này đã {st === 'FINISHED' ? 'kết thúc' : 'hủy'} — chỉ xem gợi ý tham khảo,
+                    không thể lưu vào kế hoạch tập.
+                  </p>
+                )
+              })()}
             </label>
 
             {/* Scope selector */}
-            <div className="flex flex-col gap-[6px]">
-              <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+            <div className="flex flex-col gap-1.5">
+              <span className="font-sans text-[12px] font-medium text-text-secondary">
                 Phạm vi gợi ý *
               </span>
-              <div className="grid grid-cols-2 gap-[8px]">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1051,14 +1219,21 @@ export function CoachAiRecommendationPage({
                     setRequestError(null)
                   }}
                   className={[
-                    'rounded-[4px] border px-[12px] py-[10px] text-left font-sans text-[13px] font-semibold transition-colors',
+                    'cursor-pointer rounded-lg border px-3 py-2.5 text-left font-sans text-[13px] font-semibold transition-colors',
                     scope === AI_RECOMMENDATION_SCOPE.Class
-                      ? 'border-brand-orange bg-brand-orange/10 text-brand-orange'
-                      : 'border-border-default bg-bg-surface text-text-secondary hover:text-text-primary',
+                      ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                      : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary',
                   ].join(' ')}
                 >
                   Cả lớp
-                  <span className="mt-[2px] block text-[11px] font-normal text-text-muted">
+                  <span
+                    className={[
+                      'mt-0.5 block text-[11px] font-normal tabular-nums',
+                      scope === AI_RECOMMENDATION_SCOPE.Class
+                        ? 'text-[#090a0f]/80'
+                        : 'text-text-muted',
+                    ].join(' ')}
+                  >
                     {consentedMembersCount}/{selectedClass?.members.length ?? 0} HV đồng ý AI
                   </span>
                 </button>
@@ -1069,14 +1244,21 @@ export function CoachAiRecommendationPage({
                     setRequestError(null)
                   }}
                   className={[
-                    'rounded-[4px] border px-[12px] py-[10px] text-left font-sans text-[13px] font-semibold transition-colors',
+                    'cursor-pointer rounded-lg border px-3 py-2.5 text-left font-sans text-[13px] font-semibold transition-colors',
                     scope === AI_RECOMMENDATION_SCOPE.Member
-                      ? 'border-brand-orange bg-brand-orange/10 text-brand-orange'
-                      : 'border-border-default bg-bg-surface text-text-secondary hover:text-text-primary',
+                      ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                      : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary',
                   ].join(' ')}
                 >
                   Một học viên
-                  <span className="mt-[2px] block text-[11px] font-normal text-text-muted">
+                  <span
+                    className={[
+                      'mt-0.5 block text-[11px] font-normal',
+                      scope === AI_RECOMMENDATION_SCOPE.Member
+                        ? 'text-[#090a0f]/80'
+                        : 'text-text-muted',
+                    ].join(' ')}
+                  >
                     Cá nhân hóa mục tiêu
                   </span>
                 </button>
@@ -1085,17 +1267,17 @@ export function CoachAiRecommendationPage({
 
             {/* Member selector when scope === MEMBER */}
             {scope === AI_RECOMMENDATION_SCOPE.Member ? (
-              <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Chọn học viên trong lớp *
                 </span>
-                <select
+                <Select
                   value={selectedMemberId}
                   onChange={(e) => {
                     setSelectedMemberId(e.target.value)
                     setRequestError(null)
                   }}
-                  className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[42px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[14px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                 >
                   {(selectedClass?.members ?? []).map((member) => (
                     <option key={member.memberId} value={member.memberId}>
@@ -1103,7 +1285,7 @@ export function CoachAiRecommendationPage({
                       {member.aiConsent ? 'Đã đồng ý AI' : 'Chưa đồng ý AI'}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {(() => {
                   const chosen = (selectedClass?.members ?? []).find(
                     (m) => m.memberId === selectedMemberId,
@@ -1123,8 +1305,8 @@ export function CoachAiRecommendationPage({
               </label>
             ) : (
               unconsentedMembersCount > 0 && (
-                <div className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/5 p-[10px] font-sans text-[12px] leading-[1.5] text-text-secondary">
-                  <strong className="text-brand-orange">Lưu ý quyền riêng tư:</strong> Lớp có{' '}
+                <div className="rounded-lg border border-[#ff7a00]/30 bg-[#ff7a00]/[0.05] p-2.5 font-sans text-[12px] leading-[1.5] text-text-secondary">
+                  <strong className="text-[#ff7a00]">Lưu ý quyền riêng tư:</strong> Lớp có{' '}
                   {unconsentedMembersCount} học viên chưa đồng ý AI. Hệ thống sẽ chỉ gom ngữ cảnh của{' '}
                   {consentedMembersCount} học viên đã đồng ý và tự động bỏ qua phần còn lại.
                 </div>
@@ -1132,15 +1314,15 @@ export function CoachAiRecommendationPage({
             )}
 
             {/* Extra prompt */}
-            <div className="flex flex-col gap-[6px]">
+            <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="ai-extra-prompt"
-                  className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary"
+                  className="font-sans text-[12px] font-medium text-text-secondary"
                 >
                   Yêu cầu thêm (tùy chọn)
                 </label>
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-[11px] tabular-nums text-text-muted">
                   {extraPrompt.length}/500
                 </span>
               </div>
@@ -1151,15 +1333,15 @@ export function CoachAiRecommendationPage({
                 value={extraPrompt}
                 onChange={(e) => setExtraPrompt(e.target.value)}
                 placeholder="Ví dụ: Tập trung sức bền hiệp cuối, hạn chế bài nhảy mạnh..."
-                className="rounded-[4px] border border-border-default bg-bg-surface p-[10px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-2.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-[#ff7a00] focus:outline-none"
               />
-              <div className="flex flex-wrap gap-[6px]">
+              <div className="flex flex-wrap gap-1.5">
                 {QUICK_PROMPTS.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     onClick={() => setExtraPrompt(chip)}
-                    className="min-h-[36px] rounded-[4px] border border-border-default bg-bg-surface px-[10px] py-[4px] font-sans text-[12px] text-text-secondary transition-colors hover:border-brand-orange hover:text-text-primary"
+                    className="min-h-[34px] cursor-pointer rounded-md border border-white/[0.08] bg-[#0b0d12] px-2.5 py-1 font-sans text-[12px] text-text-secondary transition-colors hover:border-[#ff7a00]/60 hover:text-text-primary"
                   >
                     + {chip}
                   </button>
@@ -1168,8 +1350,8 @@ export function CoachAiRecommendationPage({
             </div>
 
             {/* Anonymization guarantee */}
-            <div className="rounded-[4px] border border-border-default bg-bg-surface p-[10px] font-sans text-[12px] leading-[1.5] text-text-muted">
-              <span className="font-semibold text-text-secondary">Ẩn danh tự động:</span> Chỉ gửi mục tiêu, cấp độ, đề cương khóa, kết quả & chỉ số cơ thể gần nhất. Tuyệt đối không gửi tên, SĐT, email, PAR-Q+ hay sinh hiệu.
+            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5 font-sans text-[12px] leading-[1.5] text-text-muted">
+              <span className="font-semibold text-text-secondary">Ẩn danh tự động:</span> Chỉ gửi mục tiêu, cấp độ, đề cương khóa, kết quả & chỉ số cơ thể gần nhất. Không gửi tên, SĐT, email, PAR-Q+ hay sinh hiệu.
             </div>
 
             {consentBlockReason && (
@@ -1199,19 +1381,41 @@ export function CoachAiRecommendationPage({
           ) : (
             <div
               data-testid="ai-readonly-request"
-              className="self-start rounded-[6px] border border-border-default bg-bg-elevated p-[20px] font-sans text-[13px] leading-[1.6] text-text-secondary"
+              className="self-start rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 font-sans text-[13px] leading-[1.6] text-text-secondary backdrop-blur-md"
             >
-              <h2 className="mb-[8px] font-display text-[18px] font-bold uppercase text-text-primary">Chế độ chỉ xem</h2>
+              <h2 className="mb-2 font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                Chế độ chỉ xem
+              </h2>
               Chỉ Huấn luyện viên phụ trách mới được gửi yêu cầu gợi ý AI và đưa gợi ý vào kế hoạch tập. Bạn có thể xem lịch sử và chi tiết các gợi ý ở tab bên cạnh.
             </div>
           )}
 
           {/* Right Panel: Polling State + Review/Edit/Delete + Apply */}
-          <div className="flex flex-col gap-[20px]">
-            {!activeRec ? (
-              <div className="flex min-h-[420px] flex-col items-center justify-center gap-[12px] rounded-[6px] border border-dashed border-border-default bg-bg-elevated/60 p-[32px] text-center">
-                <p className="font-display text-[20px] font-bold uppercase text-text-primary">
-                  CHƯA CÓ KẾT QUẢ GỢI Ý NÀO ĐANG MỞ
+          <div className="flex flex-col gap-5">
+            {isSubmittingRequest || activeRec?.status === AI_RECOMMENDATION_STATUS.Pending ? (
+              <AiThinkingPanel
+                className={
+                  isSubmittingRequest
+                    ? (selectedClass?.name ?? activeRec?.className ?? 'Lớp đang chọn')
+                    : (activeRec?.className ?? selectedClass?.name ?? '')
+                }
+                memberName={
+                  isSubmittingRequest
+                    ? scope === AI_RECOMMENDATION_SCOPE.Member
+                      ? (selectedClass?.members.find((m) => m.memberId === selectedMemberId)
+                          ?.fullName ?? null)
+                      : null
+                    : activeRec?.memberName
+                }
+                pollingSeconds={isSubmittingRequest ? submittingSeconds : pollingSeconds}
+                anonymizedContextSummary={
+                  isSubmittingRequest ? undefined : activeRec?.anonymizedContextSummary
+                }
+              />
+            ) : !activeRec ? (
+              <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/70 p-8 text-center backdrop-blur-md">
+                <p className="font-display text-[19px] font-bold tracking-[-0.01em] text-text-primary">
+                  Chưa có kết quả gợi ý nào đang mở
                 </p>
                 <p className="max-w-[460px] font-sans text-[13px] leading-[1.6] text-text-secondary">
                   Chọn lớp, phạm vi và bấm <strong>Gửi yêu cầu gợi ý AI</strong> ở cột bên trái, hoặc mở lại một lần gợi ý đã hoàn thành trong tab <strong>Lịch sử gợi ý</strong>.
@@ -1231,24 +1435,8 @@ export function CoachAiRecommendationPage({
                   </Button>
                 )}
               </div>
-            ) : activeRec.status === AI_RECOMMENDATION_STATUS.Pending ? (
-              <div className="flex min-h-[380px] flex-col items-center justify-center gap-[14px] rounded-[6px] border border-brand-orange/40 bg-bg-elevated p-[32px] text-center">
-                <div className="h-[36px] w-[36px] animate-spin rounded-full border-2 border-brand-orange border-t-transparent" />
-                <h2 className="font-display text-[22px] font-bold uppercase text-text-primary">
-                  AI ĐANG PHÂN TÍCH & TẠO GỢI Ý...
-                </h2>
-                <p className="max-w-[500px] font-sans text-[13px] leading-[1.6] text-text-secondary">
-                  Đang kiểm tra trạng thái xử lý nền (polling) cho{' '}
-                  <strong className="text-text-primary">{activeRec.className}</strong>
-                  {activeRec.memberName ? ` — ${activeRec.memberName}` : ' (Cả lớp)'}. Đã chờ{' '}
-                  <strong className="text-brand-orange">{pollingSeconds}s</strong> / 60s.
-                </p>
-                <p className="max-w-[520px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] py-[8px] font-sans text-[12px] text-text-muted">
-                  {activeRec.anonymizedContextSummary}
-                </p>
-              </div>
             ) : activeRec.status === AI_RECOMMENDATION_STATUS.Failed ? (
-              <div className="flex flex-col gap-[16px] rounded-[6px] border border-status-danger/40 bg-bg-elevated p-[24px]">
+              <div className="flex flex-col gap-4 rounded-xl border border-status-danger/40 bg-[#0e0e12]/90 p-6 backdrop-blur-md">
                 <InlineBanner
                   variant="error"
                   title="Lần gợi ý AI thất bại (không bị trừ lượt)"
@@ -1266,26 +1454,26 @@ export function CoachAiRecommendationPage({
             ) : (
               <>
                 {/* Completed Recommendation Header */}
-                <div className="flex flex-col gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[20px]">
-                  <div className="flex flex-wrap items-start justify-between gap-[12px]">
-                    <div className="flex flex-col gap-[4px]">
-                      <div className="flex flex-wrap items-center gap-[8px]">
+                <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <StatusDot tone="success" label="HOÀN THÀNH" />
-                        <span className="font-sans text-[12px] text-text-muted">
+                        <span className="whitespace-nowrap font-sans text-[12px] tabular-nums text-text-muted">
                           {formatDateTimeVn(activeRec.completedAt ?? activeRec.createdAt)}
                         </span>
-                        <span className="rounded-[4px] border border-border-default bg-bg-surface px-[8px] py-[2px] font-sans text-[11px] font-semibold text-text-secondary">
+                        <span className="whitespace-nowrap rounded border border-white/[0.08] bg-[#121318] px-2 py-0.5 font-sans text-[11px] font-semibold text-text-secondary">
                           {activeRec.scope === AI_RECOMMENDATION_SCOPE.Class
                             ? 'Phạm vi: Cả lớp'
                             : `Học viên: ${activeRec.memberName}`}
                         </span>
                       </div>
-                      <h2 className="font-display text-[20px] font-bold uppercase text-text-primary">
-                        2. DUYỆT, SỬA HOẶC XÓA BÀI TẬP ({selectedExercisesCount}/{editableExercises.length} ĐÃ CHỌN)
+                      <h2 className="font-display text-[19px] font-bold tracking-[-0.01em] text-text-primary">
+                        2. Duyệt, sửa hoặc xóa bài tập ({selectedExercisesCount}/{editableExercises.length} đã chọn)
                       </h2>
                     </div>
                     {isCoachUser && (
-                      <div className="flex items-center gap-[8px]">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button type="button" variant="secondary" onClick={handleAddCustomExercise}>
                           + THÊM BÀI TẬP
                         </Button>
@@ -1296,9 +1484,9 @@ export function CoachAiRecommendationPage({
                     )}
                   </div>
 
-                  <p className="rounded-[4px] border border-border-default bg-bg-surface px-[12px] py-[8px] font-sans text-[12px] text-text-muted">
-                    {activeRec.anonymizedContextSummary}
-                  </p>
+                  {activeRec.anonymizedContextSummary && (
+                    <AiContextTrace summary={activeRec.anonymizedContextSummary} />
+                  )}
 
                   {activeRec.skippedUnconsentedCount && activeRec.skippedUnconsentedCount > 0 ? (
                     <InlineBanner
@@ -1309,8 +1497,8 @@ export function CoachAiRecommendationPage({
                   ) : null}
 
                   {appliedResult && (
-                    <div className="flex flex-wrap items-center justify-between gap-[12px] rounded-[4px] border border-status-success/40 bg-status-success/10 p-[14px]">
-                      <div className="flex flex-col gap-[2px]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-success/40 bg-status-success/10 p-3.5">
+                      <div className="flex flex-col gap-0.5">
                         <p className="font-sans text-[13px] font-semibold text-status-success">
                           Đã cập nhật kế hoạch tập lên phiên bản v{appliedResult.versionNo}
                         </p>
@@ -1334,58 +1522,71 @@ export function CoachAiRecommendationPage({
                   )}
 
                   {/* Exercise Review Cards */}
-                  <div className="flex flex-col gap-[12px]">
+                  <div className="flex flex-col gap-3">
                     {editableExercises.length === 0 ? (
-                      <div className="rounded-[4px] border border-dashed border-border-default p-[20px] text-center font-sans text-[13px] text-text-muted">
-                        Không còn bài tập nào trong danh sách. Bấm <strong>+ Thêm bài tập</strong> hoặc tạo gợi ý mới.
+                      <div className="rounded-lg border border-dashed border-white/[0.12] p-5 text-center font-sans text-[13px] text-text-muted">
+                        Không còn bài tập nào trong danh sách. Bấm <strong>+ Thêm bước mới</strong> hoặc tạo gợi ý mới.
                       </div>
                     ) : (
                       editableExercises.map((ex, idx) => {
                         const isEditing = editingExerciseId === ex.id
+                        const parsedReason = splitReasonCitation(ex.reason || '')
                         return (
-                          <div
+                          <motion.div
                             key={ex.id}
+                            layout="position"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.22 }}
+                            data-testid="ai-exercise-card"
                             className={[
-                              'rounded-[6px] border p-[14px] transition-colors',
-                              ex.selected
-                                ? 'border-border-default bg-bg-surface'
-                                : 'border-border-default/50 bg-bg-surface/40 opacity-65',
+                              'rounded-lg border p-3.5 transition-colors',
+                              isEditing
+                                ? 'border-[#ff7a00]/60 bg-[#121318]/90'
+                                : ex.selected
+                                  ? 'border-white/[0.07] bg-white/[0.02] hover:border-white/[0.12]'
+                                  : 'border-white/[0.05] bg-white/[0.01] opacity-60',
                             ].join(' ')}
                           >
                             {isEditing ? (
-                              <div className="flex flex-col gap-[10px]">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-sans text-[12px] font-semibold uppercase text-brand-orange">
-                                    Chỉnh sửa bài tập #{idx + 1}
+                              <div className="flex flex-col gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.04em] text-[#ff7a00]">
+                                    {draftNewExerciseId === ex.id
+                                      ? `Thêm bước #${String(idx + 1).padStart(2, '0')}`
+                                      : `Chỉnh sửa bước #${String(idx + 1).padStart(2, '0')}`}
                                   </span>
                                   {editError && (
-                                    <span className="font-sans text-[12px] text-status-danger">
+                                    <span role="alert" className="font-sans text-[12px] text-status-danger">
                                       {editError}
                                     </span>
                                   )}
                                 </div>
-                                <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
-                                  <label className="flex flex-col gap-[4px] sm:col-span-2">
-                                    <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
+                                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                  <label className="flex flex-col gap-1 sm:col-span-2">
+                                    <span className="font-sans text-[11px] font-medium text-text-muted">
                                       Tên bài tập (1–150 ký tự) *
                                     </span>
                                     <input
                                       type="text"
+                                      autoFocus
                                       maxLength={150}
+                                      placeholder="Ví dụ: Khởi động khớp vai & xoay hông"
                                       value={editDraft.name}
                                       onChange={(e) =>
                                         setEditDraft((prev) => ({ ...prev, name: e.target.value }))
                                       }
-                                      className="h-[38px] rounded-[4px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                                      className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-[#ff7a00] focus:outline-none"
                                     />
                                   </label>
-                                  <label className="flex flex-col gap-[4px]">
-                                    <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
-                                      Số hiệp / Thời lượng (≤ 50 ký tự) *
+                                  <label className="flex flex-col gap-1">
+                                    <span className="font-sans text-[11px] font-medium text-text-muted">
+                                      Số hiệp / Lần tập hoặc thời lượng (≤ 50 ký tự) *
                                     </span>
                                     <input
                                       type="text"
                                       maxLength={50}
+                                      placeholder="Ví dụ: 3 hiệp × 12 lần hoặc 10 phút"
                                       value={editDraft.setsOrDuration}
                                       onChange={(e) =>
                                         setEditDraft((prev) => ({
@@ -1393,14 +1594,14 @@ export function CoachAiRecommendationPage({
                                           setsOrDuration: e.target.value,
                                         }))
                                       }
-                                      className="h-[38px] rounded-[4px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                                      className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-[#ff7a00] focus:outline-none"
                                     />
                                   </label>
-                                  <label className="flex flex-col gap-[4px]">
-                                    <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
-                                      Mức độ *
+                                  <label className="flex flex-col gap-1">
+                                    <span className="font-sans text-[11px] font-medium text-text-muted">
+                                      Cường độ / Mức độ *
                                     </span>
-                                    <select
+                                    <Select
                                       value={editDraft.difficulty}
                                       onChange={(e) =>
                                         setEditDraft((prev) => ({
@@ -1408,20 +1609,21 @@ export function CoachAiRecommendationPage({
                                           difficulty: e.target.value as ExerciseDifficulty,
                                         }))
                                       }
-                                      className="h-[38px] rounded-[4px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                                      className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                                     >
                                       <option value={EXERCISE_DIFFICULTY.Easy}>Dễ</option>
                                       <option value={EXERCISE_DIFFICULTY.Medium}>Trung bình</option>
                                       <option value={EXERCISE_DIFFICULTY.Hard}>Khó</option>
-                                    </select>
+                                    </Select>
                                   </label>
-                                  <label className="flex flex-col gap-[4px] sm:col-span-2">
-                                    <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
-                                      Lý do gợi ý (≤ 2.000 ký tự)
+                                  <label className="flex flex-col gap-1 sm:col-span-2">
+                                    <span className="font-sans text-[11px] font-medium text-text-muted">
+                                      Ghi chú / Lý do gợi ý (≤ 2.000 ký tự)
                                     </span>
                                     <textarea
                                       rows={2}
                                       maxLength={2000}
+                                      placeholder="Ghi chú kỹ thuật, nhịp thở hoặc mục tiêu của bước tập..."
                                       value={editDraft.reason}
                                       onChange={(e) =>
                                         setEditDraft((prev) => ({
@@ -1429,97 +1631,162 @@ export function CoachAiRecommendationPage({
                                           reason: e.target.value,
                                         }))
                                       }
-                                      className="rounded-[4px] border border-border-default bg-bg-elevated p-[8px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                                      className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-2 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-[#ff7a00] focus:outline-none"
                                     />
                                   </label>
                                 </div>
-                                <div className="flex justify-end gap-[8px]">
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={() => {
-                                      setEditingExerciseId(null)
-                                      setEditError(null)
-                                    }}
-                                  >
-                                    HỦY
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="primary"
-                                    onClick={handleSaveEditExercise}
-                                  >
-                                    LƯU CHỈNH SỬA
-                                  </Button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex items-start justify-between gap-[12px]">
-                                <label className="flex flex-1 cursor-pointer items-start gap-[12px]">
-                                  <input
-                                    type="checkbox"
-                                    checked={ex.selected}
-                                    disabled={!isCoachUser}
-                                    onChange={() => handleToggleExercise(ex.id)}
-                                    className="mt-[3px] h-[16px] w-[16px] accent-brand-orange"
-                                  />
-                                  <div className="flex flex-col gap-[4px]">
-                                    <div className="flex flex-wrap items-center gap-[8px]">
-                                      <span className="font-sans text-[14px] font-semibold text-text-primary">
-                                        {idx + 1}. {ex.name}
-                                      </span>
-                                      <span className="rounded-[4px] border border-border-default bg-bg-elevated px-[8px] py-[2px] font-sans text-[11px] font-semibold text-text-secondary">
-                                        {ex.setsOrDuration}
-                                      </span>
-                                      <span
-                                        className={[
-                                          'rounded-[4px] border px-[8px] py-[2px] font-sans text-[11px] font-semibold',
-                                          difficultyBadgeClass(ex.difficulty),
-                                        ].join(' ')}
-                                      >
-                                        {difficultyLabel(ex.difficulty)}
-                                      </span>
-                                    </div>
-                                    <p className="font-sans text-[12px] leading-[1.5] text-text-secondary">
-                                      Lý do: {ex.reason || 'Không có ghi chú.'}
-                                    </p>
-                                  </div>
-                                </label>
-                                {isCoachUser && (
-                                <div className="flex shrink-0 items-center gap-[6px]">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleStartEditExercise(ex)}
-                                    className="rounded-[4px] border border-border-default bg-bg-elevated px-[10px] py-[5px] font-sans text-[11px] font-semibold text-text-secondary transition-colors hover:border-brand-orange hover:text-text-primary"
-                                  >
-                                    SỬA
-                                  </button>
+                                <div className="flex flex-wrap items-center justify-between gap-[8px]">
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteExercise(ex.id)}
-                                    className="rounded-[4px] border border-status-danger/30 bg-status-danger/5 px-[10px] py-[5px] font-sans text-[11px] font-semibold text-status-danger transition-colors hover:bg-status-danger/15"
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 font-sans text-[12px] font-medium text-text-muted transition-colors hover:bg-status-danger/15 hover:text-status-danger"
                                   >
-                                    XÓA
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Xóa bước</span>
                                   </button>
+                                  <div className="flex items-center gap-[8px]">
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      onClick={handleCancelEditExercise}
+                                    >
+                                      HỦY
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="primary"
+                                      onClick={handleSaveEditExercise}
+                                    >
+                                      LƯU CHỈNH SỬA
+                                    </Button>
+                                  </div>
                                 </div>
-                                )}
+                              </div>
+                            ) : (
+                              <div className="flex items-start gap-[12px]">
+                                <Checkbox
+                                  aria-label={`Chọn bài tập ${ex.name}`}
+                                  checked={ex.selected}
+                                  disabled={!isCoachUser}
+                                  onChange={() => handleToggleExercise(ex.id)}
+                                  className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  {/* Row 1: Title + Actions */}
+                                  <div className="flex items-start justify-between gap-3">
+                                    <button
+                                      type="button"
+                                      disabled={!isCoachUser}
+                                      onClick={() => handleToggleExercise(ex.id)}
+                                      className="cursor-pointer text-left font-sans text-[14px] font-semibold leading-[1.4] text-text-primary disabled:cursor-default"
+                                    >
+                                      <span className="mr-1.5 font-mono text-[12px] tabular-nums text-text-muted">
+                                        {String(idx + 1).padStart(2, '0')}
+                                      </span>
+                                      {ex.name}
+                                    </button>
+                                    {isCoachUser && (
+                                      <TableActionGroup className="shrink-0">
+                                        <TableIconAction
+                                          label="Di chuyển lên"
+                                          aria-label={`Di chuyển bước ${idx + 1} lên`}
+                                          disabled={idx === 0}
+                                          icon={<ArrowUp className="h-4 w-4" aria-hidden="true" />}
+                                          onClick={() => handleMoveExercise(idx, 'up')}
+                                        />
+                                        <TableIconAction
+                                          label="Di chuyển xuống"
+                                          aria-label={`Di chuyển bước ${idx + 1} xuống`}
+                                          disabled={idx === editableExercises.length - 1}
+                                          icon={<ArrowDown className="h-4 w-4" aria-hidden="true" />}
+                                          onClick={() => handleMoveExercise(idx, 'down')}
+                                        />
+                                        <TableIconAction
+                                          label="Chèn bước bên dưới"
+                                          aria-label={`Chèn bước bên dưới bước ${idx + 1}`}
+                                          icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                                          onClick={() => handleInsertExerciseAt(idx + 1)}
+                                        />
+                                        <span
+                                          className="mx-0.5 h-4 w-px bg-white/[0.08]"
+                                          aria-hidden="true"
+                                        />
+                                        <TableIconAction
+                                          label="SỬA"
+                                          aria-label="SỬA"
+                                          icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                                          onClick={() => handleStartEditExercise(ex)}
+                                        />
+                                        <TableIconAction
+                                          label="XÓA"
+                                          aria-label="XÓA"
+                                          tone="danger"
+                                          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                                          onClick={() => handleDeleteExercise(ex.id)}
+                                        />
+                                      </TableActionGroup>
+                                    )}
+                                  </div>
+
+                                  {/* Row 2: Dedicated metadata pills */}
+                                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <span className="inline-flex items-center rounded border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 font-mono text-[11px] font-medium text-text-secondary">
+                                      {ex.setsOrDuration}
+                                    </span>
+                                    <span
+                                      className={[
+                                        'inline-flex items-center rounded border px-2 py-0.5 font-sans text-[11px] font-semibold',
+                                        difficultyBadgeClass(ex.difficulty),
+                                      ].join(' ')}
+                                    >
+                                      {difficultyLabel(ex.difficulty)}
+                                    </span>
+                                  </div>
+
+                                  {/* Row 3: Reason */}
+                                  <p className="mt-2 font-sans text-[13px] leading-[1.55] text-text-secondary">
+                                    <span className="font-medium text-text-muted">Ghi chú: </span>
+                                    {parsedReason.main || 'Không có ghi chú.'}
+                                  </p>
+
+                                  {/* Row 4: Source citation */}
+                                  {parsedReason.citation && (
+                                    <div className="mt-2 inline-flex max-w-full items-center gap-1.5 text-[11px] text-text-muted">
+                                      <BookOpen
+                                        className="h-3.5 w-3.5 shrink-0 text-brand-orange/80"
+                                        aria-hidden="true"
+                                      />
+                                      <span className="truncate">{parsedReason.citation}</span>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             )}
-                          </div>
+                          </motion.div>
                         )
                       })
+                    )}
+
+                    {isCoachUser && (
+                      <button
+                        type="button"
+                        onClick={() => handleInsertExerciseAt(editableExercises.length)}
+                        className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-white/[0.14] bg-white/[0.02] px-4 py-2.5 font-sans text-[13px] font-medium text-text-secondary transition-colors hover:border-brand-orange/60 hover:bg-brand-orange/[0.06] hover:text-brand-orange focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/70"
+                      >
+                        + Thêm bước mới
+                      </button>
                     )}
                   </div>
                 </div>
 
                 {/* Apply to Training Plan Panel (Coach only) */}
                 {isCoachUser && (
-                <div className="flex flex-col gap-[14px] rounded-[6px] border border-brand-orange/30 bg-bg-elevated p-[20px]">
-                  <div className="flex flex-wrap items-center justify-between gap-[8px]">
-                    <h3 className="font-display text-[18px] font-bold uppercase text-text-primary">
-                      3. ĐƯA VÀO KẾ HOẠCH TẬP (TRAINING_PLANS)
+                <div className="flex flex-col gap-3.5 rounded-xl border border-[#ff7a00]/30 bg-[#0e0e12]/90 p-5 backdrop-blur-md">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                      3. Đưa vào kế hoạch tập
                     </h3>
-                    <span className="font-sans text-[12px] text-text-muted">
+                    <span className="font-sans text-[12px] tabular-nums text-text-muted">
                       Đã chọn {selectedExercisesCount} bài tập để lưu
                     </span>
                   </div>
@@ -1540,12 +1807,12 @@ export function CoachAiRecommendationPage({
                     />
                   )}
 
-                  <div className="grid grid-cols-1 gap-[12px] md:grid-cols-2">
-                    <label className="flex flex-col gap-[6px] md:col-span-2">
-                      <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <label className="flex flex-col gap-1.5 md:col-span-2">
+                      <span className="font-sans text-[12px] font-medium text-text-secondary">
                         Kế hoạch đích (Cập nhật phiên bản mới hoặc tạo mới)
                       </span>
-                      <select
+                      <Select
                         value={targetPlanId}
                         disabled={isActiveClassClosed}
                         onChange={(e) => {
@@ -1562,7 +1829,7 @@ export function CoachAiRecommendationPage({
                           if (chosen) setPlanTitle(chosen.title)
                           if (activeRec) void loadTargetPlan(nextId, activeRec.classId)
                         }}
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                        className="h-[42px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
                       >
                         {matchingTargetPlans.map((plan) => (
                           <option key={plan.id} value={plan.id}>
@@ -1570,11 +1837,11 @@ export function CoachAiRecommendationPage({
                           </option>
                         ))}
                         <option value="">+ Tạo kế hoạch tập mới (v1)</option>
-                      </select>
+                      </Select>
                     </label>
 
-                    <label className="flex flex-col gap-[6px] md:col-span-2">
-                      <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                    <label className="flex flex-col gap-1.5 md:col-span-2">
+                      <span className="font-sans text-[12px] font-medium text-text-secondary">
                         Tiêu đề kế hoạch *
                       </span>
                       <input
@@ -1583,25 +1850,26 @@ export function CoachAiRecommendationPage({
                         disabled={isActiveClassClosed}
                         onChange={(e) => setPlanTitle(e.target.value)}
                         placeholder="Nhập tiêu đề kế hoạch tập..."
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                        className="h-[42px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
                       />
                     </label>
 
                     {targetPlanId ? (
                       <div
-                        className="flex flex-col gap-[6px] md:col-span-2"
+                        className="flex flex-col gap-1.5 md:col-span-2"
                         data-testid="ai-target-range"
                         aria-live="polite"
                       >
-                        <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                        <span className="font-sans text-[12px] font-medium text-text-secondary">
                           Hiệu lực của kế hoạch (giữ nguyên)
                         </span>
                         {targetPlan.status === 'loading' ? (
-                          <p className="font-sans text-[13px] text-text-muted">
-                            Đang tải khoảng hiệu lực của kế hoạch...
-                          </p>
+                          <div role="status" className="py-1">
+                            <span className="sr-only">Đang tải khoảng hiệu lực của kế hoạch...</span>
+                            <Skeleton className="h-4 w-48" />
+                          </div>
                         ) : targetPlan.status === 'error' ? (
-                          <div className="flex flex-wrap items-center gap-[10px]">
+                          <div className="flex flex-wrap items-center gap-2.5">
                             <p role="alert" className="font-sans text-[13px] text-status-danger">
                               {targetPlan.message}
                             </p>
@@ -1616,7 +1884,7 @@ export function CoachAiRecommendationPage({
                             )}
                           </div>
                         ) : targetPlan.status === 'ready' ? (
-                          <p className="font-sans text-[13px] text-text-primary">
+                          <p className="font-sans text-[13px] tabular-nums text-text-primary">
                             {formatDateVn(targetPlan.plan.effectiveDate)} –{' '}
                             {targetPlan.plan.effectiveTo
                               ? formatDateVn(targetPlan.plan.effectiveTo)
@@ -1626,43 +1894,41 @@ export function CoachAiRecommendationPage({
                       </div>
                     ) : (
                       <>
-                    <label className="flex flex-col gap-[6px]">
-                      <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                    <label className="flex flex-col gap-1.5">
+                      <span className="font-sans text-[12px] font-medium text-text-secondary">
                         Hiệu lực từ ngày *
                         {activeRecClass?.startDate && activeRecClass?.endDate
                           ? ` (${formatDateVn(activeRecClass.startDate)} – ${formatDateVn(activeRecClass.endDate)})`
                           : ''}
                       </span>
-                      <input
-                        type="date"
+                      <DatePicker
                         value={effectiveDate}
                         min={activeRecClass?.startDate}
                         max={activeRecClass?.endDate}
                         disabled={isActiveClassClosed}
                         onChange={(e) => setEffectiveDate(e.target.value)}
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                        className="h-[42px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
                       />
                     </label>
 
-                    <label className="flex flex-col gap-[6px]">
-                      <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                    <label className="flex flex-col gap-1.5">
+                      <span className="font-sans text-[12px] font-medium text-text-secondary">
                         Đến ngày (tùy chọn)
                       </span>
-                      <input
-                        type="date"
+                      <DatePicker
                         value={effectiveTo}
                         min={effectiveDate || activeRecClass?.startDate}
                         max={activeRecClass?.endDate}
                         disabled={isActiveClassClosed}
                         onChange={(e) => setEffectiveTo(e.target.value)}
-                        className="h-[42px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
+                        className="h-[42px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
                       />
                     </label>
                       </>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-[12px] pt-[4px]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     {applyingRecId !== null && applyingRecId !== activeRec.id && (
                       <p role="status" data-testid="ai-other-pending" className="basis-full font-sans text-[12px] text-text-muted">
                         Đang lưu một gợi ý khác (#{applyingRecId}). Hãy đợi hoàn tất trước khi lưu gợi ý này.
@@ -1672,7 +1938,7 @@ export function CoachAiRecommendationPage({
                       <p
                         role="alert"
                         data-testid="ai-target-changed"
-                        className="basis-full rounded-[4px] border border-status-warning p-[10px] font-sans text-[12px] text-status-warning"
+                        className="basis-full rounded-lg border border-status-warning/50 bg-[#121318]/90 p-2.5 font-sans text-[12px] text-status-warning"
                       >
                         Kế hoạch đích đã được thay đổi ở nơi khác sau khi bạn chọn: trước đó {targetChanged.was}, hiện
                         tại {targetChanged.now}. Chưa có gì được lưu và bản nháp của bạn được giữ nguyên. Kiểm tra lại
@@ -1691,7 +1957,7 @@ export function CoachAiRecommendationPage({
                       </p>
                     )}
                     <p className="font-sans text-[12px] text-text-muted">
-                      Chỉ các bài đã tick chọn và chỉnh sửa ở trên mới được ghi vào phiên bản kế hoạch tập mới.
+                      Chỉ các bài đã chọn ở trên mới được ghi vào phiên bản kế hoạch tập mới.
                     </p>
                     <Button
                       type="button"
@@ -1720,7 +1986,7 @@ export function CoachAiRecommendationPage({
                       <p
                         role="alert"
                         data-testid="ai-replace-warning"
-                        className="basis-full rounded-[4px] border border-status-warning p-[10px] font-sans text-[12px] text-status-warning"
+                        className="basis-full rounded-lg border border-status-warning/50 bg-[#121318]/90 p-2.5 font-sans text-[12px] text-status-warning"
                       >
                         Nội dung hiện tại của kế hoạch đã chọn sẽ được thay bằng các bài bạn đã duyệt
                         và lưu thành phiên bản mới; các phiên bản cũ vẫn xem được trong lịch sử.
@@ -1736,12 +2002,12 @@ export function CoachAiRecommendationPage({
         </div>
       ) : (
         /* Tab 2: History of AI Recommendations */
-        <div className="flex flex-col gap-[16px]">
+        <div className="flex flex-col gap-4">
           {plansStatus === 'error' && (
             <div
               role="alert"
               data-testid="ai-plans-unverified"
-              className="flex flex-wrap items-center justify-between gap-[12px] rounded-[6px] border border-status-warning p-[12px] font-sans text-[12px] text-status-warning"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning/50 bg-[#0e0e12]/90 p-3.5 font-sans text-[12px] text-status-warning backdrop-blur-md"
             >
               <span>
                 Không tải được danh sách kế hoạch tập nên chưa thể kiểm tra các kế hoạch đã áp dụng. Lịch sử bên dưới
@@ -1752,15 +2018,15 @@ export function CoachAiRecommendationPage({
               </Button>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px]">
-            <div className="flex flex-wrap items-center gap-[10px]">
-              <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-sans text-[12px] font-medium text-text-secondary">
                 Lọc theo lớp:
               </span>
-              <select
+              <Select
                 value={historyFilterClassId}
                 onChange={(e) => handleHistoryFilterChange(e.target.value)}
-                className="h-[38px] rounded-[4px] border border-border-default bg-bg-surface px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
               >
                 <option value="">Tất cả lớp phụ trách</option>
                 {coachClasses.map((cls) => (
@@ -1768,17 +2034,17 @@ export function CoachAiRecommendationPage({
                     {cls.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <span className="font-sans text-[12px] text-text-muted">
-              Mỗi lần gợi ý đều được lưu để đối chiếu. Lần lỗi không bị trừ lượt.
+              Lần lỗi không bị trừ lượt.
             </span>
           </div>
 
           {historyError ? (
             <div
               role="alert"
-              className="flex flex-col items-start gap-[12px] rounded-[6px] border border-status-danger bg-bg-elevated p-[20px]"
+              className="flex flex-col items-start gap-3 rounded-xl border border-status-danger/50 bg-[#0e0e12]/90 p-5 backdrop-blur-md"
             >
               <p className="font-sans text-[14px] text-text-primary">{historyError}</p>
               <Button
@@ -1792,15 +2058,13 @@ export function CoachAiRecommendationPage({
               </Button>
             </div>
           ) : historyLoading && filteredHistory.length === 0 ? (
-            <p role="status" className="font-sans text-[14px] text-text-muted">
-              Đang tải lịch sử gợi ý...
-            </p>
+            <ListRowsSkeleton rows={4} label="Đang tải lịch sử gợi ý..." />
           ) : filteredHistory.length === 0 ? (
-            <div className="rounded-[6px] border border-dashed border-border-default bg-bg-elevated p-[32px] text-center font-sans text-[14px] text-text-muted">
+            <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/90 p-8 text-center font-sans text-[14px] text-text-muted backdrop-blur-md">
               Chưa có lịch sử gợi ý AI nào cho bộ lọc này.
             </div>
           ) : (
-            <div className="flex flex-col gap-[12px]">
+            <div className="flex flex-col gap-3">
               {filteredHistory.map((item) => {
                 const statusTone =
                   item.status === AI_RECOMMENDATION_STATUS.Completed
@@ -1819,15 +2083,15 @@ export function CoachAiRecommendationPage({
                     key={item.id}
                     data-testid="ai-history-item"
                     data-recommendation-id={item.id}
-                    className="flex flex-wrap items-center justify-between gap-[16px] rounded-[6px] border border-border-default bg-bg-elevated p-[16px]"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md transition-colors hover:border-white/[0.14]"
                   >
-                    <div className="flex flex-col gap-[6px]">
-                      <div className="flex flex-wrap items-center gap-[10px]">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <StatusDot tone={statusTone} label={statusText} />
                         <span className="font-sans text-[14px] font-semibold text-text-primary">
                           {item.className}
                         </span>
-                        <span className="rounded-[4px] border border-border-default bg-bg-surface px-[8px] py-[2px] font-sans text-[11px] text-text-secondary">
+                        <span className="whitespace-nowrap rounded border border-white/[0.08] bg-[#121318] px-2 py-0.5 font-sans text-[11px] text-text-secondary">
                           {item.scope === AI_RECOMMENDATION_SCOPE.Class
                             ? 'Cả lớp'
                             : `Học viên: ${item.memberName ?? item.memberId}`}
@@ -1835,7 +2099,7 @@ export function CoachAiRecommendationPage({
                         {item.appliedPlanId && (
                           <span
                             data-testid="ai-applied-badge"
-                            className="rounded-[4px] border border-status-success/40 bg-status-success/10 px-[8px] py-[2px] font-sans text-[11px] font-semibold text-status-success"
+                            className="rounded border border-status-success/40 bg-status-success/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-status-success"
                           >
                             Đã áp dụng vào kế hoạch #{item.appliedPlanId}
                             {item.appliedAt ? ` · ${formatDateVn(item.appliedAt)}` : ''}
@@ -1848,7 +2112,7 @@ export function CoachAiRecommendationPage({
                         )}
                       </div>
                       <p className="font-sans text-[12px] text-text-secondary">
-                        Thời điểm: {formatDateTimeVn(item.createdAt)} ·{' '}
+                        Thời điểm: <span className="tabular-nums">{formatDateTimeVn(item.createdAt)}</span> ·{' '}
                         {item.status === AI_RECOMMENDATION_STATUS.Completed
                           ? `${item.exercises.length} bài tập đề xuất`
                           : item.errorMessage ?? 'Đang chờ kết quả từ dịch vụ AI'}
@@ -1860,7 +2124,7 @@ export function CoachAiRecommendationPage({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-[8px]">
+                    <div className="flex flex-wrap items-center gap-[8px]">
                       {item.appliedPlanId &&
                         !(plansStatus === 'ready' && !existingPlans.some((p) => p.id === item.appliedPlanId)) && (
                         <Button

@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using MimeKit;
 using SCMS.Business.Services.Identity;
+using SCMS.Business.Services.Notifications;
 using SCMS.Business.Services.Payments;
 
 namespace SCMS.Api.Email;
@@ -45,12 +46,31 @@ internal static class EmailRegistration
         services.AddScoped<IActivationGuideDelivery, ActivationGuideDelivery>();
         services.AddScoped<PaymentReceiptEmailJob>();
         bool enablePaymentJobs = configuration.GetValue<bool?>("PaymentJobs:Enabled") ?? !environment.IsDevelopment();
-        if (isLiveEmail || enablePaymentJobs)
+        bool enableCenterJobs = configuration.GetValue<bool?>("CenterJobs:Enabled") ?? !environment.IsDevelopment();
+        services.AddScoped<NotificationEmailJob>();
+        if (isLiveEmail || enablePaymentJobs || enableCenterJobs)
         {
             string connectionString = configuration.GetConnectionString("Default") ??
                 throw new InvalidOperationException("The Default connection string is required for the email retry queue.");
-            services.AddHangfire(config => config.UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(connectionString)));
-            services.AddHangfireServer();
+            services.AddHangfire(config => config.UsePostgreSqlStorage(
+                storage => storage.UseNpgsqlConnection(connectionString),
+                new PostgreSqlStorageOptions
+                {
+                    QueuePollInterval = TimeSpan.FromSeconds(5)
+                }));
+            services.AddHangfireServer(options =>
+            {
+                options.WorkerCount = 2;
+                options.ShutdownTimeout = TimeSpan.FromSeconds(10);
+            });
+        }
+        if (isLiveEmail || ((enablePaymentJobs || enableCenterJobs) && section["Mode"] == EmailOptions.Pickup))
+        {
+            services.AddScoped<INotificationEmailQueue, HangfireNotificationEmailQueue>();
+        }
+        else
+        {
+            services.AddScoped<INotificationEmailQueue, LocalNotificationEmailQueue>();
         }
 
         if (isLiveEmail)

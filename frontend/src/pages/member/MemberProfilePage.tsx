@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -22,9 +23,9 @@ import {
 } from '@/features/members/components/ProfileLoadState'
 import { isHealthDeclarationChanged } from '@/features/members/schemas/healthDeclaration'
 import {
+  getMemberDobBounds,
   isUnder16,
   PROFILE_TEXT_MAX_LENGTH,
-  todayVietnamIso,
   validateMemberProfile,
   type MemberProfileFieldErrors,
 } from '@/features/members/schemas/memberProfileValidation'
@@ -44,6 +45,9 @@ import {
 } from '@/lib/uploads/imageUpload'
 import { normalizePhoneNumber } from '@/lib/validation/phone'
 import { formatDateVn } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface MemberProfilePageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -212,8 +216,8 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         avatarUrl,
         trainingGoal,
         injuryNotes,
-        emergencyContactName: emergencyContactName.trim().normalize('NFC'),
-        emergencyContactPhone: normalizePhoneNumber(emergencyContactPhone),
+        emergencyContactName: emergencyContactName.trim().normalize('NFC') || undefined,
+        emergencyContactPhone: normalizePhoneNumber(emergencyContactPhone) || undefined,
         aiConsent,
         healthDeclaration: healthChanged ? health : undefined,
       })
@@ -267,9 +271,8 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
   const layoutProps = {
     activeNav: 'profile',
-    title: 'HỒ SƠ CỦA TÔI',
-    subtitle:
-      'Cập nhật thông tin cá nhân, mục tiêu tập luyện, ghi chú chấn thương và quyền riêng tư AI.',
+    title: 'Hồ Sơ Cá Nhân',
+    subtitle: '',
     onNavigate,
     onLoggedOut,
   } as const
@@ -285,9 +288,14 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
   return (
     <MemberPortalLayout {...layoutProps}>
       {/* Top Account & Membership Identity Strip (UC07 Step 1) */}
-      <section className="flex flex-col justify-between gap-[20px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[24px] backdrop-blur-[8px] lg:flex-row lg:items-center">
-        <div className="flex flex-col gap-[16px] sm:flex-row sm:items-center">
-          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-border-strong bg-bg-elevated font-display text-[26px] font-bold text-brand-orange">
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.03, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-col justify-between gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md lg:flex-row lg:items-center"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.12] bg-[#0b0d12] font-display text-[26px] font-bold text-brand-orange">
             {avatarUrl ? (
               <img
                 src={resolveUploadedImageUrl(avatarUrl)}
@@ -301,7 +309,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-[3px] border border-brand-orange/40 bg-brand-orange/15 px-2.5 py-0.5 font-sans text-[11px] font-semibold tracking-[0.4px] text-brand-orange uppercase">
+              <span className="whitespace-nowrap rounded-md border border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 font-sans text-[11px] font-semibold tracking-[0.04em] text-brand-orange uppercase">
                 MÃ TV · {profile.memberCode}
               </span>
               {membershipSummary.activePlanName ? (
@@ -320,12 +328,12 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-[10px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <label
-            className={`inline-flex h-[42px] items-center justify-center rounded-[3px] border border-border-strong bg-bg-elevated px-4 font-sans text-[12px] font-semibold tracking-[0.36px] text-text-primary uppercase transition-colors ${
+            className={`inline-flex h-[42px] items-center justify-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-[#121318] px-4 font-sans text-[12px] font-semibold tracking-[0.04em] text-text-primary uppercase transition-colors ${
               isSaving || isUploadingAvatar
                 ? 'cursor-not-allowed opacity-60'
-                : 'cursor-pointer hover:border-brand-orange'
+                : 'cursor-pointer hover:border-brand-orange/60'
             }`}
           >
             {isUploadingAvatar ? 'ĐANG TẢI ẢNH…' : 'ĐỔI ẢNH ĐẠI DIỆN'}
@@ -345,7 +353,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             CHỈ SỐ CƠ THỂ
           </Button>
         </div>
-      </section>
+      </motion.section>
 
       {formError ? (
         <div ref={formErrorRef}>
@@ -383,11 +391,11 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         />
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-[28px] xl:grid-cols-[minmax(0,680fr)_minmax(0,396fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,680fr)_minmax(0,396fr)]">
         <form
           id={PROFILE_FORM_ID}
           onSubmit={(e) => void handleSave(e)}
-          className="flex flex-col items-stretch gap-[18px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] backdrop-blur-[8px] p-[28px]"
+          className="flex flex-col items-stretch gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
           noValidate
         >
           {/* Locked while saving or uploading avatar: the response replaces the form, which would drop later edits. */}
@@ -396,7 +404,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
               <span className="text-brand-orange">*</span> Thông tin bắt buộc
             </p>
 
-            <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="profile-fullname" className="font-sans text-[13px] font-medium text-text-primary">
                   Họ và tên <span className="text-brand-orange">*</span>
@@ -409,7 +417,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[44px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
                 <FieldError id="profile-fullname" message={fieldErrors.fullName} />
               </div>
@@ -425,9 +433,13 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   name="phone"
                   type="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value)
+                    setFieldErrors((prev) => ({ ...prev, phone: undefined }))
+                    setFormError(null)
+                  }}
                   placeholder="0912345678"
-                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                  className="h-[44px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
                 />
                 <FieldError id="profile-phone" message={fieldErrors.phone} />
               </div>
@@ -436,16 +448,27 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 <label htmlFor="profile-dob" className="font-sans text-[13px] font-medium text-text-primary">
                   Ngày sinh <span className="text-brand-orange">*</span>
                 </label>
-                <input
+                <DatePicker
                   id="profile-dob"
                   aria-invalid={Boolean(fieldErrors.dateOfBirth)}
                   aria-describedby={fieldErrors.dateOfBirth ? 'profile-dob-error' : undefined}
                   name="dateOfBirth"
-                  type="date"
-                  max={todayVietnamIso()}
+                  min={getMemberDobBounds().min}
+                  max={getMemberDobBounds().max}
                   value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  onChange={(e) => {
+                    const nextDob = e.target.value
+                    setDateOfBirth(nextDob)
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      dateOfBirth: undefined,
+                      ...(isUnder16(nextDob)
+                        ? {}
+                        : { emergencyContactName: undefined, emergencyContactPhone: undefined }),
+                    }))
+                    setFormError(null)
+                  }}
+                  className="h-[44px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
                 <FieldError id="profile-dob" message={fieldErrors.dateOfBirth} />
               </div>
@@ -454,17 +477,17 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 <label htmlFor="profile-gender" className="font-sans text-[13px] font-medium text-text-primary">
                   Giới tính <span className="text-brand-orange">*</span>
                 </label>
-                <select
+                <Select
                   id="profile-gender"
                   name="gender"
                   value={gender}
                   onChange={(e) => setGender(e.target.value as Gender)}
-                  className="h-[44px] rounded-[4px] border border-border-subtle bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[44px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value={GENDER.Male}>Nam</option>
                   <option value={GENDER.Female}>Nữ</option>
                   <option value={GENDER.Other}>Khác</option>
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -482,7 +505,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 value={trainingGoal}
                 onChange={(e) => setTrainingGoal(e.target.value)}
                 placeholder="VD: Giảm 5 kg trong 3 tháng, cải thiện sức bền tim mạch..."
-                className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                className="resize-none rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
               <FieldError id="profile-goal" message={fieldErrors.trainingGoal} />
             </div>
@@ -501,7 +524,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 value={injuryNotes}
                 onChange={(e) => setInjuryNotes(e.target.value)}
                 placeholder="VD: Đau gối phải khi chạy nhanh, cần tránh bài nhảy cao..."
-                className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                className="resize-none rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3.5 font-sans text-[14px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
               <FieldError id="profile-injury" message={fieldErrors.injuryNotes} />
               <p className="font-sans text-[11px] text-text-muted">
@@ -519,7 +542,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="profile-em-name" className="font-sans text-[13px] font-medium text-text-primary">
                   Tên người liên hệ {under16 ? <span className="text-brand-orange">*</span> : null}
@@ -532,11 +555,15 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   name="emergencyContactName"
                   type="text"
                   value={emergencyContactName}
-                  onChange={(e) => setEmergencyContactName(e.target.value)}
+                  onChange={(e) => {
+                    setEmergencyContactName(e.target.value)
+                    setFieldErrors((prev) => ({ ...prev, emergencyContactName: undefined }))
+                    setFormError(null)
+                  }}
                   placeholder="VD: Nguyễn Thị Mai"
-                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${under16 && !emergencyContactName.trim()
+                  className={`h-[44px] rounded-lg border bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${under16 && !emergencyContactName.trim()
                     ? 'border-status-warning'
-                    : 'border-border-subtle focus:border-brand-orange'
+                    : 'border-white/[0.09] focus:border-brand-orange'
                     }`}
                 />
                 <FieldError id="profile-em-name" message={fieldErrors.emergencyContactName} />
@@ -553,11 +580,15 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                   name="emergencyContactPhone"
                   type="tel"
                   value={emergencyContactPhone}
-                  onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                  onChange={(e) => {
+                    setEmergencyContactPhone(e.target.value)
+                    setFieldErrors((prev) => ({ ...prev, emergencyContactPhone: undefined }))
+                    setFormError(null)
+                  }}
                   placeholder="0987654321"
-                  className={`h-[44px] rounded-[4px] border bg-[#151413] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${under16 && !emergencyContactPhone.trim()
+                  className={`h-[44px] rounded-lg border bg-[#0b0d12] px-3.5 font-sans text-[14px] text-text-primary focus:outline-none ${under16 && !emergencyContactPhone.trim()
                     ? 'border-status-warning'
-                    : 'border-border-subtle focus:border-brand-orange'
+                    : 'border-white/[0.09] focus:border-brand-orange'
                     }`}
                 />
                 <FieldError id="profile-em-phone" message={fieldErrors.emergencyContactPhone} />
@@ -565,9 +596,8 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             </div>
 
             {/* AI Consent (FR-1.6, FR-5.7, NFR-4) */}
-            <label className="flex cursor-pointer items-start gap-[12px] pt-[6px]">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-start gap-3 pt-1.5">
+              <Checkbox
                 name="aiConsent"
                 checked={aiConsent}
                 onChange={(e) => setAiConsent(e.target.checked)}
@@ -587,12 +617,17 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
           </fieldset>
         </form>
 
-        <div className="flex flex-col gap-[20px]">
-          <section className="flex flex-col items-start gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] backdrop-blur-[8px] p-[24px]">
-            <h3 className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-              EMAIL ĐỊNH DANH
+        <div className="flex flex-col gap-5">
+          <motion.section
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-start gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
+          >
+            <h3 className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
+              Email định danh
             </h3>
-            <p className="font-display text-[22px] leading-[1.25] font-bold break-all text-text-primary">
+            <p className="font-display text-[20px] leading-[1.25] font-bold break-all text-text-primary">
               {profile.email}
             </p>
             <p className="font-sans text-[13px] leading-[1.5] font-medium text-text-secondary">
@@ -602,11 +637,16 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             <Button type="button" variant="secondary" onClick={() => setIsEmailModalOpen(true)}>
               ĐỔI EMAIL
             </Button>
-          </section>
+          </motion.section>
 
-          <section className="flex flex-col items-start gap-[12px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] backdrop-blur-[8px] p-[24px]">
-            <h3 className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-              BẢO MẬT MẬT KHẨU
+          <motion.section
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-start gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
+          >
+            <h3 className="font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+              Bảo mật mật khẩu
             </h3>
             <Button
               type="button"
@@ -615,7 +655,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             >
               ĐỔI MẬT KHẨU
             </Button>
-          </section>
+          </motion.section>
         </div>
       </div>
 

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import { motion } from 'motion/react'
 import kinetraBoltIcon from '@/assets/icons/kinetra-bolt.svg'
+import { PortalBackdrop } from '@/components/ui/PortalBackdrop'
 
 export interface AuthSplitLayoutProps {
   visualImage: string
@@ -15,7 +17,7 @@ export interface AuthSplitLayoutProps {
  * Shared split-screen layout for Auth flows (A01–A05).
  * Mirrors Figma "Đăng nhập — Desktop 1440" (node 25:234):
  * - Left 50% (desktop): full-bleed gym photograph + dark gradient scrim + bottom-left caption
- * - Right 50% (100% on mobile): #080808 canvas with Brand header, centered form, bottom footnote
+ * - Right 50% (100% on mobile): architectural obsidian backdrop with Brand header, centered form, bottom footnote
  */
 export function AuthSplitLayout({
   visualImage,
@@ -27,11 +29,13 @@ export function AuthSplitLayout({
   children,
 }: AuthSplitLayoutProps) {
   return (
-    <div className="flex min-h-screen w-full bg-bg-canvas text-text-primary">
+    <div className="relative flex min-h-screen w-full bg-[#070708] text-text-primary">
+      <PortalBackdrop variant="auth" />
+
       {/* Left Visual Panel (hidden below lg to keep mobile clean & usable from 360px per NFR-9) */}
       <aside
         aria-hidden="true"
-        className="relative hidden min-h-screen w-1/2 flex-col justify-end overflow-hidden bg-bg-canvas lg:flex"
+        className="relative z-10 hidden min-h-screen w-1/2 flex-col justify-end overflow-hidden border-r border-white/[0.06] bg-bg-canvas lg:flex"
       >
         <img
           src={visualImage}
@@ -52,9 +56,9 @@ export function AuthSplitLayout({
       </aside>
 
       {/* Right Form Panel */}
-      <main className="flex min-h-screen w-full flex-col justify-between bg-bg-canvas px-6 py-8 sm:px-12 lg:w-1/2 lg:px-16 lg:pb-[48px] lg:pt-[44px] xl:px-[96px]">
+      <main className="relative z-10 flex min-h-screen w-full flex-col justify-between px-6 py-8 sm:px-12 lg:w-1/2 lg:px-16 lg:pb-[48px] lg:pt-[44px] xl:px-[96px]">
         {/* Top Bar: Brand + Back to Home */}
-        <header className="flex w-full items-center justify-between">
+        <header className="flex w-full items-center justify-between gap-4">
           <div className="flex items-center gap-[8px]">
             <img
               src={kinetraBoltIcon}
@@ -72,7 +76,7 @@ export function AuthSplitLayout({
             <button
               type="button"
               onClick={onTopAction}
-              className="cursor-pointer font-sans text-[13px] font-medium leading-[1.5] text-text-muted transition-colors hover:text-text-primary"
+              className="shrink-0 cursor-pointer whitespace-nowrap font-sans text-[13px] font-medium leading-[1.5] text-text-muted transition-colors hover:text-text-primary"
             >
               {topActionLabel}
             </button>
@@ -80,7 +84,14 @@ export function AuthSplitLayout({
         </header>
 
         {/* Center Content Slot */}
-        <div className="my-auto flex w-full flex-col items-start py-10 lg:py-8">{children}</div>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28 }}
+          className="my-auto flex w-full flex-col items-start py-10 lg:py-8"
+        >
+          {children}
+        </motion.div>
 
         {/* Bottom Footnote */}
         {footerNote ? (

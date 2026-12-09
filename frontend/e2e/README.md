@@ -49,7 +49,7 @@ database. The runner-owned database applies `manager-prep.sql` itself, so `test:
 `scripts/e2e-scms78.mjs` provisions and owns the whole stack:
 
 1. a new `postgres:17` container `scms78-e2e-<runId>` (label `scms78-e2e.owner=<runId>`) on a random loopback port;
-2. schema `docs/db/v1.4-2026-12-08/schema.sql` + `docs/db/seed-dev.sql` loaded into a brand-new database
+2. schema `docs/db/v1.5-2026-12-09/schema.sql` + `docs/db/seed-dev.sql` loaded into a brand-new database
    `scms78_e2e_<runId>`, a marker table `_scms78_e2e_owner(run_id, created_at)`, and `manager-prep.sql` (applied by the runner
    itself to this database it has just created);
 3. a test backend started by the script, connected only to that database (`:5012`), and the Vite dev server (`:5173`);

@@ -1,4 +1,4 @@
-import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp'
 import { cn } from '@/utils/cn'
 
 export interface OtpInputProps {
@@ -11,8 +11,9 @@ export interface OtpInputProps {
 }
 
 /**
- * 6-box PIN input matching Figma A02 Step 2 (31:263) & Error State (79:115).
- * Supports single-digit auto-advance, Backspace, ArrowLeft/Right, and 6-digit paste.
+ * 6-box PIN input powered by `input-otp` (Emil Kowalski's pick-ui-library standard).
+ * Preserves Kinetra's exact Hyperfit box styling while adding animated caret, instant paste,
+ * and native SMS/email one-time-code autofill without cursor jumping.
  */
 export function OtpInput({
   value,
@@ -22,107 +23,55 @@ export function OtpInput({
   onChange,
   onComplete,
 }: OtpInputProps) {
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([])
-  const digits = Array.from({ length }, (_, index) => value[index] ?? '')
-
-  const focusIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(length - 1, index))
-    inputRefs.current[clamped]?.focus()
-    inputRefs.current[clamped]?.select()
-  }
-
-  const updateAt = (index: number, char: string) => {
-    const clean = char.replace(/\D/g, '')
-    if (!clean) return
-
-    const nextDigits = [...digits]
-    for (let offset = 0; offset < clean.length && index + offset < length; offset += 1) {
-      nextDigits[index + offset] = clean[offset]
-    }
-    const nextValue = nextDigits.join('').slice(0, length)
-    onChange(nextValue)
-
-    const nextFocus = Math.min(length - 1, index + clean.length)
-    focusIndex(nextFocus)
-
-    if (nextValue.length === length) {
-      onComplete?.(nextValue)
-    }
-  }
-
-  const handleKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return
-
-    if (event.key === 'Backspace') {
-      event.preventDefault()
-      const nextDigits = [...digits]
-      if (nextDigits[index]) {
-        nextDigits[index] = ''
-        onChange(nextDigits.join(''))
-      } else if (index > 0) {
-        nextDigits[index - 1] = ''
-        onChange(nextDigits.join(''))
-        focusIndex(index - 1)
-      }
-      return
-    }
-
-    if (event.key === 'ArrowLeft' && index > 0) {
-      event.preventDefault()
-      focusIndex(index - 1)
-      return
-    }
-
-    if (event.key === 'ArrowRight' && index < length - 1) {
-      event.preventDefault()
-      focusIndex(index + 1)
-    }
-  }
-
-  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    if (disabled) return
-    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, length)
-    if (!pasted) return
-    event.preventDefault()
-    onChange(pasted)
-    focusIndex(Math.min(length - 1, pasted.length))
-    if (pasted.length === length) {
-      onComplete?.(pasted)
-    }
-  }
-
   return (
-    <div
-      role="group"
+    <OTPInput
+      maxLength={length}
+      pattern={REGEXP_ONLY_DIGITS}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      value={value}
+      disabled={disabled}
       aria-label="Mã xác minh OTP 6 chữ số"
-      className="flex w-full items-center justify-between gap-2 sm:gap-[10px]"
-    >
-      {digits.map((digit, index) => (
-        <input
-          key={index}
-          ref={(el) => {
-            inputRefs.current[index] = el
-          }}
-          type="text"
-          inputMode="numeric"
-          autoComplete={index === 0 ? 'one-time-code' : 'off'}
-          maxLength={length}
-          value={digit}
-          disabled={disabled}
-          aria-label={`Chữ số OTP thứ ${index + 1}`}
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => updateAt(index, event.target.value)}
-          onKeyDown={(event) => handleKeyDown(index, event)}
-          onPaste={handlePaste}
-          className={cn(
-            'h-[54px] w-full max-w-[64px] flex-1 rounded-[4px] border text-center font-display text-[32px] font-bold uppercase leading-[1.2] transition-colors focus:outline-none sm:h-[58px] sm:text-[40px]',
-            hasError
-              ? 'border-[1.5px] border-status-danger bg-bg-elevated text-text-muted'
-              : 'border-border-strong bg-bg-surface text-text-primary focus:border-[1.5px] focus:border-brand-orange',
-            disabled && 'cursor-not-allowed opacity-80',
-          )}
-        />
-      ))}
-    </div>
+      onChange={(next) => {
+        const clean = next.replace(/\D/g, '').slice(0, length)
+        onChange(clean)
+      }}
+      onComplete={(code) => {
+        const clean = code.replace(/\D/g, '').slice(0, length)
+        if (clean.length === length) {
+          onComplete?.(clean)
+        }
+      }}
+      containerClassName="flex w-full items-center justify-between gap-2 sm:gap-[10px]"
+      render={({ slots }) => (
+        <div
+          role="group"
+          aria-label="Mã xác minh OTP 6 chữ số"
+          className="flex w-full items-center justify-between gap-2 sm:gap-[10px]"
+        >
+          {slots.map((slot, index) => (
+            <div
+              key={index}
+              className={cn(
+                'relative flex h-[54px] w-full max-w-[64px] flex-1 items-center justify-center rounded-[4px] border font-display text-[32px] font-bold uppercase leading-[1.2] transition-all duration-150 sm:h-[58px] sm:text-[40px]',
+                hasError
+                  ? 'border-[1.5px] border-status-danger bg-bg-elevated text-text-muted'
+                  : slot.isActive
+                    ? 'border-[1.5px] border-brand-orange bg-bg-elevated text-text-primary shadow-[0_0_0_3px_rgba(255,122,0,0.16)]'
+                    : 'border-border-strong bg-bg-surface text-text-primary',
+                disabled && 'cursor-not-allowed opacity-70',
+              )}
+            >
+              <span>{slot.char ?? ''}</span>
+              {slot.hasFakeCaret && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="animate-kinetra-caret h-7 w-[2px] rounded-full bg-brand-orange" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    />
   )
 }

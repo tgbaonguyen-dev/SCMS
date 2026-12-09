@@ -2,6 +2,10 @@
 @import './styles/tokens.css';
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   html,
   body,
   #root {
@@ -16,6 +20,41 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Slim dark scrollbars globally (eliminates bright OS scrollbars in modals, sidebar, command palette) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2e2e36 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #2e2e36;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #4a4a56;
+  }
+
+  select option {
+    background-color: #141418;
+    color: #ffffff;
+  }
+
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'] {
+    color-scheme: dark;
+  }
+
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
@@ -23,5 +62,185 @@
     -webkit-text-fill-color: var(--color-text-primary);
     caret-color: var(--color-text-primary);
     transition: background-color 9999s ease-in-out 0s;
+  }
+}
+
+/* Marquee seamless infinite loop (Magic UI style) */
+@keyframes kinetra-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-100% - var(--marquee-gap, 2.5rem)));
+  }
+}
+
+@keyframes kinetra-caret-blink {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes kinetra-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes kinetra-border-beam {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kinetra-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-kinetra-marquee {
+  animation: kinetra-marquee var(--marquee-duration, 32s) linear infinite;
+}
+
+.group:hover .animate-kinetra-marquee {
+  animation-play-state: paused;
+}
+
+.animate-kinetra-caret {
+  animation: kinetra-caret-blink 1.1s ease-out infinite;
+}
+
+.animate-kinetra-shimmer {
+  background-size: 200% 100%;
+  animation: kinetra-shimmer 2.2s linear infinite;
+}
+
+.animate-kinetra-beam {
+  animation: kinetra-border-beam var(--beam-duration, 7s) linear infinite;
+}
+
+.kinetra-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.035) 25%,
+    rgba(255, 255, 255, 0.095) 50%,
+    rgba(255, 255, 255, 0.035) 75%
+  );
+  background-size: 200% 100%;
+  animation: kinetra-shimmer 1.75s ease-in-out infinite;
+}
+
+/* Base UI Dialog smooth transitions */
+.kinetra-dialog-backdrop {
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kinetra-dialog-backdrop[data-starting-style],
+.kinetra-dialog-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.kinetra-dialog-popup {
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kinetra-dialog-popup[data-starting-style],
+.kinetra-dialog-popup[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.96);
+}
+
+/* Base UI Drawer (Vaul-style swipe physics & snap feel) */
+.kinetra-drawer-backdrop {
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.kinetra-drawer-backdrop[data-starting-style],
+.kinetra-drawer-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.kinetra-drawer-backdrop[data-swiping] {
+  transition: none;
+}
+
+.kinetra-drawer-bottom {
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.kinetra-drawer-bottom[data-starting-style],
+.kinetra-drawer-bottom[data-ending-style] {
+  transform: translateY(100%);
+}
+
+@media (min-width: 768px) {
+  .kinetra-drawer-bottom {
+    transform: scale(1);
+    opacity: 1;
+    transition:
+      opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .kinetra-drawer-bottom[data-starting-style],
+  .kinetra-drawer-bottom[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.kinetra-drawer-bottom[data-swiping] {
+  transition: none;
+  user-select: none;
+}
+
+.kinetra-drawer-right {
+  transform: translateX(var(--drawer-swipe-movement-x, 0px));
+  transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.kinetra-drawer-right[data-starting-style],
+.kinetra-drawer-right[data-ending-style] {
+  transform: translateX(100%);
+}
+
+.kinetra-drawer-right[data-swiping] {
+  transition: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-kinetra-marquee,
+  .animate-kinetra-shimmer,
+  .animate-kinetra-beam,
+  .kinetra-skeleton {
+    animation: none;
+  }
+  .kinetra-dialog-backdrop,
+  .kinetra-dialog-popup,
+  .kinetra-drawer-backdrop,
+  .kinetra-drawer-bottom,
+  .kinetra-drawer-right {
+    transition: none;
   }
 }

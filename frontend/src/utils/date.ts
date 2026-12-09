@@ -172,3 +172,52 @@ export function diffDaysFromToday(isoDate: string): number {
   const target = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`)
   return Math.max(0, Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)))
 }
+
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
+
+/** Monday ('YYYY-MM-DD') of the week containing `isoDate`. */
+export function startOfWeekIso(isoDate: string): string {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay()
+  return addDaysIso(isoDate, day === 0 ? -6 : 1 - day)
+}
+
+/** First day ('YYYY-MM-01') of the month `offset` months away from the month of `isoDate`. */
+export function addMonthsIso(isoDate: string, offset: number): string {
+  const [y, m] = isoDate.split('-').map(Number)
+  const date = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 + offset, 1))
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`
+}
+
+/** Whole weeks (Monday first) that cover the month of `isoDate`, as 'YYYY-MM-DD'. */
+export function monthGridDays(isoDate: string): string[] {
+  const first = addMonthsIso(isoDate, 0)
+  const last = addDaysIso(addMonthsIso(isoDate, 1), -1)
+  const end = addDaysIso(startOfWeekIso(last), 6)
+  const days: string[] = []
+  for (let day = startOfWeekIso(first); day <= end; day = addDaysIso(day, 1)) days.push(day)
+  return days
+}
+
+/** Instant for a Vietnam-local date and 24h time. Vietnam has no daylight saving. */
+export function vnDateTimeToIso(isoDate: string, time: string): string | null {
+  if (!DATE_ONLY_RE.test(isoDate) || !TIME_RE.test(time)) return null
+  return new Date(`${isoDate}T${time}:00+07:00`).toISOString()
+}
+
+/** Minutes after midnight for 'HH:mm' (24h), or null when it is not a valid time. */
+export function timeToMinutes(time: string): number | null {
+  const match = time.match(TIME_RE)
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null
+}
+
+/** Live mask for a 'dd/mm/yyyy' text input: keeps digits and inserts the separators. */
+export function maskVnDateInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8)
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/')
+}
+
+/** Live mask for a 24h 'HH:mm' text input. */
+export function maskTimeInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 4)
+  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits
+}

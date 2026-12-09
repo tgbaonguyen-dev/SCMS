@@ -211,7 +211,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | R02 | Hồ sơ thành viên *(chờ API nghiệp vụ)* | `pages/reception/MemberDetailPage.tsx` *(dự kiến)* | `/reception/members/:memberId` *(chưa đăng ký)* | `member.view`, `member.edit`, `member.lock`, `member.change_email`, `membership.adjust` | `members`, `membership`, `scheduling` | UC10, UC08, UC11, UC16 |
 | R03 | Thêm thành viên (đăng ký hộ) **Bị chặn, chưa triển khai** | `pages/reception/RegisterMemberPage.tsx` *(dự kiến)* | `/reception/members/new` *(chưa đăng ký)* | `member.register` | `members` | UC09 |
 | R04 | Bán gói hộ *(chờ chọn thành viên và thanh toán)* | `pages/reception/SellMembershipPage.tsx` *(dự kiến)* | `/reception/members/:memberId/sell-plan` *(chưa đăng ký)* | `membership.sell`, `payment.qr`, `payment.cash` | `membership`, `payments` | UC15 |
-| R05 | Đăng ký lớp hộ *(gồm state trùng môn/lịch)* | `pages/reception/EnrollClassOnBehalfPage.tsx` | `/reception/members/:memberId/enroll` | `enrollment.create`, `payment.qr`, `payment.cash` | `scheduling`, `payments` | UC27 |
+| R05 | Đăng ký lớp hộ *(gồm state trùng môn/lịch)* | `pages/reception/CounterPage.tsx`, `features/scheduling/components/EnrollmentClassSummary.tsx` | `/reception/counter` *(chung luồng quầy)* | `enrollment.create`, `payment.qr`, `payment.cash` | `scheduling`, `payments` | UC27 |
 | R06 | Thu tiền mặt *(Modal)* | `features/payments/components/CashPaymentModal.tsx` | *(mở từ R04/R05/R07)* | `payment.cash` | `payments` | UC36 |
 | R07 | Đơn và biên nhận (in/PDF/hủy/điều chỉnh) | `pages/reception/OrdersReceiptsPage.tsx` | `/reception/receipts` | `receipt.print`, `receipt.void` | `payments` | UC38 |
 | R08 | Cần xử lý *(đơn bất thường, trả trùng, chờ hoàn)* | `pages/reception/PaymentResolutionPage.tsx` | `/reception/resolutions` | `payment.resolve`, `refund.record` | `payments`, `scheduling` | UC37 |
@@ -223,8 +223,8 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 
 | Mã | Màn hình | Đường dẫn file dự kiến | Route đề xuất | Quyền RBAC | Feature chính | Use Case |
 |---|---|---|---|---|---|---|
-| C01 | Lịch dạy *(gồm buổi dạy thay & lịch trung tâm)* | `pages/coach/CoachSchedulePage.tsx` | `/coach` | *(cố định)*, `schedule.view_all` | `scheduling` | UC34 |
-| C02 | Lớp của tôi — chi tiết | `pages/coach/CoachClassDetailPage.tsx` | `/coach/classes/:classId` | *(cố định)*, `injury.view`, `review.view_own` | `scheduling`, `training` | UC34 |
+| C01 | Lịch dạy *(tuần/tháng, gồm buổi dạy thay; lịch trung tâm chờ Backend, xem `docs/design/SCMS-84-BACKEND-GAPS.md`)* | `pages/coach/CoachSchedulePage.tsx` | `/coach` | *(cố định)*, `schedule.view_all` | `scheduling` | UC34 |
+| C02 | Lớp của tôi *(danh sách và chi tiết)* | `pages/coach/CoachClassesPage.tsx`, `pages/coach/CoachClassDetailPage.tsx` | `/coach/classes`, `/coach/classes/:classId` | *(cố định)*, `health.view`, `injury.view`, `review.view_own`, `message.send` | `scheduling`, `training` | UC34 |
 | C03 | Buổi học: điểm danh & kết quả | `pages/coach/SessionAttendanceResultPage.tsx` | `/coach/sessions/:sessionId` | `attendance.own` *(lõi)* | `training` | UC42, UC43 |
 | C04 | Kế hoạch tập (phiên bản) | `pages/coach/TrainingPlansPage.tsx` | `/coach/classes/:classId/plans` | `plan.manage` *(lõi)* | `training` | UC44 |
 | C05 | Gợi ý bài tập AI *(4 state: Chuẩn, Loading, Chưa consent, Hết 20 lượt)* | `pages/coach/AiRecommendationPage.tsx` | `/coach/classes/:classId/ai` | `ai.recommend` | `ai`, `training` | UC49 |
