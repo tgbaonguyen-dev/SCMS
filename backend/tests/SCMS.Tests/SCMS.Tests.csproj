@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <None Include="..\..\..\docs\db\v1.4-2026-12-08\schema.sql"
+    <None Include="..\..\..\docs\db\v1.5-2026-12-09\schema.sql"
           Link="Fixtures\schema.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
