@@ -3,7 +3,6 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
-  DEFAULT_OPENING_HOURS,
   getSystemSettingsApi,
   updateSystemSettingsApi,
 } from '@/features/reporting/api/managerApi'
@@ -12,6 +11,7 @@ import type {
   SystemSettingItemDto,
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { formatDateTimeVn } from '@/utils/date'
 import { ApiError } from '@/lib/http/httpClient'
 
 export interface SystemSettingsPageProps {
@@ -37,14 +37,14 @@ interface PendingChangePreview {
 }
 
 function parseOpeningHours(raw?: string): OpeningHourEntry[] {
-  if (!raw) return DEFAULT_OPENING_HOURS
+  if (!raw) return []
   try {
     const parsed = JSON.parse(raw) as OpeningHourEntry[]
     if (Array.isArray(parsed) && parsed.length === 7) return parsed
   } catch {
     // ignore malformed json
   }
-  return DEFAULT_OPENING_HOURS
+  return []
 }
 
 function formatOpeningHoursSummary(hours: OpeningHourEntry[]): string {
@@ -58,9 +58,9 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
   const [editingGroup, setEditingGroup] = useState<string | null>(null)
   const [draftValues, setDraftValues] = useState<Record<string, string>>({})
 
-  const [openingHours, setOpeningHours] = useState<OpeningHourEntry[]>(DEFAULT_OPENING_HOURS)
+  const [openingHours, setOpeningHours] = useState<OpeningHourEntry[]>([])
   const [isEditingHours, setIsEditingHours] = useState(false)
-  const [draftHours, setDraftHours] = useState<OpeningHourEntry[]>(DEFAULT_OPENING_HOURS)
+  const [draftHours, setDraftHours] = useState<OpeningHourEntry[]>([])
 
   const [pendingConfirm, setPendingConfirm] = useState<{
     items: Array<{ key: string; value: string; rowVersion?: string | number | null }>
@@ -138,15 +138,15 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       const nextVal = (draftValues[item.key] ?? item.value).trim()
       if (item.valueType === 'int') {
         const parsed = Number(nextVal)
-        if (!Number.isInteger(parsed)) {
+        if (!nextVal || !Number.isInteger(parsed)) {
           setErrorMsg(`Tham số "${item.description}" phải là số nguyên hợp lệ.`)
           return
         }
-        if (item.min !== undefined && parsed < item.min) {
+        if (item.min != null && parsed < item.min) {
           setErrorMsg(`Tham số "${item.description}" phải ≥ ${item.min}.`)
           return
         }
-        if (item.max !== undefined && parsed > item.max) {
+        if (item.max != null && parsed > item.max) {
           setErrorMsg(`Tham số "${item.description}" phải ≤ ${item.max}.`)
           return
         }
@@ -236,11 +236,6 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       const parsed = parseOpeningHours(hoursSetting?.value)
       setOpeningHours(parsed)
       setDraftHours(parsed)
-      try {
-        window.localStorage.setItem('scms_opening_hours_v1', JSON.stringify(parsed))
-      } catch {
-        // ignore storage errors
-      }
       setEditingGroup(null)
       setIsEditingHours(false)
       setPendingConfirm(null)
@@ -306,7 +301,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
               <Button
                 type="button"
                 variant="primary"
-                disabled={isLoading}
+                disabled={isLoading || openingHours.length !== 7}
                 onClick={() => {
                   setDraftHours(openingHours)
                   setIsEditingHours(true)
@@ -524,10 +519,15 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                         <span className="font-sans text-[11px] text-text-muted">
                           Mặc định: {item.defaultValue}
                           {item.unit ? ` ${item.unit}` : ''}
-                          {item.min !== undefined && item.max !== undefined
+                          {item.min != null && item.max != null
                             ? ` (Cho phép: ${item.min}–${item.max})`
                             : ''}
                         </span>
+                        {item.updatedByName && item.updatedAt && (
+                          <span className="font-sans text-[11px] text-text-muted">
+                            {item.updatedByName} · {formatDateTimeVn(item.updatedAt)}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-[8px]">
