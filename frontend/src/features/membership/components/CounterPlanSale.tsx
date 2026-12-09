@@ -147,4 +147,3 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
     </div>
   )
 }
-
