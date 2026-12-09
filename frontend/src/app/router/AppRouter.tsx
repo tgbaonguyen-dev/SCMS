@@ -65,6 +65,9 @@ const ClassesManagePage = lazy(() =>
 const ClassManageDetailPage = lazy(() =>
   import('@/pages/manager/ClassManageDetailPage').then((m) => ({ default: m.ClassManageDetailPage })),
 )
+const CreateClassPage = lazy(() =>
+  import('@/pages/manager/CreateClassPage').then((m) => ({ default: m.CreateClassPage })),
+)
 const CoursesManagePage = lazy(() =>
   import('@/pages/manager/CoursesManagePage').then((m) => ({ default: m.CoursesManagePage })),
 )
@@ -376,6 +379,7 @@ export function AppRouter() {
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
       [ROUTES.MANAGER.CLASSES]: 'Kinetra — Quản lý lớp học | SCMS',
+      [ROUTES.MANAGER.CLASS_NEW]: 'Kinetra — Tạo lớp học | SCMS',
       [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
@@ -385,7 +389,7 @@ export function AppRouter() {
       document.title = 'Kinetra — Chi tiết lớp học | SCMS'
     } else if (pathname.startsWith('/coaches/')) {
       document.title = 'Kinetra — Hồ sơ Huấn luyện viên | SCMS'
-    } else if (pathname.startsWith(`${ROUTES.MANAGER.CLASSES}/`)) {
+    } else if (pathname.startsWith(`${ROUTES.MANAGER.CLASSES}/`) && pathname !== ROUTES.MANAGER.CLASS_NEW) {
       document.title = 'Kinetra — Chi tiết quản lý lớp | SCMS'
     } else if (pathname.startsWith('/member/my-classes/')) {
       document.title = 'Kinetra — Tiến độ lớp học | SCMS'
@@ -504,10 +508,10 @@ export function AppRouter() {
     )
   }
 
-  // `/manager/classes/{id}` shares the class list's access rule and menu entry.
+  // `/manager/classes/new` and `/manager/classes/{id}` share the class list's access rule and menu entry.
   const classSegment = getDetailId(pathname, `${ROUTES.MANAGER.CLASSES}/`)
   const classDetailId = classSegment && /^[1-9]\d{0,8}$/.test(classSegment) ? classSegment : undefined
-  const routePath = classDetailId ? ROUTES.MANAGER.CLASSES : pathname
+  const routePath = classDetailId || pathname === ROUTES.MANAGER.CLASS_NEW ? ROUTES.MANAGER.CLASSES : pathname
 
   switch (routePath) {
     case ROUTES.SHARED.FORBIDDEN:
@@ -815,6 +819,8 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
+      } else if (pathname === ROUTES.MANAGER.CLASS_NEW) {
+        content = <CreateClassPage onNavigate={navigate} />
       } else if (classDetailId) {
         content = <ClassManageDetailPage key={classDetailId} classId={Number(classDetailId)} onNavigate={navigate} />
       } else if (pathname === ROUTES.MANAGER.CLASSES) {
