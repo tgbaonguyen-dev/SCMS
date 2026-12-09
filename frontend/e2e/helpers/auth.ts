@@ -50,7 +50,7 @@ export async function loginViaUi(
   credentials: { email: string; password: string; homePath: string },
 ): Promise<void> {
   await page.goto('/login')
-  await expect(page.getByRole('heading', { name: 'ĐĂNG NHẬP TÀI KHOẢN' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /đăng nhập/i })).toBeVisible()
 
   await page.locator('input[type="email"]').fill(credentials.email)
   await page.locator('input[type="password"]').fill(credentials.password)

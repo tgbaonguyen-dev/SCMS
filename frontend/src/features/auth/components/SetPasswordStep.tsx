@@ -7,6 +7,7 @@ import type {
   SetPasswordErrors,
   SetPasswordValues,
 } from '../types/auth.types'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface SetPasswordStepProps {
   email: string
@@ -108,13 +109,13 @@ export function SetPasswordStep({
 
       {showAiConsent && (
         <label className="flex cursor-pointer items-start gap-[10px] font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
-          <input
-            type="checkbox"
-            checked={aiConsent}
-            disabled={isSubmitting}
-            onChange={(event) => onAiConsentChange?.(event.target.checked)}
-            className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
-          />
+          <Checkbox
+ 
+ checked={aiConsent}
+ disabled={isSubmitting}
+ onChange={(event) => onAiConsentChange?.(event.target.checked)}
+ className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
+ />
           <span>
             Tôi đồng ý cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý bài tập AI (có thể đổi
             sau trong hồ sơ).

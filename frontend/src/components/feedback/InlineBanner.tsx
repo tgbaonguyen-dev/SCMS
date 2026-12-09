@@ -1,4 +1,5 @@
-import { cn } from '@/utils/cn'
+import { useEffect, useRef } from 'react'
+import { useToast } from '@/hooks/useToast'
 
 export type InlineBannerVariant = 'error' | 'warning' | 'info' | 'success'
 
@@ -14,27 +15,10 @@ export interface InlineBannerProps {
 }
 
 /**
- * Shared State Pattern 02 · Inline Banner Alerts (Figma 78:35 & 79:89)
+ * Unified notification bridge: routes all inline alerts (success, error, warning, info)
+ * through the global Obsidian Sonner Toast system so no bulky colored banner boxes
+ * clutter page layouts.
  */
-const VARIANT_STYLES: Record<InlineBannerVariant, { container: string; title: string }> = {
-  error: {
-    container: 'bg-[rgba(240,71,71,0.1)] border-[rgba(240,71,71,0.45)]',
-    title: 'text-status-danger',
-  },
-  warning: {
-    container: 'bg-[rgba(245,173,36,0.1)] border-[rgba(245,173,36,0.45)]',
-    title: 'text-status-warning',
-  },
-  info: {
-    container: 'bg-[rgba(71,158,250,0.1)] border-[rgba(71,158,250,0.45)]',
-    title: 'text-status-info',
-  },
-  success: {
-    container: 'bg-[rgba(56,209,115,0.1)] border-[rgba(56,209,115,0.45)]',
-    title: 'text-status-success',
-  },
-}
-
 export function InlineBanner({
   variant,
   title,
@@ -43,44 +27,32 @@ export function InlineBanner({
   onAction,
   secondaryActionLabel,
   onSecondaryAction,
-  className,
 }: InlineBannerProps) {
-  const styles = VARIANT_STYLES[variant]
-  const hasActions = Boolean((actionLabel && onAction) || (secondaryActionLabel && onSecondaryAction))
+  const { showToast } = useToast()
+  const onActionRef = useRef(onAction)
+  const onSecondaryActionRef = useRef(onSecondaryAction)
 
-  return (
-    <div
-      role={variant === 'error' ? 'alert' : 'status'}
-      className={cn(
-        'flex w-full flex-col items-start gap-[4px] rounded-[4px] border px-[16px] py-[12px] font-sans leading-[1.45]',
-        styles.container,
-        className,
-      )}
-    >
-      <p className={cn('text-[13px] font-semibold', styles.title)}>{title}</p>
-      <p className="text-[12px] font-normal text-text-secondary">{description}</p>
-      {hasActions && (
-        <div className="mt-1 flex flex-wrap items-center gap-4">
-          {actionLabel && onAction && (
-            <button
-              type="button"
-              onClick={onAction}
-              className="cursor-pointer text-[12px] font-semibold text-brand-orange transition-opacity hover:opacity-85"
-            >
-              {actionLabel} →
-            </button>
-          )}
-          {secondaryActionLabel && onSecondaryAction && (
-            <button
-              type="button"
-              onClick={onSecondaryAction}
-              className="cursor-pointer text-[12px] font-semibold text-text-primary underline decoration-border-strong underline-offset-2 transition-opacity hover:opacity-85"
-            >
-              {secondaryActionLabel}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
+  useEffect(() => {
+    onActionRef.current = onAction
+    onSecondaryActionRef.current = onSecondaryAction
+  })
+
+  useEffect(() => {
+    if (!title && !description) return
+    showToast({
+      id: `inline-banner:${variant}:${title}:${description}`,
+      variant,
+      title,
+      description,
+      actionLabel: actionLabel && onActionRef.current ? actionLabel : undefined,
+      onAction: onActionRef.current ? () => onActionRef.current?.() : undefined,
+      secondaryActionLabel:
+        secondaryActionLabel && onSecondaryActionRef.current ? secondaryActionLabel : undefined,
+      onSecondaryAction: onSecondaryActionRef.current
+        ? () => onSecondaryActionRef.current?.()
+        : undefined,
+    })
+  }, [showToast, variant, title, description, actionLabel, secondaryActionLabel])
+
+  return null
 }

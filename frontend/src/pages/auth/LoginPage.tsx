@@ -89,8 +89,8 @@ export function LoginPage({ returnTo, onNavigate, onResumeSession }: LoginPagePr
   return (
     <AuthSplitLayout
       visualImage={loginVisualImage}
-      visualHeading="QUAY LẠI PHÒNG TẬP"
-      visualDescription="Theo dõi lịch buổi học, kế hoạch tập từ Coach, kết quả từng buổi và quản lý gói thành viên của bạn."
+      visualHeading="Kinetra Sports Center"
+      visualDescription="Lịch học, giáo án và gói hội viên của bạn — tất cả trong một nơi."
       topActionLabel="Quay lại Trang chủ"
       onTopAction={() => onNavigate(ROUTES.PUBLIC.HOME)}
       footerNote={

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
+import { SpotlightCard } from '@/components/ui/motion/SpotlightCard'
 import { ROUTES } from '@/config/routes'
 import {
   getPublicCoachDetailApi,
@@ -45,8 +48,8 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
   if (isLoading) {
     return (
       <PublicLayout activeNav="coaches" onNavigate={onNavigate}>
-        <div className="mx-auto max-w-[1280px] px-6 py-[64px] text-center font-sans text-[14px] text-text-muted lg:px-[80px]">
-          Đang tải hồ sơ huấn luyện viên...
+        <div className="mx-auto max-w-[1280px] px-6 py-[48px] lg:px-[80px]">
+          <DetailPanelSkeleton sections={3} label="Đang tải hồ sơ huấn luyện viên..." />
         </div>
       </PublicLayout>
     )
@@ -78,77 +81,76 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
   return (
     <PublicLayout activeNav="coaches" onNavigate={onNavigate}>
       <div className="mx-auto flex max-w-[1280px] flex-col gap-[28px] px-6 py-[48px] lg:px-[80px]">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 font-sans text-[13px] text-text-muted">
-          <button
-            type="button"
-            onClick={() => onNavigate(ROUTES.PUBLIC.COACHES)}
-            className="cursor-pointer transition-colors hover:text-brand-orange"
-          >
-            Huấn luyện viên
-          </button>
-          <span>/</span>
-          <span className="text-text-secondary">{coach.fullName}</span>
-        </div>
-
         {/* Coach Hero Card */}
-        <section className="flex flex-col gap-[24px] rounded-[4px] border border-[rgba(255,255,255,0.12)] bg-[rgba(24,20,18,0.82)] p-[28px] md:flex-row md:items-center md:p-[36px]">
-          <img
-            src={resolveCoachAvatar(coach)}
-            alt={coach.fullName}
-            className="h-[140px] w-[140px] shrink-0 rounded-[4px] border border-border-strong object-cover"
-          />
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <SpotlightCard
+            spotlightColor="rgba(255, 122, 0, 0.16)"
+            className="rounded-[4px] border border-white/[0.12] bg-[rgba(14,14,16,0.9)] p-[28px] md:p-[36px]"
+          >
+            <section className="flex flex-col gap-[24px] md:flex-row md:items-center">
+              <img
+                src={resolveCoachAvatar(coach)}
+                alt={coach.fullName}
+                className="h-[140px] w-[140px] shrink-0 rounded-[4px] border border-border-strong object-cover"
+              />
 
-          <div className="flex flex-1 flex-col gap-[10px]">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                {coach.indexTag}
-              </span>
-              {showRating ? (
-                <span className="rounded-[3px] border border-brand-orange/40 bg-brand-orange/15 px-3 py-1 font-sans text-[12px] font-semibold text-brand-orange">
-                  ★ {coach.avgRating?.toFixed(1)} / 5.0 ({coach.reviewCount} lượt đánh giá ẩn danh)
-                </span>
-              ) : (
-                <span className="rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-1 font-sans text-[12px] text-text-muted">
-                  Điểm đánh giá ẩn đến khi đủ 3 lượt
-                </span>
-              )}
-            </div>
+              <div className="flex flex-1 flex-col gap-[10px]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="whitespace-nowrap font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
+                    {coach.indexTag}
+                  </span>
+                  {showRating ? (
+                    <span className="whitespace-nowrap rounded-[3px] border border-brand-orange/40 bg-brand-orange/15 px-3 py-1 font-sans text-[12px] font-semibold text-brand-orange">
+                      ★ {coach.avgRating?.toFixed(1)} / 5.0 ({coach.reviewCount} lượt đánh giá ẩn danh)
+                    </span>
+                  ) : (
+                    <span className="whitespace-nowrap rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-1 font-sans text-[12px] text-text-muted">
+                      Điểm đánh giá ẩn đến khi đủ 3 lượt
+                    </span>
+                  )}
+                </div>
 
-            <h1 className="font-display text-[32px] font-bold uppercase text-text-primary sm:text-[38px]">
-              {coach.fullName}
-            </h1>
+                <h1 className="font-display text-[32px] font-bold uppercase text-text-primary sm:text-[38px]">
+                  {coach.fullName}
+                </h1>
 
-            <p className="font-sans text-[14px] font-medium text-text-primary">
-              {coach.yearsExperience} năm kinh nghiệm · {coach.certifications}
-            </p>
+                <p className="font-sans text-[14px] font-medium text-text-primary">
+                  {coach.yearsExperience} năm kinh nghiệm · {coach.certifications}
+                </p>
 
-            <p className="max-w-[780px] font-sans text-[14px] leading-[1.6] text-text-secondary">
-              {coach.bio}
-            </p>
+                <p className="max-w-[780px] font-sans text-[14px] leading-[1.6] text-text-secondary">
+                  {coach.bio}
+                </p>
 
-            <div className="flex flex-wrap gap-2 pt-1">
-              {coach.sports.map((sport) => (
-                <span
-                  key={sport}
-                  className="rounded-[3px] border border-border-strong bg-bg-elevated px-3 py-1 font-sans text-[12px] font-semibold text-text-secondary uppercase"
-                >
-                  Chuyên môn: {sport}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {coach.sports.map((sport) => (
+                    <span
+                      key={sport}
+                      className="whitespace-nowrap rounded-[3px] border border-border-strong bg-bg-elevated px-3 py-1 font-sans text-[12px] font-semibold text-text-secondary uppercase"
+                    >
+                      Chuyên môn: {sport}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </SpotlightCard>
+        </motion.div>
 
         {/* Open Classes Taught by Coach (UC19 Alt 3) */}
         <section className="flex flex-col gap-[18px]">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-[24px] font-bold uppercase text-text-primary">
               LỚP ĐANG MỞ CỦA COACH {coach.fullName} ({coachOpenClasses.length})
             </h2>
             <Button
               type="button"
               variant="secondary"
+              className="shrink-0 whitespace-nowrap"
               onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
             >
               TẤT CẢ LỚP HỌC
@@ -164,46 +166,57 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-[20px] md:grid-cols-2">
-              {coachOpenClasses.map((cls) => {
+              {coachOpenClasses.map((cls, idx) => {
                 const seatsLeft = Math.max(0, cls.capacity - cls.enrolledCount)
                 const isFull = seatsLeft <= 0
                 return (
-                  <div
+                  <motion.div
                     key={cls.id}
-                    className="flex flex-col justify-between gap-[14px] rounded-[4px] border border-border-strong bg-[#0d0d0d] p-[24px]"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.28,
+                      delay: Math.min(idx, 6) * 0.05,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
                   >
-                    <div className="flex flex-col gap-[8px]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
-                          {cls.sportName} · {cls.level}
-                        </span>
-                        <StatusDot
-                          tone={isFull ? 'danger' : 'success'}
-                          label={isFull ? 'Đã đầy chỗ' : `Còn ${seatsLeft}/${cls.capacity} chỗ`}
-                        />
-                      </div>
-                      <h3 className="font-display text-[21px] font-bold text-text-primary">
-                        {cls.name}
-                      </h3>
-                      <p className="font-sans text-[13px] text-text-secondary">
-                        {cls.scheduleRuleLabel} · {cls.roomName} · Khai giảng{' '}
-                        {formatDateVn(cls.startDateIso)}
-                      </p>
-                    </div>
+                    <SpotlightCard className="h-full rounded-[4px] border border-border-strong bg-[#0d0d0d] p-[24px] transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-orange/55">
+                      <div className="flex h-full flex-col justify-between gap-[14px]">
+                        <div className="flex flex-col gap-[8px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-text-muted uppercase">
+                              {cls.sportName} · {cls.level}
+                            </span>
+                            <StatusDot
+                              tone={isFull ? 'danger' : 'success'}
+                              label={isFull ? 'Đã đầy chỗ' : `Còn ${seatsLeft}/${cls.capacity} chỗ`}
+                            />
+                          </div>
+                          <h3 className="font-display text-[21px] font-bold text-text-primary">
+                            {cls.name}
+                          </h3>
+                          <p className="font-sans text-[13px] text-text-secondary">
+                            {cls.scheduleRuleLabel} · {cls.roomName} · Khai giảng{' '}
+                            {formatDateVn(cls.startDateIso)}
+                          </p>
+                        </div>
 
-                    <div className="flex items-center justify-between border-t border-border-divider pt-[12px]">
-                      <span className="font-display text-[24px] font-bold text-text-primary">
-                        {cls.priceVnd === 0 ? '0 ₫' : formatVnd(cls.priceVnd)}
-                      </span>
-                      <Button
-                        type="button"
-                        variant={isFull ? 'secondary' : 'primary'}
-                        onClick={() => onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: cls.id })}
-                      >
-                        {isFull ? 'XEM LỚP ĐẦY' : 'XEM & ĐĂNG KÝ'}
-                      </Button>
-                    </div>
-                  </div>
+                        <div className="flex items-center justify-between gap-3 border-t border-border-divider pt-[12px]">
+                          <span className="whitespace-nowrap font-display text-[24px] font-bold tabular-nums text-text-primary">
+                            {cls.priceVnd === 0 ? '0 ₫' : formatVnd(cls.priceVnd)}
+                          </span>
+                          <Button
+                            type="button"
+                            variant={isFull ? 'secondary' : 'primary'}
+                            className="shrink-0 whitespace-nowrap"
+                            onClick={() => onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: cls.id })}
+                          >
+                            {isFull ? 'XEM LỚP ĐẦY' : 'XEM & ĐĂNG KÝ'}
+                          </Button>
+                        </div>
+                      </div>
+                    </SpotlightCard>
+                  </motion.div>
                 )
               })}
             </div>

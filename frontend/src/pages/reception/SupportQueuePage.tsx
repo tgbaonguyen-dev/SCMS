@@ -1,10 +1,13 @@
 import { useCallback, useRef, useState, type FormEvent, type Ref } from 'react'
+import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot, type StatusDotTone } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { managementControl } from '@/components/management/managementPresentation'
 import { ManagementHeading, ManagementPagination } from '@/components/management/ManagementTable'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton, ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { MANAGEMENT_PAGE_SIZE, type ManagementResource } from '@/features/management/managementQuery'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
@@ -19,6 +22,7 @@ import { TICKET_CATEGORY, TICKET_LIMITS, TICKET_STATUS } from '@/features/suppor
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatDateTimeVn } from '@/utils/date'
+import { Select } from '@/components/ui/Select'
 
 const statuses = {
   NEW: { label: TICKET_STATUS.New, tone: 'muted' },
@@ -44,7 +48,8 @@ const categories = new Map<string, string>([
   ['GENERAL', 'Chung / Khác'],
 ])
 
-const panel = 'min-w-0 rounded border border-border-subtle bg-[#101620]/80 backdrop-blur-sm'
+const panel = 'min-w-0 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md'
+const recessedControl = `${managementControl} border-white/[0.09] bg-[#0b0d12]`
 
 function isTicketDone(status: string): boolean {
   const code = status.trim().toUpperCase()
@@ -53,7 +58,7 @@ function isTicketDone(status: string): boolean {
 
 function TicketStatus({ code }: { code: string }) {
   const status = statuses[code as keyof typeof statuses]
-  return <StatusDot tone={status?.tone} label={status?.label ?? code} />
+  return <StatusDot tone={status?.tone} label={status?.label ?? code} className="shrink-0 whitespace-nowrap" />
 }
 
 function TicketDetailContent({
@@ -131,32 +136,39 @@ function TicketDetailContent({
   }
 
   return (
-    <div className="space-y-4">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+      className="min-w-0 space-y-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase text-brand-orange">
-          HT-{ticket.id} · {categories.get(ticket.category) ?? ticket.category}
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold uppercase text-brand-orange">
+          <span className="whitespace-nowrap font-mono">HT-{ticket.id}</span>
+          <span aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">{categories.get(ticket.category) ?? ticket.category}</span>
         </p>
         <TicketStatus code={ticket.status} />
       </div>
       <h2 className="break-words font-display text-2xl font-bold">{ticket.title}</h2>
       <dl className="grid gap-1 text-sm text-text-secondary">
         <div>
-          <dt className="inline">Người đứng tên </dt>
+          <dt className="inline whitespace-nowrap">Người đứng tên </dt>
           <dd className="inline font-medium text-text-primary">{ticket.ownerName}</dd>
         </div>
         <div>
-          <dt className="inline">Thời điểm tạo </dt>
-          <dd className="inline">{formatDateTimeVn(ticket.createdAt)}</dd>
+          <dt className="inline whitespace-nowrap">Thời điểm tạo </dt>
+          <dd className="inline whitespace-nowrap tabular-nums">{formatDateTimeVn(ticket.createdAt)}</dd>
         </div>
         {ticket.roomName && (
           <div>
-            <dt className="inline">Phòng </dt>
+            <dt className="inline whitespace-nowrap">Phòng </dt>
             <dd className="inline">{ticket.roomName}</dd>
           </div>
         )}
         {ticket.equipmentName && (
           <div>
-            <dt className="inline">Thiết bị </dt>
+            <dt className="inline whitespace-nowrap">Thiết bị </dt>
             <dd className="inline">{ticket.equipmentName}</dd>
           </div>
         )}
@@ -169,11 +181,12 @@ function TicketDetailContent({
 
       {/* One-way status transitions: NEW -> IN_PROGRESS -> DONE */}
       {canHandle && !done && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border-divider pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-4">
           {isNew && (
             <Button
               type="button"
               variant="secondary"
+              className="whitespace-nowrap"
               disabled={busy}
               isLoading={updatingStatus === 'IN_PROGRESS'}
               loadingText="Đang cập nhật…"
@@ -185,6 +198,7 @@ function TicketDetailContent({
           <Button
             type="button"
             variant="primary"
+            className="whitespace-nowrap"
             disabled={busy}
             isLoading={updatingStatus === 'DONE'}
             loadingText="Đang hoàn tất…"
@@ -199,24 +213,24 @@ function TicketDetailContent({
         <p
           role="status"
           data-testid="ticket-done-lock"
-          className="rounded border border-border-divider bg-bg-elevated/40 px-3.5 py-2.5 text-xs text-text-muted"
+          className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 text-xs text-text-muted"
         >
           Phiếu hỗ trợ đã hoàn tất — không thể thêm phản hồi hoặc đổi trạng thái.
         </p>
       )}
 
-      <section className="space-y-3 border-t border-border-divider pt-4" aria-label="Lịch sử phản hồi">
+      <section className="space-y-3 border-t border-white/[0.07] pt-4" aria-label="Lịch sử phản hồi">
         <h3 className="font-display text-lg font-bold">Lịch sử phản hồi</h3>
         {!ticket.replies?.length && <p className="text-sm text-text-secondary">Chưa có phản hồi.</p>}
         <ul className="space-y-3">
           {ticket.replies?.map((reply) => (
             <li
               key={reply.id}
-              className="space-y-2 rounded border border-border-divider bg-bg-elevated/40 p-3 text-sm"
+              className="space-y-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 text-sm"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold">{reply.authorName}</p>
-                <time dateTime={reply.createdAt} className="text-xs text-text-muted">
+                <time dateTime={reply.createdAt} className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-muted">
                   {formatDateTimeVn(reply.createdAt)}
                 </time>
               </div>
@@ -238,12 +252,13 @@ function TicketDetailContent({
               disabled={busy}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder="Nhập nội dung phản hồi cho học viên hoặc HLV…"
-              className={`${managementControl} w-full resize-y`}
+              className={`${recessedControl} w-full resize-y`}
             />
             <div className="flex justify-end">
               <Button
                 type="submit"
                 variant="primary"
+                className="whitespace-nowrap"
                 disabled={busy || !replyText.trim()}
                 isLoading={submittingReply}
                 loadingText="Đang gửi…"
@@ -254,7 +269,7 @@ function TicketDetailContent({
           </form>
         )}
       </section>
-    </div>
+    </motion.div>
   )
 }
 
@@ -275,34 +290,35 @@ function TicketDetail({
     <section
       ref={panelRef}
       tabIndex={-1}
-      className={`${panel} scroll-mt-4 p-5 sm:p-6`}
+      className="min-w-0 scroll-mt-4"
       aria-label="Chi tiết phiếu hỗ trợ"
       aria-busy={resource.status === 'loading'}
     >
-      {resource.status === 'unavailable' && (
-        <p className="text-sm text-text-secondary">Chọn phiếu để xem chi tiết.</p>
-      )}
-      {resource.status === 'loading' && (
-        <p role="status" className="text-sm text-text-secondary">
-          Đang tải chi tiết phiếu…
-        </p>
-      )}
-      {resource.status === 'error' && (
-        <InlineBanner
-          variant="error"
-          title="Không tải được chi tiết phiếu"
-          description={resource.message}
-          actionLabel="Thử lại"
-          onAction={retry}
-        />
-      )}
-      {resource.status === 'ready' && (
-        <TicketDetailContent
-          key={resource.data.id}
-          ticket={resource.data}
-          canHandle={canHandle}
-          onMutated={onMutated}
-        />
+      {resource.status === 'loading' ? (
+        <DetailPanelSkeleton sections={2} label="Đang tải chi tiết phiếu…" />
+      ) : (
+        <div className={`${panel} p-5 sm:p-6`}>
+          {resource.status === 'unavailable' && (
+            <p className="text-sm text-text-secondary">Chọn phiếu để xem chi tiết.</p>
+          )}
+          {resource.status === 'error' && (
+            <InlineBanner
+              variant="error"
+              title="Không tải được chi tiết phiếu"
+              description={resource.message}
+              actionLabel="Thử lại"
+              onAction={retry}
+            />
+          )}
+          {resource.status === 'ready' && (
+            <TicketDetailContent
+              key={resource.data.id}
+              ticket={resource.data}
+              canHandle={canHandle}
+              onMutated={onMutated}
+            />
+          )}
+        </div>
       )}
     </section>
   )
@@ -360,47 +376,53 @@ export function SupportQueuePage() {
   return (
     <>
       <ManagementHeading
-        title="Hàng đợi phiếu hỗ trợ"
-        description="Tiếp nhận, phản hồi và cập nhật trạng thái xử lý phiếu hỗ trợ học viên và báo hỏng thiết bị."
+        title="Hàng Đợi Phiếu Hỗ Trợ"
         action={
           <Button variant="secondary" onClick={refresh}>
             Làm mới
           </Button>
         }
       />
-      <div className="flex flex-wrap gap-3">
-        <select
-          className={managementControl}
-          aria-label="Lọc phiếu theo trạng thái"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value)
-            goToPage(1)
-          }}
-        >
-          <option value="">Tất cả trạng thái</option>
-          {filterStatuses.map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          className={managementControl}
-          aria-label="Lọc phiếu theo loại"
-          value={category}
-          onChange={(event) => {
-            setCategory(event.target.value)
-            goToPage(1)
-          }}
-        >
-          <option value="">Tất cả loại phiếu</option>
-          {filterCategories.map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
+      <div className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}>
+        <div className="flex flex-wrap gap-3">
+          <Select
+            className={recessedControl}
+            aria-label="Lọc phiếu theo trạng thái"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              goToPage(1)
+            }}
+          >
+            <option value="">Tất cả trạng thái</option>
+            {filterStatuses.map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            className={recessedControl}
+            aria-label="Lọc phiếu theo loại"
+            value={category}
+            onChange={(event) => {
+              setCategory(event.target.value)
+              goToPage(1)
+            }}
+          >
+            <option value="">Tất cả loại phiếu</option>
+            {filterCategories.map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {data && (
+          <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">
+            Tổng <strong className="text-brand-orange"><AnimatedNumber value={data.totalCount} /></strong> phiếu
+          </span>
+        )}
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,4fr)]">
         <section
@@ -409,9 +431,7 @@ export function SupportQueuePage() {
           aria-busy={resource.status === 'loading'}
         >
           {resource.status === 'loading' && (
-            <p role="status" className="text-sm text-text-secondary">
-              Đang tải phiếu hỗ trợ…
-            </p>
+            <ListRowsSkeleton rows={5} label="Đang tải phiếu hỗ trợ…" />
           )}
           {resource.status === 'error' && (
             <InlineBanner
@@ -430,24 +450,40 @@ export function SupportQueuePage() {
                 </p>
               )}
               <ul className="space-y-3">
-                {data.items.map((ticket) => (
-                  <li key={ticket.id}>
-                    <button
-                      type="button"
-                      aria-pressed={ticket.id === selectedId}
-                      onClick={() => selectTicket(ticket.id)}
-                      className={`${panel} grid w-full cursor-pointer gap-2 px-4 py-3 text-left transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-brand-orange aria-pressed:border-brand-orange`}
+                {data.items.map((ticket, idx) => {
+                  const isSelected = ticket.id === selectedId
+                  return (
+                    <motion.li
+                      key={ticket.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2, delay: Math.min(idx * 0.03, 0.18) }}
                     >
-                      <span className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs text-text-secondary">
-                          HT-{ticket.id} · {categories.get(ticket.category) ?? ticket.category}
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => selectTicket(ticket.id)}
+                        className={`grid w-full cursor-pointer gap-2 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-orange ${
+                          isSelected
+                            ? 'border-brand-orange/70 bg-[#161310]/95 text-text-primary ring-1 ring-brand-orange/30'
+                            : 'border-white/[0.08] bg-[#0e0e12]/90 text-text-primary backdrop-blur-md hover:border-white/[0.16] hover:bg-[#121318]/90'
+                        }`}
+                      >
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex flex-wrap items-center gap-x-1 text-xs text-text-secondary">
+                            <span className={`whitespace-nowrap font-mono ${isSelected ? 'font-semibold text-brand-orange' : ''}`}>
+                              HT-{ticket.id}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="whitespace-nowrap">{categories.get(ticket.category) ?? ticket.category}</span>
+                          </span>
+                          <TicketStatus code={ticket.status} />
                         </span>
-                        <TicketStatus code={ticket.status} />
-                      </span>
-                      <span className="break-words text-sm font-medium">{ticket.title}</span>
-                    </button>
-                  </li>
-                ))}
+                        <span className="break-words text-sm font-medium">{ticket.title}</span>
+                      </button>
+                    </motion.li>
+                  )
+                })}
               </ul>
               {(page > 1 || data.totalCount > MANAGEMENT_PAGE_SIZE) && (
                 <ManagementPagination

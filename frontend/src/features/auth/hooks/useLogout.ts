@@ -47,7 +47,7 @@ export function useLogout(options: UseLogoutOptions = {}) {
           variant: confirmed ? 'success' : 'warning',
           title: 'Bạn đã đăng xuất',
           description: confirmed
-            ? 'Phiên đăng nhập trên thiết bị hiện tại đã được thu hồi an toàn.'
+            ? 'Đã đăng xuất khỏi thiết bị này.'
             : 'Đã xóa phiên đăng nhập trên thiết bị này. Phiên phía máy chủ sẽ tự hết hạn.',
         })
 

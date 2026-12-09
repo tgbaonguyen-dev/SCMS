@@ -18,8 +18,28 @@ export interface MemberProfileFormValues {
 
 export type MemberProfileFieldErrors = Partial<Record<keyof MemberProfileFormValues, string>>
 
+export const MIN_MEMBER_AGE = 6
+export const MAX_MEMBER_AGE = 100
+
 /** Today in Vietnam time (yyyy-mm-dd), the calendar the backend uses for the age rule. */
 export const todayVietnamIso = todayIso
+
+/** Returns ISO [min, max] date-of-birth bounds corresponding to ages 6..100 in Vietnam time. */
+export function getMemberDobBounds(): { min: string; max: string } {
+  const today = todayVietnamIso()
+  const year = Number(today.slice(0, 4))
+  const rest = today.slice(4)
+  return {
+    min: `${year - MAX_MEMBER_AGE}${rest}`,
+    max: `${year - MIN_MEMBER_AGE}${rest}`,
+  }
+}
+
+export function isValidMemberDob(dateOfBirth: string): boolean {
+  if (!dateOfBirth) return false
+  const { min, max } = getMemberDobBounds()
+  return dateOfBirth >= min && dateOfBirth <= max
+}
 
 /** FR-1.5, same comparison as ProfileService: born after the day 16 years ago. */
 export function isUnder16(dateOfBirth: string): boolean {
@@ -58,6 +78,8 @@ export function validateMemberProfile(values: MemberProfileFormValues): MemberPr
   }
   if (!values.dateOfBirth || values.dateOfBirth > todayVietnamIso()) {
     errors.dateOfBirth = 'Ngày sinh không hợp lệ hoặc nằm ở tương lai.'
+  } else if (!isValidMemberDob(values.dateOfBirth)) {
+    errors.dateOfBirth = `Thành viên cần từ ${MIN_MEMBER_AGE} đến ${MAX_MEMBER_AGE} tuổi.`
   }
   if (values.phone.trim() && !isValidVietnamPhone(values.phone)) {
     errors.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'

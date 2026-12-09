@@ -24,32 +24,40 @@ export function CoachClassesPage({ coachId, onNavigate, onLoggedOut }: {
   const list = useCatalogList(listClasses, { status: '', coachId })
 
   return (
-    <CoachPortalLayout activeNav="classes" title="Lớp của tôi"
-      subtitle="Lớp bạn phụ trách và lớp có buổi bạn được phân công dạy thay."
+    <CoachPortalLayout activeNav="classes" title="Lớp Phụ Trách"
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
       <div className="flex flex-col gap-4">
-        <CatalogFilterBar label="Tìm lớp" placeholder="Tìm theo tên lớp hoặc khóa học…" searchText={list.searchText}
-          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
-          <select aria-label="Lọc theo trạng thái lớp" className={managementControl} value={list.query.status}
-            onChange={(event) => list.setFilter({ status: event.target.value })}>
-            <option value="">Tất cả trạng thái</option>
-            {Object.entries(CLASS_STATUS_META).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
-          </select>
-        </CatalogFilterBar>
+        <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
+          <CatalogFilterBar label="Tìm lớp" placeholder="Tìm theo tên lớp hoặc khóa học…" searchText={list.searchText}
+            onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
+            <select aria-label="Lọc theo trạng thái lớp" className={managementControl} value={list.query.status}
+              onChange={(event) => list.setFilter({ status: event.target.value })}>
+              <option value="">Tất cả trạng thái</option>
+              {Object.entries(CLASS_STATUS_META).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
+            </select>
+          </CatalogFilterBar>
+        </div>
         <ManagementTable label="Danh sách lớp của tôi" headers={columns} busy={list.resource.status === 'loading'}
           footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
           {list.data?.items.length ? list.data.items.map((item) => {
             const status = getEnumMeta(CLASS_STATUS_META, item.status)
+            const isPrimary = item.coachId === coachId
             return (
               <tr key={item.id} className={managementRow}>
                 <td className={managementCell}>
                   <span className="block max-w-[240px] break-words font-semibold text-text-primary">{item.name}</span>
                   <span className="block max-w-[240px] break-words text-xs text-text-muted">{item.sportName} · {item.courseName}</span>
                 </td>
-                <td className={`${managementCell} whitespace-nowrap`}>{item.coachId === coachId ? 'Phụ trách' : 'Dạy thay'}</td>
+                <td className={`${managementCell} whitespace-nowrap`}>
+                  <span className={isPrimary
+                    ? 'inline-flex items-center rounded-md border border-brand-orange/25 bg-brand-orange/10 px-2.5 py-0.5 text-xs font-medium text-brand-orange'
+                    : 'inline-flex items-center rounded-md border border-white/[0.10] bg-white/[0.04] px-2.5 py-0.5 text-xs font-medium text-text-secondary'}>
+                    {isPrimary ? 'Phụ trách' : 'Dạy thay'}
+                  </span>
+                </td>
                 <td className={managementCell}>
-                  <span className="block whitespace-nowrap">{formatWeekdays(item.daysOfWeek)} · {shortTime(item.startTime)}–{shortTime(item.endTime)}</span>
-                  <span className="block whitespace-nowrap text-xs text-text-muted">{formatDateVn(item.startDate)} – {formatDateVn(item.endDate)}</span>
+                  <span className="block whitespace-nowrap tabular-nums">{formatWeekdays(item.daysOfWeek)} · {shortTime(item.startTime)}–{shortTime(item.endTime)}</span>
+                  <span className="block whitespace-nowrap text-xs tabular-nums text-text-muted">{formatDateVn(item.startDate)} – {formatDateVn(item.endDate)}</span>
                 </td>
                 <td className={managementCell}>{item.roomName}</td>
                 <td className={managementCell}>

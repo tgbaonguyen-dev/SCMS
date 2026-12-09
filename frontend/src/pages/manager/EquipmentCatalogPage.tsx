@@ -1,7 +1,15 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { Pencil } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
-import { ManagementHeading, ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
+import {
+  ManagementHeading,
+  ManagementPagination,
+  ManagementTable,
+  ManagementTableState,
+  TableActionGroup,
+  TableIconAction,
+} from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
@@ -124,11 +132,12 @@ export function EquipmentCatalogPage() {
 
   return (
     <>
-      <ManagementHeading title="Danh mục thiết bị"
-        description="Tên, nhóm và đơn vị của thiết bị. Số lượng từng phòng được cập nhật tại chi tiết phòng (Phòng tập)."
+      <ManagementHeading title="Thiết Bị"
         action={<Button onClick={() => form.open({})}>Thêm thiết bị</Button>} />
-      <CatalogFilterBar label="Tìm thiết bị" placeholder="Tìm theo tên hoặc nhóm…" searchText={list.searchText}
-        onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} />
+      <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
+        <CatalogFilterBar label="Tìm thiết bị" placeholder="Tìm theo tên hoặc nhóm…" searchText={list.searchText}
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} />
+      </div>
       {rooms.resource.status === 'error' && (
         <InlineBanner variant="warning" title="Chưa tải được số lượng theo phòng"
           description={rooms.resource.message} actionLabel="Thử lại" onAction={rooms.retry} />
@@ -139,21 +148,27 @@ export function EquipmentCatalogPage() {
           const lines = allocation(equipment.id)
           return (
             <tr key={equipment.id} className={managementRow}>
-              <td className={`${managementCell} font-semibold text-text-primary`}>{equipment.name}</td>
-              <td className={managementCell}>{equipment.category}</td>
-              <td className={managementCell}>{equipment.unit}</td>
-              <td className={managementCell}>
+              <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{equipment.name}</td>
+              <td className={`${managementCell} whitespace-nowrap`}>{equipment.category}</td>
+              <td className={`${managementCell} whitespace-nowrap`}>{equipment.unit}</td>
+              <td className={`${managementCell} whitespace-nowrap`}>
                 {!lines ? '—' : !lines.length ? 'Chưa phân bổ'
                   : lines.map((line) => <span key={line.room} className="block">{line.room}</span>)}
               </td>
-              <td className={managementCell}>
+              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
                 {lines?.length
                   ? lines.map((line) => <span key={line.room} className="block">{line.total} / {line.good} {equipment.unit}</span>)
                   : '—'}
               </td>
-              <td className={managementCell}>
-                <Button variant="secondary" aria-label={`Sửa thiết bị ${equipment.name}`}
-                  onClick={() => form.open({ equipmentId: equipment.id })}>Sửa</Button>
+              <td className={`${managementCell} whitespace-nowrap text-right`}>
+                <TableActionGroup>
+                  <TableIconAction
+                    label={`Sửa thiết bị ${equipment.name}`}
+                    aria-label={`Sửa thiết bị ${equipment.name}`}
+                    icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => form.open({ equipmentId: equipment.id })}
+                  />
+                </TableActionGroup>
               </td>
             </tr>
           )

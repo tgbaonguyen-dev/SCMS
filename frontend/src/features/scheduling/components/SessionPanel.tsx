@@ -26,6 +26,8 @@ import {
   vnDisplayToIsoDate,
 } from '@/utils/date'
 import { getEnumMeta, SESSION_STATUS_META } from '@/utils/enumLabels'
+import { Select } from '@/components/ui/Select'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 type Action = 'reschedule' | 'substitute' | 'cancel'
 
@@ -158,8 +160,8 @@ function useSessionWrite({ record, session, onOutdated, onSaved, setBusy }: Acti
 function EmergencyField({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex items-start gap-3 text-sm text-text-secondary">
-      <input type="checkbox" className="mt-1 size-4 accent-brand-orange" checked={checked}
-        onChange={(event) => onChange(event.target.checked)} />
+      <Checkbox className="mt-1 size-4 accent-brand-orange" checked={checked}
+ onChange={(event) => onChange(event.target.checked)} />
       Khẩn cấp (khi buổi sắp diễn ra và không thể thay đổi theo cách thông thường)
     </label>
   )
@@ -228,11 +230,11 @@ function RescheduleForm(props: ActionProps) {
       </div>
       <CatalogField label="Phòng" required error={errors.roomId}>
         {(field) => (
-          <select {...field} value={room ? draft.roomId : ''} disabled={!roomList}
+          <Select {...field} value={room ? draft.roomId : ''} disabled={!roomList}
             onChange={(event) => setDraft({ ...draft, roomId: event.target.value })}>
             <option value="">{roomList ? 'Chọn phòng' : 'Đang tải phòng…'}</option>
             {roomList?.map((item) => <option key={item.id} value={item.id}>{item.name} (tối đa {item.capacity})</option>)}
-          </select>
+          </Select>
         )}
       </CatalogField>
       {rooms.resource.status === 'error' && (
@@ -244,7 +246,7 @@ function RescheduleForm(props: ActionProps) {
         {(field) => <textarea {...field} rows={2} maxLength={500} value={reason}
           onChange={(event) => setReason(event.target.value)} />}
       </CatalogField>
-      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel="Dời buổi" onCancel={onClose} />
+      <CatalogFormActions pending={write.pending} blocked={write.stale || !roomList} submitLabel="Dời buổi" onCancel={onClose} />
     </form>
   )
 }
@@ -278,11 +280,11 @@ function SubstituteForm(props: ActionProps) {
       <CatalogField label="Huấn luyện viên dạy thay" required error={errors.coach}
         hint={`Chỉ áp dụng cho buổi này. Huấn luyện viên phụ trách lớp: ${record.coachName}.`}>
         {(field) => (
-          <select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
+          <Select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
             <option value="">{coaches ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
             {coaches?.filter((coach) => coach.id !== session.coachId && coach.id !== record.coachId)
               .map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
-          </select>
+          </Select>
         )}
       </CatalogField>
       <CatalogField label="Lý do" required error={errors.reason}>

@@ -4,6 +4,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementFilters, ManagementHeading, ManagementTable } from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { ROUTES } from '@/config/routes'
 import { CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
@@ -68,9 +69,11 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
 
   return (
     <>
-      <ManagementHeading title={record?.name ?? 'Chi tiết lớp học'}
-        description={record ? `${record.sportName} · ${record.courseName}` : 'Thông tin, buổi học và học viên của lớp.'}
-        action={back} />
+      <ManagementHeading
+        title={record?.name ?? 'Chi tiết lớp học'}
+        description={record ? `${record.sportName} · ${record.courseName}` : undefined}
+        action={back}
+      />
       {dialog.current && (() => {
         const { key, value } = dialog.current
         const common = {
@@ -90,15 +93,17 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
         )
       })()}
       <CatalogWriteError message={write.error && translateClosureTypes(write.error)} />
-      {resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải lớp học…</p>}
+      {resource.status === 'loading' && (
+        <DetailPanelSkeleton sections={2} label="Đang tải lớp học…" />
+      )}
       {resource.status === 'error' && (
         <InlineBanner variant="error" title="Không tải được lớp học" description={resource.message}
           actionLabel="Thử lại" onAction={retry} />
       )}
       {record && status && (
         <>
-          <section aria-label="Thông tin lớp" className="flex flex-col gap-4 rounded border border-border-default bg-bg-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section aria-label="Thông tin lớp" className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
               <StatusDot tone={statusTone(status)} textClassName="text-text-primary" label={status.label} />
               <div className="flex flex-wrap gap-2">
                 {record.status === 'DRAFT' && (
@@ -140,14 +145,14 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
           )}
           {tab === 'training' && <ClassTrainingLinks classId={record.id} links={trainingLinks} onNavigate={onNavigate} />}
           {tab === 'syllabus' && (
-            <section className="flex flex-col gap-4 rounded border border-border-default bg-bg-surface p-5 text-sm">
+            <section className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] text-sm backdrop-blur-md">
               <div>
-                <h2 className="mb-1 font-semibold text-text-primary">Mục tiêu đầu ra</h2>
-                <p className="whitespace-pre-wrap break-words text-text-secondary">{record.learningOutcomes || 'Chưa có nội dung.'}</p>
+                <h2 className="mb-1.5 font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">Mục tiêu đầu ra</h2>
+                <p className="whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{record.learningOutcomes || 'Chưa có nội dung.'}</p>
               </div>
-              <div>
-                <h2 className="mb-1 font-semibold text-text-primary">Đề cương</h2>
-                <p className="whitespace-pre-wrap break-words text-text-secondary">{record.syllabus || 'Chưa có nội dung.'}</p>
+              <div className="border-t border-white/[0.07] pt-4">
+                <h2 className="mb-1.5 font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">Đề cương</h2>
+                <p className="whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{record.syllabus || 'Chưa có nội dung.'}</p>
               </div>
             </section>
           )}
@@ -196,9 +201,9 @@ function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenPro
         <tr key={item.enrollmentId} className={managementRow}>
           <td className={managementCell}>
             <span className="block font-semibold text-text-primary">{item.memberName}</span>
-            <span className="block text-xs text-text-muted">{item.memberCode}</span>
+            <span className="block font-mono text-xs tabular-nums text-text-muted">{item.memberCode}</span>
           </td>
-          <td className={`${managementCell} whitespace-nowrap`}>
+          <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
             {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
           </td>
           <td className={managementCell}><span className="block max-w-[260px] break-words">{item.trainingGoal || '—'}</span></td>

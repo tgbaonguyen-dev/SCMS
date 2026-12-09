@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Ban, Banknote, Download, Eye, Printer } from 'lucide-react'
+import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { TableCardSkeleton } from '@/components/ui/Skeleton'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
@@ -21,6 +27,8 @@ import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortal
 import { formatVnd } from '@/utils/currency'
 import { formatDateTimeVn, todayIso } from '@/utils/date'
 import { getEnumMeta, ORDER_STATUS_META, PAYMENT_METHOD_META } from '@/utils/enumLabels'
+import { Select } from '@/components/ui/Select'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface ReceptionOrdersReceiptsPageProps {
   initialTab?: 'orders' | 'invoices'
@@ -233,320 +241,342 @@ export function ReceptionOrdersReceiptsPage({
   return (
     <ReceptionPortalLayout
       activeNav="orders"
-      badgeText="ĐƠN HÀNG, THU TIỀN MẶT & BIÊN NHẬN"
-      title="Đơn hàng & Biên nhận tại quầy"
-      subtitle="Thu tiền mặt cho đơn chờ thanh toán (tự tính tiền thối và mở in PDF ngay), quản lý danh sách biên nhận nội bộ và phát hành biên nhận hủy theo nguyên tắc lưu vết đầy đủ."
+      title="Đơn Hàng & Biên Nhận"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
       <div className="flex flex-col gap-[20px]">
         {/* Tabs & Filters */}
-        <section className="flex flex-wrap items-end justify-between gap-[14px] rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
-          <div className="flex items-center gap-[8px]" role="tablist" aria-label="Quản lý quầy">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'orders'}
-              onClick={() => setActiveTab('orders')}
-              className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                activeTab === 'orders'
-                  ? 'bg-brand-orange text-white'
-                  : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              Đơn hàng ({ordersTotal})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'invoices'}
-              onClick={() => setActiveTab('invoices')}
-              className={`cursor-pointer rounded-[6px] px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                activeTab === 'invoices'
-                  ? 'bg-brand-orange text-white'
-                  : 'border border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              Biên nhận ({invoicesTotal})
-            </button>
-          </div>
-
-          {activeTab === 'orders' ? (
-            <div className="flex flex-wrap items-end gap-[10px]">
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                <span>Ngày tạo</span>
-                <input
-                  type="date"
-                  value={orderDate}
-                  onChange={(e) => { setOrderDate(e.target.value); setOrderPage(1) }}
-                  className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                <span>Trạng thái</span>
-                <select
-                  value={orderStatus}
-                  onChange={(e) => { setOrderStatus(e.target.value); setOrderPage(1) }}
-                  className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                >
-                  <option value="">Tất cả trạng thái</option>
-                  <option value="PENDING">Chờ thanh toán</option>
-                  <option value="PAID">Đã thanh toán</option>
-                  <option value="NEEDS_REVIEW">Cần xử lý</option>
-                  <option value="EXPIRED">Hết hạn</option>
-                  <option value="CANCELLED">Đã hủy</option>
-                  <option value="RESOLVED">Đã xử lý</option>
-                </select>
-              </label>
-              <Button
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24 }}
+          className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+        >
+          <section className="flex flex-wrap items-end justify-between gap-[14px]">
+            <div className="flex flex-wrap items-center gap-[8px]" role="tablist" aria-label="Quản lý quầy">
+              <button
                 type="button"
-                variant="secondary"
-                onClick={() => {
-                  setOrderDate(todayIso())
-                  setOrderPage(1)
-                  setOrderStatus('')
-                }}
+                role="tab"
+                aria-selected={activeTab === 'orders'}
+                onClick={() => setActiveTab('orders')}
+                className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
+                  activeTab === 'orders'
+                    ? 'border-brand-orange bg-brand-orange text-[#09090b]'
+                    : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
+                }`}
               >
-                Hôm nay
-              </Button>
+                Đơn hàng (<AnimatedNumber value={ordersTotal} />)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'invoices'}
+                onClick={() => setActiveTab('invoices')}
+                className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
+                  activeTab === 'invoices'
+                    ? 'border-brand-orange bg-brand-orange text-[#09090b]'
+                    : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
+                }`}
+              >
+                Biên nhận (<AnimatedNumber value={invoicesTotal} />)
+              </button>
             </div>
-          ) : (
-            <div className="flex flex-wrap items-end gap-[10px]">
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                <span>Từ ngày</span>
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                <span>Đến ngày</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="h-[36px] rounded-[6px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </label>
-            </div>
-          )}
-        </section>
+
+            {activeTab === 'orders' ? (
+              <div className="flex flex-wrap items-end gap-[10px]">
+                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+                  <span className="whitespace-nowrap">Ngày tạo</span>
+                  <DatePicker
+                    value={orderDate}
+                    onChange={(e) => { setOrderDate(e.target.value); setOrderPage(1) }}
+                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+                  <span className="whitespace-nowrap">Trạng thái</span>
+                  <Select
+                    value={orderStatus}
+                    onChange={(e) => { setOrderStatus(e.target.value); setOrderPage(1) }}
+                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  >
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="PENDING">Chờ thanh toán</option>
+                    <option value="PAID">Đã thanh toán</option>
+                    <option value="NEEDS_REVIEW">Cần xử lý</option>
+                    <option value="EXPIRED">Hết hạn</option>
+                    <option value="CANCELLED">Đã hủy</option>
+                    <option value="RESOLVED">Đã xử lý</option>
+                  </Select>
+                </label>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="whitespace-nowrap"
+                  onClick={() => {
+                    setOrderDate(todayIso())
+                    setOrderPage(1)
+                    setOrderStatus('')
+                  }}
+                >
+                  Hôm nay
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-end gap-[10px]">
+                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+                  <span className="whitespace-nowrap">Từ ngày</span>
+                  <DatePicker
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
+                  <span className="whitespace-nowrap">Đến ngày</span>
+                  <DatePicker
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  />
+                </label>
+              </div>
+            )}
+          </section>
+        </motion.div>
 
         {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
 
         {/* TAB 1: ORDERS */}
         {activeTab === 'orders' && (
-          <section className="rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
-            {isLoadingOrders ? (
-              <p className="py-[28px] text-center font-sans text-[14px] text-text-muted">
-                Đang tải danh sách đơn hàng...
-              </p>
-            ) : orders.length === 0 ? (
-              <p className="py-[28px] text-center font-sans text-[14px] text-text-muted">
-                Không có đơn hàng nào khớp bộ lọc hiện tại.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left font-sans text-[13px]">
-                  <thead>
-                    <tr className="border-b border-border-default text-[11px] uppercase tracking-[0.5px] text-text-muted">
-                      <th className="py-[10px] pr-[12px]">Mã đơn</th>
-                      <th className="py-[10px] px-[10px]">Học viên</th>
-                      <th className="py-[10px] px-[10px]">Nội dung</th>
-                      <th className="py-[10px] px-[10px]">Số tiền</th>
-                      <th className="py-[10px] px-[10px]">Trạng thái</th>
-                      <th className="py-[10px] pl-[10px] text-right">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-default">
-                    {orders.map((order) => {
-                      const statusMeta = getEnumMeta(ORDER_STATUS_META, order.status)
-                      return (
-                        <tr key={order.id} className="hover:bg-bg-elevated/60">
-                          <td className="py-[12px] pr-[12px]">
-                              <button type="button" className="font-mono font-semibold text-brand-orange underline" onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}>
-                              {order.orderCode}
+          isLoadingOrders ? (
+            <TableCardSkeleton columns={6} rows={5} label="Đang tải danh sách đơn hàng..." />
+          ) : (
+            <motion.section
+              key="orders-table"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+              className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md"
+            >
+              {orders.length === 0 ? (
+                <p className="px-4 py-[28px] text-center font-sans text-[14px] text-text-muted">
+                  Không có đơn hàng nào khớp bộ lọc hiện tại.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left font-sans text-[13px]">
+                    <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
+                      <tr>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.05]">
+                      {orders.map((order) => {
+                        const statusMeta = getEnumMeta(ORDER_STATUS_META, order.status)
+                        return (
+                          <tr key={order.id} className="transition-colors hover:bg-white/[0.03]">
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <button
+                                type="button"
+                                className="cursor-pointer whitespace-nowrap font-mono font-semibold text-brand-orange underline"
+                                onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}
+                              >
+                                {order.orderCode}
                               </button>
-                            <p className="text-[11px] text-text-muted">
-                              {formatDateTimeVn(order.createdAt)}
-                            </p>
-                          </td>
-                          <td className="py-[12px] px-[10px]">
-                            <p className="font-medium text-text-primary">{order.memberName}</p>
-                            <p className="font-mono text-[11px] text-text-muted">
-                              {order.memberCode}
-                            </p>
-                          </td>
-                          <td className="py-[12px] px-[10px] text-text-secondary">
-                            {order.itemName}
-                          </td>
-                          <td className="py-[12px] px-[10px] font-display text-[16px] font-bold text-text-primary">
-                            {formatVnd(order.amount)}
-                          </td>
-                          <td className="py-[12px] px-[10px]">
-                            <StatusDot tone={statusMeta.tone === 'neutral' ? 'muted' : statusMeta.tone} label={statusMeta.label} />
-                            {order.invoiceCode && (
-                              <p className="mt-[2px] font-mono text-[11px] text-text-muted">
-                                BN: {order.invoiceCode}
+                              <p className="whitespace-nowrap text-[11px] tabular-nums text-text-muted">
+                                {formatDateTimeVn(order.createdAt)}
                               </p>
-                            )}
-                          </td>
-                          <td className="py-[12px] pl-[10px] text-right">
-                            <div className="flex justify-end gap-[8px]">
-                              {order.status === 'PENDING' && canCollectCash && (
-                                <Button
-                                  type="button"
-                                  variant="primary"
-                                  onClick={() => setCashModalOrder(order)}
-                                >
-                                  Thu tiền mặt
-                                </Button>
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="whitespace-nowrap font-medium text-text-primary">{order.memberName}</p>
+                              <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                {order.memberCode}
+                              </p>
+                            </td>
+                            <td className="min-w-[180px] px-4 py-3 text-text-secondary">
+                              {order.itemName}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-text-primary">
+                              {formatVnd(order.amount)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <StatusDot
+                                tone={statusMeta.tone === 'neutral' ? 'muted' : statusMeta.tone}
+                                label={statusMeta.label}
+                                className="whitespace-nowrap"
+                              />
+                              {order.invoiceCode && (
+                                <p className="mt-[2px] whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                  BN: {order.invoiceCode}
+                                </p>
                               )}
-                              {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  isLoading={downloadingInvoiceId === order.invoiceId}
-                                  loadingText="Đang tải..."
-                                  onClick={() => {
-                                    void handleDownloadPdf(order.invoiceId!)
-                                  }}
-                                >
-                                  In biên nhận PDF
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <TableActionGroup>
+                                {order.status === 'PENDING' && canCollectCash && (
+                                  <TableIconAction
+                                    label="Thu tiền mặt"
+                                    aria-label="Thu tiền mặt"
+                                    tone="accent"
+                                    icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+                                    onClick={() => setCashModalOrder(order)}
+                                  />
+                                )}
+                                {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
+                                  <TableIconAction
+                                    label="In biên nhận PDF"
+                                    aria-label="In biên nhận PDF"
+                                    disabled={downloadingInvoiceId === order.invoiceId}
+                                    icon={<Printer className="h-4 w-4" aria-hidden="true" />}
+                                    onClick={() => {
+                                      void handleDownloadPdf(order.invoiceId!)
+                                    }}
+                                  />
+                                )}
+                              </TableActionGroup>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.section>
+          )
         )}
 
-        {activeTab === 'orders' && (ordersTotal > 50 || orderPage > 1) && <nav aria-label="Phân trang đơn hàng" className="flex items-center gap-3">
-          <Button variant="secondary" disabled={isLoadingOrders || orderPage === 1} onClick={() => setOrderPage(orderPage - 1)}>Trang trước</Button>
-          <span>Trang {orderPage}</span>
-          <Button variant="secondary" disabled={isLoadingOrders || orderPage * 50 >= ordersTotal} onClick={() => setOrderPage(orderPage + 1)}>Trang sau</Button>
+        {activeTab === 'orders' && (ordersTotal > 50 || orderPage > 1) && <nav aria-label="Phân trang đơn hàng" className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" className="whitespace-nowrap" disabled={isLoadingOrders || orderPage === 1} onClick={() => setOrderPage(orderPage - 1)}>Trang trước</Button>
+          <span className="whitespace-nowrap tabular-nums">Trang {orderPage}</span>
+          <Button variant="secondary" className="whitespace-nowrap" disabled={isLoadingOrders || orderPage * 50 >= ordersTotal} onClick={() => setOrderPage(orderPage + 1)}>Trang sau</Button>
         </nav>}
         {/* TAB 2: INVOICES */}
         {activeTab === 'invoices' && (
-          <section className="rounded-[8px] border border-border-default bg-bg-surface p-[16px]">
-            {isLoadingInvoices ? (
-              <p className="py-[28px] text-center font-sans text-[14px] text-text-muted">
-                Đang tải danh sách biên nhận...
-              </p>
-            ) : invoices.length === 0 ? (
-              <p className="py-[28px] text-center font-sans text-[14px] text-text-muted">
-                Chưa có biên nhận nào trong khoảng thời gian đã chọn.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left font-sans text-[13px]">
-                  <thead>
-                    <tr className="border-b border-border-default text-[11px] uppercase tracking-[0.5px] text-text-muted">
-                      <th className="py-[10px] pr-[12px]">Mã biên nhận</th>
-                      <th className="py-[10px] px-[10px]">Học viên</th>
-                      <th className="py-[10px] px-[10px]">Nội dung / Đơn</th>
-                      <th className="py-[10px] px-[10px]">Số tiền / PT</th>
-                      <th className="py-[10px] px-[10px]">Trạng thái</th>
-                      <th className="py-[10px] pl-[10px] text-right">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-default">
-                    {invoices.map((inv) => {
-                      const statusMeta = getInvoiceStatusMeta(inv.status)
-                      return (
-                        <tr key={inv.id} className="hover:bg-bg-elevated/60">
-                          <td className="py-[12px] pr-[12px]">
-                            <p className="font-mono font-semibold text-brand-orange">
-                              {inv.invoiceCode}
-                            </p>
-                            <p className="text-[11px] text-text-muted">
-                              {formatDateTimeVn(inv.issuedAt)}
-                            </p>
-                          </td>
-                          <td className="py-[12px] px-[10px]">
-                            <p className="font-medium text-text-primary">{inv.memberName}</p>
-                            <p className="font-mono text-[11px] text-text-muted">
-                              {inv.memberCode}
-                            </p>
-                          </td>
-                          <td className="py-[12px] px-[10px]">
-                            <p className="text-text-primary">{inv.itemDescription}</p>
-                            <p className="font-mono text-[11px] text-text-muted">
-                              Đơn {inv.orderCode}
-                              {inv.originalInvoiceCode ? ` · Gốc ${inv.originalInvoiceCode}` : ''}
-                            </p>
-                          </td>
-                          <td className="py-[12px] px-[10px]">
-                            <p className="font-display text-[16px] font-bold text-text-primary">
-                              {formatVnd(inv.amount)}
-                            </p>
-                            <p className="text-[11px] text-text-muted">
-                              {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
-                            </p>
-                          </td>
-                          <td className="py-[12px] px-[10px]">
-                            <StatusDot tone={statusMeta.tone} label={statusMeta.label} />
-                            {inv.voidReason && (
-                              <p className="mt-[2px] text-[11px] text-rose-300">
-                                Lý do: {inv.voidReason}
+          isLoadingInvoices ? (
+            <TableCardSkeleton columns={6} rows={5} label="Đang tải danh sách biên nhận..." />
+          ) : (
+            <motion.section
+              key="invoices-table"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+              className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md"
+            >
+              {invoices.length === 0 ? (
+                <p className="px-4 py-[28px] text-center font-sans text-[14px] text-text-muted">
+                  Chưa có biên nhận nào trong khoảng thời gian đã chọn.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left font-sans text-[13px]">
+                    <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
+                      <tr>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Mã biên nhận</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung / Đơn</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền / PT</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.05]">
+                      {invoices.map((inv) => {
+                        const statusMeta = getInvoiceStatusMeta(inv.status)
+                        return (
+                          <tr key={inv.id} className="transition-colors hover:bg-white/[0.03]">
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <p className="font-mono font-semibold text-brand-orange">
+                                {inv.invoiceCode}
                               </p>
-                            )}
-                          </td>
-                          <td className="py-[12px] pl-[10px] text-right">
-                            <div className="flex justify-end gap-[8px]">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() => {
-                                  void handleViewInvoiceDetail(inv)
-                                }}
-                              >
-                                Chi tiết
-                              </Button>
-                              {canPrintReceipt && (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  isLoading={downloadingInvoiceId === inv.id}
-                                  loadingText="Đang tải..."
-                                  onClick={() => {
-                                    void handleDownloadPdf(inv.id, inv)
-                                  }}
-                                >
-                                  Tải PDF
-                                </Button>
+                              <p className="text-[11px] tabular-nums text-text-muted">
+                                {formatDateTimeVn(inv.issuedAt)}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="whitespace-nowrap font-medium text-text-primary">{inv.memberName}</p>
+                              <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                {inv.memberCode}
+                              </p>
+                            </td>
+                            <td className="min-w-[200px] px-4 py-3">
+                              <p className="text-text-primary">{inv.itemDescription}</p>
+                              <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                Đơn {inv.orderCode}
+                                {inv.originalInvoiceCode ? ` · Gốc ${inv.originalInvoiceCode}` : ''}
+                              </p>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <p className="font-display text-[16px] font-bold tabular-nums text-text-primary">
+                                {formatVnd(inv.amount)}
+                              </p>
+                              <p className="whitespace-nowrap text-[11px] text-text-muted">
+                                {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusDot
+                                tone={statusMeta.tone}
+                                label={statusMeta.label}
+                                className="whitespace-nowrap"
+                              />
+                              {inv.voidReason && (
+                                <p className="mt-[2px] max-w-[220px] text-[11px] text-rose-300">
+                                  Lý do: {inv.voidReason}
+                                </p>
                               )}
-                              {inv.status === 'ISSUED' && canVoidReceipt && (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <TableActionGroup>
+                                <TableIconAction
+                                  label="Chi tiết"
+                                  aria-label="Chi tiết"
+                                  icon={<Eye className="h-4 w-4" aria-hidden="true" />}
                                   onClick={() => {
-                                    setVoidTarget(inv)
-                                    setVoidReason('')
-                                    setErrorMsg(null)
+                                    void handleViewInvoiceDetail(inv)
                                   }}
-                                >
-                                  Hủy biên nhận
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                                />
+                                {canPrintReceipt && (
+                                  <TableIconAction
+                                    label="Tải PDF"
+                                    aria-label="Tải PDF"
+                                    disabled={downloadingInvoiceId === inv.id}
+                                    icon={<Download className="h-4 w-4" aria-hidden="true" />}
+                                    onClick={() => {
+                                      void handleDownloadPdf(inv.id, inv)
+                                    }}
+                                  />
+                                )}
+                                {inv.status === 'ISSUED' && canVoidReceipt && (
+                                  <TableIconAction
+                                    label="Hủy biên nhận"
+                                    aria-label="Hủy biên nhận"
+                                    tone="danger"
+                                    icon={<Ban className="h-4 w-4" aria-hidden="true" />}
+                                    onClick={() => {
+                                      setVoidTarget(inv)
+                                      setVoidReason('')
+                                      setErrorMsg(null)
+                                    }}
+                                  />
+                                )}
+                              </TableActionGroup>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.section>
+          )
         )}
 
         {/* R06 Cash Collection Modal */}
@@ -562,49 +592,36 @@ export function ReceptionOrdersReceiptsPage({
 
         {/* Invoice Detail Modal */}
         {detailInvoice && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
-            role="dialog"
-            aria-modal="true"
+          <ManagementDialog
+            title={`Chi tiết biên nhận · ${detailInvoice.invoiceCode}`}
+            compact
+            onClose={() => setDetailInvoice(null)}
           >
-            <div className="flex w-full max-w-[520px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
-              <div className="flex items-start justify-between border-b border-border-default pb-[12px]">
-                <div>
-                  <p className="font-mono text-[12px] font-semibold text-brand-orange">
-                    {detailInvoice.invoiceCode}
-                  </p>
-                  <h2 className="mt-[2px] font-display text-[20px] font-bold uppercase text-text-primary">
-                    Chi tiết biên nhận nội bộ
-                  </h2>
-                </div>
-                <Button type="button" variant="secondary" onClick={() => setDetailInvoice(null)}>
-                  Đóng
-                </Button>
-              </div>
+            <div className="flex flex-col gap-[16px]">
               <dl className="flex flex-col gap-[8px] font-sans text-[13px]">
-                <div className="flex justify-between gap-4 border-b border-border-default pb-[6px]">
-                  <dt className="text-text-muted">Học viên</dt>
-                  <dd className="font-medium text-text-primary">
+                <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
+                  <dt className="shrink-0 whitespace-nowrap text-text-muted">Học viên</dt>
+                  <dd className="text-right font-medium text-text-primary">
                     {detailInvoice.memberName} ({detailInvoice.memberCode})
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-border-default pb-[6px]">
-                  <dt className="text-text-muted">Mã đơn</dt>
-                  <dd className="font-mono text-text-primary">{detailInvoice.orderCode}</dd>
+                <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
+                  <dt className="shrink-0 whitespace-nowrap text-text-muted">Mã đơn</dt>
+                  <dd className="whitespace-nowrap font-mono text-text-primary">{detailInvoice.orderCode}</dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-border-default pb-[6px]">
-                  <dt className="text-text-muted">Nội dung</dt>
+                <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
+                  <dt className="shrink-0 whitespace-nowrap text-text-muted">Nội dung</dt>
                   <dd className="text-right text-text-primary">{detailInvoice.itemDescription}</dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-border-default pb-[6px]">
-                  <dt className="text-text-muted">Số tiền</dt>
-                  <dd className="font-display text-[18px] font-bold text-brand-orange">
+                <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
+                  <dt className="shrink-0 whitespace-nowrap text-text-muted">Số tiền</dt>
+                  <dd className="whitespace-nowrap font-display text-[18px] font-bold tabular-nums text-brand-orange">
                     {formatVnd(detailInvoice.amount)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-text-muted">Ngày phát hành</dt>
-                  <dd className="text-text-secondary">
+                  <dt className="shrink-0 whitespace-nowrap text-text-muted">Ngày phát hành</dt>
+                  <dd className="whitespace-nowrap tabular-nums text-text-secondary">
                     {formatDateTimeVn(detailInvoice.issuedAt)}
                   </dd>
                 </div>
@@ -620,31 +637,24 @@ export function ReceptionOrdersReceiptsPage({
                       void handleDownloadPdf(detailInvoice.id, detailInvoice)
                     }}
                   >
-                    IN / TẢI PDF KHỔ A5
+                    In / Tải PDF khổ A5
                   </Button>
                 </div>
               )}
             </div>
-          </div>
+          </ManagementDialog>
         )}
 
         {/* Void Invoice Modal (POST /api/invoices/{id}/void) */}
         {voidTarget && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-[16px]"
-            role="dialog"
-            aria-modal="true"
+          <ManagementDialog
+            title={`Hủy biên nhận · ${voidTarget.invoiceCode}`}
+            compact
+            onClose={() => {
+              if (!isVoiding) setVoidTarget(null)
+            }}
           >
-            <div className="flex w-full max-w-[520px] flex-col gap-[16px] rounded-[8px] border border-border-strong bg-bg-surface p-[24px]">
-              <div>
-                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.6px] text-rose-400">
-                  HỦY / ĐIỀU CHỈNH BIÊN NHẬN
-                </p>
-                <h2 className="mt-[4px] font-display text-[20px] font-bold uppercase text-text-primary">
-                  Phát hành biên nhận hủy cho {voidTarget.invoiceCode}
-                </h2>
-              </div>
-
+            <div className="flex flex-col gap-[16px]">
               <InlineBanner
                 variant="warning"
                 title="Nguyên tắc kế toán nội bộ"
@@ -652,7 +662,7 @@ export function ReceptionOrdersReceiptsPage({
               />
 
               <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+                <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Lý do hủy / điều chỉnh *
                 </span>
                 <textarea
@@ -660,7 +670,7 @@ export function ReceptionOrdersReceiptsPage({
                   value={voidReason}
                   onChange={(e) => setVoidReason(e.target.value)}
                   placeholder="Ví dụ: Ghi nhầm thông tin khách hàng, lập lại biên nhận mới..."
-                  className="rounded-[6px] border border-border-strong bg-bg-elevated p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
@@ -682,11 +692,11 @@ export function ReceptionOrdersReceiptsPage({
                     void handleConfirmVoid()
                   }}
                 >
-                  XÁC NHẬN HỦY BIÊN NHẬN
+                  Xác nhận hủy biên nhận
                 </Button>
               </div>
             </div>
-          </div>
+          </ManagementDialog>
         )}
       </div>
     </ReceptionPortalLayout>

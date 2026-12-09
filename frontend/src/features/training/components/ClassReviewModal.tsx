@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 
 export interface SubmittedReviewData {
@@ -53,7 +54,7 @@ function StarRow({
               aria-label={`${label}: ${star} sao`}
               className={`flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-[4px] border font-display text-[20px] transition-colors disabled:cursor-default ${
                 active
-                  ? 'border-brand-orange bg-brand-orange/20 text-brand-orange'
+                  ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
                   : 'border-border-subtle bg-[#151413] text-text-muted hover:border-border-strong hover:text-text-secondary'
               }`}
             >
@@ -116,35 +117,12 @@ export function ClassReviewModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-[4px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="class-review-modal-title"
+    <ManagementDialog
+      title={isReadOnly ? 'ĐÁNH GIÁ ĐÃ GỬI' : 'ĐÁNH GIÁ LỚP & HUẤN LUYỆN VIÊN'}
+      compact
+      onClose={onClose}
     >
-      <div className="flex w-full max-w-[520px] flex-col gap-[18px] rounded-[4px] border border-border-strong bg-[#121212] p-[28px] shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
-              ĐÁNH GIÁ SAU KHÓA HỌC
-            </span>
-            <h2
-              id="class-review-modal-title"
-              className="font-display text-[22px] font-bold uppercase text-text-primary"
-            >
-              {isReadOnly ? 'ĐÁNH GIÁ ĐÃ GỬI' : 'ĐÁNH GIÁ LỚP & HUẤN LUYỆN VIÊN'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng hộp thoại"
-            className="cursor-pointer font-sans text-[18px] text-text-muted hover:text-text-primary"
-          >
-            ✕
-          </button>
-        </div>
-
+      <div className="flex flex-col gap-[18px]">
         <div className="rounded-[4px] border border-border-subtle bg-[#0c0c0c] p-3.5 font-sans text-[13px]">
           <p className="font-semibold text-text-primary">{className}</p>
           <p className="mt-0.5 text-text-secondary">
@@ -191,7 +169,7 @@ export function ClassReviewModal({
               disabled={isReadOnly || isExpired}
               value={isReadOnly ? (existingReview?.comment ?? '') : comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Chia sẻ trải nghiệm về giáo trình, không gian phòng và hướng dẫn của Coach..."
+              placeholder="Nhận xét về nội dung buổi học, phòng tập và cách hướng dẫn của HLV..."
               className="resize-none rounded-[4px] border border-border-subtle bg-[#151413] p-3 font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none disabled:opacity-70"
             />
           </div>
@@ -214,6 +192,6 @@ export function ClassReviewModal({
           </div>
         </form>
       </div>
-    </div>
+    </ManagementDialog>
   )
 }

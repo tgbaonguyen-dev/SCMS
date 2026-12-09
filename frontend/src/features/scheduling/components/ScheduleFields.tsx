@@ -1,5 +1,6 @@
+import { DatePicker } from '@/components/ui/DatePicker'
 import { CatalogField } from '@/features/catalog/components/CatalogControls'
-import { maskTimeInput, maskVnDateInput } from '@/utils/date'
+import { formatDateVn, maskTimeInput, vnDisplayToIsoDate } from '@/utils/date'
 
 interface MaskedFieldProps {
   label: string
@@ -10,13 +11,19 @@ interface MaskedFieldProps {
   disabled?: boolean
 }
 
-/** Vietnamese 'dd/mm/yyyy' date entry. Parse with `vnDisplayToIsoDate`. */
+/** Vietnamese 'dd/mm/yyyy' date picker. Parse with `vnDisplayToIsoDate`. */
 export function DateTextField({ label, value, onChange, error, required, disabled }: MaskedFieldProps) {
+  const isoValue = vnDisplayToIsoDate(value) ?? ''
   return (
     <CatalogField label={label} required={required} error={error}>
       {(field) => (
-        <input {...field} inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" value={value}
-          disabled={disabled} onChange={(event) => onChange(maskVnDateInput(event.target.value))} />
+        <DatePicker
+          {...field}
+          required={required}
+          disabled={disabled}
+          value={isoValue}
+          onValueChange={(nextIso) => onChange(nextIso ? formatDateVn(nextIso) : '')}
+        />
       )}
     </CatalogField>
   )

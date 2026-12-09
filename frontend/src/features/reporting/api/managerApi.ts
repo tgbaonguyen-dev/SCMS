@@ -47,7 +47,7 @@ const FALLBACK_SYSTEM_SETTINGS: SystemSettingItemDto[] = [
   { key: 'auth.otp_resend_cooldown_seconds', groupName: 'Tài khoản', value: '60', defaultValue: '60', valueType: 'int', unit: 'giây', description: 'Thời gian chờ gửi lại OTP', min: 30, max: 600 },
   { key: 'auth.login_max_failed_attempts', groupName: 'Tài khoản', value: '5', defaultValue: '5', valueType: 'int', unit: 'lần', description: 'Số lần sai mật khẩu trước khi tạm khóa', min: 3, max: 10 },
   { key: 'auth.login_lockout_minutes', groupName: 'Tài khoản', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời gian tạm khóa đăng nhập', min: 1, max: 1440 },
-  { key: 'membership.max_remaining_days', groupName: 'Gói', value: '180', defaultValue: '180', valueType: 'int', unit: 'ngày', description: 'Trần tổng thời hạn gói còn lại khi mua', min: 30, max: 730 },
+  { key: 'membership.max_remaining_days', groupName: 'Gói', value: '180', defaultValue: '180', valueType: 'int', unit: 'ngày', description: 'Tổng thời hạn gói cộng dồn tối đa khi mua', min: 30, max: 730 },
   { key: 'membership.expiry_reminder_days', groupName: 'Gói', value: '7', defaultValue: '7', valueType: 'int', unit: 'ngày', description: 'Nhắc gói sắp hết hạn trước N ngày', min: 1, max: 30 },
   { key: 'payment.order_expiry_minutes', groupName: 'Thanh toán', value: '15', defaultValue: '15', valueType: 'int', unit: 'phút', description: 'Thời hạn đơn chờ thanh toán', min: 5, max: 60 },
   { key: 'payment.reconcile_interval_minutes', groupName: 'Thanh toán', value: '5', defaultValue: '5', valueType: 'int', unit: 'phút', description: 'Chu kỳ đối soát thanh toán', min: 1, max: 60 },

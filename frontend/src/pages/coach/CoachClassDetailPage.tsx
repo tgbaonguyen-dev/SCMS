@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { ArrowLeft, ClipboardList } from 'lucide-react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -73,28 +74,47 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
     ) : <span className="text-text-muted">—</span>
 
   return (
-    <CoachPortalLayout activeNav="classes" title={record?.name ?? 'Chi tiết lớp'}
-      subtitle={record ? summary(record) : 'Học viên, buổi học và tin đã gửi của lớp.'}
+    <CoachPortalLayout activeNav="classes" title={record?.name ?? 'Chi Tiết Lớp'}
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}
       headerAction={canCompose ? <Button onClick={() => setComposing(true)}>Gửi thông báo / bài tập</Button> : undefined}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => onNavigate(ROUTES.COACH.CLASSES)}>Quay lại lớp của tôi</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => onNavigate(ROUTES.COACH.CLASSES)}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Quay lại lớp của tôi
+          </Button>
           {record && opens(ROUTES.COACH.PLANS) && (
             <Button variant="secondary" onClick={() => onNavigate(`${ROUTES.COACH.PLANS}?classId=${classId}`)}>
+              <ClipboardList className="size-4" aria-hidden="true" />
               Kế hoạch tập
             </Button>
           )}
         </div>
-        {resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải lớp học…</p>}
+        {resource.status === 'loading' && (
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+          >
+            <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
+            Đang tải lớp học…
+          </div>
+        )}
         {resource.status === 'error' && (
           <InlineBanner variant="error" title="Không tải được lớp học" description={resource.message}
             actionLabel="Thử lại" onAction={retry} />
         )}
         {record && status && (
           <>
-            <section aria-label="Thông tin lớp" className="flex flex-col gap-4 rounded border border-border-default bg-bg-surface p-5">
-              <StatusDot tone={statusTone(status)} textClassName="text-text-primary" label={status.label} />
+            <section
+              aria-label="Thông tin lớp"
+              className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3.5">
+                <StatusDot tone={statusTone(status)} textClassName="font-medium text-text-primary" label={status.label} />
+                <p className="font-sans text-xs font-medium tabular-nums text-text-secondary">
+                  {summary(record)}
+                </p>
+              </div>
               <ClassFactList facts={[
                 ['Môn & khóa học', `${record.sportName} · ${record.courseName}`],
                 ['Huấn luyện viên phụ trách', record.coachName],
@@ -112,14 +132,16 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
               <InlineBanner variant="info" title="Bạn đang dạy thay lớp này"
                 description="Mục tiêu tập luyện và thông tin sức khỏe của học viên chỉ hiển thị trong ngày bạn dạy." />
             )}
-            <ManagementFilters<Tab> label="Nội dung lớp" value={tab} onChange={setTab} options={[
-              { value: 'roster', label: `Học viên (${record.roster.length})` },
-              { value: 'sessions', label: `Buổi học (${record.sessions.length})` },
-              ...(canMessage ? [{
-                value: 'messages' as const,
-                label: messagePage ? `Tin đã gửi (${messagePage.totalCount})` : 'Tin đã gửi',
-              }] : []),
-            ]} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <ManagementFilters<Tab> label="Nội dung lớp" value={tab} onChange={setTab} options={[
+                { value: 'roster', label: `Học viên (${record.roster.length})` },
+                { value: 'sessions', label: `Buổi học (${record.sessions.length})` },
+                ...(canMessage ? [{
+                  value: 'messages' as const,
+                  label: messagePage ? `Tin đã gửi (${messagePage.totalCount})` : 'Tin đã gửi',
+                }] : []),
+              ]} />
+            </div>
             {tab === 'roster' && (
               <CoachRosterTable roster={record.roster} permissionsKnown={permissions !== undefined}
                 canViewInjury={hasPermission('injury.view')} canViewHealth={hasPermission('health.view')}
@@ -133,7 +155,15 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
             )}
             {tab === 'messages' && canMessage && (
               <>
-                {messages.resource.status === 'loading' && <p role="status" className="text-sm text-text-muted">Đang tải tin nhắn…</p>}
+                {messages.resource.status === 'loading' && (
+                  <div
+                    role="status"
+                    className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+                  >
+                    <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
+                    Đang tải tin nhắn…
+                  </div>
+                )}
                 {messages.resource.status === 'error' && (
                   <InlineBanner variant="error" title="Không tải được tin nhắn" description={messages.resource.message}
                     actionLabel="Thử lại" onAction={messages.retry} />

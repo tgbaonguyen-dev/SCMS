@@ -10,6 +10,8 @@ import { RecordPanel } from '@/features/scheduling/components/SchedulingPanel'
 import { parseClassSize } from '@/features/scheduling/schemas/classValidation'
 import type { ClassDetail } from '@/features/scheduling/types/classManagement.types'
 import { formatVndInput, parseVndInput } from '@/utils/currency'
+import { Select } from '@/components/ui/Select'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface ClassPanelProps {
   classId: number
@@ -182,11 +184,11 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onRelo
       <p className="text-sm text-text-secondary">Đang phụ trách: {record.coachName}</p>
       <CatalogField label="Huấn luyện viên mới" required error={errors.coach}>
         {(field) => (
-          <select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
+          <Select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
             <option value="">{coaches ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
             {coaches?.filter((coach) => coach.id !== record.coachId)
               .map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
-          </select>
+          </Select>
         )}
       </CatalogField>
       <CatalogField label="Lý do" required error={errors.reason}
@@ -244,13 +246,13 @@ function CancelClassForm({ record, onReload, onClose, onSaved, onOutdated, setBu
           onChange={(event) => setReason(event.target.value)} />}
       </CatalogField>
       <label className="flex items-start gap-3 text-sm text-text-secondary">
-        <input type="checkbox" className="mt-1 size-4 accent-brand-orange" checked={emergency}
-          onChange={(event) => setEmergency(event.target.checked)} />
+        <Checkbox className="mt-1 size-4 accent-brand-orange" checked={emergency}
+ onChange={(event) => setEmergency(event.target.checked)} />
         Hủy khẩn cấp (khi đã quá sát giờ khai giảng để hủy thông thường)
       </label>
       <label className="flex items-start gap-3 text-sm text-text-primary">
-        <input type="checkbox" className="mt-1 size-4 accent-brand-orange" checked={confirmed}
-          aria-invalid={Boolean(errors.confirmed)} onChange={(event) => setConfirmed(event.target.checked)} />
+        <Checkbox className="mt-1 size-4 accent-brand-orange" checked={confirmed}
+ aria-invalid={Boolean(errors.confirmed)} onChange={(event) => setConfirmed(event.target.checked)} />
         Tôi xác nhận hủy toàn bộ lớp này
       </label>
       {errors.confirmed && <p role="alert" className="text-xs text-status-danger">{errors.confirmed}</p>}
