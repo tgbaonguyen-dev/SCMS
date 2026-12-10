@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Search, UserPlus } from 'lucide-react'
 import { motion } from 'motion/react'
+import { VietQrFrame } from '@/components/domain/VietQrFrame'
 import { QRCodeSVG } from 'qrcode.react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { AccountActionDialog } from '@/components/management/AccountActionDialog'
@@ -846,7 +847,9 @@ export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & 
               <div className="grid gap-3 border-t border-white/[0.07] pt-4">
                 {order.qrContent ? (
                   <div className="grid gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
-                    <QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4} />
+                    <VietQrFrame>
+                      <QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4} />
+                    </VietQrFrame>
                     <p className="text-sm text-text-primary">
                       {order.accountName} · <span className="whitespace-nowrap font-mono">{order.accountNumber}</span>
                     </p>

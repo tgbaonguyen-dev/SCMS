@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { motion } from 'motion/react'
+import { VietQrFrame } from '@/components/domain/VietQrFrame'
 import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -317,8 +318,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         >
           <div className="relative flex flex-col items-center gap-8 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-8 backdrop-blur-md lg:flex-row lg:px-10 lg:py-9">
             <BorderBeam durationSeconds={7} />
-            {/* White QR Matrix Box — crisp high-contrast white padding for reliable scanning */}
-            <div className="flex w-[240px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-xl bg-white p-3 shadow-sm">
+            <VietQrFrame>
               {order.qrContent ? (
                 <QRCodeSVG role="img" aria-label={`Mã VietQR cho đơn ${order.orderCode}`} value={order.qrContent} size={190} marginSize={4} />
               ) : order.qrCodeUrl ? (
@@ -347,10 +347,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                   </span>
                 </div>
               )}
-              <p className="pb-1 font-sans text-[11px] font-semibold tracking-[0.48px] text-neutral-900">
-                VIETQR · NAPAS 24/7
-              </p>
-            </div>
+            </VietQrFrame>
 
             {/* Right QR Details */}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-4">

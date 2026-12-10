@@ -36,6 +36,8 @@ Cập nhật: 08/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 
 ## 3. Trạng thái hiện tại
 
+Email OTP và biên nhận dùng chung mẫu HTML Kinetra ở SMTP, Pickup và Resend, kèm bản chữ thuần. Khung VietQR ở trang đơn của học viên và lễ tân dùng chung giao diện. PDF biên nhận giữ khổ A5 và làm nổi bật số tiền.
+
 | Hạng mục | Trạng thái |
 |---|---|
 | Nghiệp vụ | **Đã chốt** toàn bộ, kể cả phân quyền |

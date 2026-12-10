@@ -20,8 +20,10 @@ public static class InvoicePdfRenderer
                 page.DefaultTextStyle(style => style.FontSize(11));
                 page.Header().Column(column =>
                 {
-                    column.Item().Text("KINETRA SPORTS CENTER").Bold().FontSize(15);
-                    column.Item().Text("BIÊN NHẬN THANH TOÁN").Bold().FontSize(13);
+                    column.Item().Background("#121212").Padding(12).Text("KINETRA SPORTS CENTER")
+                        .Bold().FontSize(12).FontColor("#FFFFFF");
+                    column.Item().Height(3).Background("#FF7A00");
+                    column.Item().PaddingTop(14).Text("Biên nhận thanh toán").Bold().FontSize(20);
                 });
                 page.Content().PaddingVertical(15).Column(column =>
                 {
@@ -37,8 +39,9 @@ public static class InvoicePdfRenderer
                         column.Item().Text($"Người thu: {invoice.CollectedByName ?? invoice.CollectedBy.Value.ToString(CultureInfo.InvariantCulture)}");
                     }
 
-                    column.Item().Text($"Số tiền: {invoice.Amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND")
-                        .Bold().FontSize(13);
+                    column.Item().BorderLeft(3).BorderColor("#FF7A00").Background("#F5F5F5").Padding(10)
+                        .Text($"Số tiền: {invoice.Amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND")
+                        .Bold().FontSize(16);
                     if (detail.HasVoid)
                     {
                         column.Item().Text("Đã có bản hủy liên kết với biên nhận này.");
@@ -49,7 +52,7 @@ public static class InvoicePdfRenderer
                         column.Item().Text($"Loại: {invoice.Kind}; lý do: {invoice.Reason}");
                     }
                 });
-                page.Footer().Text("Biên nhận nội bộ, không phải hóa đơn điện tử").FontSize(9);
+                page.Footer().BorderTop(1).BorderColor("#DDDDDD").PaddingTop(6).Text("Biên nhận nội bộ, không phải hóa đơn điện tử").FontSize(9);
             });
         }).GeneratePdf();
     }

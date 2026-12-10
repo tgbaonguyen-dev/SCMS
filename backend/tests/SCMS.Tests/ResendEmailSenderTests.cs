@@ -42,6 +42,7 @@ public sealed class ResendEmailSenderTests
         Assert.Equal("member@example.com", root.GetProperty("to")[0].GetString());
         Assert.Equal("Kinetra | Mã xác thực email", root.GetProperty("subject").GetString());
         string text = root.GetProperty("text").GetString()!;
+        Assert.Contains("654321", root.GetProperty("html").GetString());
         Assert.Contains("OTP: 654321", text);
         Assert.Contains("17:30 09/12/2026", text);
         Assert.False(root.TryGetProperty("attachments", out _));
@@ -63,6 +64,7 @@ public sealed class ResendEmailSenderTests
 
         Assert.NotNull(capturedBody);
         using JsonDocument doc = JsonDocument.Parse(capturedBody!);
+        Assert.Contains("500.000 VND", doc.RootElement.GetProperty("html").GetString());
         JsonElement attachment = doc.RootElement.GetProperty("attachments")[0];
         Assert.Equal("receipt-RC-2026-0001.pdf", attachment.GetProperty("filename").GetString());
         Assert.Equal(Convert.ToBase64String(pdfBytes), attachment.GetProperty("content").GetString());

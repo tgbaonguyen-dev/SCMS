@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -32,9 +31,8 @@ public sealed class ResendEmailSender : IEmailSender
 
     public Task SendOtpAsync(string email, string code, DateTime expiresAt, CancellationToken ct = default)
     {
-        string expiration = expiresAt.AddHours(7).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
-        string text = $"OTP: {code}\nMã có hiệu lực đến {expiration} (giờ Việt Nam).\nVui lòng giữ kín mã xác thực.";
-        return SendAsync(email, "Kinetra | Mã xác thực email", text, attachments: null, ct);
+        var body = TransactionEmailTemplate.Otp(code, expiresAt);
+        return SendAsync(email, "Kinetra | Mã xác thực email", body.TextBody!, null, ct, html: body.HtmlBody);
     }
 
     public Task SendActivationGuideAsync(string email, CancellationToken ct)
@@ -50,13 +48,12 @@ public sealed class ResendEmailSender : IEmailSender
 
     public Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf, CancellationToken ct = default)
     {
-        string text = $"Thanh toán đã được ghi nhận. Biên nhận {receiptNo}, số tiền {amount:N0} VND. " +
-            "Tệp PDF đính kèm là biên nhận nội bộ, không phải hóa đơn điện tử.";
+        var body = TransactionEmailTemplate.Receipt(receiptNo, amount);
         var attachments = new[]
         {
             new ResendAttachment($"receipt-{receiptNo}.pdf", Convert.ToBase64String(pdf), "application/pdf")
         };
-        return SendAsync(email, $"Kinetra | Biên nhận {receiptNo}", text, attachments, ct);
+        return SendAsync(email, $"Kinetra | Biên nhận {receiptNo}", body.TextBody!, attachments, ct, html: body.HtmlBody);
     }
 
     private async Task SendAsync(
@@ -64,7 +61,7 @@ public sealed class ResendEmailSender : IEmailSender
         string subject,
         string text,
         ResendAttachment[]? attachments,
-        CancellationToken ct, string? idempotencyKey = null)
+        CancellationToken ct, string? idempotencyKey = null, string? html = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -82,6 +79,7 @@ public sealed class ResendEmailSender : IEmailSender
                 [recipientEmail.Trim()],
                 subject,
                 text,
+                html,
                 attachments);
 
             var endpoint = new Uri(new Uri(_options.ApiBaseUrl.TrimEnd('/') + "/"), "emails");
@@ -117,6 +115,7 @@ public sealed class ResendEmailSender : IEmailSender
         [property: JsonPropertyName("to")] string[] To,
         [property: JsonPropertyName("subject")] string Subject,
         [property: JsonPropertyName("text")] string Text,
+        [property: JsonPropertyName("html")] string? Html,
         [property: JsonPropertyName("attachments")] ResendAttachment[]? Attachments);
 
     private sealed record ResendAttachment(
