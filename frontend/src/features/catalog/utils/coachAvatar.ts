@@ -1,5 +1,6 @@
 import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
 import coachSwimmingHiit from '@/assets/images/coach-swimming-hiit.jpg'
+import coachTennisTableTennis from '@/assets/images/coach-tennis-tabletennis.jpg'
 import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
 import type { PublicCoachCardItem } from '@/features/catalog/api/publicApi'
 import { resolveUploadedImageUrl } from '@/lib/uploads/imageUpload'
@@ -14,10 +15,13 @@ export function resolveCoachAvatar(
     return resolveUploadedImageUrl(realUrl) ?? realUrl
   }
   const haystack = `${coach.indexTag} ${coach.sports.join(' ')} ${coach.fullName}`.toLowerCase()
-  if (haystack.includes('yoga') || haystack.includes('pilates')) {
+  if (haystack.includes('tennis') || haystack.includes('bóng bàn') || haystack.includes('phương thảo')) {
+    return coachTennisTableTennis
+  }
+  if (haystack.includes('yoga') || haystack.includes('pilates') || haystack.includes('thị hoa')) {
     return coachYogaPilates
   }
-  if (haystack.includes('bơi') || haystack.includes('swim') || haystack.includes('hiit')) {
+  if (haystack.includes('bơi') || haystack.includes('swim') || haystack.includes('hiit') || haystack.includes('quang minh')) {
     return coachSwimmingHiit
   }
   return coachAvatarDefault

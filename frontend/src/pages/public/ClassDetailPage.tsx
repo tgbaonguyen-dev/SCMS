@@ -2,9 +2,6 @@ import { useEffect, useState } from 'react'
 import { Calendar, ChevronDown, Clock, Dumbbell, MapPin, Star, Users } from 'lucide-react'
 import { motion } from 'motion/react'
 import boltIcon from '@/assets/icons/kinetra-bolt.svg'
-import classBannerBoxing from '@/assets/images/class-banner-boxing.png'
-import coachSwimmingHiit from '@/assets/images/coach-swimming-hiit.jpg'
-import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
@@ -17,6 +14,7 @@ import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import { resolveCoachAvatar } from '@/features/catalog/utils/coachAvatar'
+import { resolveSportBanner } from '@/features/catalog/utils/sportBanner'
 import {
   getPublicClassDetailApi,
   mapPublicClassDtoToUi,
@@ -67,14 +65,7 @@ function expandSyllabusModules(
 }
 
 function resolveClassBanner(sportName: string, className: string): string {
-  const haystack = `${sportName} ${className}`.toLowerCase()
-  if (haystack.includes('bơi') || haystack.includes('swim')) {
-    return coachSwimmingHiit
-  }
-  if (haystack.includes('yoga') || haystack.includes('pilates')) {
-    return coachYogaPilates
-  }
-  return classBannerBoxing
+  return resolveSportBanner(sportName, className)
 }
 
 /**
