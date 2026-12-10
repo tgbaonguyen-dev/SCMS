@@ -147,7 +147,7 @@ function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onCl
             error={errors.standardSessions} onChange={(event) => set({ standardSessions: event.target.value })} />
           <TextField label="Sĩ số tối thiểu" inputMode="numeric" value={draft.minStudents} error={errors.minStudents}
             onChange={(event) => set({ minStudents: event.target.value })} />
-          <TextField label="Giá gợi ý (VND)" required inputMode="numeric" value={draft.suggestedPrice}
+          <TextField label="Giá gợi ý (₫)" required inputMode="numeric" value={draft.suggestedPrice}
             error={errors.suggestedPrice} onChange={(event) => set({ suggestedPrice: event.target.value })} />
         </div>
         <CatalogField label="Mục tiêu đầu ra" required error={errors.learningOutcomes}>

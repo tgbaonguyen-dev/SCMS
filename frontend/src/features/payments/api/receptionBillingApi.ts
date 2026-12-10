@@ -2,6 +2,7 @@ import { httpDownloadBlob, httpRequest } from '@/lib/http/httpClient'
 import type { PagedResult } from '@/types/api.types'
 import type { BackendInvoiceDto, BackendOrderDto } from './paymentsApi'
 import type {
+  AdjustInvoiceRequest,
   CollectCashRequest,
   CollectCashResponse,
   NeedsActionItemDto,
@@ -167,6 +168,19 @@ export async function voidReceptionInvoiceApi(
     await httpRequest<Invoice>(`/api/invoices/${id}/void`, {
       method: 'POST',
       body: { ...payload, confirm: true },
+      signal,
+    }),
+  )
+}
+export async function adjustReceptionInvoiceApi(
+  id: number | string,
+  payload: AdjustInvoiceRequest,
+  signal?: AbortSignal,
+) {
+  return invoiceView(
+    await httpRequest<Invoice>(`/api/invoices/${id}/adjust`, {
+      method: 'POST',
+      body: payload,
       signal,
     }),
   )

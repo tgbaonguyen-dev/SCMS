@@ -496,7 +496,7 @@ export function ReceptionNeedsActionPage({
 
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Số tiền đã hoàn (VND) *
+                  Số tiền đã hoàn (₫) *
                 </span>
                 <input
                   type="text"
