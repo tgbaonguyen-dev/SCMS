@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Calendar, Clock, MapPin, UserRound } from 'lucide-react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import boxingPhoto from '@/assets/images/class-banner-boxing.png'
-import swimPhoto from '@/assets/images/coach-swimming-hiit.jpg'
-import yogaPhoto from '@/assets/images/coach-yoga-pilates.jpg'
-import heroVisual from '@/assets/images/login-visual.png'
+import heroVisual from '@/assets/images/landing-hero.jpg'
+import journeyLobbyPhoto from '@/assets/images/landing-journey-01-lobby.jpg'
+import journeySwimPhoto from '@/assets/images/landing-journey-02-swim.jpg'
+import journeyCourtsPhoto from '@/assets/images/landing-journey-03-courts.jpg'
+import journeyCoachingPhoto from '@/assets/images/landing-journey-04-coaching.jpg'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
@@ -49,12 +50,14 @@ function splitScheduleRule(label: string): { days: string; time: string | null }
 }
 
 const SPORTS_STRIP = [
-  { label: 'BOXING', filter: 'Boxing' },
-  { label: 'YOGA FLOW', filter: 'Yoga' },
   { label: 'BƠI LỘI 25M', filter: 'Bơi lội' },
-  { label: 'HIIT', filter: 'HIIT' },
-  { label: 'MAT PILATES', filter: 'Pilates' },
-  { label: 'FUNCTIONAL', filter: 'Tất cả' },
+  { label: 'YOGA', filter: 'Yoga' },
+  { label: 'GYM & SỨC MẠNH', filter: 'Gym & Thể hình' },
+  { label: 'CẦU LÔNG', filter: 'Cầu lông' },
+  { label: 'BÓNG RỔ', filter: 'Bóng rổ' },
+  { label: 'TENNIS', filter: 'Tennis' },
+  { label: 'BÓNG CHUYỀN', filter: 'Bóng chuyền' },
+  { label: 'BÓNG BÀN', filter: 'Bóng bàn' },
 ] as const
 
 const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
@@ -65,8 +68,8 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Đăng ký qua Email và mã OTP',
     description:
       'Nhập email, xác thực mã 6 số rồi điền mục tiêu tập luyện. Mất khoảng 30 giây để mở tài khoản và xem lịch tập.',
-    imageSrc: heroVisual,
-    imageAlt: 'Không gian tập luyện tại Kinetra Sports Center',
+    imageSrc: journeyLobbyPhoto,
+    imageAlt: 'Khu vực sảnh lễ tân và check-in tại Kinetra Sports Center',
     metric: '30 giây',
   },
   {
@@ -76,8 +79,8 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Gói tự tập và lớp học tách biệt hoàn toàn',
     description:
       'Bạn có thể đăng ký lớp trọn khóa mà không cần mua gói thành viên, hoặc chỉ mua gói tự tập 30, 90 hay 180 ngày. Hệ thống tự kiểm tra trùng lịch và sĩ số phòng.',
-    imageSrc: swimPhoto,
-    imageAlt: 'Khu hồ bơi 25m tại Kinetra Sports Center',
+    imageSrc: journeySwimPhoto,
+    imageAlt: 'Hồ bơi trong nhà 25m bốn làn tại Kinetra Sports Center',
     metric: 'Không ép gói',
   },
   {
@@ -87,8 +90,8 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Quét VietQR, nhận biên nhận ngay',
     description:
       'Đơn được giữ chỗ 15 phút để bạn chuyển khoản. Giao dịch được xác nhận tự động qua webhook và xuất biên nhận PDF khổ A5 ngay sau đó.',
-    imageSrc: boxingPhoto,
-    imageAlt: 'Khu tập Boxing tại Kinetra Sports Center',
+    imageSrc: journeyCourtsPhoto,
+    imageAlt: 'Sân cầu lông và bóng rổ trong nhà tại Kinetra Sports Center',
     metric: '15 phút giữ chỗ',
   },
   {
@@ -98,8 +101,8 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Theo dõi buổi học và tiến độ cùng HLV',
     description:
       'Lịch lớp tự động bỏ qua ngày nghỉ lễ và gửi nhắc trước 2 tiếng. Điểm danh, chỉ số cơ thể và nhận xét sau mỗi buổi đều lưu trong tài khoản của bạn.',
-    imageSrc: yogaPhoto,
-    imageAlt: 'Studio Yoga tại Kinetra Sports Center',
+    imageSrc: journeyCoachingPhoto,
+    imageAlt: 'Huấn luyện viên trao đổi tiến độ tập luyện cùng học viên tại Kinetra',
     metric: 'Nhắc trước 2h',
   },
 ] as const
