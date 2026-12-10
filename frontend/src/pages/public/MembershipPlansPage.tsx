@@ -21,7 +21,7 @@ export interface MembershipPlansPageProps {
 const PLAN_FAQ = [
   {
     q: 'Đăng ký lớp học theo khóa có cần mua gói thành viên không?',
-    a: 'Không. Gói tự tập và lớp học cùng HLV tách biệt hoàn toàn, bạn chỉ mua dịch vụ mình cần.',
+    a: 'Không. Gói thành viên và lớp học cùng HLV tách biệt hoàn toàn, bạn chỉ mua dịch vụ mình cần.',
   },
   {
     q: 'Mua thêm gói khi gói cũ còn hạn thì tính ngày thế nào?',
@@ -56,7 +56,7 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
         imageSrc={heroPlansPhoto}
         imageAlt="Khu vực tập tự do tại Kinetra Sports Center"
         imagePosition="center center"
-        title="GÓI HỘI VIÊN TỰ TẬP"
+        title="GÓI THÀNH VIÊN"
         accentSubtitle="30 · 90 · 180 NGÀY"
       />
 

@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Calendar, Clock, Eye, MapPin, UserCheck, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
-import boxingPhoto from '@/assets/images/class-banner-boxing.png'
-import swimmingPhoto from '@/assets/images/coach-swimming-hiit.jpg'
-import yogaPhoto from '@/assets/images/coach-yoga-pilates.jpg'
 import heroClassesPhoto from '@/assets/images/hero-classes.jpg'
+import { resolveSportBanner } from '@/features/catalog/utils/sportBanner'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
@@ -497,15 +495,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                       <article className="group flex h-full flex-col overflow-hidden rounded-[4px] border border-border-strong bg-[#0d0d0d] transition-colors duration-200 hover:border-brand-orange/60">
                         <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0a0a0c]">
                           <img
-                            src={
-                              cls.sportName.toLowerCase().includes('bơi') ||
-                              cls.sportName.toLowerCase().includes('hiit')
-                                ? swimmingPhoto
-                                : cls.sportName.toLowerCase().includes('yoga') ||
-                                    cls.sportName.toLowerCase().includes('pilates')
-                                  ? yogaPhoto
-                                  : boxingPhoto
-                            }
+                            src={resolveSportBanner(cls.sportName)}
                             alt={cls.name}
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                           />
