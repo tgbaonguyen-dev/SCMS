@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using SCMS.Business.Common;
 using SCMS.Business.Services.Identity;
+using SCMS.Business.Services.Payments;
 
 namespace SCMS.Api.Email;
 
@@ -32,7 +34,7 @@ public sealed class ResendEmailSender : IEmailSender
     public Task SendOtpAsync(string email, string code, DateTime expiresAt, CancellationToken ct = default)
     {
         var body = TransactionEmailTemplate.Otp(code, expiresAt);
-        return SendAsync(email, "Kinetra | Mã xác thực email", body.TextBody!, null, ct, html: body.HtmlBody);
+        return SendAsync(email, "Kinetra | Mã xác thực email", body.TextBody!, [_logoAttachment], ct, html: body.HtmlBody);
     }
 
     public Task SendActivationGuideAsync(string email, CancellationToken ct)
@@ -46,14 +48,15 @@ public sealed class ResendEmailSender : IEmailSender
     public Task SendNotificationAsync(long id, string email, string title, string content, CancellationToken ct)
         => SendAsync(email, title, content, null, ct, $"notification-{id}");
 
-    public Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf, CancellationToken ct = default)
+    public Task SendReceiptAsync(string email, ReceiptPresentation receipt, byte[] pdf, CancellationToken ct = default)
     {
-        var body = TransactionEmailTemplate.Receipt(receiptNo, amount);
+        var body = ReceiptEmailTemplate.Create(receipt, _options.PortalBaseUrl);
         var attachments = new[]
         {
-            new ResendAttachment($"receipt-{receiptNo}.pdf", Convert.ToBase64String(pdf), "application/pdf")
+            new ResendAttachment($"receipt-{receipt.ReceiptNo}.pdf", Convert.ToBase64String(pdf), "application/pdf"),
+            _logoAttachment
         };
-        return SendAsync(email, $"Kinetra | Biên nhận {receiptNo}", body.TextBody!, attachments, ct, html: body.HtmlBody);
+        return SendAsync(email, $"Kinetra | Biên nhận {receipt.ReceiptNo}", body.TextBody!, attachments, ct, html: body.HtmlBody);
     }
 
     private async Task SendAsync(
@@ -118,8 +121,12 @@ public sealed class ResendEmailSender : IEmailSender
         [property: JsonPropertyName("html")] string? Html,
         [property: JsonPropertyName("attachments")] ResendAttachment[]? Attachments);
 
+    private static readonly ResendAttachment _logoAttachment = new(TransactionEmailTemplate.LogoFile,
+        Convert.ToBase64String(KinetraLogo.Png), "image/png", TransactionEmailTemplate.LogoId);
+
     private sealed record ResendAttachment(
         [property: JsonPropertyName("filename")] string Filename,
         [property: JsonPropertyName("content")] string Content,
-        [property: JsonPropertyName("content_type")] string ContentType);
+        [property: JsonPropertyName("content_type")] string ContentType,
+        [property: JsonPropertyName("content_id")] string? ContentId = null);
 }

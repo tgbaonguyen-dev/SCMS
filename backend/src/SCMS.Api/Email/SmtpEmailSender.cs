@@ -5,6 +5,7 @@ using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using SCMS.Business.Services.Identity;
+using SCMS.Business.Services.Payments;
 
 namespace SCMS.Api.Email;
 
@@ -59,15 +60,15 @@ internal sealed class SmtpEmailSender : IEmailSender
         await DeliverAsync(message, ct);
     }
 
-    public async Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf,
+    public async Task SendReceiptAsync(string email, ReceiptPresentation receipt, byte[] pdf,
         CancellationToken ct = default)
     {
-        var body = TransactionEmailTemplate.Receipt(receiptNo, amount);
-        body.Attachments.Add($"receipt-{receiptNo}.pdf", pdf, new ContentType("application", "pdf"));
+        var body = ReceiptEmailTemplate.Create(receipt, _options.PortalBaseUrl);
+        body.Attachments.Add($"receipt-{receipt.ReceiptNo}.pdf", pdf, new ContentType("application", "pdf"));
         using var message = new MimeMessage
         {
-            Subject = $"Kinetra | Biên nhận {receiptNo}",
-            Body = body.ToMessageBody()
+            Subject = $"Kinetra | Biên nhận {receipt.ReceiptNo}",
+            Body = TransactionEmailTemplate.ToMimeBody(body)
         };
         message.From.Add(MailboxAddress.Parse(_options.From));
         message.To.Add(MailboxAddress.Parse(email));
@@ -111,7 +112,7 @@ internal sealed class SmtpEmailSender : IEmailSender
         var message = new MimeMessage
         {
             Subject = "Kinetra | Mã xác thực email",
-            Body = TransactionEmailTemplate.Otp(code, expiresAt).ToMessageBody()
+            Body = TransactionEmailTemplate.ToMimeBody(TransactionEmailTemplate.Otp(code, expiresAt))
         };
         message.From.Add(MailboxAddress.Parse(_options.From));
         message.To.Add(MailboxAddress.Parse(email));
