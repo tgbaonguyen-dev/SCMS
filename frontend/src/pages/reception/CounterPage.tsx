@@ -1,3 +1,4 @@
+import { vietQrBankName } from '@/features/payments/vietQrBank'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Search, UserPlus } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -847,12 +848,9 @@ export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & 
               <div className="grid gap-3 border-t border-white/[0.07] pt-4">
                 {order.qrContent ? (
                   <div className="grid gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
-                    <VietQrFrame>
+                    <VietQrFrame accountName={order.accountName} accountNumber={order.accountNumber} bankName={vietQrBankName(order.qrContent)}>
                       <QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4} />
                     </VietQrFrame>
-                    <p className="text-sm text-text-primary">
-                      {order.accountName} · <span className="whitespace-nowrap font-mono">{order.accountNumber}</span>
-                    </p>
                     <p className="text-sm text-text-secondary">
                       Nội dung chuyển khoản: <span className="font-mono text-text-primary">{order.transferContent}</span>
                     </p>
