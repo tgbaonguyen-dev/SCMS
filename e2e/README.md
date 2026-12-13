@@ -1,41 +1,72 @@
 # Playwright E2E
 
-## Layout (all E2E source lives under `frontend/e2e/`; `package.json` and `package-lock.json` stay in `frontend/`)
+## Layout: an independent npm project at the repository root
+
+`e2e/` is its own npm project (`package.json`, `package-lock.json`, `node_modules/`), a sibling of `frontend/` and `backend/`. It owns
+the test toolchain (`@playwright/test`, `typescript`, `@types/node`, `oxlint`); `frontend/` keeps only what the application needs
+to build and run (and what the runner needs to start Vite). Neither project resolves the other's packages: no symlink, no workspace.
 
 ```
-frontend/e2e/
+e2e/
   specs/              shared specs (*.spec.ts); specs/integration/ = the integration project + preflight.setup.ts
   fixtures/           SQL fixtures of the integration suite (applied only by the runner / helpers/integration/db.ts)
   helpers/            test helpers (Base UI Select, DatePicker, auth, guards, mail, ...); helpers/integration/ = support of the
-                      integration specs; helpers/harness/ = the test-only page of helpers.spec.ts
+                      integration specs; helpers/harness/ = the test-only page of specs/helpers.spec.ts
   lib/                runner libraries and the regression tests of the E2E infrastructure (*.test.mjs, lib/db/ needs Docker)
   runner.mjs          owns the disposable stack (PostgreSQL container, backend, Vite) and runs Playwright
   playwright.config.ts   projects: chromium (shared), integration-preflight, integration (owned runs only)
-  tsconfig.json       type-check of everything above (referenced from frontend/tsconfig.json)
+  vite.config.mjs     the application's Vite config + the two additions the component harness needs (see below)
+  tsconfig.json  package.json  package-lock.json  .oxlintrc.json  .gitignore  README.md
 ```
 
-Official entry points (run from `frontend/`): `npm run test:e2e`, `test:e2e:ui`, `test:e2e:headed`, `test:e2e:integration`,
-`test:e2e:all`, `test:e2e:deps`, `test:e2e:infra`, `test:e2e:infra:db`. Playwright needs the config explicitly:
-`npx playwright test --config e2e/playwright.config.ts --list`. Reports and traces stay in `frontend/test-results/` and
-`frontend/playwright-report/` (git-ignored). The suite was introduced under Jira SCMS-78 and is named by function now; the old names
-(`SCMS78_*` variables, `scms78-e2e*` containers, `test:e2e:scms78`, `scripts/e2e-scms78.mjs`) are not accepted any more: a leftover `SCMS78_*`
-variable stops the runner and the Playwright config with an explicit error.
+Install once (and after every change of the lockfile): `cd e2e && npm ci`. The application's own dependencies are installed
+separately: `cd frontend && npm ci`. The runner checks both installs against their lockfiles before it provisions anything and
+never installs or upgrades anything itself.
+
+Official entry points (run from `e2e/`):
+
+| Command | Meaning |
+|---|---|
+| `npm test` | shared specs against **your** running stack (was `npm test` in `frontend/`) |
+| `npm run test:all` | shared + integration specs on one runner-owned stack (was `test:all`) |
+| `npm run test:integration` | integration suite only, runner-owned stack (was `test:integration`) |
+| `npm run test:infra` | regression tests of the infrastructure itself, no Docker (was `test:infra`) |
+| `npm run test:infra:db` | the same with throw-away PostgreSQL containers, needs Docker (was `test:infra:db`) |
+| `npm run typecheck` | `tsc` over everything in `e2e/` |
+| `npm run lint`, `test:deps`, `test:ui`, `test:headed`, `test:report` | oxlint; dependency preflight of both projects; Playwright UI / headed / report |
+
+Reports and traces stay in `e2e/test-results/` and `e2e/playwright-report/` (git-ignored). The suite was introduced under Jira SCMS-78
+and is named by function now; the old names (`SCMS78_*` variables, `scms78-e2e*` containers, `test:e2e:scms78`,
+`scripts/e2e-scms78.mjs`) are not accepted any more: a leftover `SCMS78_*` variable stops the runner and the Playwright config with an explicit error.
+
+Paths are derived from the location of `runner.mjs` / `playwright.config.ts`, never from the working directory: the E2E project root
+is `e2e/`, the frontend project `frontend/`, the backend `backend/`, schema and seed `docs/db/`.
+
+### Component harness (Select and DatePicker)
+
+`specs/helpers.spec.ts` renders the REAL `Select` and `DatePicker` of the application from `e2e/helpers/harness/`, a directory outside
+`frontend/`. Vite (always started from `frontend/`, with the frontend's own dependencies) serves it through `/@fs/` only because
+`e2e/vite.config.mjs` loads `frontend/vite.config.ts` unchanged and adds (1) `server.fs.allow = [frontend/, e2e/helpers/harness/]`, which is
+**not** the repository root, nor `e2e/`, and (2) `resolve.dedupe = ['react', 'react-dom']`, so the harness and the application share one
+React. Both the runner and the Playwright `webServer` start Vite with that config. A Vite you start yourself with plain `npm run dev`
+(for `npm test` on your own stack) refuses the harness file (403) and `specs/helpers.spec.ts` fails: start it with
+`cd frontend && npx vite --config ../e2e/vite.config.mjs`, or let `npm test` start it (port 5173 free).
 
 Two separate suites. They never share fixture preparation.
 
 | Suite | Command | Needs | Mutates data? |
 |---|---|---|---|
-| **Shared** (`smoke.spec.ts`, `sidebar-layout.spec.ts`, specs of other contributors) | `npm run test:e2e` | the normal local stack (`:5012` + `:5173`) with the prerequisites listed below | no fixture preparation; the specs that **write** data are not loaded (see "Write safety") |
-| **E2E integration** (`e2e/specs/integration/`) | `npm run test:e2e:integration` | Docker, `dotnet`, **free** ports 5012/5173 | yes, but ONLY inside a disposable database it creates itself |
-| **Both on one owned stack** | `npm run test:e2e:all` (= `node e2e/runner.mjs --with-shared`) | as the integration suite | as the integration suite |
+| **Shared** (`smoke.spec.ts`, `sidebar-layout.spec.ts`, specs of other contributors) | `npm test` | the normal local stack (`:5012` + `:5173`) with the prerequisites listed below | no fixture preparation; the specs that **write** data are not loaded (see "Write safety") |
+| **E2E integration** (`e2e/specs/integration/`) | `npm run test:integration` | Docker, `dotnet`, **free** ports 5012/5173 | yes, but ONLY inside a disposable database it creates itself |
+| **Both on one owned stack** | `npm run test:all` (= `node runner.mjs --with-shared`) | as the integration suite | as the integration suite |
 
-`npm run test:e2e` never creates, deletes or reconfigures anything: selecting `smoke.spec.ts` or `sidebar-layout.spec.ts`
+`npm test` never creates, deletes or reconfigures anything: selecting `smoke.spec.ts` or `sidebar-layout.spec.ts`
 cannot trigger integration preparation. The integration projects (`integration-preflight`, `integration`) are only defined when
 `SCMS_E2E_OWNED=1`, which only the runner sets, and the `chromium` project ignores everything under `e2e/specs/integration/` (matched on the
 real absolute directory of `e2e/playwright.config.ts`, so a checkout directory called `scms-coach-fix` or `coach-x` cannot
-change what runs: verify with `npx playwright test --config e2e/playwright.config.ts --list`).
+change what runs: verify with `npx playwright test --config playwright.config.ts --list`).
 
-The shared audit spec reads G16 and G17 from the running API. In an owned run (`test:e2e:all`),
+The shared audit spec reads G16 and G17 from the running API. In an owned run (`test:all`),
 set `SCMS_AUDIT_WRITE_E2E=1` (and `SCMS_PERMISSIONS_E2E_DISPOSABLE=1` for the permission save) to also run the optional write tests:
 a confirmed settings edit, reload, and audit detail. It restores the value through the API. Both changes remain in the
 append-only audit trail. The flags only choose which optional tests run: the write guard (below) still proves that the
@@ -46,7 +77,7 @@ database is the runner's disposable one, and fails the test on any other stack.
 Every shared spec is classified in `e2e/helpers/write-specs.ts` as `readOnly`, `writes` or `mixed`; `playwright.config.ts`
 refuses to load when a spec is unclassified or listed twice.
 
-| Class | Meaning | `npm run test:e2e` (your stack) | Owned run (`test:e2e:all`, `-- --shared-only <file>`) |
+| Class | Meaning | `npm test` (your stack) | Owned run (`test:all`, `-- --shared-only <file>`) |
 |---|---|---|---|
 | `readOnly` | no **business** data is written: every mutating call is intercepted (`route.fulfill`). Signing in still writes `refresh_tokens` and the login metadata of `users`, so this is business-read-only, not database-read-only | runs | runs |
 | `writes` | changes data (for example `qa-ui-gaps.spec.ts`: soft-deletes equipment and adjusts an invoice, both append-only in the audit trail) | **not loaded** (the config prints how many files were left out) | runs, after `installWriteGuard()` |
@@ -69,22 +100,22 @@ the whole chain is proven to be the runner's own stack:
 The result is cached for 30 seconds, but **before every use** a cheap fingerprint (the two listeners and the container id) is compared;
 any change (a restarted or replaced listener, a recreated container) forces the full verification again. Concurrent callers share one
 in-flight verification, and a failure is never cached. A boolean, a database name or an environment variable alone is never accepted;
-a failed check fails the test, it does not skip it. To add a spec, put it in one list of `write-specs.ts`; `npm run test:e2e:infra`
+a failed check fails the test, it does not skip it. To add a spec, put it in one list of `write-specs.ts`; `npm run test:infra`
 checks that the lists match the files **found by the same recursive discovery Playwright uses** (an unclassified spec in a nested
 folder fails the check, and `e2e/specs/integration/` is excluded explicitly), and that every `writes`/`mixed` spec calls the guard.
 
 ## Which command when (prerequisites and unsupported modes)
 
-* `npm run test:e2e` runs the shared specs against **your** running stack, exactly as before. Unchanged baseline behaviour:
+* `npm test` runs the shared specs against **your** running stack, exactly as before. Unchanged baseline behaviour:
   the shared specs call `test.skip(!backendUp, ...)`, so with no backend on `:5012` they are reported as *skipped*, not failed.
   That is a property of the baseline specs and is intentionally left alone; do not read "skipped" as "verified".
-* `npm run test:e2e:integration` and `npm run test:e2e:all` start their **own** backend on `:5012` and Vite on `:5173` against a
+* `npm run test:integration` and `npm run test:all` start their **own** backend on `:5012` and Vite on `:5173` against a
   database they create. They refuse to start (exit 2, nothing touched) when either port is in use, and they never stop a
   process they did not start. Stop your own stack first, or run the shared suite separately.
 * **Unsupported:** running the integration suite (or this runner) against your own backend/database, or "shared specs on your stack
   + integration suite" inside one command. The integration suite needs the exclusive `:5012`, so such a combination cannot exist
-  safely. Use `test:e2e:all` (both suites on the owned stack) or two commands in sequence (`npm run test:e2e`, then stop your
-  stack, then `npm run test:e2e:integration`).
+  safely. Use `test:all` (both suites on the owned stack) or two commands in sequence (`npm test`, then stop your
+  stack, then `npm run test:integration`).
 * The runner (every mode) exits non-zero when **any test is skipped or flaky**, even if Playwright itself exited 0: the mandatory
   suites must run completely. This is checked from a private JSON report, unless you pass your own `--reporter`
   (then the runner says that skips cannot be detected). Failures of either suite propagate (`exit 1`; `exit 2` = environment
@@ -95,11 +126,11 @@ folder fails the check, and `e2e/specs/integration/` is excluded explicitly), an
 `docs/db/seed-dev.sql` leaves the seeded Manager (and other seeded accounts) with `must_change_password = true`. Every request of
 such an account fails with `PASSWORD_CHANGE_REQUIRED` and a login lands on `/change-password`, so on a database seeded straight
 from `seed-dev.sql` two of the four shared tests fail (the ones that sign in as the Manager). This exists at baseline and
-is not caused by the integration suite. For `npm run test:e2e` on your own stack, complete the forced password change through the app (or
+is not caused by the integration suite. For `npm test` on your own stack, complete the forced password change through the app (or
 use whatever preparation your team already uses) **before** running. Do not run `manager-prep.sql` by hand on an existing
-database. The runner-owned database applies `manager-prep.sql` itself, so `test:e2e:all`/`--with-shared` need nothing.
+database. The runner-owned database applies `manager-prep.sql` itself, so `test:all`/`--with-shared` need nothing.
 
-## How `npm run test:e2e:integration` isolates itself
+## How `npm run test:integration` isolates itself
 
 `e2e/runner.mjs` provisions and owns the whole stack. Before anything is created it stops (exit 2, nothing provisioned) when:
 Docker or `dotnet` is unusable; `node_modules` does not match `package-lock.json` (see "Dependency preflight"); `appsettings.Local.json`
@@ -153,10 +184,10 @@ if the Vietnam date changes while it runs. The budget is 60 minutes by default; 
 
 ## Checks of the infrastructure itself
 
-* `npm run test:e2e:infra` (139 unit and static checks, no Docker): isolation, listeners, stack identity, ownership cache, day
+* `npm run test:infra` (161 unit and static checks, no Docker): isolation, listeners, stack identity, ownership cache, day
   boundary, classification (recursive, with negative tests), fixtures, and the pure parts of the UI helpers below (calendar
   arithmetic, Email Pickup reader, forbidden techniques in the helpers).
-* `npm run test:e2e:infra:db` (17 checks, needs Docker): applies the fixtures to a throw-away `postgres:17` container, including the
+* `npm run test:infra:db` (17 checks, needs Docker): applies the fixtures to a throw-away `postgres:17` container, including the
   guard failures (no mutation, a real error, rolled back), same-name decoys for the identity lookup, and the realistic sessions
   under the enabled EXCLUDE constraints.
 
@@ -194,7 +225,7 @@ and verify the result of every action.
 
 ## Dependency preflight
 
-`npm run test:e2e:deps` (also the first step of the runner) compares `node_modules` with `package-lock.json`: lockfile and `package.json`
+`npm run test:deps` (also the first step of the runner) compares `node_modules` with `package-lock.json`: lockfile and `package.json`
 agree, every non-optional locked package is installed with the locked version (optional, platform-specific ones only when
 installed), and Node.js satisfies the `engines` of Vite, Playwright and TypeScript. File timestamps are never used. On a mismatch it
 prints the offending packages and the fix, **`npm ci` run by you in `frontend/`**; the runner never installs or upgrades anything.
@@ -269,7 +300,7 @@ of the schema stay enabled; they, not the fixture, reject a colliding slot, and 
 
 Because #1-#3 belong to the early hours of today, a run is only valid between **03:05 and 23:59 minus the run budget** in Vietnam time
 (see "Time window"). Nothing depends on seed plans that happen to survive. The cancelled enrolments of the three other seeded students
-do not matter to the shared specs (none reads the roster of this class, and in `test:e2e:all` the shared project runs first).
+do not matter to the shared specs (none reads the roster of this class, and in `test:all` the shared project runs first).
 
 Specs that change shared fixture data restore it: `coach-session-switch-safety.spec.ts` clears attendance/results of sessions 1-3
 before and after each test, `coach-ai-history-pagination.spec.ts` clears all AI rows around its tests.
@@ -280,14 +311,14 @@ before and after each test, `coach-ai-history-pagination.spec.ts` clears all AI 
 * No mandatory test may skip: the preflight fails when a `coach-*.spec.ts` contains `test.skip` / `fixme`, and the runner fails a
   run that reports any skipped or flaky test. (This is separate from the baseline shared specs, which skip when no backend answers.)
 * Prerequisites that are missing fail with a message that says what to do; they never turn into skips.
-* Extra arguments go to Playwright: `npm run test:e2e:integration -- e2e/specs/integration/coach-training-plans.spec.ts`.
+* Extra arguments go to Playwright: `npm run test:integration -- e2e/specs/integration/coach-training-plans.spec.ts`.
 * `-- --with-shared` also runs the shared specs on the same owned stack; `-- --shared-only <files>` runs only shared specs
   with no integration preparation at all (still on the owned stack).
 * Verification-only hooks (never use for real runs): `--simulate=no-backend`, `--simulate=backend-db-mismatch`,
   `--simulate=dirty-state`.
-* `npm run test:e2e:infra` runs the regression checks of the infrastructure itself (`e2e/lib/*.test.mjs`): the dependency
+* `npm run test:infra` runs the regression checks of the infrastructure itself (`e2e/lib/*.test.mjs`): the dependency
   preflight, the environment isolation (unsafe configuration is rejected), the write classification (recursive) and the "no
-  hard-coded ids" rule; `npm run test:e2e:infra:db` applies the fixtures to a throw-away PostgreSQL container (needs Docker).
+  hard-coded ids" rule; `npm run test:infra:db` applies the fixtures to a throw-away PostgreSQL container (needs Docker).
 * The AI daily quota is 20 per coach; a fresh database per run keeps the suite repeatable.
 
 ## Adding a spec

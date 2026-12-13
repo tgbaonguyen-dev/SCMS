@@ -6,8 +6,7 @@ import { dirname, join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const E2E = join(FRONTEND, 'e2e')
+const E2E = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SPECS = join(E2E, 'specs')
 const INTEGRATION = join(SPECS, 'integration')
 const read = (file) => readFileSync(file, 'utf8')
@@ -47,8 +46,8 @@ describe('write safety classification of the shared specs', () => {
   })
 
   it('matches what Playwright itself discovers (shared projects, no integration)', () => {
-    const run = spawnSync('npx', ['playwright', 'test', '--config', 'e2e/playwright.config.ts', '--list', '--reporter=json', '--project=chromium'], {
-      cwd: FRONTEND,
+    const run = spawnSync('npx', ['playwright', 'test', '--config', 'playwright.config.ts', '--list', '--reporter=json', '--project=chromium'], {
+      cwd: E2E,
       encoding: 'utf8',
       env: { ...process.env, SCMS_E2E_OWNED: '1', PW_E2E_QUIET: '1', E2E_SKIP_WEBSERVER: 'true' },
       maxBuffer: 64 * 1024 * 1024,

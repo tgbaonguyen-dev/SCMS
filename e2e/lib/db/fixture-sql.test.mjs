@@ -1,5 +1,5 @@
 /**
- * Fixture SQL against a REAL disposable PostgreSQL (needs Docker): `npm run test:e2e:infra:db`.
+ * Fixture SQL against a REAL disposable PostgreSQL (needs Docker): `npm run test:infra:db`.
  *
  * One throw-away container (name scms-e2e-infra-test-<hex>, label scms-e2e-infra-test.owner=<hex>, no published port) holds a
  * database seeded from docs/db (schema v1.5 + seed-dev.sql); every scenario works on its own copy made with
@@ -16,9 +16,9 @@ import { fileURLToPath } from 'node:url'
 import { FIXTURE_SESSIONS_END_SECONDS } from '../day-boundary.mjs'
 import { composeFixtureScript } from '../fixture-sql.mjs'
 
-const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const ROOT = join(FRONTEND, '..')
-const FIXTURES = join(FRONTEND, 'e2e', 'fixtures')
+const E2E = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const ROOT = join(E2E, '..')
+const FIXTURES = join(E2E, 'fixtures')
 const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
 const id = randomBytes(5).toString('hex')
 const container = `scms-e2e-infra-test-${id}`

@@ -323,17 +323,19 @@ Nhánh `fix/coach-training-workflow` (PR `#85` vào `dev`, đang chờ merge), n
 
 ### Kiến trúc E2E hiện hành — 13/12/2026
 
-- Toàn bộ source E2E được tập trung trong `frontend/e2e/`.
-- Runner: `frontend/e2e/runner.mjs`.
-- Playwright config: `frontend/e2e/playwright.config.ts`.
+- E2E là một npm project độc lập tại gốc repository: `e2e/` (có `package.json`/`package-lock.json` riêng; cài bằng `cd e2e && npm ci`). `frontend/` chỉ giữ dependency của ứng dụng.
+- Runner: `e2e/runner.mjs`.
+- Playwright config: `e2e/playwright.config.ts`; Vite config dùng cho harness/runner: `e2e/vite.config.mjs`.
 - Database test: PostgreSQL 17, schema v1.5, disposable database.
 - Các npm script chính thức:
-  - `npm run test:e2e:all`
-  - `npm run test:e2e:integration`
-  - `npm run test:e2e:infra`
-  - `npm run test:e2e:infra:db`
+  - `npm test` (trong `e2e/`)
+  - `npm run test:all`
+  - `npm run test:integration`
+  - `npm run test:infra`
+  - `npm run test:infra:db`
+  - `npm run typecheck`
 - Runner sử dụng dynamic fixture IDs và fail-fast time-boundary guard.
-- Hướng dẫn hiện hành: [E2E README](../frontend/e2e/README.md).
+- Hướng dẫn hiện hành: [E2E README](../e2e/README.md).
 - Full E2E sau migration chưa được kiểm chứng.
 
 ### Lịch sử — Chạy E2E của SCMS-78

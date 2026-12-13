@@ -5,8 +5,7 @@ import { dirname, join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const E2E = join(FRONTEND, 'e2e')
+const E2E = join(dirname(fileURLToPath(import.meta.url)), '..')
 const HELPERS = join(E2E, 'helpers')
 const read = (file) => readFileSync(file, 'utf8')
 const { displayDate, gridIndex, parseIso } = await import(join(HELPERS, 'date-math.ts'))

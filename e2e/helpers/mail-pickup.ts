@@ -74,7 +74,7 @@ export function resolvePickupDir(env: Record<string, string | undefined> = proce
   const raw = env.E2E_MAIL_PICKUP_DIR?.trim()
   if (!raw) {
     return fail(
-      'E2E_MAIL_PICKUP_DIR is not set. Specs that read e-mail run only through the runner (npm run test:e2e:all), which gives the backend ' +
+      'E2E_MAIL_PICKUP_DIR is not set. Specs that read e-mail run only through the runner (npm run test:all), which gives the backend ' +
         'an isolated Email Pickup directory and exports it. The development mailbox is never read.',
     )
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * E2E integration test runner (`npm run test:e2e:integration`).
+ * E2E integration test runner (`npm run test:integration`).
  *
  * It PROVISIONS AND OWNS everything the destructive integration fixtures touch, so no pre-existing database can ever be
  * modified:
@@ -9,7 +9,7 @@
  *   3. a test backend started by this script, connected ONLY to that database, on :5012;
  *   4. the Vite dev server on :5173 (the backend's CORS origin);
  *   5. Playwright with SCMS_E2E_OWNED=1 (the only way the integration projects exist).
- * Before anything is provisioned the runner checks the frontend dependencies against package-lock.json (e2e/lib/check-deps.mjs),
+ * Before anything is provisioned the runner checks the dependencies of both npm projects (e2e/ and frontend/) against their package-lock.json (e2e/lib/check-deps.mjs),
  * proves that the personal backend configuration (appsettings.Local.json, User Secrets) holds nothing it cannot isolate, and
  * pins the external services of the backend it starts (Email Pickup into a per-run directory, PayOs Fake, no Gemini key, no
  * background jobs; e2e/lib/isolation.mjs). It never installs or upgrades dependencies.
@@ -17,11 +17,11 @@
  * only the resources it created. Inside Playwright, e2e/specs/integration/preflight.setup.ts re-verifies ownership and proves that
  * the backend uses this database before any fixture statement runs.
  *
- *   npm run test:e2e:integration                 integration suite only
- *   npm run test:e2e:integration -- --with-shared  also the shared specs (smoke, sidebar, ...) on the same owned stack
+ *   npm run test:integration                 integration suite only
+ *   npm run test:integration -- --with-shared  also the shared specs (smoke, sidebar, ...) on the same owned stack
  *   Extra arguments after `--` are passed to `playwright test` (the suite supports serial execution only).
- *   npm run test:e2e:integration -- --shared-only <files>  only shared specs (no integration fixture preparation at all)
- *   npm run test:e2e:all                    = --with-shared: shared + integration specs on ONE owned stack (see e2e/README.md)
+ *   npm run test:integration -- --shared-only <files>  only shared specs (no integration fixture preparation at all)
+ *   npm run test:all                    = --with-shared: shared + integration specs on ONE owned stack (see e2e/README.md)
  * A run in which any test is skipped (or flaky) exits non-zero: the mandatory suites must run completely.
  * Verification-only hooks: --simulate=no-backend | backend-db-mismatch | dirty-state
  * The Playwright options that could leave the owned stack or drop the preflight (--config, --project, --no-deps, --workers, ...)
@@ -50,10 +50,14 @@ import {
   scanConfigurationSources,
 } from './lib/isolation.mjs'
 
-const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..')
-const ROOT = join(FRONTEND, '..')
-// The runner lives in frontend/e2e/ next to the Playwright config; the npm project (cwd of every child) is its parent.
+// The runner lives in e2e/ at the repository root; every path is derived from this module's location, never from process.cwd().
+//   E2E_DIR   this npm project (Playwright, specs, fixtures, the config the runner passes)
+//   FRONTEND  the application's npm project (Vite is started from here, with its dependencies)
+//   ROOT      the repository root (backend/, docs/db/ schema and seed)
 const E2E_DIR = dirname(fileURLToPath(import.meta.url))
+const ROOT = join(E2E_DIR, '..')
+const FRONTEND = join(ROOT, 'frontend')
+const VITE_CONFIG = join(E2E_DIR, 'vite.config.mjs')
 const PLAYWRIGHT_CONFIG = join(E2E_DIR, 'playwright.config.ts')
 const FIXTURES_DIR = join(E2E_DIR, 'fixtures')
 let parsedArgs
@@ -374,9 +378,12 @@ async function main() {
       throw new Error(`"${cmd}" is required to provision the disposable test environment but is not usable`)
     }
   }
-  const deps = checkDependencies({ frontendDir: FRONTEND })
-  if (!deps.ok) throw new Error(formatDependencyFailure(deps.problems))
-  log(`dependency preflight: node_modules matches package-lock.json (${deps.checked} packages verified)`)
+  // Two npm projects, two independent installs: e2e/ runs Playwright, frontend/ runs Vite. Neither resolves the other's packages.
+  for (const project of [{ label: 'e2e', dir: E2E_DIR }, { label: 'frontend', dir: FRONTEND }]) {
+    const deps = checkDependencies({ projectDir: project.dir })
+    if (!deps.ok) throw new Error(formatDependencyFailure(deps.problems, { label: project.label, dir: project.dir, root: ROOT }))
+    log(`dependency preflight (${project.label}): node_modules matches package-lock.json (${deps.checked} packages verified)`)
+  }
 
   const apiDir = join(ROOT, 'backend', 'src', 'SCMS.Api')
   const userSecretsId = /<UserSecretsId>([^<]+)<\/UserSecretsId>/.exec(readFileSync(join(apiDir, 'SCMS.Api.csproj'), 'utf8'))?.[1]
@@ -446,7 +453,7 @@ async function main() {
     log('SIMULATION: the attendance cutoff was set to 20:00 (the integration fixtures would reset it to 23:59)')
   }
   log('starting Vite on :5173')
-  const vite = startChild('npx', ['vite', '--port', '5173', '--strictPort'], { cwd: FRONTEND, env: buildFrontendEnv(process.env) }, 'vite')
+  const vite = startChild('npx', ['vite', '--config', VITE_CONFIG, '--port', '5173', '--strictPort'], { cwd: FRONTEND, env: buildFrontendEnv(process.env) }, 'vite')
   await waitFor('http://localhost:5173/', 'vite', 60, vite)
   recorded.web = verifiedListeners(5173, 'vite')
   if (!simulate) {
@@ -476,7 +483,7 @@ async function main() {
     // Its own process group and an owned child: a SIGINT/SIGTERM sent to the runner alone reaches Playwright, its
     // workers and the browsers they launched (see stopOwnedProcesses), and Ctrl+C in a terminal still stops them.
     const child = spawn('npx', ['playwright', 'test', '--config', PLAYWRIGHT_CONFIG, ...projects, ...reporterArgs, ...passthrough], {
-      cwd: FRONTEND,
+      cwd: E2E_DIR,
       detached: true,
       stdio: 'inherit',
       // Inherited E2E_* / SCMS_* / VITE_* / PG* variables are dropped: they could aim the specs at another stack or database.

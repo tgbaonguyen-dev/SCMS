@@ -1,4 +1,4 @@
-// Test-only page for e2e/helpers.spec.ts. It is served by the Vite dev server in place of src/main.tsx (the spec fulfils the
+// Test-only page for e2e/specs/helpers.spec.ts. It is served by the Vite dev server in place of src/main.tsx (the spec fulfils the
 // document of "/" with this entry) and renders the REAL shared Select and DatePicker components with fixed props, so the
 // helpers of e2e/helpers/ are checked against the actual markup (Base UI, portal popups) without a backend and without
 // touching application source. Not part of the application bundle: nothing under src/ imports it.

@@ -27,7 +27,7 @@ export interface WriteGuardOptions {
 
 const NOT_OWNED_MESSAGE =
   'This test writes data. It runs only on the disposable stack of e2e/runner.mjs ' +
-  '(npm run test:e2e:all, or npm run test:e2e:integration -- --shared-only <file>), never against a development database.'
+  '(npm run test:all, or npm run test:integration -- --shared-only <file>), never against a development database.'
 
 /** Inline form, for a test that has the `request` fixture: call it before the first write. */
 export async function requireDisposableStack(_request?: APIRequestContext, options: WriteGuardOptions = {}): Promise<void> {

@@ -10,7 +10,7 @@ import { E2E_API_BASE_URL, E2E_DEMO_PASSWORD, SEEDED_ACCOUNTS } from '../../help
 
 /**
  * Mandatory environment check for the E2E integration specs. It belongs to the `integration-preflight`
- * project, which only exists when the runner (`npm run test:e2e:integration`) enabled the integration suite, and
+ * project, which only exists when the runner (`npm run test:integration`) enabled the integration suite, and
  * the `integration` project depends on it: if anything below fails, the specs do not run and the run exits
  * non-zero. Selecting any other spec (smoke, sidebar, ...) never reaches this file.
  *
@@ -39,7 +39,7 @@ test('E2E integration environment is ready', async ({ request }) => {
   expect(
     config.workers === 1 && !config.fullyParallel,
     `The E2E integration suite supports serial execution only (found workers=${config.workers}, fullyParallel=${config.fullyParallel}). ` +
-      'Run it with: npm run test:e2e:integration (do not pass --workers or --fully-parallel).',
+      'Run it with: npm run test:integration (do not pass --workers or --fully-parallel).',
   ).toBe(true)
 
   // 0b. Mandatory specs must not contain skip calls (checked before anything is touched).

@@ -42,7 +42,7 @@ function load(): FixtureIdentities {
   const file = process.env.SCMS_E2E_FIXTURE_MANIFEST?.trim()
   if (!file) {
     throw new Error(
-      'SCMS_E2E_FIXTURE_MANIFEST is not set. The integration specs resolve their fixture entities through the runner: use npm run test:e2e:integration.',
+      'SCMS_E2E_FIXTURE_MANIFEST is not set. The integration specs resolve their fixture entities through the runner: use npm run test:integration.',
     )
   }
   const parsed = JSON.parse(readFileSync(file, 'utf8')) as FixtureIdentities

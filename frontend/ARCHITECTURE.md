@@ -237,7 +237,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 
 - Quy tắc thuần của `C03`/`R09` nằm ở `features/training/utils/sessionRecording.ts` (giới hạn kết quả khớp validator backend, lý do khóa buổi, buổi mặc định). Định nghĩa 14 chỉ số cơ thể và hàm dựng payload nằm ở `features/training/utils/bodyMeasurementForm.ts`; `PUT /api/body-measurements/{id}` thay thế toàn bộ bản ghi nên mọi form sửa chỉ số phải mang đủ 14 trường.
 - Nút "Báo hỏng thiết bị" của Coach được dựng trong `layouts/DashboardLayout/InternalPortalLayout.tsx` và dùng `ReportFacilityIssueModal`.
-- E2E: `e2e/helpers/auth.ts` có `getApiToken` và `loginCached` (giới hạn đăng nhập 30 lần/phút/IP của backend); bộ tích hợp (khởi nguồn từ SCMS-78) nằm riêng ở `e2e/specs/integration/` và chỉ chạy qua `npm run test:e2e:integration` (`e2e/runner.mjs` tự dựng DB/backend dùng một lần, fixture SQL ở `e2e/fixtures/` có chốt từ chối DB không thuộc lần chạy); `npm run test:e2e` chỉ chạy các spec dùng chung, không đổi dữ liệu. `npm run test:e2e:all` chạy cả hai bộ trên một stack do runner sở hữu.
+- E2E: `e2e/helpers/auth.ts` (thư mục `e2e/` ở gốc repository, là một npm project độc lập) có `getApiToken` và `loginCached` (giới hạn đăng nhập 30 lần/phút/IP của backend); bộ tích hợp (khởi nguồn từ SCMS-78) nằm riêng ở `e2e/specs/integration/` và chỉ chạy qua `npm run test:integration` (trong `e2e/`) (`e2e/runner.mjs` tự dựng DB/backend dùng một lần, fixture SQL ở `e2e/fixtures/` có chốt từ chối DB không thuộc lần chạy); `npm test` (trong `e2e/`) chỉ chạy các spec dùng chung, không đổi dữ liệu. `npm run test:all` chạy cả hai bộ trên một stack do runner sở hữu.
 
 ### 4.6. Quản lý (Center Manager) — `src/pages/manager/` (`DashboardLayout`)
 

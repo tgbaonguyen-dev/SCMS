@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { chooseOption, expectOptionDisabled, expectSelectedText, listOptionNames, selectTrigger } from '../helpers/base-ui-select.ts'
 import { clearDate, datePickerTrigger, expectDateDisabled, expectDateEnabled, expectDateValue, pickDate } from '../helpers/date-picker.ts'
@@ -10,10 +11,13 @@ import { trackPageErrors } from '../helpers/auth.ts'
  * that breaks the helpers is found here, once, instead of as dozens of unrelated failures in the feature specs.
  */
 
+// The harness lives in e2e/, outside the frontend project: Vite serves it through /@fs/ and only because e2e/vite.config.mjs allows exactly this directory.
+const HARNESS_ENTRY = `/@fs${fileURLToPath(new URL('../helpers/harness/helper-harness.tsx', import.meta.url))}`
+
 async function openHarness(page: Page) {
   // The document of "/" is the app's own index.html; only its entry module is swapped for the harness page.
   const original = await (await page.request.get('/')).text()
-  const html = original.replace('/src/main.tsx', '/e2e/helpers/harness/helper-harness.tsx')
+  const html = original.replace('/src/main.tsx', HARNESS_ENTRY)
   expect(html, 'the app entry must be present in index.html').not.toBe(original)
   await page.route('**/__helpers_harness__', (route) => route.fulfill({ contentType: 'text/html', body: html }))
   await page.goto('/__helpers_harness__')

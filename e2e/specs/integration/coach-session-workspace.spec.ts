@@ -16,7 +16,7 @@ import { arrangeSession, resetSessions } from '../../helpers/integration/session
 /**
  * Real-API tests (no route interception) for the Coach attendance / session-result workspace.
  *
- * Prerequisite: applied by the preflight (e2e/fixtures/c03-session-prep.sql) inside the database owned by `npm run test:e2e:integration`.
+ * Prerequisite: applied by the preflight (e2e/fixtures/c03-session-prep.sql) inside the database owned by `npm run test:integration`.
  * It puts sessions 1-3 of class 1 on "today" (already started, before the cutoff), enrols a second
  * member and clears their attendance. Each test consumes its own session, so re-run the fixture
  * before re-running the suite. Session 4 stays in the future for the "not started" lock test.

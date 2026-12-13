@@ -14,14 +14,20 @@ npm install          # first time and after package.json changes
 npm run dev          # http://localhost:5173
 npm run lint         # oxlint
 npm run build        # tsc -b + vite build
-npx playwright install chromium  # first time on a new machine
-npm run test:e2e     # headless Chromium E2E tests (e2e/specs/, config e2e/playwright.config.ts)
-npm run test:e2e:ui  # interactive Playwright UI runner
-npm run test:e2e:integration  # isolated integration suite (own disposable PostgreSQL + backend)
-npm run test:e2e:all     # shared suite + isolated suite on one owned stack
 ```
 
-The pre-push hook runs `oxlint` and `tsc -b` when files under `frontend/` change; a type error blocks the push.
+E2E is a separate npm project at the repository root (`e2e/`, its own `package.json` and `npm ci`); run it from there:
+
+```bash
+cd e2e && npm ci                 # first time / after the lockfile changes
+npx playwright install chromium  # first time on a new machine
+npm test                         # headless Chromium E2E tests (e2e/specs/)
+npm run test:ui                  # interactive Playwright UI runner
+npm run test:integration         # isolated integration suite (own disposable PostgreSQL + backend)
+npm run test:all                 # shared suite + isolated suite on one owned stack
+```
+
+The pre-push hook runs `oxlint` and `tsc -b` when files under `frontend/` change, and E2E lint + typecheck (`e2e/`) when files under `e2e/` change; a type error blocks the push.
 
 ## Shared UI Standard & Coding Rules (mandatory)
 
@@ -39,18 +45,18 @@ All contributors and coding agents working in `frontend/` **MUST** follow **`doc
 
 After completing any frontend feature, UI/style fix, or bugfix, every contributor and coding agent **MUST**:
 
-1. Run Playwright E2E tests (`cd frontend && npm run test:e2e`) against the local running stack (`http://localhost:5012` + `http://localhost:5173`) and confirm they pass before claiming the task is done, pushing, or opening a PR.
-2. Add or update Playwright E2E specs in `frontend/e2e/` to cover the screens, user flows, and responsive/UI behaviors changed in the task.
+1. Run Playwright E2E tests (`cd e2e && npm test`) against the local running stack (`http://localhost:5012` + `http://localhost:5173`) and confirm they pass before claiming the task is done, pushing, or opening a PR.
+2. Add or update Playwright E2E specs in `e2e/specs/` to cover the screens, user flows, and responsive/UI behaviors changed in the task.
 3. Never skip E2E verification or mark frontend work as complete based solely on `npm run lint` and `npm run build`.
 
 ### Which E2E command to run
 
-- `npm run test:e2e` — the shared specs (`frontend/e2e/specs/*.spec.ts`: smoke, layout, other contributors' flows) against **your running local stack** (`:5012` + `:5173`). It never prepares fixtures or changes data on its own: the specs that write data (classified in `e2e/helpers/write-specs.ts`) are not loaded, and are run by `npm run test:e2e:all` on the disposable database. With no backend on `:5012`, specs that need one are reported as *skipped*, which is not a pass.
-- `npm run test:e2e:integration` — the isolated suite in `frontend/e2e/specs/integration/` (introduced under SCMS-78; Coach portal `C03`–`C09`, training plans, AI recommendations, `R09`). It needs Docker and `dotnet`, starts its **own** disposable PostgreSQL 17 container, backend (`:5012`) and Vite (`:5173`), and never touches your development database. Ports 5012/5173 must be free (stop your own stack first; the runner never stops processes it did not start). Any skipped test makes it fail.
-- `npm run test:e2e:all` — both suites on that one owned stack (same prerequisites as `test:e2e:integration`).
-- **Required for Coach/Training changes:** any change to the Coach portal (`frontend/src/pages/coach/`), `frontend/src/features/training/`, `frontend/src/features/ai/`, or the shared session workspace used by `R09` must pass `npm run test:e2e:integration` (or `test:e2e:all`) in addition to the shared suite. Other frontend changes only need `npm run test:e2e`.
-- `npm run test:e2e:deps` checks `node_modules` against `package-lock.json` (the runner does it first; fix a mismatch with `npm ci`). `npm run test:e2e:infra` runs the regression checks of the runner and of the write guard (`npm run test:e2e:infra:db` additionally applies the fixtures to a throw-away PostgreSQL container and needs Docker). The suite starts only between 03:05 and (23:59 minus a 60-minute budget) Vietnam time; see "Time window" in `e2e/README.md`.
-- Details, safety model and unsupported modes: `frontend/e2e/README.md`.
+- `npm test` (in `e2e/`) — the shared specs (`e2e/specs/*.spec.ts`: smoke, layout, other contributors' flows) against **your running local stack** (`:5012` + `:5173`). It never prepares fixtures or changes data on its own: the specs that write data (classified in `e2e/helpers/write-specs.ts`) are not loaded, and are run by `npm run test:all` on the disposable database. With no backend on `:5012`, specs that need one are reported as *skipped*, which is not a pass.
+- `npm run test:integration` (in `e2e/`) — the isolated suite in `e2e/specs/integration/` (introduced under SCMS-78; Coach portal `C03`–`C09`, training plans, AI recommendations, `R09`). It needs Docker and `dotnet`, starts its **own** disposable PostgreSQL 17 container, backend (`:5012`) and Vite (`:5173`), and never touches your development database. Ports 5012/5173 must be free (stop your own stack first; the runner never stops processes it did not start). Any skipped test makes it fail.
+- `npm run test:all` — both suites on that one owned stack (same prerequisites as `test:integration`).
+- **Required for Coach/Training changes:** any change to the Coach portal (`frontend/src/pages/coach/`), `frontend/src/features/training/`, `frontend/src/features/ai/`, or the shared session workspace used by `R09` must pass `npm run test:integration` (or `test:all`) in addition to the shared suite. Other frontend changes only need `npm test` (in `e2e/`).
+- `npm run test:deps` (in `e2e/`) checks `node_modules` of **both** npm projects (`e2e/` and `frontend/`) against their `package-lock.json` (the runner does it first; fix a mismatch with `npm ci` in the project it names). `npm run test:infra` runs the regression checks of the runner and of the write guard (`npm run test:infra:db` additionally applies the fixtures to a throw-away PostgreSQL container and needs Docker). The suite starts only between 03:05 and (23:59 minus a 60-minute budget) Vietnam time; see "Time window" in `e2e/README.md`.
+- Details, safety model and unsupported modes: `e2e/README.md`.
 
 ## Environment variables
 

@@ -6,7 +6,7 @@ import {
   formatTimeVn,
   todayIso,
   VIETNAM_TIME_ZONE,
-} from '../../../src/utils/date.ts'
+} from '../../../frontend/src/utils/date.ts'
 
 /**
  * Pure tests of the shared Vietnam-business-date helpers (no browser, no backend). The process

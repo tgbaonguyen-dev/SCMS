@@ -36,7 +36,7 @@ export function readOwnedDb(): OwnedDb {
     throw new Error(
       [
         'The E2E integration suite owns its database and backend; it must be started with:',
-        '  npm run test:e2e:integration',
+        '  npm run test:integration',
         '(e2e/runner.mjs provisions a disposable PostgreSQL container and a test backend, then exports',
         'SCMS_E2E_OWNED, SCMS_E2E_RUN_ID, SCMS_E2E_PG_CONTAINER and SCMS_E2E_PG_DB). Pointing these variables at an existing database',
         'is refused: ownership is verified from the container label and a marker table inside the database.',

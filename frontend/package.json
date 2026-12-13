@@ -7,16 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "test:e2e:headed": "playwright test --config e2e/playwright.config.ts --headed",
-    "test:e2e:ui": "playwright test --config e2e/playwright.config.ts --ui",
-    "test:e2e:report": "playwright show-report",
-    "test:e2e:integration": "node e2e/runner.mjs",
-    "test:e2e:all": "node e2e/runner.mjs --with-shared",
-    "test:e2e:deps": "node e2e/lib/check-deps.mjs",
-    "test:e2e:infra": "node --test \"e2e/lib/*.test.mjs\"",
-    "test:e2e:infra:db": "node --test \"e2e/lib/db/*.test.mjs\""
+    "preview": "vite preview"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -35,7 +26,6 @@
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

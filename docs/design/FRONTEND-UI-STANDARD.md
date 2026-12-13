@@ -170,7 +170,7 @@ Mọi PR vào `dev` vi phạm bất kỳ mục nào dưới đây sẽ bị yêu
 7. **CẤM** hiển thị raw enum tiếng Anh (`MALE`, `COMPLETED`, `OPEN`, `RESOLVED`, `GENERAL`) — luôn dịch qua `@/utils/enumLabels`.
 8. **CẤM** dùng ký hiệu `đ` — thống nhất 100% `₫` qua `formatVnd`.
 9. **CẤM** âm thầm đổ dữ liệu giả (mock fallback) khi API lỗi ở bản build production; nếu tạm giữ mock ở `DEV`, phải kiểm `import.meta.env.DEV` và hiển thị banner báo rõ đang xem dữ liệu mẫu.
-10. **CẤM** đánh dấu xong việc hoặc mở PR khi chưa chạy `npm run lint`, `npm run build` và Playwright E2E (`npm run test:e2e`) trên stack local (`:5012` + `:5173`).
+10. **CẤM** đánh dấu xong việc hoặc mở PR khi chưa chạy `npm run lint`, `npm run build` và Playwright E2E (`cd e2e && npm test`) trên stack local (`:5012` + `:5173`).
 
 ---
 

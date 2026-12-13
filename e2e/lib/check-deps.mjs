@@ -17,7 +17,7 @@
  * The check is read-only: it never installs, upgrades or modifies anything.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Packages whose engine range is enforced because the test stack executes them directly. */
@@ -79,15 +79,15 @@ function platformAccepts(list, value) {
 }
 
 /**
- * @param {{ frontendDir: string, nodeVersion?: string, platform?: string, arch?: string }} options
+ * @param {{ projectDir: string, nodeVersion?: string, platform?: string, arch?: string }} options
  * @returns {{ ok: boolean, problems: string[], checked: number }}
  */
-export function checkDependencies({ frontendDir, nodeVersion = process.versions.node, platform = process.platform, arch = process.arch }) {
+export function checkDependencies({ projectDir, nodeVersion = process.versions.node, platform = process.platform, arch = process.arch }) {
   const problems = []
-  const pkgFile = join(frontendDir, 'package.json')
-  const lockFile = join(frontendDir, 'package-lock.json')
+  const pkgFile = join(projectDir, 'package.json')
+  const lockFile = join(projectDir, 'package-lock.json')
   if (!existsSync(pkgFile) || !existsSync(lockFile)) {
-    return { ok: false, problems: ['package.json or package-lock.json is missing in the frontend directory.'], checked: 0 }
+    return { ok: false, problems: ['package.json or package-lock.json is missing in the project directory.'], checked: 0 }
   }
   const pkg = readJson(pkgFile)
   const lock = readJson(lockFile)
@@ -96,7 +96,7 @@ export function checkDependencies({ frontendDir, nodeVersion = process.versions.
     return { ok: false, problems: ['package-lock.json has no "packages" map (lockfileVersion 2 or 3 is required).'], checked: 0 }
   }
 
-  if (!existsSync(join(frontendDir, 'node_modules'))) {
+  if (!existsSync(join(projectDir, 'node_modules'))) {
     return { ok: false, problems: ['node_modules is missing.'], checked: 0 }
   }
 
@@ -117,7 +117,7 @@ export function checkDependencies({ frontendDir, nodeVersion = process.versions.
   let checked = 0
   for (const [key, info] of Object.entries(packages)) {
     if (!key.startsWith('node_modules/') || info.link) continue
-    const installedPkg = join(frontendDir, key, 'package.json')
+    const installedPkg = join(projectDir, key, 'package.json')
     const optional = Boolean(info.optional)
     const platformSkipped = !platformAccepts(info.os, platform) || !platformAccepts(info.cpu, arch)
     if (!existsSync(installedPkg)) {
@@ -151,27 +151,32 @@ export function checkDependencies({ frontendDir, nodeVersion = process.versions.
   return { ok: problems.length === 0, problems, checked }
 }
 
-/** Human readable failure text, with the fix and what the runner will NOT do. */
-export function formatDependencyFailure(problems) {
+/** Human readable failure text, with the fix and what the runner will NOT do. `project` names the npm project that failed. */
+export function formatDependencyFailure(problems, project = { label: 'e2e', dir: '.', root: '.' }) {
   const shown = problems.slice(0, 12)
   const more = problems.length > shown.length ? [`... and ${problems.length - shown.length} more`] : []
   return [
-    'The installed frontend dependencies do not match package-lock.json, so the test stack cannot compile reliably.',
+    `The installed ${project.label} dependencies do not match package-lock.json, so the test stack cannot run reliably.`,
     ...shown.map((p) => `  - ${p}`),
     ...more.map((p) => `  - ${p}`),
-    'Fix: run "npm ci" in frontend/ yourself, then start the runner again.',
+    `Fix: run "npm ci" in ${relative(project.root, project.dir) || '.'}/ yourself, then start the runner again.`,
     'The runner never installs or upgrades dependencies automatically. Nothing was provisioned or started.',
   ].join('\n')
 }
 
-// CLI: `node e2e/lib/check-deps.mjs` (also `npm run test:e2e:deps`). Exit 0 = ok, 2 = problems.
+// CLI: `node lib/check-deps.mjs` (also `npm run test:deps` in e2e/). Checks BOTH npm projects. Exit 0 = ok, 2 = problems.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const frontendDir = join(fileURLToPath(import.meta.url), '..', '..', '..')
-  const result = checkDependencies({ frontendDir })
-  if (result.ok) {
-    console.log(`Dependencies match package-lock.json (${result.checked} installed packages verified).`)
-  } else {
-    console.error(formatDependencyFailure(result.problems))
-    process.exit(2)
+  const e2eDir = join(fileURLToPath(import.meta.url), '..', '..')
+  const root = join(e2eDir, '..')
+  let failed = false
+  for (const project of [{ label: 'e2e', dir: e2eDir }, { label: 'frontend', dir: join(root, 'frontend') }]) {
+    const result = checkDependencies({ projectDir: project.dir })
+    if (result.ok) {
+      console.log(`${project.label}: dependencies match package-lock.json (${result.checked} installed packages verified).`)
+    } else {
+      console.error(formatDependencyFailure(result.problems, { ...project, root }))
+      failed = true
+    }
   }
+  if (failed) process.exit(2)
 }

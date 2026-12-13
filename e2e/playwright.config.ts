@@ -16,9 +16,10 @@ const baseURL = ownedRun
 
 // Tests are classified by the REAL directory of this checkout, never by a name pattern: a checkout directory called
 // e.g. "scms-coach-fix" must not pull unrelated specs into the integration project.
-// This file lives in frontend/e2e/: the frontend directory (npm project, Vite, output folders) is its parent.
+// This file lives in e2e/ at the repository root: e2e/ is its own npm project, and the frontend project (the application, started by Vite
+// with ITS dependencies) is the sibling directory frontend/.
 const CONFIG_DIR = dirname(fileURLToPath(import.meta.url))
-const FRONTEND_DIR = join(CONFIG_DIR, '..')
+const FRONTEND_DIR = join(CONFIG_DIR, '..', 'frontend')
 const SPECS_DIR = join(CONFIG_DIR, 'specs')
 const INTEGRATION_DIR = join(SPECS_DIR, 'integration')
 const INTEGRATION_DIR_PATTERN = new RegExp(`^${INTEGRATION_DIR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]`)
@@ -40,13 +41,13 @@ const writeSpecPatterns = integrationEnabled
   ? []
   : WRITE_SPEC_FILES.map((f) => new RegExp(`^${escapeRegExp(SPECS_DIR)}[\\\\/]${escapeRegExp(f).replace(/\//g, '[\\\\/]')}$`))
 if (writeSpecPatterns.length > 0 && !process.env.TEST_WORKER_INDEX && !process.env.PW_E2E_QUIET) {
-  console.log(`[e2e] ${WRITE_SPEC_FILES.length} spec file(s) that write data are not part of this run (they need the disposable stack: npm run test:e2e:all).`)
+  console.log(`[e2e] ${WRITE_SPEC_FILES.length} spec file(s) that write data are not part of this run (they need the disposable stack: npm run test:all).`)
 }
 
 export default defineConfig({
   testDir: SPECS_DIR,
-  // Artifacts stay where they always were (frontend/test-results, frontend/playwright-report: both git-ignored), not next to this file.
-  outputDir: join(FRONTEND_DIR, 'test-results'),
+  // Artifacts belong to the E2E project: e2e/test-results and e2e/playwright-report (both git-ignored).
+  outputDir: join(CONFIG_DIR, 'test-results'),
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -57,7 +58,7 @@ export default defineConfig({
   },
   reporter: [
     ['list'],
-    ['html', { open: 'never', outputFolder: join(FRONTEND_DIR, 'playwright-report') }],
+    ['html', { open: 'never', outputFolder: join(CONFIG_DIR, 'playwright-report') }],
   ],
   use: {
     baseURL,
@@ -68,7 +69,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   projects: [
-    // Shared specs (everything under e2e/specs/ except e2e/specs/integration/): this is what `npm run test:e2e` runs.
+    // Shared specs (everything under e2e/specs/ except e2e/specs/integration/): this is what `npm test` runs.
     {
       name: 'chromium',
       testIgnore: [INTEGRATION_DIR_PATTERN, ...writeSpecPatterns],
@@ -77,7 +78,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
     },
-    // E2E integration suite: only defined for `npm run test:e2e:integration`, which owns a disposable database and backend.
+    // E2E integration suite: only defined for `npm run test:integration`, which owns a disposable database and backend.
     ...(integrationEnabled
       ? [
           {
@@ -102,7 +103,8 @@ export default defineConfig({
   webServer: skipWebServer
     ? undefined
     : {
-        command: 'npm run dev -- --port 5173 --strictPort',
+        // The same Vite the runner starts: the frontend's own binary, started from frontend/ with the e2e Vite config (see e2e/vite.config.mjs).
+        command: 'npx vite --config ../e2e/vite.config.mjs --port 5173 --strictPort',
         cwd: FRONTEND_DIR,
         url: baseURL,
         reuseExistingServer: !process.env.CI,

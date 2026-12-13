@@ -26,3 +26,7 @@ pre-push:
     - name: frontend lint and typecheck
       glob: "frontend/**"
       run: bash scripts/hooks/check-frontend.sh
+
+    - name: e2e lint and typecheck
+      glob: "e2e/**"
+      run: bash scripts/hooks/check-e2e.sh
