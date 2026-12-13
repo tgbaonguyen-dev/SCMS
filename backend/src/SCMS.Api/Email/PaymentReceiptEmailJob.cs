@@ -25,7 +25,9 @@ public sealed class PaymentReceiptEmailJob
             return;
         }
 
-        byte[] pdf = InvoicePdfRenderer.Render(new InvoiceDetailDto(InvoiceDto.From(invoice), [], false));
-        await _sender.SendReceiptAsync(invoice.MemberEmail, invoice.ReceiptNo, invoice.Amount, pdf, ct);
+        var detail = new InvoiceDetailDto(InvoiceDto.From(invoice), [], await _payments.HasVoidInvoiceAsync(invoiceId, ct));
+        var receipt = new ReceiptPresentation(detail);
+        byte[] pdf = InvoicePdfRenderer.Render(receipt);
+        await _sender.SendReceiptAsync(invoice.MemberEmail, receipt, pdf, ct);
     }
 }

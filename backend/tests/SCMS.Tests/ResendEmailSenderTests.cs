@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SCMS.Api.Email;
 using SCMS.Business.Services.Identity;
+using SCMS.Business.Services.Payments;
 using Xunit;
 
 namespace SCMS.Tests;
@@ -42,9 +43,10 @@ public sealed class ResendEmailSenderTests
         Assert.Equal("member@example.com", root.GetProperty("to")[0].GetString());
         Assert.Equal("Kinetra | Mã xác thực email", root.GetProperty("subject").GetString());
         string text = root.GetProperty("text").GetString()!;
+        Assert.Contains("654321", root.GetProperty("html").GetString());
         Assert.Contains("OTP: 654321", text);
         Assert.Contains("17:30 09/12/2026", text);
-        Assert.False(root.TryGetProperty("attachments", out _));
+        AssertInlineLogo(root);
     }
 
     [Fact]
@@ -59,10 +61,33 @@ public sealed class ResendEmailSenderTests
 
         var sender = CreateSender(http);
         byte[] pdfBytes = "%PDF-1.4 test"u8.ToArray();
-        await sender.SendReceiptAsync("member@example.com", "RC-2026-0001", 500_000, pdfBytes);
+        var invoice = InvoiceDto.From(new SCMS.Data.Repositories.Payments.InvoiceReadModel
+        {
+            Kind = "ORIGINAL",
+            ReceiptNo = "RC-2026-0001",
+            OrderCode = "DH00000042",
+            Amount = 500_000,
+            IssuedAt = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc),
+            PayerName = "An <test>",
+            Content = "Gym & Yoga",
+            Method = "VIETQR"
+        });
+        var receipt = new ReceiptPresentation(new InvoiceDetailDto(invoice, [], false));
+        await sender.SendReceiptAsync("member@example.com", receipt, pdfBytes);
 
         Assert.NotNull(capturedBody);
         using JsonDocument doc = JsonDocument.Parse(capturedBody!);
+        string html = doc.RootElement.GetProperty("html").GetString()!;
+        Assert.Contains("500.000 VND", html);
+        Assert.Contains("DH00000042", html);
+        Assert.Contains("10/12/2026 03:30", html);
+        Assert.Contains("An &lt;test&gt;", html);
+        Assert.Contains("Gym &amp; Yoga", html);
+        Assert.Contains("VietQR", html);
+        Assert.Contains("https://portal.example/member/receipts", html);
+        Assert.Contains("https://portal.example/member/transactions", html);
+        Assert.Contains("Gym & Yoga", doc.RootElement.GetProperty("text").GetString());
+        AssertInlineLogo(doc.RootElement);
         JsonElement attachment = doc.RootElement.GetProperty("attachments")[0];
         Assert.Equal("receipt-RC-2026-0001.pdf", attachment.GetProperty("filename").GetString());
         Assert.Equal(Convert.ToBase64String(pdfBytes), attachment.GetProperty("content").GetString());
@@ -81,12 +106,21 @@ public sealed class ResendEmailSenderTests
             sender.SendOtpAsync("member@example.com", "123456", DateTime.UtcNow.AddMinutes(5)));
     }
 
+    private static void AssertInlineLogo(JsonElement payload)
+    {
+        JsonElement logo = Assert.Single(payload.GetProperty("attachments").EnumerateArray(),
+            item => item.GetProperty("content_type").GetString() == "image/png");
+        Assert.Contains($"cid:{logo.GetProperty("content_id").GetString()}", payload.GetProperty("html").GetString());
+        Assert.StartsWith("iVBORw0KGgo", logo.GetProperty("content").GetString());
+    }
+
     private static ResendEmailSender CreateSender(HttpClient http) =>
         new(
             http,
             Options.Create(new EmailOptions
             {
                 Mode = EmailOptions.Resend,
+                PortalBaseUrl = "https://portal.example",
                 From = "no-reply@camellya.me",
                 SenderName = "Kinetra",
                 ApiKey = "re_test_key",

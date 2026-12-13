@@ -1,3 +1,4 @@
+import { vietQrBankName } from '../vietQrBank'
 import { httpRequest } from '@/lib/http/httpClient'
 import type { PagedResult, PaginationQuery } from '@/types/api.types'
 import {
@@ -134,7 +135,7 @@ export function mapOrderDtoToUi(dto: BackendOrderDto): PaymentOrder {
     amountVnd: dto.amount,
     status: normalizeOrderStatus(dto.status),
     qrContent: dto.qrContent ?? undefined,
-    bankName: '',
+    bankName: vietQrBankName(dto.qrContent),
     bankAccountNumber: dto.accountNumber ?? '',
     bankAccountName: dto.accountName ?? '',
     createdAtIso: dto.createdAt,

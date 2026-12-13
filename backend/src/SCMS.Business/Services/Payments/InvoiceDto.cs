@@ -8,6 +8,7 @@ public class InvoiceDto
     public int Id { get; init; }
     public string ReceiptNo { get; init; } = string.Empty;
     public string Kind { get; init; } = string.Empty;
+    internal string OrderCode { get; init; } = string.Empty;
     public int OrderId { get; init; }
     public int MemberId { get; init; }
     public string MemberCode { get; init; } = string.Empty;
@@ -29,6 +30,7 @@ public class InvoiceDto
             ReceiptNo = invoice.ReceiptNo,
             Kind = invoice.Kind,
             OrderId = invoice.OrderId,
+            OrderCode = invoice.Order.OrderCode,
             MemberId = invoice.Order.MemberId,
             MemberCode = memberCode,
             PayerName = invoice.PayerName,
@@ -51,6 +53,7 @@ public class InvoiceDto
             ReceiptNo = invoice.ReceiptNo,
             Kind = invoice.Kind,
             OrderId = invoice.OrderId,
+            OrderCode = invoice.OrderCode,
             MemberId = invoice.MemberId,
             MemberCode = invoice.MemberCode,
             PayerName = invoice.PayerName,

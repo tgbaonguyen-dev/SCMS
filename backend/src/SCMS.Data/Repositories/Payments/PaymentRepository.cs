@@ -216,6 +216,7 @@ public class PaymentRepository : IPaymentRepository
                 ReceiptNo = invoice.ReceiptNo,
                 Kind = invoice.Kind,
                 OrderId = invoice.OrderId,
+                OrderCode = invoice.Order.OrderCode,
                 MemberId = invoice.Order.MemberId,
                 MemberEmail = invoice.Order.Member.Email,
                 MemberCode = invoice.Order.Member.MemberProfile == null ? string.Empty
@@ -253,6 +254,7 @@ public class PaymentRepository : IPaymentRepository
                 ReceiptNo = invoice.ReceiptNo,
                 Kind = invoice.Kind,
                 OrderId = invoice.OrderId,
+                OrderCode = invoice.Order.OrderCode,
                 MemberId = invoice.Order.MemberId,
                 MemberEmail = invoice.Order.Member.Email,
                 MemberCode = invoice.Order.Member.MemberProfile == null ? string.Empty
@@ -464,6 +466,7 @@ public class PaymentRepository : IPaymentRepository
                 ReceiptNo = invoice.ReceiptNo,
                 Kind = invoice.Kind,
                 OrderId = invoice.OrderId,
+                OrderCode = invoice.Order.OrderCode,
                 MemberId = invoice.Order.MemberId,
                 MemberEmail = invoice.Order.Member.Email,
                 MemberCode = invoice.Order.Member.MemberProfile == null

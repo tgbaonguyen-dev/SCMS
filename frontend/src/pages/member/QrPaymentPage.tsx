@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { motion } from 'motion/react'
+import { VietQrFrame } from '@/components/domain/VietQrFrame'
 import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -317,8 +318,17 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         >
           <div className="relative flex flex-col items-center gap-8 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-8 backdrop-blur-md lg:flex-row lg:px-10 lg:py-9">
             <BorderBeam durationSeconds={7} />
-            {/* White QR Matrix Box — crisp high-contrast white padding for reliable scanning */}
-            <div className="flex w-[240px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-xl bg-white p-3 shadow-sm">
+            <VietQrFrame
+              accountName={order.bankAccountName}
+              accountNumber={order.bankAccountNumber}
+              bankName={order.bankName}
+              copyAction={order.bankAccountNumber && (
+                <button type="button" onClick={() => handleCopyText('số tài khoản', order.bankAccountNumber)}
+                  className="mt-3 rounded-md border border-neutral-300 px-3 py-1 text-xs font-semibold hover:border-brand-orange">
+                  Sao chép STK
+                </button>
+              )}
+            >
               {order.qrContent ? (
                 <QRCodeSVG role="img" aria-label={`Mã VietQR cho đơn ${order.orderCode}`} value={order.qrContent} size={190} marginSize={4} />
               ) : order.qrCodeUrl ? (
@@ -347,10 +357,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                   </span>
                 </div>
               )}
-              <p className="pb-1 font-sans text-[11px] font-semibold tracking-[0.48px] text-neutral-900">
-                VIETQR · NAPAS 24/7
-              </p>
-            </div>
+            </VietQrFrame>
 
             {/* Right QR Details */}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-4">
@@ -391,28 +398,6 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                     <span className="font-mono font-semibold text-brand-orange">#{order.orderCode}</span>{' '}
                     · {order.itemName}
                   </p>
-                </div>
-
-                <div className="flex flex-col gap-1 border-t border-white/[0.06] pt-3">
-                  <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
-                    Ngân hàng thụ hưởng
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <p className="font-sans text-[14px] text-text-primary">
-                      {[order.bankName, order.bankAccountNumber, order.bankAccountName]
-                        .filter(Boolean)
-                        .join(' · ') || '—'}
-                    </p>
-                    {order.bankAccountNumber && (
-                      <button
-                        type="button"
-                        onClick={() => handleCopyText('số tài khoản', order.bankAccountNumber)}
-                        className="cursor-pointer rounded-md border border-white/[0.12] bg-white/[0.03] px-2.5 py-1 font-sans text-[11px] font-semibold uppercase tracking-[0.36px] text-brand-orange transition-colors hover:border-brand-orange hover:bg-brand-orange/10"
-                      >
-                        Sao chép STK
-                      </button>
-                    )}
-                  </div>
                 </div>
 
                 <div className="flex flex-col gap-1 border-t border-white/[0.06] pt-3">

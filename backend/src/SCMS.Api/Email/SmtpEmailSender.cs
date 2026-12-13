@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Sockets;
 using MailKit;
 using MailKit.Net.Smtp;
@@ -6,6 +5,7 @@ using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using SCMS.Business.Services.Identity;
+using SCMS.Business.Services.Payments;
 
 namespace SCMS.Api.Email;
 
@@ -60,28 +60,15 @@ internal sealed class SmtpEmailSender : IEmailSender
         await DeliverAsync(message, ct);
     }
 
-    public async Task SendReceiptAsync(string email, string receiptNo, long amount, byte[] pdf,
+    public async Task SendReceiptAsync(string email, ReceiptPresentation receipt, byte[] pdf,
         CancellationToken ct = default)
     {
-        var body = new Multipart("mixed")
-        {
-            new TextPart("plain")
-            {
-                Text = $"Thanh toán đã được ghi nhận. Biên nhận {receiptNo}, số tiền {amount:N0} VND. Tệp PDF đính kèm là biên nhận nội bộ, không phải hóa đơn điện tử.",
-                ContentTransferEncoding = ContentEncoding.QuotedPrintable
-            },
-            new MimePart("application", "pdf")
-            {
-                Content = new MimeContent(new MemoryStream(pdf)),
-                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
-                ContentTransferEncoding = ContentEncoding.Base64,
-                FileName = $"receipt-{receiptNo}.pdf"
-            }
-        };
+        var body = ReceiptEmailTemplate.Create(receipt, _options.PortalBaseUrl);
+        body.Attachments.Add($"receipt-{receipt.ReceiptNo}.pdf", pdf, new ContentType("application", "pdf"));
         using var message = new MimeMessage
         {
-            Subject = $"Kinetra | Biên nhận {receiptNo}",
-            Body = body
+            Subject = $"Kinetra | Biên nhận {receipt.ReceiptNo}",
+            Body = TransactionEmailTemplate.ToMimeBody(body)
         };
         message.From.Add(MailboxAddress.Parse(_options.From));
         message.To.Add(MailboxAddress.Parse(email));
@@ -122,15 +109,10 @@ internal sealed class SmtpEmailSender : IEmailSender
 
     private MimeMessage CreateMessage(string email, string code, DateTime expiresAt)
     {
-        string expiration = expiresAt.AddHours(7).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
         var message = new MimeMessage
         {
             Subject = "Kinetra | Mã xác thực email",
-            Body = new TextPart("plain")
-            {
-                Text = $"OTP: {code}\nMã có hiệu lực đến {expiration} (giờ Việt Nam).\nVui lòng giữ kín mã xác thực.",
-                ContentTransferEncoding = ContentEncoding.QuotedPrintable
-            }
+            Body = TransactionEmailTemplate.ToMimeBody(TransactionEmailTemplate.Otp(code, expiresAt))
         };
         message.From.Add(MailboxAddress.Parse(_options.From));
         message.To.Add(MailboxAddress.Parse(email));
