@@ -132,11 +132,44 @@ if the Vietnam date changes while it runs. The budget is 60 minutes by default; 
 
 ## Checks of the infrastructure itself
 
-* `npm run test:e2e:infra` (114 unit and static checks, no Docker): isolation, listeners, stack identity, ownership cache, day
-  boundary, classification (recursive, with negative tests), fixtures.
+* `npm run test:e2e:infra` (139 unit and static checks, no Docker): isolation, listeners, stack identity, ownership cache, day
+  boundary, classification (recursive, with negative tests), fixtures, and the pure parts of the UI helpers below (calendar
+  arithmetic, Email Pickup reader, forbidden techniques in the helpers).
 * `npm run test:e2e:infra:db` (17 checks, needs Docker): applies the fixtures to a throw-away `postgres:17` container, including the
   guard failures (no mutation, a real error, rolled back), same-name decoys for the identity lookup, and the realistic sessions
   under the enabled EXCLUDE constraints.
+
+## Helpers for the shared UI controls (`e2e/helpers/`)
+
+The shared `Select` and `DatePicker` components are not native controls, so `selectOption()` and `fill()` do not work on them.
+Use these helpers; they act only through the real UI (no script injection, no forced click, no fixed sleep, no positional locator)
+and verify the result of every action.
+
+* `base-ui-select.ts`: `selectTrigger(scope, name)` finds the `combobox` by its accessible name; `chooseOption(trigger, name)` opens
+  the popup that trigger controls (`aria-controls`, so several Selects on a page never mix up), waits for the option to exist,
+  clicks it and proves the trigger now shows it. A missing, ambiguous or disabled option is an error that leaves the selection
+  untouched; another option is never chosen. Also `listOptionNames`, `expectSelectedText`, `expectOptionDisabled`.
+  `selectOption()` stays correct only for a real native `<select>`; the one used by the suite is the visually hidden "Học viên trong lớp"
+  select of the Coach member profile (`scms78/coach-member-profile.spec.ts`, `memberRosterSelect`).
+* `date-picker.ts`: `datePickerTrigger(scope, label)`, `pickDate(trigger, 'YYYY-MM-DD')` (month navigation or the year panel, grid
+  position computed from the calendar, displayed `dd/mm/yyyy` verified), `expectDateDisabled`, `expectDateEnabled`, `expectDateValue`,
+  `clearDate`. A disabled day fails `pickDate`; validation is never bypassed. Dates are calendar dates: compute the Vietnam business
+  date with `vn-date.ts` (`vnToday`, `vnDateOf`, `addDays`), never from the browser clock.
+* `portal-nav.ts`: the sidebar is a single-open accordion (and a drawer on a phone); `navEntry(page, group, label)` opens the group
+  (and the drawer) through the real toggles. `error-page.ts`: `expectErrorPage(page, status)`.
+* `mail-otp.ts` / `mail-pickup.ts`: the OTP of THIS run's Email Pickup mailbox, tied to one operation.
+  `const mailbox = await snapshotRunMailbox()` immediately before the call that makes the backend send the mail, then
+  `await waitForOtp(email, mailbox)`. Only a mail that is not in the snapshot and is addressed to exactly that address is accepted;
+  two such mails are reported as ambiguous instead of guessed (timestamps and directory order are never used, and the OTP mail
+  carries no marker of its operation, so a second request needs a new snapshot after the first mail was consumed). The mailbox must be
+  exactly `<run directory>/mail` of the run named by `SCMS78_RUN_ID` and recorded in `SCMS78_STACK_FILE` (checked after realpath; a link,
+  another run's mailbox, a directory outside the run directory and the development mailbox are refused), and the stack ownership
+  proof of the write guard runs first. The code is never logged.
+* `e2e/helpers.spec.ts` checks the Select and DatePicker helpers against the real components rendered on a test-only page
+  (`e2e/helpers/harness/`, no backend, no data): duplicate and disabled options, two Selects on one page, months and years apart,
+  disabled dates and three browser time zones. It is classified `readOnly`.
+* Schedule week board: `scms78/support/schedule-board.ts` finds the day of a session by its column (the day columns have no
+  accessible name).
 
 ## Dependency preflight
 
