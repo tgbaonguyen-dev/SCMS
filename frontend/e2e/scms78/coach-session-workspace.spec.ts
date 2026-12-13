@@ -9,6 +9,9 @@ import {
   trackPageErrors,
 } from '../helpers/auth.ts'
 import { FX, sessionId } from './support/fixtures.ts'
+import { chooseOption, listOptionNames, selectTrigger } from '../helpers/base-ui-select.ts'
+import { openQuickSessionPicker, pickClass, pickSession } from './support/coach-ui.ts'
+import { arrangeSession, resetSessions } from './support/session-state.ts'
 
 /**
  * Real-API tests (no route interception) for the Coach attendance / session-result workspace.
@@ -64,8 +67,8 @@ async function openWorkspace(page: Page, sessionId: number) {
   await loginCached(page, SEEDED_ACCOUNTS.coach)
   await page.goto('/coach/sessions')
   // The first class in the list is not necessarily the one under test.
-  await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
-  await page.getByLabel('Buổi học').selectOption(String(sessionId))
+  await pickClass(page, FX.classLabel)
+  await pickSession(page, sessionId)
   await expect(page.getByTestId('attendance-progress')).toBeVisible()
 }
 
@@ -74,6 +77,10 @@ function attendanceRow(page: Page, name: string) {
 }
 
 test.describe('C03 attendance & results — real API', () => {
+  // Every test starts from fresh sessions #1-#3 and leaves them fresh for the other session specs; a test that needs
+  // a state another test used to leave behind arranges it itself (arrangeSession), so no test depends on the order.
+  test.beforeEach(() => resetSessions())
+  test.afterEach(() => resetSessions())
 
   test('unmarked members stay null: partial save asks for confirmation and keeps the rest unmarked', async ({
     page,
@@ -112,8 +119,8 @@ test.describe('C03 attendance & results — real API', () => {
     expect(after.items.find((i) => i.memberId === LINH.id)?.status).toBeNull()
 
     await page.reload()
-    await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    await pickClass(page, FX.classLabel)
+    await pickSession(page, sessionId(2))
     await expect(attendanceRow(page, LINH.name).getByText('Chưa điểm danh')).toBeVisible()
     expect(pageErrors).toEqual([])
   })
@@ -260,14 +267,17 @@ test.describe('C03 attendance & results — real API', () => {
         homePath: '/coach',
       })
       await page.goto('/coach/sessions')
-      const classSelect = page.getByLabel('Lớp học')
-      await expect(classSelect.locator('option', { hasText: 'Bơi Ếch Cơ Bản K01' })).toHaveCount(1)
-      await classSelect.selectOption({ label: FX.classLabel })
+      await openQuickSessionPicker(page)
+      const classSelect = selectTrigger(page, 'Lớp học')
+      const classNames = await listOptionNames(classSelect)
+      expect(classNames.filter((name) => name.includes('Bơi Ếch Cơ Bản K01'))).toHaveLength(1)
+      await chooseOption(classSelect, FX.classLabel)
 
-      const sessionSelect = page.getByLabel('Buổi học')
+      const sessionSelect = selectTrigger(page, 'Buổi học')
       // Minh's own sessions are labelled and locked; the substituted one is not.
-      await expect(sessionSelect.locator('option', { hasText: 'Trần Quang Minh phụ trách' }).first()).toHaveCount(1)
-      await sessionSelect.selectOption(String(sessionId(1)))
+      const sessionNames = await listOptionNames(sessionSelect)
+      expect(sessionNames.filter((name) => name.includes('Trần Quang Minh phụ trách')).length).toBeGreaterThanOrEqual(1)
+      await pickSession(page, sessionId(1))
       await expect(page.getByTestId('session-lock-reason')).toContainText('huấn luyện viên khác phụ trách')
       await expect(page.getByRole('button', { name: 'LƯU ĐIỂM DANH' })).toBeDisabled()
     } finally {
@@ -280,7 +290,8 @@ test.describe('C03 attendance & results — real API', () => {
 
   test('"mark the rest present" fills only unmarked rows and keeps Absent/Late choices already made', async ({ page, request }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
-    // Session 2 was left by the first test with An saved as PRESENT and Linh still unmarked (null).
+    // Precondition built here (not inherited from another test): An saved as PRESENT and Linh still unmarked (null).
+    await arrangeSession(request, token, 2, { attendance: [{ memberId: AN.id, status: 'PRESENT' }] })
     const att = await getAttendance(request, token, sessionId(2))
     expect(att.items.map((i) => i.status)).toEqual(['PRESENT', null])
     await openWorkspace(page, sessionId(2))
@@ -312,9 +323,13 @@ test.describe('C03 attendance & results — real API', () => {
     expect(getSystemSetting('training.attendance_cutoff_time')).toBe('23:59')
   })
 
-  // NEW-3. Session 3 was left by the results test with An present (scored) and Linh absent.
+  // NEW-3. Precondition built by the test: session 3 with An present (scored) and Linh absent.
   test('a note typed for a present member without a score is kept (not lost, not invented) when other results are saved', async ({ page, request }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
+    await arrangeSession(request, token, 3, {
+      attendance: [{ memberId: AN.id, status: 'PRESENT' }, { memberId: LINH.id, status: 'ABSENT' }],
+      results: [{ memberId: AN.id, completionLevel: 4 }],
+    })
     const NOTE = 'Ghi chu cho Linh khi chua cham diem'
     const noteBoxes = () => page.getByPlaceholder('Nhận xét nhanh về buổi tập của học viên...')
 
@@ -372,7 +387,9 @@ test.describe('C03 attendance & results — real API', () => {
   // Regression found while verifying round 2: drafts typed in one session leaked into the next session that was opened.
   test('result drafts typed for one session are never inherited by another session', async ({ page, request }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
-    // Session 1 holds An's stored result (level 4, no note); session 3 holds An's level 5 from the previous test.
+    // Preconditions built by the test: session 1 holds An's stored result (level 4, no note) and session 3 holds An's level 5.
+    await arrangeSession(request, token, 1, { attendance: [{ memberId: AN.id, status: 'PRESENT' }], results: [{ memberId: AN.id, completionLevel: 4 }] })
+    await arrangeSession(request, token, 3, { attendance: [{ memberId: AN.id, status: 'PRESENT' }], results: [{ memberId: AN.id, completionLevel: 5 }] })
     const stored = await getResults(request, token, sessionId(1))
     expect(stored.items.find((i) => i.memberId === AN.id)?.completionLevel).toBe(4)
     const DRAFT = 'NHAP-DANG-DO-CUA-BUOI-3'
@@ -383,7 +400,7 @@ test.describe('C03 attendance & results — real API', () => {
     await an().fill(DRAFT)
     await expect(an()).toHaveValue(DRAFT)
 
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
+    await pickSession(page, sessionId(1))
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     // Session 1 shows what the server stores for it, not the other session's draft.
     await expect(page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'true')

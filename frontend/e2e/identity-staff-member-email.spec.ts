@@ -1,31 +1,13 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import { E2E_API_BASE_URL, getApiToken, loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.js'
 import { installWriteGuard } from './helpers/write-guard.ts'
+import { chooseOption, selectTrigger } from './helpers/base-ui-select.ts'
+import { snapshotRunMailbox, waitForOtp } from './helpers/mail-otp.ts'
 
 
 // Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
 installWriteGuard()
-
-const PICKUP_DIR = join(process.cwd(), '..', 'backend', 'src', 'SCMS.Api', 'obj', 'auth-mail')
-
-function readLatestOtpFromPickup(targetEmail: string): string {
-  const files = readdirSync(PICKUP_DIR)
-    .filter((f) => f.endsWith('.eml'))
-    .map((f) => ({ path: join(PICKUP_DIR, f), mtime: statSync(join(PICKUP_DIR, f)).mtimeMs }))
-    .sort((a, b) => b.mtime - a.mtime)
-
-  for (const file of files) {
-    const content = readFileSync(file.path, 'utf8')
-    if (content.toLowerCase().includes(`to: ${targetEmail.toLowerCase()}`)) {
-      const match = content.match(/OTP:\s*(\d{6})/)
-      if (match) return match[1]
-    }
-  }
-  throw new Error(`No OTP email found for ${targetEmail} in ${PICKUP_DIR}`)
-}
 
 /**
  * Puts a seeded member's email back through the Manager desk API (no member password needed), so a
@@ -39,9 +21,10 @@ async function restoreMemberEmail(request: APIRequestContext, changedEmail: stri
     .find((item) => item.email.toLowerCase() === changedEmail.toLowerCase())
   if (!member) return
   const base = `${E2E_API_BASE_URL}/api/members/${member.id}/change-email`
+  const mailbox = await snapshotRunMailbox()
   await request.post(`${base}/send-otp`, { headers, data: { newEmail: originalEmail } })
   const confirmed = await request.post(`${base}/confirm`, {
-    headers, data: { newEmail: originalEmail, otpCode: readLatestOtpFromPickup(originalEmail) },
+    headers, data: { newEmail: originalEmail, otpCode: await waitForOtp(originalEmail, mailbox) },
   })
   expect(confirmed.ok(), `restoring ${originalEmail} failed with HTTP ${confirmed.status()}`).toBeTruthy()
 }
@@ -61,7 +44,7 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
     await dialog.getByLabel(/Họ tên/).fill('Lê Quốc Bảo')
     await dialog.getByLabel(/Email/).fill(coachEmail)
     await dialog.getByLabel(/Số điện thoại/).fill('0903334455')
-    await dialog.getByLabel(/Vai trò/).selectOption('COACH')
+    await chooseOption(selectTrigger(dialog, /Vai trò/), 'Huấn luyện viên')
     await dialog.getByRole('button', { name: 'Lưu' }).click()
 
     // One-time temporary password dialog appears
@@ -126,11 +109,12 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
     const profile = { fullName: 'Lê Thanh Linh', dateOfBirth: '2000-01-01', gender: 'FEMALE' }
     const register = `${E2E_API_BASE_URL}/api/auth/register`
     const password = SEEDED_ACCOUNTS.member.password
+    const registrationMailbox = await snapshotRunMailbox()
     await expect(await request.post(`${register}/send-otp`, {
       data: { ...profile, email: originalEmail },
     })).toBeOK()
     const verified = await request.post(`${register}/verify-otp`, {
-      data: { email: originalEmail, otpCode: readLatestOtpFromPickup(originalEmail) },
+      data: { email: originalEmail, otpCode: await waitForOtp(originalEmail, registrationMailbox) },
     })
     await expect(verified).toBeOK()
     const { verificationToken } = await verified.json()
@@ -146,10 +130,11 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
       const modal = page.getByRole('dialog')
       await modal.locator('#change-email-password').fill(SEEDED_ACCOUNTS.member.password)
       await modal.locator('#change-email-new').fill(newEmail)
+      const changeMailbox = await snapshotRunMailbox()
       await modal.getByRole('button', { name: /Gửi mã xác thực/i }).click()
 
       await expect(modal.getByText(newEmail)).toBeVisible()
-      const otp = readLatestOtpFromPickup(newEmail)
+      const otp = await waitForOtp(newEmail, changeMailbox)
       await modal.locator('input[inputmode="numeric"]').first().fill(otp)
       await modal.getByRole('button', { name: /Xác nhận đổi Email/i }).click()
 

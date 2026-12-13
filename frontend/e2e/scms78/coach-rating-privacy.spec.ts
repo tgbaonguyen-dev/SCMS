@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { getSystemSetting, setSystemSetting } from './support/db.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
 import { FX } from './support/fixtures.ts'
+import { pickClass } from './support/coach-ui.ts'
 
 /**
  * M9: the minimum number of anonymous reviews is configurable (`training.coach_rating_min_reviews`) and a Coach cannot read
@@ -36,7 +37,7 @@ test.describe('M9 rating privacy — intercepted matrix (labelled: summary respo
         await interceptSummary(page, backendSummary(count, minReviews))
 
         await page.goto('/coach/sessions')
-        await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
+        await pickClass(page, CLASS_LABEL)
         if (expectedVisible) {
           await expect(page.getByTestId('c03-coach-rating')).toHaveText('4,9★')
           await expect(page.getByTestId('c03-class-rating')).toHaveText('4,5★')

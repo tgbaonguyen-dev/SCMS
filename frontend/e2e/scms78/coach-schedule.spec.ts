@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { expectSelectedText, selectTrigger } from '../helpers/base-ui-select.ts'
+import { navEntry } from '../helpers/portal-nav.ts'
+import { sessionOption } from './support/coach-ui.ts'
+import { expectNoSessionOnDay, expectSessionOnDay } from './support/schedule-board.ts'
 import {
   OWN_CLASS,
   removeScms84,
@@ -20,8 +24,11 @@ test.use({ timezoneId: 'America/Los_Angeles' })
 const SCHEDULE_API = '**/api/coaches/me/schedule*'
 const EMPTY = 'Bạn chưa có buổi dạy nào trong khoảng này.'
 
+// The Coach home is now the overview dashboard; the teaching schedule (C01) is the "Lịch Dạy" entry of the sidebar.
 async function openSchedule(page: Page) {
   await loginCached(page, SEEDED_ACCOUNTS.coach)
+  await (await navEntry(page, 'Huấn Luyện', 'Lịch Dạy')).click()
+  await expect(page).toHaveURL('/coach/schedule')
   await expect(page.getByRole('heading', { level: 1, name: /Lịch dạy/i })).toBeVisible()
 }
 
@@ -43,12 +50,12 @@ test.describe('C01 Coach schedule', () => {
     await expect(period(page, '08/03/2032 – 14/03/2032')).toBeVisible()
 
     const grid = page.getByRole('group', { name: 'Lịch dạy theo giờ' })
-    const day = (date: string) => grid.getByRole('region', { name: new RegExp(date) })
-    await expect(day('08/03/2032').getByRole('button', { name: new RegExp(`00:30.*01:30.*${OWN_CLASS}`) })).toBeVisible()
-    await expect(day('07/03/2032')).toHaveCount(0)
-    await expect(day('09/03/2032').getByRole('button', { name: new RegExp(`${SUB_LATER_CLASS}.*Dạy thay`) })).toBeVisible()
-    await expect(day('10/03/2032').getByRole('button')).toHaveCount(0)
-    await expect(day('12/03/2032').getByRole('button', { name: new RegExp(`${OWN_CLASS}.*Đã hủy`) })).toBeVisible()
+    // Day columns have no accessible name any more: the day of a session is the column it is drawn in (see support/schedule-board.ts).
+    await expectSessionOnDay(grid, '08', new RegExp(`00:30.*01:30.*${OWN_CLASS}`))
+    await expect(grid.getByText('07', { exact: true }), 'a week from 08/03 has no column for 07/03').toHaveCount(0)
+    await expectSessionOnDay(grid, '09', new RegExp(`${SUB_LATER_CLASS}.*Dạy thay`))
+    await expectNoSessionOnDay(grid, '10')
+    await expectSessionOnDay(grid, '12', new RegExp(`${OWN_CLASS}.*Đã hủy`))
     await expect(page.getByText('2 buổi dạy trong tuần · 1 buổi dạy thay · 1 buổi đã hủy')).toBeVisible()
 
     await page.getByRole('button', { name: 'Tuần sau' }).click()
@@ -118,14 +125,15 @@ test.describe('C01 Coach schedule', () => {
     await openSchedule(page)
     await page.getByRole('button', { name: new RegExp(`${SUB_TODAY_CLASS}.*Dạy thay`) }).click()
     await expect(page).toHaveURL(`/coach/sessions?classId=${ids.subTodayClass}&sessionId=${ids.subTodaySession}`)
-    await expect(page.getByLabel('Lớp học')).toHaveValue(String(ids.subTodayClass))
-    await expect(page.getByLabel('Buổi học')).toHaveValue(String(ids.subTodaySession))
+    // /coach/sessions?classId=…&sessionId=… opens on the quick picker with both Selects already set.
+    await expectSelectedText(selectTrigger(page, 'Lớp học'), SUB_TODAY_CLASS)
+    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
 
-    await page.goto('/coach')
+    await page.goto('/coach/schedule')
     await jumpTo(page, '10/03/2032')
     await page.getByRole('button', { name: new RegExp(`00:30.*${OWN_CLASS}`) }).click()
-    await expect(page.getByLabel('Lớp học')).toHaveValue(String(ids.ownClass))
-    await expect(page.getByLabel('Buổi học')).toHaveValue(String(ids.ownFirstSession))
+    await expectSelectedText(selectTrigger(page, 'Lớp học'), OWN_CLASS)
+    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
   })
 
   test('the center schedule is offered with the permission and states that it is not available yet', async ({ page, request }) => {
@@ -143,7 +151,7 @@ test.describe('C01 Coach schedule', () => {
 
     await withoutCoachPermissions(request, ['schedule.view_all'], async () => {
       const me = page.waitForResponse((response) => response.url().includes('/api/auth/me'))
-      await page.goto('/coach')
+      await page.goto('/coach/schedule')
       await me
       await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Xem lịch toàn trung tâm' })).toHaveCount(0)

@@ -7,6 +7,8 @@ import {
   trackPageErrors,
 } from '../helpers/auth.ts'
 import { FX } from './support/fixtures.ts'
+import { pickClass } from './support/coach-ui.ts'
+import { clearDate, datePickerTrigger, expectDateDisabled, expectDateValue, pickDate } from '../helpers/date-picker.ts'
 
 /**
  * C07 class messages. Real API, except the test marked INTERCEPTED. Messages cannot be deleted
@@ -17,7 +19,7 @@ import { FX } from './support/fixtures.ts'
 async function openModal(page: import('@playwright/test').Page) {
   await loginCached(page, SEEDED_ACCOUNTS.coach)
   await page.goto('/coach/sessions')
-  await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
+  await pickClass(page, FX.classLabel)
   await page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/ }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -49,13 +51,16 @@ test.describe('C07 class messages', () => {
       if (req.method() === 'POST' && req.url().endsWith(`/api/classes/${FX.classId}/messages`)) posts.push(req.url())
     })
 
-    // A past due date is rejected before anything is sent.
-    await dialog.getByLabel(/Hạn hoàn thành BTVN/).fill('2020-01-01')
-    await dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' }).click()
-    await expect(dialog.getByText('Hạn hoàn thành bài tập không được ở quá khứ.')).toBeVisible()
+    // A past due date cannot be chosen: the picker disables every day before today (Vietnam), so nothing can be sent with one.
+    const dueDate = datePickerTrigger(dialog, /Hạn hoàn thành BTVN/)
+    await expectDateDisabled(dueDate, vnDateOf(new Date(Date.now() - 24 * 3600_000)))
+    await expectDateValue(dueDate, '')
     expect(posts).toHaveLength(0)
 
-    await dialog.getByLabel(/Hạn hoàn thành BTVN/).fill('')
+    // An optional due date can be set and cleared again through the picker.
+    const today = vnDateOf(new Date())
+    await pickDate(dueDate, today)
+    await clearDate(dueDate)
     await dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' }).click()
     const confirm = dialog.getByTestId('c07-confirm')
     await expect(confirm).toContainText(/cả lớp \(\d+ học viên đang theo học\)/)
@@ -90,7 +95,8 @@ test.describe('C07 class messages', () => {
     )
     await dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' }).click()
     await dialog.getByRole('button', { name: 'XÁC NHẬN GỬI' }).click()
-    await expect(dialog.getByText('Máy chủ gặp sự cố.')).toBeVisible()
+    // The error is announced as an alert toast (InlineBanner routes through the toast system), outside the dialog element.
+    await expect(page.getByRole('alert').filter({ hasText: 'Máy chủ gặp sự cố.' })).toBeVisible()
     await expect(dialog.getByLabel(/^Tiêu đề/)).toHaveValue('Bản nháp giữ nguyên')
     await expect(dialog.getByLabel(/^Nội dung chi tiết/)).toHaveValue('Nội dung bản nháp')
     await expect(dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' })).toBeVisible()
@@ -162,18 +168,19 @@ for (const scenario of [
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await page.goto('/coach/sessions')
       await page.clock.setFixedTime(scenario.clock)
-      await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
+      await pickClass(page, FX.classLabel)
       await page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/ }).first().click()
       const dialog = page.getByRole('dialog')
       const unique = `E2E tz ${scenario.tz} ${Date.now()}`
       await dialog.getByLabel(/^Tiêu đề/).fill(unique)
       await dialog.getByLabel(/^Nội dung chi tiết/).fill('Kiểm tra ngày theo giờ Việt Nam.')
 
-      await dialog.getByLabel(/Hạn hoàn thành BTVN/).fill(YESTERDAY_VN)
-      await dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' }).click()
-      await expect(dialog.getByText('Hạn hoàn thành bài tập không được ở quá khứ.')).toBeVisible()
+      // Yesterday (Vietnam) is not offered by the picker, in any browser time zone; today (Vietnam) is.
+      const dueDate = datePickerTrigger(dialog, /Hạn hoàn thành BTVN/)
+      await expectDateDisabled(dueDate, YESTERDAY_VN)
+      await expectDateValue(dueDate, '')
 
-      await dialog.getByLabel(/Hạn hoàn thành BTVN/).fill(VN_TODAY)
+      await pickDate(dueDate, VN_TODAY)
       await dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' }).click()
       await expect(dialog.getByTestId('c07-confirm')).toBeVisible()
       await expect(dialog.getByText('không được ở quá khứ')).toHaveCount(0)

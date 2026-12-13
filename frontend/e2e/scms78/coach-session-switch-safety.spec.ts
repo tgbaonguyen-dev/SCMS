@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { execOwnedSql } from './support/db.ts'
+import { resetSessions } from './support/session-state.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
 import { FX, sessionId } from './support/fixtures.ts'
+import { expectSelectedText, selectTrigger } from '../helpers/base-ui-select.ts'
+import { pickClass, pickSession, sessionOption } from './support/coach-ui.ts'
 
 /**
  * NEW-8 — switching sessions in the attendance / result workspace must never let one session's rows be written to
@@ -28,9 +30,6 @@ interface RecordedWrite {
 
 test.describe.configure({ mode: 'serial' })
 
-function resetSessions() {
-  execOwnedSql('DELETE FROM session_results WHERE session_id IN (:fx_s1, :fx_s2, :fx_s3);\nDELETE FROM attendances WHERE session_id IN (:fx_s1, :fx_s2, :fx_s3);\n')
-}
 test.beforeEach(() => resetSessions())
 test.afterEach(() => resetSessions())
 
@@ -97,8 +96,8 @@ async function clickEvenIfDisabled(button: Locator): Promise<{ wasDisabled: bool
 async function openWorkspace(page: Page, sessionId: number, account: { email: string; password: string; homePath: string } = SEEDED_ACCOUNTS.coach, path = '/coach/sessions') {
   await loginCached(page, account)
   await page.goto(path)
-  await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-  await page.getByLabel('Buổi học').selectOption(String(sessionId))
+  await pickClass(page, CLASS_LABEL)
+  await pickSession(page, sessionId)
   await expect(page.getByTestId('attendance-progress')).toBeVisible()
 }
 
@@ -127,8 +126,8 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await status(page, LINH, 'Vắng').click()
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 2/2')
 
-    const delayed = await delayGet(page, 2, 'attendances', 4000)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    const delayed = await delayGet(page, sessionId(2), 'attendances', 4000)
+    await pickSession(page, sessionId(2))
 
     // Save is attempted while session 2 is still loading: NOTHING may be sent (primary invariant).
     const attempt = await clickEvenIfDisabled(saveAttendanceButton(page))
@@ -153,7 +152,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await status(page, LINH, 'Vắng').click()
     await saveAttendanceButton(page).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    expect(writes.map((w) => w.sessionId)).toEqual([2])
+    expect(writes.map((w) => w.sessionId)).toEqual([sessionId(2)])
     expect(writes[0].body.items).toEqual([
       { memberId: AN.id, status: 'PRESENT' },
       { memberId: LINH.id, status: 'ABSENT' },
@@ -172,8 +171,8 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     const confirm = page.getByRole('alertdialog', { name: 'Xác nhận lưu điểm danh chưa đầy đủ' })
     await expect(confirm).toBeVisible()
 
-    const delayed = await delayGet(page, 2, 'attendances', 3000)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    const delayed = await delayGet(page, sessionId(2), 'attendances', 3000)
+    await pickSession(page, sessionId(2))
     await expect(confirm).toHaveCount(0)
     await delayed.released
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 0/2')
@@ -192,8 +191,8 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await page.getByPlaceholder('Nhận xét nhanh về buổi tập của học viên...').first().fill('Ghi chú của buổi 1')
     await expect(page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'true')
 
-    const delayed = await delayGet(page, 2, 'results', 4000)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    const delayed = await delayGet(page, sessionId(2), 'results', 4000)
+    await pickSession(page, sessionId(2))
     const attempt = await clickEvenIfDisabled(saveResultsButton(page))
     await page.waitForTimeout(800)
     expect(writes, `a write was sent while session 2 was loading: ${JSON.stringify(writes)}`).toEqual([])
@@ -210,7 +209,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await page.getByRole('button', { name: `Mức hoàn thành 3 cho ${AN.name}` }).click()
     await saveResultsButton(page).click()
     await expect(page.getByText('Đã lưu kết quả buổi học').last()).toBeVisible()
-    expect(writes.map((w) => `${w.kind}:${w.sessionId}`)).toEqual(['results:2'])
+    expect(writes.map((w) => `${w.kind}:${w.sessionId}`)).toEqual([`results:${sessionId(2)}`])
     expect(writes[0].body.items).toEqual([{ memberId: AN.id, completionLevel: 3, metrics: [] }])
     expect(await apiResults(request, token, sessionId(2))).toEqual({ [AN.id]: 3 })
     expect(await apiResults(request, token, sessionId(1))).toEqual({})
@@ -226,10 +225,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await status(page, LINH, 'Vắng').click()
 
     // B (session 2) answers LAST (5 s), C (session 3) answers first (1 s): the stale answer arrives after C was shown.
-    const slowB = await delayGet(page, 2, 'attendances', 5000)
-    const fastC = await delayGet(page, 3, 'attendances', 1000)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(3)))
+    const slowB = await delayGet(page, sessionId(2), 'attendances', 5000)
+    const fastC = await delayGet(page, sessionId(3), 'attendances', 1000)
+    await pickSession(page, sessionId(2))
+    await pickSession(page, sessionId(3))
     await clickEvenIfDisabled(saveAttendanceButton(page))
     await page.waitForTimeout(300)
     expect(writes, `a write was sent while session 3 was loading: ${JSON.stringify(writes)}`).toEqual([])
@@ -240,7 +239,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await slowB.released
     await page.waitForTimeout(700)
     // Session 2's late response (An present, Linh absent) must not replace what session 3 shows.
-    await expect(page.getByLabel('Buổi học')).toHaveValue('3')
+    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(3))
     await expect(status(page, AN, 'Vắng')).toHaveAttribute('aria-pressed', 'true')
     await expect(status(page, LINH, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
     expect(writes).toEqual([])
@@ -248,7 +247,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await status(page, AN, 'Có mặt').click()
     await saveAttendanceButton(page).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    expect(writes.map((w) => w.sessionId)).toEqual([3])
+    expect(writes.map((w) => w.sessionId)).toEqual([sessionId(3)])
     expect(writes[0].body.items).toEqual([
       { memberId: AN.id, status: 'PRESENT' },
       { memberId: LINH.id, status: 'LATE' },
@@ -271,7 +270,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
         ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Lỗi giả lập khi tải buổi 2' } })
         : route.continue(),
     )
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    await pickSession(page, sessionId(2))
     await expect(page.getByRole('alert').filter({ hasText: 'Lỗi giả lập khi tải buổi 2' })).toBeVisible()
     await clickEvenIfDisabled(saveAttendanceButton(page))
     await page.waitForTimeout(600)
@@ -302,7 +301,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await page.route(`**/api/sessions/${sessionId(3)}/results`, (route) =>
       route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'x' } }) : route.continue(),
     )
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(3)))
+    await pickSession(page, sessionId(3))
     await expect(page.getByRole('alert').first()).toBeVisible()
     await clickEvenIfDisabled(saveAttendanceButton(page))
     await page.waitForTimeout(500)
@@ -335,35 +334,35 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     page.on('request', (req) => {
       if (req.method() === 'GET' && /\/api\/sessions\/\d+\//.test(req.url())) getsAfterSwitch.push(new URL(req.url()).pathname)
     })
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    await pickSession(page, sessionId(2))
     await expect(status(page, AN, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
 
     // Session 2 is fully usable while session 1's save is still pending.
     await expect(saveAttendanceButton(page)).toBeEnabled()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(500)
-    await expect(page.getByLabel('Buổi học')).toHaveValue('2')
+    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(2))
     await expect(status(page, AN, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
     await expect(status(page, LINH, 'Vắng')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('alert')).toHaveCount(0)
     expect(getsAfterSwitch.filter((p) => p.includes(`/sessions/${sessionId(1)}/`))).toEqual([])
-    expect(writes.map((w) => w.sessionId)).toEqual([1])
+    expect(writes.map((w) => w.sessionId)).toEqual([sessionId(1)])
     expect(await apiAttendance(request, token, sessionId(1))).toEqual({ [AN.id]: 'PRESENT', [LINH.id]: 'PRESENT' })
     expect(await apiAttendance(request, token, sessionId(2))).toEqual({ [AN.id]: 'LATE', [LINH.id]: 'ABSENT' })
 
     // Failure variant: session 1 is saved by the backend but its response says "failed" after the switch.
     mode = 'failure'
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
+    await pickSession(page, sessionId(1))
     await expect(status(page, AN, 'Có mặt')).toHaveAttribute('aria-pressed', 'true')
     await status(page, AN, 'Vắng').click()
     await saveAttendanceButton(page).click()
     await expect.poll(() => writes.length).toBe(2)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    await pickSession(page, sessionId(2))
     await expect(status(page, AN, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
     await page.waitForTimeout(4500)
     await expect(page.getByRole('alert').filter({ hasText: 'Lỗi muộn của buổi 1' })).toHaveCount(0)
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 2/2')
-    expect(writes.map((w) => w.sessionId)).toEqual([1, 1])
+    expect(writes.map((w) => w.sessionId)).toEqual([sessionId(1), sessionId(1)])
     expect(await apiAttendance(request, token, sessionId(2))).toEqual({ [AN.id]: 'LATE', [LINH.id]: 'ABSENT' })
   })
 
@@ -384,7 +383,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     })
     await saveResultsButton(page).click()
     await expect.poll(() => writes.length).toBe(1)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    await pickSession(page, sessionId(2))
     await expect(page.getByRole('button', { name: `Mức hoàn thành 2 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText('Đã lưu kết quả buổi học').last()).toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(500)
@@ -392,7 +391,7 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await expect(page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'false')
     expect(await apiResults(request, token, sessionId(1))).toEqual({ [AN.id]: 5 })
     expect(await apiResults(request, token, sessionId(2))).toEqual({ [AN.id]: 2 })
-    expect(writes.map((w) => `${w.kind}:${w.sessionId}`)).toEqual(['results:1'])
+    expect(writes.map((w) => `${w.kind}:${w.sessionId}`)).toEqual([`results:${sessionId(1)}`])
   })
 })
 
@@ -404,8 +403,8 @@ test.describe('NEW-8 session switching — Receptionist on-behalf (R09, same wor
     await status(page, AN, 'Có mặt').click()
     await status(page, LINH, 'Vắng').click()
 
-    const delayed = await delayGet(page, 2, 'attendances', 4000)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+    const delayed = await delayGet(page, sessionId(2), 'attendances', 4000)
+    await pickSession(page, sessionId(2))
     await clickEvenIfDisabled(saveAttendanceButton(page))
     await page.waitForTimeout(800)
     expect(writes, `a write was sent while session 2 was loading: ${JSON.stringify(writes)}`).toEqual([])
@@ -419,7 +418,7 @@ test.describe('NEW-8 session switching — Receptionist on-behalf (R09, same wor
     await status(page, LINH, 'Có mặt').click()
     await saveAttendanceButton(page).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    expect(writes.map((w) => w.sessionId)).toEqual([2])
+    expect(writes.map((w) => w.sessionId)).toEqual([sessionId(2)])
     expect(await apiAttendance(request, token, sessionId(2))).toEqual({ [AN.id]: 'LATE', [LINH.id]: 'PRESENT' })
     expect(await apiAttendance(request, token, sessionId(1))).toEqual({ [AN.id]: null, [LINH.id]: null })
   })
@@ -430,15 +429,15 @@ test.describe('NEW-8 session switching — Receptionist on-behalf (R09, same wor
     const writes = recordWrites(page)
     await openWorkspace(page, sessionId(1), SEEDED_ACCOUNTS.receptionist, '/reception/attendance')
     await status(page, AN, 'Có mặt').click()
-    const slowB = await delayGet(page, 2, 'attendances', 4500)
-    const fastC = await delayGet(page, 3, 'attendances', 800)
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(3)))
+    const slowB = await delayGet(page, sessionId(2), 'attendances', 4500)
+    const fastC = await delayGet(page, sessionId(3), 'attendances', 800)
+    await pickSession(page, sessionId(2))
+    await pickSession(page, sessionId(3))
     await fastC.released
     await expect(status(page, AN, 'Vắng')).toHaveAttribute('aria-pressed', 'true')
     await slowB.released
     await page.waitForTimeout(600)
-    await expect(page.getByLabel('Buổi học')).toHaveValue('3')
+    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(3))
     await expect(status(page, AN, 'Vắng')).toHaveAttribute('aria-pressed', 'true')
     await expect(status(page, LINH, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
     expect(writes).toEqual([])

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import {
   E2E_API_BASE_URL,
   getApiToken,
@@ -7,6 +7,9 @@ import {
   trackPageErrors,
 } from '../helpers/auth.ts'
 import { FX } from './support/fixtures.ts'
+import { chooseOption, selectTrigger } from '../helpers/base-ui-select.ts'
+import { displayDate } from '../helpers/date-picker.ts'
+import { vnToday } from '../helpers/vn-date.ts'
 
 /**
  * Real-API tests for the Coach member profile (body measurements, progress notes, PAR-Q+).
@@ -14,6 +17,10 @@ import { FX } from './support/fixtures.ts'
  */
 
 const MEMBER_ID = FX.an.id
+// The seed stores An's measurements relative to the day it was loaded and the API lists the newest first, so the
+// record a test creates is found by its own identity (date + weight in the row), never by its position in the list.
+// The date is today in Vietnam: it cannot collide with a seeded record (those are 2 days old or older).
+const MEASURED_ON = vnToday()
 const OLD_NOTE = 'E2E nhan xet cu (qua 24 gio)'
 
 function token(request: APIRequestContext, email: string): Promise<string> {
@@ -37,9 +44,23 @@ const FULL_METRICS = {
   bpDiastolic: 78,
 }
 
+/** The measurement row with this date and weight (exactly one is expected: the one the test created). */
+function measurementRow(page: import('@playwright/test').Page, weightKg: number) {
+  return page.getByRole('row').filter({ hasText: displayDate(MEASURED_ON) }).filter({ hasText: `${weightKg} kg` })
+}
+
+/**
+ * The visually hidden native <select> "Học viên trong lớp" (kept by the app for keyboard and automation use). A plain
+ * getByLabel would also match the visible roster list, whose aria-label "Danh sách học viên trong lớp" contains the same text,
+ * so the control is addressed by its role: a native select is a combobox, the roster list is a listbox.
+ */
+function memberRosterSelect(page: Page) {
+  return page.getByRole('combobox', { name: /^Học viên trong lớp/ })
+}
+
 async function openProfile(page: import('@playwright/test').Page) {
   await page.goto('/coach/member-profile')
-  await page.getByLabel('Lớp học').selectOption(String(FX.classId))
+  await chooseOption(selectTrigger(page, 'Lớp học'), FX.className)
   await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
 }
 
@@ -74,8 +95,8 @@ async function purgeNotes(request: APIRequestContext, tk: string, marker: string
 
 async function openClassMember(page: import('@playwright/test').Page, memberId: number) {
   await page.goto('/coach/member-profile')
-  await page.getByLabel('Lớp học').selectOption(String(FX.classId))
-  await page.getByLabel('Học viên trong lớp').selectOption(String(memberId))
+  await chooseOption(selectTrigger(page, 'Lớp học'), FX.className)
+  await memberRosterSelect(page).selectOption(String(memberId))
 }
 
 test.describe('C06 coach member profile — real API', () => {
@@ -88,7 +109,7 @@ test.describe('C06 coach member profile — real API', () => {
     const headers = { Authorization: `Bearer ${t}` }
     const created = await request.post(
       `${E2E_API_BASE_URL}/api/members/${MEMBER_ID}/body-measurements`,
-      { headers, data: { measuredOn: '2026-12-07', method: 'BODY_COMPOSITION', ...FULL_METRICS } },
+      { headers, data: { measuredOn: MEASURED_ON, method: 'BODY_COMPOSITION', ...FULL_METRICS } },
     )
     expect(created.status()).toBe(201)
     const id = ((await created.json()) as { id: number }).id
@@ -98,7 +119,9 @@ test.describe('C06 coach member profile — real API', () => {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await openProfile(page)
       await page.getByRole('button', { name: /^Chỉ số cơ thể/ }).click()
-      await page.getByRole('button', { name: 'Sửa', exact: true }).first().click()
+      // The row of the record created above (70.5 kg today), not whichever record is listed first.
+      await expect(measurementRow(page, 70.5)).toHaveCount(1)
+      await measurementRow(page, 70.5).getByRole('button', { name: 'Sửa', exact: true }).click()
 
       // Every metric (not only the five visible before) is loaded into the form.
       await expect(page.getByTestId('measure-skeletalMuscleKg')).toHaveValue('32.4')
@@ -107,6 +130,9 @@ test.describe('C06 coach member profile — real API', () => {
       await page.getByTestId('measure-weightKg').fill('71.2')
       await page.getByRole('button', { name: 'Cập nhật lần đo' }).click()
       await expect(page.getByText('Đã cập nhật lần đo chỉ số cơ thể')).toBeVisible()
+      // Before/after in the list: the same record now shows 71.2 kg and no row shows 70.5 kg any more.
+      await expect(measurementRow(page, 71.2)).toHaveCount(1)
+      await expect(measurementRow(page, 70.5)).toHaveCount(0)
 
       const list = await request.get(`${E2E_API_BASE_URL}/api/members/${MEMBER_ID}/body-measurements`, {
         headers,
@@ -250,7 +276,7 @@ test.describe('C06 coach member profile — real API', () => {
       const box = page.getByPlaceholder(NOTE_PLACEHOLDER)
       await box.fill(draftForA)
 
-      await page.getByLabel('Học viên trong lớp').selectOption(String(MEMBER_B.id))
+      await memberRosterSelect(page).selectOption(String(MEMBER_B.id))
       await expect(page.getByRole('heading', { name: new RegExp(MEMBER_B.name) })).toBeVisible()
       // The draft belongs to member A: it must not follow the selection.
       await expect(box).toHaveValue('')
@@ -265,7 +291,7 @@ test.describe('C06 coach member profile — real API', () => {
       expect(bNotes.filter((n) => n.content === noteForB).map((n) => n.memberId)).toEqual([MEMBER_B.id])
 
       // Back on member A the draft is restored in its own context, and only then stored for A.
-      await page.getByLabel('Học viên trong lớp').selectOption(String(MEMBER_A.id))
+      await memberRosterSelect(page).selectOption(String(MEMBER_A.id))
       await expect(box).toHaveValue(draftForA)
       await add.click()
       await expect(page.getByRole('listitem').filter({ hasText: draftForA })).toBeVisible()
@@ -294,7 +320,7 @@ test.describe('C06 coach member profile — real API', () => {
       await expect(page.getByRole('heading', { name: new RegExp(MEMBER_A.name) })).toBeVisible()
       await page.getByPlaceholder(NOTE_PLACEHOLDER).fill(`${marker} cho An`)
       await page.getByRole('button', { name: 'Thêm nhận xét tiến độ' }).click()
-      await page.getByLabel('Học viên trong lớp').selectOption(String(MEMBER_B.id))
+      await memberRosterSelect(page).selectOption(String(MEMBER_B.id))
       await expect(page.getByRole('heading', { name: new RegExp(MEMBER_B.name) })).toBeVisible()
       await expect.poll(async () => (await notesOf(request, tk, MEMBER_A.id)).some((n) => n.content === `${marker} cho An`)).toBe(true)
       // B's list never shows A's note and B stores nothing.
@@ -312,7 +338,7 @@ test.describe('C06 coach member profile — real API', () => {
     const tk = await token(request, SEEDED_ACCOUNTS.coach.email)
     const created = await request.post(`${E2E_API_BASE_URL}/api/members/${MEMBER_A.id}/body-measurements`, {
       headers: { Authorization: `Bearer ${tk}` },
-      data: { measuredOn: '2026-12-07', method: 'SCALE', weightKg: 66.6 },
+      data: { measuredOn: MEASURED_ON, method: 'SCALE', weightKg: 66.6 },
     })
     expect(created.status()).toBe(201)
     const measurementId = ((await created.json()) as { id: number }).id
@@ -320,10 +346,11 @@ test.describe('C06 coach member profile — real API', () => {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await openClassMember(page, MEMBER_A.id)
       await page.getByRole('button', { name: /^Chỉ số cơ thể/ }).click()
-      await page.getByRole('button', { name: 'Sửa', exact: true }).first().click()
+      await expect(measurementRow(page, 66.6)).toHaveCount(1)
+      await measurementRow(page, 66.6).getByRole('button', { name: 'Sửa', exact: true }).click()
       await expect(page.getByTestId('measure-weightKg')).toHaveValue('66.6')
 
-      await page.getByLabel('Học viên trong lớp').selectOption(String(MEMBER_B.id))
+      await memberRosterSelect(page).selectOption(String(MEMBER_B.id))
       await expect(page.getByRole('heading', { name: new RegExp(MEMBER_B.name) })).toBeVisible()
       // No edit mode, no weight carried over; the previous member's rows are gone.
       await expect(page.getByTestId('measure-weightKg')).toHaveValue('')
@@ -354,7 +381,7 @@ test.describe('C06 coach member profile — real API', () => {
     await page.route(`**/api/classes/${FX.classId}/members/${MEMBER_B.id}`, (route) =>
       fail ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Không đọc được hồ sơ.' } }) : route.continue(),
     )
-    await page.getByLabel('Học viên trong lớp').selectOption(String(MEMBER_B.id))
+    await memberRosterSelect(page).selectOption(String(MEMBER_B.id))
     const alert = page.getByRole('alert').filter({ hasText: 'Không đọc được hồ sơ.' })
     await expect(alert).toBeVisible()
     await expect(page.getByRole('heading', { name: new RegExp(MEMBER_A.name) })).toHaveCount(0)

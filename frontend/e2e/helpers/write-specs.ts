@@ -17,6 +17,7 @@ export const SHARED_SPECS = {
   readOnly: [
     'audit-settings-prep.spec.ts',
     'dynamic-rbac-ui.spec.ts',
+    'helpers.spec.ts',
     'member-portal-polish.spec.ts',
     'member-qr.spec.ts',
     'public-auth-shared.spec.ts',

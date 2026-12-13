@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 import { FX } from './support/fixtures.ts'
+import { chooseOption, selectTrigger } from '../helpers/base-ui-select.ts'
 
 /**
  * NEW-2 (C06): the comment timestamp is rendered by the shared Vietnam formatter. The browser time zone is switched per
@@ -29,7 +30,7 @@ for (const zone of ZONES) {
       try {
         await loginCached(page, SEEDED_ACCOUNTS.coach)
         await page.goto('/coach/member-profile')
-        await page.getByLabel('Lớp học').selectOption(String(FX.classId))
+        await chooseOption(selectTrigger(page, 'Lớp học'), FX.className)
         const item = page.getByRole('listitem').filter({ hasText: content })
         await expect(item).toBeVisible()
         const time = item.locator('time')

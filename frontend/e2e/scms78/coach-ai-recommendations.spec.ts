@@ -8,6 +8,8 @@ import {
 } from '../helpers/auth.ts'
 import { createClassPlan, createRecommendation, getPlan, removePlan } from './support/ai.ts'
 import { FX } from './support/fixtures.ts'
+import { chooseOption, selectTrigger } from '../helpers/base-ui-select.ts'
+import { aiClassOption, aiMemberOption, aiTargetPlanSelect, classFilterOption, classFilterSelect, targetPlanOption } from './support/coach-ui.ts'
 
 /**
  * Real-API tests for C05. The backend's AI provider is the built-in mock fallback, so
@@ -56,7 +58,7 @@ async function openNewestRecommendation(page: import('@playwright/test').Page) {
   await page.goto('/coach/ai-recommendations')
   await page.getByRole('button', { name: /^LỊCH SỬ GỢI Ý/ }).click()
   await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).first().click()
-  const target = page.getByLabel(/Kế hoạch đích/)
+  const target = aiTargetPlanSelect(page)
   await expect(target).toBeVisible()
   return {
     target,
@@ -122,16 +124,16 @@ test.describe('C05 AI recommendations — real API', () => {
     page.on('request', (req) => {
       if (req.url().includes('/api/ai/recommendations?')) requests.push(req.url())
     })
-    await page.getByRole('combobox').first().selectOption(String(FX.classId))
+    await chooseOption(classFilterSelect(page), classFilterOption(FX.className))
     await expect.poll(() => requests.some((u) => u.includes(`classId=${FX.classId}`))).toBe(true)
   })
 
   test('a member without AI consent blocks the request with an explanation', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await page.goto('/coach/ai-recommendations')
-    await page.getByLabel('Lớp phụ trách *').selectOption(String(FX.classId))
+    await chooseOption(selectTrigger(page, 'Lớp phụ trách'), aiClassOption(FX.className))
     await page.getByRole('button', { name: /Một học viên/ }).click()
-    await page.getByLabel('Chọn học viên trong lớp *').selectOption(String(FX.linh.id))
+    await chooseOption(selectTrigger(page, 'Chọn học viên trong lớp'), aiMemberOption(FX.linh.name))
     await expect(page.getByTestId('ai-consent-block')).toContainText('chưa đồng ý dùng AI')
     await expect(page.getByRole('button', { name: /GỬI YÊU CẦU GỢI Ý AI/ })).toBeDisabled()
   })
@@ -147,7 +149,7 @@ test.describe('C05 AI recommendations — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       const { target, apply } = await openNewestRecommendation(page)
-      await target.selectOption(String(plan.id))
+      await chooseOption(target, targetPlanOption(plan.title))
       await applyWithConfirmation(apply, page)
       await expect(page.getByText(/Đã đưa vào kế hoạch tập \(v2\)/).first()).toBeVisible()
 
@@ -177,7 +179,7 @@ test.describe('C05 AI recommendations — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       const { target, apply } = await openNewestRecommendation(page)
-      await target.selectOption(String(plan.id))
+      await chooseOption(target, targetPlanOption(plan.title))
       await expect(page.getByTestId('ai-target-range')).toContainText('11/12/2026 – 13/12/2026')
       // The date inputs of a NEW plan are not offered while an existing plan is the target.
       await expect(page.getByText('Hiệu lực từ ngày *')).toHaveCount(0)
@@ -205,7 +207,7 @@ test.describe('C05 AI recommendations — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       const { target, apply } = await openNewestRecommendation(page)
-      await target.selectOption(String(plan.id))
+      await chooseOption(target, targetPlanOption(plan.title))
       await apply.click() // first press: confirmation
       await apply.dblclick() // second press (+ accidental third): only one request may leave
       await expect(page.getByTestId('ai-already-applied')).toContainText(`kế hoạch #${plan.id}`)
@@ -241,7 +243,7 @@ test.describe('C05 AI recommendations — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       const { target, apply } = await openNewestRecommendation(page)
-      await target.selectOption(String(plan.id))
+      await chooseOption(target, targetPlanOption(plan.title))
       const title = page.getByPlaceholder('Nhập tiêu đề kế hoạch tập...')
       await title.fill('Tiêu đề đã sửa trước khi lỗi')
       await applyWithConfirmation(apply, page)
@@ -279,8 +281,8 @@ test.describe('C05 AI recommendations — real API', () => {
         if (calls === 1) await new Promise((r) => setTimeout(r, 1500))
         await route.continue()
       })
-      await target.selectOption(String(planA.id))
-      await target.selectOption(String(planB.id))
+      await chooseOption(target, targetPlanOption(planA.title))
+      await chooseOption(target, targetPlanOption(planB.title))
       await expect(page.getByTestId('ai-target-range')).toContainText('16/12/2026 – 18/12/2026')
       await page.waitForTimeout(2000)
       await expect(page.getByTestId('ai-target-range')).toContainText('16/12/2026 – 18/12/2026')

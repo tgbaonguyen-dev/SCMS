@@ -3,6 +3,8 @@ import { execOwnedSql } from './support/db.ts'
 import { createClassPlan, createRecommendation, removePlan } from './support/ai.ts'
 import { getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
 import { FX } from './support/fixtures.ts'
+import { chooseOption } from '../helpers/base-ui-select.ts'
+import { aiTargetPlanSelect, classFilterOption, classFilterSelect, targetPlanOption } from './support/coach-ui.ts'
 
 /**
  * NEW-7 — C05 history pagination. More than two pages (45 seeded + 1 real recommendation = 46 > 40) on the real backend.
@@ -91,7 +93,7 @@ test.describe('NEW-7 C05 history pagination — real API, 46 recommendations', (
 
       // A successful application refreshes the history (page 1) — the trigger named in the review.
       await cards(page).first().getByRole('button', { name: 'MỞ XEM & DUYỆT' }).click()
-      await page.getByLabel(/Kế hoạch đích/).selectOption(String(plan.id))
+      await chooseOption(aiTargetPlanSelect(page), targetPlanOption(plan.title))
       const apply = page.getByRole('button', { name: /ĐƯA VÀO KẾ HOẠCH TẬP/ })
       await apply.click()
       if (await page.getByTestId('ai-replace-warning').isVisible().catch(() => false)) await apply.click()
@@ -168,7 +170,7 @@ test.describe('NEW-7 C05 history pagination — real API, 46 recommendations', (
     await openHistory(page)
     await expect(cards(page)).toHaveCount(PAGE_SIZE)
 
-    // Page 2 of the UNFILTERED list answers 3 s late; meanwhile the filter is changed to class 1.
+    // Page 2 of the UNFILTERED list answers 3 s late; meanwhile the filter is changed to the fixture class.
     let delayed = true
     await page.route('**/api/ai/recommendations?*', async (route) => {
       const url = new URL(route.request().url())
@@ -179,7 +181,7 @@ test.describe('NEW-7 C05 history pagination — real API, 46 recommendations', (
       return route.continue()
     })
     await loadMore(page).click()
-    await page.getByRole('combobox').first().selectOption(String(FX.classId))
+    await chooseOption(classFilterSelect(page), classFilterOption(FX.className))
     await expect.poll(() => calls.some((c) => c.classId === String(FX.classId) && c.page === 1)).toBe(true)
     await expect.poll(() => calls.some((c) => c.page === 2 && c.classId === null), { timeout: 8000 }).toBe(true)
     await page.waitForTimeout(500)
@@ -192,7 +194,7 @@ test.describe('NEW-7 C05 history pagination — real API, 46 recommendations', (
     await expect(cards(page)).toHaveCount(2 * PAGE_SIZE)
     await expect.poll(() => calls.length, { message: 'the filtered "load more" response was not recorded' }).toBeGreaterThan(before)
     const next = calls.slice(before)
-    expect(next.map((c) => [c.page, c.classId])).toEqual([[2, '1']])
+    expect(next.map((c) => [c.page, c.classId])).toEqual([[2, String(FX.classId)]])
     expect(await shownIds(page)).toEqual(expected.slice(0, 2 * PAGE_SIZE))
   })
 })

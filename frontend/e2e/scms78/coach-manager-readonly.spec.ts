@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { execOwnedSql, setSystemSetting } from './support/db.ts'
+import { setSystemSetting } from './support/db.ts'
+import { resetSessions } from './support/session-state.ts'
 import { createRecommendation } from './support/ai.ts'
 import {
   E2E_API_BASE_URL,
@@ -9,6 +10,9 @@ import {
   trackPageErrors,
 } from '../helpers/auth.ts'
 import { FX, sessionId } from './support/fixtures.ts'
+import { chooseOption, selectTrigger } from '../helpers/base-ui-select.ts'
+import { datePickerTrigger, expectDateValue } from '../helpers/date-picker.ts'
+import { aiTargetPlanSelect, NEW_PLAN_OPTION, pickClass, pickSession } from './support/coach-ui.ts'
 
 /**
  * FR-4.11 (PR #85 review): the Manager is read-only on the Coach screens C05, C06 and the C07 entry points of C03, while
@@ -22,11 +26,6 @@ const LINH = FX.linh
 const CLASS_LABEL = FX.classLabel
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 })
-
-/** Sessions 1-3 are shared with the other session specs, which expect them untouched. */
-function resetSessions() {
-  execOwnedSql('DELETE FROM session_results WHERE session_id IN (:fx_s1, :fx_s2, :fx_s3);\nDELETE FROM attendances WHERE session_id IN (:fx_s1, :fx_s2, :fx_s3);\n')
-}
 
 /** Every write the page sends to the API except authentication housekeeping. */
 function recordWrites(page: Page): string[] {
@@ -64,8 +63,9 @@ test.describe('C05 — AI recommendations', () => {
     await page.getByRole('button', { name: /^LỊCH SỬ GỢI Ý/ }).click()
     await expect(page.getByTestId('ai-history-item').first()).toBeVisible()
     await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).first().click()
-    await expect(page.getByText(/DUYỆT, SỬA HOẶC XÓA BÀI TẬP/)).toBeVisible()
-    await expect(page.getByText(/Lý do:/).first()).toBeVisible()
+    await expect(page.getByText(/Duyệt, sửa hoặc xóa bài tập/i)).toBeVisible()
+    // The reason of each exercise is now labelled "Ghi chú:" (same field, `reason`); the read-only access to it is what is checked.
+    await expect(page.getByText(/Ghi chú:/).first()).toBeVisible()
 
     // No mutation control of the details view is offered.
     await expect(page.getByRole('button', { name: /ĐƯA VÀO KẾ HOẠCH TẬP/ })).toHaveCount(0)
@@ -117,7 +117,7 @@ test.describe('C06 — member profile', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.manager)
       await page.goto('/coach/member-profile')
-      await page.getByLabel('Lớp học').selectOption(String(FX.classId))
+      await chooseOption(selectTrigger(page, 'Lớp học'), FX.className)
       await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
 
       // C07 entry point of the page header.
@@ -149,7 +149,7 @@ test.describe('C06 — member profile', () => {
     }
   })
 
-  test('Coach keeps every authorized C06 control, and the active tab uses the inverse text colour', async ({ page, request }) => {
+  test('Coach keeps every authorized C06 control', async ({ page, request }) => {
     const tk = await coachToken(request)
     const headers = { Authorization: `Bearer ${tk}` }
     const measure = await request.post(`${E2E_API_BASE_URL}/api/members/${AN.id}/body-measurements`, {
@@ -161,17 +161,12 @@ test.describe('C06 — member profile', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await page.goto('/coach/member-profile')
-      await page.getByLabel('Lớp học').selectOption(String(FX.classId))
+      await chooseOption(selectTrigger(page, 'Lớp học'), FX.className)
       await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
       await expect(page.getByRole('button', { name: /Gửi tin \/ BTVN riêng/ })).toBeVisible()
       await expect(page.getByPlaceholder('Viết nhận xét tiến độ cho học viên...')).toBeVisible()
 
-      // WCAG AA / FRONTEND-UI-STANDARD: active orange controls use the dark inverse text (#080808), never white.
-      const notesTab = page.getByRole('button', { name: /^Nhận xét tiến độ \(/ })
-      await expect(notesTab).toHaveCSS('color', 'rgb(8, 8, 8)')
       await page.getByRole('button', { name: /^Chỉ số cơ thể/ }).click()
-      const measuresTab = page.getByRole('button', { name: /^Chỉ số cơ thể \(/ })
-      await expect(measuresTab).toHaveCSS('color', 'rgb(8, 8, 8)')
       await expect(page.getByTestId('measure-weightKg')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Sửa', exact: true }).first()).toBeVisible()
       await expect(page.getByRole('button', { name: 'Xóa', exact: true }).first()).toBeVisible()
@@ -195,8 +190,8 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     const writes = recordWrites(page)
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/coach/sessions')
-    await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
+    await pickClass(page, CLASS_LABEL)
+    await pickSession(page, sessionId(1))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
 
     // The shared workspace stays usable: attendance rows and the Manager lock explanation are there.
@@ -223,8 +218,8 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.manager)
       await page.goto('/coach/sessions')
-      await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-      await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
+      await pickClass(page, CLASS_LABEL)
+      await pickSession(page, sessionId(2))
       await expect(page.getByTestId('attendance-progress')).toBeVisible()
       await page.getByRole('button', { name: 'Tất cả có mặt' }).click()
       await page.getByPlaceholder(/Nhập lý do điều chỉnh điểm danh/).fill('Quản lý điều chỉnh sau hạn chốt')
@@ -247,10 +242,22 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     const writes = recordWrites(page)
     await loginCached(page, SEEDED_ACCOUNTS.receptionist)
     await page.goto('/reception/attendance')
-    await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(3)))
+    await pickClass(page, CLASS_LABEL)
+    await pickSession(page, sessionId(3))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
-    await expect(page.getByRole('button', { name: /BTVN|Thông báo|C07/ })).toHaveCount(0)
+    // The header bell is the user's own notifications, in the layout's top bar, and is not part of C07. It is told apart by WHERE
+    // it is (the top-bar slot of the layout), never by its name: the workspace below is everything else in the content column and
+    // must contain no control at all that mentions BTVN, Thông báo or C07 (compose, send, message tab actions), whatever its name.
+    const bell = page.getByRole('button', { name: 'Thông báo', exact: true })
+    const contentColumn = page.locator('main > div > *')
+    const topBar = contentColumn.filter({ has: bell })
+    const workspace = contentColumn.filter({ hasNot: bell })
+    await expect(bell).toHaveCount(1)
+    await expect(bell).toBeVisible()
+    await expect(topBar, 'the bell sits alone in the top-bar slot').toHaveCount(1)
+    await expect(topBar.getByRole('button'), 'the top bar offers nothing but the bell').toHaveCount(1)
+    await expect(workspace.getByTestId('attendance-progress'), 'the scoped area is the real workspace, not an empty one').toBeVisible()
+    await expect(workspace.getByRole('button', { name: /BTVN|Thông báo|C07/ })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: /^2\. Kết quả buổi/ })).toHaveCount(0)
     await attendanceRow(page, AN.name).getByRole('button', { name: 'Có mặt' }).click()
     await attendanceRow(page, LINH.name).getByRole('button', { name: 'Đi trễ' }).click()
@@ -271,8 +278,8 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     expect(posted.status()).toBe(201)
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await page.goto('/coach/sessions')
-    await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
+    await pickClass(page, CLASS_LABEL)
+    await pickSession(page, sessionId(1))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
     await expect(page.getByRole('button', { name: /^\+ GỬI BTVN/ })).toBeVisible()
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
@@ -313,7 +320,24 @@ test.describe('C05 — AI date defaults follow the Vietnam business date', () =>
     await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).first().click()
     await expect(page.getByLabel(/Kế hoạch đích/)).toBeVisible()
     // An existing plan keeps its own dates; the defaults below apply to a brand-new plan only.
-    await page.getByLabel(/Kế hoạch đích/).selectOption('')
-    await expect(page.getByLabel(/Hiệu lực từ ngày/)).toHaveValue(clamp(vnToday))
+    await chooseOption(aiTargetPlanSelect(page), NEW_PLAN_OPTION)
+    await expectDateValue(datePickerTrigger(page, /Hiệu lực từ ngày/), clamp(vnToday))
+  })
+})
+
+// Kept as its own test, last in the serial file, so that a deviation from the UI standard is reported on its own and does not
+// hide the permission tests above (a failure inside a serial describe skips every test after it).
+test.describe('C06 — active tab text colour', () => {
+  test('the active orange tabs use the inverse text colour of the UI standard', async ({ page }) => {
+    await loginCached(page, SEEDED_ACCOUNTS.coach)
+    await page.goto('/coach/member-profile')
+    await chooseOption(selectTrigger(page, 'Lớp học'), FX.className)
+    await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
+    // WCAG AA / FRONTEND-UI-STANDARD: active orange controls use the dark inverse text (#080808, --color-text-inverse), never white.
+    const notesTab = page.getByRole('button', { name: /^Nhận xét tiến độ \(/ })
+    await expect(notesTab).toHaveCSS('color', 'rgb(8, 8, 8)')
+    await page.getByRole('button', { name: /^Chỉ số cơ thể/ }).click()
+    const measuresTab = page.getByRole('button', { name: /^Chỉ số cơ thể \(/ })
+    await expect(measuresTab).toHaveCSS('color', 'rgb(8, 8, 8)')
   })
 })

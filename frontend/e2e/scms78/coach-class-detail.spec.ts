@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { getSystemSetting, setSystemSetting } from './support/db.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
 import { FX } from './support/fixtures.ts'
+import { expectSelectedText, selectTrigger } from '../helpers/base-ui-select.ts'
+import { expectErrorPage } from '../helpers/error-page.ts'
+import { navEntry } from '../helpers/portal-nav.ts'
+import { classFilterSelect, sessionOption } from './support/coach-ui.ts'
 import {
   FLAGGED_MEMBER,
   GOAL,
@@ -34,7 +38,7 @@ test.describe('C02 My classes', () => {
   test('lists own and substitute classes only and opens a class', async ({ page }) => {
     const pageErrors = trackPageErrors(page)
     await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.getByRole('button', { name: 'Lớp của tôi' }).click()
+    await (await navEntry(page, 'Huấn Luyện', 'Lớp Phụ Trách')).click()
     await expect(page).toHaveURL('/coach/classes')
     const table = page.getByRole('region', { name: 'Danh sách lớp của tôi' })
     await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).toContainText('Phụ trách')
@@ -147,7 +151,7 @@ test.describe('C02 My classes', () => {
     await openClass(page, ids.ownClass, OWN_CLASS)
     await page.locator('main').getByRole('button', { name: 'Kế hoạch tập', exact: true }).click()
     await expect(page).toHaveURL(`/coach/plans?classId=${ids.ownClass}`)
-    await expect(page.locator('main select').first()).toHaveValue(String(ids.ownClass))
+    await expectSelectedText(classFilterSelect(page), OWN_CLASS)
 
     await page.goto(`/coach/classes/${ids.ownClass}`)
     await page.getByRole('button', { name: `Hồ sơ tập luyện của ${FLAGGED_MEMBER}` }).click()
@@ -158,7 +162,7 @@ test.describe('C02 My classes', () => {
     await page.getByRole('button', { name: 'Buổi học (4)' }).click()
     await page.getByRole('button', { name: 'Điểm danh buổi 1' }).click()
     await expect(page).toHaveURL(`/coach/sessions?classId=${ids.ownClass}&sessionId=${ids.ownFirstSession}`)
-    await expect(page.getByLabel('Buổi học')).toHaveValue(String(ids.ownFirstSession))
+    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
   })
 
   test('the owner sends a message with the existing composer and sees it in the class', async ({ page }) => {
@@ -197,9 +201,9 @@ test.describe('C02 My classes', () => {
   test('a class the Coach does not teach is refused and a malformed id is not a class', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await page.goto(`/coach/classes/${FX.foreignClassId}`)
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
+    await expectErrorPage(page, 403)
     await page.goto('/coach/classes/abc')
-    await expect(page.getByText('MÃ LỖI 404')).toBeVisible()
+    await expectErrorPage(page, 404)
   })
 
   test('the class screen does not scroll sideways on a phone', async ({ page }) => {

@@ -3,6 +3,8 @@ import { execOwnedSql } from './support/db.ts'
 import { FX } from './support/fixtures.ts'
 import { createClassPlan, createRecommendation, getPlan, removePlan, type PlanRow } from './support/ai.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { chooseOption } from '../helpers/base-ui-select.ts'
+import { aiTargetPlanSelect, targetPlanOption } from './support/coach-ui.ts'
 
 /**
  * C05 concurrency / context scoping (round 2: NEW-1, NEW-4, NEW-5). Real backend. The apply POST is delayed or the plans GET
@@ -51,7 +53,7 @@ test.describe('C05 AI recommendations — concurrency and context scoping', () =
       })
       await openHistory(page)
       await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).nth(0).click() // B
-      await page.getByLabel(/Kế hoạch đích/).selectOption(String(plan.id))
+      await chooseOption(aiTargetPlanSelect(page), targetPlanOption(plan.title))
       await confirmAndApply(page)
       await expect.poll(() => applyPosts.length).toBe(1)
 
@@ -96,7 +98,7 @@ test.describe('C05 AI recommendations — concurrency and context scoping', () =
       })
       await openHistory(page)
       await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).nth(0).click()
-      await page.getByLabel(/Kế hoạch đích/).selectOption(String(plan.id))
+      await chooseOption(aiTargetPlanSelect(page), targetPlanOption(plan.title))
       await confirmAndApply(page)
       await expect(page.getByTestId('ai-already-applied')).toContainText(`kế hoạch #${plan.id}`)
       await expect(page.getByText(/Đã cập nhật kế hoạch tập lên phiên bản/)).toBeVisible()
@@ -119,7 +121,7 @@ test.describe('C05 AI recommendations — concurrency and context scoping', () =
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await openHistory(page)
       await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).nth(0).click()
-      await page.getByLabel(/Kế hoạch đích/).selectOption(String(plan.id))
+      await chooseOption(aiTargetPlanSelect(page), targetPlanOption(plan.title))
       await expect(page.getByTestId('ai-target-range')).toContainText('10/12/2026 – 14/12/2026')
       const title = page.getByPlaceholder('Nhập tiêu đề kế hoạch tập...')
       await title.fill('Tiêu đề bản nháp của huấn luyện viên')
@@ -175,7 +177,7 @@ test.describe('C05 AI recommendations — concurrency and context scoping', () =
         await loginCached(page, SEEDED_ACCOUNTS.coach)
         await openHistory(page)
         await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).nth(0).click()
-        await page.getByLabel(/Kế hoạch đích/).selectOption(String(plan.id))
+        await chooseOption(aiTargetPlanSelect(page), targetPlanOption(plan.title))
         await expect(page.getByTestId('ai-target-range')).toContainText('10/12/2026 – 14/12/2026')
         const title = page.getByPlaceholder('Nhập tiêu đề kế hoạch tập...')
         await title.fill('Tiêu đề bản nháp của huấn luyện viên')
