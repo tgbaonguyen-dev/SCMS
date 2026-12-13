@@ -27,6 +27,7 @@ import type {
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { addDaysIso, todayIsoVn } from '@/utils/date'
 
 export interface ManagerDashboardPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -36,12 +37,7 @@ export interface ManagerDashboardPageProps {
 type RangeDays = 7 | 14 | 30
 
 function getVnIsoDateOffset(offsetDays: number): string {
-  const now = new Date()
-  const vnToday = new Date(
-    `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })}T00:00:00Z`,
-  )
-  vnToday.setUTCDate(vnToday.getUTCDate() + offsetDays)
-  return vnToday.toISOString().slice(0, 10)
+  return addDaysIso(todayIsoVn(), offsetDays)
 }
 
 function getActionTab(action: ManagerPendingActionItem): Record<string, string> {

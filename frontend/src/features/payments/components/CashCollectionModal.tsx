@@ -38,6 +38,7 @@ export interface CashCollectionModalProps {
 export function CashCollectionModal({ order, prepareOrder, details, blockedMessage, onClose, onCollected }: CashCollectionModalProps) {
   const { showToast } = useToast()
   const [amountInput, setAmountInput] = useState<string>(() => formatVndInput(String(order.amount)))
+  const [note, setNote] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -76,7 +77,10 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
         setCreated(draft)
         id = draft.id
       }
-      const res = await collectCashOrderApi(id, { amountReceived })
+      const res = await collectCashOrderApi(id, {
+        amountReceived,
+        note: note.trim() || undefined,
+      })
       setResult(res)
       onCollected(res)
       showToast({
@@ -160,7 +164,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
             <div className="flex flex-col gap-[8px]">
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
-                  Tiền khách đưa (VND) *
+                  Tiền khách đưa (₫) *
                 </span>
                 <input
                   type="text"
@@ -196,6 +200,21 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                 ))}
               </div>
             </div>
+
+            <label className="flex flex-col gap-[6px]">
+              <span className="font-sans text-[12px] font-medium text-text-secondary">
+                Ghi chú thu tiền (không bắt buộc)
+              </span>
+              <input
+                type="text"
+                maxLength={250}
+                value={note}
+                disabled={isSubmitting}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Ví dụ: Khách thanh toán đủ tại quầy sáng..."
+                className="h-[40px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+              />
+            </label>
 
             {/* Auto-calculated change box */}
             <div className="flex items-center justify-between rounded-[6px] border border-border-default bg-bg-elevated px-[16px] py-[14px]">

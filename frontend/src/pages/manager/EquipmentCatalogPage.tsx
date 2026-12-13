@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import {
@@ -13,7 +13,8 @@ import {
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
-import { createEquipment, getEquipment, listAll, listEquipment, listRooms, updateEquipment } from '@/features/catalog/api/catalogApi'
+import { createEquipment, deleteEquipment, getEquipment, listAll, listEquipment, listRooms, updateEquipment } from '@/features/catalog/api/catalogApi'
+import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
 import { CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { CatalogRecordDialog } from '@/features/catalog/components/CatalogRecordDialog'
 import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
@@ -114,6 +115,8 @@ export function EquipmentCatalogPage() {
   const { showToast } = useToast()
   const list = useCatalogList(listEquipment, {})
   const form = useFormInstance<{ equipmentId?: number }>()
+  const [confirmDelete, setConfirmDelete] = useState<EquipmentDto>()
+  const write = useCatalogMutation()
   // Allocation comes from room records; a failure here leaves the catalog itself usable.
   const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(loadRooms, { auxiliary: true })
@@ -126,9 +129,20 @@ export function EquipmentCatalogPage() {
   }
 
   function saved(title: string) {
+    write.clearError()
     showToast({ variant: 'success', title })
     list.reload()
   }
+
+  const remove = (equipment: EquipmentDto) => void write.run(async () => {
+    try {
+      await deleteEquipment(equipment.id)
+      saved('Đã xóa thiết bị')
+    } catch (failure) {
+      list.reload()
+      throw failure
+    }
+  })
 
   return (
     <>
@@ -142,6 +156,7 @@ export function EquipmentCatalogPage() {
         <InlineBanner variant="warning" title="Chưa tải được số lượng theo phòng"
           description={rooms.resource.message} actionLabel="Thử lại" onAction={rooms.retry} />
       )}
+      <CatalogWriteError message={write.error} />
       <ManagementTable label="Danh mục thiết bị" headers={columns} busy={list.resource.status === 'loading'}
         footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
         {list.data?.items.length ? list.data.items.map((equipment) => {
@@ -168,6 +183,14 @@ export function EquipmentCatalogPage() {
                     icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => form.open({ equipmentId: equipment.id })}
                   />
+                  <TableIconAction
+                    label={`Xóa thiết bị ${equipment.name}`}
+                    aria-label={`Xóa thiết bị ${equipment.name}`}
+                    tone="danger"
+                    disabled={write.pending}
+                    icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setConfirmDelete(equipment)}
+                  />
                 </TableActionGroup>
               </td>
             </tr>
@@ -186,6 +209,19 @@ export function EquipmentCatalogPage() {
             onOutdated={list.reload} onSaved={(title) => { form.close(key); saved(title) }} />
         )
       })()}
+      {confirmDelete && (
+        <CatalogConfirm
+          title={`Xóa thiết bị ${confirmDelete.name}?`}
+          description="Thiết bị sẽ bị xóa khỏi danh mục. Hệ thống không cho phép xóa nếu thiết bị đang gắn trong phòng tập hoặc đã có phiếu báo hỏng."
+          confirmLabel="Xóa thiết bị"
+          onCancel={() => setConfirmDelete(undefined)}
+          onConfirm={() => {
+            const target = confirmDelete
+            setConfirmDelete(undefined)
+            remove(target)
+          }}
+        />
+      )}
     </>
   )
 }

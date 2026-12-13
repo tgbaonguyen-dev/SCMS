@@ -95,7 +95,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
               <img
                 src={resolveCoachAvatar(coach)}
                 alt={coach.fullName}
-                className="h-[140px] w-[140px] shrink-0 rounded-[4px] border border-border-strong object-cover"
+                className="h-[140px] w-[140px] shrink-0 rounded-[4px] border border-border-strong object-cover object-top"
               />
 
               <div className="flex flex-1 flex-col gap-[10px]">

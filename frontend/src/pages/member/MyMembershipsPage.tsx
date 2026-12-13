@@ -184,7 +184,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             Chọn gói thành viên đang bán
           </h2>
           <p className="font-sans text-[13px] text-text-secondary">
-            Đăng ký gói tự tập độc lập với lớp học.{' '}
+            Đăng ký gói thành viên độc lập với lớp học.{' '}
             {isMembershipPurchaseAvailable
               ? 'Thanh toán tự động qua VietQR 24/7.'
               : 'Thanh toán VietQR là tính năng dự kiến, chưa khả dụng; hiện chỉ xem trước được giá và ngày hiệu lực.'}

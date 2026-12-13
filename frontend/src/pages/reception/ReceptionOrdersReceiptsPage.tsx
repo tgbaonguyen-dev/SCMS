@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Ban, Banknote, Download, Eye, Printer } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Ban, Banknote, Download, Eye, FilePenLine, Printer } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -17,6 +17,7 @@ import {
   getReceptionOrdersApi,
   voidReceptionInvoiceApi,
 } from '@/features/payments/api/receptionBillingApi'
+import { AdjustInvoiceModal } from '@/features/payments/components/AdjustInvoiceModal'
 import { CashCollectionModal } from '@/features/payments/components/CashCollectionModal'
 import type {
   ReceptionInvoiceDto,
@@ -85,10 +86,22 @@ export function ReceptionOrdersReceiptsPage({
   const [invoicesTotal, setInvoicesTotal] = useState(0)
   const [isLoadingInvoices, setIsLoadingInvoices] = useState(false)
   const [detailInvoice, setDetailInvoice] = useState<ReceptionInvoiceDto | null>(null)
+  const [adjustTarget, setAdjustTarget] = useState<ReceptionInvoiceDto | null>(null)
   const [voidTarget, setVoidTarget] = useState<ReceptionInvoiceDto | null>(null)
   const [voidReason, setVoidReason] = useState('')
+  const [voidError, setVoidError] = useState<string | null>(null)
   const [isVoiding, setIsVoiding] = useState(false)
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<number | null>(null)
+
+  const voidedOriginalIds = useMemo(
+    () =>
+      new Set(
+        invoices
+          .filter((item) => item.status === 'VOID' && item.originalId != null)
+          .map((item) => Number(item.originalId)),
+      ),
+    [invoices],
+  )
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -215,11 +228,12 @@ export function ReceptionOrdersReceiptsPage({
   const handleConfirmVoid = async () => {
     if (!voidTarget) return
     const reason = voidReason.trim()
-    if (!reason) {
-      setErrorMsg('Vui lòng nhập lý do hủy / điều chỉnh biên nhận.')
+    if (reason.length < 5 || reason.length > 500) {
+      setVoidError('Lý do hủy biên nhận phải từ 5 đến 500 ký tự.')
       return
     }
     setIsVoiding(true)
+    setVoidError(null)
     setErrorMsg(null)
     try {
       const voided = await voidReceptionInvoiceApi(voidTarget.id, { reason })
@@ -232,7 +246,7 @@ export function ReceptionOrdersReceiptsPage({
       setVoidReason('')
       void loadInvoices()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể hủy biên nhận lúc này.')
+      setVoidError(err instanceof Error ? err.message : 'Không thể hủy biên nhận lúc này.')
     } finally {
       setIsVoiding(false)
     }
@@ -553,18 +567,30 @@ export function ReceptionOrdersReceiptsPage({
                                     }}
                                   />
                                 )}
-                                {inv.status === 'ISSUED' && canVoidReceipt && (
-                                  <TableIconAction
-                                    label="Hủy biên nhận"
-                                    aria-label="Hủy biên nhận"
-                                    tone="danger"
-                                    icon={<Ban className="h-4 w-4" aria-hidden="true" />}
-                                    onClick={() => {
-                                      setVoidTarget(inv)
-                                      setVoidReason('')
-                                      setErrorMsg(null)
-                                    }}
-                                  />
+                                {inv.status === 'ISSUED' && canVoidReceipt && !voidedOriginalIds.has(inv.id) && (
+                                  <>
+                                    <TableIconAction
+                                      label="Điều chỉnh biên nhận"
+                                      aria-label="Điều chỉnh biên nhận"
+                                      icon={<FilePenLine className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => {
+                                        setAdjustTarget(inv)
+                                        setErrorMsg(null)
+                                      }}
+                                    />
+                                    <TableIconAction
+                                      label="Hủy biên nhận"
+                                      aria-label="Hủy biên nhận"
+                                      tone="danger"
+                                      icon={<Ban className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => {
+                                        setVoidTarget(inv)
+                                        setVoidReason('')
+                                        setVoidError(null)
+                                        setErrorMsg(null)
+                                      }}
+                                    />
+                                  </>
                                 )}
                               </TableActionGroup>
                             </td>
@@ -645,13 +671,27 @@ export function ReceptionOrdersReceiptsPage({
           </ManagementDialog>
         )}
 
+        {/* Adjust Invoice Modal (POST /api/invoices/{id}/adjust) */}
+        {adjustTarget && (
+          <AdjustInvoiceModal
+            invoice={adjustTarget}
+            onClose={() => setAdjustTarget(null)}
+            onAdjusted={() => {
+              void loadInvoices()
+            }}
+          />
+        )}
+
         {/* Void Invoice Modal (POST /api/invoices/{id}/void) */}
         {voidTarget && (
           <ManagementDialog
             title={`Hủy biên nhận · ${voidTarget.invoiceCode}`}
             compact
             onClose={() => {
-              if (!isVoiding) setVoidTarget(null)
+              if (!isVoiding) {
+                setVoidTarget(null)
+                setVoidError(null)
+              }
             }}
           >
             <div className="flex flex-col gap-[16px]">
@@ -661,14 +701,27 @@ export function ReceptionOrdersReceiptsPage({
                 description="Hệ thống không xóa hay sửa biên nhận cũ mà tạo biên nhận hủy mới trỏ tới biên nhận gốc và ghi nhận vào nhật ký thao tác."
               />
 
+              {voidError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-status-danger/40 bg-status-danger/10 px-3.5 py-2.5 font-sans text-[12.5px] font-medium text-rose-300"
+                >
+                  {voidError}
+                </p>
+              )}
+
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Lý do hủy / điều chỉnh *
+                  Lý do hủy biên nhận *
                 </span>
                 <textarea
                   rows={3}
+                  maxLength={500}
                   value={voidReason}
-                  onChange={(e) => setVoidReason(e.target.value)}
+                  onChange={(e) => {
+                    setVoidReason(e.target.value)
+                    setVoidError(null)
+                  }}
                   placeholder="Ví dụ: Ghi nhầm thông tin khách hàng, lập lại biên nhận mới..."
                   className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
@@ -679,7 +732,10 @@ export function ReceptionOrdersReceiptsPage({
                   type="button"
                   variant="secondary"
                   disabled={isVoiding}
-                  onClick={() => setVoidTarget(null)}
+                  onClick={() => {
+                    setVoidTarget(null)
+                    setVoidError(null)
+                  }}
                 >
                   Quay lại
                 </Button>

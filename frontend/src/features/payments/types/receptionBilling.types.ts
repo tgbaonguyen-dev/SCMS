@@ -42,6 +42,7 @@ export interface ReceptionOrdersQuery extends PaginationQuery {
 
 export interface CollectCashRequest {
   amountReceived: number
+  note?: string
 }
 
 export interface CollectCashResponse {
@@ -81,6 +82,12 @@ export interface ReceptionInvoicesQuery extends PaginationQuery {
 
 export interface VoidInvoiceRequest {
   reason: string
+}
+
+export interface AdjustInvoiceRequest {
+  reason: string
+  payerName?: string
+  content?: string
 }
 
 /* --- R08: Needs Action Queue & Refunds --- */

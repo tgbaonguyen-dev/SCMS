@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Calendar, Clock, MapPin, UserRound } from 'lucide-react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import boxingPhoto from '@/assets/images/class-banner-boxing.png'
-import swimPhoto from '@/assets/images/coach-swimming-hiit.jpg'
-import yogaPhoto from '@/assets/images/coach-yoga-pilates.jpg'
+import heroClassesPhoto from '@/assets/images/hero-classes.jpg'
+import heroCoachesPhoto from '@/assets/images/hero-coaches.jpg'
+import heroPlansPhoto from '@/assets/images/hero-plans.jpg'
+import heroSupportPhoto from '@/assets/images/hero-support.jpg'
 import heroVisual from '@/assets/images/login-visual.png'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
@@ -65,19 +66,19 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Đăng ký qua Email và mã OTP',
     description:
       'Nhập email, xác thực mã 6 số rồi điền mục tiêu tập luyện. Mất khoảng 30 giây để mở tài khoản và xem lịch tập.',
-    imageSrc: heroVisual,
-    imageAlt: 'Không gian tập luyện tại Kinetra Sports Center',
+    imageSrc: heroSupportPhoto,
+    imageAlt: 'Khu vực lễ tân và hỗ trợ học viên tại Kinetra Sports Center',
     metric: '30 giây',
   },
   {
     id: 'choose',
     num: '02',
     label: 'Chọn hình thức',
-    title: 'Gói tự tập và lớp học tách biệt hoàn toàn',
+    title: 'Gói thành viên và lớp học tách biệt hoàn toàn',
     description:
-      'Bạn có thể đăng ký lớp trọn khóa mà không cần mua gói thành viên, hoặc chỉ mua gói tự tập 30, 90 hay 180 ngày. Hệ thống tự kiểm tra trùng lịch và sĩ số phòng.',
-    imageSrc: swimPhoto,
-    imageAlt: 'Khu hồ bơi 25m tại Kinetra Sports Center',
+      'Bạn có thể đăng ký lớp trọn khóa mà không cần mua gói thành viên, hoặc chỉ mua gói thành viên 30, 90 hay 180 ngày. Hệ thống tự kiểm tra trùng lịch và sĩ số phòng.',
+    imageSrc: heroPlansPhoto,
+    imageAlt: 'Khu vực tập tự do dành cho gói thành viên tại Kinetra Sports Center',
     metric: 'Không ép gói',
   },
   {
@@ -87,8 +88,8 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Quét VietQR, nhận biên nhận ngay',
     description:
       'Đơn được giữ chỗ 15 phút để bạn chuyển khoản. Giao dịch được xác nhận tự động qua webhook và xuất biên nhận PDF khổ A5 ngay sau đó.',
-    imageSrc: boxingPhoto,
-    imageAlt: 'Khu tập Boxing tại Kinetra Sports Center',
+    imageSrc: heroClassesPhoto,
+    imageAlt: 'Không gian lớp học nhóm tại Kinetra Sports Center',
     metric: '15 phút giữ chỗ',
   },
   {
@@ -98,8 +99,8 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     title: 'Theo dõi buổi học và tiến độ cùng HLV',
     description:
       'Lịch lớp tự động bỏ qua ngày nghỉ lễ và gửi nhắc trước 2 tiếng. Điểm danh, chỉ số cơ thể và nhận xét sau mỗi buổi đều lưu trong tài khoản của bạn.',
-    imageSrc: yogaPhoto,
-    imageAlt: 'Studio Yoga tại Kinetra Sports Center',
+    imageSrc: heroCoachesPhoto,
+    imageAlt: 'Đội ngũ huấn luyện viên chuyên môn tại Kinetra Sports Center',
     metric: 'Nhắc trước 2h',
   },
 ] as const
@@ -204,7 +205,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </h1>
 
             <p className="max-w-[500px] font-sans text-[15px] leading-[1.6] text-text-secondary sm:text-[16px]">
-              Mua gói tự tập 30, 90, 180 ngày hoặc đăng ký lớp trọn khóa cùng HLV. Hai hình thức
+              Mua gói thành viên 30, 90, 180 ngày hoặc đăng ký lớp trọn khóa cùng HLV. Hai hình thức
               tách biệt, không ràng buộc nhau.
             </p>
 
@@ -425,7 +426,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px]">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <h2 className="font-display text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
-              <span className="text-brand-orange">GÓI HỘI VIÊN</span> TỰ TẬP
+              <span className="text-brand-orange">GÓI THÀNH VIÊN</span> TẠI KINETRA
             </h2>
             <Button
               type="button"

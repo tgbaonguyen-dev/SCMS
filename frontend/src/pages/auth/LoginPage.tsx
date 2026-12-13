@@ -90,7 +90,7 @@ export function LoginPage({ returnTo, onNavigate, onResumeSession }: LoginPagePr
     <AuthSplitLayout
       visualImage={loginVisualImage}
       visualHeading="Kinetra Sports Center"
-      visualDescription="Lịch học, giáo án và gói hội viên của bạn — tất cả trong một nơi."
+      visualDescription="Lịch học, giáo án và gói thành viên của bạn — tất cả trong một nơi."
       topActionLabel="Quay lại Trang chủ"
       onTopAction={() => onNavigate(ROUTES.PUBLIC.HOME)}
       footerNote={

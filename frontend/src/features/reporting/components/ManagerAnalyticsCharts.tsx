@@ -18,6 +18,7 @@ import type {
   MembersReportDto,
   RevenueReportDto,
 } from '@/features/reporting/types/manager.types'
+import { addDaysIso } from '@/utils/date'
 import { formatVnd } from '@/utils/currency'
 
 function formatShortDate(isoDate: string): string {
@@ -35,18 +36,18 @@ function formatCompactVnd(value: number): string {
   return String(value)
 }
 
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
+
 function buildDateAxis(fromDate: string, toDate: string): string[] {
-  const dates: string[] = []
-  const start = new Date(`${fromDate}T00:00:00Z`)
-  const end = new Date(`${toDate}T00:00:00Z`)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
-    return dates
+  if (!DATE_ONLY_RE.test(fromDate) || !DATE_ONLY_RE.test(toDate) || fromDate > toDate) {
+    return []
   }
-  const cursor = new Date(start)
+  const dates: string[] = []
+  let cursor = fromDate
   let guard = 0
-  while (cursor <= end && guard < 90) {
-    dates.push(cursor.toISOString().slice(0, 10))
-    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  while (cursor <= toDate && guard < 90) {
+    dates.push(cursor)
+    cursor = addDaysIso(cursor, 1)
     guard += 1
   }
   return dates

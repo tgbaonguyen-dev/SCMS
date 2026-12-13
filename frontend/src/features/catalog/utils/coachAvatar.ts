@@ -1,5 +1,7 @@
 import coachAvatarDefault from '@/assets/images/coach-avatar-default.png'
+import coachGymBasketball from '@/assets/images/coach-gym-basketball.jpg'
 import coachSwimmingHiit from '@/assets/images/coach-swimming-hiit.jpg'
+import coachTennisTabletennis from '@/assets/images/coach-tennis-tabletennis.jpg'
 import coachYogaPilates from '@/assets/images/coach-yoga-pilates.jpg'
 import type { PublicCoachCardItem } from '@/features/catalog/api/publicApi'
 import { resolveUploadedImageUrl } from '@/lib/uploads/imageUpload'
@@ -14,11 +16,28 @@ export function resolveCoachAvatar(
     return resolveUploadedImageUrl(realUrl) ?? realUrl
   }
   const haystack = `${coach.indexTag} ${coach.sports.join(' ')} ${coach.fullName}`.toLowerCase()
-  if (haystack.includes('yoga') || haystack.includes('pilates')) {
+  if (haystack.includes('yoga') || haystack.includes('pilates') || haystack.includes('hoa')) {
     return coachYogaPilates
   }
-  if (haystack.includes('bơi') || haystack.includes('swim') || haystack.includes('hiit')) {
+  if (
+    haystack.includes('bơi') ||
+    haystack.includes('swim') ||
+    haystack.includes('hiit') ||
+    haystack.includes('minh')
+  ) {
     return coachSwimmingHiit
+  }
+  if (haystack.includes('tennis') || haystack.includes('bóng bàn') || haystack.includes('thảo')) {
+    return coachTennisTabletennis
+  }
+  if (
+    haystack.includes('gym') ||
+    haystack.includes('bóng rổ') ||
+    haystack.includes('thể hình') ||
+    haystack.includes('sức mạnh') ||
+    haystack.includes('nam')
+  ) {
+    return coachGymBasketball
   }
   return coachAvatarDefault
 }

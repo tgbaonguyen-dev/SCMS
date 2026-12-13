@@ -88,6 +88,8 @@ export const createEquipment = (body: EquipmentInput) =>
   httpRequest<EquipmentDto>(EQUIPMENT, { method: 'POST', body })
 export const updateEquipment = (id: number, body: EquipmentInput) =>
   httpRequest<EquipmentDto>(managementRecordPath(EQUIPMENT, id), { method: 'PUT', body })
+export const deleteEquipment = (id: number) =>
+  httpRequest<void>(managementRecordPath(EQUIPMENT, id), { method: 'DELETE' })
 
 export const listCourses = (
   query: ListQuery & { sportId?: number; status?: string },
