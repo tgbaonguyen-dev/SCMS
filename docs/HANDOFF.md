@@ -36,7 +36,7 @@ Cập nhật: 08/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong)
 
 ## 3. Trạng thái hiện tại
 
-Email OTP và biên nhận dùng chung mẫu HTML Kinetra ở SMTP, Pickup và Resend, kèm bản chữ thuần. Khung VietQR ở trang đơn của học viên và lễ tân dùng chung giao diện. PDF biên nhận giữ khổ A5 và làm nổi bật số tiền.
+SMTP, Pickup và Resend dùng mẫu HTML Kinetra kèm bản chữ thuần cho OTP và biên nhận. Email biên nhận và PDF A5 dùng chung dữ liệu thanh toán (UC38). Cấu hình `Email:PortalBaseUrl` bằng địa chỉ HTTPS của cổng học viên để hiện nút xem biên nhận và lịch sử giao dịch. Môi trường Development mặc định dùng `http://localhost:5173`. Khi thiếu địa chỉ hợp lệ, thư hướng dẫn mở mục Biên nhận của tôi. PDF vẫn được đính kèm. Khung VietQR ở trang đơn của học viên và lễ tân dùng chung giao diện.
 
 | Hạng mục | Trạng thái |
 |---|---|
