@@ -45,10 +45,11 @@ After completing any frontend feature, UI/style fix, or bugfix, every contributo
 
 ### Which E2E command to run
 
-- `npm run test:e2e` — the shared specs (`frontend/e2e/*.spec.ts`: smoke, layout, other contributors' flows) against **your running local stack** (`:5012` + `:5173`). It never prepares fixtures or changes data on its own; with no backend on `:5012`, specs that need one are reported as *skipped*, which is not a pass.
+- `npm run test:e2e` — the shared specs (`frontend/e2e/*.spec.ts`: smoke, layout, other contributors' flows) against **your running local stack** (`:5012` + `:5173`). It never prepares fixtures or changes data on its own: the specs that write data (classified in `e2e/helpers/write-specs.ts`) are not loaded, and are run by `npm run test:e2e:all` on the disposable database. With no backend on `:5012`, specs that need one are reported as *skipped*, which is not a pass.
 - `npm run test:e2e:scms78` — the isolated suite in `frontend/e2e/scms78/` (Coach portal `C03`–`C09`, training plans, AI recommendations, `R09`). It needs Docker and `dotnet`, starts its **own** disposable PostgreSQL 17 container, backend (`:5012`) and Vite (`:5173`), and never touches your development database. Ports 5012/5173 must be free (stop your own stack first; the runner never stops processes it did not start). Any skipped test makes it fail.
 - `npm run test:e2e:all` — both suites on that one owned stack (same prerequisites as `test:e2e:scms78`).
 - **Required for Coach/Training changes:** any change to the Coach portal (`frontend/src/pages/coach/`), `frontend/src/features/training/`, `frontend/src/features/ai/`, or the shared session workspace used by `R09` must pass `npm run test:e2e:scms78` (or `test:e2e:all`) in addition to the shared suite. Other frontend changes only need `npm run test:e2e`.
+- `npm run test:e2e:deps` checks `node_modules` against `package-lock.json` (the runner does it first; fix a mismatch with `npm ci`). `npm run test:e2e:infra` runs the regression checks of the runner and of the write guard (`npm run test:e2e:infra:db` additionally applies the fixtures to a throw-away PostgreSQL container and needs Docker). The suite starts only between 03:05 and (23:59 minus a 60-minute budget) Vietnam time; see "Time window" in `e2e/README.md`.
 - Details, safety model and unsupported modes: `frontend/e2e/README.md`.
 
 ## Environment variables

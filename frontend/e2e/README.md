@@ -4,7 +4,7 @@ Two separate suites. They never share fixture preparation.
 
 | Suite | Command | Needs | Mutates data? |
 |---|---|---|---|
-| **Shared** (`smoke.spec.ts`, `sidebar-layout.spec.ts`, specs of other contributors) | `npm run test:e2e` | the normal local stack (`:5012` + `:5173`) with the prerequisites listed below | no fixture preparation |
+| **Shared** (`smoke.spec.ts`, `sidebar-layout.spec.ts`, specs of other contributors) | `npm run test:e2e` | the normal local stack (`:5012` + `:5173`) with the prerequisites listed below | no fixture preparation; the specs that **write** data are not loaded (see "Write safety") |
 | **SCMS-78 integration** (`e2e/scms78/`) | `npm run test:e2e:scms78` | Docker, `dotnet`, **free** ports 5012/5173 | yes, but ONLY inside a disposable database it creates itself |
 | **Both on one owned stack** | `npm run test:e2e:all` (= `node scripts/e2e-scms78.mjs --with-shared`) | as the SCMS-78 suite | as the SCMS-78 suite |
 
@@ -14,9 +14,43 @@ cannot trigger SCMS-78 preparation. The SCMS-78 projects (`scms78-preflight`, `s
 real absolute directory of `playwright.config.ts`, so a checkout directory called `scms-coach-fix` or `coach-x` cannot
 change what runs: verify with `npx playwright test --list`).
 
-The shared audit spec reads G16 and G17 from the running API. On a disposable seeded database,
-set `SCMS_AUDIT_WRITE_E2E=1` to also verify a confirmed settings edit, reload, and audit detail.
-It restores the value through the API. Both changes remain in the append-only audit trail.
+The shared audit spec reads G16 and G17 from the running API. In an owned run (`test:e2e:all`),
+set `SCMS_AUDIT_WRITE_E2E=1` (and `SCMS_PERMISSIONS_E2E_DISPOSABLE=1` for the permission save) to also run the optional write tests:
+a confirmed settings edit, reload, and audit detail. It restores the value through the API. Both changes remain in the
+append-only audit trail. The flags only choose which optional tests run: the write guard (below) still proves that the
+database is the runner's disposable one, and fails the test on any other stack.
+
+## Write safety (what may write, and where)
+
+Every shared spec is classified in `e2e/helpers/write-specs.ts` as `readOnly`, `writes` or `mixed`; `playwright.config.ts`
+refuses to load when a spec is unclassified or listed twice.
+
+| Class | Meaning | `npm run test:e2e` (your stack) | Owned run (`test:e2e:all`, `-- --shared-only <file>`) |
+|---|---|---|---|
+| `readOnly` | no **business** data is written: every mutating call is intercepted (`route.fulfill`). Signing in still writes `refresh_tokens` and the login metadata of `users`, so this is business-read-only, not database-read-only | runs | runs |
+| `writes` | changes data (for example `qa-ui-gaps.spec.ts`: soft-deletes equipment and adjusts an invoice, both append-only in the audit trail) | **not loaded** (the config prints how many files were left out) | runs, after `installWriteGuard()` |
+| `mixed` | reads on any stack, part of it writes | the write part skips (or fails closed) | the write part runs, after the guard |
+
+`e2e/helpers/write-guard.ts` is the guard (`installWriteGuard()` registers a `beforeAll` and a `beforeEach`; both call
+`ensureOwnedStack()` in `e2e/helpers/stack-guard.ts`). A write test may run only when the runner started it (`SCMS78_E2E=1`) **and**
+the whole chain is proven to be the runner's own stack:
+
+* the PostgreSQL container carries the label of this run id and its id equals the one the runner recorded in `stack.json`;
+* the database holds this run's ownership marker (younger than 6 hours);
+* `E2E_API_BASE_URL` is `http://localhost|127.0.0.1|[::1]:5012` (scheme, host, port; no credentials, path, query or redirect);
+* the processes listening on `:5012` and `:5173` are the pid + start time pairs the runner recorded (`ss`/`lsof`, IPv4 and IPv6; no
+  tool, an unknown pid or a foreign listener fails the check, it is never replaced by "the URL answers 200");
+* the page served by Vite carries the same API base URL (`import.meta.env.VITE_API_BASE_URL` in `/src/config/env.ts`), so the
+  browser also talks to the owned API;
+* the API answers as the owned database: a probe user with a unique e-mail per probe is written into that database and must sign in
+  through the API.
+
+The result is cached for 30 seconds, but **before every use** a cheap fingerprint (the two listeners and the container id) is compared;
+any change (a restarted or replaced listener, a recreated container) forces the full verification again. Concurrent callers share one
+in-flight verification, and a failure is never cached. A boolean, a database name or an environment variable alone is never accepted;
+a failed check fails the test, it does not skip it. To add a spec, put it in one list of `write-specs.ts`; `npm run test:e2e:infra`
+checks that the lists match the files **found by the same recursive discovery Playwright uses** (an unclassified spec in a nested
+folder fails the check, and `e2e/scms78/` is excluded explicitly), and that every `writes`/`mixed` spec calls the guard.
 
 ## Which command when (prerequisites and unsupported modes)
 
@@ -46,33 +80,116 @@ database. The runner-owned database applies `manager-prep.sql` itself, so `test:
 
 ## How `npm run test:e2e:scms78` isolates itself
 
-`scripts/e2e-scms78.mjs` provisions and owns the whole stack:
+`scripts/e2e-scms78.mjs` provisions and owns the whole stack. Before anything is created it stops (exit 2, nothing provisioned) when:
+Docker or `dotnet` is unusable; `node_modules` does not match `package-lock.json` (see "Dependency preflight"); `appsettings.Local.json`
+or the User Secrets of the API contain a key the runner cannot isolate (key names only are printed); `:5012` or `:5173` is busy
+on IPv4 or IPv6 loopback. Then:
 
-1. a new `postgres:17` container `scms78-e2e-<runId>` (label `scms78-e2e.owner=<runId>`) on a random loopback port;
-2. schema `docs/db/v1.5-2026-12-09/schema.sql` + `docs/db/seed-dev.sql` loaded into a brand-new database
-   `scms78_e2e_<runId>`, a marker table `_scms78_e2e_owner(run_id, created_at)`, and `manager-prep.sql` (applied by the runner
-   itself to this database it has just created);
-3. a test backend started by the script, connected only to that database (`:5012`), and the Vite dev server (`:5173`);
-4. Playwright (its own process group, an owned child) with `SCMS78_E2E=1`, `SCMS78_RUN_ID`, `SCMS78_PG_CONTAINER`, `SCMS78_PG_DB`,
-   `SCMS78_PG_USER`.
+1. a new `postgres:17` container `scms78-e2e-<runId>` (label `scms78-e2e.owner=<runId>`) on a random port published on
+   `127.0.0.1` only. Its identity is verified (name, label, image, the single loopback port binding) and so is the database
+   (`current_database()` equals the name chosen for this run and it has no tables yet) **before** the schema is loaded;
+2. schema `docs/db/v1.5-2026-12-09/schema.sql` + `docs/db/seed-dev.sql` loaded into that brand-new database
+   `scms78_e2e_<runId>`, a marker table `_scms78_e2e_owner(run_id, created_at)`, and `manager-prep.sql`;
+3. the fixture entities resolved by business identity into `<run dir>/fixture-manifest.json` (see "Fixture identities");
+4. a test backend started by the script with a pinned environment (see "External services") connected only to that database
+   (`:5012`), and the Vite dev server (`:5173`); each must answer, be alive, and be the process this run started (the listener
+   is attributed to the runner's own process tree by pid + start time; see "Stack identity"). The runner then checks that the page
+   served by Vite was built against `http://localhost:5012` and writes `<run dir>/stack.json` (the container id and the
+   listener identities) for the guards inside Playwright;
+5. Playwright (its own process group, an owned child) with `SCMS78_E2E=1`, `SCMS78_RUN_ID`, `SCMS78_PG_CONTAINER`, `SCMS78_PG_DB`,
+   `SCMS78_PG_USER`, `SCMS78_FIXTURE_MANIFEST`, `E2E_MAIL_PICKUP_DIR`. Inherited `E2E_*`, `SCMS78_*`, `VITE_*` and `PG*`
+   variables are dropped first, so a variable of your shell cannot aim the specs at another stack.
+
+Logs of the backend and Vite, the pickup mailbox, the manifest and the Playwright/PostgreSQL logs live in a private run directory
+(`$SCMS78_RUN_ROOT`, default the system temp directory; never inside tracked source). It is removed after a green run and kept after a
+failure (or with `SCMS78_KEEP_RUN_DIR=1`). `SCMS78_PG_LOG_STATEMENTS=mod` additionally logs every data-changing SQL statement.
 
 You cannot point the suite at another database: the connection variables are set by the runner for its own container.
+
+## Stack identity (what "the owned stack" means) and refused options
+
+One chain must hold from the browser to the database: Playwright -> Vite (`:5173`) -> API (`:5012`) -> the runner's PostgreSQL.
+Every URL is validated as `http` on `localhost`, `127.0.0.1` or `[::1]` with the expected port, without credentials, path, query or
+redirect (`scripts/lib/stack-identity.mjs`); the scms78 preflight applies the same checks as the shared write guard, and
+`playwright.config.ts` validates `baseURL` when `SCMS78_E2E=1`. `PLAYWRIGHT_TEST_BASE_URL` is removed from the Playwright environment.
+
+Listener attribution (`scripts/lib/listeners.mjs`) is **fail-closed**: it needs `ss` or `lsof`; with neither, with a listener whose pid
+cannot be read, or with a listener outside the runner's process tree (pid + start time), the check fails. There is no fallback to
+"the port answers HTTP 200". The runner never signals a process it did not start.
+
+The runner refuses Playwright options that could leave the stack or skip the preflight: `--config/-c`, `--project`, `--no-deps`,
+`--workers/-j`, `--fully-parallel`, `--ui*`, `--debug`, `--base-url`, `--pass-with-no-tests`, `--tsconfig`, `--test-list*`. Test files,
+`--grep` and `--reporter` are still accepted. The verification-only hooks `--simulate=no-backend|backend-db-mismatch|dirty-state`
+exist for the infrastructure checks and use the same disposable resources.
+
+## Time window
+
+Sessions #1-#3 are lessons of today at 00:00-03:00 and attendance is editable until the 23:59 cutoff of that day. The runner therefore
+does **not** wait for midnight (the old 12-minute margin was shorter than the 36-minute suite, and a wait is unbounded). It starts only
+between **03:05 and 23:59 minus the run budget** (Vietnam time), refuses outside it with the time to retry, and marks the run INVALID
+if the Vietnam date changes while it runs. The budget is 60 minutes by default; set `SCMS78_RUN_BUDGET_MINUTES` (whole number, 10 to
+240) to change it. Consequence: the suite cannot start between about 22:59 and 03:05.
+
+## Checks of the infrastructure itself
+
+* `npm run test:e2e:infra` (114 unit and static checks, no Docker): isolation, listeners, stack identity, ownership cache, day
+  boundary, classification (recursive, with negative tests), fixtures.
+* `npm run test:e2e:infra:db` (17 checks, needs Docker): applies the fixtures to a throw-away `postgres:17` container, including the
+  guard failures (no mutation, a real error, rolled back), same-name decoys for the identity lookup, and the realistic sessions
+  under the enabled EXCLUDE constraints.
+
+## Dependency preflight
+
+`npm run test:e2e:deps` (also the first step of the runner) compares `node_modules` with `package-lock.json`: lockfile and `package.json`
+agree, every non-optional locked package is installed with the locked version (optional, platform-specific ones only when
+installed), and Node.js satisfies the `engines` of Vite, Playwright and TypeScript. File timestamps are never used. On a mismatch it
+prints the offending packages and the fix, **`npm ci` run by you in `frontend/`**; the runner never installs or upgrades anything.
+
+## External services of the backend under test
+
+The runner pins, through the environment of the backend it starts (environment variables win over `appsettings.Local.json` and User
+Secrets, see `Program.cs`): `Email__Mode=Pickup` with `Email__PickupDirectory` in the run directory, `PayOs__Mode=Fake`,
+`Gemini__ApiKey` empty (the mock AI client), `CenterJobs__Enabled=false`, `PaymentJobs__Enabled=false`, and empty values for every
+secret-bearing key of those sections. Inherited variables of those sections (any case, `__` or `:` form), `DATABASE_URL`,
+`RAILWAY_*` and `ASPNETCORE_*` are removed first. `HTTP(S)_PROXY` points at a closed local port as a backstop for unexpected HTTP
+clients (it does not cover SMTP, which is excluded by `Pickup`). Right before the backend starts, `assertBackendEnvIsolated` checks the
+whole environment and refuses to start otherwise. Nothing prints a configuration value.
+
+**Writable paths are pinned too.** `Uploads__RootPath`, `DataProtection__KeysPath` and `Email__PickupDirectory` are set to three
+distinct directories inside the private run directory (data-protection keys use the ephemeral provider under Development + Pickup,
+the pinned path is a second barrier). `RAILWAY_VOLUME_MOUNT_PATH` is removed (it would auto-wire both onto a volume). The check refuses
+a path outside the run directory, a path shared by two roles, and an inherited colon-form or differently cased key. Proof, with the
+real `Program.cs` and decoy directories: `docs/decisions/claude/artifacts-phase1/logs-remediation/cr02-effective-config-probe.txt`
+(hostile environment, hostile `appsettings.Local.json` and hostile User Secrets all end up in the run directory; the same inputs
+without the pins create the decoy directory).
+
+## Fixture identities
+
+Numeric ids come from the seed's insert order, so nothing hard-codes them. `fixtures/_identity.sql` locates what the suite needs by
+business identity: coaches `coach.minh` / `coach.hoa` (e-mail + role `COACH`), students `member.an` / `member.linh` (e-mail + role
+`MEMBER` + member codes `HV00001` / `HV00002`), the class "Bơi Ếch Cơ Bản K01" (name + course + sport + coach), its room and swim
+equipment, a class of another coach, a finished class without plans, and sessions #1-#4 of the class (`class_id` + `seq_no`). A missing or
+ambiguous identity stops the run with a message that names it. Each business identity is resolved **once** into a temporary table; every
+later lookup in the same transaction reuses those ids, so a decoy with the same name cannot be picked by a second query. The runner writes the result to the manifest; specs read it through
+`e2e/scms78/support/fixtures.ts` (`FX`, `sessionId(n)`), SQL fixtures use the psql variables `:fx_class_id`, `:fx_coach_id`,
+`:fx_an_id`, `:fx_linh_id`, `:fx_s1`..`:fx_s4`. The preflight re-resolves everything from the database and fails if it differs from the manifest.
 
 ### Where each safety check lives (three different layers)
 
 | Layer | Who performs it | What it checks |
 |---|---|---|
 | **1. Runner ownership** | `scripts/e2e-scms78.mjs` and `e2e/scms78/preflight.setup.ts` | the runner created the container (name = `scms78-e2e-<runId>`, label = run id) and the database (`scms78_e2e_<runId>`); ports 5012/5173 were free; serial execution; no `test.skip`/`fixme` in mandatory specs; `/health/ready`; an **identity probe**: a throw-away user written into the owned database must log in through the backend, which proves the backend uses that very database, before any fixture runs. |
-| **2. Guard SQL prepended by the TypeScript infrastructure** | `e2e/scms78/support/db.ts` (`assertOwned`, `OWNER_GUARD`, `runGuardedSql`, `prepareFixtures`) | every destructive statement sent from tests or the preflight is prefixed with `OWNER_GUARD` (the marker row of **this** run id must exist and be younger than 6 hours, otherwise the statement fails with a division by zero) and, for ad-hoc SQL, with `_guard.sql` (seed-shape check + flag). Container label and marker are verified again right before. |
-| **3. Standalone fixture `.sql` files** | the files in `e2e/scms78/fixtures/` themselves | **only** a `disposable_test_db` psql flag and a seed-shape check (class 1 = *Bơi Ếch Cơ Bản K01* of coach 2). They contain **no** ownership/marker/container check: layer 2 supplies it. |
+| **2. Guard SQL prepended by the TypeScript infrastructure** | `e2e/scms78/support/db.ts` (`assertOwned`, `OWNER_GUARD`, `runGuardedSql`, `prepareFixtures`) | every destructive statement sent from tests or the preflight is prefixed with `OWNER_GUARD` (the marker row of **this** run id must exist and be younger than 6 hours, otherwise the statement fails with a division by zero) and then with `_identity.sql` (resolves the fixture entities by business identity, see "Fixture identities"). Container label and marker are verified again right before. |
+| **3. Standalone fixture `.sql` files** | the files in `e2e/scms78/fixtures/` themselves | a **fail-closed refusal**: each file raises a real SQL error (`RAISE EXCEPTION`, never `\quit`) unless it runs inside the guarded transaction (`scms78_fixture_tx`) and after `_identity.sql`. They carry no ownership check of their own: layer 2 supplies it in the same transaction. |
 
-Consequences: a valid-looking name or a flag is never enough at layers 1–2, and a pre-existing database (for example
-`scms_dev`) has no marker, so the infrastructure refuses to run anything on it. **Layer 3 alone is weak**: a fixture file executed
-by hand with `-v disposable_test_db=1` would pass its own checks on any seed-shaped database and then delete and rewrite
-rows. The fixture files are therefore not a CLI: never run them manually, on any database. The only supported entry points
-are the runner and `e2e/scms78/support/db.ts`.
+Consequences: a valid-looking name or a flag is never enough at layers 1-2, and a pre-existing database (for example
+`scms_dev`) has no marker, so the infrastructure refuses to run anything on it. The fixture files are not a CLI: executed by hand
+(with or without any `-v` flag) they stop with an error before changing a row, because the transaction flag and the resolved
+identities are missing. `prepareFixtures` composes `BEGIN`, the owner guard, `_identity.sql`, the parts and `COMMIT` into one psql
+script with `ON_ERROR_STOP`, so a failing guard or fixture leaves no partial change. The only supported entry points are the runner
+and `e2e/scms78/support/db.ts`.
 
-A deliberately forged container label plus a fresh marker row would still pass layer 1–2; that cannot happen by accident to a
+A deliberately forged container label plus a fresh marker row would still pass layer 1-2; that cannot happen by accident to a
 database you already have, and the runner never reuses an existing database.
 
 ### Interruption and cleanup
@@ -86,20 +203,26 @@ only if they still carry the label the runner gave them. Cleanup is idempotent (
 interruption nothing new is started. `kill -9` of the runner cannot be handled: leftover containers can be found with
 `docker ps --filter label=scms78-e2e.owner` (label `scms78-e2e.runner-pid` names the dead runner).
 
-## Fixtures (`e2e/scms78/fixtures/`, applied in this order by the preflight, all idempotent)
+## Fixtures (`e2e/scms78/fixtures/`, applied in this order by the preflight, all idempotent, in one transaction)
 
-`manager-prep.sql` (clears forced password change for seeded users) → `c05-ai-prep.sql` (AI rows) → `c04-plans-prep.sql`
-(class 1 plans: exactly one CLASS and one MEMBER plan with known content) → `c03-session-prep.sql` (members, attendance cutoff
-`23:59`, sessions 1-3 at the start of today in Vietnam time, session 4 tomorrow) → `c06-note-prep.sql` (a 25h-old note).
-The runner waits for the next Vietnam day when fewer than 12 minutes remain before the cutoff. Nothing depends on seed
-plans that happen to survive.
+`manager-prep.sql` (clears a forced password change, if any, for the seeded accounts; located by e-mail) -> `c05-ai-prep.sql` (AI rows;
+An consented, Linh not) -> `c04-plans-prep.sql` (plans of the fixture class: exactly one CLASS and one MEMBER plan with known content) ->
+`c03-session-prep.sql` (exactly two active students: Linh is enrolled and the other seeded enrolments of the class are set to
+`CANCELLED`; attendance cutoff `23:59`; sessions #1-#3 are three consecutive **60-minute** lessons of today in Vietnam time
+(00:00-01:00, 01:00-02:00, 02:00-03:00) and session #4 is a 60-minute lesson at 10:00 on the first later day on which neither its
+room nor its coach has another session at that time) -> `c06-note-prep.sql` (a 25h-old note). The room and coach EXCLUDE constraints
+of the schema stay enabled; they, not the fixture, reject a colliding slot, and then the whole transaction is rolled back.
+
+Because #1-#3 belong to the early hours of today, a run is only valid between **03:05 and 23:59 minus the run budget** in Vietnam time
+(see "Time window"). Nothing depends on seed plans that happen to survive. The cancelled enrolments of the three other seeded students
+do not matter to the shared specs (none reads the roster of this class, and in `test:e2e:all` the shared project runs first).
 
 Specs that change shared fixture data restore it: `coach-session-switch-safety.spec.ts` clears attendance/results of sessions 1-3
 before and after each test, `coach-ai-history-pagination.spec.ts` clears all AI rows around its tests.
 
 ## Rules
 
-* Serial only (`workers: 1`, `fullyParallel: false`); `--workers=N>1` or `--fully-parallel` fails the preflight with an explicit message.
+* Serial only (`workers: 1`, `fullyParallel: false`); the runner refuses `--workers`/`-j` and `--fully-parallel`, and the preflight fails if the configuration is changed.
 * No mandatory test may skip: the preflight fails when a `coach-*.spec.ts` contains `test.skip` / `fixme`, and the runner fails a
   run that reports any skipped or flaky test. (This is separate from the baseline shared specs, which skip when no backend answers.)
 * Prerequisites that are missing fail with a message that says what to do; they never turn into skips.
@@ -108,9 +231,12 @@ before and after each test, `coach-ai-history-pagination.spec.ts` clears all AI 
   with no SCMS-78 preparation at all (still on the owned stack).
 * Verification-only hooks (never use for real runs): `--simulate=no-backend`, `--simulate=backend-db-mismatch`,
   `--simulate=dirty-state`.
+* `npm run test:e2e:infra` runs the regression checks of the infrastructure itself (`scripts/lib/*.test.mjs`): the dependency
+  preflight, the environment isolation (unsafe configuration is rejected), the write classification (recursive) and the "no
+  hard-coded ids" rule; `npm run test:e2e:infra:db` applies the fixtures to a throw-away PostgreSQL container (needs Docker).
 * The AI daily quota is 20 per coach; a fresh database per run keeps the suite repeatable.
 
 ## Adding a spec
 
 Specs that need the SCMS-78 fixtures go in `e2e/scms78/` (file name `coach-*.spec.ts` by convention). Specs that must run in
-the standard workflow go in `e2e/` and must not assume fixtures. Import shared helpers from `e2e/helpers/auth.ts`.
+the standard workflow go in `e2e/` (any depth) and must not assume fixtures; classify every one in `e2e/helpers/write-specs.ts`. Import shared helpers from `e2e/helpers/auth.ts`.
