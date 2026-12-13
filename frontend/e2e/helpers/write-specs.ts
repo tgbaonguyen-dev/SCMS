@@ -1,17 +1,17 @@
 /**
- * Which shared specs (e2e/*.spec.ts) may write data. This list is the single place that decides it, and
+ * Which shared specs (every spec file under e2e/specs/ except e2e/specs/integration/) may write data. This list is the single place that decides it, and
  * playwright.config.ts refuses to load when a spec file is missing from it: a new spec cannot slip in unclassified.
  *
  *   readOnly  never changes business data (logging in creates a refresh token and is not counted as a write; every
  *             mutating call of these specs is intercepted with page.route / route.fulfill). Runs on any stack.
- *   writes    changes data. Excluded from every run that is not an owned run (scripts/e2e-scms78.mjs); inside an owned
+ *   writes    changes data. Excluded from every run that is not an owned run (e2e/runner.mjs); inside an owned
  *             run it calls installWriteGuard() so that ownership is verified again before the first test.
  *   mixed     reads on any stack, but part of it writes: those parts are guarded inside the file with
  *             installWriteGuard / requireDisposableStack (and skip, or fail closed, outside an owned run).
  *
  * To add a spec: put it in exactly one list. A spec that calls request.post/put/patch/delete (other than login), or
  * clicks a button that saves/deletes for real (no route.fulfill in front of it), is `writes` or `mixed`.
- * scripts/lib/write-specs.test.mjs enforces the list against the files and the guard calls.
+ * e2e/lib/write-specs.test.mjs enforces the list against the files and the guard calls.
  */
 export const SHARED_SPECS = {
   readOnly: [
@@ -46,7 +46,7 @@ export const SHARED_SPECS = {
 export const WRITE_SPEC_FILES: readonly string[] = SHARED_SPECS.writes
 export const ALL_CLASSIFIED_SPECS: readonly string[] = [...SHARED_SPECS.readOnly, ...SHARED_SPECS.writes, ...SHARED_SPECS.mixed]
 
-/** File names under e2e/ that are not classified (empty when the list is complete and has no stale entries). */
+/** File names under e2e/specs/ that are not classified (empty when the list is complete and has no stale entries). */
 export function classificationProblems(specFilesInE2eDir: readonly string[]): string[] {
   const problems: string[] = []
   for (const file of specFilesInE2eDir) {

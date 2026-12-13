@@ -1,5 +1,5 @@
 /**
- * Calendar arithmetic of the date picker helper (pure, no Playwright, unit-tested by scripts/lib/e2e-helpers.test.mjs).
+ * Calendar arithmetic of the date picker helper (pure, no Playwright, unit-tested by e2e/lib/e2e-helpers.test.mjs).
  * Dates are ISO calendar dates `YYYY-MM-DD`; no time zone is involved anywhere.
  */
 

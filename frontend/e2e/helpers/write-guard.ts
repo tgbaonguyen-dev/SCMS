@@ -5,7 +5,7 @@ import { ensureOwnedStack } from './stack-guard.ts'
  * Fail-closed guard for every spec that WRITES data (inserts, updates, deletes, append-only audit rows).
  *
  * A write is allowed only when ALL of these hold, verified here and not merely declared by a variable:
- *   1. the run was started by scripts/e2e-scms78.mjs (SCMS78_E2E=1 and the run id/container/database it exports);
+ *   1. the run was started by e2e/runner.mjs (SCMS_E2E_OWNED=1 and the run id/container/database it exports);
  *   2. the PostgreSQL container carries the label of THIS run id and the database contains the ownership marker row
  *      of this run younger than 6 hours (`assertOwned`: docker inspect + a guarded query);
  *   3. the whole path Playwright -> Vite -> API -> owned PostgreSQL is the one the runner started (./stack-guard.ts: loopback
@@ -18,7 +18,7 @@ import { ensureOwnedStack } from './stack-guard.ts'
  * optional passes `whenNotOwned: 'skip'` to skip them explicitly instead. Which spec files write is declared in
  * ./write-specs.ts; playwright.config.ts keeps the `writes` files out of runs that are not owned.
  */
-export const OWNED_RUN = process.env.SCMS78_E2E === '1'
+export const OWNED_RUN = process.env.SCMS_E2E_OWNED === '1'
 
 export interface WriteGuardOptions {
   /** What to do when the run is not an owned run: fail closed (default) or skip the tests explicitly. */
@@ -26,8 +26,8 @@ export interface WriteGuardOptions {
 }
 
 const NOT_OWNED_MESSAGE =
-  'This test writes data. It runs only on the disposable stack of scripts/e2e-scms78.mjs ' +
-  '(npm run test:e2e:all, or npm run test:e2e:scms78 -- --shared-only <file>), never against a development database.'
+  'This test writes data. It runs only on the disposable stack of e2e/runner.mjs ' +
+  '(npm run test:e2e:all, or npm run test:e2e:integration -- --shared-only <file>), never against a development database.'
 
 /** Inline form, for a test that has the `request` fixture: call it before the first write. */
 export async function requireDisposableStack(_request?: APIRequestContext, options: WriteGuardOptions = {}): Promise<void> {

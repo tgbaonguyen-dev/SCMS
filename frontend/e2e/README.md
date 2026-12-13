@@ -1,18 +1,39 @@
 # Playwright E2E
 
+## Layout (all E2E source lives under `frontend/e2e/`; `package.json` and `package-lock.json` stay in `frontend/`)
+
+```
+frontend/e2e/
+  specs/              shared specs (*.spec.ts); specs/integration/ = the integration project + preflight.setup.ts
+  fixtures/           SQL fixtures of the integration suite (applied only by the runner / helpers/integration/db.ts)
+  helpers/            test helpers (Base UI Select, DatePicker, auth, guards, mail, ...); helpers/integration/ = support of the
+                      integration specs; helpers/harness/ = the test-only page of helpers.spec.ts
+  lib/                runner libraries and the regression tests of the E2E infrastructure (*.test.mjs, lib/db/ needs Docker)
+  runner.mjs          owns the disposable stack (PostgreSQL container, backend, Vite) and runs Playwright
+  playwright.config.ts   projects: chromium (shared), integration-preflight, integration (owned runs only)
+  tsconfig.json       type-check of everything above (referenced from frontend/tsconfig.json)
+```
+
+Official entry points (run from `frontend/`): `npm run test:e2e`, `test:e2e:ui`, `test:e2e:headed`, `test:e2e:integration`,
+`test:e2e:all`, `test:e2e:deps`, `test:e2e:infra`, `test:e2e:infra:db`. Playwright needs the config explicitly:
+`npx playwright test --config e2e/playwright.config.ts --list`. Reports and traces stay in `frontend/test-results/` and
+`frontend/playwright-report/` (git-ignored). The suite was introduced under Jira SCMS-78 and is named by function now; the old names
+(`SCMS78_*` variables, `scms78-e2e*` containers, `test:e2e:scms78`, `scripts/e2e-scms78.mjs`) are not accepted any more: a leftover `SCMS78_*`
+variable stops the runner and the Playwright config with an explicit error.
+
 Two separate suites. They never share fixture preparation.
 
 | Suite | Command | Needs | Mutates data? |
 |---|---|---|---|
 | **Shared** (`smoke.spec.ts`, `sidebar-layout.spec.ts`, specs of other contributors) | `npm run test:e2e` | the normal local stack (`:5012` + `:5173`) with the prerequisites listed below | no fixture preparation; the specs that **write** data are not loaded (see "Write safety") |
-| **SCMS-78 integration** (`e2e/scms78/`) | `npm run test:e2e:scms78` | Docker, `dotnet`, **free** ports 5012/5173 | yes, but ONLY inside a disposable database it creates itself |
-| **Both on one owned stack** | `npm run test:e2e:all` (= `node scripts/e2e-scms78.mjs --with-shared`) | as the SCMS-78 suite | as the SCMS-78 suite |
+| **E2E integration** (`e2e/specs/integration/`) | `npm run test:e2e:integration` | Docker, `dotnet`, **free** ports 5012/5173 | yes, but ONLY inside a disposable database it creates itself |
+| **Both on one owned stack** | `npm run test:e2e:all` (= `node e2e/runner.mjs --with-shared`) | as the integration suite | as the integration suite |
 
 `npm run test:e2e` never creates, deletes or reconfigures anything: selecting `smoke.spec.ts` or `sidebar-layout.spec.ts`
-cannot trigger SCMS-78 preparation. The SCMS-78 projects (`scms78-preflight`, `scms78`) are only defined when
-`SCMS78_E2E=1`, which only the runner sets, and the `chromium` project ignores everything under `e2e/scms78/` (matched on the
-real absolute directory of `playwright.config.ts`, so a checkout directory called `scms-coach-fix` or `coach-x` cannot
-change what runs: verify with `npx playwright test --list`).
+cannot trigger integration preparation. The integration projects (`integration-preflight`, `integration`) are only defined when
+`SCMS_E2E_OWNED=1`, which only the runner sets, and the `chromium` project ignores everything under `e2e/specs/integration/` (matched on the
+real absolute directory of `e2e/playwright.config.ts`, so a checkout directory called `scms-coach-fix` or `coach-x` cannot
+change what runs: verify with `npx playwright test --config e2e/playwright.config.ts --list`).
 
 The shared audit spec reads G16 and G17 from the running API. In an owned run (`test:e2e:all`),
 set `SCMS_AUDIT_WRITE_E2E=1` (and `SCMS_PERMISSIONS_E2E_DISPOSABLE=1` for the permission save) to also run the optional write tests:
@@ -32,7 +53,7 @@ refuses to load when a spec is unclassified or listed twice.
 | `mixed` | reads on any stack, part of it writes | the write part skips (or fails closed) | the write part runs, after the guard |
 
 `e2e/helpers/write-guard.ts` is the guard (`installWriteGuard()` registers a `beforeAll` and a `beforeEach`; both call
-`ensureOwnedStack()` in `e2e/helpers/stack-guard.ts`). A write test may run only when the runner started it (`SCMS78_E2E=1`) **and**
+`ensureOwnedStack()` in `e2e/helpers/stack-guard.ts`). A write test may run only when the runner started it (`SCMS_E2E_OWNED=1`) **and**
 the whole chain is proven to be the runner's own stack:
 
 * the PostgreSQL container carries the label of this run id and its id equals the one the runner recorded in `stack.json`;
@@ -50,20 +71,20 @@ any change (a restarted or replaced listener, a recreated container) forces the 
 in-flight verification, and a failure is never cached. A boolean, a database name or an environment variable alone is never accepted;
 a failed check fails the test, it does not skip it. To add a spec, put it in one list of `write-specs.ts`; `npm run test:e2e:infra`
 checks that the lists match the files **found by the same recursive discovery Playwright uses** (an unclassified spec in a nested
-folder fails the check, and `e2e/scms78/` is excluded explicitly), and that every `writes`/`mixed` spec calls the guard.
+folder fails the check, and `e2e/specs/integration/` is excluded explicitly), and that every `writes`/`mixed` spec calls the guard.
 
 ## Which command when (prerequisites and unsupported modes)
 
 * `npm run test:e2e` runs the shared specs against **your** running stack, exactly as before. Unchanged baseline behaviour:
   the shared specs call `test.skip(!backendUp, ...)`, so with no backend on `:5012` they are reported as *skipped*, not failed.
   That is a property of the baseline specs and is intentionally left alone; do not read "skipped" as "verified".
-* `npm run test:e2e:scms78` and `npm run test:e2e:all` start their **own** backend on `:5012` and Vite on `:5173` against a
+* `npm run test:e2e:integration` and `npm run test:e2e:all` start their **own** backend on `:5012` and Vite on `:5173` against a
   database they create. They refuse to start (exit 2, nothing touched) when either port is in use, and they never stop a
   process they did not start. Stop your own stack first, or run the shared suite separately.
-* **Unsupported:** running the SCMS-78 suite (or this runner) against your own backend/database, or "shared specs on your stack
-  + SCMS-78 suite" inside one command. The SCMS-78 suite needs the exclusive `:5012`, so such a combination cannot exist
+* **Unsupported:** running the integration suite (or this runner) against your own backend/database, or "shared specs on your stack
+  + integration suite" inside one command. The integration suite needs the exclusive `:5012`, so such a combination cannot exist
   safely. Use `test:e2e:all` (both suites on the owned stack) or two commands in sequence (`npm run test:e2e`, then stop your
-  stack, then `npm run test:e2e:scms78`).
+  stack, then `npm run test:e2e:integration`).
 * The runner (every mode) exits non-zero when **any test is skipped or flaky**, even if Playwright itself exited 0: the mandatory
   suites must run completely. This is checked from a private JSON report, unless you pass your own `--reporter`
   (then the runner says that skips cannot be detected). Failures of either suite propagate (`exit 1`; `exit 2` = environment
@@ -74,35 +95,35 @@ folder fails the check, and `e2e/scms78/` is excluded explicitly), and that ever
 `docs/db/seed-dev.sql` leaves the seeded Manager (and other seeded accounts) with `must_change_password = true`. Every request of
 such an account fails with `PASSWORD_CHANGE_REQUIRED` and a login lands on `/change-password`, so on a database seeded straight
 from `seed-dev.sql` two of the four shared tests fail (the ones that sign in as the Manager). This exists at baseline and
-is not caused by SCMS-78. For `npm run test:e2e` on your own stack, complete the forced password change through the app (or
+is not caused by the integration suite. For `npm run test:e2e` on your own stack, complete the forced password change through the app (or
 use whatever preparation your team already uses) **before** running. Do not run `manager-prep.sql` by hand on an existing
 database. The runner-owned database applies `manager-prep.sql` itself, so `test:e2e:all`/`--with-shared` need nothing.
 
-## How `npm run test:e2e:scms78` isolates itself
+## How `npm run test:e2e:integration` isolates itself
 
-`scripts/e2e-scms78.mjs` provisions and owns the whole stack. Before anything is created it stops (exit 2, nothing provisioned) when:
+`e2e/runner.mjs` provisions and owns the whole stack. Before anything is created it stops (exit 2, nothing provisioned) when:
 Docker or `dotnet` is unusable; `node_modules` does not match `package-lock.json` (see "Dependency preflight"); `appsettings.Local.json`
 or the User Secrets of the API contain a key the runner cannot isolate (key names only are printed); `:5012` or `:5173` is busy
 on IPv4 or IPv6 loopback. Then:
 
-1. a new `postgres:17` container `scms78-e2e-<runId>` (label `scms78-e2e.owner=<runId>`) on a random port published on
+1. a new `postgres:17` container `scms-e2e-<runId>` (label `scms-e2e.owner=<runId>`) on a random port published on
    `127.0.0.1` only. Its identity is verified (name, label, image, the single loopback port binding) and so is the database
    (`current_database()` equals the name chosen for this run and it has no tables yet) **before** the schema is loaded;
 2. schema `docs/db/v1.5-2026-12-09/schema.sql` + `docs/db/seed-dev.sql` loaded into that brand-new database
-   `scms78_e2e_<runId>`, a marker table `_scms78_e2e_owner(run_id, created_at)`, and `manager-prep.sql`;
+   `scms_e2e_<runId>`, a marker table `_scms_e2e_owner(run_id, created_at)`, and `manager-prep.sql`;
 3. the fixture entities resolved by business identity into `<run dir>/fixture-manifest.json` (see "Fixture identities");
 4. a test backend started by the script with a pinned environment (see "External services") connected only to that database
    (`:5012`), and the Vite dev server (`:5173`); each must answer, be alive, and be the process this run started (the listener
    is attributed to the runner's own process tree by pid + start time; see "Stack identity"). The runner then checks that the page
    served by Vite was built against `http://localhost:5012` and writes `<run dir>/stack.json` (the container id and the
    listener identities) for the guards inside Playwright;
-5. Playwright (its own process group, an owned child) with `SCMS78_E2E=1`, `SCMS78_RUN_ID`, `SCMS78_PG_CONTAINER`, `SCMS78_PG_DB`,
-   `SCMS78_PG_USER`, `SCMS78_FIXTURE_MANIFEST`, `E2E_MAIL_PICKUP_DIR`. Inherited `E2E_*`, `SCMS78_*`, `VITE_*` and `PG*`
+5. Playwright (its own process group, an owned child) with `SCMS_E2E_OWNED=1`, `SCMS_E2E_RUN_ID`, `SCMS_E2E_PG_CONTAINER`, `SCMS_E2E_PG_DB`,
+   `SCMS_E2E_PG_USER`, `SCMS_E2E_FIXTURE_MANIFEST`, `E2E_MAIL_PICKUP_DIR`. Inherited `E2E_*`, `SCMS_E2E_*`, `VITE_*` and `PG*`
    variables are dropped first, so a variable of your shell cannot aim the specs at another stack.
 
 Logs of the backend and Vite, the pickup mailbox, the manifest and the Playwright/PostgreSQL logs live in a private run directory
-(`$SCMS78_RUN_ROOT`, default the system temp directory; never inside tracked source). It is removed after a green run and kept after a
-failure (or with `SCMS78_KEEP_RUN_DIR=1`). `SCMS78_PG_LOG_STATEMENTS=mod` additionally logs every data-changing SQL statement.
+(`$SCMS_E2E_RUN_ROOT`, default the system temp directory; never inside tracked source). It is removed after a green run and kept after a
+failure (or with `SCMS_E2E_KEEP_RUN_DIR=1`). `SCMS_E2E_PG_LOG_STATEMENTS=mod` additionally logs every data-changing SQL statement.
 
 You cannot point the suite at another database: the connection variables are set by the runner for its own container.
 
@@ -110,10 +131,10 @@ You cannot point the suite at another database: the connection variables are set
 
 One chain must hold from the browser to the database: Playwright -> Vite (`:5173`) -> API (`:5012`) -> the runner's PostgreSQL.
 Every URL is validated as `http` on `localhost`, `127.0.0.1` or `[::1]` with the expected port, without credentials, path, query or
-redirect (`scripts/lib/stack-identity.mjs`); the scms78 preflight applies the same checks as the shared write guard, and
-`playwright.config.ts` validates `baseURL` when `SCMS78_E2E=1`. `PLAYWRIGHT_TEST_BASE_URL` is removed from the Playwright environment.
+redirect (`e2e/lib/stack-identity.mjs`); the integration preflight applies the same checks as the shared write guard, and
+`playwright.config.ts` validates `baseURL` when `SCMS_E2E_OWNED=1`. `PLAYWRIGHT_TEST_BASE_URL` is removed from the Playwright environment.
 
-Listener attribution (`scripts/lib/listeners.mjs`) is **fail-closed**: it needs `ss` or `lsof`; with neither, with a listener whose pid
+Listener attribution (`e2e/lib/listeners.mjs`) is **fail-closed**: it needs `ss` or `lsof`; with neither, with a listener whose pid
 cannot be read, or with a listener outside the runner's process tree (pid + start time), the check fails. There is no fallback to
 "the port answers HTTP 200". The runner never signals a process it did not start.
 
@@ -127,7 +148,7 @@ exist for the infrastructure checks and use the same disposable resources.
 Sessions #1-#3 are lessons of today at 00:00-03:00 and attendance is editable until the 23:59 cutoff of that day. The runner therefore
 does **not** wait for midnight (the old 12-minute margin was shorter than the 36-minute suite, and a wait is unbounded). It starts only
 between **03:05 and 23:59 minus the run budget** (Vietnam time), refuses outside it with the time to retry, and marks the run INVALID
-if the Vietnam date changes while it runs. The budget is 60 minutes by default; set `SCMS78_RUN_BUDGET_MINUTES` (whole number, 10 to
+if the Vietnam date changes while it runs. The budget is 60 minutes by default; set `SCMS_E2E_RUN_BUDGET_MINUTES` (whole number, 10 to
 240) to change it. Consequence: the suite cannot start between about 22:59 and 03:05.
 
 ## Checks of the infrastructure itself
@@ -150,7 +171,7 @@ and verify the result of every action.
   clicks it and proves the trigger now shows it. A missing, ambiguous or disabled option is an error that leaves the selection
   untouched; another option is never chosen. Also `listOptionNames`, `expectSelectedText`, `expectOptionDisabled`.
   `selectOption()` stays correct only for a real native `<select>`; the one used by the suite is the visually hidden "Học viên trong lớp"
-  select of the Coach member profile (`scms78/coach-member-profile.spec.ts`, `memberRosterSelect`).
+  select of the Coach member profile (`specs/integration/coach-member-profile.spec.ts`, `memberRosterSelect`).
 * `date-picker.ts`: `datePickerTrigger(scope, label)`, `pickDate(trigger, 'YYYY-MM-DD')` (month navigation or the year panel, grid
   position computed from the calendar, displayed `dd/mm/yyyy` verified), `expectDateDisabled`, `expectDateEnabled`, `expectDateValue`,
   `clearDate`. A disabled day fails `pickDate`; validation is never bypassed. Dates are calendar dates: compute the Vietnam business
@@ -162,13 +183,13 @@ and verify the result of every action.
   `await waitForOtp(email, mailbox)`. Only a mail that is not in the snapshot and is addressed to exactly that address is accepted;
   two such mails are reported as ambiguous instead of guessed (timestamps and directory order are never used, and the OTP mail
   carries no marker of its operation, so a second request needs a new snapshot after the first mail was consumed). The mailbox must be
-  exactly `<run directory>/mail` of the run named by `SCMS78_RUN_ID` and recorded in `SCMS78_STACK_FILE` (checked after realpath; a link,
+  exactly `<run directory>/mail` of the run named by `SCMS_E2E_RUN_ID` and recorded in `SCMS_E2E_STACK_FILE` (checked after realpath; a link,
   another run's mailbox, a directory outside the run directory and the development mailbox are refused), and the stack ownership
   proof of the write guard runs first. The code is never logged.
-* `e2e/helpers.spec.ts` checks the Select and DatePicker helpers against the real components rendered on a test-only page
+* `e2e/specs/helpers.spec.ts` checks the Select and DatePicker helpers against the real components rendered on a test-only page
   (`e2e/helpers/harness/`, no backend, no data): duplicate and disabled options, two Selects on one page, months and years apart,
   disabled dates and three browser time zones. It is classified `readOnly`.
-* Schedule week board: `scms78/support/schedule-board.ts` finds the day of a session by its column (the day columns have no
+* Schedule week board: `helpers/integration/schedule-board.ts` finds the day of a session by its column (the day columns have no
   accessible name).
 
 ## Dependency preflight
@@ -204,23 +225,23 @@ business identity: coaches `coach.minh` / `coach.hoa` (e-mail + role `COACH`), s
 equipment, a class of another coach, a finished class without plans, and sessions #1-#4 of the class (`class_id` + `seq_no`). A missing or
 ambiguous identity stops the run with a message that names it. Each business identity is resolved **once** into a temporary table; every
 later lookup in the same transaction reuses those ids, so a decoy with the same name cannot be picked by a second query. The runner writes the result to the manifest; specs read it through
-`e2e/scms78/support/fixtures.ts` (`FX`, `sessionId(n)`), SQL fixtures use the psql variables `:fx_class_id`, `:fx_coach_id`,
+`e2e/helpers/integration/fixtures.ts` (`FX`, `sessionId(n)`), SQL fixtures use the psql variables `:fx_class_id`, `:fx_coach_id`,
 `:fx_an_id`, `:fx_linh_id`, `:fx_s1`..`:fx_s4`. The preflight re-resolves everything from the database and fails if it differs from the manifest.
 
 ### Where each safety check lives (three different layers)
 
 | Layer | Who performs it | What it checks |
 |---|---|---|
-| **1. Runner ownership** | `scripts/e2e-scms78.mjs` and `e2e/scms78/preflight.setup.ts` | the runner created the container (name = `scms78-e2e-<runId>`, label = run id) and the database (`scms78_e2e_<runId>`); ports 5012/5173 were free; serial execution; no `test.skip`/`fixme` in mandatory specs; `/health/ready`; an **identity probe**: a throw-away user written into the owned database must log in through the backend, which proves the backend uses that very database, before any fixture runs. |
-| **2. Guard SQL prepended by the TypeScript infrastructure** | `e2e/scms78/support/db.ts` (`assertOwned`, `OWNER_GUARD`, `runGuardedSql`, `prepareFixtures`) | every destructive statement sent from tests or the preflight is prefixed with `OWNER_GUARD` (the marker row of **this** run id must exist and be younger than 6 hours, otherwise the statement fails with a division by zero) and then with `_identity.sql` (resolves the fixture entities by business identity, see "Fixture identities"). Container label and marker are verified again right before. |
-| **3. Standalone fixture `.sql` files** | the files in `e2e/scms78/fixtures/` themselves | a **fail-closed refusal**: each file raises a real SQL error (`RAISE EXCEPTION`, never `\quit`) unless it runs inside the guarded transaction (`scms78_fixture_tx`) and after `_identity.sql`. They carry no ownership check of their own: layer 2 supplies it in the same transaction. |
+| **1. Runner ownership** | `e2e/runner.mjs` and `e2e/specs/integration/preflight.setup.ts` | the runner created the container (name = `scms-e2e-<runId>`, label = run id) and the database (`scms_e2e_<runId>`); ports 5012/5173 were free; serial execution; no `test.skip`/`fixme` in mandatory specs; `/health/ready`; an **identity probe**: a throw-away user written into the owned database must log in through the backend, which proves the backend uses that very database, before any fixture runs. |
+| **2. Guard SQL prepended by the TypeScript infrastructure** | `e2e/helpers/integration/db.ts` (`assertOwned`, `OWNER_GUARD`, `runGuardedSql`, `prepareFixtures`) | every destructive statement sent from tests or the preflight is prefixed with `OWNER_GUARD` (the marker row of **this** run id must exist and be younger than 6 hours, otherwise the statement fails with a division by zero) and then with `_identity.sql` (resolves the fixture entities by business identity, see "Fixture identities"). Container label and marker are verified again right before. |
+| **3. Standalone fixture `.sql` files** | the files in `e2e/fixtures/` themselves | a **fail-closed refusal**: each file raises a real SQL error (`RAISE EXCEPTION`, never `\quit`) unless it runs inside the guarded transaction (`scms_e2e_fixture_tx`) and after `_identity.sql`. They carry no ownership check of their own: layer 2 supplies it in the same transaction. |
 
 Consequences: a valid-looking name or a flag is never enough at layers 1-2, and a pre-existing database (for example
 `scms_dev`) has no marker, so the infrastructure refuses to run anything on it. The fixture files are not a CLI: executed by hand
 (with or without any `-v` flag) they stop with an error before changing a row, because the transaction flag and the resolved
 identities are missing. `prepareFixtures` composes `BEGIN`, the owner guard, `_identity.sql`, the parts and `COMMIT` into one psql
 script with `ON_ERROR_STOP`, so a failing guard or fixture leaves no partial change. The only supported entry points are the runner
-and `e2e/scms78/support/db.ts`.
+and `e2e/helpers/integration/db.ts`.
 
 A deliberately forged container label plus a fresh marker row would still pass layer 1-2; that cannot happen by accident to a
 database you already have, and the runner never reuses an existing database.
@@ -234,9 +255,9 @@ those processes (Playwright workers, Chromium and its helpers, which Playwright 
 Chromium processes (your own, another run's) are not descendants of the runner and are never signalled. Containers are removed
 only if they still carry the label the runner gave them. Cleanup is idempotent (a second signal awaits the first). After an
 interruption nothing new is started. `kill -9` of the runner cannot be handled: leftover containers can be found with
-`docker ps --filter label=scms78-e2e.owner` (label `scms78-e2e.runner-pid` names the dead runner).
+`docker ps --filter label=scms-e2e.owner` (label `scms-e2e.runner-pid` names the dead runner).
 
-## Fixtures (`e2e/scms78/fixtures/`, applied in this order by the preflight, all idempotent, in one transaction)
+## Fixtures (`e2e/fixtures/`, applied in this order by the preflight, all idempotent, in one transaction)
 
 `manager-prep.sql` (clears a forced password change, if any, for the seeded accounts; located by e-mail) -> `c05-ai-prep.sql` (AI rows;
 An consented, Linh not) -> `c04-plans-prep.sql` (plans of the fixture class: exactly one CLASS and one MEMBER plan with known content) ->
@@ -259,17 +280,17 @@ before and after each test, `coach-ai-history-pagination.spec.ts` clears all AI 
 * No mandatory test may skip: the preflight fails when a `coach-*.spec.ts` contains `test.skip` / `fixme`, and the runner fails a
   run that reports any skipped or flaky test. (This is separate from the baseline shared specs, which skip when no backend answers.)
 * Prerequisites that are missing fail with a message that says what to do; they never turn into skips.
-* Extra arguments go to Playwright: `npm run test:e2e:scms78 -- e2e/scms78/coach-training-plans.spec.ts`.
+* Extra arguments go to Playwright: `npm run test:e2e:integration -- e2e/specs/integration/coach-training-plans.spec.ts`.
 * `-- --with-shared` also runs the shared specs on the same owned stack; `-- --shared-only <files>` runs only shared specs
-  with no SCMS-78 preparation at all (still on the owned stack).
+  with no integration preparation at all (still on the owned stack).
 * Verification-only hooks (never use for real runs): `--simulate=no-backend`, `--simulate=backend-db-mismatch`,
   `--simulate=dirty-state`.
-* `npm run test:e2e:infra` runs the regression checks of the infrastructure itself (`scripts/lib/*.test.mjs`): the dependency
+* `npm run test:e2e:infra` runs the regression checks of the infrastructure itself (`e2e/lib/*.test.mjs`): the dependency
   preflight, the environment isolation (unsafe configuration is rejected), the write classification (recursive) and the "no
   hard-coded ids" rule; `npm run test:e2e:infra:db` applies the fixtures to a throw-away PostgreSQL container (needs Docker).
 * The AI daily quota is 20 per coach; a fresh database per run keeps the suite repeatable.
 
 ## Adding a spec
 
-Specs that need the SCMS-78 fixtures go in `e2e/scms78/` (file name `coach-*.spec.ts` by convention). Specs that must run in
-the standard workflow go in `e2e/` (any depth) and must not assume fixtures; classify every one in `e2e/helpers/write-specs.ts`. Import shared helpers from `e2e/helpers/auth.ts`.
+Specs that need the integration fixtures go in `e2e/specs/integration/` (file name `coach-*.spec.ts` by convention). Specs that must run in
+the standard workflow go in `e2e/specs/` (any depth, outside `integration/`) and must not assume fixtures; classify every one in `e2e/helpers/write-specs.ts`. Import shared helpers from `e2e/helpers/auth.ts`.

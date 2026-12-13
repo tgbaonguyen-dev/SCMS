@@ -3,15 +3,15 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 
 /**
  * Reader of the Email Pickup mailbox of the CURRENT run (pure Node, no Playwright, unit-tested by
- * scripts/lib/e2e-helpers.test.mjs).
+ * e2e/lib/e2e-helpers.test.mjs).
  *
- * Which mailbox may be read (resolvePickupDir). The runner (scripts/e2e-scms78.mjs) creates one private run directory
- * `scms78-run-<runId>-<random>/` and puts into it `mail/` (the Email Pickup directory of the backend it starts), `stack.json`
- * (the record of the stack it verified) and the manifest. It exports E2E_MAIL_PICKUP_DIR, SCMS78_STACK_FILE and SCMS78_RUN_ID.
+ * Which mailbox may be read (resolvePickupDir). The runner (e2e/runner.mjs) creates one private run directory
+ * `scms-e2e-run-<runId>-<random>/` and puts into it `mail/` (the Email Pickup directory of the backend it starts), `stack.json`
+ * (the record of the stack it verified) and the manifest. It exports E2E_MAIL_PICKUP_DIR, SCMS_E2E_STACK_FILE and SCMS_E2E_RUN_ID.
  * A mailbox is accepted only when all of this holds, so a directory that merely exists and looks harmless is not enough:
- *   - SCMS78_STACK_FILE names a readable record whose `runId` is SCMS78_RUN_ID (the identity that the write guard and the
+ *   - SCMS_E2E_STACK_FILE names a readable record whose `runId` is SCMS_E2E_RUN_ID (the identity that the write guard and the
  *     database ownership marker are checked against: e2e/helpers/stack-guard.ts);
- *   - the directory holding that record is a real directory (not a link) whose name is `scms78-run-<runId>-…`;
+ *   - the directory holding that record is a real directory (not a link) whose name is `scms-e2e-run-<runId>-…`;
  *   - E2E_MAIL_PICKUP_DIR is an absolute path that is exactly `<that run directory>/mail`, after realpath: a link anywhere in
  *     the way, a mailbox of another run, a mailbox outside the run directory and the backend source tree (the development
  *     mailbox) are all refused;
@@ -46,7 +46,7 @@ export interface MailboxSnapshot {
 export type OtpLookup = { kind: 'none' } | { kind: 'one'; code: string } | { kind: 'many'; count: number }
 
 const BACKEND_DIR = resolve(process.cwd(), '..', 'backend')
-const RUN_DIR_PREFIX = 'scms78-run-'
+const RUN_DIR_PREFIX = 'scms-e2e-run-'
 
 function fail(message: string): never {
   throw new Error(message)
@@ -81,17 +81,17 @@ export function resolvePickupDir(env: Record<string, string | undefined> = proce
   if (!isAbsolute(raw)) fail('E2E_MAIL_PICKUP_DIR must be an absolute path.')
 
   // 1. The identity of the run, from the record the runner wrote and the id it exported.
-  const runId = env.SCMS78_RUN_ID?.trim()
-  const stackFile = env.SCMS78_STACK_FILE?.trim()
-  if (!runId || !stackFile) fail('SCMS78_RUN_ID and SCMS78_STACK_FILE are not set: the mailbox cannot be tied to a run of the runner.')
-  if (!isAbsolute(stackFile)) fail('SCMS78_STACK_FILE must be an absolute path.')
+  const runId = env.SCMS_E2E_RUN_ID?.trim()
+  const stackFile = env.SCMS_E2E_STACK_FILE?.trim()
+  if (!runId || !stackFile) fail('SCMS_E2E_RUN_ID and SCMS_E2E_STACK_FILE are not set: the mailbox cannot be tied to a run of the runner.')
+  if (!isAbsolute(stackFile)) fail('SCMS_E2E_STACK_FILE must be an absolute path.')
   let recorded: { runId?: unknown }
   try {
     recorded = JSON.parse(readFileSync(stackFile, 'utf8')) as { runId?: unknown }
   } catch {
     return fail('The stack record of the runner cannot be read; the mailbox is not proven to belong to this run.')
   }
-  if (recorded.runId !== runId) fail('The stack record belongs to another run than SCMS78_RUN_ID; refusing the mailbox.')
+  if (recorded.runId !== runId) fail('The stack record belongs to another run than SCMS_E2E_RUN_ID; refusing the mailbox.')
 
   // 2. The run directory that holds that record.
   const runDir = realDirectory(dirname(stackFile), 'The run directory')

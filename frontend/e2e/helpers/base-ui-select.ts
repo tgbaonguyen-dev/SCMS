@@ -9,7 +9,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
  * element". `selectOption()` stays correct for the few native `<select>` elements the application still has (they are
  * listed in e2e/README.md "Select compatibility"); everything else goes through this file.
  *
- * Rules the helper follows (they are checked by scripts/lib/e2e-helpers.test.mjs):
+ * Rules the helper follows (they are checked by e2e/lib/e2e-helpers.test.mjs):
  *   - it acts only through the real UI: click the trigger, click the option; no script injection, no forced clicks;
  *   - no fixed sleeps: every wait is a web-first assertion on the DOM state the next step needs;
  *   - no positional locators: the option is found by its accessible name inside the popup that THIS trigger opened

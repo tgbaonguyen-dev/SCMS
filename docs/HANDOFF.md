@@ -321,7 +321,27 @@ Nhánh `fix/coach-training-workflow` (PR `#85` vào `dev`, đang chờ merge), n
 - **Mâu thuẫn cần leader chốt:** `changeNote` (SRS/DB không có, API-SPEC và Figma có); `effectiveTo` bắt buộc (bảng dữ liệu `UC44`) hay tùy chọn (backend); áp dụng lại cùng một gợi ý AI; thẻ mờ xanh của Figma `C08` và ô nhập Figma so với chuẩn UI; ô Tiêu đề `C09` có trong `UC17` nhưng không có trong Figma.
 - Mã màn hình/`UC`/`FR` còn hiện trên giao diện và nhãn thô (`MALE`, `TRAINING_PLANS`): thuộc `#84`.
 
-### Chạy E2E của SCMS-78 (hai bộ tách biệt)
+### Kiến trúc E2E hiện hành — 13/12/2026
+
+- Toàn bộ source E2E được tập trung trong `frontend/e2e/`.
+- Runner: `frontend/e2e/runner.mjs`.
+- Playwright config: `frontend/e2e/playwright.config.ts`.
+- Database test: PostgreSQL 17, schema v1.5, disposable database.
+- Các npm script chính thức:
+  - `npm run test:e2e:all`
+  - `npm run test:e2e:integration`
+  - `npm run test:e2e:infra`
+  - `npm run test:e2e:infra:db`
+- Runner sử dụng dynamic fixture IDs và fail-fast time-boundary guard.
+- Hướng dẫn hiện hành: [E2E README](../frontend/e2e/README.md).
+- Full E2E sau migration chưa được kiểm chứng.
+
+### Lịch sử — Chạy E2E của SCMS-78
+
+> Nội dung bên dưới được giữ để lưu vết lịch sử.
+> Đường dẫn, lệnh, schema và kết quả kiểm thử cũ
+> không đại diện cho kiến trúc E2E hiện hành.
+
 - `npm run test:e2e` chỉ chạy các spec dùng chung (`smoke`, `sidebar-layout`, …) trên stack cục bộ như trước và **không bao giờ** tạo/xóa/đổi dữ liệu. Chọn riêng `smoke.spec.ts` hay `sidebar-layout.spec.ts` không kích hoạt bước chuẩn bị của SCMS-78.
 - `npm run test:e2e:scms78` chạy các spec trong `frontend/e2e/scms78/`. Script `frontend/scripts/e2e-scms78.mjs` **tự dựng và sở hữu** một container PostgreSQL 17 dùng một lần, nạp schema `v1.3` + `seed-dev.sql` vào một DB mới kèm bảng đánh dấu sở hữu, tự khởi động backend thử (chỉ nối DB đó) và Vite, rồi mới chạy Playwright với `SCMS78_E2E=1`. Trước khi sửa bất kỳ dòng nào, preflight chứng minh backend đang dùng đúng DB của lần chạy (user thăm dò ghi vào DB sở hữu phải đăng nhập được qua backend), mọi câu SQL fixture đều có chốt từ chối nếu DB không có dấu sở hữu mới (< 6 giờ). DB có sẵn (kể cả tên `scms_dev`) không bao giờ bị sửa; chỉ dọn tài nguyên do chính lần chạy tạo. Nối tiếp bắt buộc (`workers: 1`); `--workers>1`/`--fully-parallel` bị từ chối rõ ràng. Fixture dựng lại xác định (kế hoạch lớp 1, buổi học 1–3 đầu ngày hôm nay theo giờ Việt Nam, giờ chốt 23:59, quota AI, Manager) nên chạy lại liên tiếp vẫn đạt; không có hạn chế theo giờ trong ngày (runner chỉ chờ sang ngày sau khi còn dưới 12 phút trước giờ chốt).
 - Phân loại spec theo thư mục thật của `playwright.config.ts` (không theo regex trên đường dẫn tuyệt đối) nên tên thư mục checkout như `scms-coach-fix` không ảnh hưởng. Chi tiết, cờ `--with-shared`/`--shared-only` và đối chứng âm: `frontend/e2e/README.md`. Vòng 3: `npm run test:e2e:all` = `--with-shared` (cả hai bộ trên **một** stack runner sở hữu, nên cần cổng 5012/5173 trống và không dùng được cùng stack của người vận hành; không thay đổi `test:e2e`); runner trả mã khác 0 nếu có test bị skip/flaky dù Playwright thoát 0; SIGINT/SIGTERM gửi thẳng vào runner dọn cả Playwright, worker và Chromium con (chỉ cây hậu duệ của runner); README phân biệt ba lớp kiểm tra an toàn (runner / guard SQL do TS thêm / file `.sql` đứng riêng, không bao giờ chạy tay) và nêu điều kiện Manager đổi mật khẩu của bộ dùng chung. **Quyết định cần leader duyệt:** đổi ý nghĩa của `npm run test:e2e` (không còn gồm bộ SCMS-78) và câu "Mandatory Playwright E2E verification" trong `frontend/AGENTS.md` chưa được sửa; đề xuất ghi thêm `npm run test:e2e:scms78` cho thay đổi thuộc Coach/đào tạo.
