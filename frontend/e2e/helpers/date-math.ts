@@ -33,4 +33,3 @@ export function gridIndex(iso: string): number {
   const leading = (weekdayOfFirst + 6) % 7
   return leading + day - 1
 }
-
