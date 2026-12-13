@@ -62,7 +62,7 @@ FROM users WHERE email = 'e2e84.${index}@kinetra.local';`
 INSERT INTO classes (course_id, name, coach_id, room_id, capacity, price, start_date, end_date,
   days_of_week, start_time, end_time, status, created_by)
 SELECT c.course_id, '${name}', u.id, c.room_id, 10, 0, DATE '2032-03-01', DATE '2032-04-30',
-  ARRAY[1]::smallint[], TIME '07:00', TIME '08:00', 'ONGOING', 1
+  ARRAY[1]::smallint[], TIME '07:00', TIME '08:00', 'ONGOING', (SELECT id FROM users WHERE lower(btrim(email)) = 'manager@kinetra.local')
 FROM classes c, users u WHERE c.name = 'Yoga Căn Bản K01' AND u.email = '${owner}';`
 
   const session = (name: string, seq: number, starts: string, ends: string, coach: string,
@@ -76,7 +76,7 @@ FROM classes c, users u WHERE c.name = '${name}' AND u.email = '${coach}';`
   const hoa = 'coach.hoa@kinetra.local'
   const enroll = (name: string, index: number, status: string) => `
 INSERT INTO enrollments (class_id, member_id, status, enrolled_at, created_by)
-SELECT c.id, u.id, '${status}', now(), 1 FROM classes c, users u
+SELECT c.id, u.id, '${status}', now(), (SELECT id FROM users WHERE lower(btrim(email)) = 'manager@kinetra.local') FROM classes c, users u
 WHERE c.name = '${name}' AND u.email = 'e2e84.${index}@kinetra.local';`
   const review = (index: number, classRating: number, coachRating: number) => `
 INSERT INTO class_reviews (class_id, member_id, coach_id, class_rating, coach_rating, comment)

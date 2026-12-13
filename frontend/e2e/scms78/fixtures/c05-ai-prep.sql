@@ -1,19 +1,21 @@
--- Prerequisite for e2e/coach-ai-recommendations.spec.ts: the AI endpoint allows 20 requests per coach per day, so
--- every run needs the previous runs' recommendations removed.
+-- Prerequisite for e2e/scms78/coach-ai-recommendations.spec.ts: the AI endpoint allows 20 requests per coach per day, so
+-- every run needs the previous runs' recommendations removed; and the specs need one consented member (An) and one
+-- member without consent (Linh).
 -- Applied ONLY by the SCMS-78 test infrastructure (e2e/scms78/support/db.ts), which first verifies ownership (container label +
--- run marker younger than 6 hours) and prepends that guard. This file's own checks are weaker (a flag + the seed shape):
--- never run it by hand, on any database, because it deletes and rewrites rows.
-\if :{?disposable_test_db}
+-- run marker younger than 6 hours) and prepends that guard and _identity.sql (which defines :fx_an_id / :fx_linh_id).
+-- It refuses to run unless it is inside that transaction (fail closed: an ERROR, not \quit); never run it by hand.
+\set ON_ERROR_STOP on
+\if :{?scms78_fixture_tx}
 \else
-  \echo 'REFUSING TO RUN: this file is applied only by the SCMS-78 test infrastructure after an ownership check;'
-  \echo 'it must not be run by hand.'
-  \quit
+  DO $$ BEGIN RAISE EXCEPTION 'REFUSING TO RUN: %', 'this file is applied only by the SCMS-78 test infrastructure, inside its guarded transaction (scripts/lib/fixture-sql.mjs); it must not be run by hand.'; END $$;
 \endif
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM classes WHERE id = 1 AND coach_id = 2 AND name = 'Bơi Ếch Cơ Bản K01') THEN
-    RAISE EXCEPTION 'Database does not match docs/db/seed-dev.sql (class 1 missing); refusing to modify it.';
-  END IF;
-END $$;
+\if :{?fx_class_id}
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'REFUSING TO RUN: %', 'fixture identities (_identity.sql) were not resolved first.'; END $$;
+\endif
 
 DELETE FROM ai_recommendations;
+
+-- docs/db/seed-dev.sql v1.5 consents both students; the AI specs rely on exactly one without consent (Linh).
+UPDATE member_profiles SET ai_consent = true, ai_consent_at = coalesce(ai_consent_at, now()) WHERE user_id = :fx_an_id;
+UPDATE member_profiles SET ai_consent = false, ai_consent_at = NULL WHERE user_id = :fx_linh_id;

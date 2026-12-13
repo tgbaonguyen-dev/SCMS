@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { getSystemSetting, setSystemSetting } from './support/db.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * M9: the minimum number of anonymous reviews is configurable (`training.coach_rating_min_reviews`) and a Coach cannot read
@@ -9,7 +10,7 @@ import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageE
  * "unavailable" state that never exposes the count or the average.
  */
 
-const CLASS_LABEL = 'Bơi Ếch Cơ Bản K01 (Bơi lội)'
+const CLASS_LABEL = FX.classLabel
 
 /** Emulates the backend rule: comments are released only when reviewCount >= configured minimum. */
 function backendSummary(count: number, minReviews: number) {

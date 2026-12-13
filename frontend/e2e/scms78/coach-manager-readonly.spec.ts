@@ -8,6 +8,7 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { FX, sessionId } from './support/fixtures.ts'
 
 /**
  * FR-4.11 (PR #85 review): the Manager is read-only on the Coach screens C05, C06 and the C07 entry points of C03, while
@@ -16,15 +17,15 @@ import {
  * The primary evidence is the list of OUTGOING write requests recorded in the browser: an unauthorized role must not even
  * send them (a backend 403 would also be a "pass" for a weaker test). Controls are asserted absent, never only disabled.
  */
-const AN = { id: 5, name: 'Nguyễn Văn An' }
-const LINH = { id: 6, name: 'Phạm Thùy Linh' }
-const CLASS_LABEL = 'Bơi Ếch Cơ Bản K01 (Bơi lội)'
+const AN = FX.an
+const LINH = FX.linh
+const CLASS_LABEL = FX.classLabel
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 })
 
 /** Sessions 1-3 are shared with the other session specs, which expect them untouched. */
 function resetSessions() {
-  execOwnedSql('DELETE FROM session_results WHERE session_id IN (1, 2, 3);\nDELETE FROM attendances WHERE session_id IN (1, 2, 3);\n')
+  execOwnedSql('DELETE FROM session_results WHERE session_id IN (:fx_s1, :fx_s2, :fx_s3);\nDELETE FROM attendances WHERE session_id IN (:fx_s1, :fx_s2, :fx_s3);\n')
 }
 
 /** Every write the page sends to the API except authentication housekeeping. */
@@ -98,7 +99,7 @@ test.describe('C06 — member profile', () => {
   test('Manager reads notes and measurements but cannot send a message, write a note or a measurement', async ({ page, request }) => {
     const tk = await coachToken(request)
     const headers = { Authorization: `Bearer ${tk}` }
-    const note = await request.post(`${E2E_API_BASE_URL}/api/classes/1/progress-notes`, {
+    const note = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes`, {
       headers,
       data: { memberId: AN.id, content: 'Nhận xét của HLV cho kiểm tra quyền chỉ xem' },
     })
@@ -116,7 +117,7 @@ test.describe('C06 — member profile', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.manager)
       await page.goto('/coach/member-profile')
-      await page.getByLabel('Lớp học').selectOption('1')
+      await page.getByLabel('Lớp học').selectOption(String(FX.classId))
       await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
 
       // C07 entry point of the page header.
@@ -160,7 +161,7 @@ test.describe('C06 — member profile', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await page.goto('/coach/member-profile')
-      await page.getByLabel('Lớp học').selectOption('1')
+      await page.getByLabel('Lớp học').selectOption(String(FX.classId))
       await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
       await expect(page.getByRole('button', { name: /Gửi tin \/ BTVN riêng/ })).toBeVisible()
       await expect(page.getByPlaceholder('Viết nhận xét tiến độ cho học viên...')).toBeVisible()
@@ -186,7 +187,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
 
   test('Manager cannot reach C07 from C03 (no button, no modal, no request) but sees the messages read-only', async ({ page, request }) => {
     const tk = await coachToken(request)
-    const posted = await request.post(`${E2E_API_BASE_URL}/api/classes/1/messages`, {
+    const posted = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/messages`, {
       headers: { Authorization: `Bearer ${tk}` },
       data: { title: 'BTVN kiểm tra hạn nộp', content: 'Nội dung bài tập', isHomework: true, dueDate: '2099-12-31', sendEmail: false },
     })
@@ -195,7 +196,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/coach/sessions')
     await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-    await page.getByLabel('Buổi học').selectOption('1')
+    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
 
     // The shared workspace stays usable: attendance rows and the Manager lock explanation are there.
@@ -223,14 +224,14 @@ test.describe('C03 → C07 and the shared session workspace', () => {
       await loginCached(page, SEEDED_ACCOUNTS.manager)
       await page.goto('/coach/sessions')
       await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-      await page.getByLabel('Buổi học').selectOption('2')
+      await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
       await expect(page.getByTestId('attendance-progress')).toBeVisible()
       await page.getByRole('button', { name: 'Tất cả có mặt' }).click()
       await page.getByPlaceholder(/Nhập lý do điều chỉnh điểm danh/).fill('Quản lý điều chỉnh sau hạn chốt')
       await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
       await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-      expect(writes).toEqual(['PUT /api/sessions/2/attendances'])
-      const res = await request.get(`${E2E_API_BASE_URL}/api/sessions/2/attendances`, { headers: { Authorization: `Bearer ${tk}` } })
+      expect(writes).toEqual([`PUT /api/sessions/${sessionId(2)}/attendances`])
+      const res = await request.get(`${E2E_API_BASE_URL}/api/sessions/${sessionId(2)}/attendances`, { headers: { Authorization: `Bearer ${tk}` } })
       const items = ((await res.json()) as { items: Array<{ memberId: number; status: string | null }> }).items
       expect(Object.fromEntries(items.map((i) => [i.memberId, i.status]))).toEqual({ [AN.id]: 'PRESENT', [LINH.id]: 'PRESENT' })
       // ...and still no C07 for the Manager on the results step.
@@ -247,7 +248,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await loginCached(page, SEEDED_ACCOUNTS.receptionist)
     await page.goto('/reception/attendance')
     await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-    await page.getByLabel('Buổi học').selectOption('3')
+    await page.getByLabel('Buổi học').selectOption(String(sessionId(3)))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
     await expect(page.getByRole('button', { name: /BTVN|Thông báo|C07/ })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: /^2\. Kết quả buổi/ })).toHaveCount(0)
@@ -255,15 +256,15 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await attendanceRow(page, LINH.name).getByRole('button', { name: 'Đi trễ' }).click()
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    expect(writes).toEqual(['PUT /api/sessions/3/attendances'])
-    const res = await request.get(`${E2E_API_BASE_URL}/api/sessions/3/attendances`, { headers: { Authorization: `Bearer ${tk}` } })
+    expect(writes).toEqual([`PUT /api/sessions/${sessionId(3)}/attendances`])
+    const res = await request.get(`${E2E_API_BASE_URL}/api/sessions/${sessionId(3)}/attendances`, { headers: { Authorization: `Bearer ${tk}` } })
     const items = ((await res.json()) as { items: Array<{ memberId: number; status: string | null }> }).items
     expect(Object.fromEntries(items.map((i) => [i.memberId, i.status]))).toEqual({ [AN.id]: 'PRESENT', [LINH.id]: 'LATE' })
   })
 
   test('Coach keeps every C07 entry point of C03 and the due date is shown as dd/mm/yyyy', async ({ page, request }) => {
     const tk = await coachToken(request)
-    const posted = await request.post(`${E2E_API_BASE_URL}/api/classes/1/messages`, {
+    const posted = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/messages`, {
       headers: { Authorization: `Bearer ${tk}` },
       data: { title: 'BTVN hạn nộp của HLV', content: 'Nội dung bài tập', isHomework: true, dueDate: '2099-11-05', sendEmail: false },
     })
@@ -271,7 +272,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await page.goto('/coach/sessions')
     await page.getByLabel('Lớp học').selectOption({ label: CLASS_LABEL })
-    await page.getByLabel('Buổi học').selectOption('1')
+    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
     await expect(page.getByRole('button', { name: /^\+ GỬI BTVN/ })).toBeVisible()
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
@@ -292,7 +293,7 @@ test.describe('C05 — AI date defaults follow the Vietnam business date', () =>
   test('the default effective date of a new plan is the Vietnam date, not the browser or UTC date', async ({ page, request }) => {
     const tk = await coachToken(request)
     await createRecommendation(request, tk)
-    const clsRes = await request.get(`${E2E_API_BASE_URL}/api/classes/1`, { headers: { Authorization: `Bearer ${tk}` } })
+    const clsRes = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}`, { headers: { Authorization: `Bearer ${tk}` } })
     const cls = (await clsRes.json()) as { startDate?: string | null; endDate?: string | null }
     const clamp = (d: string) => {
       const lo = cls.startDate?.slice(0, 10)

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.ts'
+import { requireDisposableStack } from './helpers/write-guard.ts'
 
-test('manager reviews permission changes, cancels, saves and restores defaults', async ({ page }) => {
+test('manager reviews permission changes, cancels, saves and restores defaults', async ({ page, request }) => {
   await loginViaUi(page, SEEDED_ACCOUNTS.manager)
   await page.goto('/manager/permissions')
   const core = page.getByRole('switch', { name: /Điểm danh, ghi kết quả lớp mình/ })
@@ -19,6 +20,8 @@ test('manager reviews permission changes, cancels, saves and restores defaults',
 
   // Only mutate permissions against an explicitly provisioned, disposable demo database.
   if (process.env.SCMS_PERMISSIONS_E2E_DISPOSABLE !== '1') return
+  // The flag only opts in; ownership of the database is proven by the guard (fails closed on any other stack).
+  await requireDisposableStack(request)
   await expect(permission).not.toBeChecked()
   await permission.focus()
   await permission.press('Space')

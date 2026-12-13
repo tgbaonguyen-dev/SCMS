@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext } from '@playwright/test'
 import { E2E_API_BASE_URL } from '../../helpers/auth.ts'
+import { FX } from './fixtures.ts'
 
 export interface PlanRow {
   id: number
@@ -12,7 +13,7 @@ export interface PlanRow {
 }
 
 export async function createClassPlan(request: APIRequestContext, token: string, title: string, from: string, to: string): Promise<PlanRow> {
-  const res = await request.post(`${E2E_API_BASE_URL}/api/classes/1/training-plans`, {
+  const res = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/training-plans`, {
     headers: { Authorization: `Bearer ${token}` },
     data: { scope: 'CLASS', title, content: 'Nội dung gốc của kế hoạch', effectiveDate: from, effectiveTo: to },
   })
@@ -21,7 +22,7 @@ export async function createClassPlan(request: APIRequestContext, token: string,
 }
 
 export async function getPlan(request: APIRequestContext, token: string, id: number): Promise<PlanRow | undefined> {
-  const res = await request.get(`${E2E_API_BASE_URL}/api/classes/1/training-plans`, {
+  const res = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/training-plans`, {
     headers: { Authorization: `Bearer ${token}` },
   })
   return ((await res.json()) as PlanRow[]).find((p) => p.id === id)
@@ -37,7 +38,7 @@ export async function createRecommendation(request: APIRequestContext, token: st
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const created = await request.post(`${E2E_API_BASE_URL}/api/ai/recommendations`, {
       headers: { Authorization: `Bearer ${token}` },
-      data: { classId: 1 },
+      data: { classId: FX.classId },
     })
     if (created.status() === 429) {
       const wait = Number(created.headers()['retry-after'] ?? '15')

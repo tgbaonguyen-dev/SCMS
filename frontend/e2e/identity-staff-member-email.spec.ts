@@ -3,6 +3,11 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import { E2E_API_BASE_URL, getApiToken, loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.js'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 const PICKUP_DIR = join(process.cwd(), '..', 'backend', 'src', 'SCMS.Api', 'obj', 'auth-mail')
 

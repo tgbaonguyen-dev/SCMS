@@ -2,7 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { assertBackendUsesOwnedDatabase, assertOwned, prepareFixtures } from './support/db.ts'
+import { assertOwned, prepareFixtures, resolveFixtureIdentities } from './support/db.ts'
+import { ensureOwnedStack } from '../helpers/stack-guard.ts'
+import { assessRunWindow, parseBudgetMinutes } from '../../scripts/lib/day-boundary.mjs'
+import { FX } from './support/fixtures.ts'
 import { E2E_API_BASE_URL, E2E_DEMO_PASSWORD, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 
 /**
@@ -14,6 +17,7 @@ import { E2E_API_BASE_URL, E2E_DEMO_PASSWORD, SEEDED_ACCOUNTS } from '../helpers
  *   - the suite must run serially (one worker, no fully-parallel mode);
  *   - the database must be owned by this run (container label + in-database marker, see support/db.ts);
  *   - the backend must answer /health/ready AND be proven to use that database BEFORE any fixture runs;
+ *   - the fixture identities of the runner's manifest equal what the database resolves by business identity now;
  *   - fixtures are rebuilt deterministically; every fixture is then verified through the real API;
  *   - the mandatory specs must not contain skip calls.
  */
@@ -65,16 +69,16 @@ test('SCMS-78 integration environment is ready', async ({ request }) => {
     `Backend ${E2E_API_BASE_URL}/health/ready is not reachable. The SCMS-78 integration suite cannot run without the real backend (not skipped on purpose).`,
   ).toBe(true)
 
-  // 2. The backend under test must use THIS database before anything is modified; then deterministic fixtures.
-  await assertBackendUsesOwnedDatabase(request, E2E_API_BASE_URL, E2E_DEMO_PASSWORD)
+  // 2. The whole stack (Vite -> API -> database) must be the owned one before anything is modified; then deterministic fixtures.
+  await ensureOwnedStack()
+  const resolved = resolveFixtureIdentities()
+  expect(resolved, 'The runner manifest (SCMS78_FIXTURE_MANIFEST) differs from the identities the database resolves now.').toEqual(FX)
   prepareFixtures()
 
-  // 3. Time of day: sessions edited by the specs lock at 23:59 Vietnam time (the runner waits for the next day when
-  //    less than 12 minutes remain, so this only fires if the suite is started by hand at the very end of the day).
-  const vnNow = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-  }).format(new Date())
-  if (vnNow > '23:47:00') problems.push(`It is ${vnNow} in Vietnam: fewer than 12 minutes remain before the 23:59 cutoff; wait for the next day.`)
+  // 3. Time of day: the fixture sessions are lessons of TODAY (00:00-03:00 Vietnam time) and attendance locks at the 23:59
+  //    cutoff, so the suite needs the Vietnam clock to be inside the window the runner enforces (same rule, same budget).
+  const window = assessRunWindow(new Date(), parseBudgetMinutes(process.env.SCMS78_RUN_BUDGET_MINUTES))
+  if (!window.ok) problems.push(window.message)
 
   // 4. Accounts: every role must work without the temporary-password gate.
   const tokens: Record<string, string> = {}
@@ -101,31 +105,34 @@ test('SCMS-78 integration environment is ready', async ({ request }) => {
   // 5. Fixtures through the API.
   if (tokens.coach) {
     const auth = { Authorization: `Bearer ${tokens.coach}` }
-    const cls = await request.get(`${E2E_API_BASE_URL}/api/classes/1`, { headers: auth })
-    if (!cls.ok()) problems.push(`GET /api/classes/1 returned ${cls.status()}: class 1 of seed-dev.sql is missing or not owned by coach.minh.`)
+    const cls = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}`, { headers: auth })
+    if (!cls.ok()) problems.push(`GET /api/classes/${FX.classId} returned ${cls.status()}: the fixture class "${FX.className}" is missing or not owned by ${SEEDED_ACCOUNTS.coach.email}.`)
     else {
       const roster = ((await cls.json()) as { roster: Array<{ memberId: number; status: string }> }).roster
-      const enrolled = roster.filter((r) => r.status === 'ENROLLED').map((r) => r.memberId).sort()
-      if (enrolled.join(',') !== '5,6') problems.push(`Class 1 must have exactly members 5 and 6 enrolled (found ${enrolled.join(',') || 'none'}). ${FIX_HINT}`)
+      const enrolled = roster.filter((r) => r.status === 'ENROLLED').map((r) => r.memberId).sort((a, b) => a - b)
+      const expected = [FX.an.id, FX.linh.id].sort((a, b) => a - b)
+      if (enrolled.join(',') !== expected.join(',')) {
+        problems.push(`The fixture class must have exactly ${FX.an.name} (#${FX.an.id}) and ${FX.linh.name} (#${FX.linh.id}) enrolled (found ${enrolled.join(',') || 'none'}). ${FIX_HINT}`)
+      }
     }
-    for (const sessionId of [1, 2, 3]) {
+    for (const sessionId of FX.sessionIds.slice(0, 3)) {
       const res = await request.get(`${E2E_API_BASE_URL}/api/sessions/${sessionId}/attendances`, { headers: auth })
-      if (!res.ok()) { problems.push(`Session ${sessionId}: GET attendances returned ${res.status()}.`); continue }
+      if (!res.ok()) { problems.push(`Session #${sessionId}: GET attendances returned ${res.status()}.`); continue }
       const att = (await res.json()) as Attendance
-      if (!att.isEditable) problems.push(`Session ${sessionId} is not editable right now (fixture missing, or the attendance cutoff was changed). ${FIX_HINT}`)
-      if (att.items.some((i) => i.status !== null)) problems.push(`Session ${sessionId} already has attendance (fixture consumed by an earlier run). ${FIX_HINT}`)
+      if (!att.isEditable) problems.push(`Session #${sessionId} is not editable right now (fixture missing, or the attendance cutoff was changed). ${FIX_HINT}`)
+      if (att.items.some((i) => i.status !== null)) problems.push(`Session #${sessionId} already has attendance (fixture consumed by an earlier run). ${FIX_HINT}`)
     }
     const quota = await request.get(`${E2E_API_BASE_URL}/api/ai/recommendations/quota`, { headers: auth })
     if (quota.ok()) {
       const q = (await quota.json()) as { remaining: number }
       if (q.remaining < 10) problems.push(`coach.minh has only ${q.remaining} AI requests left today; the C05 specs need about 8. ${FIX_HINT}`)
     }
-    const plans = await request.get(`${E2E_API_BASE_URL}/api/classes/1/training-plans`, { headers: auth })
+    const plans = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/training-plans`, { headers: auth })
     const planScopes = plans.ok() ? ((await plans.json()) as Array<{ scope: string }>).map((p) => p.scope).sort().join(',') : `HTTP ${plans.status()}`
-    if (planScopes !== 'CLASS,MEMBER') problems.push(`Class 1 must start with exactly one CLASS and one MEMBER plan (found: ${planScopes}). ${FIX_HINT}`)
-    const s4 = await request.get(`${E2E_API_BASE_URL}/api/sessions/4/attendances`, { headers: auth })
-    if (s4.ok() && ((await s4.json()) as Attendance).isEditable) problems.push('Session 4 must stay in the future (it is editable now).')
-    const notes = await request.get(`${E2E_API_BASE_URL}/api/classes/1/progress-notes?memberId=5&pageSize=50`, { headers: auth })
+    if (planScopes !== 'CLASS,MEMBER') problems.push(`The fixture class must start with exactly one CLASS and one MEMBER plan (found: ${planScopes}). ${FIX_HINT}`)
+    const s4 = await request.get(`${E2E_API_BASE_URL}/api/sessions/${FX.sessionIds[3]}/attendances`, { headers: auth })
+    if (s4.ok() && ((await s4.json()) as Attendance).isEditable) problems.push('Session #4 must stay in the future (it is editable now).')
+    const notes = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes?memberId=${FX.an.id}&pageSize=50`, { headers: auth })
     if (!notes.ok() || !((await notes.json()) as { items: Array<{ content: string }> }).items.some((n) => n.content === OLD_NOTE)) {
       problems.push(`The 25-hour-old progress note "${OLD_NOTE}" is missing. ${FIX_HINT}`)
     }

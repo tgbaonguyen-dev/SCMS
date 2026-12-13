@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { execOwnedSql } from './support/db.ts'
+import { FX } from './support/fixtures.ts'
 import { createClassPlan, createRecommendation, getPlan, removePlan, type PlanRow } from './support/ai.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
 
@@ -218,7 +219,7 @@ test.describe('C05 AI recommendations — concurrency and context scoping', () =
   test('history says "plan deleted" when the deleted plan was the last one of its class, and not when the retrieval failed', async ({ page, request }) => {
     const tk = await token(request)
     const headers = { Authorization: `Bearer ${tk}` }
-    const listLive = async () => ((await (await request.get(`${E2E_API_BASE_URL}/api/classes/1/training-plans`, { headers })).json()) as PlanRow[]).map((p) => p.id)
+    const listLive = async () => ((await (await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/training-plans`, { headers })).json()) as PlanRow[]).map((p) => p.id)
     const original = await listLive()
     const plan = await createClassPlan(request, tk, `E2E ai last ${Date.now()}`, '2026-12-10', '2026-12-14')
     const rec = await createRecommendation(request, tk)

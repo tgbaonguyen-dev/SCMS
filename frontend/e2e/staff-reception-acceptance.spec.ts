@@ -1,5 +1,10 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { E2E_API_BASE_URL, getApiToken, isBackendReady, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 const VIEWPORTS = [
   { width: 390, height: 844 },

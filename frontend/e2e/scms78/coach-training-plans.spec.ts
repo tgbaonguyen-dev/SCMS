@@ -6,6 +6,7 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * Real-API tests (no route interception) for the Coach training-plan screen.
@@ -13,8 +14,8 @@ import {
  * coach.minh, member 5 is enrolled in class 1).
  */
 
-const CLASS_ID = 1
-const ENROLLED_MEMBER_ID = 5
+const CLASS_ID = FX.classId
+const ENROLLED_MEMBER_ID = FX.an.id
 
 function apiToken(request: APIRequestContext, email: string): Promise<string> {
   return getApiToken(request, email)
@@ -162,8 +163,8 @@ test.describe('C04 training plans — real API', () => {
     }
     const fake = [
       { ...base, id: 9001, scope: 'CLASS', memberId: null, memberName: null, title: 'Chung A' },
-      { ...base, id: 9002, scope: 'MEMBER', memberId: 5, memberName: 'Học viên Năm', title: 'Riêng Năm' },
-      { ...base, id: 9003, scope: 'MEMBER', memberId: 6, memberName: 'Học viên Sáu', title: 'Riêng Sáu' },
+      { ...base, id: 9002, scope: 'MEMBER', memberId: FX.an.id, memberName: 'Học viên Năm', title: 'Riêng Năm' },
+      { ...base, id: 9003, scope: 'MEMBER', memberId: FX.linh.id, memberName: 'Học viên Sáu', title: 'Riêng Sáu' },
     ]
     await page.route(`**/api/classes/${CLASS_ID}/training-plans`, (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: fake }) : route.continue(),
@@ -255,15 +256,15 @@ test.describe('C04 training plans — real API', () => {
   // M6. INTERCEPTED delay (data is real): the slow answer of a class the coach already left must not win.
   test('rapid class switching: a late answer for the previous class never replaces the current list (intercepted delay)', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.route('**/api/classes/1/training-plans', async (route) => {
+    await page.route(`**/api/classes/${FX.classId}/training-plans`, async (route) => {
       if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 1500))
       await route.continue()
     })
     await page.goto('/coach/plans')
     const classSelect = page.getByRole('combobox').first()
     await expect(page.getByRole('tablist', { name: 'Lọc theo phạm vi kế hoạch' })).toBeVisible()
-    await classSelect.selectOption('1') // slow request for class 1 starts
-    await classSelect.selectOption('3') // finished class without plans answers immediately
+    await classSelect.selectOption(String(FX.classId)) // slow request for class 1 starts
+    await classSelect.selectOption(String(FX.finishedClassId)) // finished class without plans answers immediately
     await expect(page.getByText('Chưa có kế hoạch nào khớp bộ lọc hiện tại.').or(page.getByText('Chưa có kế hoạch tập luyện nào cho lớp này.'))).toBeVisible()
     await page.waitForTimeout(2200)
     // Class 1's plans arrived late and were dropped.
@@ -273,20 +274,20 @@ test.describe('C04 training plans — real API', () => {
 
   // INTERCEPTED: faked plans response; checks that the member filter does not leak across classes.
   test('the member filter is reset when the class changes', async ({ page }) => {
-    const base = { classId: 1, currentVersionNo: 1, content: 'Nội dung', effectiveDate: '2026-12-08', effectiveTo: '2026-12-10', createdAt: '2026-12-07T01:00:00Z', updatedAt: '2026-12-07T01:00:00Z' }
+    const base = { classId: FX.classId, currentVersionNo: 1, content: 'Nội dung', effectiveDate: '2026-12-08', effectiveTo: '2026-12-10', createdAt: '2026-12-07T01:00:00Z', updatedAt: '2026-12-07T01:00:00Z' }
     const fake = [
-      { ...base, id: 9101, scope: 'MEMBER', memberId: 5, memberName: 'Học viên Năm', title: 'Riêng Năm' },
-      { ...base, id: 9102, scope: 'MEMBER', memberId: 6, memberName: 'Học viên Sáu', title: 'Riêng Sáu' },
+      { ...base, id: 9101, scope: 'MEMBER', memberId: FX.an.id, memberName: 'Học viên Năm', title: 'Riêng Năm' },
+      { ...base, id: 9102, scope: 'MEMBER', memberId: FX.linh.id, memberName: 'Học viên Sáu', title: 'Riêng Sáu' },
     ]
     await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.route('**/api/classes/1/training-plans', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: fake }) : route.continue()))
+    await page.route(`**/api/classes/${FX.classId}/training-plans`, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: fake }) : route.continue()))
     await page.goto('/coach/plans')
     const classSelect = page.getByRole('combobox').first()
-    await classSelect.selectOption('1')
+    await classSelect.selectOption(String(FX.classId))
     await page.getByLabel('Lọc kế hoạch cá nhân theo học viên').selectOption({ label: 'Học viên Sáu' })
     await expect(page.locator('article', { hasText: 'Riêng Năm' })).toHaveCount(0)
-    await classSelect.selectOption('3')
-    await classSelect.selectOption('1')
+    await classSelect.selectOption(String(FX.finishedClassId))
+    await classSelect.selectOption(String(FX.classId))
     await expect(page.getByLabel('Lọc kế hoạch cá nhân theo học viên')).toHaveValue('')
     await expect(page.locator('article', { hasText: 'Riêng Năm' })).toBeVisible()
   })
@@ -315,12 +316,12 @@ test.describe('C04 training plans — real API', () => {
   test('a failed class list or plan list shows an error with a working retry (intercepted failures)', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     let failPlans = true
-    await page.route('**/api/classes/1/training-plans', (route) => {
+    await page.route(`**/api/classes/${FX.classId}/training-plans`, (route) => {
       if (route.request().method() === 'GET' && failPlans) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Danh sách kế hoạch lỗi.' } })
       return route.continue()
     })
     await page.goto('/coach/plans')
-    await page.getByRole('combobox').first().selectOption('1')
+    await page.getByRole('combobox').first().selectOption(String(FX.classId))
     const alert = page.getByRole('alert').filter({ hasText: 'Danh sách kế hoạch lỗi.' })
     await expect(alert).toBeVisible()
     // The class selection above starts its own request: let every request that is still in flight finish (and fail)

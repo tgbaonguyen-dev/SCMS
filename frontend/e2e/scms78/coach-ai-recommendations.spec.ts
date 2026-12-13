@@ -7,6 +7,7 @@ import {
   trackPageErrors,
 } from '../helpers/auth.ts'
 import { createClassPlan, createRecommendation, getPlan, removePlan } from './support/ai.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * Real-API tests for C05. The backend's AI provider is the built-in mock fallback, so
@@ -23,7 +24,7 @@ async function createAndApplyRecommendation(request: APIRequestContext, token: s
   const headers = { Authorization: `Bearer ${token}` }
   const created = await request.post(`${E2E_API_BASE_URL}/api/ai/recommendations`, {
     headers,
-    data: { classId: 1 },
+    data: { classId: FX.classId },
   })
   expect(
     created.status(),
@@ -121,16 +122,16 @@ test.describe('C05 AI recommendations — real API', () => {
     page.on('request', (req) => {
       if (req.url().includes('/api/ai/recommendations?')) requests.push(req.url())
     })
-    await page.getByRole('combobox').first().selectOption('1')
-    await expect.poll(() => requests.some((u) => u.includes('classId=1'))).toBe(true)
+    await page.getByRole('combobox').first().selectOption(String(FX.classId))
+    await expect.poll(() => requests.some((u) => u.includes(`classId=${FX.classId}`))).toBe(true)
   })
 
   test('a member without AI consent blocks the request with an explanation', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await page.goto('/coach/ai-recommendations')
-    await page.getByLabel('Lớp phụ trách *').selectOption('1')
+    await page.getByLabel('Lớp phụ trách *').selectOption(String(FX.classId))
     await page.getByRole('button', { name: /Một học viên/ }).click()
-    await page.getByLabel('Chọn học viên trong lớp *').selectOption('6')
+    await page.getByLabel('Chọn học viên trong lớp *').selectOption(String(FX.linh.id))
     await expect(page.getByTestId('ai-consent-block')).toContainText('chưa đồng ý dùng AI')
     await expect(page.getByRole('button', { name: /GỬI YÊU CẦU GỢI Ý AI/ })).toBeDisabled()
   })
@@ -273,7 +274,7 @@ test.describe('C05 AI recommendations — real API', () => {
       const { target } = await openNewestRecommendation(page)
       // Delay the FIRST target re-read (plan A) so that it answers after plan B was chosen.
       let calls = 0
-      await page.route('**/api/classes/1/training-plans', async (route) => {
+      await page.route(`**/api/classes/${FX.classId}/training-plans`, async (route) => {
         calls += 1
         if (calls === 1) await new Promise((r) => setTimeout(r, 1500))
         await route.continue()

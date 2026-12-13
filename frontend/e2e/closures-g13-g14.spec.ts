@@ -5,6 +5,11 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 test.describe('G13 Room Closures & G14 Holiday Closures (UC25 / UC26)', () => {
   test('G13 full 2-step lifecycle: preview conflicts, create, edit, open affected-sessions queue, and cancel', async ({

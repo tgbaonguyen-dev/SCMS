@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { execOwnedSql } from './support/db.ts'
 import { createClassPlan, createRecommendation, removePlan } from './support/ai.ts'
 import { getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * NEW-7 — C05 history pagination. More than two pages (45 seeded + 1 real recommendation = 46 > 40) on the real backend.
@@ -24,7 +25,7 @@ function clearRecommendations() {
 function seedHistory(count: number) {
   execOwnedSql(`
 INSERT INTO ai_recommendations (coach_id, class_id, request_note, context_snapshot, status, result, counts_toward_limit, created_at, completed_at)
-SELECT 2, 1, 'SCMS78 pagination #' || n, '{}'::jsonb, 'DONE', '[]', false,
+SELECT ${FX.coach.id}, ${FX.classId}, 'SCMS78 pagination #' || n, '{}'::jsonb, 'DONE', '[]', false,
        now() - interval '1 day' + n * interval '1 minute', now() - interval '1 day' + n * interval '1 minute'
 FROM generate_series(1, ${count}) AS n;
 `)
@@ -32,7 +33,7 @@ FROM generate_series(1, ${count}) AS n;
 
 /** Server order of the coach's recommendations (what GET /api/ai/recommendations returns, page after page). */
 function serverOrderIds(): number[] {
-  const out = execOwnedSql(`\\pset tuples_only on\n\\pset format unaligned\nSELECT id FROM ai_recommendations WHERE coach_id = 2 ORDER BY created_at DESC;\n`)
+  const out = execOwnedSql(`\\pset tuples_only on\n\\pset format unaligned\nSELECT id FROM ai_recommendations WHERE coach_id = ${FX.coach.id} ORDER BY created_at DESC;\n`)
   return out.split('\n').map((l) => l.trim()).filter(Boolean).map(Number)
 }
 
@@ -178,8 +179,8 @@ test.describe('NEW-7 C05 history pagination — real API, 46 recommendations', (
       return route.continue()
     })
     await loadMore(page).click()
-    await page.getByRole('combobox').first().selectOption('1')
-    await expect.poll(() => calls.some((c) => c.classId === '1' && c.page === 1)).toBe(true)
+    await page.getByRole('combobox').first().selectOption(String(FX.classId))
+    await expect.poll(() => calls.some((c) => c.classId === String(FX.classId) && c.page === 1)).toBe(true)
     await expect.poll(() => calls.some((c) => c.page === 2 && c.classId === null), { timeout: 8000 }).toBe(true)
     await page.waitForTimeout(500)
 

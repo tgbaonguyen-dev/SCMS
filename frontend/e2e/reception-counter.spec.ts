@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { loginCached, SEEDED_ACCOUNTS } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 test('reception can open the counter and find a seeded member', async ({ page }) => {
   await loginCached(page, SEEDED_ACCOUNTS.receptionist)

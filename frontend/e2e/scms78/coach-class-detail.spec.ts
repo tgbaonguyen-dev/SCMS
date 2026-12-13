@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { getSystemSetting, setSystemSetting } from './support/db.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 import {
   FLAGGED_MEMBER,
   GOAL,
@@ -195,7 +196,7 @@ test.describe('C02 My classes', () => {
 
   test('a class the Coach does not teach is refused and a malformed id is not a class', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.goto('/coach/classes/2')
+    await page.goto(`/coach/classes/${FX.foreignClassId}`)
     await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
     await page.goto('/coach/classes/abc')
     await expect(page.getByText('MÃ LỖI 404')).toBeVisible()

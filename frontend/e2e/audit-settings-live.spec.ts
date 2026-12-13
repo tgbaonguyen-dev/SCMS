@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { loginViaUi, SEEDED_ACCOUNTS } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
 
 interface Setting {
   key: string
@@ -20,6 +21,8 @@ test('manager screens load their live settings and audit routes', async ({ page 
 })
 
 if (process.env.SCMS_AUDIT_WRITE_E2E === '1') {
+  // The flag only opts in; the guard proves that the database is the disposable one of the runner (fails closed otherwise).
+  installWriteGuard()
   test('a manager saves a setting and sees the same change in the live audit log', async ({ page, request }) => {
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     const read = page.waitForResponse((r) => r.url().endsWith('/api/system-settings') && r.request().method() === 'GET')

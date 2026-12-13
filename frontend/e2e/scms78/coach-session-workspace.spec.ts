@@ -8,6 +8,7 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { FX, sessionId } from './support/fixtures.ts'
 
 /**
  * Real-API tests (no route interception) for the Coach attendance / session-result workspace.
@@ -18,8 +19,8 @@ import {
  * before re-running the suite. Session 4 stays in the future for the "not started" lock test.
  */
 
-const AN = { id: 5, name: 'Nguyễn Văn An' }
-const LINH = { id: 6, name: 'Phạm Thùy Linh' }
+const AN = FX.an
+const LINH = FX.linh
 
 function apiToken(request: APIRequestContext, email: string): Promise<string> {
   return getApiToken(request, email)
@@ -63,7 +64,7 @@ async function openWorkspace(page: Page, sessionId: number) {
   await loginCached(page, SEEDED_ACCOUNTS.coach)
   await page.goto('/coach/sessions')
   // The first class in the list is not necessarily the one under test.
-  await page.getByLabel('Lớp học').selectOption({ label: 'Bơi Ếch Cơ Bản K01 (Bơi lội)' })
+  await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
   await page.getByLabel('Buổi học').selectOption(String(sessionId))
   await expect(page.getByTestId('attendance-progress')).toBeVisible()
 }
@@ -79,10 +80,10 @@ test.describe('C03 attendance & results — real API', () => {
     request,
   }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
-    await requireFreshSession(request, token, 2)
+    await requireFreshSession(request, token, sessionId(2))
     const pageErrors = trackPageErrors(page)
 
-    await openWorkspace(page, 2)
+    await openWorkspace(page, sessionId(2))
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 0/2')
     // No row is silently pre-selected as present.
     await expect(attendanceRow(page, AN.name).getByRole('button', { name: 'Có mặt' })).toHaveAttribute(
@@ -99,20 +100,20 @@ test.describe('C03 attendance & results — real API', () => {
     const confirm = page.getByRole('alertdialog', { name: 'Xác nhận lưu điểm danh chưa đầy đủ' })
     await expect(confirm).toContainText('Còn 1 học viên chưa được điểm danh')
     // Nothing was sent yet.
-    expect((await getAttendance(request, token, 2)).items.every((i) => i.status === null)).toBe(true)
+    expect((await getAttendance(request, token, sessionId(2))).items.every((i) => i.status === null)).toBe(true)
 
     await confirm.getByRole('button', { name: 'Lưu 1 học viên' }).click()
     // The progress line shows local drafts, so wait for the server-side save before reading the API.
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 1/2')
 
-    const after = await getAttendance(request, token, 2)
+    const after = await getAttendance(request, token, sessionId(2))
     expect(after.items.find((i) => i.memberId === AN.id)?.status).toBe('PRESENT')
     expect(after.items.find((i) => i.memberId === LINH.id)?.status).toBeNull()
 
     await page.reload()
-    await page.getByLabel('Lớp học').selectOption({ label: 'Bơi Ếch Cơ Bản K01 (Bơi lội)' })
-    await page.getByLabel('Buổi học').selectOption('2')
+    await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
+    await page.getByLabel('Buổi học').selectOption(String(sessionId(2)))
     await expect(attendanceRow(page, LINH.name).getByText('Chưa điểm danh')).toBeVisible()
     expect(pageErrors).toEqual([])
   })
@@ -122,16 +123,16 @@ test.describe('C03 attendance & results — real API', () => {
     request,
   }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
-    await requireFreshSession(request, token, 3)
+    await requireFreshSession(request, token, sessionId(3))
 
     const resultPuts: string[] = []
     page.on('request', (req) => {
-      if (req.method() === 'PUT' && req.url().includes('/api/sessions/3/results')) {
+      if (req.method() === 'PUT' && req.url().includes(`/api/sessions/${sessionId(3)}/results`)) {
         resultPuts.push(req.url())
       }
     })
 
-    await openWorkspace(page, 3)
+    await openWorkspace(page, sessionId(3))
     await page.getByRole('button', { name: 'Tất cả có mặt' }).click()
     await expect(attendanceRow(page, LINH.name).getByRole('button', { name: 'Có mặt' })).toHaveAttribute(
       'aria-pressed',
@@ -163,7 +164,7 @@ test.describe('C03 attendance & results — real API', () => {
     await expect.poll(() => resultPuts.length).toBe(1)
     await expect(page.getByText('Đã lưu kết quả buổi học').last()).toBeVisible()
 
-    const results = await getResults(request, token, 3)
+    const results = await getResults(request, token, sessionId(3))
     expect(results.items.find((i) => i.memberId === AN.id)?.completionLevel).toBe(4)
     expect(results.items.find((i) => i.memberId === AN.id)?.metrics[0]?.unit).toBe('giây')
     expect(results.items.find((i) => i.memberId === LINH.id)?.completionLevel).toBeNull()
@@ -174,9 +175,9 @@ test.describe('C03 attendance & results — real API', () => {
     request,
   }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
-    await requireFreshSession(request, token, 1)
+    await requireFreshSession(request, token, sessionId(1))
 
-    await openWorkspace(page, 1)
+    await openWorkspace(page, sessionId(1))
     await page.getByRole('button', { name: 'Tất cả có mặt' }).click()
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
@@ -187,7 +188,7 @@ test.describe('C03 attendance & results — real API', () => {
     await page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` }).click()
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect
-      .poll(async () => (await getResults(request, token, 1)).items.map((i) => i.completionLevel))
+      .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
       .toEqual([4, 3])
 
     // Guard test (real backend, captured payload): Linh is marked absent ON SCREEN only (not saved), so the
@@ -198,28 +199,28 @@ test.describe('C03 attendance & results — real API', () => {
     await page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` }).click()
     const putBodies: string[] = []
     page.on('request', (req) => {
-      if (req.method() === 'PUT' && req.url().includes('/api/sessions/1/results')) putBodies.push(req.postData() ?? '')
+      if (req.method() === 'PUT' && req.url().includes(`/api/sessions/${sessionId(1)}/results`)) putBodies.push(req.postData() ?? '')
     })
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect.poll(() => putBodies.length).toBe(1)
     const submitted = JSON.parse(putBodies[0]) as { items: Array<{ memberId: number; completionLevel: number }> }
     expect(submitted.items.map((i) => i.memberId)).toEqual([AN.id])
     await expect
-      .poll(async () => (await getResults(request, token, 1)).items.map((i) => i.completionLevel))
+      .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
       .toEqual([5, 3])
 
     // Now the absence is saved; Linh's earlier result is still preserved and An can be edited again.
     await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
     await expect
-      .poll(async () => (await getAttendance(request, token, 1)).items.find((i) => i.memberId === LINH.id)?.status)
+      .poll(async () => (await getAttendance(request, token, sessionId(1))).items.find((i) => i.memberId === LINH.id)?.status)
       .toBe('ABSENT')
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await expect(page.getByText(LINH.name, { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` }).click()
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect
-      .poll(async () => (await getResults(request, token, 1)).items.map((i) => i.completionLevel))
+      .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
       .toEqual([4, 3])
     expect(putBodies.length).toBe(2)
     expect((JSON.parse(putBodies[1]) as { items: unknown[] }).items).toHaveLength(1)
@@ -230,10 +231,10 @@ test.describe('C03 attendance & results — real API', () => {
     request,
   }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
-    const att = await getAttendance(request, token, 4)
+    const att = await getAttendance(request, token, sessionId(4))
     expect(att.isEditable, 'Session 4 must stay in the future for this test').toBe(false)
 
-    await openWorkspace(page, 4)
+    await openWorkspace(page, sessionId(4))
     await expect(page.getByTestId('session-lock-reason')).toContainText('Chưa đến giờ học')
     await expect(page.getByRole('button', { name: 'LƯU ĐIỂM DANH' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Tất cả có mặt' })).toBeDisabled()
@@ -244,9 +245,9 @@ test.describe('C03 attendance & results — real API', () => {
     request,
   }) => {
     const managerToken = await apiToken(request, SEEDED_ACCOUNTS.manager.email)
-    const hoaId = 3
-    const minhId = 2
-    const sub = await request.post(`${E2E_API_BASE_URL}/api/sessions/4/substitute-coach`, {
+    const hoaId = FX.otherCoach.id
+    const minhId = FX.coach.id
+    const sub = await request.post(`${E2E_API_BASE_URL}/api/sessions/${sessionId(4)}/substitute-coach`, {
       headers: { Authorization: `Bearer ${managerToken}` },
       data: { substituteCoachId: hoaId, reason: 'E2E substitute coverage' },
     })
@@ -261,16 +262,16 @@ test.describe('C03 attendance & results — real API', () => {
       await page.goto('/coach/sessions')
       const classSelect = page.getByLabel('Lớp học')
       await expect(classSelect.locator('option', { hasText: 'Bơi Ếch Cơ Bản K01' })).toHaveCount(1)
-      await classSelect.selectOption({ label: 'Bơi Ếch Cơ Bản K01 (Bơi lội)' })
+      await classSelect.selectOption({ label: FX.classLabel })
 
       const sessionSelect = page.getByLabel('Buổi học')
       // Minh's own sessions are labelled and locked; the substituted one is not.
       await expect(sessionSelect.locator('option', { hasText: 'Trần Quang Minh phụ trách' }).first()).toHaveCount(1)
-      await sessionSelect.selectOption('1')
+      await sessionSelect.selectOption(String(sessionId(1)))
       await expect(page.getByTestId('session-lock-reason')).toContainText('huấn luyện viên khác phụ trách')
       await expect(page.getByRole('button', { name: 'LƯU ĐIỂM DANH' })).toBeDisabled()
     } finally {
-      await request.post(`${E2E_API_BASE_URL}/api/sessions/4/substitute-coach`, {
+      await request.post(`${E2E_API_BASE_URL}/api/sessions/${sessionId(4)}/substitute-coach`, {
         headers: { Authorization: `Bearer ${managerToken}` },
         data: { substituteCoachId: minhId, reason: 'E2E restore original coach' },
       })
@@ -280,9 +281,9 @@ test.describe('C03 attendance & results — real API', () => {
   test('"mark the rest present" fills only unmarked rows and keeps Absent/Late choices already made', async ({ page, request }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
     // Session 2 was left by the first test with An saved as PRESENT and Linh still unmarked (null).
-    const att = await getAttendance(request, token, 2)
+    const att = await getAttendance(request, token, sessionId(2))
     expect(att.items.map((i) => i.status)).toEqual(['PRESENT', null])
-    await openWorkspace(page, 2)
+    await openWorkspace(page, sessionId(2))
     await attendanceRow(page, AN.name).getByRole('button', { name: 'Vắng' }).click()
     const rest = page.getByRole('button', { name: /Số còn lại có mặt/ })
     await expect(rest).toHaveText('Số còn lại có mặt (1)')
@@ -300,8 +301,8 @@ test.describe('C03 attendance & results — real API', () => {
     expect(getSystemSetting('training.attendance_cutoff_time')).toBe('23:59')
     setSystemSetting('training.attendance_cutoff_time', '00:01')
     try {
-      expect((await getAttendance(request, token, 3)).isEditable, 'cutoff 00:01 must lock session 3 for the coach').toBe(false)
-      await openWorkspace(page, 3)
+      expect((await getAttendance(request, token, sessionId(3))).isEditable, 'cutoff 00:01 must lock session 3 for the coach').toBe(false)
+      await openWorkspace(page, sessionId(3))
       await expect(page.getByTestId('session-lock-reason')).toContainText('quá hạn chốt')
       await expect(page.locator('body')).not.toContainText('23:59')
       await expect(page.getByRole('button', { name: 'LƯU ĐIỂM DANH' })).toBeDisabled()
@@ -317,7 +318,7 @@ test.describe('C03 attendance & results — real API', () => {
     const NOTE = 'Ghi chu cho Linh khi chua cham diem'
     const noteBoxes = () => page.getByPlaceholder('Nhận xét nhanh về buổi tập của học viên...')
 
-    await openWorkspace(page, 3)
+    await openWorkspace(page, sessionId(3))
     await attendanceRow(page, LINH.name).getByRole('button', { name: 'Có mặt' }).click()
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
@@ -328,7 +329,7 @@ test.describe('C03 attendance & results — real API', () => {
     await page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` }).click()
     const puts: string[] = []
     page.on('request', (req) => {
-      if (req.method() === 'PUT' && req.url().includes('/api/sessions/3/results')) puts.push(req.postData() ?? '')
+      if (req.method() === 'PUT' && req.url().includes(`/api/sessions/${sessionId(3)}/results`)) puts.push(req.postData() ?? '')
     })
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect.poll(() => puts.length).toBe(1)
@@ -338,14 +339,14 @@ test.describe('C03 attendance & results — real API', () => {
     expect((JSON.parse(puts[0]) as { items: Array<{ memberId: number }> }).items.map((i) => i.memberId)).toEqual([AN.id])
     await expect(page.getByTestId('c03-unsaved-drafts')).toContainText(LINH.name)
     await expect(noteBoxes().nth(1)).toHaveValue(NOTE)
-    let results = await getResults(request, token, 3)
+    let results = await getResults(request, token, sessionId(3))
     expect(results.items.find((i) => i.memberId === AN.id)?.completionLevel).toBe(5)
     expect(results.items.find((i) => i.memberId === LINH.id)?.completionLevel ?? null).toBeNull()
 
     // A failed request keeps the whole draft (note and the new score) and says nothing was saved.
     await page.getByRole('button', { name: `Mức hoàn thành 3 cho ${LINH.name}` }).click()
     let failOnce = true
-    await page.route('**/api/sessions/3/results', (route) => {
+    await page.route(`**/api/sessions/${sessionId(3)}/results`, (route) => {
       if (route.request().method() === 'PUT' && failOnce) {
         failOnce = false
         return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Máy chủ gặp sự cố.' } })
@@ -356,13 +357,13 @@ test.describe('C03 attendance & results — real API', () => {
     await expect(page.getByText('Máy chủ gặp sự cố.').first()).toBeVisible()
     await expect(noteBoxes().nth(1)).toHaveValue(NOTE)
     await expect(page.getByRole('button', { name: `Mức hoàn thành 3 cho ${LINH.name}` })).toHaveAttribute('aria-pressed', 'true')
-    results = await getResults(request, token, 3)
+    results = await getResults(request, token, sessionId(3))
     expect(results.items.find((i) => i.memberId === LINH.id)?.completionLevel ?? null).toBeNull()
 
     // Once the score is given and the request succeeds, the note is stored with it and the warning disappears.
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
-    await expect.poll(async () => (await getResults(request, token, 3)).items.find((i) => i.memberId === LINH.id)?.completionLevel).toBe(3)
-    results = await getResults(request, token, 3)
+    await expect.poll(async () => (await getResults(request, token, sessionId(3))).items.find((i) => i.memberId === LINH.id)?.completionLevel).toBe(3)
+    results = await getResults(request, token, sessionId(3))
     expect(results.items.find((i) => i.memberId === LINH.id)?.notes).toBe(NOTE)
     await expect(page.getByTestId('c03-unsaved-drafts')).toHaveCount(0)
     await expect(noteBoxes().nth(1)).toHaveValue(NOTE)
@@ -372,17 +373,17 @@ test.describe('C03 attendance & results — real API', () => {
   test('result drafts typed for one session are never inherited by another session', async ({ page, request }) => {
     const token = await apiToken(request, SEEDED_ACCOUNTS.coach.email)
     // Session 1 holds An's stored result (level 4, no note); session 3 holds An's level 5 from the previous test.
-    const stored = await getResults(request, token, 1)
+    const stored = await getResults(request, token, sessionId(1))
     expect(stored.items.find((i) => i.memberId === AN.id)?.completionLevel).toBe(4)
     const DRAFT = 'NHAP-DANG-DO-CUA-BUOI-3'
 
-    await openWorkspace(page, 3)
+    await openWorkspace(page, sessionId(3))
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     const an = () => page.getByPlaceholder('Nhận xét nhanh về buổi tập của học viên...').nth(0)
     await an().fill(DRAFT)
     await expect(an()).toHaveValue(DRAFT)
 
-    await page.getByLabel('Buổi học').selectOption('1')
+    await page.getByLabel('Buổi học').selectOption(String(sessionId(1)))
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     // Session 1 shows what the server stores for it, not the other session's draft.
     await expect(page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'true')

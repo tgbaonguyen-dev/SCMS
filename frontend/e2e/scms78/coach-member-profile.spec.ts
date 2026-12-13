@@ -6,13 +6,14 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * Real-API tests for the Coach member profile (body measurements, progress notes, PAR-Q+).
  * Requires seed-dev.sql plus e2e/scms78/fixtures/c06-note-prep.sql for the 24h-lock test.
  */
 
-const MEMBER_ID = 5
+const MEMBER_ID = FX.an.id
 const OLD_NOTE = 'E2E nhan xet cu (qua 24 gio)'
 
 function token(request: APIRequestContext, email: string): Promise<string> {
@@ -38,13 +39,13 @@ const FULL_METRICS = {
 
 async function openProfile(page: import('@playwright/test').Page) {
   await page.goto('/coach/member-profile')
-  await page.getByLabel('Lớp học').selectOption('1')
+  await page.getByLabel('Lớp học').selectOption(String(FX.classId))
   await expect(page.getByRole('heading', { name: /Nguyễn Văn An/ })).toBeVisible()
 }
 
 
-const MEMBER_A = { id: 5, name: 'Nguyễn Văn An' }
-const MEMBER_B = { id: 6, name: 'Phạm Thùy Linh' }
+const MEMBER_A = FX.an
+const MEMBER_B = FX.linh
 const NOTE_PLACEHOLDER = 'Viết nhận xét tiến độ cho học viên...'
 
 interface NoteRow {
@@ -54,7 +55,7 @@ interface NoteRow {
 }
 
 async function notesOf(request: APIRequestContext, tk: string, memberId: number): Promise<NoteRow[]> {
-  const res = await request.get(`${E2E_API_BASE_URL}/api/classes/1/progress-notes?memberId=${memberId}&pageSize=50`, {
+  const res = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes?memberId=${memberId}&pageSize=50`, {
     headers: { Authorization: `Bearer ${tk}` },
   })
   expect(res.ok()).toBeTruthy()
@@ -73,7 +74,7 @@ async function purgeNotes(request: APIRequestContext, tk: string, marker: string
 
 async function openClassMember(page: import('@playwright/test').Page, memberId: number) {
   await page.goto('/coach/member-profile')
-  await page.getByLabel('Lớp học').selectOption('1')
+  await page.getByLabel('Lớp học').selectOption(String(FX.classId))
   await page.getByLabel('Học viên trong lớp').selectOption(String(memberId))
 }
 
@@ -153,7 +154,7 @@ test.describe('C06 coach member profile — real API', () => {
     const t = await token(request, SEEDED_ACCOUNTS.coach.email)
     const headers = { Authorization: `Bearer ${t}` }
     const content = `E2E nhan xet moi ${Date.now()}`
-    const created = await request.post(`${E2E_API_BASE_URL}/api/classes/1/progress-notes`, {
+    const created = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes`, {
       headers,
       data: { memberId: MEMBER_ID, content },
     })
@@ -189,7 +190,7 @@ test.describe('C06 coach member profile — real API', () => {
   }) => {
     const minh = await token(request, SEEDED_ACCOUNTS.coach.email)
     const hoa = await token(request, 'coach.hoa@kinetra.local')
-    const created = await request.post(`${E2E_API_BASE_URL}/api/classes/1/progress-notes`, {
+    const created = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes`, {
       headers: { Authorization: `Bearer ${minh}` },
       data: { memberId: MEMBER_ID, content: `E2E authz ${Date.now()}` },
     })
@@ -207,7 +208,7 @@ test.describe('C06 coach member profile — real API', () => {
 
       // The 25h-old note (fixture) cannot be edited even by its own author.
       const listed = await request.get(
-        `${E2E_API_BASE_URL}/api/classes/1/progress-notes?memberId=${MEMBER_ID}&pageSize=50`,
+        `${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes?memberId=${MEMBER_ID}&pageSize=50`,
         { headers: { Authorization: `Bearer ${minh}` } },
       )
       const items = ((await listed.json()) as { items: Array<{ id: number; content: string }> }).items
@@ -222,7 +223,7 @@ test.describe('C06 coach member profile — real API', () => {
 
       // Receptionists must not read a coach's class member profile (health data).
       const rec = await token(request, SEEDED_ACCOUNTS.receptionist.email)
-      const profile = await request.get(`${E2E_API_BASE_URL}/api/classes/1/members/${MEMBER_ID}`, {
+      const profile = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/members/${MEMBER_ID}`, {
         headers: { Authorization: `Bearer ${rec}` },
       })
       expect(profile.status()).toBe(403)
@@ -285,7 +286,7 @@ test.describe('C06 coach member profile — real API', () => {
     const marker = `E2E late ${Date.now()}`
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
-      await page.route('**/api/classes/1/progress-notes', async (route) => {
+      await page.route(`**/api/classes/${FX.classId}/progress-notes`, async (route) => {
         if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1500))
         await route.continue()
       })
@@ -350,7 +351,7 @@ test.describe('C06 coach member profile — real API', () => {
     await openClassMember(page, MEMBER_A.id)
     await expect(page.getByRole('heading', { name: new RegExp(MEMBER_A.name) })).toBeVisible()
     let fail = true
-    await page.route(`**/api/classes/1/members/${MEMBER_B.id}`, (route) =>
+    await page.route(`**/api/classes/${FX.classId}/members/${MEMBER_B.id}`, (route) =>
       fail ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Không đọc được hồ sơ.' } }) : route.continue(),
     )
     await page.getByLabel('Học viên trong lớp').selectOption(String(MEMBER_B.id))

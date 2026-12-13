@@ -5,6 +5,11 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
   test('G08 supports soft-deleting unused equipment and surfaces 409 error when assigned to room', async ({

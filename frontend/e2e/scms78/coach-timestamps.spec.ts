@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * NEW-2 (C06): the comment timestamp is rendered by the shared Vietnam formatter. The browser time zone is switched per
@@ -22,13 +23,13 @@ for (const zone of ZONES) {
       const tk = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
       const headers = { Authorization: `Bearer ${tk}` }
       const content = `E2E gio ${zone} ${Date.now()}`
-      const created = await request.post(`${E2E_API_BASE_URL}/api/classes/1/progress-notes`, { headers, data: { memberId: 5, content } })
+      const created = await request.post(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/progress-notes`, { headers, data: { memberId: FX.an.id, content } })
       expect(created.status()).toBe(201)
       const note = (await created.json()) as { id: number; createdAt: string }
       try {
         await loginCached(page, SEEDED_ACCOUNTS.coach)
         await page.goto('/coach/member-profile')
-        await page.getByLabel('Lớp học').selectOption('1')
+        await page.getByLabel('Lớp học').selectOption(String(FX.classId))
         const item = page.getByRole('listitem').filter({ hasText: content })
         await expect(item).toBeVisible()
         const time = item.locator('time')

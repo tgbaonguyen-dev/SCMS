@@ -6,6 +6,7 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * C09 facility reporting. Real-API tests except where marked INTERCEPTED. Tickets created here
@@ -29,12 +30,12 @@ test.describe('C09 facility issue reporting', () => {
 
     const dialog = page.getByRole('dialog', { name: TRIGGER })
     await expect(dialog).toBeVisible()
-    await dialog.getByLabel('Phòng tập *').selectOption('1')
-    // Equipment list is the selected room's own equipment only (room 1 owns equipment 6).
+    await dialog.getByLabel('Phòng tập *').selectOption(String(FX.roomId))
+    // Equipment list is the selected room's own equipment only (the class room owns the swim equipment).
     const equipmentOptions = dialog.getByLabel('Thiết bị gặp sự cố *').locator('option')
     await expect(equipmentOptions.filter({ hasText: 'Phao lưng' })).toHaveCount(1)
     await expect(equipmentOptions.filter({ hasText: 'Vợt & ống cầu lông' })).toHaveCount(0)
-    await dialog.getByLabel('Thiết bị gặp sự cố *').selectOption('6')
+    await dialog.getByLabel('Thiết bị gặp sự cố *').selectOption(String(FX.equipmentId))
 
     // Limits match the backend (150 / 2000), not the old 200 / 5000.
     const title = dialog.getByLabel(/^Tiêu đề/)
@@ -90,8 +91,8 @@ test.describe('C09 facility issue reporting', () => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await page.getByRole('button', { name: TRIGGER }).click()
     const dialog = page.getByRole('dialog', { name: TRIGGER })
-    await dialog.getByLabel('Phòng tập *').selectOption('1')
-    await dialog.getByLabel('Thiết bị gặp sự cố *').selectOption('6')
+    await dialog.getByLabel('Phòng tập *').selectOption(String(FX.roomId))
+    await dialog.getByLabel('Thiết bị gặp sự cố *').selectOption(String(FX.equipmentId))
     const title = `E2E retry ${Date.now()}`
     await dialog.getByLabel(/^Tiêu đề/).fill(title)
     await dialog.getByLabel(/^Mô tả tình trạng hư hỏng/).fill('Hỏng lần đầu')

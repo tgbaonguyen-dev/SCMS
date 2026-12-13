@@ -13,7 +13,10 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
     "test:e2e:scms78": "node scripts/e2e-scms78.mjs",
-    "test:e2e:all": "node scripts/e2e-scms78.mjs --with-shared"
+    "test:e2e:all": "node scripts/e2e-scms78.mjs --with-shared",
+    "test:e2e:deps": "node scripts/lib/check-deps.mjs",
+    "test:e2e:infra": "node --test \"scripts/lib/*.test.mjs\"",
+    "test:e2e:infra:db": "node --test \"scripts/lib/db/*.test.mjs\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

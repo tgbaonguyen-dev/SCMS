@@ -6,6 +6,7 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { FX } from './support/fixtures.ts'
 
 /**
  * C07 class messages. Real API, except the test marked INTERCEPTED. Messages cannot be deleted
@@ -16,7 +17,7 @@ import {
 async function openModal(page: import('@playwright/test').Page) {
   await loginCached(page, SEEDED_ACCOUNTS.coach)
   await page.goto('/coach/sessions')
-  await page.getByLabel('Lớp học').selectOption({ label: 'Bơi Ếch Cơ Bản K01 (Bơi lội)' })
+  await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
   await page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/ }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -45,7 +46,7 @@ test.describe('C07 class messages', () => {
 
     const posts: string[] = []
     page.on('request', (req) => {
-      if (req.method() === 'POST' && req.url().endsWith('/api/classes/1/messages')) posts.push(req.url())
+      if (req.method() === 'POST' && req.url().endsWith(`/api/classes/${FX.classId}/messages`)) posts.push(req.url())
     })
 
     // A past due date is rejected before anything is sent.
@@ -69,7 +70,7 @@ test.describe('C07 class messages', () => {
     expect(posts).toHaveLength(1)
 
     const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-    const list = await request.get(`${E2E_API_BASE_URL}/api/classes/1/messages?pageSize=50`, {
+    const list = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/messages?pageSize=50`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     const titles = ((await list.json()) as { items: Array<{ title: string }> }).items.map((m) => m.title)
@@ -82,7 +83,7 @@ test.describe('C07 class messages', () => {
     const dialog = await openModal(page)
     await dialog.getByLabel(/^Tiêu đề/).fill('Bản nháp giữ nguyên')
     await dialog.getByLabel(/^Nội dung chi tiết/).fill('Nội dung bản nháp')
-    await page.route('**/api/classes/1/messages', (route) =>
+    await page.route(`**/api/classes/${FX.classId}/messages`, (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Máy chủ gặp sự cố.' } })
         : route.continue(),
@@ -105,7 +106,7 @@ test.describe('C07 class messages', () => {
 
     const bodies: string[] = []
     page.on('request', (req) => {
-      if (req.method() === 'POST' && req.url().endsWith('/api/classes/1/messages')) bodies.push(req.postData() ?? '')
+      if (req.method() === 'POST' && req.url().endsWith(`/api/classes/${FX.classId}/messages`)) bodies.push(req.postData() ?? '')
     })
     const unique = `E2E khong email ${Date.now()}`
     await dialog.getByLabel(/^Tiêu đề/).fill(unique)
@@ -116,7 +117,7 @@ test.describe('C07 class messages', () => {
     expect(bodies).toHaveLength(1)
     expect((JSON.parse(bodies[0]) as { sendEmail: boolean }).sendEmail).toBe(false)
     const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-    const list = await request.get(`${E2E_API_BASE_URL}/api/classes/1/messages?pageSize=50`, { headers: { Authorization: `Bearer ${token}` } })
+    const list = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/messages?pageSize=50`, { headers: { Authorization: `Bearer ${token}` } })
     const stored = ((await list.json()) as { items: Array<{ title: string; sendEmail: boolean }> }).items.find((m) => m.title === unique)
     expect(stored?.sendEmail).toBe(false)
 
@@ -161,7 +162,7 @@ for (const scenario of [
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await page.goto('/coach/sessions')
       await page.clock.setFixedTime(scenario.clock)
-      await page.getByLabel('Lớp học').selectOption({ label: 'Bơi Ếch Cơ Bản K01 (Bơi lội)' })
+      await page.getByLabel('Lớp học').selectOption({ label: FX.classLabel })
       await page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/ }).first().click()
       const dialog = page.getByRole('dialog')
       const unique = `E2E tz ${scenario.tz} ${Date.now()}`
@@ -181,7 +182,7 @@ for (const scenario of [
         await dialog.getByRole('button', { name: 'XÁC NHẬN GỬI' }).click()
         await expect(page.getByText(/Đã gửi bài tập về nhà/)).toBeVisible()
         const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-        const res = await request.get(`${E2E_API_BASE_URL}/api/classes/1/messages?pageSize=50`, { headers: { Authorization: `Bearer ${token}` } })
+        const res = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/messages?pageSize=50`, { headers: { Authorization: `Bearer ${token}` } })
         const stored = ((await res.json()) as { items: Array<{ title: string; dueDate: string | null }> }).items.find((m) => m.title === unique)
         expect(stored?.dueDate, 'the backend accepted the Vietnam date').toBe(VN_TODAY)
       }

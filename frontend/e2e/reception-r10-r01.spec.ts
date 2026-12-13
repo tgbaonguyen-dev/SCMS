@@ -7,6 +7,11 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Membership Adjust', () => {
   test('R10 handles ticket full UC17 flow: NEW -> IN_PROGRESS -> reply -> DONE (locked)', async ({

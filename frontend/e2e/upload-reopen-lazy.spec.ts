@@ -7,6 +7,11 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from './helpers/auth.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
+
+
+// Writes data: verified fail-closed against the disposable stack of scripts/e2e-scms78.mjs (see helpers/write-guard.ts).
+installWriteGuard()
 
 // Valid 1x1 transparent PNG (passes backend PNG magic-byte verification).
 const VALID_1X1_PNG = Buffer.from(

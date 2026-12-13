@@ -18,8 +18,8 @@ import {
   trackPageErrors,
 } from './helpers/auth.ts'
 import { execOwnedSql } from './scms78/support/db.ts'
+import { installWriteGuard } from './helpers/write-guard.ts'
 
-const OWNED_STACK = process.env.SCMS78_E2E === '1'
 
 /** Seeded catalog ids of docs/db/seed-dev.sql. */
 const YOGA = { courseId: 3, roomId: 2 }
@@ -289,7 +289,8 @@ test.describe('class scheduling: reads and intercepted responses', () => {
 })
 
 test.describe('class scheduling: writes on an owned stack', () => {
-  test.skip(!OWNED_STACK, 'Writes data: run it through scripts/e2e-scms78.mjs (disposable database)')
+  // Writes data: skipped outside the runner; inside it, ownership of the database is verified before the first test.
+  installWriteGuard({ whenNotOwned: 'skip' })
   test.describe.configure({ mode: 'serial' })
 
   const mainName = `E2E Yoga ${RUN}`
