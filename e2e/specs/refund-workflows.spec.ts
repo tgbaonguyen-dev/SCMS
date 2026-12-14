@@ -18,6 +18,8 @@ import { installWriteGuard } from '../helpers/write-guard.ts'
 installWriteGuard()
 
 const RUN = Date.now().toString(36)
+// MEMBER_CANCELLED covers a member's own cancellation and a staff cancellation on the member's behalf: the text never says who.
+const CANCELLED_WAITING_REFUND = 'Đăng ký lớp đã được hủy và đang chờ hoàn tiền.'
 const REFUND_HOURS_KEY = 'policy.member_cancel_refund_hours'
 
 const YOGA = { courseId: 3, roomId: 2, coachId: 3 }
@@ -368,7 +370,12 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     test.setTimeout(120_000)
     const pageErrors = trackPageErrors(page)
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+    const queueAnswer = page.waitForResponse((res) => res.url().includes('/api/billing/needs-action') && res.request().method() === 'GET')
     await openRefundQueue(page)
+
+    // The real backend (PR #122) tells the refund causes apart: members who cancelled in time are MEMBER_CANCELLED.
+    const queue = (await (await queueAnswer).json()) as { items: Array<{ memberName?: string; reason: string; type?: string }> }
+    expect(queue.items.filter((item) => item.reason === 'MEMBER_CANCELLED').length).toBeGreaterThanOrEqual(2)
 
     // Hùng cancelled in time (queue); Đức and the free/unpaid cases ended CANCELLED (never queued).
     await expect(page.getByText(HUNG.name).first()).toBeVisible()
@@ -377,6 +384,12 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     const hungCard = page.locator('article').filter({ hasText: HUNG.name })
     await expect(hungCard).toContainText('Chờ hoàn tiền')
     await expect(hungCard).toContainText('500.000')
+    // MEMBER_CANCELLED does not say who cancelled (member or staff on their behalf): the wording is neutral Vietnamese, no raw code.
+    await expect(hungCard).toContainText(CANCELLED_WAITING_REFUND)
+    await expect(hungCard).not.toContainText('Trung tâm hủy lớp')
+    await expect(hungCard).not.toContainText('Học viên tự hủy')
+    await expect(hungCard).not.toContainText('MEMBER_CANCELLED')
+    await expect(page.getByText(/MEMBER_CANCELLED|CLASS_CANCELLED/)).toHaveCount(0)
 
     // The history is a different list: nothing of Hùng yet, only the seeded refund.
     const history = section(page)
@@ -386,7 +399,15 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
 
     await hungCard.getByRole('button', { name: 'Ghi nhận đã hoàn tiền' }).click()
     const dialog = page.getByRole('dialog')
+    // The refund note is prefilled with the same neutral wording, never the raw enum code.
+    const note = dialog.getByLabel(/Lý do hoàn tiền/)
+    await expect(note).toHaveValue(CANCELLED_WAITING_REFUND)
+    expect(await note.inputValue()).not.toMatch(/MEMBER_CANCELLED|CLASS_CANCELLED/)
     const reference = `RF${RUN.toUpperCase()}`
+    const refundBody: { note?: string } = {}
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/api/refunds')) Object.assign(refundBody, req.postDataJSON())
+    })
     await dialog.getByPlaceholder(/FT263370918273/).fill(reference)
     const posted = page.waitForResponse((res) => res.url().endsWith('/api/refunds') && res.request().method() === 'POST')
     const reloaded = page.waitForResponse((res) => /\/api\/refunds\?/.test(res.url()) && res.request().method() === 'GET')
@@ -394,6 +415,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     expect((await posted).status()).toBe(201)
     expect((await reloaded).status()).toBe(200)
 
+    expect(refundBody.note).toBe(CANCELLED_WAITING_REFUND)
     await expect(page.getByText('Đã ghi nhận hoàn tiền')).toBeVisible()
     await expect(page.locator('article').filter({ hasText: HUNG.name })).toHaveCount(0)
     // The history was refreshed from the server: the new row carries every field of the contract.
@@ -407,6 +429,79 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await expect(row).toContainText(vnToday().split('-').reverse().join('/'))
     await expect(row).toContainText('Nguyễn Hoàng Nam')
     await expect(row).not.toContainText('ENROLLMENT')
+    expect(pageErrors).toEqual([])
+  })
+
+  test('R08: an enrolment the centre cancelled is labelled as a centre cancellation, with its own refund note (backend CLASS_CANCELLED)', async ({ page, request }) => {
+    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
+    test.setTimeout(120_000)
+    // Tuấn's enrolment is awaiting a refund because HE cancelled. Clearing cancelled_at (disposable database only) makes the
+    // real backend report the other cause, CLASS_CANCELLED; the value is put back afterwards.
+    const selectCancelled = `SELECT e.id FROM enrollments e JOIN users u ON u.id = e.member_id WHERE u.email = '${TUAN.email}' AND e.status = 'AWAITING_REFUND'`
+    const stamp = execOwnedSql(`\\pset tuples_only on\n\\pset format unaligned\nSELECT to_char(e.cancelled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') FROM enrollments e JOIN users u ON u.id = e.member_id WHERE u.email = '${TUAN.email}' AND e.status = 'AWAITING_REFUND';\n`)
+      .trim().split('\n').find((line) => /^\d{4}-/.test(line))
+    expect(stamp, 'Tuấn has a member-cancelled enrolment awaiting a refund').toBeTruthy()
+    try {
+      execOwnedSql(`UPDATE enrollments SET cancelled_at = NULL WHERE id IN (${selectCancelled});\n`)
+      await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+      const queueAnswer = page.waitForResponse((res) => res.url().includes('/api/billing/needs-action') && res.request().method() === 'GET')
+      await openRefundQueue(page)
+      const queue = (await (await queueAnswer).json()) as { items: Array<{ memberName?: string; reason: string }> }
+      expect(queue.items.some((item) => item.reason === 'CLASS_CANCELLED')).toBe(true)
+      const card = page.locator('article').filter({ hasText: TUAN.name })
+      await expect(card).toContainText('Trung tâm hủy lớp')
+      await expect(card).not.toContainText(CANCELLED_WAITING_REFUND)
+      await expect(page.getByText(/MEMBER_CANCELLED|CLASS_CANCELLED/)).toHaveCount(0)
+      await card.getByRole('button', { name: 'Ghi nhận đã hoàn tiền' }).click()
+      await expect(page.getByRole('dialog').getByLabel(/Lý do hoàn tiền/)).toHaveValue(/^Trung tâm hủy lớp/)
+      // Nothing is submitted: the dialog is closed again.
+      await page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click()
+    } finally {
+      execOwnedSql(`UPDATE enrollments SET cancelled_at = TIMESTAMPTZ '${stamp} UTC' WHERE id IN (${selectCancelled});\n`)
+    }
+  })
+
+  test('R08: an enrolment cancelled by staff on the member\'s behalf gets the same neutral wording and refund note (backend MEMBER_CANCELLED)', async ({ page, request }) => {
+    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
+    test.setTimeout(120_000)
+    const pageErrors = trackPageErrors(page)
+    const cls = await createClass(request, YOGA, {
+      name: `E2E Hủy hộ ${RUN}`, daysFromToday: 23, startTime: '12:00', endTime: '13:00', price: 500_000,
+    })
+    const enrolled = await enrol(request, DUC.email, cls.id, 500_000)
+    // The receptionist, not the member, cancels (the audit row ENROLLMENT_CANCELLED_ON_BEHALF is the backend proof of that).
+    const cancelled = await api<EnrollmentResult>(
+      request, 'POST', `/api/enrollments/${enrolled.enrollmentId}/cancel`, { reason: 'E2E cancellation by staff' }, SEEDED_ACCOUNTS.receptionist.email)
+    expect(cancelled.status).toBe('AWAITING_REFUND')
+    const onBehalf = execOwnedSql(`\\pset tuples_only on\n\\pset format unaligned\nSELECT count(*) FROM audit_logs WHERE action = 'ENROLLMENT_CANCELLED_ON_BEHALF' AND entity_id = '${enrolled.enrollmentId}';\n`)
+    expect(onBehalf.split('\n').map((line) => line.trim()).filter(Boolean)).toContain('1')
+
+    // The seeded receptionist holds no refund.record, so the manager records the refund (as in the member-cancel case).
+    await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+    const queueAnswer = page.waitForResponse((res) => res.url().includes('/api/billing/needs-action') && res.request().method() === 'GET')
+    await openRefundQueue(page)
+    const queue = (await (await queueAnswer).json()) as { items: Array<{ memberName?: string; reason: string }> }
+    // The backend gives the same code as for a member's own cancellation: the page must not guess who acted.
+    expect(queue.items.find((item) => item.memberName === DUC.name)?.reason).toBe('MEMBER_CANCELLED')
+    const card = page.locator('article').filter({ hasText: DUC.name })
+    await expect(card).toContainText(CANCELLED_WAITING_REFUND)
+    await expect(card).not.toContainText('Học viên tự hủy')
+    await expect(card).not.toContainText('Trung tâm hủy lớp')
+    await expect(page.getByText(/MEMBER_CANCELLED|CLASS_CANCELLED/)).toHaveCount(0)
+
+    await card.getByRole('button', { name: 'Ghi nhận đã hoàn tiền' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel(/Lý do hoàn tiền/)).toHaveValue(CANCELLED_WAITING_REFUND)
+    const refundBody: { note?: string } = {}
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/api/refunds')) Object.assign(refundBody, req.postDataJSON())
+    })
+    await dialog.getByPlaceholder(/FT263370918273/).fill(`RG${RUN.toUpperCase()}`)
+    const posted = page.waitForResponse((res) => res.url().endsWith('/api/refunds') && res.request().method() === 'POST')
+    await dialog.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }).click()
+    expect((await posted).status()).toBe(201)
+    expect(refundBody.note).toBe(CANCELLED_WAITING_REFUND)
+    await expect(page.locator('article').filter({ hasText: DUC.name })).toHaveCount(0)
     expect(pageErrors).toEqual([])
   })
 

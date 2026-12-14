@@ -52,29 +52,25 @@ function getTypeMeta(type: NeedsActionItemType): {
   }
 }
 
-function formatNeedsActionReason(reason: string, type?: NeedsActionItemType): string {
-  const key = reason.trim().toUpperCase()
-  // The queue labels every enrollment awaiting a refund CLASS_CANCELLED, including enrollments a member cancelled
-  // early enough to be refunded, so the cause is not stated for those rows.
-  if (type === 'PENDING_REFUND' && (key === 'CLASS_CANCELLED' || key === 'AWAITING_REFUND')) {
-    return 'Đăng ký đang chờ hoàn tiền 100% (trung tâm hủy lớp hoặc học viên hủy đủ thời hạn hoàn tiền).'
-  }
-  switch (key) {
-    case 'AMOUNT_MISMATCH':
-      return 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.'
-    case 'LATE_FULL':
-      return 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.'
-    case 'CANCELLED_ORDER':
-      return 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.'
-    case 'DUPLICATE_PAYMENT':
-      return 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.'
-    case 'CLASS_CANCELLED':
-      return 'Trung tâm hủy lớp — chờ xử lý hoàn tiền hoặc chuyển lớp cho học viên.'
-    case 'AWAITING_REFUND':
-      return 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.'
-    default:
-      return reason
-  }
+const NEEDS_ACTION_REASON_LABELS: Record<string, string> = {
+  AMOUNT_MISMATCH: 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.',
+  LATE_FULL: 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.',
+  CANCELLED_ORDER: 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.',
+  DUPLICATE_PAYMENT: 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.',
+  // The queue tells the two refund causes apart: the center cancelled the class, or the member cancelled in time.
+  CLASS_CANCELLED: 'Trung tâm hủy lớp — chờ hoàn tiền 100% hoặc chuyển lớp cho học viên.',
+  // Neutral on purpose: the backend returns this code both when the member cancels and when staff cancel on the member's behalf.
+  MEMBER_CANCELLED: 'Đăng ký lớp đã được hủy và đang chờ hoàn tiền.',
+  AWAITING_REFUND: 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.',
+}
+
+function formatNeedsActionReason(reason: string): string {
+  return NEEDS_ACTION_REASON_LABELS[reason.trim().toUpperCase()] ?? reason
+}
+
+/** Default note of the refund dialog: the Vietnamese cause, or empty for a code the screen does not know (never a raw code). */
+function refundNoteFor(reason: string): string {
+  return NEEDS_ACTION_REASON_LABELS[reason.trim().toUpperCase()] ?? ''
 }
 
 /**
@@ -355,7 +351,7 @@ export function ReceptionNeedsActionPage({
                           </span>
                         </p>
                         <p className="break-words font-sans text-[13px] text-amber-300">
-                          {formatNeedsActionReason(item.reason, item.type)}
+                          {formatNeedsActionReason(item.reason)}
                         </p>
                       </div>
 
@@ -399,7 +395,7 @@ export function ReceptionNeedsActionPage({
                                 setRefundTarget(item)
                                 setRefundAmount(String(item.receivedAmount))
                                 setRefundReferenceCode('')
-                                setRefundReason(formatNeedsActionReason(item.reason, item.type))
+                                setRefundReason(refundNoteFor(item.reason))
                                 setErrorMsg(null)
                               }}
                             />
