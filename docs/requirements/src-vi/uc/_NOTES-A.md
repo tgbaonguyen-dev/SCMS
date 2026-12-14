@@ -50,7 +50,7 @@
 - UC16: "Gói hiện tại hoặc gói nối tiếp cuối cùng" được hiểu là cộng vào gói cuối cùng trong chuỗi, để các gói không chồng lấn.
 - UC16: Số ngày cộng bù mỗi lần từ 1 đến 90. Có bước xem trước ngày hết hạn mới và xác nhận trước khi lưu.
 - UC17: Lễ tân tạo phiếu hộ dùng quyền `ticket.handle`, vì danh mục quyền không có quyền riêng cho việc tạo hộ.
-- UC17: Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Mỗi lần đổi trạng thái phải kèm phản hồi.
+- UC17: Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép nhận phiếu sang Đang xử lý trước khi gửi phản hồi; chuyển sang Đã xong bắt buộc có ít nhất một phản hồi).
 - UC17: Nội dung phiếu và phản hồi dài 1–2.000 ký tự. Phiếu không có ảnh đính kèm.
 - UC17: Huấn luyện viên xem được phiếu do mình tạo để nhận phản hồi.
 - UC18: Chứng chỉ là danh sách tối đa 20 dòng văn bản ngắn. Chuyên môn là văn bản ngắn, không liên kết danh mục môn.
@@ -70,7 +70,7 @@
 - UC21: Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng.
 - UC21: Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng".
 - UC21: Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục.
-- UC21: Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần.
+- UC21: Gỡ môn khỏi phòng hoặc ngừng sử dụng phòng bị chặn (409) nếu phòng còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu) liên quan; Quản lý phải đổi phòng hoặc xử lý lịch trước qua UC30.
 - UC22: Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình.
 - UC22: Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng.
 - UC23: Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu.

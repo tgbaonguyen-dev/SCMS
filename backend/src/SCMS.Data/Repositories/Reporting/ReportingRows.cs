@@ -10,7 +10,7 @@ public sealed record RevenueRefundRow(DateOnly TransferDate, long Amount, string
 public sealed record ClassReportRow(int Id, string Name, int SportId, int CourseId, int CoachId,
     string Status, short Capacity, short? MinCapacity, int EnrolledCount,
     int UnrecordedSessionCount, double? AverageClassRating, double? AverageCoachRating,
-    string? SportName = null, string? CoachName = null);
+    string? SportName = null, string? CoachName = null, int ReviewCount = 0);
 
 public sealed record AttendanceReportRow(int ClassId, string ClassName, string Status,
     string? SportName = null, string? CoachName = null);

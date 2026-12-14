@@ -29,6 +29,7 @@ public interface IPaymentRepository
     Task<long> GetReceivedAmountAsync(int orderId, CancellationToken ct = default);
     Task<Payment?> GetFirstUnresolvedPaymentAsync(int orderId, CancellationToken ct = default);
     Task<bool> HasPendingDifferenceAsync(int sourceOrderId, CancellationToken ct = default);
+    Task<List<Order>> GetOtherPendingDifferenceOrdersAsync(int sourceEnrollmentId, int excludeOrderId, CancellationToken ct = default);
     Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default);
     Task<List<int>> GetReviewStaffIdsAsync(CancellationToken ct = default);
     Task<DateOnly?> GetLastMembershipEndAsync(int memberId, int excludeId, CancellationToken ct = default);
