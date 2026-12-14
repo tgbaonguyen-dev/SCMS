@@ -14,6 +14,7 @@ import type {
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { formatDateTimeVn } from '@/utils/date'
+import { getSystemSettingLabel } from '@/utils/systemSettingLabels'
 import { ApiError } from '@/lib/http/httpClient'
 import { Checkbox } from '@/components/ui/Checkbox'
 
@@ -55,6 +56,8 @@ function formatOpeningHoursSummary(hours: OpeningHourEntry[]): string {
     .map((h) => `${DAY_LABELS[h.day] ?? `T${h.day}`}: ${h.closed ? 'Nghỉ' : `${h.open}-${h.close}`}`)
     .join(' · ')
 }
+
+const REFUND_HOURS_KEY = 'policy.member_cancel_refund_hours'
 
 export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPageProps) {
   const [settings, setSettings] = useState<SystemSettingItemDto[]>([])
@@ -112,9 +115,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     const map = new Map<string, SystemSettingItemDto[]>()
     for (const item of settings) {
       if (item.key === 'center.opening_hours') continue
-      const existing = map.get(item.groupName) ?? []
+      // The refund-deadline row is seeded with the raw group code POLICY; show it with the other policy hours.
+      const groupName = item.groupName === 'POLICY' ? 'Giờ quy định' : item.groupName
+      const existing = map.get(groupName) ?? []
       existing.push(item)
-      map.set(item.groupName, existing)
+      map.set(groupName, existing)
     }
     return Array.from(map.entries())
   }, [settings])
@@ -142,20 +147,20 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       if (item.valueType === 'int') {
         const parsed = Number(nextVal)
         if (!nextVal || !Number.isInteger(parsed)) {
-          setErrorMsg(`Tham số "${item.description}" phải là số nguyên hợp lệ.`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải là số nguyên hợp lệ.`)
           return
         }
         if (item.min != null && parsed < item.min) {
-          setErrorMsg(`Tham số "${item.description}" phải ≥ ${item.min}.`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải ≥ ${item.min}.`)
           return
         }
         if (item.max != null && parsed > item.max) {
-          setErrorMsg(`Tham số "${item.description}" phải ≤ ${item.max}.`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải ≤ ${item.max}.`)
           return
         }
       } else if (item.valueType === 'time') {
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nextVal)) {
-          setErrorMsg(`Tham số "${item.description}" phải đúng định dạng HH:mm (00:00–23:59).`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải đúng định dạng HH:mm (00:00–23:59).`)
           return
         }
       }
@@ -168,7 +173,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
         })
         previews.push({
           key: item.key,
-          label: item.description,
+          label: getSystemSettingLabel(item.key, item.description),
           oldValue: `${item.value}${item.unit ? ` ${item.unit}` : ''}`,
           newValue: `${nextVal}${item.unit ? ` ${item.unit}` : ''}`,
         })
@@ -294,6 +299,21 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           </div>
         ) : (
           <>
+        {!isLoading && settings.length > 0 && !settings.some((item) => item.key === REFUND_HOURS_KEY) && (
+          <section
+            role="status"
+            className="flex flex-col gap-1 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-[18px] py-[14px]"
+          >
+            <p className="font-sans text-[14px] font-semibold text-amber-200">
+              Chưa có cấu hình &ldquo;{getSystemSettingLabel(REFUND_HOURS_KEY)}&rdquo;
+            </p>
+            <p className="font-sans text-[13px] leading-[1.5] text-amber-100/80">
+              Cơ sở dữ liệu này chưa có dòng cấu hình trên, nên mục này chưa chỉnh được ở đây. Khi học viên hủy lớp đã
+              thanh toán, hệ thống đang áp dụng mức mặc định 24 giờ. Cần người quản trị dữ liệu bổ sung cấu hình rồi
+              tải lại trang để chỉnh.
+            </p>
+          </section>
+        )}
         {/* Opening Hours Section (center.opening_hours) + Live P01 Preview */}
         <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
           <div className="mb-[18px] flex flex-wrap items-center justify-between gap-[12px] border-b border-white/[0.07] pb-[14px]">
@@ -515,7 +535,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                     >
                       <div className="flex min-w-0 max-w-[340px] flex-col gap-[2px]">
                         <span className="break-words font-sans text-[13px] font-medium text-text-primary">
-                          {item.description}
+                          {getSystemSettingLabel(item.key, item.description)}
                         </span>
                         <span className="font-sans text-[11px] tabular-nums text-text-muted">
                           Mặc định: {item.defaultValue}
@@ -538,7 +558,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                             value={draftValues[item.key] ?? item.value}
                             min={item.min}
                             max={item.max}
-                            aria-label={item.description}
+                            aria-label={getSystemSettingLabel(item.key, item.description)}
                             onChange={(e) =>
                               setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
                             }

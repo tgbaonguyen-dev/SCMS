@@ -11,6 +11,7 @@ import type { AuditLogItemDto } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { formatDateTimeVn } from '@/utils/date'
 import { getEnumMeta, ROLE_CODE_META } from '@/utils/enumLabels'
+import { getSystemSettingLabel } from '@/utils/systemSettingLabels'
 import { Select } from '@/components/ui/Select'
 
 export interface AuditLogsPageProps {
@@ -159,15 +160,6 @@ const WEEKDAY_VN_MAP: Record<number, string> = {
   7: 'Chủ nhật',
 }
 
-const FIELD_LABEL_VN: Record<string, string> = {
-  'center.opening_hours': 'Giờ mở cửa trung tâm',
-  'auth.otp_expiry_minutes': 'Thời hạn mã OTP',
-  'auth.otp_max_attempts': 'Số lần nhập sai OTP tối đa',
-  'auth.login_max_failed_attempts': 'Số lần sai mật khẩu tối đa',
-  'membership.max_remaining_days': 'Thời hạn gói cộng dồn tối đa',
-  'payment.order_expiry_minutes': 'Thời hạn đơn chờ thanh toán',
-  'ai.daily_limit_per_coach': 'Giới hạn gợi ý AI/ngày',
-}
 
 function tryParseOpeningHours(value: unknown): OpeningHourEntryLike[] | null {
   let parsed: unknown = value
@@ -623,7 +615,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                       const newVal = selectedLog.newValues?.[key]
                       const oldHours = tryParseOpeningHours(oldVal)
                       const newHours = tryParseOpeningHours(newVal)
-                      const fieldLabel = FIELD_LABEL_VN[key] ?? key
+                      const fieldLabel = getSystemSettingLabel(key)
 
                       if (oldHours || newHours) {
                         const days = [1, 2, 3, 4, 5, 6, 7]
