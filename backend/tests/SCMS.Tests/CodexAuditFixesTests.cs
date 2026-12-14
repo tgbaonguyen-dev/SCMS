@@ -939,6 +939,176 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(5.0, mgrRow.GetProperty("averageCoachRating").GetDouble());
     }
 
+    [PostgresFact]
+    public async Task P01_To_P04_And_N01_N02_ConcurrencyAndPushOpeningHours()
+    {
+        const int g = 10600;
+        await SeedBaseAsync(g);
+        string mgrToken = await ManagerTokenAsync(g);
+
+        DateOnly sameDay = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(60);
+        DateTime s1Start = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime s1End = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(11, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime s2Start = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(13, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime s2End = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(14, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        DateOnly pushHoliday = sameDay.AddDays(5);
+        int toMon = ((int)DayOfWeek.Monday - (int)pushHoliday.DayOfWeek + 7) % 7;
+        pushHoliday = pushHoliday.AddDays(toMon);
+        DateTime earlyStart = DateTime.SpecifyKind(pushHoliday.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime earlyEnd = DateTime.SpecifyKind(pushHoliday.ToDateTime(new TimeOnly(11, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'p01@test.local', 'Member P01', 3),
+                (@g + 11, 'p02@test.local', 'Member P02', 3),
+                (@g + 12, 'p03@test.local', 'Member P03', 3),
+                (@g + 13, 'p04@test.local', 'Member P04', 3);
+            INSERT INTO membership_plans (id, name, duration_days, price)
+            VALUES (@g, 'Plan 30d P01', 30, 100000);
+            -- P01: Active 30d membership + two expired 30d memberships paid concurrently
+            INSERT INTO memberships (id, member_id, plan_id, duration_days, price, start_date, end_date, status) VALUES
+                (@g + 1, @g + 10, @g, 30, 100000, current_date, current_date + 29, 'ACTIVE'),
+                (@g + 2, @g + 10, @g, 30, 100000, current_date + 30, current_date + 59, 'CANCELLED'),
+                (@g + 3, @g + 10, @g, 30, 100000, current_date + 30, current_date + 59, 'CANCELLED');
+            INSERT INTO orders (id, order_code, member_id, order_type, membership_id, amount, status, expires_at) VALUES
+                (@g + 101, 'DH00010601', @g + 10, 'MEMBERSHIP', @g + 2, 100000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 102, 'DH00010602', @g + 10, 'MEMBERSHIP', @g + 3, 100000, 'EXPIRED', now() - interval '1 minute');
+
+            -- P02: Two OPEN classes of same sport, two expired orders paid concurrently
+            INSERT INTO rooms (id, name, room_type, capacity) VALUES (@g + 1, 'Room P02', 'GENERAL', 20);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES
+                (@g + 1, @g, 'P02 Class A', @g + 1, @g, 20, 150000, @sameDay + 1, @sameDay + 1, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'P02 Class B', @g + 1, @g + 1, 20, 150000, @sameDay + 2, @sameDay + 2, ARRAY[3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'P03 Cancelled A', @g + 1, @g, 20, 100000, @sameDay + 3, @sameDay + 3, ARRAY[4]::smallint[], '08:00'::time, '09:00'::time, 'CANCELLED', @g),
+                (@g + 4, @g, 'N01 SameDay Class', @g + 1, @g, 20, 100000, @sameDay, @sameDay, ARRAY[1]::smallint[], '10:00'::time, '11:00'::time, 'OPEN', @g),
+                (@g + 5, @g, 'N02 Early Slot Class', @g + 1, @g + 1, 20, 100000, @pushHoliday, @pushHoliday, ARRAY[1]::smallint[], '05:00'::time, '06:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES
+                (@g + 1, @g + 1, 1, @s1Start + interval '1 day', @s1End + interval '1 day', @g, @g + 1, 'SCHEDULED'),
+                (@g + 2, @g + 2, 1, @s1Start + interval '2 days', @s1End + interval '2 days', @g + 1, @g + 1, 'SCHEDULED'),
+                (@g + 3, @g + 4, 1, @s1Start, @s1End, @g, @g + 1, 'SCHEDULED'),
+                (@g + 4, @g + 4, 2, @s2Start, @s2End, @g, @g + 1, 'SCHEDULED'),
+                (@g + 5, @g + 5, 1, @earlyStart, @earlyEnd, @g + 1, @g + 1, 'SCHEDULED');
+
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES
+                (@g + 21, @g + 1, @g + 11, 'EXPIRED'),
+                (@g + 22, @g + 2, @g + 11, 'EXPIRED'),
+                -- P03: Cancelled source enrollment awaiting choice
+                (@g + 23, @g + 3, @g + 12, 'AWAITING_CHOICE'),
+                -- P04: Source enrollment with late expired B and pending sibling C
+                (@g + 24, @g + 3, @g + 13, 'AWAITING_CHOICE'),
+                (@g + 25, @g + 1, @g + 13, 'EXPIRED'),
+                (@g + 26, @g + 2, @g + 13, 'PENDING_PAYMENT');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, source_enrollment_id, amount, status, expires_at) VALUES
+                (@g + 103, 'DH00010603', @g + 11, 'CLASS', @g + 21, NULL, 150000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 104, 'DH00010604', @g + 11, 'CLASS', @g + 22, NULL, 150000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 105, 'DH00010605', @g + 12, 'CLASS', @g + 23, NULL, 100000, 'PAID', now()),
+                (@g + 106, 'DH00010606', @g + 13, 'CLASS', @g + 24, NULL, 100000, 'PAID', now()),
+                (@g + 107, 'DH00010607', @g + 13, 'CLASS_DIFFERENCE', @g + 25, @g + 24, 50000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 108, 'DH00010608', @g + 13, 'CLASS_DIFFERENCE', @g + 26, @g + 24, 50000, 'PENDING', now() + interval '14 minutes');
+            """, ("g", g), ("sameDay", sameDay), ("s1Start", s1Start), ("s1End", s1End), ("s2Start", s2Start), ("s2End", s2End),
+            ("pushHoliday", pushHoliday), ("earlyStart", earlyStart), ("earlyEnd", earlyEnd));
+
+        // P01: Two concurrent late membership webhooks stack sequentially without overlapping (90 total days).
+        HttpResponseMessage[] p01Resps = await Task.WhenAll(
+            WebhookAsync(g + 101, 100000, $"p01-a-{g}"),
+            WebhookAsync(g + 102, 100000, $"p01-b-{g}"));
+        foreach (HttpResponseMessage r in p01Resps)
+        {
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            r.Dispose();
+        }
+        Assert.Equal(0, await _fixture.CountAsync($"""
+            SELECT count(*) FROM memberships a
+            JOIN memberships b ON a.member_id = b.member_id AND a.id < b.id
+            WHERE a.member_id = {g + 10}
+              AND a.status IN ('ACTIVE', 'PENDING_START')
+              AND b.status IN ('ACTIVE', 'PENDING_START')
+              AND a.start_date <= b.end_date AND b.start_date <= a.end_date
+            """));
+
+        // P02: Two concurrent late class webhooks for same sport only enroll one; the other goes to NEEDS_REVIEW.
+        HttpResponseMessage[] p02Resps = await Task.WhenAll(
+            WebhookAsync(g + 103, 150000, $"p02-a-{g}"),
+            WebhookAsync(g + 104, 150000, $"p02-b-{g}"));
+        foreach (HttpResponseMessage r in p02Resps)
+        {
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            r.Dispose();
+        }
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id IN ({g + 21}, {g + 22}) AND status = 'ENROLLED'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id IN ({g + 103}, {g + 104}) AND status = 'NEEDS_REVIEW'"));
+
+        // P03: Concurrent UC33 choice (TRANSFER vs REFUND) only allows one to succeed.
+        HttpResponseMessage[] p03Resps = await Task.WhenAll(
+            StaffRequestAsync(mgrToken, $"/api/enrollments/{g + 23}/cancelled-class-choice", new { choice = "TRANSFER", targetClassId = g + 1 }),
+            StaffRequestAsync(mgrToken, $"/api/enrollments/{g + 23}/cancelled-class-choice", new { choice = "REFUND" }));
+        try
+        {
+            Assert.Equal(1, p03Resps.Count(r => r.StatusCode == HttpStatusCode.OK));
+        }
+        finally
+        {
+            foreach (HttpResponseMessage r in p03Resps)
+            {
+                r.Dispose();
+            }
+        }
+
+        // P04: Late payment B completes transfer, cancels sibling pending order C, releases seat C, and blocks QR on C.
+        using var p04Hook = await WebhookAsync(g + 107, 50000, $"p04-b-{g}");
+        Assert.Equal(HttpStatusCode.OK, p04Hook.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id = {g + 107} AND status = 'PAID'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id = {g + 108} AND status = 'CANCELLED'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id = {g + 26} AND status = 'EXPIRED'"));
+        using var p04Qr = await StaffRequestAsync(mgrToken, $"/api/orders/{g + 108}/qr", new { });
+        Assert.Equal(HttpStatusCode.Conflict, p04Qr.StatusCode);
+
+        // N01: Concurrent room closure cancellations on a same-day 2-session class must leave 1 SCHEDULED session.
+        HttpResponseMessage[] n01Resps = await Task.WhenAll(
+            StaffRequestAsync(mgrToken, "/api/room-closures", new
+            {
+                roomId = g,
+                closureType = "MAINTENANCE",
+                startsAt = s1Start.AddMinutes(-15),
+                endsAt = s1End.AddMinutes(15),
+                reason = "Chặn sáng",
+                sessionActions = new[] { new { sessionId = g + 3, action = "CANCEL", isEmergency = false } }
+            }),
+            StaffRequestAsync(mgrToken, "/api/room-closures", new
+            {
+                roomId = g,
+                closureType = "MAINTENANCE",
+                startsAt = s2Start.AddMinutes(-15),
+                endsAt = s2End.AddMinutes(15),
+                reason = "Chặn chiều",
+                sessionActions = new[] { new { sessionId = g + 4, action = "CANCEL", isEmergency = false } }
+            }));
+        try
+        {
+            Assert.Equal(1, n01Resps.Count(r => r.StatusCode == HttpStatusCode.Created));
+            Assert.Equal(1, n01Resps.Count(r => r.StatusCode == HttpStatusCode.BadRequest));
+        }
+        finally
+        {
+            foreach (HttpResponseMessage r in n01Resps)
+            {
+                r.Dispose();
+            }
+        }
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE class_id = {g + 4} AND status = 'SCHEDULED'"));
+
+        // N02: Push-to-end whose default class slot (05:00-06:00 VN) is outside opening hours (06:00-21:00) is rejected (400).
+        using var n02Resp = await StaffRequestAsync(mgrToken, "/api/holiday-closures", new
+        {
+            name = "Holiday N02",
+            startDate = pushHoliday,
+            endDate = pushHoliday,
+            sessionActions = new[] { new { sessionId = g + 5, action = "PUSH_TO_END", isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, n02Resp.StatusCode);
+    }
+
     private Task<HttpResponseMessage> WebhookAsync(int orderId, long amount, string reference)
     {
         string signed = $"amount={amount}&orderCode={orderId}&reference={reference}";

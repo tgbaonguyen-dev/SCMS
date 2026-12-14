@@ -411,6 +411,19 @@ public class PaymentRepository : IPaymentRepository
             order.SourceOrderId == sourceOrderId && order.Status == OrderStatuses.Pending, ct);
     }
 
+    public Task<List<Order>> GetOtherPendingDifferenceOrdersAsync(
+        int sourceEnrollmentId, int excludeOrderId, CancellationToken ct = default)
+    {
+        return _db.Orders
+            .Include(order => order.Enrollment)
+            .Where(order =>
+                order.OrderType == OrderTypes.ClassDifference &&
+                order.SourceEnrollmentId == sourceEnrollmentId &&
+                order.Id != excludeOrderId &&
+                order.Status == OrderStatuses.Pending)
+            .ToListAsync(ct);
+    }
+
     public Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default)
     {
         return _db.Payments.AsNoTracking()

@@ -157,7 +157,8 @@ public class HolidayClosureService : IHolidayClosureService
                     {
                         await _unitOfWork.AcquireAdvisoryLockAsync($"class-sessions:{classId}", innerCt);
                     }
-                    // Reload after acquiring class locks so we evaluate fresh committed session states.
+                    // N01: Clear EF change tracker so the reload materializes fresh committed rows after locking.
+                    _unitOfWork.ClearTracking();
                     affectedSessions = await _holidayRepository.GetAffectedScheduledSessionsAsync(
                         startsAtUtc, endsAtUtc, innerCt);
                 }
@@ -383,6 +384,18 @@ public class HolidayClosureService : IHolidayClosureService
         DateOnly oldClassEndDate = cls.EndDate;
         DateTime newStart = ScheduleTimeHelper.ToUtcFromVietnamLocal(nextDate, cls.StartTime);
         DateTime newEnd = ScheduleTimeHelper.ToUtcFromVietnamLocal(nextDate, cls.EndTime);
+
+        // N02 (FR-2.9): Enforce center opening hours for the pushed session slot.
+        string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+        string? openingError = OpeningHoursHelper.ValidateSlot(
+            openingHoursJson,
+            ScheduleTimeHelper.ToIsoDayOfWeek(nextDate),
+            cls.StartTime,
+            cls.EndTime);
+        if (openingError != null)
+        {
+            throw new BusinessException(openingError);
+        }
 
         IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
             session.RoomId, newStart, newEnd, ct);
@@ -737,6 +750,18 @@ public class HolidayClosureService : IHolidayClosureService
 
             DateTime newStart = ScheduleTimeHelper.ToUtcFromVietnamLocal(nextDate, cls.StartTime);
             DateTime newEnd = ScheduleTimeHelper.ToUtcFromVietnamLocal(nextDate, cls.EndTime);
+
+            // N02 (FR-2.9): Enforce center opening hours for the pushed session slot.
+            string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+            string? openingError = OpeningHoursHelper.ValidateSlot(
+                openingHoursJson,
+                ScheduleTimeHelper.ToIsoDayOfWeek(nextDate),
+                cls.StartTime,
+                cls.EndTime);
+            if (openingError != null)
+            {
+                throw new BusinessException(openingError);
+            }
 
             IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
                 session.RoomId, newStart, newEnd, ct);

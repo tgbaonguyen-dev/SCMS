@@ -1769,4 +1769,6 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))",
             cancellationToken);
     }
+
+    public void ClearTracking() => ChangeTracker.Clear();
 }

@@ -177,6 +177,8 @@ public class RoomClosureService : IRoomClosureService
                         await _unitOfWork.AcquireAdvisoryLockAsync($"class-sessions:{classId}", innerCt);
                     }
 
+                    // N01: Clear EF change tracker so the reload materializes fresh committed rows after locking.
+                    _unitOfWork.ClearTracking();
                     affectedSessions = await _closureRepository.GetAffectedScheduledSessionsAsync(
                         request.RoomId, startsAt, endsAt, innerCt);
                 }
