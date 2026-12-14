@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { AnimatedVnd, CountdownFlow } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
@@ -26,11 +27,13 @@ import {
   ORDER_TYPE,
   type PaymentOrder,
 } from '@/features/payments/types/payment.types'
+import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { toLoadFailure, type LoadFailureKind } from '@/utils/loadError'
 
 export interface QrPaymentPageProps {
   orderId?: string
@@ -47,7 +50,10 @@ const POLL_INTERVAL_MS = 3000
  */
 export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut }: QrPaymentPageProps) {
   const { orders, cancelPendingOrder, simulateOrderExpired, refreshPortalData } = useMemberPortal()
+  const { session } = useAuth()
   const { showToast } = useToast()
+  // An order read belongs to the sign-in that asked for it; another sign-in never sees it.
+  const signInKey = session ? (session.signInId ?? String(session.user.id)) : undefined
 
   const useMockPayments = env.useMockApi || env.useMockPayments
 
@@ -64,11 +70,13 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
     (membershipOnly ? null : orders[0]) ??
     null
 
-  const [apiOrder, setApiOrder] = useState<PaymentOrder | null>(null)
+  const [apiOrderRead, setApiOrder] = useState<{ owner: string | undefined; order: PaymentOrder } | null>(null)
+  const apiOrder = apiOrderRead && apiOrderRead.owner === signInKey ? apiOrderRead.order : null
   const order = useMockPayments ? mockOrder : (apiOrder && (!resolvedOrderId || apiOrder.id === resolvedOrderId) ? apiOrder : null)
 
   const [isLoading, setIsLoading] = useState<boolean>(!useMockPayments && !order)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [errorKind, setErrorKind] = useState<LoadFailureKind | null>(null)
   const [qrError, setQrError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const retry = () => {
@@ -92,7 +100,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
           } catch (error) {
             if (!signal?.aborted) {
               if (reportAccessDenied(error)) return
-              setApiOrder(mapOrderDtoToUi(dto))
+              setApiOrder({ owner: signInKey, order: mapOrderDtoToUi(dto) })
               setQrError(error instanceof ApiError && error.status === 429
                 ? error.message
                 : 'Đơn vẫn đang chờ thanh toán. Bạn có thể thử lại trước khi đơn hết hạn.')
@@ -103,21 +111,28 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         }
         if (!signal?.aborted) {
           setQrError(null)
-          setApiOrder(dto ? mapOrderDtoToUi(dto) : null)
+          setApiOrder(dto ? { owner: signInKey, order: mapOrderDtoToUi(dto) } : null)
           setErrorMsg(null)
+          setErrorKind(null)
         }
       } catch (err) {
         if (!signal?.aborted) {
           if (reportAccessDenied(err)) return
+          const failure = toLoadFailure(err, 'Không thể tải thông tin đơn thanh toán.')
           setErrorMsg(
-            err instanceof Error ? err.message : 'Không thể tải thông tin đơn thanh toán.',
+            failure.kind === 'not-found'
+              ? 'Không tìm thấy đơn thanh toán này.'
+              : failure.kind === 'other' && err instanceof Error
+                ? err.message
+                : failure.message,
           )
+          setErrorKind(failure.kind)
         }
       } finally {
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [resolvedOrderId, membershipOnly, useMockPayments],
+    [resolvedOrderId, membershipOnly, signInKey, useMockPayments],
   )
 
   // Initial fetch on mount / when orderId changes (real API mode)
@@ -255,8 +270,26 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         onLoggedOut={onLoggedOut}
       >
         <div className="flex flex-col items-start gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md">
-          {errorMsg ? (
-            <InlineBanner variant="error" title="Không tải được đơn hàng" description={errorMsg} actionLabel="Thử lại" onAction={retry} />
+          {errorMsg && errorKind === 'not-found' ? (
+            <>
+              <p role="alert" className="font-sans text-[14px] text-text-secondary">
+                {errorMsg}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button type="button" onClick={() => onNavigate(ROUTES.MEMBER.HOME)}>
+                  Về trang chủ
+                </Button>
+              </div>
+            </>
+          ) : errorMsg ? (
+            <LoadErrorState
+              title="Không tải được đơn hàng"
+              message={errorMsg}
+              onRetry={retry}
+              secondaryActionLabel="Về trang chủ"
+              onSecondaryAction={() => onNavigate(ROUTES.MEMBER.HOME)}
+              className="w-full"
+            />
           ) : (
             <>
               <p className="font-sans text-[14px] text-text-secondary">
@@ -653,7 +686,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               variant="secondary"
               onClick={() => onNavigate(ROUTES.MEMBER.HOME)}
             >
-              VỀ TRANG CHỦ MEMBER
+              Về trang chủ
             </Button>
           </div>
         </section>
@@ -699,7 +732,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               variant="secondary"
               onClick={() => onNavigate(ROUTES.MEMBER.HOME)}
             >
-              VỀ TRANG CHỦ MEMBER
+              Về trang chủ
             </Button>
           </div>
         </section>
@@ -739,7 +772,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               variant="secondary"
               onClick={() => onNavigate(ROUTES.MEMBER.HOME)}
             >
-              VỀ TRANG CHỦ MEMBER
+              Về trang chủ
             </Button>
           </div>
         </section>
