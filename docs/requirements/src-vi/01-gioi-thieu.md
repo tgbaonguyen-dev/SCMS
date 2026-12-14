@@ -67,7 +67,7 @@ Phạm vi theo các luồng của đề bài:
 | Buổi | Một lần diễn ra cụ thể của lớp: ngày, giờ, phòng, Huấn luyện viên |
 | Dạy thay | Một Huấn luyện viên khác dạy một buổi cụ thể thay Huấn luyện viên phụ trách |
 | Đơn | Yêu cầu thanh toán cho một gói hoặc một đăng ký lớp, có thời hạn |
-| Thanh toán cần xử lý | Đơn mà tiền về sau khi đơn hết hạn và lớp đã hết chỗ |
+| Thanh toán cần xử lý | Đơn phát sinh khoản tiền bất thường cần nhân sự xử lý: tiền về trễ khi lớp đã hết chỗ, tiền về cho đơn đã hủy, số tiền chuyển không khớp đơn, hoặc giao dịch chuyển khoản trùng |
 | Biên nhận thanh toán | Chứng từ nội bộ xác nhận đã thu tiền. Không phải hóa đơn điện tử |
 | Lượt vào | Ghi nhận một lần hội viên đến trung tâm, do Lễ tân bấm tại quầy |
 | Kế hoạch tập | Nội dung tập luyện do Huấn luyện viên lập cho một học viên hoặc cả lớp |
@@ -96,11 +96,11 @@ Phạm vi theo các luồng của đề bài:
 10. Radford University Recreation, *Fitness Assessment Results Form*: https://www.radford.edu/content/dam/departments/administrative/recreation/Fitness/Paperwork/9-AssessmentResultsForm.pdf.
 11. Bệnh viện Đa khoa Tâm Anh, *Đo InBody: các chỉ số thành phần cơ thể*: https://tamanhhospital.vn/do-inbody/.
 12. VnExpress, *Kiểm tra InBody để làm gì?*: https://vnexpress.net/kiem-tra-inbody-de-lam-gi-4797090.html.
-13. Tài liệu tích hợp của nhà cung cấp VietQR có webhook và dịch vụ gửi Email SMTP/API (sẽ bổ sung khi chọn nhà cung cấp, Phụ lục D).
+13. Tài liệu tích hợp **payOS** (tạo/hủy VietQR, tra cứu đối soát, webhook HMAC-SHA256) và dịch vụ gửi Email (**Resend HTTP API** / **MailKit SMTP**, Phụ lục D).
 14. U.S. Department of Health and Human Services (HHS), *Physical Activity Guidelines for Americans, 2nd Edition*: https://health.gov/sites/default/files/2019-09/Physical_Activity_Guidelines_2nd_edition.pdf.
-15. Bộ giáo trình huấn luyện chính thống (nguồn tri thức ràng buộc cho AI gợi ý bài tập `UC49` qua Gemini File Search): Ministry of AYUSH – Government of India (*Common Yoga Protocol*); FIBA / WABC (*Basketball Coaches Manual*); FIVB (*Coaches Manual Level I & II*); Special Olympics International (*Swimming 2020, Powerlifting 2022, Badminton 2026, Table Tennis, Tennis Coaching Guides*).
+15. Bộ **13 giáo trình huấn luyện chính thống** (nguồn tri thức ràng buộc cho AI gợi ý bài tập `UC49` qua Gemini File Search): 4 tài liệu nền tảng chung (HHS *Physical Activity Guidelines*, F-MARC *FIFA 11+ Warm-Up & Injury Prevention*, Special Olympics *Fit 5 Guide*, Special Olympics *School of Strength Coaches Playbook*) và 9 giáo trình theo môn (Ministry of AYUSH *Common Yoga Protocol*; FIBA/WABC *Basketball*; FIVB *Volleyball Level I & II*; Special Olympics *Swimming 2020, Powerlifting 2022, Badminton 2026, Table Tennis, Tennis*).
 
-Tài liệu 5 đến 12 là căn cứ cho bộ chỉ số cơ thể và khai báo sức khỏe (FR-1.23, FR-1.24). Các đường dẫn được truy cập ngày 30/11/2026.
+Tài liệu 5 đến 12 là căn cứ cho bộ chỉ số cơ thể và khai báo sức khỏe (FR-1.23, FR-1.24). Các đường dẫn và thông số được cập nhật ngày 14/12/2026.
 
 ## Tổng quát
 
@@ -117,7 +117,8 @@ Tài liệu được viết theo cấu trúc của IEEE 830 và chia thành các
     - A: ma trận truy vết đề bài.
     - B: danh mục cấu hình.
     - C: dữ liệu chính.
-    - D: câu hỏi còn mở.
+    - D: câu hỏi còn mở và trạng thái chốt.
+    - E: giả định thiết kế.
 
 Các yêu cầu được đánh mã để tham chiếu chéo:
 

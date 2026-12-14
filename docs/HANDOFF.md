@@ -2,7 +2,7 @@
 
 Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên (và mọi phiên làm việc mới). Đọc file này trước khi bắt đầu. Tài liệu dự án nằm trong `docs/` của repo `tgbaonguyen-dev/SCMS` (không push thẳng lên `dev` hoặc `main`, xem mục Git rules trong `AGENTS.md`). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 14/12/2026. Phiên bản SRS: 0.7 (đã đồng bộ các chốt nghiệp vụ 14/12/2026). Phiên bản DB: `v1.5-2026-12-09`.
+Cập nhật: 14/12/2026. Phiên bản SRS: 0.8 (đã đồng bộ đầy đủ với mã nguồn thực tế 14/12/2026). Phiên bản DB: `v1.5-2026-12-09`.
 
 ---
 
