@@ -70,7 +70,20 @@ public class RoomClosureService : IRoomClosureService
         var (items, totalCount) = await _closureRepository.GetPagedAsync(
             roomId, fromUtc, toUtc, safePage, safePageSize, ct);
 
-        var dtos = items.Select(x => RoomClosureDto.From(x.Closure, x.RoomName)).ToList();
+        var dtos = new List<RoomClosureDto>(items.Count);
+        foreach (var item in items)
+        {
+            int pendingCount = 0;
+            if (item.Closure.Status == ClosureStatuses.Active)
+            {
+                List<Session> affected = await _closureRepository.GetAffectedScheduledSessionsAsync(
+                    item.Closure.RoomId, item.Closure.StartsAt, item.Closure.EndsAt, ct);
+                pendingCount = affected.Count;
+            }
+
+            dtos.Add(RoomClosureDto.From(item.Closure, item.RoomName, pendingCount));
+        }
+
         return new PagedResult<RoomClosureDto>(dtos, safePage, safePageSize, totalCount);
     }
 
@@ -186,7 +199,7 @@ public class RoomClosureService : IRoomClosureService
                 Action = "ROOM_CLOSURE_CREATED",
                 EntityType = "ROOM_CLOSURE",
                 EntityId = closure.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = room.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(room.Name),
                 NewValues = JsonSerializer.Serialize(new
                 {
                     roomId = closure.RoomId,
@@ -251,7 +264,7 @@ public class RoomClosureService : IRoomClosureService
             Action = "ROOM_CLOSURE_UPDATED",
             EntityType = "ROOM_CLOSURE",
             EntityId = closure.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = closure.Room?.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(closure.Room?.Name),
             OldValues = JsonSerializer.Serialize(new
             {
                 closureType = oldType,
@@ -326,7 +339,7 @@ public class RoomClosureService : IRoomClosureService
             Action = "ROOM_CLOSURE_CANCELLED",
             EntityType = "ROOM_CLOSURE",
             EntityId = closure.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = closure.Room?.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(closure.Room?.Name),
             OldValues = JsonSerializer.Serialize(new { status = ClosureStatuses.Active }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { status = ClosureStatuses.Cancelled }, ScmsJsonOptions.Default),
             Reason = closure.Note,

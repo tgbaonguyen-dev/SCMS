@@ -304,7 +304,7 @@ public class ClassService : IClassService
                 Action = "CLASS_CREATED",
                 EntityType = "CLASS",
                 EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = cls.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
                 NewValues = JsonSerializer.Serialize(new
                 {
                     name = cls.Name,
@@ -396,7 +396,7 @@ public class ClassService : IClassService
             Action = "CLASS_UPDATED",
             EntityType = "CLASS",
             EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = cls.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
             OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { name = cls.Name, price = cls.Price, capacity = cls.Capacity }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -508,7 +508,7 @@ public class ClassService : IClassService
             Action = "CLASS_OPENED",
             EntityType = "CLASS",
             EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = cls.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
             OldValues = JsonSerializer.Serialize(new { status = ClassStatuses.Draft }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { status = ClassStatuses.Open, sessionCount = draftSessions.Count }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -834,7 +834,7 @@ public class ClassService : IClassService
             Action = "CLASS_DELETED",
             EntityType = "CLASS",
             EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = cls.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
             OldValues = JsonSerializer.Serialize(new { name = cls.Name, status = cls.Status }, ScmsJsonOptions.Default),
             CreatedAt = now
         });

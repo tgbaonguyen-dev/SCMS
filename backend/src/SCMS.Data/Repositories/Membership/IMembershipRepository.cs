@@ -6,6 +6,8 @@ public interface IMembershipRepository
 {
     Task<IReadOnlyList<SCMS.Domain.Entities.Membership>> GetByMemberAsync(int memberId, CancellationToken ct = default);
 
+    Task<int?> GetMemberIdByIdAsync(int id, CancellationToken ct = default);
+
     Task<SCMS.Domain.Entities.Membership?> GetByIdForUpdateAsync(int id, CancellationToken ct = default);
 
     Task<List<SCMS.Domain.Entities.Membership>> GetQueuedAfterAsync(

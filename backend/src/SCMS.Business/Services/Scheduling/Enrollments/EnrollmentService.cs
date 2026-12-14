@@ -80,7 +80,8 @@ public class EnrollmentService : IEnrollmentService
         EnrollmentResultDto result = null!;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            // Serialize per-member enrollments to prevent concurrent BR-2 (overlap) and BR-9 (same sport) bypasses.
+            // Lock class first, then member (fixed order prevents deadlocks and avoids false Class.xmin 409 conflicts).
+            await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:class:{request.ClassId}", innerCt);
             await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{memberId}", innerCt);
 
             Class? cls = await _enrollmentRepository.GetClassForEnrollmentAsync(request.ClassId, innerCt);
@@ -176,7 +177,7 @@ public class EnrollmentService : IEnrollmentService
                     Action = "ENROLLMENT_CREATED_ON_BEHALF",
                     EntityType = "ENROLLMENT",
                     EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
-                    EntityCode = cls.Name,
+                    EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
                     NewValues = JsonSerializer.Serialize(new
                     {
                         classId = cls.Id,
@@ -280,7 +281,7 @@ public class EnrollmentService : IEnrollmentService
                 Action = "ENROLLMENT_CANCELLED_ON_BEHALF",
                 EntityType = "ENROLLMENT",
                 EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = enrollment.Class.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),
                 OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
                 NewValues = JsonSerializer.Serialize(new { status = enrollment.Status }, ScmsJsonOptions.Default),
                 Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim(),
@@ -318,7 +319,13 @@ public class EnrollmentService : IEnrollmentService
                 throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
             }
 
-            // Serialize per-member choices to prevent simultaneous REFUND + TRANSFER or double TRANSFER.
+            // Lock target class first (if transferring), then member, matching EnrollAsync lock order.
+            string normalizedChoice = request.Choice.Trim().ToUpperInvariant();
+            if (normalizedChoice == "TRANSFER" && request.TargetClassId.HasValue)
+            {
+                await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:class:{request.TargetClassId.Value}", innerCt);
+            }
+
             await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{enrollment.MemberId}", innerCt);
 
             if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
@@ -380,7 +387,7 @@ public class EnrollmentService : IEnrollmentService
                         Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
                         EntityType = "ENROLLMENT",
                         EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
-                        EntityCode = enrollment.Class.Name,
+                        EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),
                         OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
                         NewValues = JsonSerializer.Serialize(new { choice = "REFUND", status = enrollment.Status }, ScmsJsonOptions.Default),
                         CreatedAt = now
@@ -476,7 +483,7 @@ public class EnrollmentService : IEnrollmentService
                     Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
                     EntityType = "ENROLLMENT",
                     EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
-                    EntityCode = enrollment.Class.Name,
+                    EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),
                     OldValues = JsonSerializer.Serialize(new { status = previousStatus }, ScmsJsonOptions.Default),
                     NewValues = JsonSerializer.Serialize(new
                     {
@@ -544,7 +551,12 @@ public class EnrollmentService : IEnrollmentService
                 Type = "CANCELLED_CLASS_CHOICE",
                 Title = $"Chọn chuyển lớp hoặc hoàn tiền cho lớp '{e.Class.Name}'",
                 ReferenceId = e.Id,
-                Deadline = e.ChoiceDeadline
+                Deadline = e.ChoiceDeadline,
+                ClassId = e.ClassId,
+                ClassName = e.Class.Name,
+                SportName = e.Class.Course?.Sport?.Name,
+                PaidAmountVnd = e.Class.Price,
+                CancelledReason = e.Class.CancelReason
             });
         }
 

@@ -56,7 +56,7 @@ public class RoomRepository : IRoomRepository
         // Use AsSplitQuery when including two independent collections to avoid Cartesian explosion.
         List<Room> items = await query
             .Include(r => r.Sports.Where(s => s.DeletedAt == null))
-            .Include(r => r.RoomEquipments)
+            .Include(r => r.RoomEquipments.Where(re => re.Equipment.DeletedAt == null))
                 .ThenInclude(re => re.Equipment)
             .AsSplitQuery()
             .OrderBy(r => r.Name)
@@ -73,7 +73,7 @@ public class RoomRepository : IRoomRepository
         return _db.Rooms
             .AsNoTracking()
             .Include(r => r.Sports.Where(s => s.DeletedAt == null))
-            .Include(r => r.RoomEquipments)
+            .Include(r => r.RoomEquipments.Where(re => re.Equipment.DeletedAt == null))
                 .ThenInclude(re => re.Equipment)
             .Include(r => r.RoomClosures.Where(rc => rc.Status == ClosureStatuses.Active))
             .AsSplitQuery()

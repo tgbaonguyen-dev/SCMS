@@ -129,7 +129,7 @@ public class MembershipService : IMembershipService
             if (preview.Exceeds180DayCap)
             {
                 throw new BusinessException(
-                    $"Tổng số ngày còn lại ({preview.TotalRemainingDays} ngày) vượt quá trần 180 ngày (BR-10).");
+                    $"Tổng số ngày còn lại ({preview.TotalRemainingDays} ngày) vượt quá trần {preview.MaxRemainingDays} ngày (BR-10).");
             }
 
             DateTime now = DateTime.UtcNow;
@@ -199,13 +199,20 @@ public class MembershipService : IMembershipService
 
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            // Lock per member BEFORE reading the tracked entity so concurrent adjustments see fresh dates.
+            int? memberId = await _membershipRepository.GetMemberIdByIdAsync(id, innerCt);
+            if (!memberId.HasValue)
+            {
+                throw new NotFoundException($"Không tìm thấy gói thành viên với mã {id}.");
+            }
+
+            await _unitOfWork.AcquireAdvisoryLockAsync($"membership:member:{memberId.Value}", innerCt);
+
             SCMS.Domain.Entities.Membership? membership = await _membershipRepository.GetByIdForUpdateAsync(id, innerCt);
             if (membership == null)
             {
                 throw new NotFoundException($"Không tìm thấy gói thành viên với mã {id}.");
             }
-
-            await _unitOfWork.AcquireAdvisoryLockAsync($"membership:member:{membership.MemberId}", innerCt);
 
             if (membership.Status != MembershipStatuses.Active && membership.Status != MembershipStatuses.PendingStart)
             {
@@ -335,6 +342,7 @@ public class MembershipService : IMembershipService
             EndDate = endDate,
             Price = plan.Price,
             TotalRemainingDays = totalRemainingDays,
+            MaxRemainingDays = maxDays,
             Exceeds180DayCap = totalRemainingDays > maxDays
         };
     }

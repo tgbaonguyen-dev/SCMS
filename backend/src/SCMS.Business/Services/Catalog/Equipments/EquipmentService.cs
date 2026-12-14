@@ -97,7 +97,7 @@ public class EquipmentService : IEquipmentService
                 Action = "EQUIPMENT_CREATED",
                 EntityType = "EQUIPMENT",
                 EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = equipment.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(equipment.Name),
                 NewValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
                 CreatedAt = now
             });
@@ -136,7 +136,7 @@ public class EquipmentService : IEquipmentService
             Action = "EQUIPMENT_UPDATED",
             EntityType = "EQUIPMENT",
             EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = equipment.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(equipment.Name),
             OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -177,7 +177,7 @@ public class EquipmentService : IEquipmentService
             Action = "EQUIPMENT_DELETED",
             EntityType = "EQUIPMENT",
             EntityId = equipment.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = equipment.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(equipment.Name),
             OldValues = JsonSerializer.Serialize(new { name = equipment.Name, category = equipment.GroupName, unit = equipment.Unit }, ScmsJsonOptions.Default),
             CreatedAt = now
         });

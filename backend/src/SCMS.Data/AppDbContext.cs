@@ -118,6 +118,7 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasColumnName("context_snapshot");
             entity.Property(e => e.CountsTowardLimit)
                 .HasDefaultValue(true)
+                .ValueGeneratedNever()
                 .HasColumnName("counts_toward_limit");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
@@ -838,6 +839,7 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.DurationDays).HasColumnName("duration_days");
             entity.Property(e => e.IsOnSale)
                 .HasDefaultValue(true)
+                .ValueGeneratedNever()
                 .HasColumnName("is_on_sale");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Price).HasColumnName("price");

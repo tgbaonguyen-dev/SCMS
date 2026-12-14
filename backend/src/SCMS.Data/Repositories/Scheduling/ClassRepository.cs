@@ -149,7 +149,8 @@ public class ClassRepository : IClassRepository
             .Where(s =>
                 (s.Status == SessionStatuses.Scheduled || s.Status == SessionStatuses.Completed) &&
                 s.StartsAt < toUtc &&
-                s.EndsAt > fromUtc);
+                s.EndsAt > fromUtc &&
+                s.Class.DeletedAt == null);
 
         if (roomId.HasValue && coachId.HasValue)
         {
