@@ -42,5 +42,9 @@ public class CreateClassRequestValidator : AbstractValidator<CreateClassRequest>
                 return minutes >= 30 && minutes <= 240;
             })
             .WithMessage("Thời lượng buổi học phải từ 30 đến 240 phút.");
+
+        RuleForEach(x => x.SessionOverrides)
+            .NotNull().WithMessage("Phần tử điều chỉnh buổi học không được để trống.")
+            .When(x => x.SessionOverrides != null);
     }
 }

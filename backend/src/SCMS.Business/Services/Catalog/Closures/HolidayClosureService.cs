@@ -8,6 +8,7 @@ using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Notifications;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Scheduling;
@@ -29,6 +30,7 @@ public class HolidayClosureService : IHolidayClosureService
     private readonly IValidator<UpdateHolidayClosureRequest> _updateValidator;
     private readonly IValidator<PushHolidaySessionRequest> _pushValidator;
     private readonly ILogger<HolidayClosureService> _logger;
+    private readonly INotificationEmailQueue? _emailQueue;
 
     public HolidayClosureService(
         IHolidayClosureRepository holidayRepository,
@@ -41,7 +43,8 @@ public class HolidayClosureService : IHolidayClosureService
         IValidator<CreateHolidayClosureRequest> createValidator,
         IValidator<UpdateHolidayClosureRequest> updateValidator,
         IValidator<PushHolidaySessionRequest> pushValidator,
-        ILogger<HolidayClosureService> logger)
+        ILogger<HolidayClosureService> logger,
+        INotificationEmailQueue? emailQueue = null)
     {
         _holidayRepository = holidayRepository;
         _roomClosureRepository = roomClosureRepository;
@@ -54,6 +57,7 @@ public class HolidayClosureService : IHolidayClosureService
         _updateValidator = updateValidator;
         _pushValidator = pushValidator;
         _logger = logger;
+        _emailQueue = emailQueue;
     }
 
     public async Task<IReadOnlyList<HolidayClosureDto>> GetByYearAsync(int? year, CancellationToken ct = default)
@@ -170,6 +174,17 @@ public class HolidayClosureService : IHolidayClosureService
             }
 
             await _unitOfWork.SaveChangesAsync(innerCt);
+
+            if (_emailQueue != null)
+            {
+                foreach (Notification n in notifications)
+                {
+                    if (n.Id > 0)
+                    {
+                        await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                    }
+                }
+            }
 
             _holidayRepository.AddAuditLog(new AuditLog
             {
@@ -394,7 +409,24 @@ public class HolidayClosureService : IHolidayClosureService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (_emailQueue == null || notifications.Count == 0)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        else
+        {
+            await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+            {
+                await _unitOfWork.SaveChangesAsync(innerCt);
+                foreach (Notification n in notifications)
+                {
+                    if (n.Id > 0)
+                    {
+                        await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                    }
+                }
+            }, ct);
+        }
 
         _logger.LogInformation(
             "Pushed session {SessionId} to end of class {ClassId} ({NextDate}) for holiday {HolidayId}",

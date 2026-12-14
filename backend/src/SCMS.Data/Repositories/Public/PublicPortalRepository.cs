@@ -108,8 +108,7 @@ public class PublicPortalRepository : IPublicPortalRepository
             .FirstOrDefaultAsync(c =>
                 c.Id == id &&
                 c.DeletedAt == null &&
-                c.Status != ClassStatuses.Draft &&
-                c.Status != ClassStatuses.Cancelled, ct);
+                c.Status == ClassStatuses.Open, ct);
     }
 
     public async Task<(IReadOnlyList<(User Coach, int ReviewCount, double? AvgRating)> Items, int TotalCount)> GetPublicCoachesPagedAsync(

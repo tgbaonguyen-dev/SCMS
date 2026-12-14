@@ -57,35 +57,74 @@ public sealed class ReportingRepository
             .ToListAsync(ct);
     }
 
-    public Task<List<RevenueRefundRow>> GetRefundsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    public async Task<List<RevenueRefundRow>> GetRefundsAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
     {
-        return _db.RefundRecords.AsNoTracking()
+        List<RevenueRefundRow> directRefunds = await _db.RefundRecords.AsNoTracking()
             .Where(refund => refund.TransferDate >= from && refund.TransferDate <= to &&
                 ((refund.OrderId != null && refund.Order!.PaidAt != null) ||
                  (refund.PaymentId != null && !refund.Payment!.IsDuplicate &&
-                  refund.Payment.Order.PaidAt != null) ||
-                 (refund.EnrollmentId != null && refund.Enrollment!.OrderEnrollments
-                    .Any(order => order.PaidAt != null))))
+                  refund.Payment.Order.PaidAt != null)))
             .Select(refund => new RevenueRefundRow(
                 refund.TransferDate,
                 refund.Amount,
-                refund.OrderId != null ? refund.Order!.OrderType :
-                    refund.PaymentId != null ? refund.Payment!.Order.OrderType :
-                    refund.Enrollment!.OrderEnrollments.Where(order => order.PaidAt != null)
-                        .Select(order => order.OrderType).FirstOrDefault(),
-                refund.PaymentId != null ? refund.Payment!.Method :
-                    refund.OrderId != null ? refund.Order!.Payments.Where(payment => !payment.IsDuplicate)
-                        .Select(payment => payment.Method).FirstOrDefault() :
-                    refund.Enrollment!.OrderEnrollments.Where(order => order.PaidAt != null)
-                        .SelectMany(order => order.Payments).Where(payment => !payment.IsDuplicate)
+                refund.OrderId != null ? refund.Order!.OrderType : refund.Payment!.Order.OrderType,
+                refund.PaymentId != null
+                    ? refund.Payment!.Method
+                    : refund.Order!.Payments.Where(payment => !payment.IsDuplicate)
                         .Select(payment => payment.Method).FirstOrDefault(),
-                refund.PaymentId != null ? refund.Payment!.CollectedBy :
-                    refund.OrderId != null ? refund.Order!.Payments.Where(payment => !payment.IsDuplicate)
-                        .Select(payment => payment.CollectedBy).FirstOrDefault() :
-                    refund.Enrollment!.OrderEnrollments.Where(order => order.PaidAt != null)
-                        .SelectMany(order => order.Payments).Where(payment => !payment.IsDuplicate)
+                refund.PaymentId != null
+                    ? refund.Payment!.CollectedBy
+                    : refund.Order!.Payments.Where(payment => !payment.IsDuplicate)
                         .Select(payment => payment.CollectedBy).FirstOrDefault()))
             .ToListAsync(ct);
+
+        // G01: Enrollment refunds may belong to a transferred-in enrollment whose original payment is on an earlier enrollment in the chain.
+        var enrollmentRefunds = await _db.RefundRecords.AsNoTracking()
+            .Where(refund => refund.TransferDate >= from && refund.TransferDate <= to && refund.EnrollmentId != null)
+            .Select(refund => new { refund.TransferDate, refund.Amount, EnrollmentId = refund.EnrollmentId!.Value })
+            .ToListAsync(ct);
+
+        foreach (var item in enrollmentRefunds)
+        {
+            var chainIds = new HashSet<int> { item.EnrollmentId };
+            int currentId = item.EnrollmentId;
+            for (int depth = 0; depth < 20; depth++)
+            {
+                int? prevId = await _db.Enrollments.AsNoTracking()
+                    .Where(e => e.TransferredToId == currentId)
+                    .Select(e => (int?)e.Id)
+                    .FirstOrDefaultAsync(ct);
+                if (!prevId.HasValue || !chainIds.Add(prevId.Value))
+                {
+                    break;
+                }
+
+                currentId = prevId.Value;
+            }
+
+            var sourcePayment = await _db.Payments.AsNoTracking()
+                .Where(payment => !payment.IsDuplicate &&
+                    payment.Order.EnrollmentId.HasValue &&
+                    chainIds.Contains(payment.Order.EnrollmentId.Value) &&
+                    (payment.Order.PaidAt != null ||
+                     (payment.Order.Status == OrderStatuses.Resolved &&
+                      (payment.Order.Resolution == "ACCEPTED" || payment.Order.Resolution == "TRANSFERRED"))))
+                .OrderByDescending(payment => payment.ReceivedAt)
+                .Select(payment => new { payment.Order.OrderType, payment.Method, payment.CollectedBy })
+                .FirstOrDefaultAsync(ct);
+
+            if (sourcePayment != null)
+            {
+                directRefunds.Add(new RevenueRefundRow(
+                    item.TransferDate,
+                    item.Amount,
+                    sourcePayment.OrderType,
+                    sourcePayment.Method,
+                    sourcePayment.CollectedBy));
+            }
+        }
+
+        return directRefunds;
     }
 
     public Task<List<ClassReportRow>> GetClassesAsync(
@@ -126,7 +165,10 @@ public sealed class ReportingRepository
                 item.Course.MinCapacity,
                 item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled),
                 item.Sessions.Count(session => session.Status == SessionStatuses.Completed &&
-                    !session.SessionResults.Any()),
+                    (session.Attendances.Any(a =>
+                        (a.Status == AttendanceStatuses.Present || a.Status == AttendanceStatuses.Late) &&
+                        !session.SessionResults.Any(r => r.MemberId == a.MemberId)) ||
+                     (!session.Attendances.Any() && !session.SessionResults.Any()))),
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.ClassRating) : null,
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null,
                 item.Course.Sport.Name,

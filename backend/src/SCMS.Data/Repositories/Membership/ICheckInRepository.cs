@@ -12,5 +12,8 @@ public interface ICheckInRepository
         int pageSize,
         CancellationToken ct = default);
 
+    Task<DateTime?> GetLatestCheckedInAtAsync(int memberId, CancellationToken ct = default)
+        => Task.FromResult<DateTime?>(null);
+
     void Add(CheckIn checkIn);
 }

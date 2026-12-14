@@ -58,6 +58,19 @@ public class CheckInService : ICheckInService
         SCMS.Domain.Entities.Membership? latest = active ?? memberships.FirstOrDefault();
 
         DateTime now = DateTime.UtcNow;
+
+        // UC10: Ask for confirmation if the member already checked in within the last 30 minutes.
+        if (!request.Force)
+        {
+            DateTime? latestCheckIn = await _checkInRepository.GetLatestCheckedInAtAsync(request.MemberId, ct);
+            if (latestCheckIn.HasValue && latestCheckIn.Value >= now.AddMinutes(-30))
+            {
+                string timeVn = ScheduleTimeHelper.FormatVietnamDateTime(latestCheckIn.Value);
+                throw new ConflictException(
+                    $"Thành viên đã được ghi nhận lượt vào gần đây lúc {timeVn} (trong vòng 30 phút). Xác nhận nếu vẫn muốn ghi thêm.");
+            }
+        }
+
         var checkIn = new CheckIn
         {
             MemberId = request.MemberId,

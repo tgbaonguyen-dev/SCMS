@@ -292,25 +292,29 @@ public class PaymentRepository : IPaymentRepository
             .Select(order => new ReviewItemRow("ORDER", order.Id, order.Id, order.MemberId,
                 order.Member.FullName, order.Member.Email, order.Member.Phone, order.OrderCode,
                 order.Payments.Where(payment => !payment.IsDuplicate).Sum(payment => payment.Amount),
-                order.ReviewReason ?? string.Empty, order.CreatedAt))
+                order.ReviewReason ?? string.Empty, order.CreatedAt, order.OrderType))
             .ToListAsync(ct);
         List<ReviewItemRow> duplicates = await accessibleOrders.SelectMany(order => order.Payments)
             .Where(payment => payment.IsDuplicate && payment.DuplicateResolvedAt == null)
             .Select(payment => new ReviewItemRow("PAYMENT", payment.Id, payment.OrderId,
                 payment.Order.MemberId, payment.Order.Member.FullName, payment.Order.Member.Email,
                 payment.Order.Member.Phone, payment.Order.OrderCode, payment.Amount,
-                "DUPLICATE", payment.ReceivedAt))
+                "DUPLICATE", payment.ReceivedAt, payment.Order.OrderType))
             .ToListAsync(ct);
-        IQueryable<Payment> enrollmentPayments = GetRecognizedEnrollmentPayments();
-        List<ReviewItemRow> refunds = await _db.Enrollments.AsNoTracking()
+        List<ReviewItemRow> rawRefunds = await _db.Enrollments.AsNoTracking()
             .Where(enrollment => enrollment.Status == EnrollmentStatuses.AwaitingRefund)
             .Select(enrollment => new ReviewItemRow("ENROLLMENT", enrollment.Id, null,
                 enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
-                enrollment.Member.Phone, null,
-                enrollmentPayments.Where(payment => payment.Order.EnrollmentId == enrollment.Id)
-                    .Sum(payment => payment.Amount),
-                "CLASS_CANCELLED", enrollment.CreatedAt))
+                enrollment.Member.Phone, null, 0L,
+                enrollment.CancelledAt.HasValue ? "MEMBER_CANCELLED" : "CLASS_CANCELLED",
+                enrollment.CancelledAt ?? enrollment.CreatedAt, OrderTypes.Class))
             .ToListAsync(ct);
+        List<ReviewItemRow> refunds = new(rawRefunds.Count);
+        foreach (ReviewItemRow item in rawRefunds)
+        {
+            long refundable = await GetEnrollmentReceivedAmountAsync(item.Id, ct);
+            refunds.Add(item with { ReceivedAmount = refundable });
+        }
         return orders.Concat(duplicates).Concat(refunds).OrderBy(item => item.CreatedAt).ToList();
     }
 
@@ -333,11 +337,49 @@ public class PaymentRepository : IPaymentRepository
                 (payment.Order.Resolution == "ACCEPTED" || payment.Order.Resolution == "TRANSFERRED"))));
     }
 
-    public Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default)
+    public async Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default)
     {
-        return GetRecognizedEnrollmentPayments()
-            .Where(payment => payment.Order.EnrollmentId == enrollmentId)
+        // F01: Walk backwards across any TransferredToId chain so transferred enrollments retain prior payments.
+        // Per BR-6 (confirmed rule): refund amount is capped at the target class price: min(totalReceivedInChain, targetClassPrice).
+        var chainIds = new HashSet<int> { enrollmentId };
+        int currentId = enrollmentId;
+        for (int depth = 0; depth < 20; depth++)
+        {
+            int? previousId = await _db.Enrollments.AsNoTracking()
+                .Where(e => e.TransferredToId == currentId)
+                .Select(e => (int?)e.Id)
+                .FirstOrDefaultAsync(ct);
+            if (!previousId.HasValue || !chainIds.Add(previousId.Value))
+            {
+                break;
+            }
+
+            currentId = previousId.Value;
+        }
+
+        long? targetClassPrice = await _db.Enrollments.AsNoTracking()
+            .Where(e => e.Id == enrollmentId)
+            .Select(e => (long?)e.Class.Price)
+            .FirstOrDefaultAsync(ct);
+
+        // B01: Free classes (price == 0) are never eligible for refunds, even after transferring from a paid class.
+        if (targetClassPrice.HasValue && targetClassPrice.Value <= 0)
+        {
+            return 0L;
+        }
+
+        long totalReceived = await GetRecognizedEnrollmentPayments()
+            .Where(payment => payment.Order.EnrollmentId.HasValue && chainIds.Contains(payment.Order.EnrollmentId.Value))
             .SumAsync(payment => payment.Amount, ct);
+
+        // B02: BR-6 target-class cap applies ONLY when the enrollment was transferred (via TransferredToId or TRANSFERRED order).
+        // Non-transferred enrollments (e.g., accepted overpayment) refund the full recognized amount per FR-3.10 / UC37.
+        bool isTransferred = chainIds.Count > 1 || await _db.Orders.AsNoTracking()
+            .AnyAsync(o => o.EnrollmentId == enrollmentId && o.Status == OrderStatuses.Resolved && o.Resolution == "TRANSFERRED", ct);
+
+        return isTransferred && targetClassPrice.HasValue
+            ? Math.Min(totalReceived, targetClassPrice.Value)
+            : totalReceived;
     }
 
     public Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default)

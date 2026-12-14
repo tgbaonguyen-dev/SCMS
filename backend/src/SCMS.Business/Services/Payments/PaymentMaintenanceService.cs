@@ -91,8 +91,11 @@ public sealed class PaymentMaintenanceService
                         await _unitOfWork.AcquireAdvisoryLockAsync($"expired-qr:{id}", token);
                         var order = await _payments.GetPendingQrCancellationAsync(id, token);
                         if (order == null) return;
-                        if (order.Status == OrderStatuses.Expired && order.ProviderRef != null)
+                        if ((order.Status == OrderStatuses.Expired || order.Status == OrderStatuses.Cancelled) &&
+                            order.ProviderRef != null)
+                        {
                             await _gateway.CancelQrAsync(order.ProviderRef, token);
+                        }
                         await _payments.ClearPendingQrCancellationAsync(id, token);
                     }, ct);
                 }
