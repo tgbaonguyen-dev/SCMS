@@ -263,6 +263,34 @@ Nhánh `fix/staff-reception-acceptance`, nền `4b07db0` (`dev`). **Chưa push, 
 - **PO (SCMS-33 / R10):** NEW → DONE trực tiếp vẫn được cả FE và BE chấp nhận, UC17 ghi "theo thứ tự". Chưa đổi gì chờ quyết định.
 - **Cách đếm click:** repo và SRS không định nghĩa "dưới 3 click". Đã đếm như báo cáo nghiệm thu (không tính gõ phím và Enter; R01 được tính đạt ở 3), nên bán gói tiền mặt là 3 click. Nếu PO hiểu "dưới 3" là tối đa 2 thì cần quyết định thêm.
 
+## SCMS-89: Báo cáo, bộ lọc và báo cáo cho nhân viên (14/12/2026)
+
+Nhánh `feat/scms-89-reporting-workflows`, nền `7026304` (PR `#122`). **Chưa commit, chưa push, chưa mở PR.** Chỉ sửa frontend, e2e và `docs/design/API-SPEC.md`; Backend, schema và nguồn SRS không đổi. Không phụ thuộc PR `#123` (SCMS-88, bản nháp).
+
+- **R11 Chốt quỹ ngày:** `getReceptionCashSummaryApi` map đủ sáu trường mới (`memberName`, `memberCode`, `itemDescription`, `invoiceId`, `invoiceCode`, `paymentNote`) và `paymentId`. Giá trị null giữ trống (hiện `—` hoặc "Chưa có biên nhận"), không bịa. In PDF dùng lại `downloadReceptionInvoicePdfApi` với `invoiceId` thật; thiếu `receipt.print` thì không hiện nút (server vẫn trả 403). Có trạng thái đang tải, lỗi, tải PDF lỗi; tổng tiền giữ nguyên.
+- **G15 / UC39 ánh xạ:** `sportName` và `coachName` lấy từ API (lớp, điểm danh); bỏ giá trị giả (`—` cho môn, mã thành viên `String(memberId)`, tên gói). `hasExportData` của báo cáo thành viên dùng bốn chỉ số tổng hợp (`activeMembershipCount`, v.v.) nên báo cáo chỉ có số tổng vẫn xuất được.
+- **G15 bộ lọc (chỉ phía server):** lớp (ngày, môn, khóa, HLV, trạng thái), doanh thu (ngày, loại đơn, phương thức, người thu), điểm danh (ngày, môn, khóa, HLV, lớp). Một `ReportsWorkspace` dùng chung cho Quản lý, Lễ tân, HLV. Đổi môn thì khóa không còn hợp lệ bị xóa; câu trả lời cũ không ghi đè câu mới; bộ lọc giữ qua tải lại, đổi tab và lỗi; ngày theo `@/utils/date` (Asia/Ho_Chi_Minh), tối đa 366 ngày. Xuất Excel/PDF dùng đúng truy vấn đang hiện trên màn hình.
+- **Báo cáo cho nhân viên:** route `/reception/reports` và `/coach/reports`, mục "Báo cáo" ở thanh bên và lối tắt ở trang chủ chỉ hiện khi có quyền. Quyền thật là `report.revenue` (Lễ tân: tab Doanh thu) và `report.class` (Lễ tân: mọi lớp; HLV: chỉ lớp của mình, do `ReportService` ép). Mặc định hai quyền này tắt cho Lễ tân và HLV, Quản lý bật trong ma trận quyền.
+
+### Bị chặn hoặc chờ quyết định
+
+- **Tên quyền trong Jira không có trong hệ thống:** `report.operations` và `report.training` không tồn tại (schema chỉ có `report.cash_own`, `report.revenue`, `report.class`). `UC43`, `UC44`, `UC45` trong SRS là ghi kết quả buổi, lập kế hoạch tập, nhận xét tiến độ (HLV), không phải báo cáo. Đã làm theo hợp đồng thật; cần PO/leader xác nhận ánh xạ quyền ↔ vai trò. Không mở rộng quyền Backend.
+- **BE (cosmetic):** CORS chưa expose `Content-Disposition`, nên trình duyệt (Vite `:5173` → API `:5012`) không đọc được tên file của server; FE dùng tên dự phòng `kinetra-report-...`.
+- **BE (trình bày):** phần đầu file xuất ghi bộ lọc bằng id (`sportId=3`), không phải tên.
+- **BE:** lọc HLV của báo cáo lớp khớp HLV phụ trách (`classes.coach_id`), không tính HLV dạy thay; lọc `collectedBy` loại các khoản không có người thu (VietQR). Danh sách người thu lấy từ báo cáo doanh thu không lọc, vì `/api/staff` chỉ dành cho Quản lý.
+- **Hạ tầng:** `e2e/helpers/integration/db.ts` trỏ sai thư mục fixture ở bản nền (thiếu một cấp). Sửa một dòng, đề xuất thành commit riêng.
+
+### Kiểm chứng (14/12/2026, PostgreSQL 17 tạm do runner sở hữu)
+
+- `frontend`: `npm run lint` sạch, `npm run build` đạt. `e2e`: `npm run typecheck`, `npm run lint` sạch; `npm run test:infra` 161/161.
+- Playwright mới: `reporting-filters` 11/11, `reporting-rbac` 7/7, `reception-cash-summary` 7/7, `integration/coach-reporting` 2/2 cộng bước chuẩn bị môi trường (Coach chạy riêng, tuần tự).
+- Hồi quy các spec cũ chạm sidebar, quầy và quyền (`dynamic-rbac-ui`, `ui-copy-i18n-cleanup`, `sidebar-layout`, `staff-reception-acceptance`, `reception-counter`, `manager-permissions`, `smoke`): 14 đạt, 18 lỗi, **giống hệt** bản nền `7026304` (chạy trên bản xuất sạch với cùng sửa fixture). Một số ca cũ (`dynamic-rbac-ui`) còn tìm chuỗi "MÃ LỖI 403" mà trang lỗi hiện tại không còn; không sửa trong nhánh này.
+- Chưa chạy: `npm test`/`test:all` toàn bộ, dotnet build/test (không đổi Backend), ca Playwright trên cơ sở dữ liệu dùng chung.
+
+### Xung đột dự kiến với PR `#123` (SCMS-88)
+
+Trùng 9 tệp: `e2e/helpers/integration/db.ts` (cùng ý sửa), `e2e/helpers/write-specs.ts`, `frontend/src/config/portalAccess.ts`, `receptionBillingApi.ts`, `receptionBilling.types.ts`, `manager.types.ts`, `CoachHomePage.tsx`, `ReceptionHomePage.tsx`, `ManagerReportsPage.tsx`. Cần chú ý: `ManagerReportsPage` ở nhánh này chỉ là lớp bọc mỏng, nên `RefundHistoryPanel` của `#123` phải được gắn vào tab Doanh thu trong `ReportsWorkspace` (chỉ cho Quản lý); `#123` thêm `useRouteAccess` và `alsoRequires` ở hai trang chủ, có thể thay phần kiểm quyền lối tắt báo cáo ở đây.
+
 ## 3d. SCMS-40: Danh mục Quản lý G06–G09 (04–05/12/2026)
 
 Đã merge PR `#73` vào `dev` (`30e574a`). Chỉ sửa frontend và tài liệu.
