@@ -15,11 +15,13 @@
  */
 export const SHARED_SPECS = {
   readOnly: [
+    'audit-log-action-filters.spec.ts',
     'audit-settings-prep.spec.ts',
     'dynamic-rbac-ui.spec.ts',
     'helpers.spec.ts',
     'member-portal-polish.spec.ts',
     'member-qr.spec.ts',
+    'opening-hours-public.spec.ts',
     'public-auth-shared.spec.ts',
     'settings-audit-labels.spec.ts',
     'sidebar-layout.spec.ts',
@@ -30,11 +32,14 @@ export const SHARED_SPECS = {
   ],
   writes: [
     'closures-g13-g14.spec.ts',
+    'dynamic-permissions-sync.spec.ts',
     'identity-staff-member-email.spec.ts',
     'qa-ui-gaps.spec.ts',
     'refund-workflows.spec.ts',
     'reception-counter.spec.ts',
+    'reception-membership-chain.spec.ts',
     'reception-r10-r01.spec.ts',
+    'settings-bool-switch.spec.ts',
     'settings-missing-refund-key.spec.ts',
     'staff-reception-acceptance.spec.ts',
     'upload-reopen-lazy.spec.ts',
