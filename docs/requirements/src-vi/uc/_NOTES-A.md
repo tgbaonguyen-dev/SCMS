@@ -161,7 +161,7 @@
 - UC45: Chỉ Huấn luyện viên phụ trách lớp viết nhận xét. Huấn luyện viên dạy thay không viết.
 - UC46: Tin có hộp xác nhận trước khi gửi vì tin đã gửi không sửa được.
 - UC46: Hạn bài tập về nhà không được trước hôm nay.
-- UC47: Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký đã thanh toán.
+- UC47: Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ).
 - UC47: Buổi chưa điểm danh hiển thị "Chưa điểm danh". Buổi bị hủy có nhãn "Đã hủy".
 - UC48: Lời mời đánh giá gửi một lần qua ứng dụng khi lớp kết thúc. Đây là lần "nhắc một lần" trong FR-4.12, không nhắc thêm.
 - UC48: Học viên chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày.

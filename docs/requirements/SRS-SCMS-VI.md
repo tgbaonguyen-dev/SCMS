@@ -574,7 +574,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |
 | FR-3.5 | **Đối soát:** tác vụ định kỳ (5 phút) hỏi lại dịch vụ thanh toán cho các đơn đã quá hạn mà chưa nhận webhook. Dịch vụ báo đã trả thì xử lý như webhook. Nhà cung cấp không có API tra cứu thì chỉ đánh dấu hết hạn |
-| FR-3.6 | **Khoản tiền bất thường.** (a) Tiền về sau khi đơn hết hạn: gói thành viên hoặc lớp còn chỗ thì tự hoàn tất đơn (gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày). (b) Lớp đã hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền nhận không khớp đơn: đơn chuyển **"Cần xử lý"**. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường. (c) Đơn đã thanh toán mà nhận thêm một giao dịch khác (trả trùng): đơn giữ nguyên, giao dịch được đánh dấu **"Trả trùng"** và vào danh sách cần xử lý. Lễ tân hoặc Quản lý xử lý mỗi mục bằng một trong ba cách: chấp nhận và hoàn tất đơn (khi gói hoặc lớp còn áp dụng được), chuyển sang lớp khác, hoặc hoàn tiền ngoài hệ thống. Ghi kết quả, mã tham chiếu và ghi nhật ký |
+| FR-3.6 | **Khoản tiền bất thường.** (a) Tiền về sau khi đơn hết hạn: gói thành viên tự hoàn tất (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày); đơn lớp tự hoàn tất nếu lớp vẫn đang `Mở đăng ký` (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9). (b) Lớp đã hết chỗ, đã khai giảng (`Đang diễn ra`), đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền nhận không khớp đơn: đơn chuyển **"Cần xử lý"**. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường. (c) Đơn đã thanh toán mà nhận thêm một giao dịch khác (trả trùng): đơn giữ nguyên, giao dịch được đánh dấu **"Trả trùng"** và vào danh sách cần xử lý. Lễ tân hoặc Quản lý xử lý đơn Cần xử lý bằng chấp nhận và hoàn tất đơn (khi gói hoặc lớp còn áp dụng được), chuyển sang lớp khác (chỉ cho đơn lớp), hoặc hoàn tiền ngoài hệ thống; riêng giao dịch Trả trùng chỉ xử lý bằng hoàn tiền ngoài hệ thống. Ghi kết quả, mã tham chiếu và ghi nhật ký |
 | FR-3.7 | Thanh toán thành công thì hệ thống phát hành **biên nhận thanh toán**. Lễ tân in hoặc xuất PDF, Học viên xem của mình |
 | FR-3.8 | Biên nhận đã phát hành không sửa, không xóa. Chỉ hủy hoặc điều chỉnh kèm lý do và ghi nhật ký |
 | FR-3.9 | Lớp có giá bằng 0 thì đăng ký thành công ngay, không tạo đơn |
@@ -592,11 +592,11 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-4.1 | **Điểm danh từng buổi:** Có mặt, Đi trễ, Vắng. Huấn luyện viên (hoặc Huấn luyện viên dạy thay) ghi, Lễ tân ghi hộ được. Chỉ học viên đã thanh toán có trong danh sách. Ghi hoặc sửa từ lúc buổi bắt đầu đến **23:59 ngày diễn ra buổi** (BR-12). Quá hạn thì chỉ Quản lý sửa, ghi nhật ký |
+| FR-4.1 | **Điểm danh từng buổi:** Có mặt, Đi trễ, Vắng. Huấn luyện viên (hoặc Huấn luyện viên dạy thay) ghi, Lễ tân ghi hộ được. Chỉ học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) có trong danh sách. Ghi hoặc sửa từ lúc buổi bắt đầu đến **23:59 ngày diễn ra buổi** (BR-12). Quá hạn thì chỉ Quản lý sửa, ghi nhật ký |
 | FR-4.2 | Vắng mặt chỉ được ghi để thống kê, không có hậu quả khác |
 | FR-4.3 | Huấn luyện viên lập **kế hoạch tập** cho từng học viên hoặc cả lớp mình phụ trách, bám theo mục tiêu và đề cương của khóa. Kế hoạch cả lớp được điền sẵn đề cương để Huấn luyện viên sửa. Không cần Quản lý duyệt |
 | FR-4.4 | Kế hoạch có tiêu đề, nội dung (chia theo buổi hoặc tuần), ngày hiệu lực. Huấn luyện viên sửa được, hệ thống lưu lịch sử phiên bản |
-| FR-4.5 | Kế hoạch cả lớp thì mọi học viên đã thanh toán của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem |
+| FR-4.5 | Kế hoạch cả lớp thì mọi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem |
 | FR-4.6 | Huấn luyện viên ghi **kết quả từng buổi** cho từng học viên có mặt: ghi chú, mức hoàn thành (1–5), các chỉ số dạng tên – giá trị – đơn vị (ví dụ "Plank: 90 giây"). Cùng hạn chốt với điểm danh |
 | FR-4.7 | Huấn luyện viên viết **nhận xét tiến độ** tự do cho học viên lớp mình, bất cứ lúc nào |
 | FR-4.8 | Huấn luyện viên xem thông tin cơ bản, mục tiêu, **ghi chú chấn thương**, **khai báo sức khỏe** và **chỉ số cơ thể** của học viên lớp mình (quyền `injury.view`, `health.view`). Huấn luyện viên dạy thay chỉ xem được trong ngày dạy. Lễ tân không xem các thông tin này |
@@ -615,7 +615,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 
 | Mã | Yêu cầu |
 |---|---|
-| FR-5.1 | Huấn luyện viên chọn một học viên hoặc cả lớp (trạng thái `Mở đăng ký` hoặc `Đang diễn ra` và có ≥ 1 học viên đã thanh toán), chọn **bộ lọc đối tượng 3 chiều** (cấp độ lớp, nhóm độ tuổi, khung giờ tập), trọng tâm buổi tập, số bài tập (`3–10`, mặc định `5`) và yêu cầu thêm tùy chọn (≤ 500 ký tự), rồi bấm "Gợi ý bài tập" |
+| FR-5.1 | Huấn luyện viên chọn một học viên hoặc cả lớp (trạng thái `Mở đăng ký` hoặc `Đang diễn ra` và có ≥ 1 học viên có đăng ký hợp lệ), chọn **bộ lọc đối tượng 3 chiều** (cấp độ lớp, nhóm độ tuổi, khung giờ tập), trọng tâm buổi tập, số bài tập (`3–10`, mặc định `5`) và yêu cầu thêm tùy chọn (≤ 500 ký tự), rồi bấm "Gợi ý bài tập" |
 | FR-5.2 | Hệ thống gom ngữ cảnh đã ẩn danh: **mục tiêu** của học viên, **cấp độ, mục tiêu đầu ra và đề cương** của khóa, **nhóm độ tuổi** (tự suy ẩn danh từ ngày sinh học viên đồng ý AI), **khung giờ tập** (tự suy từ giờ bắt đầu lớp), **lịch sử tập luyện** (điểm danh, kết quả, nhận xét gần nhất), **chỉ số cơ thể gần nhất** (cân nặng, chiều cao, BMI, % mỡ, khối lượng cơ, vòng eo), và **danh sách bài tập từ 2 lần gợi ý gần nhất** của lớp để chống lặp. Không gửi ngày sinh gốc, khai báo sức khỏe và sinh hiệu |
 | FR-5.3 | AI trả về danh sách bài tập có cấu trúc: tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý, **nhãn đối tượng phù hợp** (`targetAudience`), **giải thích mức độ phù hợp** (`suitabilityReason`) và **trích dẫn nguồn giáo trình** (`sourceReference`) |
 | FR-5.4 | Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới (`UC44`). **AI không tự lưu** |
@@ -3101,8 +3101,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R7</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
 <tr><td style="text-align:center">R8</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
 <tr><td style="text-align:center">R9</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
-<tr><td style="text-align:center">R10</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp, thì tự hoàn tất cho gói hoặc lớp còn chỗ. Gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R11</td><td colspan="3">Lớp hết chỗ, đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R10</td><td colspan="3">{&#x27;Tiền về sau khi đơn hết hạn, số tiền khớp&#x27;: &#x27;tự hoàn tất cho gói thành viên (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày); với đơn lớp, chỉ tự hoàn tất nếu lớp vẫn đang Mở đăng ký (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9) (FR-3.6).&#x27;}</td></tr>
+<tr><td style="text-align:center">R11</td><td colspan="3">Lớp hết chỗ, lớp đã khai giảng (Đang diễn ra), đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
 <tr><td style="text-align:center">R12</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
 <tr><td style="text-align:center">R13</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
 <tr><td style="text-align:center">R14</td><td colspan="3">Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).</td></tr>
@@ -3846,7 +3846,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-4.5, FR-4.10, NFR-1</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Lớp của tôi&quot;.</td><td>Hiển thị các lớp Học viên đã thanh toán, chia thành Đang học, Sắp học và Đã kết thúc. Mỗi lớp gồm tên, Huấn luyện viên, thời gian, số tin chưa xem.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Lớp của tôi&quot;.</td><td>Hiển thị các lớp Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ), chia thành Đang học, Sắp học và Đã kết thúc. Mỗi lớp gồm tên, Huấn luyện viên, thời gian, số tin chưa xem.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một lớp.</td><td>Hiển thị năm mục Điểm danh, Kế hoạch, Kết quả, Nhận xét, Tin của Huấn luyện viên. Mặc định mở mục Điểm danh.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Xem mục Điểm danh.</td><td>Hiển thị từng buổi gồm ngày, giờ, trạng thái Có mặt, Đi trễ, Vắng hoặc Chưa điểm danh. Buổi đã hủy có nhãn &quot;Đã hủy&quot;. Có tỷ lệ có mặt của lớp.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chọn mục Kế hoạch.</td><td>Hiển thị phiên bản hiện hành của kế hoạch cả lớp và kế hoạch cá nhân của Học viên, kèm ngày hiệu lực và ngày cập nhật.</td></tr>
@@ -4725,7 +4725,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 160 | UC45 | Chỉ Huấn luyện viên phụ trách lớp viết nhận xét. Huấn luyện viên dạy thay không viết. |
 | 161 | UC46 | Tin có hộp xác nhận trước khi gửi vì tin đã gửi không sửa được. |
 | 162 | UC46 | Hạn bài tập về nhà không được trước hôm nay. |
-| 163 | UC47 | Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký đã thanh toán. |
+| 163 | UC47 | Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ). |
 | 164 | UC47 | Buổi chưa điểm danh hiển thị "Chưa điểm danh". Buổi bị hủy có nhãn "Đã hủy". |
 | 165 | UC48 | Lời mời đánh giá gửi một lần qua ứng dụng khi lớp kết thúc. Đây là lần "nhắc một lần" trong FR-4.12, không nhắc thêm. |
 | 166 | UC48 | Học viên chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày. |

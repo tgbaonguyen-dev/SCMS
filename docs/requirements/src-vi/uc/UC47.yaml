@@ -12,7 +12,7 @@ post:
 refs: FR-4.5, FR-4.10, NFR-1
 main:
   - actor: Mở "Lớp của tôi".
-    system: Hiển thị các lớp Học viên đã thanh toán, chia thành Đang học, Sắp học và Đã kết thúc. Mỗi lớp gồm tên, Huấn luyện viên, thời gian, số tin chưa xem.
+    system: Hiển thị các lớp Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ), chia thành Đang học, Sắp học và Đã kết thúc. Mỗi lớp gồm tên, Huấn luyện viên, thời gian, số tin chưa xem.
   - actor: Chọn một lớp.
     system: Hiển thị năm mục Điểm danh, Kế hoạch, Kết quả, Nhận xét, Tin của Huấn luyện viên. Mặc định mở mục Điểm danh.
   - actor: Xem mục Điểm danh.
