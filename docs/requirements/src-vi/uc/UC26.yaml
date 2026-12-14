@@ -31,7 +31,7 @@ alt:
     system: Kiểm tra giờ quy định 12 giờ, rồi kiểm tra như UC30 bước 2 và ngày mới không rơi vào ngày nghỉ. Hợp lệ thì lưu, ghi nhật ký, thông báo học viên và Huấn luyện viên liên quan qua email và ứng dụng. Bỏ buổi khỏi danh sách "Buổi cần xử lý".
   - from: 4
     actor: Trong danh sách "Buổi cần xử lý", Quản lý chọn một buổi và chọn "Dời xuống cuối khóa".
-    system: Kiểm tra giờ quy định 12 giờ. Dời buổi sang ngày lặp kế tiếp sau buổi cuối của lớp, cùng giờ, cùng phòng, bỏ qua ngày nghỉ. Kiểm tra trùng phòng, trùng Huấn luyện viên, phòng bị chặn. Hợp lệ thì lưu, cập nhật ngày kết thúc lớp, ghi nhật ký, thông báo học viên và Huấn luyện viên liên quan qua email và ứng dụng. Bỏ buổi khỏi danh sách "Buổi cần xử lý".
+    system: Kiểm tra giờ quy định 12 giờ. Dời buổi sang ngày lặp kế tiếp sau buổi cuối của lớp theo khung giờ lặp mặc định của lớp, cùng phòng, bỏ qua ngày nghỉ. Kiểm tra trùng phòng, trùng Huấn luyện viên, phòng bị chặn. Hợp lệ thì lưu, cập nhật lại ngày bắt đầu/kết thúc lớp theo các buổi chưa hủy còn lại, ghi nhật ký, thông báo học viên và Huấn luyện viên liên quan qua email và ứng dụng. Bỏ buổi khỏi danh sách "Buổi cần xử lý".
   - from: 1
     actor: Trên danh sách ngày nghỉ, Quản lý chọn một ngày nghỉ, chọn "Sửa", đổi tên hoặc khoảng ngày rồi chọn "Lưu".
     system: Kiểm tra như bước 3 của luồng cơ bản. Lưu và ghi nhật ký giá trị cũ, giá trị mới. Buổi mới bị ảnh hưởng được đưa vào danh sách "Buổi cần xử lý" như khi thêm ngày nghỉ. Buổi đã hủy hoặc đã dời trước đó không tự khôi phục. Use case kết thúc.
@@ -54,12 +54,15 @@ exc:
   - from: 4
     actor: Khi bật cờ khẩn cấp, Quản lý bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
     system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự", không lưu. Quản lý nhập lại lý do.
+  - from: 4
+    actor: Khi chọn hủy buổi bị ảnh hưởng, buổi đó là buổi hoạt động (chưa hủy) cuối cùng còn lại của lớp.
+    system: Báo lỗi yêu cầu dùng chức năng "Hủy cả lớp" (UC32) và không hủy buổi này. Use case kết thúc hoặc Quản lý chọn phương án dời buổi.
 rules:
   - Ngày nghỉ do Quản lý nhập tay, gồm một ngày hoặc một khoảng ngày (FR-2.8).
   - Buổi rơi vào ngày nghỉ bị bỏ qua khi sinh lịch (FR-2.4).
   - Thêm ngày nghỉ sau khi lịch đã sinh thì Quản lý chọn hủy, dời sang ngày khác, hoặc dời xuống cuối khóa cho từng buổi bị ảnh hưởng (FR-2.8).
   - Dời xuống cuối khóa giữ cho lớp đủ số buổi chuẩn. Buổi mới đặt theo quy tắc lặp của lớp.
-  - Hủy hoặc đổi giờ từng buổi áp giờ quy định 12 giờ và ngoại lệ khẩn cấp (mục {{REF:gio-quy-dinh}}). Hệ thống không tự thêm buổi bù khi Quản lý chọn hủy.
+  - Hủy hoặc đổi giờ từng buổi áp giờ quy định 12 giờ và ngoại lệ khẩn cấp (mục {{REF:gio-quy-dinh}}). Hệ thống không tự thêm buổi bù khi Quản lý chọn hủy và không cho hủy buổi hoạt động cuối cùng của lớp (phải dùng UC32). Mọi thao tác hủy, dời sang ngày khác hoặc dời xuống cuối khóa đều cập nhật lại ngày bắt đầu/kết thúc lớp theo các buổi chưa hủy còn lại.
   - Buổi mới hoặc buổi dời không được trùng phòng, trùng Huấn luyện viên, phòng bị chặn (FR-2.5).
   - Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Huấn luyện viên liên quan qua email và ứng dụng.
   - Thêm, sửa, xóa ngày nghỉ, hủy buổi, dời buổi đều được ghi nhật ký (mục {{REF:nhat-ky}}).
