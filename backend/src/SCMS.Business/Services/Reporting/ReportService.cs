@@ -102,13 +102,29 @@ public sealed class ReportService : IReportService
         int? effectiveCoach = _currentUser.RoleCode == RoleCodes.Coach ? _currentUser.UserId : coachId;
         List<ClassReportRow> rows = await _reports.GetClassesAsync(
             from, to, sportId, courseId, effectiveCoach, status, ct);
-        List<ClassReportItemDto> items = rows.Select(row => new ClassReportItemDto(
-            row.Id, row.Name, row.Status, row.Capacity, row.EnrolledCount,
-            row.Capacity == 0 ? 0 : (double)row.EnrolledCount / row.Capacity,
-            (row.Status == ClassStatuses.Open || row.Status == ClassStatuses.Ongoing) &&
-                row.MinCapacity.HasValue && row.EnrolledCount < row.MinCapacity.Value,
-            row.UnrecordedSessionCount, row.AverageClassRating, row.AverageCoachRating,
-            row.SportName, row.CoachName)).ToList();
+        // H10 (UC48): Hide class/coach average ratings from coaches when review count is below training.coach_rating_min_reviews.
+        int minReviewsForCoach = 0;
+        if (_currentUser.RoleCode == RoleCodes.Coach)
+        {
+            Dictionary<string, string> settings = await _accounts.GetSettingsAsync(ct);
+            minReviewsForCoach = settings.TryGetValue("training.coach_rating_min_reviews", out string? raw) &&
+                                 int.TryParse(raw, out int parsed) && parsed > 0
+                ? parsed
+                : 3;
+        }
+        List<ClassReportItemDto> items = rows.Select(row =>
+        {
+            bool hideRatings = _currentUser.RoleCode == RoleCodes.Coach && row.ReviewCount < minReviewsForCoach;
+            return new ClassReportItemDto(
+                row.Id, row.Name, row.Status, row.Capacity, row.EnrolledCount,
+                row.Capacity == 0 ? 0 : (double)row.EnrolledCount / row.Capacity,
+                (row.Status == ClassStatuses.Open || row.Status == ClassStatuses.Ongoing) &&
+                    row.MinCapacity.HasValue && row.EnrolledCount < row.MinCapacity.Value,
+                row.UnrecordedSessionCount,
+                hideRatings ? null : row.AverageClassRating,
+                hideRatings ? null : row.AverageCoachRating,
+                row.SportName, row.CoachName);
+        }).ToList();
         return new ClassesReportDto(from, to,
             items.Count == 0 ? 0 : items.Average(item => item.OccupancyRate), items);
     }

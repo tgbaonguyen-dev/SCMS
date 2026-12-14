@@ -331,7 +331,8 @@ public class TrainingCoreServiceTests
         {
             Title = "v2",
             Content = "Updated",
-            EffectiveDate = new DateOnly(2026, 12, 5)
+            EffectiveDate = new DateOnly(2026, 12, 5),
+            EffectiveTo = new DateOnly(2026, 12, 20)
         });
 
         Assert.Equal(2, plan.TrainingPlanVersions.Count);
@@ -364,7 +365,8 @@ public class TrainingCoreServiceTests
         {
             Title = "v2",
             Content = "Updated",
-            EffectiveDate = new DateOnly(2027, 1, 5)
+            EffectiveDate = new DateOnly(2027, 1, 5),
+            EffectiveTo = new DateOnly(2027, 1, 10)
         }));
 
         Assert.Contains("thời gian của lớp", ex.Message);

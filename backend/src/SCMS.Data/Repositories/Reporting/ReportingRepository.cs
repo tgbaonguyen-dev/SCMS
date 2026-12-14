@@ -153,6 +153,10 @@ public sealed class ReportingRepository
             query = query.Where(item => item.Status == status);
         }
 
+        // G05: Count unrecorded sessions within the requested Vietnam date range [from, to].
+        DateTime fromUtc = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-7);
+        DateTime toUtc = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-7);
+
         return query.OrderBy(item => item.StartDate).ThenBy(item => item.Id)
             .Select(item => new ClassReportRow(
                 item.Id,
@@ -165,6 +169,7 @@ public sealed class ReportingRepository
                 item.Course.MinCapacity,
                 item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled),
                 item.Sessions.Count(session => session.Status == SessionStatuses.Completed &&
+                    session.StartsAt >= fromUtc && session.StartsAt < toUtc &&
                     (session.Attendances.Any(a =>
                         (a.Status == AttendanceStatuses.Present || a.Status == AttendanceStatuses.Late) &&
                         !session.SessionResults.Any(r => r.MemberId == a.MemberId)) ||
@@ -172,7 +177,8 @@ public sealed class ReportingRepository
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.ClassRating) : null,
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null,
                 item.Course.Sport.Name,
-                item.Coach.FullName))
+                item.Coach.FullName,
+                item.ClassReviews.Count))
             .ToListAsync(ct);
     }
 

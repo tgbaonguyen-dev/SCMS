@@ -264,6 +264,34 @@ Nhánh `fix/staff-reception-acceptance`, nền `4b07db0` (`dev`). **Chưa push, 
 - **PO (SCMS-33 / R10):** NEW → DONE trực tiếp vẫn được cả FE và BE chấp nhận, UC17 ghi "theo thứ tự". Chưa đổi gì chờ quyết định.
 - **Cách đếm click:** repo và SRS không định nghĩa "dưới 3 click". Đã đếm như báo cáo nghiệm thu (không tính gõ phím và Enter; R01 được tính đạt ở 3), nên bán gói tiền mặt là 3 click. Nếu PO hiểu "dưới 3" là tối đa 2 thì cần quyết định thêm.
 
+## SCMS-89: Báo cáo, bộ lọc và báo cáo cho nhân viên (14/12/2026)
+
+Nhánh `feat/scms-89-reporting-workflows`, nền `7026304` (PR `#122`). **Chưa commit, chưa push, chưa mở PR.** Chỉ sửa frontend, e2e và `docs/design/API-SPEC.md`; Backend, schema và nguồn SRS không đổi. Không phụ thuộc PR `#123` (SCMS-88, bản nháp).
+
+- **R11 Chốt quỹ ngày:** `getReceptionCashSummaryApi` map đủ sáu trường mới (`memberName`, `memberCode`, `itemDescription`, `invoiceId`, `invoiceCode`, `paymentNote`) và `paymentId`. Giá trị null giữ trống (hiện `—` hoặc "Chưa có biên nhận"), không bịa. In PDF dùng lại `downloadReceptionInvoicePdfApi` với `invoiceId` thật; thiếu `receipt.print` thì không hiện nút (server vẫn trả 403). Có trạng thái đang tải, lỗi, tải PDF lỗi; tổng tiền giữ nguyên.
+- **G15 / UC39 ánh xạ:** `sportName` và `coachName` lấy từ API (lớp, điểm danh); bỏ giá trị giả (`—` cho môn, mã thành viên `String(memberId)`, tên gói). `hasExportData` của báo cáo thành viên dùng bốn chỉ số tổng hợp (`activeMembershipCount`, v.v.) nên báo cáo chỉ có số tổng vẫn xuất được.
+- **G15 bộ lọc (chỉ phía server):** lớp (ngày, môn, khóa, HLV, trạng thái), doanh thu (ngày, loại đơn, phương thức, người thu), điểm danh (ngày, môn, khóa, HLV, lớp). Một `ReportsWorkspace` dùng chung cho Quản lý, Lễ tân, HLV. Đổi môn thì khóa không còn hợp lệ bị xóa; câu trả lời cũ không ghi đè câu mới; bộ lọc giữ qua tải lại, đổi tab và lỗi; ngày theo `@/utils/date` (Asia/Ho_Chi_Minh), tối đa 366 ngày. Xuất Excel/PDF dùng đúng truy vấn đang hiện trên màn hình.
+- **Báo cáo cho nhân viên:** route `/reception/reports` và `/coach/reports`, mục "Báo cáo" ở thanh bên và lối tắt ở trang chủ chỉ hiện khi có quyền. Quyền thật là `report.revenue` (Lễ tân: tab Doanh thu) và `report.class` (Lễ tân: mọi lớp; HLV: chỉ lớp của mình, do `ReportService` ép). Mặc định hai quyền này tắt cho Lễ tân và HLV, Quản lý bật trong ma trận quyền.
+
+### Bị chặn hoặc chờ quyết định
+
+- **Tên quyền trong Jira không có trong hệ thống:** `report.operations` và `report.training` không tồn tại (schema chỉ có `report.cash_own`, `report.revenue`, `report.class`). `UC43`, `UC44`, `UC45` trong SRS là ghi kết quả buổi, lập kế hoạch tập, nhận xét tiến độ (HLV), không phải báo cáo. Đã làm theo hợp đồng thật; cần PO/leader xác nhận ánh xạ quyền ↔ vai trò. Không mở rộng quyền Backend.
+- **BE (cosmetic):** CORS chưa expose `Content-Disposition`, nên trình duyệt (Vite `:5173` → API `:5012`) không đọc được tên file của server; FE dùng tên dự phòng `kinetra-report-...`.
+- **BE (trình bày):** phần đầu file xuất ghi bộ lọc bằng id (`sportId=3`), không phải tên.
+- **BE:** lọc HLV của báo cáo lớp khớp HLV phụ trách (`classes.coach_id`), không tính HLV dạy thay; lọc `collectedBy` loại các khoản không có người thu (VietQR). Danh sách người thu lấy từ báo cáo doanh thu không lọc, vì `/api/staff` chỉ dành cho Quản lý.
+- **Hạ tầng:** `e2e/helpers/integration/db.ts` trỏ sai thư mục fixture ở bản nền (thiếu một cấp). Sửa một dòng, đề xuất thành commit riêng.
+
+### Kiểm chứng (14/12/2026, PostgreSQL 17 tạm do runner sở hữu)
+
+- `frontend`: `npm run lint` sạch, `npm run build` đạt. `e2e`: `npm run typecheck`, `npm run lint` sạch; `npm run test:infra` 161/161.
+- Playwright mới: `reporting-filters` 11/11, `reporting-rbac` 7/7, `reception-cash-summary` 7/7, `integration/coach-reporting` 2/2 cộng bước chuẩn bị môi trường (Coach chạy riêng, tuần tự).
+- Hồi quy các spec cũ chạm sidebar, quầy và quyền (`dynamic-rbac-ui`, `ui-copy-i18n-cleanup`, `sidebar-layout`, `staff-reception-acceptance`, `reception-counter`, `manager-permissions`, `smoke`): 14 đạt, 18 lỗi, **giống hệt** bản nền `7026304` (chạy trên bản xuất sạch với cùng sửa fixture). Một số ca cũ (`dynamic-rbac-ui`) còn tìm chuỗi "MÃ LỖI 403" mà trang lỗi hiện tại không còn; không sửa trong nhánh này.
+- Chưa chạy: `npm test`/`test:all` toàn bộ, dotnet build/test (không đổi Backend), ca Playwright trên cơ sở dữ liệu dùng chung.
+
+### Xung đột dự kiến với PR `#123` (SCMS-88)
+
+Trùng 9 tệp: `e2e/helpers/integration/db.ts` (cùng ý sửa), `e2e/helpers/write-specs.ts`, `frontend/src/config/portalAccess.ts`, `receptionBillingApi.ts`, `receptionBilling.types.ts`, `manager.types.ts`, `CoachHomePage.tsx`, `ReceptionHomePage.tsx`, `ManagerReportsPage.tsx`. Cần chú ý: `ManagerReportsPage` ở nhánh này chỉ là lớp bọc mỏng, nên `RefundHistoryPanel` của `#123` phải được gắn vào tab Doanh thu trong `ReportsWorkspace` (chỉ cho Quản lý); `#123` thêm `useRouteAccess` và `alsoRequires` ở hai trang chủ, có thể thay phần kiểm quyền lối tắt báo cáo ở đây.
+
 ## 3d. SCMS-40: Danh mục Quản lý G06–G09 (04–05/12/2026)
 
 Đã merge PR `#73` vào `dev` (`30e574a`). Chỉ sửa frontend và tài liệu.
@@ -508,3 +536,33 @@ Các quyết định đã được Leader chốt và triển khai trên nhánh `
 - **D13 (`NFR-23`):** Đồng bộ SRS sang `.NET 10` + PostgreSQL 17 + React 19.
 - **Hoàn tiền khi hủy lớp trước khai giảng (`BR-5`, `UC28`):** Thêm cấu hình `policy.member_cancel_refund_hours` (mặc định `24` giờ). Đăng ký đã thanh toán hủy trước mốc giờ này (tự hủy hoặc nhân sự hủy hộ) chuyển `AWAITING_REFUND` để hoàn 100% thủ công qua Cần xử lý; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` (0% hoàn). Bổ sung API **`GET /api/refunds`** (`fromDate`, `toDate`, `sourceType`, `page`, `pageSize`) để truy vết lịch sử hoàn tiền.
 - **Sửa lỗi BE & hạ tầng test:** `CenterRecurringJobsHostedService` chạy async + retry tránh crash khi Postgres warmup; kiểm tra scheme `AvatarUrl` (`/uploads/` hoặc `https://`, ≤ 500 ký tự) trên `PUT /api/members/{id}`; bổ sung đầy đủ trường cho `R11` (`CashSummaryItemDto`), `G15` (`SportName`, `CoachName`, biên 366 ngày, `DeletedAt == null`), `G01` (`CountNeedsReviewAsync` gồm cả đơn trùng & chờ hoàn, `membership.expiry_reminder_days`); `PaymentService` đọc `payment.order_expiry_minutes`; `GET /api/coaches/me/profile` mở chỉ đọc cho HLV; sửa `ReportFileRenderer` không vẽ bar chart cột ID & tên file báo cáo theo giờ VN; sửa race `CREATE EXTENSION` (`D19`) bằng `pg_advisory_lock` trong `AuthPostgresFixture` (**378/378 tests PASS song song**).
+
+---
+
+## 10. Chốt nghiệp vụ & Hardening BE/SRS — 15/12/2026
+
+Các quyết định nghiệp vụ đã được Leader chốt và triển khai trên nhánh local `fix/payments-ongoing-and-last-session-cancel` (chỉ BE + SRS, không đụng `frontend/`):
+
+- **Thanh toán đơn giữ chỗ khi lớp vừa khai giảng (`I01`, `FR-2.16`):** Đơn `PENDING` còn hạn của suất `PENDING_PAYMENT` đã giữ trước khai giảng vẫn được thanh toán (tiền mặt & VietQR) sau khi lớp chuyển `ONGOING`; vẫn giữ chỉ lớp `OPEN` mới được mở lại suất `EXPIRED` hoặc đăng ký mới.
+- **Nhất quán xử lý webhook quá hạn (`J01`, `UC35`):** Đánh giá hết hạn trực tiếp theo `order.ExpiresAt <= incoming.ReceivedAt` thay vì phụ thuộc job nền đã kịp quét `EXPIRED` hay chưa; đồng thời khóa tuần tự chuỗi gói (`P01`: `membership:member:{id}`) và khóa lớp → học viên (`P02`: `enrollment:class:{id}` → `enrollment:member:{id}`) khi ghi nhận tiền mặt/webhook.
+- **Chọn phương án lớp hủy (`P03`, `P04`, `UC33`):** Xóa tracking & nạp lại trạng thái sau khi giữ khóa ở `ChooseCancelledClassOptionAsync` để chặn chọn 2 phương án đồng thời; khi tiền muộn của đơn chuyển lớp B hoàn tất, tự động hủy đơn chênh lệch `PENDING` khác (lớp C) và nhả ghế C trong cùng transaction; chặn cấp QR cho đơn chênh lệch nếu đăng ký gốc không còn chờ chuyển.
+- **Chặn hủy buổi hoạt động cuối cùng & đồng bộ lịch (`I03`, `K01`, `L01–L05`, `M01–M03`, `N01`, `N02`):** Áp thống nhất trên cả 3 luồng `UC30`, `UC25` (Chặn phòng), `UC26` (Ngày nghỉ lễ):
+  - Khóa `class-sessions:{classId}` + xóa EF tracking trước khi nạp lại để chặn hủy đồng thời/tuần tự buổi hoạt động cuối cùng của lớp (bắt buộc dùng `UC32` Hủy cả lớp); dời buổi cuối vẫn được bình thường.
+  - Mọi thao tác dời buổi (gồm cả `push-to-end` trong `UC26`) kiểm tra giờ mở cửa trung tâm (`FR-2.9`); `UC26` dời sang ngày khác bắt buộc giữ nguyên thời lượng buổi gốc; đẩy cuối khóa dùng khung giờ lặp mặc định của lớp.
+  - Tự động tính lại `Class.StartDate` / `EndDate` theo các buổi chưa hủy còn lại sau mọi thao tác hủy/dời/đẩy cuối khóa.
+  - Đặt lại `ReminderSentAt = null` khi buổi được dời sang thời điểm khác còn cách quá cấu hình `class.session_reminder_hours` (mặc định 2 giờ, `M07`).
+  - Phòng thủ bước thanh toán: lớp không còn buổi hoạt động bị chặn tạo QR (`409`), chặn thu tiền mặt (`409`), và webhook đẩy về `NEEDS_REVIEW`.
+- **Quyền xem điểm đánh giá & hồ sơ/biên nhận (`H10`, `M04–M06`, `M08`):**
+  - `ReportService.GetClassesAsync` (cả JSON lẫn xuất Excel/PDF) ẩn `AverageClassRating`/`AverageCoachRating` (`null`) đối với HLV khi số lượt đánh giá dưới ngưỡng `training.coach_rating_min_reviews` (mặc định 3); Quản lý vẫn xem đầy đủ.
+  - Áp quy tắc họ tên chuẩn (`2–100` ký tự chữ cái và khoảng trắng) cho `UC07` (hồ sơ thành viên & người liên hệ khẩn cấp) và `UC38` (tên người nộp tiền khi điều chỉnh biên nhận).
+  - Bổ sung trường Lý do bắt buộc vào `UC31.yaml` và sửa lỗi chuỗi YAML ở `UC37.yaml` dòng 76.
+- **Chốt giữ hành vi BE & đồng bộ SRS (`H04`, `H05`, `H09`):**
+  - **H04 (`UC21`):** Giữ BE chặn (`409`) gỡ môn khỏi phòng hoặc ngừng sử dụng phòng khi còn buổi học sắp tới (yêu cầu xử lý lịch trước qua `UC30`).
+  - **H05 (`UC17`):** Giữ BE cho phép Lễ tân/Quản lý nhận phiếu sang `IN_PROGRESS` trước khi gửi phản hồi; chuyển sang `DONE` bắt buộc có ≥ 1 phản hồi.
+  - **H09 (`UC48`, `FR-4.12`):** Giữ BE cho phép mọi học viên có đăng ký hợp lệ (`ENROLLED`), kể cả lớp miễn phí 0đ, được đánh giá lớp sau khi kết thúc.
+- **Đồng bộ 6 mục nhỏ BE (`N03`, `P05–P07`, `G05`, `I04`):**
+  - **N03 (`UC25`/`UC26`):** Cờ khẩn cấp (`IsEmergency`) cho phép vượt `BR-14`/`BR-15` (sức chứa & môn phòng) giống `UC30`.
+  - **P05 & P06 (`UC46`/`UC47`):** Học viên chỉ thấy tin nhắn có tên trong danh sách người nhận tại thời điểm gửi (hết lỗi 404 khi đánh dấu đã xem); `CoachMessageDto` bổ sung `readCount`, `totalRecipients`, `recipientNames`; phạm vi `MEMBER` chỉ nhận đúng 1 học viên.
+  - **P07 (`UC44`):** Bắt buộc truyền `EffectiveTo` khi tạo và cập nhật kế hoạch tập luyện.
+  - **G05 (`UC39`):** Báo cáo lớp lọc số buổi thiếu kết quả theo đúng khoảng `fromDate..toDate`.
+  - **I04 (`UC29`):** Link thông báo nhắc buổi học gắn `?sessionId={id}` (`/member/schedule?sessionId={id}`).

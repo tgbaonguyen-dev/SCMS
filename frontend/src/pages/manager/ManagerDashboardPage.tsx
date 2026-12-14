@@ -373,7 +373,7 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
 
                       {expiringMembers.map((member) => (
                         <li
-                          key={`${member.memberCode}-${member.endDate}`}
+                          key={member.membershipId}
                           className="flex items-center justify-between gap-3 py-3"
                         >
                           <div className="min-w-0">

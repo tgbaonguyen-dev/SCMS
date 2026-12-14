@@ -6,7 +6,7 @@ summary: Học viên tự ghi một lần đo chỉ số cơ thể, hoặc Huấ
 trigger: Học viên vừa tự cân đo, hoặc Huấn luyện viên đo cho học viên ở buổi đầu khóa hay giữa khóa.
 pre:
   - Người thao tác đã đăng nhập.
-  - "Huấn luyện viên: phụ trách lớp mà học viên đã thanh toán, có quyền `health.view` và `health.record`. Huấn luyện viên dạy thay chỉ ghi được trong ngày dạy."
+  - "Huấn luyện viên: phụ trách lớp mà học viên có đăng ký hợp lệ, có quyền `health.view` và `health.record`. Huấn luyện viên dạy thay chỉ ghi được trong ngày dạy."
 post:
   - "Thành công: lần đo được lưu kèm ngày đo, người nhập và BMI. Lịch sử và biểu đồ cân nặng được cập nhật."
   - "Thất bại: không có lần đo nào được lưu."

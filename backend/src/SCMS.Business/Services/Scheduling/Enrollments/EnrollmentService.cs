@@ -469,6 +469,14 @@ public class EnrollmentService : IEnrollmentService
 
             await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{enrollment.MemberId}", innerCt);
 
+            // P03: Clear EF change tracker and reload after acquiring locks so concurrent choices see fresh state.
+            _unitOfWork.ClearTracking();
+            enrollment = await _enrollmentRepository.GetByIdForUpdateAsync(id, innerCt);
+            if (enrollment == null)
+            {
+                throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
+            }
+
             if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
             {
                 throw new ForbiddenException("Bạn không có quyền chọn phương án cho đăng ký của người khác.");

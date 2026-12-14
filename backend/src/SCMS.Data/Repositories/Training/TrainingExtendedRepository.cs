@@ -27,7 +27,8 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
         if (restrictToMemberId.HasValue)
         {
             int mId = restrictToMemberId.Value;
-            query = query.Where(m => m.IsClassWide || m.CoachMessageRecipients.Any(r => r.MemberId == mId));
+            // P05 (UC46): Only return messages where the member is in the recorded recipient list.
+            query = query.Where(m => m.CoachMessageRecipients.Any(r => r.MemberId == mId));
         }
 
         int totalCount = await query.CountAsync(ct);
@@ -35,6 +36,7 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
         List<CoachMessage> items = await query
             .Include(m => m.Coach)
             .Include(m => m.CoachMessageRecipients)
+                .ThenInclude(r => r.Member)
             .OrderByDescending(m => m.SentAt)
             .ThenByDescending(m => m.Id)
             .Skip((page - 1) * pageSize)
@@ -50,6 +52,7 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .AsNoTracking()
             .Include(m => m.Coach)
             .Include(m => m.CoachMessageRecipients)
+                .ThenInclude(r => r.Member)
             .FirstOrDefaultAsync(m => m.Id == id, ct);
     }
 

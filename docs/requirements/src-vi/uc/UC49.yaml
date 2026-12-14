@@ -14,7 +14,7 @@ main:
   - actor: Chọn học viên hoặc cả lớp và chọn "Gợi ý bài tập".
     system: Hiển thị phạm vi đã chọn, bộ lọc đối tượng 3 chiều (cấp độ lớp, nhóm độ tuổi, khung giờ tập), trọng tâm buổi tập, số bài tập (3–10), ô "Yêu cầu thêm" và số lần gợi ý còn lại trong ngày.
   - actor: Chọn bộ lọc, nhập yêu cầu thêm nếu cần và chọn "Gửi yêu cầu".
-    system: Kiểm tra AI đang bật (`ai.enabled`), lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra và có ≥ 1 học viên đã thanh toán, Huấn luyện viên phụ trách lớp, còn lượt cá nhân (`ai.daily_limit_per_coach`) và lượt toàn trung tâm (`ai.daily_limit_global`).
+    system: Kiểm tra AI đang bật (`ai.enabled`), lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra và có ≥ 1 học viên có đăng ký hợp lệ, Huấn luyện viên phụ trách lớp, còn lượt cá nhân (`ai.daily_limit_per_coach`) và lượt toàn trung tâm (`ai.daily_limit_global`).
   - actor: ""
     system: Lọc học viên đã đồng ý cho AI. Gom mục tiêu, cấp độ, nhóm độ tuổi (suy ẩn danh từ ngày sinh), khung giờ tập (suy từ giờ bắt đầu lớp), mục tiêu đầu ra và đề cương khóa, điểm danh, kết quả, nhận xét gần nhất, chỉ số cơ thể gần nhất, và danh sách bài từ 2 lần gợi ý gần nhất để chống lặp. Bỏ tên, SĐT, email, ngày sinh gốc, khai báo sức khỏe, sinh hiệu.
   - actor: ""
@@ -43,7 +43,7 @@ exc:
     system: Khi Huấn luyện viên gửi yêu cầu, chức năng AI đang bị Quản lý tắt (`ai.enabled = false`), hoặc đã hết lượt cá nhân hay lượt toàn trung tâm trong ngày (`ai.daily_limit_global`). Báo lỗi rõ nguyên nhân và không gọi AI. Use case kết thúc.
   - from: 2
     actor: ""
-    system: Khi Huấn luyện viên gửi yêu cầu cho lớp không ở trạng thái Mở đăng ký/Đang diễn ra hoặc lớp có 0 học viên đã thanh toán. Báo lỗi và không trừ lượt. Use case kết thúc.
+    system: Khi Huấn luyện viên gửi yêu cầu cho lớp không ở trạng thái Mở đăng ký/Đang diễn ra hoặc lớp có 0 học viên có đăng ký hợp lệ. Báo lỗi và không trừ lượt. Use case kết thúc.
   - from: 3
     actor: ""
     system: Khi gom ngữ cảnh, học viên được chọn chưa đồng ý, hoặc cả lớp không ai đồng ý. Báo "Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI". Không tạo lần gợi ý, không trừ lượt. Use case kết thúc.
@@ -64,7 +64,7 @@ rules:
   - Quản lý kiểm soát AI bằng `ai.enabled`, hạn mức mỗi Huấn luyện viên (`ai.daily_limit_per_coach`, mặc định 20/ngày) và trần toàn trung tâm (`ai.daily_limit_global`, mặc định 100/ngày). Lần lỗi không tính lượt (FR-5.6).
   - Dịch vụ AI tích hợp Gemini API (`gemini-3.5-flash-lite`) kèm File Search trên 13 giáo trình chính thống (4 nền tảng chung + 9 theo môn), có bản giả lập dự phòng khi chưa cấu hình khóa API (FR-5.8, NFR-5).
 data:
-  - [Phạm vi, "", Có, Cả lớp hoặc một học viên đã thanh toán của lớp, Một học viên]
+  - [Phạm vi, "", Có, Cả lớp hoặc một học viên có đăng ký hợp lệ của lớp, Một học viên]
   - [Cấp độ / Nhóm tuổi / Ca tập, Bộ lọc 3 chiều ẩn danh, Không, "Cấp độ (BASIC/INTERMEDIATE/ADVANCED), Nhóm tuổi, Ca (MORNING/AFTERNOON/EVENING)", "Cơ bản · Trung niên · Ca tối"]
   - [Trọng tâm & Số bài tập, "", Không, "Trọng tâm (BALANCED/TECHNIQUE/CONDITIONING/RECOVERY), 3–10 bài", "Cân bằng, 5 bài"]
   - [Yêu cầu thêm, Gợi ý hướng cho AI, Không, Tối đa 500 ký tự, Tập trung sức bền]
