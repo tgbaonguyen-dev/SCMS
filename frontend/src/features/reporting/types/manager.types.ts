@@ -207,7 +207,7 @@ export interface SystemSettingItemDto {
   groupName: string
   value: string
   defaultValue: string
-  valueType: 'int' | 'time' | 'json' | 'string'
+  valueType: 'int' | 'time' | 'json' | 'string' | 'bool'
   unit?: string | null
   description: string
   min?: number

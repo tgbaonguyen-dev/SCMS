@@ -38,6 +38,12 @@ const ACTION_OPTIONS = [
   { value: 'SESSION_CANCELLED', label: 'Hủy buổi học' },
   { value: 'SESSION_PUSHED_TO_END', label: 'Dời buổi học xuống cuối lịch' },
   { value: 'SESSION_SUBSTITUTE_COACH', label: 'Gán huấn luyện viên dạy thay' },
+  { value: 'AI_RECOMMENDATION_CREATED', label: 'Tạo gợi ý bài tập bằng AI' },
+  { value: 'AI_RECOMMENDATION_APPLIED', label: 'Áp dụng gợi ý bài tập bằng AI' },
+  // The filter contract (`action` = exact match, no whitelist) accepts these two codes, but the backend does not write
+  // them yet (no audit producer): the list stays empty until it does. Recorded as a backend gap, not faked here.
+  { value: 'CLASS_LOW_ENROLLMENT_DISMISSED', label: 'Bỏ qua cảnh báo lớp thiếu sĩ số' },
+  { value: 'CANCELLED_CLASS_CHOICE_ON_BEHALF', label: 'Chọn phương án lớp bị hủy hộ học viên' },
   { value: 'ATTENDANCE_OVERRIDE', label: 'Sửa điểm danh sau hạn chốt' },
   { value: 'SESSION_RESULT_OVERRIDE', label: 'Sửa kết quả sau hạn chốt' },
   { value: 'LOGIN_TEMP_LOCKED', label: 'Tạm khóa đăng nhập' },
@@ -86,6 +92,7 @@ const ENTITY_OPTIONS = [
   { value: '', label: 'Tất cả đối tượng' },
   { value: 'SystemSetting', label: 'Cấu hình hệ thống' },
   { value: 'ORDER', label: 'Đơn hàng' },
+  { value: 'PAYMENT', label: 'Giao dịch thanh toán' },
   { value: 'SESSION', label: 'Buổi học' },
   { value: 'User', label: 'Tài khoản' },
   { value: 'Member', label: 'Học viên' },
@@ -101,6 +108,7 @@ const ENTITY_OPTIONS = [
   { value: 'SPORT', label: 'Môn học' },
   { value: 'COURSE', label: 'Khóa học' },
   { value: 'EQUIPMENT', label: 'Thiết bị' },
+  { value: 'AI_RECOMMENDATION', label: 'Gợi ý bài tập bằng AI' },
 ]
 
 const ACTION_LABEL_MAP: Record<string, string> = Object.fromEntries(
