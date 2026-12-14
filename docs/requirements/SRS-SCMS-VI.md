@@ -791,7 +791,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 1. Quản lý tạo khóa học với đề cương, số buổi chuẩn, giá gợi ý (UC22).
 2. Quản lý tạo lớp từ khóa: chọn Huấn luyện viên, phòng, sĩ số, giá, ngày bắt đầu, quy tắc lặp (UC23).
 3. Hệ thống sinh buổi cho đến khi đủ số buổi, bỏ qua ngày nghỉ lễ, tính ngày kết thúc.
-4. Hệ thống kiểm tra từng buổi: trùng phòng, trùng Huấn luyện viên, phòng bị chặn, sức chứa, môn phù hợp. Có lỗi thì báo buổi bị trùng để Quản lý sửa.
+4. Hệ thống kiểm tra từng buổi: thời lượng 30–240 phút, nằm trong giờ mở cửa trung tâm (`FR-2.9`), trùng phòng, trùng Huấn luyện viên, phòng bị chặn, sức chứa (`BR-14`), môn phù hợp (`BR-15`). Có lỗi thì báo buổi bị trùng để Quản lý sửa.
 5. Lớp được lưu ở trạng thái `Nháp`. Quản lý xem lại rồi chuyển sang `Mở đăng ký` (UC24).
 6. Bộ lập lịch tự chuyển lớp sang `Đang diễn ra` khi buổi đầu bắt đầu, và `Kết thúc` khi buổi cuối kết thúc.
 
@@ -875,11 +875,11 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 
 ### 2.5.8 Quy trình gợi ý bài tập bằng AI
 
-1. Huấn luyện viên chọn học viên hoặc cả lớp và bấm "Gợi ý bài tập" (UC49).
-2. Hệ thống kiểm tra giới hạn số lần trong ngày và sự đồng ý của học viên.
-3. Hệ thống gom ngữ cảnh đã ẩn danh và gửi yêu cầu chạy nền.
-4. Dịch vụ AI trả kết quả. Trạng thái chuyển `Xong` hoặc `Lỗi`.
-5. Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi lưu vào kế hoạch. Không lưu thì gợi ý chỉ được giữ lại để đối chiếu.
+1. Huấn luyện viên chọn học viên hoặc cả lớp (`Mở đăng ký`/`Đang diễn ra`, ≥ 1 học viên), chọn bộ lọc 3 chiều ẩn danh (cấp độ, nhóm tuổi, ca tập), trọng tâm và số bài (3–10) rồi bấm "Gợi ý bài tập" (UC49).
+2. Hệ thống kiểm tra `ai.enabled`, hạn mức cá nhân (`ai.daily_limit_per_coach`), trần toàn trung tâm (`ai.daily_limit_global`) và sự đồng ý của học viên.
+3. Hệ thống gom ngữ cảnh đã ẩn danh kèm danh sách chống lặp từ 2 lần gợi ý gần nhất và gọi Gemini API + File Search (13 giáo trình PDF).
+4. Dịch vụ AI trả kết quả kèm `targetAudience`, `suitabilityReason` và `sourceReference`. Trạng thái chuyển `Xong` hoặc `Lỗi`, ghi nhật ký không PII.
+5. Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi áp dụng để tạo kế hoạch mới hoặc phiên bản kế hoạch mới. Không áp dụng thì gợi ý chỉ được giữ lại để đối chiếu.
 
 > **[Chỗ chèn hình]** Biểu đồ hoạt động, ba làn: Huấn luyện viên, Hệ thống, Dịch vụ AI.
 
@@ -4611,7 +4611,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 49 | UC16 | "Gói hiện tại hoặc gói nối tiếp cuối cùng" được hiểu là cộng vào gói cuối cùng trong chuỗi, để các gói không chồng lấn. |
 | 50 | UC16 | Số ngày cộng bù mỗi lần từ 1 đến 90. Có bước xem trước ngày hết hạn mới và xác nhận trước khi lưu. |
 | 51 | UC17 | Lễ tân tạo phiếu hộ dùng quyền `ticket.handle`, vì danh mục quyền không có quyền riêng cho việc tạo hộ. |
-| 52 | UC17 | Trạng thái phiếu đi một chiều, phải qua Đang xử lý trước khi Đã xong. Mỗi lần đổi trạng thái phải kèm phản hồi. |
+| 52 | UC17 | Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Mỗi lần đổi trạng thái phải kèm phản hồi. |
 | 53 | UC17 | Nội dung phiếu và phản hồi dài 1–2.000 ký tự. Phiếu không có ảnh đính kèm. |
 | 54 | UC17 | Huấn luyện viên xem được phiếu do mình tạo để nhận phản hồi. |
 | 55 | UC18 | Chứng chỉ là danh sách tối đa 20 dòng văn bản ngắn. Chuyên môn là văn bản ngắn, không liên kết danh mục môn. |
@@ -4648,7 +4648,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 86 | UC26 | Hủy hoặc dời buổi do ngày nghỉ vẫn áp giờ quy định 12 giờ và cờ khẩn cấp như UC30. |
 | 87 | UC26 | "Dời xuống cuối khóa" đặt buổi vào ngày lặp kế tiếp sau buổi cuối, cùng giờ, cùng phòng, bỏ qua ngày nghỉ, rồi cập nhật ngày kết thúc lớp. |
 | 88 | UC26 | Sửa hoặc xóa ngày nghỉ không khôi phục buổi đã hủy hoặc đã dời. |
-| 89 | UC26, UC30 | Dời buổi khi xử lý ngày nghỉ phải tránh ngày nghỉ. Đổi giờ buổi thông thường ở UC30 không kiểm tra ngày nghỉ. |
+| 89 | UC26, UC30 | Dời buổi (kể cả đổi giờ buổi thông thường ở UC30) đều kiểm tra ngày nghỉ lễ và giờ mở cửa trung tâm (`FR-2.9`). |
 | 90 | UC27 | "Lớp đang có" (BR-2) và "đang học hoặc sắp học" (BR-9) được hiểu là lớp Mở đăng ký hoặc Đang diễn ra mà Học viên có đăng ký Chờ thanh toán hoặc Đã đăng ký. |
 | 91 | UC27 | Kiểm tra người dưới 16 tuổi có người liên hệ khẩn cấp nằm ở bước kiểm tra điều kiện, trước khi giữ chỗ. |
 | 92 | UC27 | Học viên đóng màn hình thanh toán rồi mở lại đơn trong hạn thì thấy lại QR cũ và thời gian còn lại. |
@@ -4674,7 +4674,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 112 | UC33 | Chỉ Quản lý xử lý đăng ký Chờ xử lý, mở từ hồ sơ thành viên. Lễ tân không xử lý được. Không có thông báo riêng khi đăng ký chuyển Chờ xử lý. |
 | 113 | UC33 | Học viên tự chọn phương án không ghi nhật ký. Quản lý xử lý đăng ký Chờ xử lý thì có ghi nhật ký. |
 | 114 | UC34 | Danh sách học viên hiển thị họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Không hiện SĐT và email. |
-| 115 | UC34 | Quyền `schedule.view_all` chỉ cho xem lịch, không cho xem danh sách học viên lớp khác. |
+| 115 | UC34 | Huấn luyện viên luôn chỉ xem lịch dạy và danh sách học viên của các lớp/buổi mình phụ trách hoặc dạy thay (D04); quyền `schedule.view_all` chỉ áp dụng cho Lễ tân/Quản lý. |
 | 116 | UC35 | Mã đơn chính thức có dạng "DH" + 8 chữ số. Với payOS, `orderCode` dùng mã số riêng được lưu cùng QR; nội dung chuyển khoản dùng "DH" + ID dạng base36 (tối đa 8 ký tự), ánh xạ về mã đơn chính thức. Tạo QR lại trong hạn trả QR cũ và không gia hạn đơn. |
 | 117 | UC35 | Màn hình QR hiển thị thêm tên tài khoản nhận của trung tâm. |
 | 118 | UC35 | Đối soát kiểm tra trùng giao dịch và số tiền như webhook, chỉ bỏ bước kiểm tra chữ ký. Đơn đã Hết hạn hoặc Đã hủy thì xử lý như tiền về trễ. |
@@ -4715,7 +4715,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 153 | UC43 | Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh. |
 | 154 | UC43 | Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi. |
 | 155 | UC44 | Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Không có chức năng xóa kế hoạch. |
-| 156 | UC44 | Bài tập AI đã duyệt được chèn vào cuối nội dung kế hoạch đang soạn. |
+| 156 | UC44 | Bài tập AI đã duyệt được áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới lưu lịch sử (`D06`). |
 | 157 | UC44 | Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem. |
 | 158 | UC45 | "Thông tin cơ bản" của học viên gồm họ tên, mã thành viên, giới tính, năm sinh. |
 | 159 | UC45 | Sửa nhận xét trong 24 giờ không gửi thêm thông báo. Xóa nhận xét không ghi nhật ký. |
