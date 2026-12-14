@@ -21,7 +21,6 @@ public class SessionsController : ControllerBase
 
     [HttpGet]
     [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Coach + "," + RoleCodes.Receptionist)]
-    [RequirePermission("schedule.view_all")]
     public async Task<ActionResult<IReadOnlyList<SessionCalendarItemDto>>> GetCalendar(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,

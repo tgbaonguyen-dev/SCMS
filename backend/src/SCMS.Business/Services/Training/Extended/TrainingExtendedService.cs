@@ -117,11 +117,8 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new ForbiddenException("Bạn chỉ có quyền gửi tin nhắn cho lớp học mình phụ trách.");
         }
 
-        if (request.SendEmail && _currentUser.RoleCode == RoleCodes.Coach &&
-            !await _permissionChecker.HasPermissionAsync("message.email", ct))
-        {
-            throw new ForbiddenException("Bạn không có quyền gửi kèm email cho học viên.");
-        }
+        // D16 (UC46): Class messages & homework are delivered via in-app notifications only (no email fan-out).
+        bool sendEmail = false;
 
         if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft)
         {
@@ -167,7 +164,7 @@ public class TrainingExtendedService : ITrainingExtendedService
             Content = request.Content.Trim(),
             IsHomework = request.IsHomework,
             DueDate = request.IsHomework ? request.DueDate : null,
-            SendEmail = request.SendEmail,
+            SendEmail = sendEmail,
             SentAt = now
         };
 
@@ -193,11 +190,6 @@ public class TrainingExtendedService : ITrainingExtendedService
         await _unitOfWork.ExecuteInTransactionAsync(async token =>
         {
             await _unitOfWork.SaveChangesAsync(token);
-            if (request.SendEmail)
-            {
-                var queue = _emailQueue ?? throw new InvalidOperationException("Notification email queue is required.");
-                foreach (var notification in notifications) await queue.EnqueueAsync(notification.Id, token);
-            }
         }, ct);
 
         _logger.LogInformation("Coach {CoachId} sent message {MessageId} to {Count} members in class {ClassId}",
@@ -1123,6 +1115,11 @@ public class TrainingExtendedService : ITrainingExtendedService
 
         if (role == RoleCodes.Manager)
         {
+            if (isWrite)
+            {
+                throw new ForbiddenException("Quản lý chỉ có quyền xem chỉ số cơ thể, không được tạo hoặc chỉnh sửa.");
+            }
+
             bool memberExists = await _extendedRepository.ActiveMemberExistsAsync(memberId, ct);
             if (!memberExists)
             {

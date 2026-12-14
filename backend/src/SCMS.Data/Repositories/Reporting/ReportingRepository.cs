@@ -128,7 +128,9 @@ public sealed class ReportingRepository
                 item.Sessions.Count(session => session.Status == SessionStatuses.Completed &&
                     !session.SessionResults.Any()),
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.ClassRating) : null,
-                item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null))
+                item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null,
+                item.Course.Sport.Name,
+                item.Coach.FullName))
             .ToListAsync(ct);
     }
 
@@ -147,6 +149,7 @@ public sealed class ReportingRepository
         CancellationToken ct = default)
     {
         IQueryable<Attendance> query = _db.Attendances.AsNoTracking().Where(attendance =>
+            attendance.Session.Class.DeletedAt == null &&
             attendance.Session.StartsAt >= fromUtc && attendance.Session.StartsAt < toUtc &&
             attendance.Session.AttendanceLockedAt != null);
         if (classId.HasValue)
@@ -172,7 +175,9 @@ public sealed class ReportingRepository
         return query.Select(attendance => new AttendanceReportRow(
             attendance.Session.ClassId,
             attendance.Session.Class.Name,
-            attendance.Status)).ToListAsync(ct);
+            attendance.Status,
+            attendance.Session.Class.Course.Sport.Name,
+            attendance.Session.Class.Coach.FullName)).ToListAsync(ct);
     }
 
     public Task<List<MemberDailyRow>> GetNewMembersAsync(DateTime fromUtc, DateTime toUtc, string? status,
@@ -201,9 +206,10 @@ public sealed class ReportingRepository
             membership.StartDate <= today && membership.EndDate >= today, ct);
     }
 
-    public Task<List<ExpiringMembershipRow>> GetExpiringMembershipsAsync(DateOnly today, CancellationToken ct = default)
+    public Task<List<ExpiringMembershipRow>> GetExpiringMembershipsAsync(
+        DateOnly today, int reminderDays = 7, CancellationToken ct = default)
     {
-        DateOnly through = today.AddDays(7);
+        DateOnly through = today.AddDays(reminderDays);
         return _db.Memberships.AsNoTracking()
             .Where(membership => membership.Status == MembershipStatuses.Active &&
                 membership.EndDate >= today && membership.EndDate <= through)
@@ -220,12 +226,33 @@ public sealed class ReportingRepository
             .Where(payment => payment.CollectedBy == collectedBy && payment.Method == "CASH" &&
                 payment.ReceivedAt >= fromUtc && payment.ReceivedAt < toUtc)
             .OrderByDescending(payment => payment.ReceivedAt)
-            .Select(payment => new OwnCashRow(payment.Id, payment.OrderId, payment.Order.OrderCode,
-                payment.Amount, payment.ReceivedAt)).ToListAsync(ct);
+            .Select(payment => new OwnCashRow(
+                payment.Id,
+                payment.OrderId,
+                payment.Order.OrderCode,
+                payment.Amount,
+                payment.ReceivedAt,
+                payment.Order.Member.FullName,
+                payment.Order.Member.MemberProfile != null ? payment.Order.Member.MemberProfile.MemberCode : null,
+                payment.Order.Membership != null
+                    ? payment.Order.Membership.Plan.Name
+                    : payment.Order.Enrollment != null
+                        ? payment.Order.Enrollment.Class.Name
+                        : payment.Order.OrderType,
+                payment.Invoices.OrderByDescending(inv => inv.IssuedAt).Select(inv => (int?)inv.Id).FirstOrDefault(),
+                payment.Invoices.OrderByDescending(inv => inv.IssuedAt).Select(inv => inv.ReceiptNo).FirstOrDefault(),
+                payment.Note))
+            .ToListAsync(ct);
     }
 
-    public Task<int> CountNeedsReviewAsync(CancellationToken ct = default)
+    public async Task<int> CountNeedsReviewAsync(CancellationToken ct = default)
     {
-        return _db.Orders.AsNoTracking().CountAsync(order => order.Status == OrderStatuses.NeedsReview, ct);
+        int reviewOrders = await _db.Orders.AsNoTracking()
+            .CountAsync(order => order.Status == OrderStatuses.NeedsReview, ct);
+        int duplicatePayments = await _db.Payments.AsNoTracking()
+            .CountAsync(payment => payment.IsDuplicate && payment.DuplicateResolvedAt == null, ct);
+        int awaitingRefunds = await _db.Enrollments.AsNoTracking()
+            .CountAsync(enrollment => enrollment.Status == EnrollmentStatuses.AwaitingRefund, ct);
+        return reviewOrders + duplicatePayments + awaitingRefunds;
     }
 }

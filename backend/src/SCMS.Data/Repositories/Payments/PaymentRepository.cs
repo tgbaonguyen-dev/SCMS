@@ -488,6 +488,71 @@ public class PaymentRepository : IPaymentRepository
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<RefundHistoryRow> Items, int TotalCount)> GetRefundsAsync(
+        DateOnly? fromDate, DateOnly? toDate, string? sourceType,
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        IQueryable<RefundRecord> query = _db.RefundRecords.AsNoTracking();
+        if (fromDate.HasValue)
+        {
+            query = query.Where(r => r.TransferDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(r => r.TransferDate <= toDate.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(sourceType))
+        {
+            string norm = sourceType.Trim().ToUpperInvariant();
+            query = norm switch
+            {
+                "ORDER" => query.Where(r => r.OrderId != null),
+                "PAYMENT" => query.Where(r => r.PaymentId != null),
+                "ENROLLMENT" => query.Where(r => r.EnrollmentId != null),
+                _ => query
+            };
+        }
+
+        int totalCount = await query.CountAsync(ct);
+        List<RefundHistoryRow> items = await query
+            .OrderByDescending(r => r.TransferDate)
+            .ThenByDescending(r => r.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(r => new RefundHistoryRow(
+                r.Id,
+                r.OrderId != null ? "ORDER" : r.PaymentId != null ? "PAYMENT" : "ENROLLMENT",
+                r.OrderId ?? r.PaymentId ?? r.EnrollmentId ?? 0,
+                r.Order != null ? r.Order.OrderCode
+                    : r.Payment != null ? r.Payment.Order.OrderCode
+                    : r.Enrollment != null ? r.Enrollment.Class.Name
+                    : string.Empty,
+                r.Order != null ? r.Order.MemberId
+                    : r.Payment != null ? r.Payment.Order.MemberId
+                    : r.Enrollment != null ? r.Enrollment.MemberId
+                    : null,
+                r.Order != null ? r.Order.Member.FullName
+                    : r.Payment != null ? r.Payment.Order.Member.FullName
+                    : r.Enrollment != null ? r.Enrollment.Member.FullName
+                    : null,
+                r.Order != null && r.Order.Member.MemberProfile != null ? r.Order.Member.MemberProfile.MemberCode
+                    : r.Payment != null && r.Payment.Order.Member.MemberProfile != null ? r.Payment.Order.Member.MemberProfile.MemberCode
+                    : r.Enrollment != null && r.Enrollment.Member.MemberProfile != null ? r.Enrollment.Member.MemberProfile.MemberCode
+                    : null,
+                r.Amount,
+                r.TransferDate,
+                r.ReferenceCode,
+                r.Note,
+                r.RecordedBy,
+                r.RecordedByNavigation.FullName,
+                r.CreatedAt))
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
     public Task<int> NextInvoiceIdAsync(CancellationToken ct = default)
     {
         return _db.Database.SqlQueryRaw<int>(

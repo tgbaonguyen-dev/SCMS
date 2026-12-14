@@ -16,13 +16,14 @@ public sealed record RevenueReportDto(
 public sealed record ClassReportItemDto(
     int ClassId, string Name, string Status, int Capacity, int EnrolledCount,
     double OccupancyRate, bool IsLowEnrollment, int UnrecordedSessions,
-    double? AverageClassRating, double? AverageCoachRating);
+    double? AverageClassRating, double? AverageCoachRating,
+    string? SportName = null, string? CoachName = null);
 
 public sealed record ClassesReportDto(DateOnly FromDate, DateOnly ToDate,
     double AverageOccupancyRate, IReadOnlyList<ClassReportItemDto> Classes);
 
 public sealed record AttendanceClassDto(int ClassId, string ClassName, int Present, int Late,
-    int Absent, double AttendanceRate);
+    int Absent, double AttendanceRate, string? SportName = null, string? CoachName = null);
 
 public sealed record AttendanceReportDto(DateOnly FromDate, DateOnly ToDate,
     int Present, int Late, int Absent, double AttendanceRate,
@@ -37,7 +38,9 @@ public sealed record MembersReportDto(DateOnly FromDate, DateOnly ToDate,
     IReadOnlyList<MemberCountByDayDto> CheckInsByDay);
 
 public sealed record CashSummaryItemDto(int PaymentId, int OrderId, string OrderCode,
-    long Amount, DateTime ReceivedAt);
+    long Amount, DateTime ReceivedAt,
+    string? MemberName = null, string? MemberCode = null, string? ItemDescription = null,
+    int? InvoiceId = null, string? InvoiceCode = null, string? PaymentNote = null);
 
 public sealed record CashSummaryDto(DateOnly Date, long TotalAmount, IReadOnlyList<CashSummaryItemDto> Items);
 

@@ -26,7 +26,7 @@ main:
   - actor: Mở kết quả, xem từng bài, sửa hoặc bỏ bài không phù hợp, rồi chọn "Đưa vào kế hoạch".
     system: Kiểm tra còn ít nhất một bài được giữ lại. Lưu danh sách bài đã duyệt vào lần gợi ý.
   - actor: ""
-    system: Mở kế hoạch đang soạn của lớp hoặc học viên (UC44), chèn các bài đã duyệt vào nội dung. Huấn luyện viên lưu kế hoạch theo UC44.
+    system: Tạo kế hoạch mới hoặc cập nhật kế hoạch đích của lớp/học viên (tạo phiên bản mới lưu lịch sử theo UC44) với các bài tập đã duyệt. Huấn luyện viên xác nhận và lưu kế hoạch.
 alt:
   - from: 3
     actor: ""

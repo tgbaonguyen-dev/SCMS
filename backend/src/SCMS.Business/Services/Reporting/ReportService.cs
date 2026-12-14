@@ -49,7 +49,10 @@ public sealed class ReportService : IReportService
         List<OwnCashRow> rows = await _reports.GetOwnCashAsync(_currentUser.UserId,
             ScheduleTimeHelper.VietnamDayStartUtc(today), ScheduleTimeHelper.VietnamDayEndExclusiveUtc(today), ct);
         return new CashSummaryDto(today, rows.Sum(row => row.Amount), rows.Select(row =>
-            new CashSummaryItemDto(row.PaymentId, row.OrderId, row.OrderCode, row.Amount, row.ReceivedAt)).ToList());
+            new CashSummaryItemDto(
+                row.PaymentId, row.OrderId, row.OrderCode, row.Amount, row.ReceivedAt,
+                row.MemberName, row.MemberCode, row.ItemDescription,
+                row.InvoiceId, row.InvoiceCode, row.PaymentNote)).ToList());
     }
 
     public async Task<MembersReportDto> GetMembersAsync(DateOnly? fromDate, DateOnly? toDate,
@@ -70,7 +73,21 @@ public sealed class ReportService : IReportService
         DateOnly today = ScheduleTimeHelper.TodayVietnam();
         bool includeActive = status is null or MembershipStatuses.Active;
         int active = includeActive ? await _reports.CountActiveMembershipsAsync(today, ct) : 0;
-        List<ExpiringMembershipRow> expiring = includeActive ? await _reports.GetExpiringMembershipsAsync(today, ct) : [];
+        int reminderDays = 7;
+        if (includeActive)
+        {
+            Dictionary<string, string> settings = await _accounts.GetSettingsAsync(ct);
+            if (settings.TryGetValue("membership.expiry_reminder_days", out string? raw) &&
+                int.TryParse(raw, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int parsed) &&
+                parsed >= 1)
+            {
+                reminderDays = parsed;
+            }
+        }
+
+        List<ExpiringMembershipRow> expiring = includeActive
+            ? await _reports.GetExpiringMembershipsAsync(today, reminderDays, ct)
+            : [];
         return new MembersReportDto(from, to, newMembers.Count, active,
             expiring.Select(item => new ExpiringMemberDto(item.MembershipId, item.MemberId,
                 item.MemberName, item.EndDate)).ToList(), checkIns.Count,
@@ -90,7 +107,8 @@ public sealed class ReportService : IReportService
             row.Capacity == 0 ? 0 : (double)row.EnrolledCount / row.Capacity,
             (row.Status == ClassStatuses.Open || row.Status == ClassStatuses.Ongoing) &&
                 row.MinCapacity.HasValue && row.EnrolledCount < row.MinCapacity.Value,
-            row.UnrecordedSessionCount, row.AverageClassRating, row.AverageCoachRating)).ToList();
+            row.UnrecordedSessionCount, row.AverageClassRating, row.AverageCoachRating,
+            row.SportName, row.CoachName)).ToList();
         return new ClassesReportDto(from, to,
             items.Count == 0 ? 0 : items.Average(item => item.OccupancyRate), items);
     }
@@ -193,7 +211,7 @@ public sealed class ReportService : IReportService
         int present = rows.Count(row => row.Status == AttendanceStatuses.Present);
         int late = rows.Count(row => row.Status == AttendanceStatuses.Late);
         int absent = rows.Count(row => row.Status == AttendanceStatuses.Absent);
-        List<AttendanceClassDto> classes = rows.GroupBy(row => new { row.ClassId, row.ClassName })
+        List<AttendanceClassDto> classes = rows.GroupBy(row => new { row.ClassId, row.ClassName, row.SportName, row.CoachName })
             .Select(group =>
             {
                 int groupPresent = group.Count(row => row.Status == AttendanceStatuses.Present);
@@ -202,7 +220,8 @@ public sealed class ReportService : IReportService
                 int total = groupPresent + groupLate + groupAbsent;
                 return new AttendanceClassDto(group.Key.ClassId, group.Key.ClassName,
                     groupPresent, groupLate, groupAbsent,
-                    total == 0 ? 0 : (double)(groupPresent + groupLate) / total);
+                    total == 0 ? 0 : (double)(groupPresent + groupLate) / total,
+                    group.Key.SportName, group.Key.CoachName);
             }).OrderBy(item => item.ClassId).ToList();
         int denominator = present + late + absent;
         return new AttendanceReportDto(from, to, present, late, absent,
@@ -344,7 +363,7 @@ public sealed class ReportService : IReportService
             ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             : "application/pdf";
         return new ReportExportDto(bytes, contentType,
-            $"report-{reportType.ToLowerInvariant()}-{exportedAt:yyyyMMdd}.{normalized}");
+            $"report-{reportType.ToLowerInvariant()}-{exportedAt.AddHours(7):yyyyMMdd}.{normalized}");
     }
 
     private static IReadOnlyList<IReadOnlyList<object?>> Rows(params object?[][] rows) => rows;
@@ -357,7 +376,7 @@ public sealed class ReportService : IReportService
         DateOnly today = ScheduleTimeHelper.TodayVietnam();
         DateOnly from = fromDate ?? new DateOnly(today.Year, today.Month, 1);
         DateOnly to = toDate ?? today;
-        if (from > to || to.DayNumber - from.DayNumber >= 366)
+        if (from > to || to.DayNumber - from.DayNumber > 366)
         {
             throw new BusinessException("Khoảng ngày phải hợp lệ và không quá 366 ngày.");
         }

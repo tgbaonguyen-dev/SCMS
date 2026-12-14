@@ -8,7 +8,7 @@
 | BR-2 | Một Học viên không đăng ký hai lớp có buổi **trùng giờ** |
 | BR-3 | Chỗ trong lớp được giữ từ lúc tạo đơn đến hết hạn đơn. Hết hạn mà chưa trả thì chỗ được nhả |
 | BR-4 | Đơn hết hạn sau **15 phút**, không làm mới. Hết hạn thì khách phải đăng ký hoặc mua lại |
-| BR-5 | **Không hoàn tiền** khi lỗi do khách, kể cả khi Học viên tự hủy trước khai giảng. Vắng mặt không được bù. Chỉ hoàn tiền khi trung tâm hủy lớp (BR-6) hoặc khi đơn ở trạng thái "Cần xử lý" (FR-3.6) |
+| BR-5 | Hủy đăng ký lớp đã thanh toán trước khai giảng: nếu hủy trước mốc cấu hình (`policy.member_cancel_refund_hours`, mặc định **24 giờ** trước buổi đầu tiên) thì chuyển `AWAITING_REFUND` để hoàn 100% thủ công; nếu hủy sát giờ (< 24 giờ) thì vẫn nhả ghế nhưng **không hoàn tiền**. Vắng mặt không được bù. Ngoài ra chỉ hoàn tiền khi trung tâm hủy lớp (BR-6) hoặc khi đơn ở trạng thái "Cần xử lý" (FR-3.6) |
 | BR-6 | Trung tâm hủy lớp thì mỗi Học viên đã thanh toán chọn hoàn tiền hoặc chuyển lớp khác. Lớp mới giá bằng hoặc thấp hơn: chuyển miễn phí, không hoàn chênh. Giá cao hơn: trả thêm chênh lệch. Quá 7 ngày chưa chọn thì Quản lý quyết định |
 | BR-7 | Chỗ trong lớp chỉ được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy, trung tâm hủy lớp, hoặc Quản lý tăng sĩ số. Chỗ đã nhả mở lại cho bất kỳ ai đăng ký trước |
 | BR-8 | Biên nhận đã phát hành không sửa, không xóa |

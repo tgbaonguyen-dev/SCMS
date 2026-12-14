@@ -1,14 +1,14 @@
 id: UC46
 name: Gửi thông báo, bài tập về nhà
 priority: Should Have
-actors: "Huấn luyện viên (quyền `message.send`; gửi kèm email cần `message.email`) (chính); Dịch vụ Email (phụ)"
+actors: "Huấn luyện viên (quyền `message.send`) (chính)"
 summary: Huấn luyện viên gửi tin cho cả lớp hoặc một học viên lớp mình, có thể đánh dấu là bài tập về nhà kèm hạn. Huấn luyện viên theo dõi số học viên đã xem.
 trigger: Huấn luyện viên cần nhắc việc, dặn dò hoặc giao bài tập về nhà cho học viên.
 pre:
   - Huấn luyện viên đã đăng nhập, có quyền `message.send` và phụ trách lớp.
   - Lớp có ít nhất một học viên đã thanh toán.
 post:
-  - "Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng và qua email nếu Huấn luyện viên chọn. Huấn luyện viên thấy số người đã xem."
+  - "Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng. Huấn luyện viên thấy số người đã xem."
   - "Thất bại: không có tin nào được gửi."
 refs: FR-4.9, NFR-18
 main:
@@ -49,8 +49,7 @@ rules:
   - Huấn luyện viên chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.
   - Tin có thể đánh dấu "Bài tập về nhà" kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).
   - Tin đã gửi không sửa được.
-  - Gửi kèm email cần quyền `message.email`. Lỗi gửi email được xếp hàng thử lại qua Hangfire (NFR-18), không ảnh hưởng thông báo trong ứng dụng.
-  - Lỗi gửi email không làm hỏng việc gửi tin, email được xếp hàng và gửi lại (NFR-18).
+  - Tin nhắn và bài tập về nhà chỉ gửi qua thông báo trong ứng dụng (không gửi kèm email).
 data:
   - [Người nhận, "", Có, Cả lớp hoặc Một học viên, Cả lớp]
   - [Học viên, "", Có nếu người nhận là một học viên, Học viên đã thanh toán của lớp, Nguyễn Thị Lan (M000123)]

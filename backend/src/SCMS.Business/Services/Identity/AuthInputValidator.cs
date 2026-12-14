@@ -4,7 +4,7 @@ using FluentValidation;
 
 namespace SCMS.Business.Services.Identity;
 
-internal static class AuthInputValidator
+public static class AuthInputValidator
 {
     public static string NormalizeEmail(string email)
     {
@@ -151,8 +151,23 @@ internal static class AuthInputValidator
             .WithMessage("Mục tiêu tập luyện tối đa 2.000 ký tự.");
         validator.RuleFor(value => value.InjuryNotes).Must(note => note is null || note.Trim().Length <= 2000)
             .WithMessage("Ghi chú chấn thương tối đa 2.000 ký tự.");
-        validator.RuleFor(value => value.AvatarUrl).Must(url => string.IsNullOrWhiteSpace(url) || url.Trim().Length <= 1000)
-            .WithMessage("Đường dẫn ảnh đại diện tối đa 1.000 ký tự.");
+        validator.RuleFor(value => value.AvatarUrl).Must(url =>
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return true;
+            }
+
+            string trimmed = url.Trim();
+            if (trimmed.Length > 500)
+            {
+                return false;
+            }
+
+            return trimmed.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase) ||
+                (Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? parsed) &&
+                 parsed.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+        }).WithMessage("Đường dẫn ảnh đại diện phải bắt đầu bằng /uploads/ hoặc https:// (tối đa 500 ký tự).");
         Validate(validator, request);
     }
 

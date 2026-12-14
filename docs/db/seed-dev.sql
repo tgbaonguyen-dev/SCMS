@@ -21,8 +21,9 @@ BEGIN;
 -- 0. Additional AI governance settings (idempotent, compatible with v1.5 schema)
 -- -----------------------------------------------------------------------------
 INSERT INTO system_settings (key, group_name, value, default_value, value_type, unit, description) VALUES
-    ('ai.enabled',             'AI', 'true', 'true', 'bool', NULL,        'Bật hoặc tắt chức năng gợi ý bài tập bằng AI toàn trung tâm'),
-    ('ai.daily_limit_global',  'AI', '100',  '100',  'int',  'lượt/ngày', 'Tổng số lượt gợi ý AI tối đa mỗi ngày của toàn trung tâm')
+    ('ai.enabled',                      'AI',     'true', 'true', 'bool', NULL,        'Bật hoặc tắt chức năng gợi ý bài tập bằng AI toàn trung tâm'),
+    ('ai.daily_limit_global',           'AI',     '100',  '100',  'int',  'lượt/ngày', 'Tổng số lượt gợi ý AI tối đa mỗi ngày của toàn trung tâm'),
+    ('policy.member_cancel_refund_hours','POLICY','24',   '24',   'int',  'giờ',       'Số giờ tối thiểu trước buổi đầu tiên để hủy lớp đã thanh toán được hoàn 100%')
 ON CONFLICT (key) DO NOTHING;
 
 -- -----------------------------------------------------------------------------

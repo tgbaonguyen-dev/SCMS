@@ -87,7 +87,9 @@ public static class ReportFileRenderer
                                 }
                             }
                         });
-                        if (table.Rows.Count > 0 && table.Rows[0].Count >= 2 &&
+                        bool secondColumnIsId = table.Headers.Count >= 2 &&
+                            table.Headers[1].StartsWith("Mã ", StringComparison.OrdinalIgnoreCase);
+                        if (!secondColumnIsId && table.Rows.Count > 0 && table.Rows[0].Count >= 2 &&
                             table.Rows[0][1] is long or int or double)
                         {
                             double maximum = table.Rows.Max(row => ToNumber(row[1]));

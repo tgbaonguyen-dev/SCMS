@@ -68,7 +68,7 @@
 | Mã | Ràng buộc |
 |---|---|
 | NFR-7 | Triển khai demo bằng Docker Compose (API, PostgreSQL). Webhook thanh toán thật cần địa chỉ công khai (đường hầm hoặc máy chủ có IP công khai) |
-| NFR-23 | Backend: ASP.NET Core 8 Web API, PostgreSQL, Hangfire cho tác vụ nền. Frontend do nhóm khác thực hiện, giao tiếp qua REST API |
+| NFR-23 | Backend: ASP.NET Core 10 (.NET 10) Web API, PostgreSQL 17, Hangfire cho tác vụ nền. Frontend React 19 + TypeScript + Vite giao tiếp qua REST API |
 | NFR-24 | Người dùng cần thiết bị có kết nối Internet và trình duyệt hiện đại (Chrome, Edge, Firefox, Safari, hai phiên bản mới nhất). Thanh toán QR cần ứng dụng ngân hàng hỗ trợ VietQR |
 | NFR-25 | Hệ thống phục vụ một trung tâm, một múi giờ (UTC+7), một đơn vị tiền tệ (VND) |
 

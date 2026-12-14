@@ -2,7 +2,7 @@ id: UC28
 name: Hủy đăng ký lớp
 priority: Must Have
 actors: "Học viên (chính); Lễ tân (làm hộ, cần quyền `enrollment.cancel`); Dịch vụ thanh toán VietQR (phụ)"
-summary: Học viên hủy đăng ký đã thanh toán trước khi lớp khai giảng, hoặc hủy đơn chưa trả. Hủy đăng ký đã trả không được hoàn tiền.
+summary: Học viên (hoặc Lễ tân/Quản lý hủy hộ) hủy đăng ký đã thanh toán trước khi lớp khai giảng, hoặc hủy đơn chưa trả. Hủy trước mốc giờ cấu hình (mặc định 24 giờ trước buổi đầu) được chuyển chờ hoàn 100%; hủy sát giờ hơn thì không hoàn tiền.
 trigger: Học viên chọn "Hủy" trên lớp trong "Lịch học của tôi", hoặc Lễ tân chọn "Hủy đăng ký" trên hồ sơ thành viên.
 pre:
   - Học viên đã đăng nhập, hoặc Lễ tân đã đăng nhập và đã mở hồ sơ thành viên (UC10).
@@ -45,7 +45,7 @@ exc:
     system: Không thay đổi gì. Use case kết thúc.
 rules:
   - Hủy đơn chưa thanh toán làm được bất cứ lúc nào (FR-2.12).
-  - Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu, và không hoàn tiền (FR-2.12, BR-5).
+  - Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu (FR-2.12, BR-5). Hủy trước `policy.member_cancel_refund_hours` (mặc định 24 giờ) chuyển `AWAITING_REFUND` để hoàn 100%; hủy trong vòng dưới mốc giờ này hoặc lớp 0đ chuyển `CANCELLED` và không hoàn tiền.
   - Hủy đăng ký đã thanh toán là thao tác không hoàn tác được, phải có bước xác nhận kèm cảnh báo (NFR-11).
   - Học viên tự hủy làm nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7).
   - Biên nhận đã phát hành không sửa, không xóa khi hủy đăng ký (BR-8).

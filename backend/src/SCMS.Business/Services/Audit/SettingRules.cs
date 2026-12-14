@@ -23,6 +23,7 @@ public static class SettingRules
         ["class.cancel_choice_deadline_days"] = (1, 30),
         ["policy.cancel_class_min_hours"] = (0, 168),
         ["policy.modify_session_min_hours"] = (0, 72),
+        ["policy.member_cancel_refund_hours"] = (0, 168),
         ["training.review_window_days"] = (1, 60),
         ["training.coach_rating_min_reviews"] = (1, 20),
         ["ai.daily_limit_per_coach"] = (1, 100),
