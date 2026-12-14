@@ -736,6 +736,87 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id IN ({g + 22}, {g + 23}) AND status = 'ENROLLED'"));
     }
 
+    [PostgresFact]
+    public async Task L01_To_L05_HolidayClosureSessionGuardsAndSync()
+    {
+        const int g = 10400;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        DateOnly holidayDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(40);
+        // Ensure holidayDate is Monday (ISO 1) so push-to-end lands predictably 7 days later.
+        int daysToMonday = ((int)DayOfWeek.Monday - (int)holidayDate.DayOfWeek + 7) % 7;
+        holidayDate = holidayDate.AddDays(daysToMonday);
+        DateOnly moveDate = holidayDate.AddDays(3);
+        DateTime sessionStartUtc = DateTime.SpecifyKind(holidayDate.ToDateTime(new TimeOnly(8, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime sessionEndUtc = DateTime.SpecifyKind(holidayDate.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Holiday Single Class L01', @g + 1, @g, 20, 120000, @hDate, @hDate, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Holiday Push Class L05', @g + 1, @g, 20, 120000, @hDate, @hDate, ARRAY[1]::smallint[], '10:00'::time, '11:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, reminder_sent_at) VALUES
+                (@g + 1, @g + 1, 1, @sStart, @sEnd, @g, @g + 1, 'SCHEDULED', now() - interval '1 hour'),
+                (@g + 2, @g + 2, 1, @sStart + interval '2 hours', @sEnd + interval '2 hours', @g, @g + 1, 'SCHEDULED', now() - interval '1 hour');
+            """, ("g", g), ("hDate", holidayDate), ("sStart", sessionStartUtc), ("sEnd", sessionEndUtc));
+
+        // L01: Cancelling the last remaining active session via UC26 holiday creation must be rejected (400).
+        using var l01Resp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L01",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new[] { new { sessionId = g + 1, action = "CANCEL", isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, l01Resp.StatusCode);
+
+        // L02: Rescheduling outside opening hours (22:00-23:00 VN) via UC26 must be rejected (400).
+        DateTime outsideStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(22, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime outsideEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(23, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var l02Resp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L02",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = outsideStartUtc, newEndsAt = outsideEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, l02Resp.StatusCode);
+
+        // L04: Rescheduling with changed duration (90 min instead of 60 min) via UC26 must be rejected (400).
+        DateTime durStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime durEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(11, 30)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var l04Resp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L04",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = durStartUtc, newEndsAt = durEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, l04Resp.StatusCode);
+
+        // L03 + L05: Valid 60-min reschedule inside opening hours updates class dates & resets reminder_sent_at;
+        // pushing session g+2 to end also updates class dates & resets reminder_sent_at.
+        DateTime validEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(11, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var validResp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L03 L05",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new object[]
+            {
+                new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = durStartUtc, newEndsAt = validEndUtc, isEmergency = false },
+                new { sessionId = g + 2, action = "PUSH_TO_END", isEmergency = false }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, validResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM classes WHERE id = {g + 1} AND start_date = '{moveDate:yyyy-MM-dd}' AND end_date = '{moveDate:yyyy-MM-dd}'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 1} AND reminder_sent_at IS NULL"));
+        DateOnly pushedDate = holidayDate.AddDays(7);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM classes WHERE id = {g + 2} AND start_date = '{pushedDate:yyyy-MM-dd}' AND end_date = '{pushedDate:yyyy-MM-dd}'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 2} AND reminder_sent_at IS NULL"));
+    }
+
     private Task<HttpResponseMessage> WebhookAsync(int orderId, long amount, string reference)
     {
         string signed = $"amount={amount}&orderCode={orderId}&reference={reference}";

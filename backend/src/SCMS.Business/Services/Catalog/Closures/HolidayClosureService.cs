@@ -9,6 +9,7 @@ using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Notifications;
+using SCMS.Business.Services.Scheduling;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Scheduling;
@@ -112,49 +113,6 @@ public class HolidayClosureService : IHolidayClosureService
         DateTime endsAtUtc = ScheduleTimeHelper.VietnamDayEndExclusiveUtc(request.EndDate);
         DateTime now = DateTime.UtcNow;
 
-        List<Session> affectedSessions = await _holidayRepository.GetAffectedScheduledSessionsAsync(
-            startsAtUtc, endsAtUtc, ct);
-
-        int resolvedCount = 0;
-        var notifications = new List<Notification>();
-
-        // UC26 2-step flow: when SessionActions is empty, save the holiday immediately and keep
-        // overlapping SCHEDULED sessions in GET /api/holiday-closures/{id}/affected-sessions.
-        // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
-        var sessionActions = request.SessionActions ?? [];
-        if (sessionActions.Count > 0)
-        {
-            Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
-                .GroupBy(a => a.SessionId)
-                .ToDictionary(g => g.Key, g => g.Last());
-
-            int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, ct);
-            IReadOnlyList<HolidayClosure> existingHolidays = await _holidayRepository.GetFromDateAsync(request.StartDate, ct);
-            var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
-
-            foreach (Session session in affectedSessions)
-            {
-                if (!actionsBySession.TryGetValue(session.Id, out SessionClosureActionInput? actionInput))
-                {
-                    continue;
-                }
-
-                await ApplyInlineActionAsync(
-                    session,
-                    actionInput,
-                    request.Name.Trim(),
-                    request.StartDate,
-                    request.EndDate,
-                    minHours,
-                    existingHolidays,
-                    plannedMoves,
-                    notifications,
-                    now,
-                    ct);
-                resolvedCount++;
-            }
-        }
-
         var holiday = new HolidayClosure
         {
             Name = request.Name.Trim(),
@@ -164,9 +122,76 @@ public class HolidayClosureService : IHolidayClosureService
             CreatedAt = now
         };
 
-        int pendingCount = Math.Max(0, affectedSessions.Count - resolvedCount);
+        int affectedCount = 0;
+        int pendingCount = 0;
+        var sessionActions = request.SessionActions ?? [];
+
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            List<Session> affectedSessions = await _holidayRepository.GetAffectedScheduledSessionsAsync(
+                startsAtUtc, endsAtUtc, innerCt);
+
+            int resolvedCount = 0;
+            var notifications = new List<Notification>();
+
+            // UC26 2-step flow: when SessionActions is empty, save the holiday immediately and keep
+            // overlapping SCHEDULED sessions in GET /api/holiday-closures/{id}/affected-sessions.
+            // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
+            if (sessionActions.Count > 0)
+            {
+                Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
+                    .GroupBy(a => a.SessionId)
+                    .ToDictionary(g => g.Key, g => g.Last());
+
+                // L01: Lock affected classes in ascending order when cancelling sessions to prevent concurrent races with UC30.
+                List<int> cancelClassIds = affectedSessions
+                    .Where(s => actionsBySession.TryGetValue(s.Id, out SessionClosureActionInput? input) &&
+                                string.Equals(input.Action.Trim(), "CANCEL", StringComparison.OrdinalIgnoreCase))
+                    .Select(s => s.ClassId)
+                    .Distinct()
+                    .OrderBy(id => id)
+                    .ToList();
+                if (cancelClassIds.Count > 0)
+                {
+                    foreach (int classId in cancelClassIds)
+                    {
+                        await _unitOfWork.AcquireAdvisoryLockAsync($"class-sessions:{classId}", innerCt);
+                    }
+                    // Reload after acquiring class locks so we evaluate fresh committed session states.
+                    affectedSessions = await _holidayRepository.GetAffectedScheduledSessionsAsync(
+                        startsAtUtc, endsAtUtc, innerCt);
+                }
+
+                int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, innerCt);
+                IReadOnlyList<HolidayClosure> existingHolidays = await _holidayRepository.GetFromDateAsync(request.StartDate, innerCt);
+                var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
+
+                foreach (Session session in affectedSessions)
+                {
+                    if (!actionsBySession.TryGetValue(session.Id, out SessionClosureActionInput? actionInput))
+                    {
+                        continue;
+                    }
+
+                    await ApplyInlineActionAsync(
+                        session,
+                        actionInput,
+                        request.Name.Trim(),
+                        request.StartDate,
+                        request.EndDate,
+                        minHours,
+                        existingHolidays,
+                        plannedMoves,
+                        notifications,
+                        now,
+                        innerCt);
+                    resolvedCount++;
+                }
+            }
+
+            affectedCount = affectedSessions.Count;
+            pendingCount = Math.Max(0, affectedCount - resolvedCount);
+
             _holidayRepository.Add(holiday);
             if (notifications.Count > 0)
             {
@@ -208,7 +233,7 @@ public class HolidayClosureService : IHolidayClosureService
 
         _logger.LogInformation(
             "Created holiday closure {HolidayId} ({HolidayName}) (affected={AffectedCount}, pending={PendingCount})",
-            holiday.Id, holiday.Name, affectedSessions.Count, pendingCount);
+            holiday.Id, holiday.Name, affectedCount, pendingCount);
 
         return HolidayClosureDto.From(holiday, pendingCount);
     }
@@ -378,10 +403,13 @@ public class HolidayClosureService : IHolidayClosureService
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
-        if (nextDate > cls.EndDate)
+        // L05: Reset reminder marker when pushed to a different time more than 2 hours ahead.
+        if (oldStart != newStart && newStart > now.AddHours(2))
         {
-            cls.EndDate = nextDate;
+            session.ReminderSentAt = null;
         }
+        // L03: Recompute Class.StartDate and EndDate from non-cancelled sessions.
+        SyncClassDateBounds(cls);
 
         var notifications = new List<Notification>();
         AddNotifications(
@@ -500,10 +528,20 @@ public class HolidayClosureService : IHolidayClosureService
         string action = actionInput.Action.Trim().ToUpperInvariant();
         if (action == "CANCEL")
         {
+            // L01: Prevent cancelling the last remaining active session via UC26; require UC32 class cancellation instead.
+            if (session.Class.Sessions.Count > 0 &&
+                !session.Class.Sessions.Any(s => s.Id != session.Id && s.Status != SessionStatuses.Cancelled))
+            {
+                throw new BusinessException(
+                    $"Buổi #{session.SeqNo} là buổi học khả dụng cuối cùng của lớp '{session.Class.Name}'. Vui lòng dùng chức năng Hủy cả lớp (UC32).");
+            }
+
             string cancelReason = actionReason ?? $"Nghỉ lễ: {holidayName}";
             session.Status = SessionStatuses.Cancelled;
             session.CancelReason = cancelReason;
             session.IsEmergency = actionInput.IsEmergency;
+            // L03: Recompute Class.StartDate and EndDate from remaining active sessions.
+            SyncClassDateBounds(session.Class);
 
             AddNotifications(
                 notifications,
@@ -548,12 +586,39 @@ public class HolidayClosureService : IHolidayClosureService
                 throw new BusinessException($"Thời lượng mới của buổi #{session.SeqNo} phải từ 30 đến 240 phút.");
             }
 
+            // L04 (UC26): Rescheduling a holiday-affected session must preserve its original duration.
+            if ((newEnd - newStart) != (oldEnd - oldStart))
+            {
+                throw new BusinessException(
+                    $"Thời lượng mới của buổi #{session.SeqNo} phải giữ nguyên {(int)(oldEnd - oldStart).TotalMinutes} phút như buổi gốc.");
+            }
+
             if (newStart <= now)
             {
                 throw new BusinessException($"Thời điểm bắt đầu mới của buổi #{session.SeqNo} không được ở quá khứ.");
             }
 
             DateOnly newDateVn = ScheduleTimeHelper.ToVietnamDate(newStart);
+            DateOnly newEndDateVn = ScheduleTimeHelper.ToVietnamDate(newEnd);
+            if (newDateVn != newEndDateVn)
+            {
+                throw new BusinessException($"Buổi #{session.SeqNo} phải bắt đầu và kết thúc trong cùng một ngày theo giờ Việt Nam.");
+            }
+
+            // L02 (FR-2.9): Enforce center opening hours for rescheduled session slot.
+            DateTime newStartVn = newStart + ScheduleTimeHelper.VietnamOffset;
+            DateTime newEndVn = newEnd + ScheduleTimeHelper.VietnamOffset;
+            string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+            string? openingError = OpeningHoursHelper.ValidateSlot(
+                openingHoursJson,
+                ScheduleTimeHelper.ToIsoDayOfWeek(newDateVn),
+                TimeOnly.FromDateTime(newStartVn),
+                TimeOnly.FromDateTime(newEndVn));
+            if (openingError != null)
+            {
+                throw new BusinessException(openingError);
+            }
+
             bool fallsOnHoliday = (newDateVn >= holidayStart && newDateVn <= holidayEnd) ||
                                   existingHolidays.Any(h => newDateVn >= h.StartDate && newDateVn <= h.EndDate) ||
                                   await _holidayRepository.HasOverlapAsync(newDateVn, newDateVn, excludeId: null, ct);
@@ -617,6 +682,13 @@ public class HolidayClosureService : IHolidayClosureService
             session.StartsAt = newStart;
             session.EndsAt = newEnd;
             session.IsEmergency = actionInput.IsEmergency;
+            // L05: Reset reminder marker when rescheduled to a different time more than 2 hours ahead.
+            if (oldStart != newStart && newStart > now.AddHours(2))
+            {
+                session.ReminderSentAt = null;
+            }
+            // L03: Recompute Class.StartDate and EndDate from active sessions.
+            SyncClassDateBounds(session.Class);
             plannedMoves.Add((newRoomId, session.CoachId, newStart, newEnd));
 
             AddNotifications(
@@ -693,11 +765,14 @@ public class HolidayClosureService : IHolidayClosureService
             session.StartsAt = newStart;
             session.EndsAt = newEnd;
             session.IsEmergency = actionInput.IsEmergency;
-            plannedMoves.Add((session.RoomId, session.CoachId, newStart, newEnd));
-            if (nextDate > cls.EndDate)
+            // L05: Reset reminder marker when pushed to a different time more than 2 hours ahead.
+            if (oldStart != newStart && newStart > now.AddHours(2))
             {
-                cls.EndDate = nextDate;
+                session.ReminderSentAt = null;
             }
+            plannedMoves.Add((session.RoomId, session.CoachId, newStart, newEnd));
+            // L03: Recompute Class.StartDate and EndDate from active sessions.
+            SyncClassDateBounds(cls);
 
             AddNotifications(
                 notifications,
@@ -780,6 +855,23 @@ public class HolidayClosureService : IHolidayClosureService
                 Link = memberIds.Contains(userId) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
                 CreatedAt = now
             });
+        }
+    }
+
+    private static void SyncClassDateBounds(Class cls)
+    {
+        if (cls.Sessions.Count == 0)
+        {
+            return;
+        }
+
+        List<Session> activeSessions = cls.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .ToList();
+        if (activeSessions.Count > 0)
+        {
+            cls.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+            cls.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
         }
     }
 }
