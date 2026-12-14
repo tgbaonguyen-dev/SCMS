@@ -18,7 +18,7 @@ import { composeFixtureScript, OWNER_GUARD } from '../../lib/fixture-sql.mjs'
  * Names and "yes" flags are not accepted as evidence: a pre-existing development database has
  * neither the marker table nor the label, so every mutation is refused and fails closed.
  */
-const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures')
+const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures')
 
 export interface OwnedDb {
   runId: string

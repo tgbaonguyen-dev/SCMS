@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Printer } from 'lucide-react'
+import { Loader2, Printer } from 'lucide-react'
 import { motion } from 'motion/react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { AnimatedNumber, AnimatedVnd } from '@/components/ui/AnimatedNumber'
@@ -11,11 +12,15 @@ import {
   downloadReceptionInvoicePdfApi,
   getReceptionCashSummaryApi,
 } from '@/features/payments/api/receptionBillingApi'
-import type { ReceptionCashSummaryDto } from '@/features/payments/types/receptionBilling.types'
+import type {
+  ReceptionCashSummaryDto,
+  ReceptionCashTransactionDto,
+} from '@/features/payments/types/receptionBilling.types'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
+import { saveBlobAsFile } from '@/utils/download'
 import { formatDateVn, formatTimeVn, todayIso } from '@/utils/date'
 import { DatePicker } from '@/components/ui/DatePicker'
 
@@ -34,6 +39,9 @@ export function ReceptionCashSummaryPage({
 }: ReceptionCashSummaryPageProps) {
   const { session } = useAuth()
   const { showToast } = useToast()
+  const { hasPermission } = usePortalPermissionCheck()
+  // The invoice endpoint enforces receipt.print on the server too; this only hides the action.
+  const canPrintReceipt = hasPermission('receipt.print')
   const date = todayIso()
   const [summary, setSummary] = useState<ReceptionCashSummaryDto | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -71,18 +79,18 @@ export function ReceptionCashSummaryPage({
     }
   }, [loadSummary])
 
-  const handleDownloadInvoice = async (invoiceId: number, invoiceCode?: string | null) => {
-    setDownloadingId(invoiceId)
+  const handleDownloadInvoice = async (tx: ReceptionCashTransactionDto) => {
+    if (!canPrintReceipt || tx.invoiceId === null || downloadingId !== null) return
+    setDownloadingId(tx.paymentId)
     try {
-      const file = await downloadReceptionInvoicePdfApi(invoiceId)
-      const url = URL.createObjectURL(file.blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = file.filename ?? `${invoiceCode ?? `BN-${invoiceId}`}.pdf`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const file = await downloadReceptionInvoicePdfApi(tx.invoiceId)
+      const filename = file.filename ?? `${tx.invoiceCode ?? `BN-${tx.invoiceId}`}.pdf`
+      saveBlobAsFile(file.blob, filename)
+      showToast({
+        variant: 'success',
+        title: 'Đã tải biên nhận PDF',
+        description: `Tệp ${filename} đã sẵn sàng in.`,
+      })
     } catch (err) {
       showToast({
         variant: 'error',
@@ -219,7 +227,8 @@ export function ReceptionCashSummaryPage({
                         <tbody className="divide-y divide-white/[0.05]">
                           {summary.transactions.map((tx) => (
                             <tr
-                              key={`${tx.orderId}-${tx.invoiceId ?? 0}`}
+                              key={tx.paymentId}
+                              data-testid="cash-summary-row"
                               className="transition-colors hover:bg-white/[0.03]"
                             >
                               <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
@@ -228,34 +237,59 @@ export function ReceptionCashSummaryPage({
                               <td className="whitespace-nowrap px-4 py-3">
                                 <p className="font-mono font-semibold text-brand-orange">{tx.orderCode}</p>
                                 {tx.invoiceCode && (
-                                  <p className="font-mono text-[11px] text-text-muted">{tx.invoiceCode}</p>
+                                  <p className="font-mono text-[11px] text-text-muted" data-testid="cash-invoice-code">
+                                    {tx.invoiceCode}
+                                  </p>
                                 )}
                               </td>
                               <td className="px-4 py-3">
-                                <p className="whitespace-nowrap font-medium text-text-primary">{tx.memberName}</p>
-                                <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{tx.memberCode}</p>
+                                <p className="whitespace-nowrap font-medium text-text-primary">
+                                  {tx.memberName ?? '—'}
+                                </p>
+                                {tx.memberCode && (
+                                  <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                    {tx.memberCode}
+                                  </p>
+                                )}
                               </td>
                               <td className="min-w-[200px] px-4 py-3 text-text-secondary">
-                                {tx.itemDescription}
+                                <p>{tx.itemDescription ?? '—'}</p>
+                                {tx.paymentNote && (
+                                  <p className="mt-0.5 text-[11px] text-text-muted">
+                                    Ghi chú: {tx.paymentNote}
+                                  </p>
+                                )}
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-emerald-400">
                                 {formatVnd(tx.amountVnd)}
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 text-right">
-                                {tx.invoiceId ? (
+                                {tx.invoiceId === null ? (
+                                  <span className="text-[12px] text-text-muted" data-testid="cash-no-invoice">
+                                    Chưa có biên nhận
+                                  </span>
+                                ) : !canPrintReceipt ? (
+                                  <span className="text-[12px] text-text-muted" data-testid="cash-print-denied">
+                                    Không có quyền in
+                                  </span>
+                                ) : (
                                   <TableActionGroup>
                                     <TableIconAction
                                       label="In PDF"
-                                      aria-label="In PDF"
-                                      disabled={downloadingId === tx.invoiceId}
-                                      icon={<Printer className="h-4 w-4" aria-hidden="true" />}
+                                      aria-label={`In PDF biên nhận ${tx.invoiceCode ?? tx.orderCode}`}
+                                      disabled={downloadingId !== null}
+                                      icon={
+                                        downloadingId === tx.paymentId ? (
+                                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                        ) : (
+                                          <Printer className="h-4 w-4" aria-hidden="true" />
+                                        )
+                                      }
                                       onClick={() => {
-                                        void handleDownloadInvoice(tx.invoiceId!, tx.invoiceCode)
+                                        void handleDownloadInvoice(tx)
                                       }}
                                     />
                                   </TableActionGroup>
-                                ) : (
-                                  <span className="text-[12px] text-text-muted">—</span>
                                 )}
                               </td>
                             </tr>
