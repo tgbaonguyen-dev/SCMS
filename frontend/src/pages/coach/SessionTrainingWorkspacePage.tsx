@@ -149,6 +149,19 @@ function buildResultRows(
  * UC42, UC43, UC46 — Seamless 1-screen session workflow:
  * Attendance -> Session Results (1-5 + dynamic metrics) -> Send Homework/Message (C07 modal).
  */
+/**
+ * The backend refuses to change a member who already has a session result to Absent ("Học viên mã N đã có kết quả buổi học,
+ * không thể đổi điểm danh sang Vắng."). Say it with the member's name instead of an internal number, and what to do next.
+ * Any other error keeps the backend's own message.
+ */
+function describeAttendanceSaveError(err: unknown, rows: ReadonlyArray<{ memberId: number; memberName: string }>): string {
+  const message = err instanceof Error ? err.message : 'Lưu điểm danh thất bại.'
+  const match = /^Học viên mã (\d+) đã có kết quả buổi học, không thể đổi điểm danh sang Vắng\./.exec(message)
+  if (!match) return message
+  const name = rows.find((row) => String(row.memberId) === match[1])?.memberName
+  return `${name ?? 'Học viên này'} đã có kết quả buổi học nên không thể đổi điểm danh sang Vắng. Điểm danh chưa được lưu; hãy chọn lại Có mặt hoặc Đi trễ cho học viên này rồi lưu.`
+}
+
 export function SessionTrainingWorkspacePage({
   mode = 'coach',
   initialClassId,
@@ -563,7 +576,7 @@ export function SessionTrainingWorkspacePage({
     } catch (err) {
       // Draft rows stay as they are so the coach can retry without re-entering anything.
       if (latestSessionRef.current === sessionIdAtSubmit) {
-        setErrorMsg(err instanceof Error ? err.message : 'Lưu điểm danh thất bại.')
+        setErrorMsg(describeAttendanceSaveError(err, rowsAtSubmit))
       }
     } finally {
       setSavingAttendanceFor((cur) => (cur === sessionIdAtSubmit ? null : cur))
