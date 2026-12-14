@@ -413,6 +413,72 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var resp = await _fixture.Client.SendAsync(putReq);
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+
+        // E03 & E04: null elements in items or metrics return 400 (never 500 or saved [null]).
+        using var nullAttReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 1}/attendances")
+        {
+            Content = JsonContent.Create(new { items = new object?[] { null }, overrideReason = "Kiểm tra null" })
+        };
+        nullAttReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var nullAttResp = await _fixture.Client.SendAsync(nullAttReq);
+        Assert.Equal(HttpStatusCode.BadRequest, nullAttResp.StatusCode);
+
+        using var nullMetricReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 1}/results")
+        {
+            Content = JsonContent.Create(new
+            {
+                items = new[] { new { memberId = g + 10, completionLevel = 3, metrics = new object?[] { null } } },
+                overrideReason = "Kiểm tra null metric"
+            })
+        };
+        nullMetricReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var nullMetricResp = await _fixture.Client.SendAsync(nullMetricReq);
+        Assert.Equal(HttpStatusCode.BadRequest, nullMetricResp.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task E02_ClassReportCountsPartiallyRecordedSessionAsUnrecorded()
+    {
+        const int g = 9800;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'e02a@test.local', 'Member A', 3),
+                (@g + 11, 'e02b@test.local', 'Member B', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES (@g + 1, @g, 'Class E02', @g + 1, @g, 20, 100000, current_date - 2, current_date + 20, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'ONGOING', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, attendance_locked_at)
+            VALUES (@g + 1, @g + 1, 1, now() - interval '2 days', now() - interval '2 days' + interval '1 hour', @g, @g + 1, 'COMPLETED', now() - interval '1 day');
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES
+                (@g + 21, @g + 1, @g + 10, 'ENROLLED'),
+                (@g + 22, @g + 1, @g + 11, 'ENROLLED');
+            INSERT INTO attendances (session_id, member_id, status, recorded_by) VALUES
+                (@g + 1, @g + 10, 'PRESENT', @g + 1),
+                (@g + 1, @g + 11, 'LATE', @g + 1);
+            INSERT INTO session_results (session_id, member_id, completion_level, recorded_by) VALUES
+                (@g + 1, @g + 10, 4, @g + 1);
+            """, ("g", g));
+
+        string from = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)).ToString("yyyy-MM-dd");
+        string to = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)).ToString("yyyy-MM-dd");
+        using var report1 = await StaffRequestAsync(token, $"/api/reports/classes?fromDate={from}&toDate={to}");
+        Assert.Equal(HttpStatusCode.OK, report1.StatusCode);
+        JsonElement json1 = await report1.Content.ReadFromJsonAsync<JsonElement>();
+        JsonElement row1 = json1.GetProperty("classes").EnumerateArray().Single(r => r.GetProperty("classId").GetInt32() == g + 1);
+        Assert.Equal(1, row1.GetProperty("unrecordedSessions").GetInt32());
+
+        // After recording the second attended member's result, unrecordedSessions drops to 0.
+        await _fixture.ExecuteAsync(
+            "INSERT INTO session_results (session_id, member_id, completion_level, recorded_by) VALUES (@s, @m, 5, @c)",
+            ("s", g + 1), ("m", g + 11), ("c", g + 1));
+
+        using var report2 = await StaffRequestAsync(token, $"/api/reports/classes?fromDate={from}&toDate={to}");
+        Assert.Equal(HttpStatusCode.OK, report2.StatusCode);
+        JsonElement json2 = await report2.Content.ReadFromJsonAsync<JsonElement>();
+        JsonElement row2 = json2.GetProperty("classes").EnumerateArray().Single(r => r.GetProperty("classId").GetInt32() == g + 1);
+        Assert.Equal(0, row2.GetProperty("unrecordedSessions").GetInt32());
     }
 
     private async Task SeedBaseAsync(int g)

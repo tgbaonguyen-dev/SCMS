@@ -126,7 +126,10 @@ public sealed class ReportingRepository
                 item.Course.MinCapacity,
                 item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled),
                 item.Sessions.Count(session => session.Status == SessionStatuses.Completed &&
-                    !session.SessionResults.Any()),
+                    (session.Attendances.Any(a =>
+                        (a.Status == AttendanceStatuses.Present || a.Status == AttendanceStatuses.Late) &&
+                        !session.SessionResults.Any(r => r.MemberId == a.MemberId)) ||
+                     (!session.Attendances.Any() && !session.SessionResults.Any()))),
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.ClassRating) : null,
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null,
                 item.Course.Sport.Name,
