@@ -216,6 +216,11 @@ public class SessionService : ISessionService
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
+        // I05: Reset reminder marker when rescheduled to a different date so students receive a fresh reminder.
+        if (ScheduleTimeHelper.ToVietnamDate(oldStart) != ScheduleTimeHelper.ToVietnamDate(newStart))
+        {
+            session.ReminderSentAt = null;
+        }
 
         // Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
         if (session.Class.Sessions.Count > 0)
@@ -287,6 +292,14 @@ public class SessionService : ISessionService
         {
             throw new BusinessException(
                 $"Buổi bắt đầu sau chưa đầy {minHours} giờ. Bật Khẩn cấp để tiếp tục.");
+        }
+
+        // I03: Prevent cancelling the last remaining active session via UC30; require UC32 class cancellation instead.
+        if (session.Class.Sessions.Count > 0 &&
+            !session.Class.Sessions.Any(s => s.Id != session.Id && s.Status != SessionStatuses.Cancelled))
+        {
+            throw new BusinessException(
+                "Đây là buổi học khả dụng cuối cùng của lớp. Vui lòng dùng chức năng Hủy cả lớp (UC32).");
         }
 
         // BR-5: cancelling one session creates no make-up session and no refund.

@@ -578,6 +578,66 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(HttpStatusCode.BadRequest, reschedResp.StatusCode);
     }
 
+    [PostgresFact]
+    public async Task I01_I02_I03_I05_OngoingOrderPayment_Uc37Guard_LastSessionCancel_ReminderReset()
+    {
+        const int g = 10200;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'i01@test.local', 'Member I01', 3),
+                (@g + 11, 'i02@test.local', 'Member I02', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Ongoing Class I01', @g + 1, @g, 20, 120000, current_date, current_date + 30, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'ONGOING', @g),
+                (@g + 2, @g, 'Started Open Class I02', @g + 1, @g, 20, 120000, current_date - 1, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'Single Session Class I03', @g + 1, @g, 20, 120000, current_date + 7, current_date + 30, ARRAY[3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, reminder_sent_at) VALUES
+                (@g + 1, @g + 1, 1, now() - interval '10 minutes', now() + interval '50 minutes', @g, @g + 1, 'SCHEDULED', NULL),
+                (@g + 2, @g + 2, 1, now() - interval '3 hours', now() - interval '2 hours', @g, @g + 1, 'SCHEDULED', NULL),
+                (@g + 3, @g + 3, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'SCHEDULED', now() - interval '1 hour');
+            -- I01: Pending order & reserved PENDING_PAYMENT seat created before class started.
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 1, @g + 10, 'PENDING_PAYMENT');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at)
+            VALUES (@g + 31, 'DH00010231', @g + 10, 'CLASS', @g + 21, 120000, 'PENDING', now() + interval '14 minutes');
+            -- I02: Needs-review order trying to ACCEPT into a class whose first session already started.
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 22, @g + 2, @g + 11, 'EXPIRED');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at, review_reason)
+            VALUES (@g + 32, 'DH00010232', @g + 11, 'CLASS', @g + 22, 120000, 'NEEDS_REVIEW', now(), 'AMOUNT_MISMATCH');
+            INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at) VALUES (@g + 32, 'VIETQR', 90000, 'txn-i02', now());
+            """, ("g", g));
+
+        // I01: Cash payment completes the reserved PENDING_PAYMENT seat even though class is ONGOING.
+        using var cashResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/cash", new { amountReceived = 120000 });
+        Assert.Equal(HttpStatusCode.OK, cashResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id = {g + 21} AND status = 'ENROLLED'"));
+
+        // I02: UC37 ACCEPT rejects class whose first session already started.
+        using var acceptResp = await StaffRequestAsync(token, $"/api/billing/needs-action/{g + 32}/resolve",
+            new { action = "ACCEPT", note = "Thử chấp nhận vào lớp đã khai giảng" });
+        Assert.Equal(HttpStatusCode.Conflict, acceptResp.StatusCode);
+
+        // I03: Cancelling the only remaining active session of a class via UC30 is rejected (400).
+        using var cancelLastResp = await StaffRequestAsync(token, $"/api/sessions/{g + 3}/cancel",
+            new { reason = "Thử hủy buổi cuối", isEmergency = false });
+        Assert.Equal(HttpStatusCode.BadRequest, cancelLastResp.StatusCode);
+
+        // I05: Rescheduling session to a different date resets reminder_sent_at to NULL.
+        DateOnly newDateVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(12);
+        DateTime startUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime endUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 3}/reschedule")
+        {
+            Content = JsonContent.Create(new { newStartsAt = startUtc, newEndsAt = endUtc, newRoomId = g, reason = "Dời sang ngày mới" })
+        };
+        putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var reschedResp = await _fixture.Client.SendAsync(putReq);
+        Assert.Equal(HttpStatusCode.OK, reschedResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 3} AND reminder_sent_at IS NULL"));
+    }
+
     private async Task SeedBaseAsync(int g)
     {
         await _fixture.ExecuteAsync("""

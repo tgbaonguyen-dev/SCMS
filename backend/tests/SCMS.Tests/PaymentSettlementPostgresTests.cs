@@ -34,6 +34,7 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
                 (8122, 8101, 8112, 'ENROLLED'), (8123, 8102, 8113, 'PENDING_PAYMENT'),
                 (8124, 8103, 8114, 'ENROLLED'), (8125, 8104, 8115, 'AWAITING_REFUND'),
                 (8126, 8104, 8116, 'AWAITING_CHOICE'), (8127, 8104, 8117, 'PENDING_DECISION');
+            DELETE FROM sessions WHERE class_id IN (8101, 8103);
             INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
             SELECT id, 1, now() + interval '1 day', now() + interval '1 day 1 hour', room_id, coach_id, 'SCHEDULED'
             FROM classes WHERE id IN (8101, 8103);
@@ -258,7 +259,11 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
                 end_date, days_of_week, start_time, end_time, status, created_by)
             SELECT @g + n, @g + CASE WHEN n = 3 THEN 1 ELSE 0 END, 'Class ' || (@g + n),
                 @g + CASE WHEN n = 3 THEN 2 ELSE 1 END, @g + CASE WHEN n = 3 THEN 1 ELSE 0 END,
-                20, 100000, current_date, current_date + 30, ARRAY[1]::smallint[], '09:00'::time, '10:00'::time, 'OPEN', @g
+                20, 100000, current_date + 7, current_date + 30, ARRAY[1]::smallint[], '09:00'::time, '10:00'::time, 'OPEN', @g
+            FROM generate_series(1,4) AS n;
+            INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
+            SELECT @g + n, 1, now() + ((7 + n) || ' days')::interval, now() + ((7 + n) || ' days')::interval + interval '1 hour',
+                @g + CASE WHEN n = 3 THEN 1 ELSE 0 END, @g + CASE WHEN n = 3 THEN 2 ELSE 1 END, 'SCHEDULED'
             FROM generate_series(1,4) AS n;
             """, ("g", groupId));
     }

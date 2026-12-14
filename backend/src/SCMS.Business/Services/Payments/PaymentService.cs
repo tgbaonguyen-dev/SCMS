@@ -496,15 +496,21 @@ public class PaymentService : IPaymentService
         }
 
         Enrollment? enrollment = order.Enrollment;
-        if (enrollment == null || enrollment.Class.DeletedAt != null || enrollment.Class.Status != ClassStatuses.Open ||
+        if (enrollment == null || enrollment.Class.DeletedAt != null ||
             (enrollment.Status != EnrollmentStatuses.PendingPayment && enrollment.Status != EnrollmentStatuses.Expired))
         {
             return false;
         }
 
+        // I01 (FR-2.16): An already-reserved PENDING_PAYMENT seat may still be paid after the class transitions to ONGOING while the order is valid.
         if (enrollment.Status == EnrollmentStatuses.PendingPayment)
         {
-            return true;
+            return enrollment.Class.Status == ClassStatuses.Open || enrollment.Class.Status == ClassStatuses.Ongoing;
+        }
+
+        if (enrollment.Class.Status != ClassStatuses.Open)
+        {
+            return false;
         }
 
         Class? target = await _enrollments.GetClassForEnrollmentAsync(enrollment.ClassId, ct);
@@ -1183,6 +1189,21 @@ public class PaymentService : IPaymentService
 
     private async Task<string?> GetClassConflictAsync(int memberId, Class target, CancellationToken ct)
     {
+        // I02: Reject enrolling or transferring into a class with no active sessions or whose first session already started.
+        DateTime? firstActiveStart = target.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .OrderBy(s => s.StartsAt)
+            .Select(s => (DateTime?)s.StartsAt)
+            .FirstOrDefault();
+        if (!firstActiveStart.HasValue)
+        {
+            return "Lớp không còn buổi học nào khả dụng để đăng ký.";
+        }
+        if (firstActiveStart.Value <= DateTime.UtcNow)
+        {
+            return "Lớp đã bắt đầu buổi đầu tiên, không thể đăng ký mới.";
+        }
+
         // An expired enrollment can already be tracked through the order and appear in this navigation.
         int reserved = target.Enrollments.Count(item =>
             item.Status is EnrollmentStatuses.PendingPayment or EnrollmentStatuses.Enrolled);
@@ -1369,9 +1390,14 @@ public class PaymentService : IPaymentService
         }
 
         Enrollment? enrollment = order.Enrollment;
-        if (enrollment == null || (enrollment.Status != EnrollmentStatuses.PendingPayment &&
-            !(reopen && enrollment.Status == EnrollmentStatuses.Expired)) ||
-            enrollment.Class.DeletedAt != null || enrollment.Class.Status != ClassStatuses.Open)
+        bool canActivatePending = enrollment != null &&
+            enrollment.Status == EnrollmentStatuses.PendingPayment &&
+            (enrollment.Class.Status == ClassStatuses.Open || enrollment.Class.Status == ClassStatuses.Ongoing);
+        bool canReopenExpired = reopen && enrollment != null &&
+            enrollment.Status == EnrollmentStatuses.Expired &&
+            enrollment.Class.Status == ClassStatuses.Open;
+
+        if (enrollment == null || enrollment.Class.DeletedAt != null || (!canActivatePending && !canReopenExpired))
         {
             throw new ConflictException("Đăng ký lớp của đơn không còn chờ thanh toán.");
         }
