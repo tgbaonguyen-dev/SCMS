@@ -41,7 +41,7 @@ exc:
     actor: Lễ tân không có quyền `enrollment.cancel` mở hồ sơ thành viên để hủy hộ.
     system: Nút "Hủy đăng ký" và "Hủy" bị ẩn. Gọi trực tiếp API thì nhận lỗi 403. Use case kết thúc.
   - from: 3
-    actor: Ở hộp cảnh báo không hoàn tiền, người dùng chọn "Quay lại" thay vì "Xác nhận hủy".
+    actor: Ở hộp cảnh báo hủy đăng ký, người dùng chọn "Quay lại" thay vì "Xác nhận hủy".
     system: Không thay đổi gì. Use case kết thúc.
 rules:
   - Hủy đơn chưa thanh toán làm được bất cứ lúc nào (FR-2.12).

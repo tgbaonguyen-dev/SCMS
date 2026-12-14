@@ -2050,7 +2050,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R1</td><td colspan="3">Khách xem được khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập (FR-1.20).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Nhãn &quot;Sắp đầy&quot; khi còn ≤ 20% chỗ. Nhãn &quot;Đã đầy&quot; khi hết chỗ, lớp không nhận đăng ký mới và không có nút &quot;Đăng ký lớp&quot; (FR-2.10). Ngưỡng cấu hình được (Phụ lục B).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Chỉ hiển thị lớp Mở đăng ký, khóa học Hoạt động và gói Đang bán.</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Giờ mở cửa chỉ để thông tin (FR-2.9).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Giờ mở cửa hiển thị công khai và được hệ thống áp dụng khi xếp lịch lớp/buổi học (FR-2.9).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Không hiển thị danh sách học viên, SĐT hay email của Huấn luyện viên.</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Nút &quot;Đăng ký lớp&quot;, &quot;Mua gói&quot; chỉ hiển thị cho Khách và Học viên. Nhân sự đã đăng nhập chỉ xem.</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Use case không thay đổi dữ liệu.</td></tr>
@@ -2593,7 +2593,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R3</td><td colspan="3">Mỗi Học viên chỉ có một lớp của cùng một môn ở trạng thái đang học hoặc sắp học (BR-9).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Chỗ được giữ từ lúc tạo đơn đến hết hạn đơn. Đơn hết hạn sau 15 phút, không làm mới (BR-3, BR-4, FR-3.1).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Lớp giá bằng 0 thì đăng ký thành công ngay, không tạo đơn (FR-3.9).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Chính sách không hoàn tiền khi tự hủy được hiển thị trước khi xác nhận (BR-5).</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Chính sách hoàn tiền khi hủy lớp trước khai giảng (mốc 24 giờ theo BR-5) được hiển thị trước khi xác nhận.</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Đăng ký đồng thời không được vượt sĩ số (NFR-2).</td></tr>
 <tr><td style="text-align:center">R8</td><td colspan="3">Lễ tân cần quyền <code>enrollment.create</code>. Thu bằng QR cần <code>payment.qr</code>, thu tiền mặt cần <code>payment.cash</code>. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Đăng ký hộ được ghi nhật ký.</td></tr>
 <tr><td style="text-align:center">R9</td><td colspan="3">Lễ tân đăng ký hộ được cho cả tài khoản Chưa kích hoạt (FR-1.2).</td></tr>
@@ -2647,7 +2647,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi người dùng hủy đơn chưa trả, webhook thanh toán hoặc thao tác thu tiền mặt của đơn đó được ghi nhận trước. Hệ thống khóa đơn nên chỉ một thao tác thành công. Báo &quot;Đơn đã được thanh toán&quot;, đăng ký đã chuyển Đã đăng ký. Muốn hủy thì làm lại từ bước 1 của luồng cơ bản. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Sau khi đơn chưa trả đã bị hủy, tiền chuyển khoản của đơn đó mới về (FR-3.6). Đơn chuyển từ Đã hủy sang Cần xử lý. Đăng ký giữ Đã hủy, chỗ đã nhả không được giữ lại. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Lễ tân không có quyền <code>enrollment.cancel</code> mở hồ sơ thành viên để hủy hộ.</td><td>Nút &quot;Hủy đăng ký&quot; và &quot;Hủy&quot; bị ẩn. Gọi trực tiếp API thì nhận lỗi 403. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Ở hộp cảnh báo không hoàn tiền, người dùng chọn &quot;Quay lại&quot; thay vì &quot;Xác nhận hủy&quot;.</td><td>Không thay đổi gì. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Ở hộp cảnh báo hủy đăng ký, người dùng chọn &quot;Quay lại&quot; thay vì &quot;Xác nhận hủy&quot;.</td><td>Không thay đổi gì. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Hủy đơn chưa thanh toán làm được bất cứ lúc nào (FR-2.12).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu (FR-2.12, BR-5). Hủy trước <code>policy.member_cancel_refund_hours</code> (mặc định 24 giờ) chuyển <code>AWAITING_REFUND</code> để hoàn 100%; hủy trong vòng dưới mốc giờ này hoặc lớp 0đ chuyển <code>CANCELLED</code> và không hoàn tiền.</td></tr>
