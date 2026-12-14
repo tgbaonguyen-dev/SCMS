@@ -76,7 +76,7 @@ rules:
   - Mỗi Học viên chỉ có một lớp của cùng một môn ở trạng thái đang học hoặc sắp học (BR-9).
   - Chỗ được giữ từ lúc tạo đơn đến hết hạn đơn. Đơn hết hạn sau 15 phút, không làm mới (BR-3, BR-4, FR-3.1).
   - Lớp giá bằng 0 thì đăng ký thành công ngay, không tạo đơn (FR-3.9).
-  - Chính sách không hoàn tiền khi tự hủy được hiển thị trước khi xác nhận (BR-5).
+  - Chính sách hoàn tiền khi hủy lớp trước khai giảng (mốc 24 giờ theo BR-5) được hiển thị trước khi xác nhận.
   - Đăng ký đồng thời không được vượt sĩ số (NFR-2).
   - Lễ tân cần quyền `enrollment.create`. Thu bằng QR cần `payment.qr`, thu tiền mặt cần `payment.cash`. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Đăng ký hộ được ghi nhật ký.
   - Lễ tân đăng ký hộ được cho cả tài khoản Chưa kích hoạt (FR-1.2).

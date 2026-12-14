@@ -32,7 +32,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 1. Quản lý tạo khóa học với đề cương, số buổi chuẩn, giá gợi ý (UC22).
 2. Quản lý tạo lớp từ khóa: chọn Huấn luyện viên, phòng, sĩ số, giá, ngày bắt đầu, quy tắc lặp (UC23).
 3. Hệ thống sinh buổi cho đến khi đủ số buổi, bỏ qua ngày nghỉ lễ, tính ngày kết thúc.
-4. Hệ thống kiểm tra từng buổi: trùng phòng, trùng Huấn luyện viên, phòng bị chặn, sức chứa, môn phù hợp. Có lỗi thì báo buổi bị trùng để Quản lý sửa.
+4. Hệ thống kiểm tra từng buổi: thời lượng 30–240 phút, nằm trong giờ mở cửa trung tâm (`FR-2.9`), trùng phòng, trùng Huấn luyện viên, phòng bị chặn, sức chứa (`BR-14`), môn phù hợp (`BR-15`). Có lỗi thì báo buổi bị trùng để Quản lý sửa.
 5. Lớp được lưu ở trạng thái `Nháp`. Quản lý xem lại rồi chuyển sang `Mở đăng ký` (UC24).
 6. Bộ lập lịch tự chuyển lớp sang `Đang diễn ra` khi buổi đầu bắt đầu, và `Kết thúc` khi buổi cuối kết thúc.
 
@@ -96,11 +96,11 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 
 ### Quy trình gợi ý bài tập bằng AI
 
-1. Huấn luyện viên chọn học viên hoặc cả lớp và bấm "Gợi ý bài tập" (UC49).
-2. Hệ thống kiểm tra giới hạn số lần trong ngày và sự đồng ý của học viên.
-3. Hệ thống gom ngữ cảnh đã ẩn danh và gửi yêu cầu chạy nền.
-4. Dịch vụ AI trả kết quả. Trạng thái chuyển `Xong` hoặc `Lỗi`.
-5. Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi lưu vào kế hoạch. Không lưu thì gợi ý chỉ được giữ lại để đối chiếu.
+1. Huấn luyện viên chọn học viên hoặc cả lớp (`Mở đăng ký`/`Đang diễn ra`, ≥ 1 học viên), chọn bộ lọc 3 chiều ẩn danh (cấp độ, nhóm tuổi, ca tập), trọng tâm và số bài (3–10) rồi bấm "Gợi ý bài tập" (UC49).
+2. Hệ thống kiểm tra `ai.enabled`, hạn mức cá nhân (`ai.daily_limit_per_coach`), trần toàn trung tâm (`ai.daily_limit_global`) và sự đồng ý của học viên.
+3. Hệ thống gom ngữ cảnh đã ẩn danh kèm danh sách chống lặp từ 2 lần gợi ý gần nhất và gọi Gemini API + File Search (13 giáo trình PDF).
+4. Dịch vụ AI trả kết quả kèm `targetAudience`, `suitabilityReason` và `sourceReference`. Trạng thái chuyển `Xong` hoặc `Lỗi`, ghi nhật ký không PII.
+5. Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi áp dụng để tạo kế hoạch mới hoặc phiên bản kế hoạch mới. Không áp dụng thì gợi ý chỉ được giữ lại để đối chiếu.
 
 > **[Chỗ chèn hình]** Biểu đồ hoạt động, ba làn: Huấn luyện viên, Hệ thống, Dịch vụ AI.
 

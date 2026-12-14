@@ -30,9 +30,9 @@ main:
   - actor: ""
     system:
       - "Thành viên: số Học viên mới theo ngày, số gói Đang hiệu lực, danh sách gói sắp hết hạn trong 7 ngày, số lượt vào theo ngày."
-      - "Lớp: tỷ lệ lấp đầy từng lớp, danh sách lớp ít người. Danh sách buổi chưa ghi kết quả. Điểm đánh giá trung bình của lớp và Huấn luyện viên."
-      - "Doanh thu: doanh thu theo ngày hoặc tháng, theo loại, theo phương thức, tiền mặt theo người thu theo ngày, tổng đã hoàn và doanh thu thuần."
-      - "Điểm danh: tỷ lệ có mặt theo lớp, số lượt Có mặt, Đi trễ, Vắng của từng lớp."
+      - "Lớp: tỷ lệ lấp đầy từng lớp (kèm môn học, Huấn luyện viên), danh sách lớp ít người, số buổi chưa ghi kết quả, điểm đánh giá trung bình của lớp và Huấn luyện viên."
+      - "Doanh thu: doanh thu theo ngày hoặc tháng, theo loại, theo phương thức, theo từng gói thành viên (kèm số lượt gia hạn), theo từng môn học, tiền mặt theo người thu theo ngày, tổng đã hoàn và doanh thu thuần."
+      - "Điểm danh: tỷ lệ có mặt theo lớp (kèm môn học, Huấn luyện viên), số lượt Có mặt, Đi trễ, Vắng của từng lớp."
   - actor: Chọn "Xuất Excel" hoặc "Xuất PDF".
     system:
       - Tạo tệp theo đúng bộ lọc và số liệu đang xem, ghi tên báo cáo, bộ lọc, thời điểm xuất và người xuất.
@@ -42,7 +42,7 @@ main:
 alt:
   - from: 1
     actor: Lễ tân chỉ có quyền `report.cash_own` mở "Báo cáo".
-    system: Chỉ hiển thị "Tiền mặt tôi thu hôm nay" gồm tổng tiền và danh sách đơn do chính Lễ tân thu trong ngày. Không có bộ lọc ngày và không có nhóm báo cáo khác. Use case kết thúc.
+    system: Chỉ hiển thị "Tiền mặt tôi thu hôm nay" gồm tổng tiền và danh sách khoản thu tiền mặt do chính Lễ tân thu trong ngày (kèm học viên, nội dung thu, mã biên nhận, ghi chú thu và nút in PDF). Không có bộ lọc ngày và không có nhóm báo cáo khác. Use case kết thúc.
   - from: 2
     actor: Lễ tân có quyền `report.revenue` chọn nhóm Doanh thu.
     system: Hiển thị nhóm Doanh thu đầy đủ như Quản lý. Quay lại bước 3 của luồng cơ bản.
