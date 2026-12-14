@@ -85,7 +85,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `membership.adjust` | Cộng bù ngày gói | L | Tắt |
 | Lớp | `enrollment.create` | Đăng ký lớp hộ | L | Bật |
 | | `enrollment.cancel` | Hủy đăng ký hộ | L | Bật |
-| | `schedule.view_all` | Xem lịch toàn trung tâm | C, L | Bật |
+| | `schedule.view_all` | Xem lịch toàn trung tâm (HLV luôn chỉ xem lịch của chính mình) | L | Bật |
 | | `class.roster_all` | Xem danh sách học viên mọi lớp | L | Bật |
 | Thanh toán | `payment.cash` | Thu tiền mặt | L | Bật |
 | | `payment.qr` | Tạo QR tại quầy | L | Bật |
@@ -101,7 +101,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `health.view` | Xem khai báo sức khỏe và chỉ số cơ thể | C | Bật |
 | | `health.record` | Nhập chỉ số cơ thể cho học viên (cần `health.view`) | C | Bật |
 | | `message.send` | Gửi thông báo, bài tập về nhà | C | Bật |
-| | `message.email` | Gửi kèm email (cần `message.send`) | C | Bật |
+| | `message.email` | Gửi kèm email (đã gỡ khỏi phạm vi C07; tin nhắn lớp chỉ gửi qua ứng dụng) | C | Tắt |
 | | `ai.recommend` | Dùng AI gợi ý bài tập | C | Bật |
 | | `review.view_own` | Xem điểm đánh giá trung bình của mình | C | Bật |
 | | `coach_profile.edit_own` | Tự sửa hồ sơ Huấn luyện viên | C | Bật |
@@ -122,11 +122,11 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Khóa học | `Hoạt động ⇄ Ngừng mở` |
 | Lớp | `Nháp → Mở đăng ký → Đang diễn ra → Kết thúc`, hoặc `Mở đăng ký → Đã hủy`. Lớp `Nháp` xóa được |
 | Buổi học | `Đã lên lịch → Hoàn thành`, hoặc `Đã lên lịch → Đã hủy` |
-| Đăng ký lớp | `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy). Tiền về trễ mà lớp còn chỗ: `Hết hạn → Đã đăng ký`. Khi trung tâm hủy lớp: `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá 7 ngày: `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
+| Đăng ký lớp | `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy đơn chưa trả hoặc hủy lớp đã trả trong vòng < 24h trước buổi đầu). Hủy lớp đã trả trước mốc `policy.member_cancel_refund_hours` (mặc định 24h): `Đã đăng ký → Chờ hoàn tiền → Đã hoàn`. Tiền về trễ mà lớp còn chỗ: `Hết hạn → Đã đăng ký`. Khi trung tâm hủy lớp: `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá 7 ngày: `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
 | Đơn thanh toán | `Chờ thanh toán → Đã thanh toán`, hoặc `→ Hết hạn`, hoặc `→ Đã hủy`. Tiền về trễ: `Hết hạn → Đã thanh toán` (gói, hoặc lớp còn chỗ) hoặc `Hết hạn → Cần xử lý → Đã xử lý` (lớp hết chỗ). Số tiền nhận không khớp đơn: `Chờ thanh toán → Cần xử lý`. Tiền về cho đơn đã hủy: `Đã hủy → Cần xử lý`. Mục cần xử lý được giải quyết: `Cần xử lý → Đã xử lý` (chấp nhận, chuyển lớp hoặc hoàn tiền). Giao dịch trả trùng không đổi trạng thái đơn, chỉ đánh dấu giao dịch "Trả trùng" |
 | Phòng | `Hoạt động ⇄ Ngừng sử dụng` |
 | Chặn phòng | `Có hiệu lực → Đã hủy` |
-| Phiếu hỗ trợ | `Mới → Đang xử lý → Đã xong` |
+| Phiếu hỗ trợ | `Mới → Đang xử lý → Đã xong` (cho phép `Mới → Đã xong` trực tiếp khi đã có ít nhất một phản hồi) |
 | Gợi ý AI | `Đang xử lý → Xong`, hoặc `Đang xử lý → Lỗi` |
 
 {{BANG:Vòng đời trạng thái}}
@@ -148,8 +148,9 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Nhắc buổi học sắp tới (trước 2 giờ) | Học viên | Ứng dụng |
 | Đổi hoặc hủy buổi, hủy lớp, đổi Huấn luyện viên, dạy thay | Học viên, Huấn luyện viên liên quan | Email, ứng dụng |
 | Kế hoạch tập mới hoặc được cập nhật, nhận xét mới | Học viên | Ứng dụng |
-| Thông báo, bài tập về nhà của Huấn luyện viên | Học viên | Ứng dụng, email (nếu Huấn luyện viên chọn) |
+| Thông báo, bài tập về nhà của Huấn luyện viên | Học viên | Ứng dụng |
 | Mời đánh giá lớp khi kết thúc | Học viên | Ứng dụng |
+| Phiếu hỗ trợ mới được tạo | Quản lý, Lễ tân (và Học viên nếu được tạo hộ) | Ứng dụng |
 | Phiếu hỗ trợ được phản hồi hoặc đổi trạng thái | Người tạo phiếu | Ứng dụng |
 | Lớp chưa đủ sĩ số tối thiểu | Quản lý | Ứng dụng |
 | Có đơn "Cần xử lý" | Quản lý, Lễ tân | Ứng dụng |
@@ -170,6 +171,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, thiết bị, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
 | Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
 | Đào tạo | Sửa điểm danh hoặc kết quả sau hạn chốt |
+| AI | Tạo gợi ý AI (`AI_RECOMMENDATION_CREATED`) và áp dụng gợi ý AI vào kế hoạch (`AI_RECOMMENDATION_APPLIED`), không lưu PII |
 
 {{BANG:Phạm vi nhật ký thao tác}}
 
@@ -179,10 +181,10 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 
 | Tác vụ | Tần suất | Kết quả |
 |---|---|---|
-| Hết hạn đơn | Mỗi phút | Đơn quá hạn chuyển `Hết hạn`, hủy QR, nhả chỗ |
-| Đối soát thanh toán | 5 phút | Hỏi lại dịch vụ thanh toán cho các đơn quá hạn chưa nhận webhook |
+| Hết hạn đơn & hủy QR | Mỗi phút | Đơn quá hạn chuyển `Hết hạn`, hủy QR phía payOS (tác vụ riêng `cancel-expired-order-qr`), nhả chỗ |
+| Đối soát thanh toán | 5 phút (cấu hình được) | Hỏi lại dịch vụ thanh toán cho các đơn quá hạn chưa nhận webhook |
 | Chuyển trạng thái lớp và buổi | Mỗi phút | Đóng đăng ký khi buổi đầu bắt đầu. Lớp sang `Đang diễn ra`, `Kết thúc`. Buổi sang `Hoàn thành` khi kết thúc |
-| Chốt điểm danh | Hằng ngày, 00:00 | Học viên chưa đánh dấu của các buổi trong ngày trước được tính là Vắng, khóa sửa với Huấn luyện viên và Lễ tân |
+| Chốt điểm danh | Mỗi phút (theo giờ chốt) | Khi quá `training.attendance_cutoff_time` (mặc định 23:59 ngày diễn ra buổi), học viên chưa đánh dấu được tính là Vắng, khóa sửa với Huấn luyện viên và Lễ tân |
 | Kích hoạt và hết hạn gói | Hằng ngày, 00:05 | Gói `Chờ hiệu lực` đến ngày bắt đầu chuyển `Đang hiệu lực`. Gói quá ngày hết hạn chuyển `Hết hạn` |
 | Nhắc gói sắp hết hạn | Hằng ngày, 08:00 | Gửi nhắc cho gói còn 7 ngày và chưa có gói nối tiếp |
 | Nhắc buổi học | 5 phút | Gửi nhắc cho các buổi bắt đầu sau khoảng 2 giờ |

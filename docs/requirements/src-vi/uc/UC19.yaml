@@ -42,7 +42,7 @@ rules:
   - Khách xem được khóa học, lớp đang mở, gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập (FR-1.20).
   - Nhãn "Sắp đầy" khi còn ≤ 20% chỗ. Nhãn "Đã đầy" khi hết chỗ, lớp không nhận đăng ký mới và không có nút "Đăng ký lớp" (FR-2.10). Ngưỡng cấu hình được (Phụ lục B).
   - Chỉ hiển thị lớp Mở đăng ký, khóa học Hoạt động và gói Đang bán.
-  - Giờ mở cửa chỉ để thông tin (FR-2.9).
+  - Giờ mở cửa hiển thị công khai và được hệ thống áp dụng khi xếp lịch lớp/buổi học (FR-2.9).
   - Không hiển thị danh sách học viên, SĐT hay email của Huấn luyện viên.
   - Nút "Đăng ký lớp", "Mua gói" chỉ hiển thị cho Khách và Học viên. Nhân sự đã đăng nhập chỉ xem.
   - Use case không thay đổi dữ liệu.

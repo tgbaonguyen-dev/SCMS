@@ -48,7 +48,8 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 | Tài khoản | Thời hạn OTP | 5 phút | FR-1.3 |
 | Tài khoản | Số lần nhập sai OTP tối đa | 5 | FR-1.3 |
 | Tài khoản | Thời gian chờ gửi lại OTP | 60 giây | FR-1.3 |
-| Tài khoản | Số lần sai mật khẩu trước khi tạm khóa, thời gian tạm khóa | 5 lần, 15 phút | FR-1.3 |
+| Tài khoản | Số lần sai mật khẩu trước khi tạm khóa (`auth.login_max_failed_attempts`) | 5 lần | FR-1.3 |
+| Tài khoản | Thời gian tạm khóa khi sai mật khẩu (`auth.login_lockout_minutes`) | 15 phút | FR-1.3 |
 | Gói | Trần tổng thời hạn gói còn lại khi mua | 180 ngày | BR-10 |
 | Gói | Nhắc gói sắp hết hạn trước | 7 ngày | FR-1.13 |
 | Thanh toán | Thời hạn đơn | 15 phút | BR-4 |
@@ -59,17 +60,20 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 | Lớp | Hạn chọn phương án khi lớp bị hủy | 7 ngày | BR-6 |
 | Giờ quy định | Hủy cả lớp trước buổi đầu | 48 giờ | mục {{REF:gio-quy-dinh}} |
 | Giờ quy định | Hủy, đổi giờ, đổi phòng một buổi trước khi bắt đầu | 12 giờ | mục {{REF:gio-quy-dinh}} |
+| Giờ quy định | Số giờ tối thiểu trước buổi đầu để hủy lớp đã thanh toán được hoàn 100% (`policy.member_cancel_refund_hours`) | 24 giờ | BR-5, FR-2.12 |
 | Đào tạo | Giờ chốt điểm danh và kết quả | 23:59 ngày diễn ra buổi | BR-12 |
 | Đào tạo | Thời gian mở đánh giá lớp | 14 ngày | FR-4.12 |
 | Đào tạo | Số lượt đánh giá tối thiểu để hiện điểm Huấn luyện viên | 3 | FR-1.19 |
-| AI | Số lần gợi ý tối đa mỗi Huấn luyện viên mỗi ngày | 20 | FR-5.6 |
-| Trung tâm | Giờ mở cửa theo thứ trong tuần | Do Quản lý nhập | FR-2.9 |
+| AI | Bật hoặc tắt chức năng gợi ý AI toàn trung tâm (`ai.enabled`) | `true` (Bật) | FR-5.6 |
+| AI | Số lần gợi ý tối đa mỗi Huấn luyện viên mỗi ngày (`ai.daily_limit_per_coach`) | 20 lượt/ngày | FR-5.6 |
+| AI | Tổng số lần gợi ý tối đa toàn trung tâm mỗi ngày (`ai.daily_limit_global`) | 100 lượt/ngày | FR-5.6 |
+| Trung tâm | Giờ mở cửa theo thứ trong tuần (`center.opening_hours`) | 06:00–21:00 (T2–CN, ISO 8601) | FR-2.9 |
 
 {{BANG:Danh mục cấu hình}}
 
 # Phụ lục C – Dữ liệu chính {.appendix #phu-luc-c}
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.3-2026-12-06/scms.dbml`), mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (42 bảng, 7 phân hệ, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.5-2026-12-09/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
@@ -96,9 +100,9 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (bảng, cột, 
 
 | STT | Nội dung | Ghi chú |
 |:-:|---|---|
-| 1 | Nhà cung cấp VietQR có webhook | Ưu tiên nhà cung cấp hủy được QR khi hết hạn và có API tra cứu giao dịch. Giao diện tích hợp thanh toán giữ nguyên |
-| 2 | Nhà cung cấp Email SMTP/API gửi OTP thật khi demo | Đề xuất Gmail SMTP (App Password) hoặc Resend/Brevo free tier (miễn phí, chạy thật ngay khi demo) |
-| 3 | Nhà cung cấp và khóa API của LLM | Đã chốt dùng Gemini API (`gemini-3.5-flash-lite` + File Search Store trên 10 giáo trình PDF chính thống); khóa API cấu hình ở `appsettings.Local.json` (có `MockAiClient` dự phòng) |
+| 1 | Nhà cung cấp VietQR có webhook | **Đã chốt & triển khai:** **payOS** (`PayOsGateway`, tạo/hủy QR, tra cứu đối soát và xác thực webhook HMAC-SHA256; có `FakePayOsGateway` khi kiểm thử) |
+| 2 | Nhà cung cấp Email SMTP/API gửi OTP thật | **Đã chốt & triển khai:** **Resend HTTP API** (`ResendEmailSender`, dùng trên Railway) và **MailKit SMTP** (`SmtpEmailSender`), kèm chế độ `Pickup` / `Disabled` khi phát triển/kiểm thử, thử lại qua Hangfire |
+| 3 | Nhà cung cấp và khóa API của LLM | **Đã chốt & triển khai:** **Gemini API** (`gemini-3.5-flash-lite` + File Search Store với **13 giáo trình PDF chính thống**); có `MockAiClient` dự phòng |
 | 4 | Biểu đồ use case, biểu đồ hoạt động, biểu đồ trạng thái | Đang để chỗ trống, nhóm bổ sung sau |
 | 5 | Các giả định thiết kế ở Phụ lục E | Cần nhóm duyệt. Giả định nào bị bác thì sửa use case tương ứng |
 
