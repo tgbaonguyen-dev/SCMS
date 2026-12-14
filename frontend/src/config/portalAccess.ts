@@ -92,8 +92,9 @@ export const DEFAULT_MOCK_PERMISSIONS_BY_ROLE: Partial<Record<UserRole, readonly
     'message.send', 'message.email', 'ai.recommend', 'review.view_own', 'coach_profile.edit_own',
     'ticket.facility', 'ticket.handle', 'report.cash_own', 'report.revenue', 'report.class',
   ],
+  // schedule.view_all is Receptionist-only (SRS 02f, migration 005): a Coach always sees their own sessions.
   [USER_ROLE.Coach]: [
-    'schedule.view_all', 'attendance.own', 'plan.manage', 'progress.note', 'injury.view',
+    'attendance.own', 'plan.manage', 'progress.note', 'injury.view',
     'health.view', 'health.record', 'message.send', 'message.email', 'ai.recommend',
     'review.view_own', 'coach_profile.edit_own', 'ticket.facility',
   ],
