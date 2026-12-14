@@ -46,13 +46,23 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     // C03 header button MUST stay hidden even after classes finish loading
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
 
-    // Multi-permission C06 stays accessible when progress.note is off but health.view is on
+    // Multi-permission C06 stays accessible when progress.note is off but health.view is on. Each section follows the
+    // permission of its own request: no progress notes (that API needs progress.note), but the profile and the body
+    // measurements (health.view) stay.
+    const noteRequests: string[] = []
+    page.on('request', (req) => {
+      if (/\/api\/classes\/\d+\/progress-notes/.test(req.url())) noteRequests.push(req.url())
+    })
     await page.goto('/coach/member-profile')
     await expect(page.getByRole('heading', { name: /Hồ sơ học viên/i })).toBeVisible({
       timeout: 10000,
     })
     await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
-    await expect(page.getByTestId('c06-readonly-notes')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Chỉ số cơ thể/ })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('button', { name: /^Nhận xét tiến độ/ })).toHaveCount(0)
+    await expect(page.getByTestId('c06-readonly-notes')).toHaveCount(0)
+    expect(noteRequests).toEqual([])
 
     // Direct navigation to /coach/ai-recommendations returns X02 403
     await page.goto('/coach/ai-recommendations')

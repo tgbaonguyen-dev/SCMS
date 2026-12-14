@@ -90,6 +90,8 @@ export interface MemberPortalContextValue {
   tickets: SupportTicket[]
   isLoadingPortalData: boolean
   portalDataError: string | null
+  /** Status of the last GET /api/members/me/schedule; 'error' means the enrolled list below may be stale. */
+  scheduleStatus: PortalReadStatus
   portalReadStatus: PortalReadStatuses
   refreshPortalData: () => Promise<void>
   getMembershipCheckoutPreview: (planId: string) => MembershipCheckoutPreview | null
@@ -98,7 +100,13 @@ export interface MemberPortalContextValue {
     classId: string,
   ) => Promise<ActionResult<{ order?: PaymentOrder; freeEnrolled?: boolean }>>
   cancelPendingOrder: (order: string | PaymentOrder) => Promise<ActionResult>
-  cancelPaidEnrollment: (enrollmentId: string) => Promise<ActionResult>
+  /**
+   * Cancels an enrolment. `data.status` is what the server returned (AWAITING_REFUND or CANCELLED) and the local schedule
+   * is reconciled with it at once; `data.scheduleRefreshed` is false when the follow-up reload of the schedule failed.
+   */
+  cancelPaidEnrollment: (
+    enrollmentId: string,
+  ) => Promise<ActionResult<{ status: string; scheduleRefreshed: boolean }>>
   chooseCancelledClassRefund: (noticeId: string) => Promise<ActionResult<CancelledChoiceOutcome>>
   chooseCancelledClassTransfer: (
     noticeId: string,

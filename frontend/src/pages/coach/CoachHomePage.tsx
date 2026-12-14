@@ -28,6 +28,7 @@ import {
   type StaffClassDetailDto,
 } from '@/features/training/api/staffTrainingApi'
 import { useAuth } from '@/hooks/useAuth'
+import { useRouteAccess } from '@/hooks/useRouteAccess'
 import { cn } from '@/utils/cn'
 import {
   addDaysIso,
@@ -130,6 +131,7 @@ function summarizeClassSchedule(cls: StaffClassDetailDto, todayIso: string): {
 
 export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
   const { session } = useAuth()
+  const routeAllowed = useRouteAccess()
   const { hasPermission } = usePortalPermissionCheck()
   const canViewReports = hasPermission('report.class')
   const todayIso = useMemo(() => todayIsoVn(), [])
@@ -298,14 +300,16 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Kế hoạch tập</span>
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
-            >
-              <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Gợi ý AI</span>
-            </Button>
+            {routeAllowed(ROUTES.COACH.AI_RECOMMENDATIONS) && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
+              >
+                <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Gợi ý AI</span>
+              </Button>
+            )}
             {canViewReports && (
               <Button
                 type="button"
@@ -606,15 +610,17 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                         >
                           Kế hoạch
                         </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() =>
-                            onNavigate(ROUTES.COACH.MEMBER_PROFILE, { classId: classIdStr })
-                          }
-                        >
-                          Hồ sơ HV
-                        </Button>
+                        {routeAllowed(ROUTES.COACH.MEMBER_PROFILE) && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() =>
+                              onNavigate(ROUTES.COACH.MEMBER_PROFILE, { classId: classIdStr })
+                            }
+                          >
+                            Hồ sơ HV
+                          </Button>
+                        )}
                       </div>
                     </li>
                   )

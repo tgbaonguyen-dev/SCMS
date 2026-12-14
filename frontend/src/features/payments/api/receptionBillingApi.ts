@@ -16,6 +16,8 @@ import type {
   ReceptionOrderDto,
   ReceptionOrdersQuery,
   RecordRefundRequest,
+  RefundHistoryItemDto,
+  RefundHistoryQuery,
   ResolveNeedsActionRequest,
   VoidInvoiceRequest,
 } from '../types/receptionBilling.types'
@@ -137,6 +139,13 @@ export function resolveNeedsActionApi(
 export function recordRefundApi(payload: RecordRefundRequest, signal?: AbortSignal) {
   const { reason, ...fields } = payload
   return httpRequest('/api/refunds', { method: 'POST', body: { ...fields, note: reason }, signal })
+}
+/** GET /api/refunds: recorded refund transactions (requires refund.record), newest transfer date first. */
+export function getRefundHistoryApi(
+  query: RefundHistoryQuery = {},
+  signal?: AbortSignal,
+): Promise<PagedResult<RefundHistoryItemDto>> {
+  return httpRequest<PagedResult<RefundHistoryItemDto>>('/api/refunds', { signal, query: { ...query } })
 }
 export async function getReceptionInvoicesApi(
   query: ReceptionInvoicesQuery = {},

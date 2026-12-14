@@ -236,6 +236,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const plansRequest = useRef(0)
   const membershipsRequest = useRef(0)
   const portalLoad = useRef(0)
+  // Enrolments with a cancel request in flight or already cancelled by the server in this session: never submitted twice.
+  const cancelRequested = useRef(new Set<string>())
+  const scheduleReadOk = useRef(true)
   // Cancelled-class choices, keyed by sign-in and notice. One choice per notice at a time (refund and transfer share the
   // entry), and an accepted refund or free transfer is never submitted again, even if the reload that follows fails.
   const choiceRequests = useRef(new Map<string, 'pending' | 'accepted' | 'unknown'>())
@@ -274,6 +277,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<SupportTicket[]>(initialTickets)
   const [isLoadingPortalData, setIsLoadingPortalData] = useState(false)
   const [portalDataError, setPortalDataError] = useState<string | null>(null)
+  const [scheduleStatus, setScheduleStatus] = useState<PortalReadStatus>('loading')
   const [portalReadStatus, setPortalReadStatus] = useState<PortalReadStatuses>(initialReadStatuses)
   const [orderSeq, setOrderSeq] = useState(852)
   const [ticketSeq, setTicketSeq] = useState(189)
@@ -295,6 +299,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     setTickets(initialTickets())
     setIsLoadingPortalData(false)
     setPortalDataError(null)
+    setScheduleStatus('loading')
     setPortalReadStatus(initialReadStatuses())
   }
 
@@ -346,6 +351,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     const load = ++portalLoad.current
     const isCurrent = () => load === portalLoad.current && isStoredSignIn(initiator)
 
+    scheduleReadOk.current = false
     const nextStatus: Partial<PortalReadStatuses> = {}
     const failures: unknown[] = []
     const note = (key: keyof PortalReadStatuses, result: PromiseSettledResult<unknown>) => {
@@ -360,7 +366,6 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       setPortalReadStatus((previous) => ({ ...previous, ...nextStatus }))
       if (failures.length > 0) setPortalDataError(toLoadFailure(failures[0]).message)
     }
-
     setIsLoadingPortalData(true)
     setPortalDataError(null)
 
@@ -410,6 +415,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       ) {
         return true
       }
+      scheduleReadOk.current = scheduleRes.status === 'fulfilled'
+      setScheduleStatus(scheduleRes.status === 'fulfilled' ? 'ready' : 'error')
       note('schedule', scheduleRes)
       note('dashboard', dashboardRes)
       if (scheduleRes.status === 'fulfilled') {
@@ -502,6 +509,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (!isCurrent()) return true
       if (isOnMemberPortalPath() && reportAccessDenied(error)) return true
+      scheduleReadOk.current = false
+      setScheduleStatus('error')
       failures.push(error)
       // An unexpected failure leaves every read that did not finish marked as failed, never as empty or loading.
       for (const key of ['classes', 'schedule', 'dashboard', 'orders', 'receipts'] as const) {
@@ -905,12 +914,44 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   )
 
   const cancelPaidEnrollment = useCallback(
-    async (enrollmentId: string): Promise<ActionResult> => {
+    async (enrollmentId: string): Promise<ActionResult<{ status: string; scheduleRefreshed: boolean }>> => {
       if (!env.useMockApi) {
         try {
-          await cancelEnrollmentApi(enrollmentId, 'Học viên tự hủy trước khai giảng')
+          // The server decides AWAITING_REFUND vs CANCELLED (policy.member_cancel_refund_hours); show what it returns.
+          if (cancelRequested.current.has(enrollmentId)) {
+            return { ok: false, error: 'Đăng ký này đang được hủy hoặc đã được hủy.' }
+          }
+          cancelRequested.current.add(enrollmentId)
+          // The answer may arrive after this sign-in was replaced (for example in another tab). Whose request it was is
+          // decided here, before the await, and checked after it, like the other member actions.
+          const initiator = signInKeyOf(readStoredSession())
+          let result: Awaited<ReturnType<typeof cancelEnrollmentApi>>
+          try {
+            result = await cancelEnrollmentApi(enrollmentId, 'Học viên tự hủy trước khai giảng')
+          } catch (error) {
+            // The server refused or never answered: the member may try again.
+            cancelRequested.current.delete(enrollmentId)
+            if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+            return {
+              ok: false,
+              error: toErrorMessage(error, 'Không thể hủy đăng ký lớp học này.'),
+            }
+          }
+          // The server did cancel it, but this is no longer the signed-in member's page: touch nothing of the current
+          // sign-in (no load invalidation, no state, no result) and let its own schedule load finish.
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          // The cancellation is done. Reconcile with the authoritative answer before reloading, so a failed reload
+          // cannot leave the cancelled enrolment (and its cancel button) on screen. Loads already in flight are dropped:
+          // they were requested before the cancellation and would bring the enrolment back.
+          portalLoad.current += 1
+          setSessions((prev) => prev.filter((item) => item.enrollmentId !== enrollmentId))
+          setEnrollments((prev) => prev.filter((item) => item.id !== enrollmentId))
           await refreshPortalData()
-          return { ok: true }
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          return {
+            ok: true,
+            data: { status: result.status, scheduleRefreshed: scheduleReadOk.current },
+          }
         } catch (error) {
           return {
             ok: false,
@@ -936,7 +977,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           c.id === target.classId ? { ...c, enrolledCount: Math.max(0, c.enrolledCount - 1) } : c,
         ),
       )
-      return { ok: true }
+      return { ok: true, data: { status: 'CANCELLED', scheduleRefreshed: true } }
     },
     [enrollments, refreshPortalData],
   )
@@ -1459,6 +1500,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       tickets,
       isLoadingPortalData,
       portalDataError,
+      scheduleStatus,
       portalReadStatus,
       refreshPortalData,
       getMembershipCheckoutPreview,
@@ -1496,6 +1538,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       tickets,
       isLoadingPortalData,
       portalDataError,
+      scheduleStatus,
       portalReadStatus,
       refreshPortalData,
       getMembershipCheckoutPreview,
