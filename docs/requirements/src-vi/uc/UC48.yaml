@@ -37,13 +37,13 @@ exc:
     actor: ""
     system: Khi Học viên mở đánh giá, Học viên đã đánh giá lớp này. Hiển thị đánh giá đã gửi ở chế độ chỉ xem. Use case kết thúc.
   - from: 2
-    actor: Học viên mở đánh giá của lớp mình không có đăng ký đã thanh toán.
+    actor: Học viên mở đánh giá của lớp mình không có đăng ký hợp lệ.
     system: API trả lỗi 403, báo "Bạn không có quyền đánh giá lớp này". Use case kết thúc.
   - from: 4
     actor: Khi gửi đánh giá, Học viên chưa chọn sao cho lớp hoặc cho Huấn luyện viên, hoặc nhập nhận xét quá 2.000 ký tự.
     system: Báo lỗi tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.
 rules:
-  - Mỗi học viên đã thanh toán đánh giá một lần cho mỗi lớp. Đánh giá không sửa được (FR-4.12).
+  - Mỗi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) đánh giá một lần cho mỗi lớp. Đánh giá không sửa được (FR-4.12).
   - Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc (FR-4.12).
   - Đánh giá mở trong 14 ngày sau khi lớp kết thúc. Bộ lập lịch đóng đánh giá khi hết hạn.
   - Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh (quyền `review.view_own`) khi đạt tối thiểu `training.coach_rating_min_reviews` lượt đánh giá (mặc định 3); dưới ngưỡng này hệ thống ẩn cả điểm trung bình lẫn nhận xét để bảo vệ ẩn danh học viên. Quản lý xem chi tiết.

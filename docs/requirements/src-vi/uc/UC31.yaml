@@ -61,3 +61,4 @@ data:
   - [Huấn luyện viên mới, Huấn luyện viên phụ trách mới của lớp, Có nếu đổi Huấn luyện viên cả lớp, "Tài khoản Huấn luyện viên Hoạt động, khác Huấn luyện viên hiện tại", Huấn luyện viên Hà]
   - [Buổi, Buổi cần dạy thay, Có nếu gán dạy thay, Buổi Đã lên lịch và chưa bắt đầu, "Buổi 5, 12/12/2026 18:00"]
   - [Huấn luyện viên dạy thay, "", Có nếu gán dạy thay, "Tài khoản Huấn luyện viên Hoạt động, khác Huấn luyện viên phụ trách", Huấn luyện viên Tuấn]
+  - [Lý do, Lý do đổi Huấn luyện viên hoặc gán dạy thay, Có, "1–1.000 ký tự", Huấn luyện viên phụ trách bận công tác]
