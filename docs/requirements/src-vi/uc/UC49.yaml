@@ -7,7 +7,7 @@ trigger: Huấn luyện viên chọn "Gợi ý bài tập" trên học viên, tr
 pre:
   - Huấn luyện viên đã đăng nhập, có quyền `ai.recommend` và phụ trách lớp.
 post:
-  - "Thành công: lần gợi ý được lưu với trạng thái Xong, ngữ cảnh đã ẩn danh và kết quả. Chỉ các bài Huấn luyện viên duyệt mới được chèn vào kế hoạch."
+  - "Thành công: lần gợi ý được lưu với trạng thái Xong, ngữ cảnh đã ẩn danh và kết quả. Chỉ các bài Huấn luyện viên duyệt mới được áp dụng vào kế hoạch (tạo mới hoặc phiên bản mới)."
   - "Thất bại: lần gợi ý ở trạng thái Lỗi hoặc không được tạo. Kế hoạch tập không thay đổi."
 refs: FR-5.1, FR-5.2, FR-5.3, FR-5.4, FR-5.5, FR-5.6, FR-5.7, FR-5.8, FR-1.6, NFR-4, NFR-5
 main:
@@ -52,7 +52,7 @@ exc:
     system: Khi chờ kết quả, Dịch vụ AI lỗi, quá 60 giây chưa trả lời hoặc trả kết quả sai cấu trúc. Lần gợi ý chuyển Lỗi, thông báo Huấn luyện viên qua ứng dụng. Lần lỗi không tính lượt. Huấn luyện viên thử lại từ bước 1 của luồng cơ bản. Use case kết thúc.
   - from: 7
     actor: Khi duyệt kết quả, Huấn luyện viên bỏ hết các bài rồi chọn "Đưa vào kế hoạch".
-    system: Báo "Chưa có bài nào được chọn", không chèn vào kế hoạch. Quay lại bước 7 của luồng cơ bản.
+    system: Báo "Chưa có bài nào được chọn", không áp dụng vào kế hoạch. Quay lại bước 7 của luồng cơ bản.
   - from: 1
     actor: Huấn luyện viên mở lớp mình không phụ trách, hoặc Huấn luyện viên thiếu quyền `ai.recommend`.
     system: Nút "Gợi ý bài tập" bị ẩn, API trả lỗi 403. Use case kết thúc.
@@ -60,7 +60,7 @@ rules:
   - Ngữ cảnh gồm mục tiêu của học viên, cấp độ, mục tiêu đầu ra và đề cương của khóa, lịch sử tập luyện gần nhất và chỉ số cơ thể gần nhất (FR-5.2, FR-1.23).
   - Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-5.7, FR-1.6, NFR-4).
   - AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).
-  - Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).
+  - Mỗi lần gọi AI tạo bản ghi ở trạng thái Đang xử lý, gọi Gemini API đồng bộ rồi cập nhật Xong hoặc Lỗi; lưu ngữ cảnh đã ẩn danh và kết quả để đối chiếu, đồng thời ghi nhật ký không PII (FR-5.5).
   - Quản lý kiểm soát AI bằng `ai.enabled`, hạn mức mỗi Huấn luyện viên (`ai.daily_limit_per_coach`, mặc định 20/ngày) và trần toàn trung tâm (`ai.daily_limit_global`, mặc định 100/ngày). Lần lỗi không tính lượt (FR-5.6).
   - Dịch vụ AI tích hợp Gemini API (`gemini-3.5-flash-lite`) kèm File Search trên 13 giáo trình chính thống (4 nền tảng chung + 9 theo môn), có bản giả lập dự phòng khi chưa cấu hình khóa API (FR-5.8, NFR-5).
 data:

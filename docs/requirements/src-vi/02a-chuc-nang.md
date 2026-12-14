@@ -128,12 +128,12 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 |---|---|
 | FR-5.1 | Huấn luyện viên chọn một học viên hoặc cả lớp (trạng thái `Mở đăng ký` hoặc `Đang diễn ra` và có ≥ 1 học viên đã thanh toán), chọn **bộ lọc đối tượng 3 chiều** (cấp độ lớp, nhóm độ tuổi, khung giờ tập), trọng tâm buổi tập, số bài tập (`3–10`, mặc định `5`) và yêu cầu thêm tùy chọn (≤ 500 ký tự), rồi bấm "Gợi ý bài tập" |
 | FR-5.2 | Hệ thống gom ngữ cảnh đã ẩn danh: **mục tiêu** của học viên, **cấp độ, mục tiêu đầu ra và đề cương** của khóa, **nhóm độ tuổi** (tự suy ẩn danh từ ngày sinh học viên đồng ý AI), **khung giờ tập** (tự suy từ giờ bắt đầu lớp), **lịch sử tập luyện** (điểm danh, kết quả, nhận xét gần nhất), **chỉ số cơ thể gần nhất** (cân nặng, chiều cao, BMI, % mỡ, khối lượng cơ, vòng eo), và **danh sách bài tập từ 2 lần gợi ý gần nhất** của lớp để chống lặp. Không gửi ngày sinh gốc, khai báo sức khỏe và sinh hiệu |
-| FR-5.3 | AI trả về danh sách bài tập có cấu trúc: tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý, **nhãn đối tượng phù hợp (`targetAudience`)**, **giải thích mức độ phù hợp (`suitabilityReason`)** và **trích dẫn nguồn giáo trình (`sourceReference`)** |
+| FR-5.3 | AI trả về danh sách bài tập có cấu trúc: tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý, **nhãn đối tượng phù hợp** (`targetAudience`), **giải thích mức độ phù hợp** (`suitabilityReason`) và **trích dẫn nguồn giáo trình** (`sourceReference`) |
 | FR-5.4 | Huấn luyện viên xem, sửa hoặc bỏ từng bài, rồi áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới (`UC44`). **AI không tự lưu** |
 | FR-5.5 | Mỗi lần gọi AI lưu trạng thái `Đang xử lý → Xong` hoặc `Lỗi` kèm ngữ cảnh đã ẩn danh và kết quả để đối chiếu; ghi nhật ký thao tác không chứa PII (`AI_RECOMMENDATION_CREATED`, `AI_RECOMMENDATION_APPLIED`) cho Quản lý giám sát |
 | FR-5.6 | Quản lý kiểm soát AI qua 3 cấu hình trên `G17`: công tắc bật/tắt toàn trung tâm (`ai.enabled`), hạn mức mỗi Huấn luyện viên/ngày (`ai.daily_limit_per_coach`, mặc định 20), và trần toàn trung tâm/ngày (`ai.daily_limit_global`, mặc định 100) |
 | FR-5.7 | Không gửi tên, SĐT, email, ngày sinh gốc, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-1.6) |
-| FR-5.8 | Tích hợp **Gemini API (`gemini-3.5-flash-lite`) + File Search** trên bộ **13 giáo trình thể thao chính thống** (4 tài liệu nền tảng chung + 9 giáo trình theo môn), có bản giả lập dự phòng (`MockAiClient`) khi chưa cấu hình khóa API |
+| FR-5.8 | Tích hợp **Gemini API** (`gemini-3.5-flash-lite`) + **File Search** trên bộ **13 giáo trình thể thao chính thống** (4 tài liệu nền tảng chung + 9 giáo trình theo môn), có bản giả lập dự phòng (`MockAiClient`) khi chưa cấu hình khóa API |
 
 {{BANG:Yêu cầu chức năng Flow 5}}
 

@@ -17,9 +17,9 @@
 | | |
 |---|---|
 | Trường / Khoa | Đại học FPT (FPTU) |
-| Môn học | SWP391 |
-| Giảng viên hướng dẫn | ……………………………………………… |
-| Nhóm thực hiện | Kinetra / SCMS |
+| Môn học | SWP391 – Lớp 3W_SWP391_01 |
+| Giảng viên hướng dẫn | longt5 |
+| Nhóm thực hiện | Group 5 (G5-SCMS / Kinetra) |
 
 **Thành viên nhóm**
 
@@ -32,7 +32,7 @@
 
 <br>
 
-……………, tháng 12 năm 2026
+TP. Hồ Chí Minh, tháng 12 năm 2026
 
 </div>
 
