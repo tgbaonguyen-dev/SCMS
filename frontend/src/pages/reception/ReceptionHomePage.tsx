@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   AlertCircle,
   ArrowUpRight,
+  BarChart3,
   ChevronRight,
   ReceiptText,
   ScanLine,
@@ -15,6 +16,7 @@ import { AnimatedNumber, AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { PremiumDivider } from '@/components/ui/PremiumDivider'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ROUTES } from '@/config/routes'
 import {
   getNeedsActionQueueApi,
@@ -37,6 +39,8 @@ interface QuickShortcut {
   label: string
   path: string
   icon: LucideIcon
+  /** Any-of permission codes; the shortcut is hidden when none is granted. */
+  permission?: readonly string[]
 }
 
 const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
@@ -64,6 +68,12 @@ const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
     label: 'Chốt quỹ ngày',
     path: ROUTES.RECEPTION.CASH_SUMMARY,
     icon: Wallet,
+  },
+  {
+    label: 'Báo cáo doanh thu & lớp',
+    path: ROUTES.RECEPTION.REPORTS,
+    icon: BarChart3,
+    permission: ['report.revenue', 'report.class'],
   },
 ]
 
@@ -106,6 +116,10 @@ const INITIAL_TELEMETRY: ReceptionTelemetry = {
 }
 
 export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePageProps) {
+  const { hasPermission } = usePortalPermissionCheck()
+  const shortcuts = QUICK_SHORTCUTS.filter(
+    (item) => !item.permission || item.permission.some((code) => hasPermission(code)),
+  )
   const [telemetry, setTelemetry] = useState<ReceptionTelemetry>(INITIAL_TELEMETRY)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -423,7 +437,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
           </div>
 
           <ul className="divide-y divide-white/[0.06]">
-            {QUICK_SHORTCUTS.map((item) => {
+            {shortcuts.map((item) => {
               const Icon = item.icon
               return (
                 <li key={item.path}>
