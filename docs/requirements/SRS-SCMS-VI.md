@@ -603,7 +603,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-4.9 | Huấn luyện viên **gửi thông báo** cho cả lớp hoặc một học viên lớp mình **qua thông báo trong ứng dụng** (không gửi kèm email). Đánh dấu được là **"Bài tập về nhà"** kèm hạn tùy chọn. Không nộp bài, không chấm điểm. Học viên đánh dấu "đã xem" |
 | FR-4.10 | Học viên xem lịch sử điểm danh, kế hoạch, kết quả, nhận xét và tin của Huấn luyện viên gửi cho mình |
 | FR-4.11 | Quản lý xem (không sửa) điểm danh, kế hoạch, kết quả, nhận xét, tin của Huấn luyện viên và chỉ số cơ thể của học viên ở mọi lớp |
-| FR-4.12 | **Đánh giá lớp:** khi lớp `Kết thúc`, mỗi học viên đã thanh toán được đánh giá một lần: sao cho lớp (1–5), sao cho Huấn luyện viên (1–5), nhận xét tùy chọn. Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc. Mở trong **14 ngày**, nhắc một lần. Quản lý xem chi tiết; Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh khi đạt ngưỡng tối thiểu (`training.coach_rating_min_reviews`, mặc định 3 lượt) |
+| FR-4.12 | **Đánh giá lớp:** khi lớp `Kết thúc`, mỗi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) được đánh giá một lần: sao cho lớp (1–5), sao cho Huấn luyện viên (1–5), nhận xét tùy chọn. Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc. Mở trong **14 ngày**, nhắc một lần. Quản lý xem chi tiết; Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh khi đạt ngưỡng tối thiểu (`training.coach_rating_min_reviews`, mặc định 3 lượt) |
 
 <a id="table-2-5"></a>
 
@@ -2159,8 +2159,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi xem danh sách phòng, Quản lý mở thẻ &quot;Danh mục thiết bị&quot;, chọn &quot;Thêm thiết bị&quot;, nhập Tên thiết bị, Nhóm, Đơn vị rồi chọn &quot;Lưu&quot;.</td><td>Kiểm tra dữ liệu và tên thiết bị chưa tồn tại. Lưu vào danh mục, ghi nhật ký và báo &quot;Đã thêm thiết bị vào danh mục&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Trong thẻ &quot;Danh mục thiết bị&quot;, Quản lý chọn một thiết bị, chọn &quot;Sửa&quot;, đổi thông tin rồi chọn &quot;Lưu&quot;.</td><td>Kiểm tra như khi thêm, lưu thay đổi và ghi nhật ký giá trị cũ và mới. Mọi phòng đang có thiết bị này hiển thị theo thông tin mới. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi xem danh sách phòng, Quản lý chọn một phòng, chọn &quot;Sửa&quot;, đổi thông tin rồi chọn &quot;Lưu&quot;.</td><td>Kiểm tra như bước 3. Nếu sức chứa giảm, kiểm tra thêm sức chứa mới không nhỏ hơn sĩ số của lớp và số người đã đăng ký của mọi buổi sắp tới trong phòng. Hợp lệ thì lưu thay đổi và ghi nhật ký giá trị cũ và mới. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi sửa phòng, Quản lý bỏ một môn khỏi danh sách môn phù hợp.</td><td>Lưu thay đổi và ghi nhật ký. Các lớp và buổi đã xếp vào phòng với môn đó giữ nguyên. Môn đó chỉ không chọn được phòng này cho lớp hoặc buổi mới. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi xem danh sách phòng, Quản lý chọn một phòng Hoạt động và chọn &quot;Ngừng sử dụng&quot;.</td><td>Hỏi xác nhận. Sau khi xác nhận, phòng chuyển Ngừng sử dụng, ghi nhật ký. Phòng không chọn được cho lớp hoặc buổi mới. Các buổi đã xếp trong phòng giữ nguyên. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi sửa phòng, Quản lý bỏ một môn khỏi danh sách môn phù hợp.</td><td>Kiểm tra phòng không còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu) thuộc môn cần gỡ. Hợp lệ thì lưu thay đổi và ghi nhật ký; nếu còn buổi sắp tới thì báo lỗi xung đột (409) và yêu cầu xử lý lịch trước. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi xem danh sách phòng, Quản lý chọn một phòng Hoạt động và chọn &quot;Ngừng sử dụng&quot;.</td><td>Hỏi xác nhận và kiểm tra phòng không còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu). Hợp lệ thì phòng chuyển Ngừng sử dụng, ghi nhật ký và không chọn được cho lớp hoặc buổi mới; nếu còn buổi sắp tới thì báo lỗi xung đột (409) và yêu cầu dời hoặc xử lý lịch trước. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi xem danh sách phòng, Quản lý chọn một phòng Ngừng sử dụng và chọn &quot;Sử dụng lại&quot;.</td><td>Phòng chuyển Hoạt động, ghi nhật ký. Phòng chọn lại được cho lớp, buổi mới. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2">Ở trang chi tiết phòng, Quản lý chọn một dòng thiết bị đã có, sửa Số lượng tổng hoặc Số đang hỏng rồi chọn &quot;Lưu&quot;.</td><td>Kiểm tra như bước 5, lưu và ghi nhật ký giá trị cũ và mới. Nếu hỏng cần sửa lâu, Quản lý chặn phòng loại Bảo trì theo UC25. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2">Ở trang chi tiết phòng, Quản lý chọn một dòng thiết bị và chọn &quot;Bỏ khỏi phòng&quot;.</td><td>Hỏi xác nhận. Sau khi xác nhận, xóa dòng thiết bị khỏi phòng và ghi nhật ký. Thiết bị vẫn còn trong danh mục. Use case kết thúc.</td></tr>
@@ -3901,8 +3901,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-4.12, FR-1.19</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên đã thanh toán.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn lời mời, hoặc mở lớp đã kết thúc và chọn &quot;Đánh giá lớp&quot;.</td><td>Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên đã thanh toán lớp và chưa đánh giá.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ).</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn lời mời, hoặc mở lớp đã kết thúc và chọn &quot;Đánh giá lớp&quot;.</td><td>Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) và chưa đánh giá.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Hiển thị tên lớp, tên Huấn luyện viên được chấm, ô chấm sao cho lớp và cho Huấn luyện viên, ô nhận xét. Kèm lưu ý &quot;Đánh giá đã gửi không sửa được&quot;.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chọn số sao cho lớp và cho Huấn luyện viên, nhập nhận xét nếu muốn, rồi chọn &quot;Gửi đánh giá&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Lưu đánh giá, cập nhật điểm trung bình của lớp và của Huấn luyện viên. Hiển thị &quot;Cảm ơn bạn đã đánh giá&quot;.</td></tr>
@@ -4614,7 +4614,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 49 | UC16 | "Gói hiện tại hoặc gói nối tiếp cuối cùng" được hiểu là cộng vào gói cuối cùng trong chuỗi, để các gói không chồng lấn. |
 | 50 | UC16 | Số ngày cộng bù mỗi lần từ 1 đến 90. Có bước xem trước ngày hết hạn mới và xác nhận trước khi lưu. |
 | 51 | UC17 | Lễ tân tạo phiếu hộ dùng quyền `ticket.handle`, vì danh mục quyền không có quyền riêng cho việc tạo hộ. |
-| 52 | UC17 | Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Mỗi lần đổi trạng thái phải kèm phản hồi. |
+| 52 | UC17 | Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép nhận phiếu sang Đang xử lý trước khi gửi phản hồi; chuyển sang Đã xong bắt buộc có ít nhất một phản hồi). |
 | 53 | UC17 | Nội dung phiếu và phản hồi dài 1–2.000 ký tự. Phiếu không có ảnh đính kèm. |
 | 54 | UC17 | Huấn luyện viên xem được phiếu do mình tạo để nhận phản hồi. |
 | 55 | UC18 | Chứng chỉ là danh sách tối đa 20 dòng văn bản ngắn. Chuyên môn là văn bản ngắn, không liên kết danh mục môn. |
@@ -4634,7 +4634,7 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 69 | UC21 | Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng. |
 | 70 | UC21 | Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng". |
 | 71 | UC21 | Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục. |
-| 72 | UC21 | Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần. |
+| 72 | UC21 | Gỡ môn khỏi phòng hoặc ngừng sử dụng phòng bị chặn (409) nếu phòng còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu) liên quan; Quản lý phải đổi phòng hoặc xử lý lịch trước qua UC30. |
 | 73 | UC22 | Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình. |
 | 74 | UC22 | Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng. |
 | 75 | UC23 | Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu. |

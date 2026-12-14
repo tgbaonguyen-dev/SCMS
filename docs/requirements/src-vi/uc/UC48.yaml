@@ -13,9 +13,9 @@ post:
 refs: FR-4.12, FR-1.19
 main:
   - actor: ""
-    system: Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên đã thanh toán.
+    system: Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ).
   - actor: Chọn lời mời, hoặc mở lớp đã kết thúc và chọn "Đánh giá lớp".
-    system: Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên đã thanh toán lớp và chưa đánh giá.
+    system: Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) và chưa đánh giá.
   - actor: ""
     system: Hiển thị tên lớp, tên Huấn luyện viên được chấm, ô chấm sao cho lớp và cho Huấn luyện viên, ô nhận xét. Kèm lưu ý "Đánh giá đã gửi không sửa được".
   - actor: Chọn số sao cho lớp và cho Huấn luyện viên, nhập nhận xét nếu muốn, rồi chọn "Gửi đánh giá".
