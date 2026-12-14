@@ -36,5 +36,7 @@ public interface IClassService
 
     Task<ClassDetailDto> CancelAsync(int id, CancelClassRequest request, CancellationToken ct = default);
 
+    Task<ClassDetailDto> DismissLowEnrollmentAsync(int id, CancellationToken ct = default);
+
     Task DeleteAsync(int id, CancellationToken ct = default);
 }

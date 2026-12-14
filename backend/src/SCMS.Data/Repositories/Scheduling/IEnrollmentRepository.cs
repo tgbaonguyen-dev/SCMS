@@ -41,6 +41,11 @@ public interface IEnrollmentRepository
         IReadOnlyCollection<int> classIds,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Returns true if the enrollment (or any predecessor in its transfer chain) has a recognized paid/resolved order.
+    /// </summary>
+    Task<bool> HasRecognizedPaymentInChainAsync(int enrollmentId, CancellationToken ct = default);
+
     void Add(Enrollment enrollment);
 
     void AddOrder(Order order);

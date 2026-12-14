@@ -9,6 +9,7 @@ using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Notifications;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Scheduling;
@@ -33,6 +34,7 @@ public class ClassService : IClassService
     private readonly IValidator<CancelClassRequest> _cancelClassValidator;
     private readonly ILogger<ClassService> _logger;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly INotificationEmailQueue? _emailQueue;
 
     public ClassService(
         IClassRepository classRepository,
@@ -48,7 +50,8 @@ public class ClassService : IClassService
         IValidator<ChangeClassCoachRequest> changeCoachValidator,
         IValidator<CancelClassRequest> cancelClassValidator,
         ILogger<ClassService> logger,
-        IPermissionChecker? permissionChecker = null)
+        IPermissionChecker? permissionChecker = null,
+        INotificationEmailQueue? emailQueue = null)
     {
         _classRepository = classRepository;
         _courseRepository = courseRepository;
@@ -64,6 +67,7 @@ public class ClassService : IClassService
         _cancelClassValidator = cancelClassValidator;
         _logger = logger;
         _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
+        _emailQueue = emailQueue;
     }
 
     public async Task<PagedResult<ClassListItemDto>> GetListAsync(
@@ -208,17 +212,17 @@ public class ClassService : IClassService
 
         List<DateOnly> skippedHolidays = FindSkippedHolidays(request.StartDate, slots[^1].Date, distinctDays, holidays);
 
-        DateTime windowStart = slots[0].StartsAt;
-        DateTime windowEnd = slots[^1].EndsAt;
+        HashSet<int> usedRoomIds = await ApplySessionOverridesAsync(
+            slots, room, course, maxStudents: null, openingHoursJson, request.SessionOverrides, ct);
 
-        IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
-            request.RoomId, request.CoachId, windowStart, windowEnd, excludeClassId: null, ct);
+        DateTime windowStart = slots.Min(s => s.StartsAt);
+        DateTime windowEnd = slots.Max(s => s.EndsAt);
 
-        IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
-            request.RoomId, windowStart, windowEnd, ct);
+        (List<Session> occupied, List<RoomClosure> roomClosures) = await LoadOccupancyAsync(
+            usedRoomIds, request.CoachId, windowStart, windowEnd, ct);
 
         List<ScheduleConflictDto> conflicts = DetectConflicts(
-            slots, request.RoomId, request.CoachId, occupied, roomClosures);
+            slots, request.CoachId, occupied, roomClosures);
 
         return new PreviewScheduleResponse
         {
@@ -292,6 +296,9 @@ public class ClassService : IClassService
             course.StandardSessions,
             holidays);
 
+        HashSet<int> usedRoomIds = await ApplySessionOverridesAsync(
+            slots, room, course, request.MaxStudents, openingHoursJson, request.SessionOverrides, ct);
+
         DateTime now = DateTime.UtcNow;
         var cls = new Class
         {
@@ -319,20 +326,21 @@ public class ClassService : IClassService
                 SeqNo = slot.SeqNo,
                 StartsAt = slot.StartsAt,
                 EndsAt = slot.EndsAt,
-                RoomId = room.Id,
+                RoomId = slot.RoomId,
                 CoachId = coach.Id,
                 IsSubstitute = false,
                 Status = SessionStatuses.Draft
             });
         }
 
+        DateTime windowStart = slots.Min(s => s.StartsAt);
+        DateTime windowEnd = slots.Max(s => s.EndsAt);
+
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
-                room.Id, coach.Id, slots[0].StartsAt, slots[^1].EndsAt, excludeClassId: null, innerCt);
-            IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
-                room.Id, slots[0].StartsAt, slots[^1].EndsAt, innerCt);
-            List<ScheduleConflictDto> conflicts = DetectConflicts(slots, room.Id, coach.Id, occupied, roomClosures);
+            (List<Session> occupied, List<RoomClosure> roomClosures) = await LoadOccupancyAsync(
+                usedRoomIds, coach.Id, windowStart, windowEnd, innerCt);
+            List<ScheduleConflictDto> conflicts = DetectConflicts(slots, coach.Id, occupied, roomClosures);
             if (conflicts.Count > 0)
             {
                 string summary = string.Join("; ", conflicts.Take(3).Select(c => $"Buổi #{c.SeqNo}: {c.Detail}"));
@@ -485,12 +493,17 @@ public class ClassService : IClassService
             IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(newStartDate, ct);
             List<ScheduleSlotDto> newSlots = GenerateSlots(
                 newStartDate, newDays, newStartTime, newEndTime, standardSessions, holidays);
+            foreach (ScheduleSlotDto slot in newSlots)
+            {
+                slot.RoomId = targetRoom.Id;
+                slot.RoomName = targetRoom.Name;
+            }
 
             IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
                 targetRoom.Id, targetCoach.Id, newSlots[0].StartsAt, newSlots[^1].EndsAt, excludeClassId: cls.Id, ct);
             IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
                 targetRoom.Id, newSlots[0].StartsAt, newSlots[^1].EndsAt, ct);
-            List<ScheduleConflictDto> conflicts = DetectConflicts(newSlots, targetRoom.Id, targetCoach.Id, occupied, roomClosures);
+            List<ScheduleConflictDto> conflicts = DetectConflicts(newSlots, targetCoach.Id, occupied, roomClosures);
             if (conflicts.Count > 0)
             {
                 string summary = string.Join("; ", conflicts.Take(3).Select(c => $"Buổi #{c.SeqNo}: {c.Detail}"));
@@ -651,24 +664,23 @@ public class ClassService : IClassService
             }
         }
 
-        IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
-            cls.RoomId, cls.CoachId, windowStart, windowEnd, excludeClassId: cls.Id, ct);
-
-        IReadOnlyList<RoomClosure> closures = await _roomClosureRepository.GetActiveOverlappingAsync(
-            cls.RoomId, windowStart, windowEnd, ct);
-
         List<ScheduleSlotDto> slots = draftSessions
             .Select(s => new ScheduleSlotDto
             {
                 SeqNo = s.SeqNo,
                 Date = ScheduleTimeHelper.ToVietnamDate(s.StartsAt),
                 StartsAt = s.StartsAt,
-                EndsAt = s.EndsAt
+                EndsAt = s.EndsAt,
+                RoomId = s.RoomId
             })
             .ToList();
 
+        HashSet<int> openRoomIds = slots.Select(s => s.RoomId).ToHashSet();
+        (List<Session> occupied, List<RoomClosure> closures) = await LoadOccupancyAsync(
+            openRoomIds, cls.CoachId, windowStart, windowEnd, ct, excludeClassId: cls.Id);
+
         List<ScheduleConflictDto> conflicts = DetectConflicts(
-            slots, cls.RoomId, cls.CoachId, occupied, closures);
+            slots, cls.CoachId, occupied, closures);
 
         if (conflicts.Count > 0)
         {
@@ -777,7 +789,7 @@ public class ClassService : IClassService
             .Append(newCoach.Id)
             .Distinct();
 
-        _classRepository.AddNotifications(recipients.Select(uid => new Notification
+        List<Notification> coachNotifications = recipients.Select(uid => new Notification
         {
             UserId = uid,
             EventType = "CLASS_COACH_CHANGED",
@@ -785,7 +797,9 @@ public class ClassService : IClassService
             Content = $"HLV mới: {newCoach.FullName}. Lý do: {request.Reason.Trim()}",
             Link = enrolledMemberIds.Contains(uid) ? $"/member/my-classes/{cls.Id}" : "/coach/sessions",
             CreatedAt = now
-        }));
+        }).ToList();
+
+        _classRepository.AddNotifications(coachNotifications);
 
         _classRepository.AddAuditLog(new AuditLog
         {
@@ -799,7 +813,7 @@ public class ClassService : IClassService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(coachNotifications, ct);
 
         _logger.LogInformation("Changed coach of class {ClassId} from {OldCoachId} to {NewCoachId}", id, oldCoachId, newCoach.Id);
 
@@ -899,6 +913,11 @@ public class ClassService : IClassService
                 foreach (Order order in enrollment.OrderEnrollments.Where(o => o.Status == OrderStatuses.Pending))
                 {
                     order.Status = OrderStatuses.Cancelled;
+                    if (!string.IsNullOrWhiteSpace(order.ProviderRef))
+                    {
+                        order.QrCancelPending = true;
+                    }
+
                     cancelledOrdersCount++;
                 }
             }
@@ -990,9 +1009,45 @@ public class ClassService : IClassService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(notifications, ct);
 
         _logger.LogInformation("Cancelled class {ClassId} ({ClassName})", cls.Id, cls.Name);
+
+        Class? detail = await _classRepository.GetByIdDetailAsync(cls.Id, ct);
+        return ClassDetailDto.From(detail ?? cls, includeHealthInfo: true);
+    }
+
+    public async Task<ClassDetailDto> DismissLowEnrollmentAsync(int id, CancellationToken ct = default)
+    {
+        Class? cls = await _classRepository.GetByIdForUpdateAsync(id, ct);
+        if (cls == null)
+        {
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
+        }
+
+        if (cls.Status != ClassStatuses.Open)
+        {
+            throw new BusinessException("Chỉ có thể xác nhận giữ lớp cho lớp đang ở trạng thái mở đăng ký (OPEN).");
+        }
+
+        DateTime now = DateTime.UtcNow;
+        cls.LowEnrollmentDismissedAt = now;
+        cls.UpdatedAt = now;
+
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "CLASS_LOW_ENROLLMENT_DISMISSED",
+            EntityType = "CLASS",
+            EntityId = cls.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
+            NewValues = JsonSerializer.Serialize(new { lowEnrollmentDismissedAt = now }, ScmsJsonOptions.Default),
+            CreatedAt = now
+        });
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Dismissed low-enrollment warning for class {ClassId}", cls.Id);
 
         Class? detail = await _classRepository.GetByIdDetailAsync(cls.Id, ct);
         return ClassDetailDto.From(detail ?? cls, includeHealthInfo: true);
@@ -1090,9 +1145,162 @@ public class ClassService : IClassService
         return skipped;
     }
 
+    private async Task<HashSet<int>> ApplySessionOverridesAsync(
+        List<ScheduleSlotDto> slots,
+        Room defaultRoom,
+        Course course,
+        short? maxStudents,
+        string? openingHoursJson,
+        List<SessionOverrideRequest>? overrides,
+        CancellationToken ct)
+    {
+        foreach (ScheduleSlotDto slot in slots)
+        {
+            slot.RoomId = defaultRoom.Id;
+            slot.RoomName = defaultRoom.Name;
+        }
+
+        var usedRoomIds = new HashSet<int> { defaultRoom.Id };
+        if (overrides == null || overrides.Count == 0)
+        {
+            return usedRoomIds;
+        }
+
+        Dictionary<short, ScheduleSlotDto> slotBySeq = slots.ToDictionary(s => s.SeqNo);
+        var seenSeqs = new HashSet<short>();
+        var roomCache = new Dictionary<int, Room> { [defaultRoom.Id] = defaultRoom };
+
+        foreach (SessionOverrideRequest item in overrides)
+        {
+            if (!seenSeqs.Add(item.SeqNo))
+            {
+                throw new BusinessException($"Buổi #{item.SeqNo} bị khai báo trùng trong danh sách điều chỉnh.");
+            }
+
+            if (!slotBySeq.TryGetValue(item.SeqNo, out ScheduleSlotDto? slot))
+            {
+                throw new BusinessException($"Không tìm thấy buổi #{item.SeqNo} trong lịch dự kiến.");
+            }
+
+            if (item.StartTime.HasValue || item.EndTime.HasValue)
+            {
+                TimeOnly currentStart = TimeOnly.FromDateTime(slot.StartsAt + ScheduleTimeHelper.VietnamOffset);
+                TimeOnly currentEnd = TimeOnly.FromDateTime(slot.EndsAt + ScheduleTimeHelper.VietnamOffset);
+                TimeOnly newStart = item.StartTime ?? currentStart;
+                TimeOnly newEnd = item.EndTime ?? currentEnd;
+
+                if (newEnd <= newStart)
+                {
+                    throw new BusinessException($"Buổi #{item.SeqNo}: giờ kết thúc phải sau giờ bắt đầu.");
+                }
+
+                short isoDay = ScheduleTimeHelper.ToIsoDayOfWeek(slot.Date);
+                string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, [isoDay], newStart, newEnd);
+                if (openingError != null)
+                {
+                    throw new BusinessException($"Buổi #{item.SeqNo}: {openingError}");
+                }
+
+                slot.StartsAt = ScheduleTimeHelper.ToUtcFromVietnamLocal(slot.Date, newStart);
+                slot.EndsAt = ScheduleTimeHelper.ToUtcFromVietnamLocal(slot.Date, newEnd);
+            }
+
+            if (item.RoomId.HasValue && item.RoomId.Value != defaultRoom.Id)
+            {
+                int overrideRoomId = item.RoomId.Value;
+                if (!roomCache.TryGetValue(overrideRoomId, out Room? overrideRoom))
+                {
+                    overrideRoom = await _roomRepository.GetByIdDetailAsync(overrideRoomId, ct);
+                    if (overrideRoom == null)
+                    {
+                        throw new NotFoundException($"Buổi #{item.SeqNo}: không tìm thấy phòng với mã {overrideRoomId}.");
+                    }
+
+                    if (overrideRoom.Status != ActiveStatuses.Active)
+                    {
+                        throw new BusinessException($"Buổi #{item.SeqNo}: không thể xếp vào phòng '{overrideRoom.Name}' đã ngừng sử dụng.");
+                    }
+
+                    if (!overrideRoom.Sports.Any(s => s.Id == course.SportId))
+                    {
+                        throw new BusinessException($"Buổi #{item.SeqNo}: phòng '{overrideRoom.Name}' không phù hợp với môn học của khóa '{course.Name}'.");
+                    }
+
+                    if (maxStudents.HasValue && maxStudents.Value > overrideRoom.Capacity)
+                    {
+                        throw new BusinessException(
+                            $"Buổi #{item.SeqNo}: sĩ số tối đa ({maxStudents.Value}) vượt quá sức chứa của phòng '{overrideRoom.Name}' ({overrideRoom.Capacity}).");
+                    }
+
+                    roomCache[overrideRoomId] = overrideRoom;
+                }
+
+                slot.RoomId = overrideRoom.Id;
+                slot.RoomName = overrideRoom.Name;
+                usedRoomIds.Add(overrideRoom.Id);
+            }
+        }
+
+        return usedRoomIds;
+    }
+
+    private async Task<(List<Session> Occupied, List<RoomClosure> Closures)> LoadOccupancyAsync(
+        HashSet<int> usedRoomIds,
+        int coachId,
+        DateTime windowStart,
+        DateTime windowEnd,
+        CancellationToken ct,
+        int? excludeClassId = null)
+    {
+        var occupiedById = new Dictionary<int, Session>();
+        var closuresById = new Dictionary<int, RoomClosure>();
+        bool first = true;
+
+        foreach (int roomId in usedRoomIds)
+        {
+            IReadOnlyList<Session> occ = await _classRepository.GetOccupiedSessionsInRangeAsync(
+                roomId, first ? coachId : null, windowStart, windowEnd, excludeClassId, ct);
+            foreach (Session s in occ)
+            {
+                occupiedById[s.Id] = s;
+            }
+
+            IReadOnlyList<RoomClosure> cls = await _roomClosureRepository.GetActiveOverlappingAsync(
+                roomId, windowStart, windowEnd, ct);
+            foreach (RoomClosure c in cls)
+            {
+                closuresById[c.Id] = c;
+            }
+
+            first = false;
+        }
+
+        return (occupiedById.Values.ToList(), closuresById.Values.ToList());
+    }
+
+    private async Task SaveAndEnqueueEmailsAsync(IReadOnlyList<Notification> notifications, CancellationToken ct)
+    {
+        if (_emailQueue == null || notifications.Count == 0)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            return;
+        }
+
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            foreach (Notification n in notifications)
+            {
+                if (n.Id > 0)
+                {
+                    await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                }
+            }
+        }, ct);
+    }
+
     private static List<ScheduleConflictDto> DetectConflicts(
         IReadOnlyList<ScheduleSlotDto> slots,
-        int roomId,
         int coachId,
         IReadOnlyList<Session> occupied,
         IReadOnlyList<RoomClosure> closures)
@@ -1103,7 +1311,7 @@ public class ClassService : IClassService
         {
             foreach (RoomClosure closure in closures)
             {
-                if (slot.StartsAt < closure.EndsAt && slot.EndsAt > closure.StartsAt)
+                if (closure.RoomId == slot.RoomId && slot.StartsAt < closure.EndsAt && slot.EndsAt > closure.StartsAt)
                 {
                     string closureLabel = closure.ClosureType switch
                     {
@@ -1130,7 +1338,7 @@ public class ClassService : IClassService
                     continue;
                 }
 
-                if (existing.RoomId == roomId)
+                if (existing.RoomId == slot.RoomId)
                 {
                     conflicts.Add(new ScheduleConflictDto
                     {

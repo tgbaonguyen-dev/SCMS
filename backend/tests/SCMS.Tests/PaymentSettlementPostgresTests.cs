@@ -85,12 +85,12 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
         Assert.Equal(HttpStatusCode.OK, reviews.StatusCode);
         JsonElement list = await reviews.Content.ReadFromJsonAsync<JsonElement>();
         JsonElement item = list.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetInt32() == replacement);
-        Assert.Equal(90000, item.GetProperty("receivedAmount").GetInt64());
+        Assert.Equal(70000, item.GetProperty("receivedAmount").GetInt64());
         using var refund = await StaffRequestAsync(token, "/api/refunds", new
         {
             sourceType = "ENROLLMENT",
             sourceId = replacement,
-            amount = 90000,
+            amount = 70000,
             transferDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)),
             referenceCode = "FT8211",
             note = "Cancelled target class"

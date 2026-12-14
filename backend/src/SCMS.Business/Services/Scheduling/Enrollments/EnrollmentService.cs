@@ -380,15 +380,20 @@ public class EnrollmentService : IEnrollmentService
             foreach (Order order in enrollment.OrderEnrollments.Where(o => o.Status == OrderStatuses.Pending))
             {
                 order.Status = OrderStatuses.Cancelled;
+                if (!string.IsNullOrWhiteSpace(order.ProviderRef))
+                {
+                    order.QrCancelPending = true;
+                }
             }
         }
         else
         {
             // BR-5 (updated): ENROLLED cancellation before the first session releases the seat immediately.
-            // Paid enrollments cancelled at least policy.member_cancel_refund_hours (default 24h) before the first session
-            // move to AWAITING_REFUND (100% manual refund via Needs Action); late cancellations (< cutoff) or free classes
+            // Paid enrollments (including resolved late-payment orders and transferred-in enrollments) cancelled
+            // at least policy.member_cancel_refund_hours (default 24h) before the first session move to
+            // AWAITING_REFUND (manual refund via Needs Action); late cancellations (< cutoff) or free classes
             // move directly to CANCELLED with no refund.
-            bool hasPaidOrder = enrollment.OrderEnrollments.Any(o => o.Status == OrderStatuses.Paid);
+            bool hasPaidOrder = await _enrollmentRepository.HasRecognizedPaymentInChainAsync(enrollment.Id, ct);
             int refundMinHours = await _classRepository.GetSettingIntAsync("policy.member_cancel_refund_hours", 24, ct);
             bool eligibleForRefund = hasPaidOrder &&
                 (!firstSessionStart.HasValue || firstSessionStart.Value >= now.AddHours(refundMinHours));
@@ -514,12 +519,12 @@ public class EnrollmentService : IEnrollmentService
             if (choice == "REFUND")
             {
                 enrollment.Status = EnrollmentStatuses.AwaitingRefund;
-                if (isManager)
+                if (_currentUser.RoleCode != RoleCodes.Member)
                 {
                     _enrollmentRepository.AddAuditLog(new AuditLog
                     {
                         ActorId = _currentUser.UserId,
-                        Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                        Action = isManager ? "CANCELLED_CLASS_DECISION_BY_MANAGER" : "CANCELLED_CLASS_CHOICE_ON_BEHALF",
                         EntityType = "ENROLLMENT",
                         EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
                         EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),
@@ -610,12 +615,12 @@ public class EnrollmentService : IEnrollmentService
                 _enrollmentRepository.AddOrder(diffOrder);
             }
 
-            if (isManager)
+            if (_currentUser.RoleCode != RoleCodes.Member)
             {
                 _enrollmentRepository.AddAuditLog(new AuditLog
                 {
                     ActorId = _currentUser.UserId,
-                    Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                    Action = isManager ? "CANCELLED_CLASS_DECISION_BY_MANAGER" : "CANCELLED_CLASS_CHOICE_ON_BEHALF",
                     EntityType = "ENROLLMENT",
                     EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
                     EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),

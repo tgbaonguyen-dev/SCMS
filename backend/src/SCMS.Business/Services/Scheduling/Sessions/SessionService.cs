@@ -8,6 +8,7 @@ using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Notifications;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Scheduling;
@@ -34,6 +35,7 @@ public class SessionService : ISessionService
     private readonly IValidator<SubstituteCoachRequest> _substituteValidator;
     private readonly ILogger<SessionService> _logger;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly INotificationEmailQueue? _emailQueue;
 
     public SessionService(
         ISessionRepository sessionRepository,
@@ -47,7 +49,8 @@ public class SessionService : ISessionService
         IValidator<CancelSessionRequest> cancelValidator,
         IValidator<SubstituteCoachRequest> substituteValidator,
         ILogger<SessionService> logger,
-        IPermissionChecker? permissionChecker = null)
+        IPermissionChecker? permissionChecker = null,
+        INotificationEmailQueue? emailQueue = null)
     {
         _sessionRepository = sessionRepository;
         _classRepository = classRepository;
@@ -61,6 +64,7 @@ public class SessionService : ISessionService
         _substituteValidator = substituteValidator;
         _logger = logger;
         _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
+        _emailQueue = emailQueue;
     }
 
     public async Task<IReadOnlyList<SessionCalendarItemDto>> GetCalendarAsync(
@@ -228,7 +232,7 @@ public class SessionService : ISessionService
             content = content + $" Lý do: {request.Reason.Trim()}";
         }
 
-        NotifyParticipants(
+        List<Notification> notifications = NotifyParticipants(
             session,
             "SESSION_RESCHEDULED",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã đổi lịch/phòng",
@@ -247,7 +251,7 @@ public class SessionService : ISessionService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(notifications, ct);
 
         _logger.LogInformation(
             "Rescheduled session {SessionId} to room {RoomId} at {StartsAt} (emergency={IsEmergency})",
@@ -285,7 +289,7 @@ public class SessionService : ISessionService
         session.CancelReason = request.Reason.Trim();
         session.IsEmergency = request.IsEmergency;
 
-        NotifyParticipants(
+        List<Notification> notifications = NotifyParticipants(
             session,
             "SESSION_CANCELLED",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã bị hủy",
@@ -304,7 +308,7 @@ public class SessionService : ISessionService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(notifications, ct);
 
         _logger.LogInformation("Cancelled session {SessionId} (emergency={IsEmergency})", id, request.IsEmergency);
 
@@ -354,7 +358,7 @@ public class SessionService : ISessionService
         session.CoachId = subCoach.Id;
         session.IsSubstitute = !isReturningMainCoach;
 
-        NotifyParticipants(
+        List<Notification> notifications = NotifyParticipants(
             session,
             "SESSION_SUBSTITUTE_COACH",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đổi HLV dạy thay",
@@ -374,7 +378,7 @@ public class SessionService : ISessionService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(notifications, ct);
 
         _logger.LogInformation("Assigned substitute coach {CoachId} to session {SessionId}", subCoach.Id, id);
 
@@ -393,7 +397,7 @@ public class SessionService : ISessionService
         }
     }
 
-    private void NotifyParticipants(
+    private List<Notification> NotifyParticipants(
         Session session,
         string eventType,
         string title,
@@ -414,7 +418,7 @@ public class SessionService : ISessionService
             recipients.Add(extraRecipientId.Value);
         }
 
-        var notifications = recipients.Distinct().Select(uid => new Notification
+        List<Notification> notifications = recipients.Distinct().Select(uid => new Notification
         {
             UserId = uid,
             EventType = eventType,
@@ -422,8 +426,30 @@ public class SessionService : ISessionService
             Content = content,
             Link = memberIds.Contains(uid) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
             CreatedAt = now
-        });
+        }).ToList();
 
         _sessionRepository.AddNotifications(notifications);
+        return notifications;
+    }
+
+    private async Task SaveAndEnqueueEmailsAsync(IReadOnlyList<Notification> notifications, CancellationToken ct)
+    {
+        if (_emailQueue == null || notifications.Count == 0)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            return;
+        }
+
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            foreach (Notification n in notifications)
+            {
+                if (n.Id > 0)
+                {
+                    await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                }
+            }
+        }, ct);
     }
 }

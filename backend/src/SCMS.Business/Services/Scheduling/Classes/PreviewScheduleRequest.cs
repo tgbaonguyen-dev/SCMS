@@ -9,4 +9,13 @@ public class PreviewScheduleRequest
     public List<short> DaysOfWeek { get; set; } = [];
     public TimeOnly StartTime { get; set; }
     public TimeOnly EndTime { get; set; }
+    public List<SessionOverrideRequest>? SessionOverrides { get; set; }
+}
+
+public class SessionOverrideRequest
+{
+    public short SeqNo { get; set; }
+    public int? RoomId { get; set; }
+    public TimeOnly? StartTime { get; set; }
+    public TimeOnly? EndTime { get; set; }
 }

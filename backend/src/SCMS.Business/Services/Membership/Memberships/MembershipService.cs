@@ -218,16 +218,26 @@ public class MembershipService : IMembershipService
                 throw new BusinessException("Chỉ được cộng bù ngày cho gói đang hiệu lực hoặc chờ hiệu lực.");
             }
 
-            DateOnly oldEndDate = membership.EndDate;
-            // UC16: manual compensation is explicitly allowed to exceed the 180-day purchase cap.
-            membership.EndDate = membership.EndDate.AddDays(request.AddedDays);
-            membership.ExpiryRemindedAt = null;
-
-            // Shift all queued PENDING_START / PENDING_PAYMENT memberships forward by addedDays so dates remain contiguous.
+            // UC16: always add compensation days to the last active/pending_start membership in the member's chain.
             List<SCMS.Domain.Entities.Membership> queued = await _membershipRepository.GetQueuedAfterAsync(
-                membership.MemberId, oldEndDate, excludeId: membership.Id, innerCt);
+                membership.MemberId, membership.EndDate, excludeId: membership.Id, innerCt);
 
-            foreach (SCMS.Domain.Entities.Membership next in queued)
+            SCMS.Domain.Entities.Membership target = queued
+                .Where(m => m.Status == MembershipStatuses.PendingStart)
+                .OrderByDescending(m => m.EndDate)
+                .FirstOrDefault() ?? membership;
+
+            DateOnly oldEndDate = target.EndDate;
+            // UC16: manual compensation is explicitly allowed to exceed the 180-day purchase cap.
+            target.EndDate = target.EndDate.AddDays(request.AddedDays);
+            target.ExpiryRemindedAt = null;
+
+            // Shift any unpaid PENDING_PAYMENT memberships queued after the chain tail so dates stay contiguous.
+            List<SCMS.Domain.Entities.Membership> pendingPaymentAfterTail = queued
+                .Where(m => m.Status == MembershipStatuses.PendingPayment && m.StartDate >= oldEndDate)
+                .ToList();
+
+            foreach (SCMS.Domain.Entities.Membership next in pendingPaymentAfterTail)
             {
                 next.StartDate = next.StartDate.AddDays(request.AddedDays);
                 next.EndDate = next.EndDate.AddDays(request.AddedDays);
@@ -237,7 +247,7 @@ public class MembershipService : IMembershipService
             DateTime now = DateTime.UtcNow;
             _membershipRepository.AddAdjustment(new MembershipAdjustment
             {
-                MembershipId = membership.Id,
+                MembershipId = target.Id,
                 Days = request.AddedDays,
                 Reason = request.Reason.Trim(),
                 AdjustedBy = _currentUser.UserId,
@@ -246,10 +256,10 @@ public class MembershipService : IMembershipService
 
             _membershipRepository.AddNotification(new Notification
             {
-                UserId = membership.MemberId,
+                UserId = target.MemberId,
                 EventType = "MEMBERSHIP_DAYS_ADJUSTED",
                 Title = $"Gói thành viên được cộng bù {request.AddedDays} ngày",
-                Content = $"Gói của bạn đã được gia hạn đến ngày {membership.EndDate:dd/MM/yyyy}. Lý do: {request.Reason.Trim()}",
+                Content = $"Gói của bạn đã được gia hạn đến ngày {target.EndDate:dd/MM/yyyy}. Lý do: {request.Reason.Trim()}",
                 Link = "/member/memberships",
                 CreatedAt = now
             });
@@ -259,9 +269,9 @@ public class MembershipService : IMembershipService
                 ActorId = _currentUser.UserId,
                 Action = "MEMBERSHIP_DAYS_ADJUSTED",
                 EntityType = "MEMBERSHIP",
-                EntityId = membership.Id.ToString(CultureInfo.InvariantCulture),
+                EntityId = target.Id.ToString(CultureInfo.InvariantCulture),
                 OldValues = JsonSerializer.Serialize(new { endDate = oldEndDate }, ScmsJsonOptions.Default),
-                NewValues = JsonSerializer.Serialize(new { endDate = membership.EndDate, addedDays = request.AddedDays, shiftedQueuedCount = queued.Count }, ScmsJsonOptions.Default),
+                NewValues = JsonSerializer.Serialize(new { endDate = target.EndDate, addedDays = request.AddedDays, shiftedPendingPaymentCount = pendingPaymentAfterTail.Count }, ScmsJsonOptions.Default),
                 Reason = request.Reason.Trim(),
                 CreatedAt = now
             });
@@ -269,10 +279,10 @@ public class MembershipService : IMembershipService
             await _unitOfWork.SaveChangesAsync(innerCt);
 
             _logger.LogInformation(
-                "Adjusted membership {MembershipId} by +{Days} days (shifted {QueuedCount} queued plans)",
-                membership.Id, request.AddedDays, queued.Count);
+                "Adjusted tail membership {MembershipId} by +{Days} days (shifted {QueuedCount} pending payment plans)",
+                target.Id, request.AddedDays, pendingPaymentAfterTail.Count);
 
-            result = MembershipItemDto.From(membership);
+            result = MembershipItemDto.From(target);
         }, ct);
 
         return result;

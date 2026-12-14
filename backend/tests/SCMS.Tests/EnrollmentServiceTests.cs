@@ -394,6 +394,11 @@ public class EnrollmentServiceTests
         public Task<SCMS.Domain.Entities.Membership?> GetMemberActiveMembershipAsync(int memberId, CancellationToken ct = default) => Task.FromResult<SCMS.Domain.Entities.Membership?>(null);
         public Task<IReadOnlyList<Enrollment>> GetMemberAwaitingChoiceEnrollmentsAsync(int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Enrollment>>([]);
         public Task<IReadOnlyList<Session>> GetCoachSessionsAsync(int coachId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
+        public Task<bool> HasRecognizedPaymentInChainAsync(int enrollmentId, CancellationToken ct = default)
+            => Task.FromResult(Enrollment != null && Enrollment.OrderEnrollments.Any(o =>
+                o.PaidAt != null ||
+                o.Status == OrderStatuses.Paid ||
+                (o.Status == OrderStatuses.Resolved && (o.Resolution == "ACCEPTED" || o.Resolution == "TRANSFERRED"))));
         public void Add(Enrollment enrollment) => enrollment.Id = 77;
         public void AddOrder(Order order) { order.Id = 88; Orders.Add(order); }
         public void AddNotification(Notification notification) => Notifications.Add(notification);
