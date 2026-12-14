@@ -85,6 +85,7 @@ interface MemberTrainingClass {
   roomName: string
   scheduleLabel: string
   status: 'IN_PROGRESS' | 'UPCOMING' | 'COMPLETED'
+  /** True while the first session has not started yet, so the enrollment can still be cancelled. */
   daysLeftToReview: number
   attendances: ClassAttendanceRow[]
   plans: ClassPlanCard[]
@@ -405,6 +406,13 @@ function mapSummaryToTrainingPatch(
  */
 export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassDetailPageProps) {
   const { enrollments, todoItems } = useMemberPortal()
+  // Read from the current enrolments on every render: a card keeps its old copy of other fields, but whether the class
+  // can still be cancelled must follow the schedule (it changes when the class starts or the enrolment is cancelled).
+  const notStartedClassIds = useMemo(
+    () => new Set(enrollments.filter((e) => e.status === 'Enrolled' && !e.hasStarted).map((e) => e.classId)),
+    [enrollments],
+  )
+  const isNotStarted = (cls: MemberTrainingClass) => cls.status !== 'COMPLETED' && notStartedClassIds.has(cls.id)
   const { showToast } = useToast()
 
   const [classes, setClasses] = useState<MemberTrainingClass[]>(() =>
@@ -695,8 +703,8 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StatusDot
-                  tone={isCompleted ? 'muted' : 'success'}
-                  label={isCompleted ? 'Đã kết thúc' : 'Đang học'}
+                  tone={isCompleted ? 'muted' : isNotStarted(cls) ? 'info' : 'success'}
+                  label={isCompleted ? 'Đã kết thúc' : isNotStarted(cls) ? 'Chưa khai giảng' : 'Đang học'}
                   className="shrink-0 whitespace-nowrap"
                 />
                 <div className="flex shrink-0 items-center gap-2">
@@ -728,6 +736,24 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                 <p className="mt-1 font-sans text-[12.5px] tabular-nums text-text-secondary">
                   Coach {cls.coachName} · {cls.scheduleLabel} · {cls.roomName}
                 </p>
+                {isNotStarted(cls) ? (
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
+                      Lớp chưa khai giảng nên vẫn hủy được. Đăng ký đã thanh toán và hủy đủ sớm (theo thời hạn
+                      trung tâm cấu hình, mặc định 24 giờ trước buổi đầu tiên) được hoàn 100%.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onNavigate(ROUTES.MEMBER.SCHEDULE)
+                      }}
+                    >
+                      HỦY ĐĂNG KÝ TẠI LỊCH HỌC
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             </motion.div>
           )

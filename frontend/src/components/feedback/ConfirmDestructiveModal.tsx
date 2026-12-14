@@ -11,6 +11,8 @@ export interface ConfirmDestructiveModalProps {
   confirmLabel: string
   cancelLabel?: string
   tone?: 'danger' | 'primary'
+  /** A request is in flight: the dialog cannot be closed or confirmed again until it ends. */
+  busy?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -27,6 +29,7 @@ export function ConfirmDestructiveModal({
   confirmLabel,
   cancelLabel = 'QUAY LẠI',
   tone = 'danger',
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDestructiveModalProps) {
@@ -34,7 +37,7 @@ export function ConfirmDestructiveModal({
     <Dialog.Root
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onCancel()
+        if (!nextOpen && !busy) onCancel()
       }}
     >
       <Dialog.Portal>
@@ -70,18 +73,20 @@ export function ConfirmDestructiveModal({
             ) : null}
 
             <div className="flex flex-wrap items-center justify-end gap-[10px] border-t border-white/[0.08] pt-[16px]">
-              <Button type="button" variant="secondary" onClick={onCancel}>
+              <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
                 {cancelLabel}
               </Button>
               {tone === 'primary' ? (
-                <Button type="button" variant="primary" onClick={onConfirm}>
+                <Button type="button" variant="primary" disabled={busy} onClick={onConfirm}>
                   {confirmLabel}
                 </Button>
               ) : (
                 <button
                   type="button"
                   onClick={onConfirm}
-                  className="inline-flex h-[44px] cursor-pointer items-center justify-center rounded-[3px] bg-status-danger px-[20px] font-sans text-[12px] font-semibold tracking-[0.36px] text-white uppercase transition-opacity hover:opacity-90"
+                  disabled={busy}
+                  aria-busy={busy}
+                  className="inline-flex h-[44px] cursor-pointer items-center justify-center rounded-[3px] bg-status-danger px-[20px] font-sans text-[12px] font-semibold tracking-[0.36px] text-white uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {confirmLabel}
                 </button>
