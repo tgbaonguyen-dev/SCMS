@@ -9,6 +9,7 @@ import { TableActionGroup, TableIconAction } from '@/components/management/Manag
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { ListRowsSkeleton } from '@/components/ui/Skeleton'
+import { RefundHistoryPanel } from '@/features/payments/components/RefundHistoryPanel'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getNeedsActionQueueApi,
@@ -51,8 +52,13 @@ function getTypeMeta(type: NeedsActionItemType): {
   }
 }
 
-function formatNeedsActionReason(reason: string): string {
+function formatNeedsActionReason(reason: string, type?: NeedsActionItemType): string {
   const key = reason.trim().toUpperCase()
+  // The queue labels every enrollment awaiting a refund CLASS_CANCELLED, including enrollments a member cancelled
+  // early enough to be refunded, so the cause is not stated for those rows.
+  if (type === 'PENDING_REFUND' && (key === 'CLASS_CANCELLED' || key === 'AWAITING_REFUND')) {
+    return 'Đăng ký đang chờ hoàn tiền 100% (trung tâm hủy lớp hoặc học viên hủy đủ thời hạn hoàn tiền).'
+  }
   switch (key) {
     case 'AMOUNT_MISMATCH':
       return 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.'
@@ -91,6 +97,8 @@ export function ReceptionNeedsActionPage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const [processingId, setProcessingId] = useState<number | null>(null)
+  // Bumped after a refund is recorded so the refund history reloads from the server.
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
 
   // Transfer Class Modal state
   const [transferTarget, setTransferTarget] = useState<NeedsActionItemDto | null>(null)
@@ -223,6 +231,7 @@ export function ReceptionNeedsActionPage({
         },
       )
       removeFromQueueLocally(refundTarget)
+      setHistoryRefreshKey((key) => key + 1)
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
@@ -346,7 +355,7 @@ export function ReceptionNeedsActionPage({
                           </span>
                         </p>
                         <p className="break-words font-sans text-[13px] text-amber-300">
-                          {formatNeedsActionReason(item.reason)}
+                          {formatNeedsActionReason(item.reason, item.type)}
                         </p>
                       </div>
 
@@ -390,7 +399,7 @@ export function ReceptionNeedsActionPage({
                                 setRefundTarget(item)
                                 setRefundAmount(String(item.receivedAmount))
                                 setRefundReferenceCode('')
-                                setRefundReason(formatNeedsActionReason(item.reason))
+                                setRefundReason(formatNeedsActionReason(item.reason, item.type))
                                 setErrorMsg(null)
                               }}
                             />
@@ -403,6 +412,14 @@ export function ReceptionNeedsActionPage({
               )
             })}
           </div>
+        )}
+
+        {/* Recorded refunds: separate from the queue above, which only holds refunds still waiting to be recorded. */}
+        {canRecordRefund && (
+          <RefundHistoryPanel
+            refreshKey={historyRefreshKey}
+            description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."
+          />
         )}
 
         {/* Transfer Class Modal */}
@@ -546,7 +563,12 @@ export function ReceptionNeedsActionPage({
               </label>
 
               <div className="flex justify-end gap-[10px]">
-                <Button type="button" variant="secondary" onClick={() => setRefundTarget(null)}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={processingId === refundTarget.id}
+                  onClick={() => setRefundTarget(null)}
+                >
                   Hủy
                 </Button>
                 <Button
