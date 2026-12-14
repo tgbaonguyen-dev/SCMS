@@ -240,9 +240,10 @@ public class GeminiAiClient : IAiClient
             "SAFETY & GROUNDING RULES:",
             "1. Ground exercises in the attached official coaching manuals and general U.S. HHS physical activity guidelines.",
             "2. Structure the session logically: warm-up (khởi động), main technical drills (kỹ thuật trọng tâm), conditioning/accessory (bổ trợ), and cool-down (giãn cơ).",
-            "3. Match intensity strictly to the course level (BASIC, INTERMEDIATE, ADVANCED). Never give medical diagnoses or unsafe loads.",
-            "4. For every exercise, fill sourceReference with the exact manual name and topic/section you drew from.",
-            "5. Return 4 to 6 concise, practical exercises in the required JSON schema."
+            "3. Match intensity strictly to the target level (BASIC, INTERMEDIATE, ADVANCED), age group, and time of day (morning needs gradual joint activation; evening needs calmer cool-down).",
+            "4. For every exercise, fill sourceReference with the exact manual name and section, targetAudience with who it fits, and suitabilityReason explaining why the load/drill fits this audience.",
+            "5. Avoid repeating exercises listed under 'Recently suggested exercises' so each plan stays fresh and varied.",
+            "6. Return the exact requested number of practical exercises (default 5; follow any explicit count in the coach note) in the required JSON schema."
         ]);
     }
 
@@ -254,8 +255,18 @@ public class GeminiAiClient : IAiClient
         var lines = new List<string>
         {
             $"Sport: {englishSportName} ({request.SportName})",
-            $"Course level: {request.Level}"
+            $"Target level: {request.Level}",
+            $"Age group (anonymized): {request.AgeGroup}",
+            $"Session time slot: {request.TimeSlot}",
+            $"Session focus: {request.SessionFocus}",
+            $"Requested exercise count: {request.ExerciseCount}"
         };
+
+        if (request.RecentExerciseNames.Count > 0)
+        {
+            lines.Add("Recently suggested exercises for this class (do NOT repeat these exact drills): " +
+                string.Join(", ", request.RecentExerciseNames.Take(15)));
+        }
 
         if (!string.IsNullOrWhiteSpace(request.LearningOutcomes))
         {
@@ -387,9 +398,11 @@ public class GeminiAiClient : IAiClient
                                 setsReps = new { type = "string", description = "Số hiệp, số lần hoặc thời lượng (ví dụ: 4 hiệp x 10 lần hoặc 10 phút)." },
                                 difficulty = new { type = "string", description = "Mức độ: Dễ, Trung bình hoặc Khó." },
                                 notes = new { type = "string", description = "Hướng dẫn kỹ thuật ngắn gọn và lưu ý an toàn." },
-                                sourceReference = new { type = "string", description = "Tên giáo trình và mục tham khảo (ví dụ: FIVB Coaches Manual Level I - Passing Drills)." }
+                                sourceReference = new { type = "string", description = "Tên giáo trình và mục tham khảo (ví dụ: FIVB Coaches Manual Level I - Passing Drills)." },
+                                targetAudience = new { type = "string", description = "Đối tượng phù hợp (ví dụ: Cơ bản · Trung niên 36-55t · Ca tối)." },
+                                suitabilityReason = new { type = "string", description = "Giải thích ngắn vì sao bài tập và cường độ phù hợp với trình độ, độ tuổi và khung giờ này." }
                             },
-                            required = new[] { "name", "setsReps", "difficulty", "notes", "sourceReference" }
+                            required = new[] { "name", "setsReps", "difficulty", "notes", "sourceReference", "targetAudience", "suitabilityReason" }
                         }
                     }
                 },

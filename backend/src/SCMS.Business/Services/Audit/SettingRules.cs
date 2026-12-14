@@ -25,7 +25,8 @@ internal static class SettingRules
         ["policy.modify_session_min_hours"] = (0, 72),
         ["training.review_window_days"] = (1, 60),
         ["training.coach_rating_min_reviews"] = (1, 20),
-        ["ai.daily_limit_per_coach"] = (1, 100)
+        ["ai.daily_limit_per_coach"] = (1, 100),
+        ["ai.daily_limit_global"] = (1, 500)
     };
 
     public static (int Min, int Max)? GetRange(string key)
@@ -40,6 +41,7 @@ internal static class SettingRules
                 throw Invalid(key, $"Giá trị phải là số nguyên từ {range.Min} đến {range.Max}.");
             return;
         }
+        if (key == "ai.enabled" && (value == "true" || value == "false")) return;
         if (key == "training.attendance_cutoff_time" && IsTime(value)) return;
         if (key == "center.opening_hours")
         {

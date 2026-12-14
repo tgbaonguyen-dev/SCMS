@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
@@ -478,10 +479,23 @@ public class TrainingExtendedService : ITrainingExtendedService
         CreateAiRecommendationRequest request,
         CancellationToken ct = default)
     {
+        // Manager AI kill-switch (G17 setting: ai.enabled).
+        string? aiEnabledRaw = await _classRepository.GetSettingStringAsync("ai.enabled", ct);
+        if (string.Equals(aiEnabledRaw, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BusinessException("Chức năng gợi ý AI hiện đang bị tạm tắt bởi Quản lý trung tâm.");
+        }
+
         // UC49 data table: optional extra prompt is capped at 500 characters.
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt) && request.ExtraPrompt.Trim().Length > 500)
         {
             throw new BusinessException("Yêu cầu thêm không được vượt quá 500 ký tự.");
+        }
+
+        int exerciseCount = request.ExerciseCount ?? 5;
+        if (exerciseCount < 3 || exerciseCount > 10)
+        {
+            throw new BusinessException("Số bài tập gợi ý phải từ 3 đến 10.");
         }
 
         AiQuotaDto quota = await GetAiQuotaAsync(ct);
@@ -490,15 +504,16 @@ public class TrainingExtendedService : ITrainingExtendedService
             throw new RateLimitException($"Đã hết hạn mức {quota.DailyLimit} lượt gợi ý AI trong ngày. Bạn có thể dùng lại sau 00:00.");
         }
 
-        // Extra protection for a single shared Gemini API key: cap total daily calls across all coaches.
-        if (_geminiOptions.MaxRequestsPerDay > 0)
+        // Global daily AI cap across all coaches (G17 setting: ai.daily_limit_global, fallback GeminiOptions).
+        int globalLimit = await ResolveGlobalDailyLimitAsync(ct);
+        if (globalLimit > 0)
         {
             DateTime todayStartUtc = ScheduleTimeHelper.VietnamDayStartUtc(ScheduleTimeHelper.TodayVietnam());
             int totalToday = await _extendedRepository.CountAllAiRequestsSinceAsync(todayStartUtc, ct);
-            if (totalToday >= _geminiOptions.MaxRequestsPerDay)
+            if (totalToday >= globalLimit)
             {
                 throw new RateLimitException(
-                    $"Hệ thống đã chạm trần {_geminiOptions.MaxRequestsPerDay} lượt AI trong ngày để bảo vệ hạn mức API key. Vui lòng thử lại vào ngày mai.");
+                    $"Hệ thống đã chạm trần {globalLimit} lượt AI trong ngày để bảo vệ hạn mức API key. Vui lòng thử lại vào ngày mai.");
             }
         }
 
@@ -506,6 +521,11 @@ public class TrainingExtendedService : ITrainingExtendedService
         if (cls == null)
         {
             throw new NotFoundException($"Không tìm thấy lớp học với mã {request.ClassId}.");
+        }
+
+        if (cls.Status != ClassStatuses.Open && cls.Status != ClassStatuses.Ongoing)
+        {
+            throw new BusinessException("Chỉ có thể tạo gợi ý AI cho lớp đang mở đăng ký (OPEN) hoặc đang học (ONGOING).");
         }
 
         if (_currentUser.RoleCode == RoleCodes.Coach && cls.CoachId != _currentUser.UserId)
@@ -554,6 +574,11 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
         else if (scope == "CLASS")
         {
+            if (cls.Enrollments.Count == 0)
+            {
+                throw new BusinessException("Lớp chưa có học viên nào đăng ký, không thể tạo gợi ý AI.");
+            }
+
             // UC49: only data of members who gave aiConsent is used for the class context.
             var consentedIds = new HashSet<int>();
             foreach (Enrollment enrollment in cls.Enrollments)
@@ -565,7 +590,7 @@ public class TrainingExtendedService : ITrainingExtendedService
             }
 
             // UC49 exception 2: nobody in the class consented, so no recommendation is created and no quota is used.
-            if (cls.Enrollments.Count > 0 && consentedIds.Count == 0)
+            if (consentedIds.Count == 0)
             {
                 throw new BusinessException("Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI.");
             }
@@ -608,13 +633,21 @@ public class TrainingExtendedService : ITrainingExtendedService
             .ToList();
 
         string sportName = cls.Course.Sport?.Name ?? "Thể thao";
-        string courseLevel = cls.Course.Level ?? CourseLevels.Basic;
+        string targetLevel = NormalizeLevel(request.TargetLevel, cls.Course.Level ?? CourseLevels.Basic);
+        string ageGroup = ResolveAgeGroup(request.AgeGroup, cls.Enrollments, targetMemberId);
+        string timeSlot = ResolveTimeSlot(request.TimeSlot, cls.StartTime);
+        string sessionFocus = NormalizeSessionFocus(request.SessionFocus);
+        List<string> recentExerciseNames = await GetRecentExerciseNamesAsync(cls.Id, ct);
 
         // Anonymized snapshot — strictly zero PII, zero PAR-Q+, zero vitals (FR-5.7 / NFR-4).
         var anonymizedContext = new
         {
             sport = sportName,
-            level = courseLevel,
+            level = targetLevel,
+            ageGroup,
+            timeSlot,
+            sessionFocus,
+            exerciseCount,
             standardSessions = cls.Course.StandardSessions,
             learningOutcomes = cls.Course.LearningOutcome,
             syllabus = cls.Course.Syllabus,
@@ -629,11 +662,16 @@ public class TrainingExtendedService : ITrainingExtendedService
         var aiRequest = new AiExerciseRequest
         {
             SportName = sportName,
-            Level = courseLevel,
+            Level = targetLevel,
+            AgeGroup = ageGroup,
+            TimeSlot = timeSlot,
+            SessionFocus = sessionFocus,
+            ExerciseCount = exerciseCount,
             CourseSyllabus = cls.Course.Syllabus,
             LearningOutcomes = cls.Course.LearningOutcome,
             TrainingGoal = scrubbedGoal,
             ExtraPrompt = scrubbedExtraPrompt,
+            RecentExerciseNames = recentExerciseNames,
             RecentSessions = scrubbedSessions,
             ClassSummary = classSummary,
             LatestBodyMetrics = bodyMetrics
@@ -664,14 +702,14 @@ public class TrainingExtendedService : ITrainingExtendedService
                 throw new RateLimitException($"Đã hết hạn mức {freshQuota.DailyLimit} lượt gợi ý AI trong ngày. Bạn có thể dùng lại sau 00:00.");
             }
 
-            if (_geminiOptions.MaxRequestsPerDay > 0)
+            if (globalLimit > 0)
             {
                 DateTime todayStartUtc = ScheduleTimeHelper.VietnamDayStartUtc(ScheduleTimeHelper.TodayVietnam());
                 int totalToday = await _extendedRepository.CountAllAiRequestsSinceAsync(todayStartUtc, innerCt);
-                if (totalToday >= _geminiOptions.MaxRequestsPerDay)
+                if (totalToday >= globalLimit)
                 {
                     throw new RateLimitException(
-                        $"Hệ thống đã chạm trần {_geminiOptions.MaxRequestsPerDay} lượt AI trong ngày để bảo vệ hạn mức API key. Vui lòng thử lại vào ngày mai.");
+                        $"Hệ thống đã chạm trần {globalLimit} lượt AI trong ngày để bảo vệ hạn mức API key. Vui lòng thử lại vào ngày mai.");
                 }
             }
 
@@ -718,6 +756,28 @@ public class TrainingExtendedService : ITrainingExtendedService
         rec.Result = JsonSerializer.Serialize(suggestions, ScmsJsonOptions.Default);
         rec.CountsTowardLimit = true;
         rec.CompletedAt = DateTime.UtcNow;
+
+        // Manager visibility: PII-free audit log for AI usage.
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "AI_RECOMMENDATION_CREATED",
+            EntityType = "AI_RECOMMENDATION",
+            EntityId = rec.Id.ToString(CultureInfo.InvariantCulture),
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
+            NewValues = JsonSerializer.Serialize(new
+            {
+                classId = cls.Id,
+                scope,
+                targetLevel,
+                ageGroup,
+                timeSlot,
+                sessionFocus,
+                exerciseCount = suggestions.Count
+            }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("Generated AI recommendation {RecId} for class {ClassId}", rec.Id, cls.Id);
@@ -840,6 +900,20 @@ public class TrainingExtendedService : ITrainingExtendedService
         // Record which plan this AI recommendation was applied to for coach history visibility.
         recommendation.AppliedPlanId = savedPlan.Id;
         recommendation.AppliedAt = DateTime.UtcNow;
+        _classRepository.AddAuditLog(new AuditLog
+        {
+            ActorId = _currentUser.UserId,
+            Action = "AI_RECOMMENDATION_APPLIED",
+            EntityType = "AI_RECOMMENDATION",
+            EntityId = recommendation.Id.ToString(CultureInfo.InvariantCulture),
+            NewValues = JsonSerializer.Serialize(new
+            {
+                classId = recommendation.ClassId,
+                planId = savedPlan.Id
+            }, ScmsJsonOptions.Default),
+            CreatedAt = DateTime.UtcNow
+        });
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         return savedPlan;
@@ -1104,5 +1178,157 @@ public class TrainingExtendedService : ITrainingExtendedService
         {
             throw new BusinessException("Chỉ được sửa hoặc xóa chỉ số cơ thể trong vòng 24 giờ sau khi ghi nhận.");
         }
+    }
+
+    private async Task<int> ResolveGlobalDailyLimitAsync(CancellationToken ct)
+    {
+        int fallback = _geminiOptions.MaxRequestsPerDay > 0 ? _geminiOptions.MaxRequestsPerDay : 100;
+        return await _classRepository.GetSettingIntAsync("ai.daily_limit_global", fallback, ct);
+    }
+
+    private static string NormalizeLevel(string? requested, string defaultLevel)
+    {
+        string value = string.IsNullOrWhiteSpace(requested) ? defaultLevel : requested.Trim().ToUpperInvariant();
+        return value is "BASIC" or "INTERMEDIATE" or "ADVANCED" ? value : defaultLevel;
+    }
+
+    private static string NormalizeSessionFocus(string? requested)
+    {
+        if (string.IsNullOrWhiteSpace(requested))
+        {
+            return "BALANCED";
+        }
+
+        string value = requested.Trim().ToUpperInvariant();
+        return value is "BALANCED" or "TECHNIQUE" or "CONDITIONING" or "RECOVERY" ? value : "BALANCED";
+    }
+
+    private static string ResolveTimeSlot(string? requested, TimeOnly startTime)
+    {
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            string value = requested.Trim().ToUpperInvariant();
+            if (value is "MORNING" or "AFTERNOON" or "EVENING")
+            {
+                return value;
+            }
+        }
+
+        if (startTime.Hour < 12)
+        {
+            return "MORNING";
+        }
+
+        if (startTime.Hour < 18)
+        {
+            return "AFTERNOON";
+        }
+
+        return "EVENING";
+    }
+
+    /// <summary>
+    /// Computes an anonymized age bucket from consented member DOBs (never sends raw DOB to AI).
+    /// </summary>
+    private static string ResolveAgeGroup(
+        string? requested,
+        IEnumerable<Enrollment> enrollments,
+        int? targetMemberId)
+    {
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            string value = requested.Trim().ToUpperInvariant();
+            if (value is "YOUTH" or "YOUNG_ADULT" or "MIDDLE_AGED" or "SENIOR" or "MIXED")
+            {
+                return value;
+            }
+        }
+
+        DateOnly today = ScheduleTimeHelper.TodayVietnam();
+        var buckets = new HashSet<string>();
+
+        foreach (Enrollment enrollment in enrollments)
+        {
+            if (targetMemberId.HasValue && enrollment.MemberId != targetMemberId.Value)
+            {
+                continue;
+            }
+
+            MemberProfile? profile = enrollment.Member?.MemberProfile;
+            if (profile == null || !profile.AiConsent || profile.DateOfBirth == default)
+            {
+                continue;
+            }
+
+            DateOnly dob = profile.DateOfBirth;
+            int age = today.Year - dob.Year;
+            if (dob > today.AddYears(-age))
+            {
+                age--;
+            }
+
+            if (age < 16)
+            {
+                buckets.Add("YOUTH");
+            }
+            else if (age <= 35)
+            {
+                buckets.Add("YOUNG_ADULT");
+            }
+            else if (age <= 55)
+            {
+                buckets.Add("MIDDLE_AGED");
+            }
+            else
+            {
+                buckets.Add("SENIOR");
+            }
+        }
+
+        if (buckets.Count == 1)
+        {
+            return buckets.First();
+        }
+
+        return "MIXED";
+    }
+
+    private async Task<List<string>> GetRecentExerciseNamesAsync(int classId, CancellationToken ct)
+    {
+        var (recent, _) = await _extendedRepository.GetAiRecommendationsPagedAsync(
+            coachId: null, classId: classId, page: 1, pageSize: 2, ct);
+
+        var names = new List<string>();
+        foreach (AiRecommendation item in recent)
+        {
+            if (item.Status != AiStatuses.Done || string.IsNullOrWhiteSpace(item.Result))
+            {
+                continue;
+            }
+
+            try
+            {
+                List<AiExerciseSuggestion>? parsed = JsonSerializer.Deserialize<List<AiExerciseSuggestion>>(
+                    item.Result, ScmsJsonOptions.Default);
+                if (parsed == null)
+                {
+                    continue;
+                }
+
+                foreach (AiExerciseSuggestion ex in parsed)
+                {
+                    if (!string.IsNullOrWhiteSpace(ex.Name) && !names.Contains(ex.Name.Trim()))
+                    {
+                        names.Add(ex.Name.Trim());
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed historical JSON; anti-repetition is best-effort.
+            }
+        }
+
+        return names;
     }
 }

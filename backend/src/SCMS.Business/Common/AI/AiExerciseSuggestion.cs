@@ -10,4 +10,6 @@ public class AiExerciseSuggestion
     public string Difficulty { get; set; } = "Trung bình";
     public string Notes { get; set; } = string.Empty;
     public string SourceReference { get; set; } = string.Empty;
+    public string TargetAudience { get; set; } = string.Empty;
+    public string SuitabilityReason { get; set; } = string.Empty;
 }

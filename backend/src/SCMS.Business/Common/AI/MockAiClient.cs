@@ -13,6 +13,7 @@ public class MockAiClient : IAiClient
         string sport = string.IsNullOrWhiteSpace(request.SportName) ? "Thể thao" : request.SportName.Trim();
         string level = string.IsNullOrWhiteSpace(request.Level) ? "BASIC" : request.Level.Trim().ToUpperInvariant();
         string goal = string.IsNullOrWhiteSpace(request.TrainingGoal) ? "Cải thiện thể lực nền tảng" : request.TrainingGoal.Trim();
+        string audience = $"{level} · {request.AgeGroup} · {request.TimeSlot}";
 
         IReadOnlyList<AiExerciseSuggestion> suggestions =
         [
@@ -22,7 +23,9 @@ public class MockAiClient : IAiClient
                 SetsReps = "10 phút",
                 Difficulty = "Dễ",
                 Notes = $"Tập trung biên độ khớp và nhịp thở cho cấp độ {level}.",
-                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)"
+                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)",
+                TargetAudience = audience,
+                SuitabilityReason = $"Nhịp khởi động phù hợp ca {request.TimeSlot} và nhóm tuổi {request.AgeGroup}."
             },
             new AiExerciseSuggestion
             {
@@ -30,7 +33,9 @@ public class MockAiClient : IAiClient
                 SetsReps = "4 hiệp x 10-12 lần",
                 Difficulty = "Trung bình",
                 Notes = $"Mục tiêu: {goal}. Giữ nhịp độ kiểm soát, nghỉ 60 giây giữa hiệp.",
-                SourceReference = $"Giáo trình chuẩn {sport} (Mock fallback)"
+                SourceReference = $"Giáo trình chuẩn {sport} (Mock fallback)",
+                TargetAudience = audience,
+                SuitabilityReason = $"Cường độ và kỹ thuật khớp trình độ {level}, trọng tâm {request.SessionFocus}."
             },
             new AiExerciseSuggestion
             {
@@ -40,7 +45,9 @@ public class MockAiClient : IAiClient
                 Notes = string.IsNullOrWhiteSpace(request.ExtraPrompt)
                     ? "Tăng khả năng kiểm soát tư thế và phòng tránh chấn thương."
                     : $"Ghi chú thêm của HLV: {request.ExtraPrompt.Trim()}",
-                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)"
+                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)",
+                TargetAudience = audience,
+                SuitabilityReason = $"Bổ trợ kiểm soát tư thế an toàn cho nhóm {request.AgeGroup}."
             },
             new AiExerciseSuggestion
             {
@@ -48,7 +55,9 @@ public class MockAiClient : IAiClient
                 SetsReps = "8 phút",
                 Difficulty = "Dễ",
                 Notes = "Giãn nhóm cơ chính, hạ nhịp tim từ từ.",
-                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)"
+                SourceReference = "U.S. HHS Physical Activity Guidelines (Mock fallback)",
+                TargetAudience = audience,
+                SuitabilityReason = $"Hạ nhịp tim và phục hồi phù hợp kết thúc buổi {request.TimeSlot}."
             }
         ];
 
