@@ -540,17 +540,21 @@ public class RoomClosureService : IRoomClosureService
                     throw new BusinessException($"Phòng '{targetRoom.Name}' không còn hoạt động.");
                 }
 
-                // BR-15: target room must explicitly support the class's sport.
-                if (session.Class.Course != null &&
-                    !targetRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
+                // N03 (UC30 / FR-2.14): Emergency flag allows overriding sport (BR-15) and capacity (BR-14) checks.
+                if (!actionInput.IsEmergency)
                 {
-                    throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của lớp.");
-                }
+                    // BR-15: target room must explicitly support the class's sport.
+                    if (session.Class.Course != null &&
+                        !targetRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
+                    {
+                        throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của lớp.");
+                    }
 
-                if (targetRoom.Capacity < session.Class.Capacity)
-                {
-                    throw new BusinessException(
-                        $"Sức chứa phòng '{targetRoom.Name}' ({targetRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
+                    if (targetRoom.Capacity < session.Class.Capacity)
+                    {
+                        throw new BusinessException(
+                            $"Sức chứa phòng '{targetRoom.Name}' ({targetRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
+                    }
                 }
             }
 
