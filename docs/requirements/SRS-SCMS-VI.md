@@ -1934,7 +1934,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R2</td><td colspan="3">Loại Cơ sở vật chất dùng để báo hỏng thiết bị, bắt buộc chọn phòng và thiết bị (FR-1.14, FR-2.24).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Huấn luyện viên chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Quản lý xử lý phiếu.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Học viên chỉ xem phiếu của mình.</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Trạng thái đi một chiều Mới → Đang xử lý → Đã xong. Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Trạng thái đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.</td></tr>
 </table>
 
@@ -2625,7 +2625,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên (chính); Lễ tân (làm hộ, cần quyền <code>enrollment.cancel</code>); Dịch vụ thanh toán VietQR (phụ)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Học viên hủy đăng ký đã thanh toán trước khi lớp khai giảng, hoặc hủy đơn chưa trả. Hủy đăng ký đã trả không được hoàn tiền.</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Học viên (hoặc Lễ tân/Quản lý hủy hộ) hủy đăng ký đã thanh toán trước khi lớp khai giảng, hoặc hủy đơn chưa trả. Hủy trước mốc giờ cấu hình (mặc định 24 giờ trước buổi đầu) được chuyển chờ hoàn 100%; hủy sát giờ hơn thì không hoàn tiền.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Học viên chọn &quot;Hủy&quot; trên lớp trong &quot;Lịch học của tôi&quot;, hoặc Lễ tân chọn &quot;Hủy đăng ký&quot; trên hồ sơ thành viên.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Học viên đã đăng nhập, hoặc Lễ tân đã đăng nhập và đã mở hồ sơ thành viên (UC10).<br>2. Học viên có đăng ký Chờ thanh toán hoặc Đã đăng ký.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: đăng ký (và đơn chưa trả, nếu có) chuyển Đã hủy. Chỗ được nhả và mở lại cho bất kỳ ai đăng ký trước. Thao tác của Lễ tân được ghi nhật ký.<br>2. Thất bại: đăng ký giữ nguyên.</td></tr>
@@ -2649,7 +2649,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Ở hộp cảnh báo không hoàn tiền, người dùng chọn &quot;Quay lại&quot; thay vì &quot;Xác nhận hủy&quot;.</td><td>Không thay đổi gì. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Hủy đơn chưa thanh toán làm được bất cứ lúc nào (FR-2.12).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu, và không hoàn tiền (FR-2.12, BR-5).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu (FR-2.12, BR-5). Hủy trước <code>policy.member_cancel_refund_hours</code> (mặc định 24 giờ) chuyển <code>AWAITING_REFUND</code> để hoàn 100%; hủy trong vòng dưới mốc giờ này hoặc lớp 0đ chuyển <code>CANCELLED</code> và không hoàn tiền.</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Hủy đăng ký đã thanh toán là thao tác không hoàn tác được, phải có bước xác nhận kèm cảnh báo (NFR-11).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Học viên tự hủy làm nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Biên nhận đã phát hành không sửa, không xóa khi hủy đăng ký (BR-8).</td></tr>
@@ -3001,7 +3001,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên xem các buổi mình dạy theo tuần hoặc tháng, gồm cả buổi dạy thay, và danh sách học viên đã thanh toán của từng lớp. Huấn luyện viên có quyền phù hợp xem thêm lịch toàn trung tâm.</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên xem các buổi mình dạy theo tuần hoặc tháng, gồm cả buổi dạy thay, và danh sách học viên đã thanh toán của từng lớp. Huấn luyện viên luôn chỉ xem lịch dạy của chính mình để bảo vệ thông tin lớp và học viên khác.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Huấn luyện viên mở &quot;Lịch dạy&quot;, hoặc chạm vào thông báo đổi buổi, đổi Huấn luyện viên, dạy thay.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">Huấn luyện viên đã đăng nhập.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: Huấn luyện viên thấy lịch dạy và danh sách học viên được phép xem. Không có dữ liệu nào thay đổi.<br>2. Thất bại: không có dữ liệu nào thay đổi.</td></tr>
@@ -3026,7 +3026,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên luôn xem được lịch dạy của mình, gồm buổi dạy thay, và danh sách học viên lớp mình (FR-2.23).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Danh sách chỉ gồm học viên đã thanh toán. Đăng ký Chờ thanh toán không hiển thị.</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Huấn luyện viên dạy thay chỉ thao tác trên buổi được gán (FR-2.21).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Có quyền <code>schedule.view_all</code> thì xem thêm lịch toàn trung tâm. Quyền này không cho xem danh sách học viên lớp khác.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Huấn luyện viên chỉ xem được các buổi mình phụ trách hoặc dạy thay (không xem lịch hay danh sách học viên của lớp do Huấn luyện viên khác dạy). Quyền <code>schedule.view_all</code> chỉ áp dụng cho Lễ tân/Quản lý.</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Ghi chú chấn thương chỉ hiện với quyền <code>injury.view</code>, cho Huấn luyện viên phụ trách, và cho Huấn luyện viên dạy thay trong ngày dạy (FR-4.8, NFR-21).</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Mọi kiểm tra phạm vi được thực hiện ở máy chủ (NFR-16).</td></tr>
 </table>
@@ -3774,11 +3774,11 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tên use case</th><td colspan="3">Gửi thông báo, bài tập về nhà</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Should Have</td></tr>
-<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên (quyền <code>message.send</code>; gửi kèm email cần <code>message.email</code>) (chính); Dịch vụ Email (phụ)</td></tr>
+<tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên (quyền <code>message.send</code>) (chính)</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên gửi tin cho cả lớp hoặc một học viên lớp mình, có thể đánh dấu là bài tập về nhà kèm hạn. Huấn luyện viên theo dõi số học viên đã xem.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Huấn luyện viên cần nhắc việc, dặn dò hoặc giao bài tập về nhà cho học viên.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Huấn luyện viên đã đăng nhập, có quyền <code>message.send</code> và phụ trách lớp.<br>2. Lớp có ít nhất một học viên đã thanh toán.</td></tr>
-<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng và qua email nếu Huấn luyện viên chọn. Huấn luyện viên thấy số người đã xem.<br>2. Thất bại: không có tin nào được gửi.</td></tr>
+<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng. Huấn luyện viên thấy số người đã xem.<br>2. Thất bại: không có tin nào được gửi.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-4.9, NFR-18</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
@@ -3802,8 +3802,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tin có thể đánh dấu &quot;Bài tập về nhà&quot; kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Tin đã gửi không sửa được.</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Gửi kèm email cần quyền <code>message.email</code>. Lỗi gửi email được xếp hàng thử lại qua Hangfire (NFR-18), không ảnh hưởng thông báo trong ứng dụng.</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Lỗi gửi email không làm hỏng việc gửi tin, email được xếp hàng và gửi lại (NFR-18).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Tin nhắn và bài tập về nhà chỉ gửi qua thông báo trong ứng dụng (không gửi kèm email).</td></tr>
 </table>
 
 <a id="table-2-98"></a>
@@ -3963,7 +3962,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Dịch vụ AI trả danh sách bài tập, mỗi bài gồm tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Kiểm tra kết quả đúng cấu trúc, lưu kết quả, chuyển trạng thái Xong. Gửi thông báo &quot;Gợi ý bài tập đã xong&quot; cho Huấn luyện viên qua ứng dụng.</td></tr>
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2">Mở kết quả, xem từng bài, sửa hoặc bỏ bài không phù hợp, rồi chọn &quot;Đưa vào kế hoạch&quot;.</td><td>Kiểm tra còn ít nhất một bài được giữ lại. Lưu danh sách bài đã duyệt vào lần gợi ý.</td></tr>
-<tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Mở kế hoạch đang soạn của lớp hoặc học viên (UC44), chèn các bài đã duyệt vào nội dung. Huấn luyện viên lưu kế hoạch theo UC44.</td></tr>
+<tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Tạo kế hoạch mới hoặc cập nhật kế hoạch đích của lớp/học viên (tạo phiên bản mới lưu lịch sử theo UC44) với các bài tập đã duyệt. Huấn luyện viên xác nhận và lưu kế hoạch.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Huấn luyện viên chọn &quot;Lịch sử gợi ý&quot;.</td><td>Hiển thị các lần gợi ý trước gồm thời điểm, phạm vi, trạng thái. Huấn luyện viên mở một lần ở trạng thái Xong thì quay lại bước 7 của luồng cơ bản.</td></tr>
@@ -4093,7 +4092,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | BR-2 | Một Học viên không đăng ký hai lớp có buổi **trùng giờ** |
 | BR-3 | Chỗ trong lớp được giữ từ lúc tạo đơn đến hết hạn đơn. Hết hạn mà chưa trả thì chỗ được nhả |
 | BR-4 | Đơn hết hạn sau **15 phút**, không làm mới. Hết hạn thì khách phải đăng ký hoặc mua lại |
-| BR-5 | **Không hoàn tiền** khi lỗi do khách, kể cả khi Học viên tự hủy trước khai giảng. Vắng mặt không được bù. Chỉ hoàn tiền khi trung tâm hủy lớp (BR-6) hoặc khi đơn ở trạng thái "Cần xử lý" (FR-3.6) |
+| BR-5 | Hủy đăng ký lớp đã thanh toán trước khai giảng: nếu hủy trước mốc cấu hình (`policy.member_cancel_refund_hours`, mặc định **24 giờ** trước buổi đầu tiên) thì chuyển `AWAITING_REFUND` để hoàn 100% thủ công; nếu hủy sát giờ (< 24 giờ) thì vẫn nhả ghế nhưng **không hoàn tiền**. Vắng mặt không được bù. Ngoài ra chỉ hoàn tiền khi trung tâm hủy lớp (BR-6) hoặc khi đơn ở trạng thái "Cần xử lý" (FR-3.6) |
 | BR-6 | Trung tâm hủy lớp thì mỗi Học viên đã thanh toán chọn hoàn tiền hoặc chuyển lớp khác. Lớp mới giá bằng hoặc thấp hơn: chuyển miễn phí, không hoàn chênh. Giá cao hơn: trả thêm chênh lệch. Quá 7 ngày chưa chọn thì Quản lý quyết định |
 | BR-7 | Chỗ trong lớp chỉ được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy, trung tâm hủy lớp, hoặc Quản lý tăng sĩ số. Chỗ đã nhả mở lại cho bất kỳ ai đăng ký trước |
 | BR-8 | Biên nhận đã phát hành không sửa, không xóa |
@@ -4414,7 +4413,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | Mã | Ràng buộc |
 |---|---|
 | NFR-7 | Triển khai demo bằng Docker Compose (API, PostgreSQL). Webhook thanh toán thật cần địa chỉ công khai (đường hầm hoặc máy chủ có IP công khai) |
-| NFR-23 | Backend: ASP.NET Core 8 Web API, PostgreSQL, Hangfire cho tác vụ nền. Frontend do nhóm khác thực hiện, giao tiếp qua REST API |
+| NFR-23 | Backend: ASP.NET Core 10 (.NET 10) Web API, PostgreSQL 17, Hangfire cho tác vụ nền. Frontend React 19 + TypeScript + Vite giao tiếp qua REST API |
 | NFR-24 | Người dùng cần thiết bị có kết nối Internet và trình duyệt hiện đại (Chrome, Edge, Firefox, Safari, hai phiên bản mới nhất). Thanh toán QR cần ứng dụng ngân hàng hỗ trợ VietQR |
 | NFR-25 | Hệ thống phục vụ một trung tâm, một múi giờ (UTC+7), một đơn vị tiền tệ (VND) |
 

@@ -2,7 +2,7 @@
 
 Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên (và mọi phiên làm việc mới). Đọc file này trước khi bắt đầu. Tài liệu dự án nằm trong `docs/` của repo `tgbaonguyen-dev/SCMS` (không push thẳng lên `dev` hoặc `main`, xem mục Git rules trong `AGENTS.md`). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 08/12/2026. Phiên bản SRS: 0.7 (bản nháp, chưa review xong). Phiên bản DB: `v1.3-2026-12-06`.
+Cập nhật: 14/12/2026. Phiên bản SRS: 0.7 (đã đồng bộ các chốt nghiệp vụ 14/12/2026). Phiên bản DB: `v1.5-2026-12-09`.
 
 ---
 
@@ -465,3 +465,18 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
      - Hoàn thiện kết nối BE mảng Đạt: `G02`–`G03` (`SCMS-21`), `G04` (`SCMS-18`). Bản sửa sau PR #71 đã mở lại mua gói ở `M05` khi dùng API thanh toán thật. PR #71 đã tích hợp API cho `M06`, `M11`, `R06`–`R08`, `R11`, `G01` và `G15`.
    - **`SCMS-24` còn lại (mục 3b):** nối M03 khi `SCMS-20` xong; phối hợp router/auth cho thông báo sau đổi Email và chuyển hướng bổ sung người liên hệ khẩn cấp; tích hợp upload ảnh đại diện ở `SCMS-72`.
 4. **Tài liệu & Báo cáo:** vẽ bổ sung 14 biểu đồ còn trống trong SRS, duyệt dần Phụ lục E khi hoàn thiện từng UC, và xuất bản SRS tiếng Anh nếu cần (`tools/build.py en`).
+
+---
+
+## 9. Chốt nghiệp vụ & Hardening BE/SRS — 14/12/2026
+
+Các quyết định đã được Leader chốt và triển khai trên nhánh `feat/be-refund-policy-and-hardening` (không đổi DB schema `v1.5`, không đụng `frontend/` — phần UI tách thành checklist bàn giao riêng cho My/Hải):
+
+- **D04 (`UC34`):** HLV luôn chỉ xem lịch dạy của chính mình (bỏ quyền xem lịch toàn trung tâm của HLV để tránh lộ thông tin lớp/học viên khác); `schedule.view_all` chỉ áp dụng cho Lễ tân/Quản lý.
+- **D05 (`UC50`):** Quản lý chỉ đọc chỉ số cơ thể (khóa `POST`/`PUT`/`DELETE` đối với Manager); ai tạo bản ghi người đó sửa trong cửa sổ 24 giờ.
+- **D06 (`UC49`):** Áp dụng gợi ý AI tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới có lưu lịch sử (`UC44`).
+- **D07 (`UC17`):** Cho phép chuyển phiếu hỗ trợ `NEW → DONE` trực tiếp khi đã có ≥ 1 phản hồi.
+- **D16 (`UC46`):** Gỡ tùy chọn gửi email ở tin nhắn/BTVN lớp học (`C07`), chỉ giữ thông báo trong ứng dụng.
+- **D13 (`NFR-23`):** Đồng bộ SRS sang `.NET 10` + PostgreSQL 17 + React 19.
+- **Hoàn tiền khi hủy lớp trước khai giảng (`BR-5`, `UC28`):** Thêm cấu hình `policy.member_cancel_refund_hours` (mặc định `24` giờ). Đăng ký đã thanh toán hủy trước mốc giờ này (tự hủy hoặc nhân sự hủy hộ) chuyển `AWAITING_REFUND` để hoàn 100% thủ công qua Cần xử lý; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` (0% hoàn). Bổ sung API **`GET /api/refunds`** (`fromDate`, `toDate`, `sourceType`, `page`, `pageSize`) để truy vết lịch sử hoàn tiền.
+- **Sửa lỗi BE & hạ tầng test:** `CenterRecurringJobsHostedService` chạy async + retry tránh crash khi Postgres warmup; kiểm tra scheme `AvatarUrl` (`/uploads/` hoặc `https://`, ≤ 500 ký tự) trên `PUT /api/members/{id}`; bổ sung đầy đủ trường cho `R11` (`CashSummaryItemDto`), `G15` (`SportName`, `CoachName`, biên 366 ngày, `DeletedAt == null`), `G01` (`CountNeedsReviewAsync` gồm cả đơn trùng & chờ hoàn, `membership.expiry_reminder_days`); `PaymentService` đọc `payment.order_expiry_minutes`; `GET /api/coaches/me/profile` mở chỉ đọc cho HLV; sửa `ReportFileRenderer` không vẽ bar chart cột ID & tên file báo cáo theo giờ VN; sửa race `CREATE EXTENSION` (`D19`) bằng `pg_advisory_lock` trong `AuthPostgresFixture` (**378/378 tests PASS song song**).

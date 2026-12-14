@@ -57,7 +57,7 @@ rules:
   - Loại Cơ sở vật chất dùng để báo hỏng thiết bị, bắt buộc chọn phòng và thiết bị (FR-1.14, FR-2.24).
   - Huấn luyện viên chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Quản lý xử lý phiếu.
   - Học viên chỉ xem phiếu của mình.
-  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong. Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
+  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
   - Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.
 data:
   - [Loại, "", Có, "Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất hoặc Khác", Cơ sở vật chất]
