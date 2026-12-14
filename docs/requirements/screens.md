@@ -1,4 +1,4 @@
-# Danh sách màn hình – SCMS (theo SRS v0.7)
+# Danh sách màn hình – SCMS (theo SRS v0.8)
 
 ✔ = đã có. Modal = hộp thoại mở trên màn hình khác, không phải trang riêng.
 

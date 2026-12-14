@@ -2039,7 +2039,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Chọn &quot;Đăng ký lớp&quot;.</td><td>Khách chưa đăng nhập thì chuyển tới Đăng nhập (UC03), kèm liên kết Đăng ký (UC01). Học viên đã đăng nhập thì chuyển sang UC27.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Ở trang chủ, người dùng chọn &quot;Khóa học&quot; thay vì &quot;Lớp đang mở&quot;.</td><td>Hiển thị các khóa học Hoạt động gồm môn, cấp độ, số buổi chuẩn, mục tiêu đầu ra, đề cương, giá gợi ý và số lớp đang mở. Chọn một khóa thì thấy các lớp đang mở của khóa. Tiếp tục bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Ở trang chủ hoặc danh sách lớp, người dùng lọc theo khóa học cụ thể.</td><td>Hiển thị các lớp đang mở thuộc khóa học đã chọn kèm thông tin khóa (môn, cấp độ, số buổi chuẩn, mục tiêu đầu ra, đề cương). Tiếp tục bước 4 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Ở trang chủ, người dùng chọn &quot;Gói thành viên&quot;.</td><td>Hiển thị các gói Đang bán gồm tên, giá, thời hạn, mô tả, nút &quot;Mua gói&quot;. Chọn &quot;Mua gói&quot; thì chuyển tới UC03 nếu chưa đăng nhập, hoặc UC15 nếu là Học viên. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Ở trang chủ, người dùng chọn &quot;Huấn luyện viên&quot; và chọn một Huấn luyện viên.</td><td>Hiển thị ảnh, giới thiệu, số năm kinh nghiệm, chuyên môn, chứng chỉ và các lớp đang mở của Huấn luyện viên. Điểm đánh giá trung bình chỉ hiện khi có ít nhất 3 lượt. Chọn một lớp thì tiếp tục bước 4 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
@@ -4096,7 +4096,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | BR-3 | Chỗ trong lớp được giữ từ lúc tạo đơn đến hết hạn đơn. Hết hạn mà chưa trả thì chỗ được nhả |
 | BR-4 | Đơn hết hạn sau **15 phút**, không làm mới. Hết hạn thì khách phải đăng ký hoặc mua lại |
 | BR-5 | Hủy đăng ký lớp đã thanh toán trước khai giảng: nếu hủy trước mốc cấu hình (`policy.member_cancel_refund_hours`, mặc định **24 giờ** trước buổi đầu tiên) thì chuyển `AWAITING_REFUND` để hoàn 100% thủ công; nếu hủy sát giờ (< 24 giờ) thì vẫn nhả ghế nhưng **không hoàn tiền**. Vắng mặt không được bù. Ngoài ra chỉ hoàn tiền khi trung tâm hủy lớp (BR-6) hoặc khi đơn ở trạng thái "Cần xử lý" (FR-3.6) |
-| BR-6 | Trung tâm hủy lớp thì mỗi Học viên đã thanh toán chọn hoàn tiền hoặc chuyển lớp khác. Lớp mới giá bằng hoặc thấp hơn: chuyển miễn phí, không hoàn chênh. Giá cao hơn: trả thêm chênh lệch. Quá 7 ngày chưa chọn thì Quản lý quyết định |
+| BR-6 | Trung tâm hủy lớp thì mỗi Học viên đã thanh toán chọn hoàn tiền hoặc chuyển lớp khác. Lớp mới giá bằng hoặc thấp hơn: chuyển miễn phí, không hoàn chênh. Giá cao hơn: trả thêm chênh lệch. Quá 7 ngày chưa chọn thì Quản lý quyết định. Nếu đăng ký đã chuyển lớp sau đó tiếp tục đủ điều kiện hoàn tiền (trung tâm hủy lớp đích hoặc Học viên hủy trước hạn hoàn tiền BR-5), số tiền hoàn tối đa là giá trị nhỏ hơn giữa tổng tiền đã thực nhận trên cả chuỗi chuyển lớp và giá lớp đích hiện tại |
 | BR-7 | Chỗ trong lớp chỉ được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy, trung tâm hủy lớp, hoặc Quản lý tăng sĩ số. Chỗ đã nhả mở lại cho bất kỳ ai đăng ký trước |
 | BR-8 | Biên nhận đã phát hành không sửa, không xóa |
 | BR-9 | Mỗi Học viên chỉ có **một lớp của cùng một môn** ở trạng thái đang học hoặc sắp học. Khác môn thì học song song được |
@@ -4417,7 +4417,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 
 | Mã | Ràng buộc |
 |---|---|
-| NFR-7 | Triển khai phát triển bằng Docker Compose (API, PostgreSQL) và triển khai production dạng single-container trên Railway (kèm volume bền vững cho ảnh tải lên & khóa DataProtection). Webhook payOS thật dùng địa chỉ HTTPS công khai |
+| NFR-7 | Phát triển cục bộ dùng Docker Compose cho PostgreSQL 17 (`compose.yaml`), còn Backend (.NET 10) và Frontend (Vite) chạy trực tiếp; triển khai production dạng single-container trên Railway (kèm volume bền vững cho ảnh tải lên & khóa DataProtection). Webhook payOS thật dùng địa chỉ HTTPS công khai |
 | NFR-23 | Backend: ASP.NET Core 10 (.NET 10) Web API, EF Core, PostgreSQL 17, Hangfire, ClosedXML/QuestPDF. Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 giao tiếp qua REST API |
 | NFR-24 | Người dùng cần thiết bị có kết nối Internet và trình duyệt hiện đại (Chrome, Edge, Firefox, Safari, hai phiên bản mới nhất). Thanh toán QR cần ứng dụng ngân hàng hỗ trợ VietQR |
 | NFR-25 | Hệ thống phục vụ một trung tâm, một múi giờ (UTC+7), một đơn vị tiền tệ (VND) |
