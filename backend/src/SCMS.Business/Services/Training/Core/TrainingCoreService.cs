@@ -97,6 +97,8 @@ public class TrainingCoreService : ITrainingCoreService
         var oldValues = new Dictionary<int, string?>();
         var newValues = new Dictionary<int, string>();
 
+        HashSet<int> memberIdsWithResult = session.SessionResults.Select(r => r.MemberId).ToHashSet();
+
         foreach (AttendanceItemInput item in request.Items)
         {
             if (string.IsNullOrWhiteSpace(item.Status))
@@ -113,6 +115,12 @@ public class TrainingCoreService : ITrainingCoreService
             if (!enrolledIds.Contains(item.MemberId))
             {
                 throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
+            }
+
+            if (status == AttendanceStatuses.Absent && memberIdsWithResult.Contains(item.MemberId))
+            {
+                throw new BusinessException(
+                    $"Học viên mã {item.MemberId} đã có kết quả buổi học, không thể đổi điểm danh sang Vắng.");
             }
 
             oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out Attendance? old) ? old.Status : null;

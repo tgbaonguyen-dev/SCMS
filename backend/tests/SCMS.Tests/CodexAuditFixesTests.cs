@@ -384,6 +384,37 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(HttpStatusCode.Created, forced.StatusCode);
     }
 
+    [PostgresFact]
+    public async Task D01_RejectsChangingAttendanceToAbsentWhenSessionResultExists()
+    {
+        const int g = 9700;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'd01@test.local', 'Member D01', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES (@g + 1, @g, 'Class D01', @g + 1, @g, 20, 100000, current_date - 1, current_date + 30, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'ONGOING', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, attendance_locked_at)
+            VALUES (@g + 1, @g + 1, 1, now() - interval '2 days', now() - interval '2 days' + interval '1 hour', @g, @g + 1, 'COMPLETED', now() - interval '1 day');
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 1, @g + 10, 'ENROLLED');
+            INSERT INTO attendances (session_id, member_id, status, recorded_by) VALUES (@g + 1, @g + 10, 'PRESENT', @g + 1);
+            INSERT INTO session_results (session_id, member_id, completion_level, recorded_by) VALUES (@g + 1, @g + 10, 5, @g + 1);
+            """, ("g", g));
+
+        using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 1}/attendances")
+        {
+            Content = JsonContent.Create(new
+            {
+                items = new[] { new { memberId = g + 10, status = "ABSENT" } },
+                overrideReason = "Kiểm tra lại điểm danh"
+            })
+        };
+        putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var resp = await _fixture.Client.SendAsync(putReq);
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+    }
+
     private async Task SeedBaseAsync(int g)
     {
         await _fixture.ExecuteAsync("""
