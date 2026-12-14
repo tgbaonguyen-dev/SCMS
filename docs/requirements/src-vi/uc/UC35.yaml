@@ -81,7 +81,7 @@ rules:
   - Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).
   - Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).
   - Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).
-  - Tiền về sau khi đơn hết hạn, số tiền khớp: tự hoàn tất cho gói thành viên (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày); với đơn lớp, chỉ tự hoàn tất nếu lớp vẫn đang Mở đăng ký (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9) (FR-3.6).
+  - "Tiền về sau khi đơn hết hạn, số tiền khớp: tự hoàn tất cho gói thành viên (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày); với đơn lớp, chỉ tự hoàn tất nếu lớp vẫn đang Mở đăng ký (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9) (FR-3.6)."
   - Lớp hết chỗ, lớp đã khai giảng (Đang diễn ra), đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).
   - Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).
   - Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).

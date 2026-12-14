@@ -36,15 +36,15 @@ alt:
     system: Khi Học viên mở một mục Điểm danh, Kế hoạch, Kết quả, Nhận xét hoặc Tin của Huấn luyện viên, mục đó chưa có dữ liệu. Hiển thị "Chưa có dữ liệu" cho mục đó. Học viên chọn mục khác như các bước 4 đến 7 của luồng cơ bản.
 exc:
   - from: 2
-    actor: Học viên mở lớp mà mình không có đăng ký đã thanh toán (ví dụ qua đường dẫn).
+    actor: Học viên mở lớp mà mình không có đăng ký có đăng ký hợp lệ (ví dụ qua đường dẫn).
     system: API trả lỗi 403, báo "Bạn không có quyền xem lớp này". Use case kết thúc.
   - from: 1
     actor: ""
-    system: Khi mở "Lớp của tôi", Học viên chưa có lớp nào đã thanh toán. Hiển thị "Bạn chưa có lớp nào" và liên kết tới danh sách lớp đang mở (UC19). Use case kết thúc.
+    system: Khi mở "Lớp của tôi", Học viên chưa có lớp nào có đăng ký hợp lệ. Hiển thị "Bạn chưa có lớp nào" và liên kết tới danh sách lớp đang mở (UC19). Use case kết thúc.
 rules:
   - Học viên chỉ thấy dữ liệu của mình (NFR-1).
-  - Kế hoạch cả lớp hiển thị cho mọi học viên đã thanh toán. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).
+  - Kế hoạch cả lớp hiển thị cho mọi học viên có đăng ký hợp lệ. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).
   - Chỉ hiển thị phiên bản hiện hành của kế hoạch.
   - Use case không thay đổi dữ liệu, trừ trạng thái đã xem của tin.
 data:
-  - [Lớp, Lớp cần xem, Có, Lớp Học viên đã thanh toán, Bơi cơ bản – tối 2-4-6]
+  - [Lớp, Lớp cần xem, Có, Lớp Học viên có đăng ký hợp lệ, Bơi cơ bản – tối 2-4-6]

@@ -1691,7 +1691,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R1</td><td colspan="3">Chỉ cấu hình quyền cho Huấn luyện viên và Lễ tân. Quyền của Quản lý và Học viên cố định.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Mỗi quyền chỉ hiển thị ở cột của vai trò được phép nhận nó, nên không thể cấp sai.</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Quyền lõi luôn bật (<code>member.view</code>, <code>attendance.own</code>, <code>plan.manage</code>).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Quyền phụ thuộc: <code>receipt.void</code> cần <code>receipt.print</code>, <code>message.email</code> cần <code>message.send</code>.</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Quyền phụ thuộc: <code>receipt.void</code> cần <code>receipt.print</code>, <code>health.record</code> cần <code>health.view</code> (quyền <code>message.email</code> đã tắt do tin nhắn lớp chỉ gửi trong ứng dụng).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Đổi quyền có hiệu lực ngay, kể cả với người đang đăng nhập, ở yêu cầu kế tiếp. Kiểm tra quyền thực hiện ở máy chủ (NFR-16).</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Quyền bị tắt thì nút tương ứng bị ẩn (NFR-10), API trả mã lỗi 403.</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Không tạo vai trò mới, không cấp quyền riêng cho từng người.</td></tr>
@@ -3101,7 +3101,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R7</td><td colspan="3">Webhook được giới hạn tần suất để chống gọi dồn dập (NFR-15).</td></tr>
 <tr><td style="text-align:center">R8</td><td colspan="3">Đơn được cập nhật Đã thanh toán trong vòng 10 giây sau khi nhận webhook hợp lệ (NFR-20).</td></tr>
 <tr><td style="text-align:center">R9</td><td colspan="3">Đối soát chạy mỗi 5 phút. Nhà cung cấp không có API tra cứu thì đối soát chỉ đánh dấu đơn Hết hạn (FR-3.5).</td></tr>
-<tr><td style="text-align:center">R10</td><td colspan="3">{&#x27;Tiền về sau khi đơn hết hạn, số tiền khớp&#x27;: &#x27;tự hoàn tất cho gói thành viên (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày); với đơn lớp, chỉ tự hoàn tất nếu lớp vẫn đang Mở đăng ký (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9) (FR-3.6).&#x27;}</td></tr>
+<tr><td style="text-align:center">R10</td><td colspan="3">Tiền về sau khi đơn hết hạn, số tiền khớp: tự hoàn tất cho gói thành viên (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần 180 ngày); với đơn lớp, chỉ tự hoàn tất nếu lớp vẫn đang Mở đăng ký (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9) (FR-3.6).</td></tr>
 <tr><td style="text-align:center">R11</td><td colspan="3">Lớp hết chỗ, lớp đã khai giảng (Đang diễn ra), đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền không khớp thì đơn chuyển Cần xử lý. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường, không giữ chỗ chờ xử lý (FR-3.6).</td></tr>
 <tr><td style="text-align:center">R12</td><td colspan="3">Đơn đã thanh toán mà nhận thêm giao dịch khác thì đơn giữ nguyên, giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý (FR-3.6).</td></tr>
 <tr><td style="text-align:center">R13</td><td colspan="3">Webhook, thao tác hủy đơn và thu tiền mặt cùng khóa đơn khi cập nhật, nên chỉ thao tác ghi trước được giữ (NFR-2).</td></tr>
@@ -3540,16 +3540,16 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Should Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên phụ trách hoặc dạy thay buổi đó (quyền lõi <code>attendance.own</code>), Lễ tân (quyền <code>attendance.on_behalf</code>), Quản lý (sửa sau hạn chốt)</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên hoặc Lễ tân ghi trạng thái Có mặt, Đi trễ hoặc Vắng cho từng học viên đã thanh toán của một buổi học, trong thời gian từ lúc buổi bắt đầu đến hạn chốt.</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên hoặc Lễ tân ghi trạng thái Có mặt, Đi trễ hoặc Vắng cho từng học viên có đăng ký hợp lệ của một buổi học, trong thời gian từ lúc buổi bắt đầu đến hạn chốt.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Buổi học bắt đầu, người dùng mở buổi học và chọn &quot;Điểm danh&quot;.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người dùng đã đăng nhập. Huấn luyện viên phụ trách lớp hoặc được gán dạy thay buổi đó. Lễ tân có quyền <code>attendance.on_behalf</code>.<br>2. Buổi ở trạng thái Đã lên lịch hoặc Hoàn thành và đã bắt đầu. Huấn luyện viên và Lễ tân chỉ ghi khi chưa qua hạn chốt, Quản lý sửa được sau hạn chốt.</td></tr>
-<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: mỗi học viên đã thanh toán của lớp có trạng thái điểm danh cho buổi đó, kèm người ghi và thời điểm ghi. Sửa sau hạn chốt được ghi nhật ký.<br>2. Thất bại: điểm danh của buổi giữ nguyên như trước.</td></tr>
+<tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: mỗi học viên có đăng ký hợp lệ của lớp có trạng thái điểm danh cho buổi đó, kèm người ghi và thời điểm ghi. Sửa sau hạn chốt được ghi nhật ký.<br>2. Thất bại: điểm danh của buổi giữ nguyên như trước.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-4.1, FR-4.2, FR-2.21, BR-12, NFR-16</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Lịch dạy&quot; (Huấn luyện viên) hoặc lịch toàn trung tâm (Lễ tân), chọn buổi học và chọn &quot;Điểm danh&quot;.</td><td>Kiểm tra quyền và phạm vi. Huấn luyện viên phải phụ trách lớp hoặc dạy thay buổi đó. Lễ tân phải có quyền <code>attendance.on_behalf</code>.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Kiểm tra buổi chưa bị hủy, đã đến giờ bắt đầu và chưa qua 23:59 ngày diễn ra buổi.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Hiển thị danh sách học viên đã thanh toán gồm mã thành viên, họ tên, ảnh, trạng thái hiện có hoặc &quot;Chưa đánh dấu&quot;. Có nút &quot;Tất cả có mặt&quot;.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Hiển thị danh sách học viên có đăng ký hợp lệ gồm mã thành viên, họ tên, ảnh, trạng thái hiện có hoặc &quot;Chưa đánh dấu&quot;. Có nút &quot;Tất cả có mặt&quot;.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chọn Có mặt, Đi trễ hoặc Vắng cho từng học viên, hoặc chọn &quot;Tất cả có mặt&quot; rồi sửa từng người.</td><td>Cập nhật số đếm Có mặt, Đi trễ, Vắng và Chưa đánh dấu ở đầu danh sách.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Chọn &quot;Lưu&quot;.</td><td>Kiểm tra mọi học viên đã được đánh dấu.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Lưu trạng thái của từng học viên kèm người ghi và thời điểm ghi. Báo &quot;Đã lưu điểm danh&quot;.</td></tr>
@@ -3567,7 +3567,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi Huấn luyện viên hoặc Lễ tân mở điểm danh, buổi đã qua hạn chốt. Hiển thị điểm danh ở chế độ chỉ xem kèm &quot;Đã quá hạn chốt, liên hệ Quản lý để sửa&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi sửa điểm danh sau hạn chốt, Quản lý bỏ trống lý do hoặc nhập dưới 5 ký tự.</td><td>Báo lỗi tại trường lý do, không lưu. Quản lý nhập lại lý do.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Chỉ học viên đã thanh toán (đăng ký Đã đăng ký) có trong danh sách điểm danh (FR-4.1).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Chỉ học viên có đăng ký hợp lệ (đăng ký Đã đăng ký) có trong danh sách điểm danh (FR-4.1).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Ghi hoặc sửa từ lúc buổi bắt đầu đến 23:59 ngày diễn ra buổi. Sau đó chỉ Quản lý sửa và phải ghi nhật ký (BR-12).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Bộ lập lịch chốt lúc 00:00 hằng ngày. Học viên chưa đánh dấu của các buổi ngày trước được tính Vắng.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Vắng mặt chỉ để thống kê, không có hậu quả khác, không được bù buổi (FR-4.2, BR-5).</td></tr>
@@ -3689,9 +3689,9 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi lưu kế hoạch, Huấn luyện viên bỏ trống tiêu đề hoặc nội dung, hoặc nhập nội dung quá 10.000 ký tự.</td><td>Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi lưu kế hoạch, Huấn luyện viên nhập ngày hiệu lực ngoài khoảng ngày của lớp, hoặc ngày đến trước ngày từ.</td><td>Báo &quot;Ngày hiệu lực phải nằm trong thời gian của lớp&quot; tại trường ngày, không lưu. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên chỉ lập kế hoạch cho lớp mình phụ trách và học viên đã thanh toán của lớp đó. Không cần Quản lý duyệt (FR-4.3).</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên chỉ lập kế hoạch cho lớp mình phụ trách và học viên có đăng ký hợp lệ của lớp đó. Không cần Quản lý duyệt (FR-4.3).</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Kế hoạch gồm tiêu đề, nội dung chia theo buổi hoặc tuần, ngày hiệu lực. Mỗi lần lưu tạo phiên bản mới (FR-4.4).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Kế hoạch cả lớp thì mọi học viên đã thanh toán của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Kế hoạch cả lớp thì mọi học viên có đăng ký hợp lệ của lớp xem được. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Ghi chú chấn thương chỉ hiển thị khi Huấn luyện viên có quyền <code>injury.view</code> (FR-4.8, NFR-21).</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Gợi ý AI chỉ vào kế hoạch khi Huấn luyện viên đã duyệt. AI không tự lưu (FR-5.4).</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Huấn luyện viên chỉ xóa mềm được kế hoạch của lớp mình phụ trách khi lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra; Quản lý chỉ xem (FR-4.11).</td></tr>
@@ -3703,8 +3703,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Phạm vi | Cả lớp hoặc một học viên của lớp | Có | Cả lớp, hoặc học viên đã thanh toán | Cả lớp |
-| 2 | Học viên |  | Có nếu phạm vi là một học viên | Học viên đã thanh toán của lớp | Nguyễn Thị Lan (M000123) |
+| 1 | Phạm vi | Cả lớp hoặc một học viên của lớp | Có | Cả lớp, hoặc học viên có đăng ký hợp lệ | Cả lớp |
+| 2 | Học viên |  | Có nếu phạm vi là một học viên | Học viên có đăng ký hợp lệ của lớp | Nguyễn Thị Lan (M000123) |
 | 3 | Tiêu đề |  | Có | 1–150 ký tự | Kế hoạch tuần 1–4 |
 | 4 | Nội dung | Chia theo buổi hoặc tuần | Có | Tối đa 10.000 ký tự | Tuần 1: thở, nổi |
 | 5 | Hiệu lực từ ngày |  | Có | dd/mm/yyyy, trong khoảng ngày của lớp | 01/12/2026 |
@@ -3729,7 +3729,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên (quyền <code>progress.note</code>; xem ghi chú chấn thương cần <code>injury.view</code>; xem khai báo sức khỏe và chỉ số cơ thể cần <code>health.view</code>)</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên viết nhận xét tự do về tiến độ của một học viên lớp mình. Khi viết, Huấn luyện viên xem được thông tin cơ bản, mục tiêu, ghi chú chấn thương, khai báo sức khỏe và chỉ số cơ thể của học viên.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Huấn luyện viên muốn ghi nhận tiến bộ hoặc góp ý cho một học viên, vào bất cứ lúc nào.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Huấn luyện viên đã đăng nhập, có quyền <code>progress.note</code> và phụ trách lớp.<br>2. Học viên đã thanh toán lớp đó.</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Huấn luyện viên đã đăng nhập, có quyền <code>progress.note</code> và phụ trách lớp.<br>2. Học viên có đăng ký hợp lệ lớp đó.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: nhận xét được lưu kèm ngày và tên Huấn luyện viên. Học viên xem được và nhận thông báo trong ứng dụng.<br>2. Thất bại: không có nhận xét nào được lưu.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-4.7, FR-4.8, FR-1.23, FR-1.24, NFR-21</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
@@ -3782,14 +3782,14 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Huấn luyện viên (quyền <code>message.send</code>) (chính)</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Huấn luyện viên gửi tin cho cả lớp hoặc một học viên lớp mình, có thể đánh dấu là bài tập về nhà kèm hạn. Huấn luyện viên theo dõi số học viên đã xem.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Huấn luyện viên cần nhắc việc, dặn dò hoặc giao bài tập về nhà cho học viên.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Huấn luyện viên đã đăng nhập, có quyền <code>message.send</code> và phụ trách lớp.<br>2. Lớp có ít nhất một học viên đã thanh toán.</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Huấn luyện viên đã đăng nhập, có quyền <code>message.send</code> và phụ trách lớp.<br>2. Lớp có ít nhất một học viên có đăng ký hợp lệ.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng. Huấn luyện viên thấy số người đã xem.<br>2. Thất bại: không có tin nào được gửi.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-4.9</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở lớp và chọn &quot;Gửi thông báo&quot;.</td><td>Hiển thị biểu mẫu Người nhận (cả lớp hoặc một học viên), Tiêu đề, Nội dung, kèm ô &quot;Bài tập về nhà&quot; và Hạn tùy chọn.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn người nhận, nhập tiêu đề và nội dung, đánh dấu &quot;Bài tập về nhà&quot; và chọn hạn nếu cần, rồi chọn &quot;Gửi&quot;.</td><td>Kiểm tra dữ liệu theo bảng dữ liệu đầu vào. Hỏi xác nhận &quot;Tin đã gửi không sửa được. Gửi tới N học viên?&quot;.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;Xác nhận&quot;.</td><td>Lưu tin và danh sách người nhận là học viên đã thanh toán của lớp, hoặc học viên được chọn.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;Xác nhận&quot;.</td><td>Lưu tin và danh sách người nhận là học viên có đăng ký hợp lệ của lớp, hoặc học viên được chọn.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Gửi thông báo trong ứng dụng cho từng người nhận. Báo &quot;Đã gửi tới N học viên&quot;.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Mở &quot;Tin đã gửi&quot; của lớp.</td><td>Hiển thị các tin đã gửi gồm tiêu đề, người nhận, nhãn &quot;Bài tập về nhà&quot;, hạn, thời điểm gửi. Mỗi tin có số người đã xem trên tổng số người nhận.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
@@ -3797,13 +3797,13 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Sau khi tin được gửi, Học viên mở tin và chọn &quot;Đã xem&quot; (UC47).</td><td>Lưu trạng thái đã xem của Học viên đó. Số người đã xem của tin tăng lên. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi Huấn luyện viên mở &quot;Gửi thông báo&quot;, lớp chưa có học viên nào đã thanh toán. Báo &quot;Lớp chưa có học viên để gửi&quot;, khóa nút &quot;Gửi&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi Huấn luyện viên mở &quot;Gửi thông báo&quot;, lớp chưa có học viên nào có đăng ký hợp lệ. Báo &quot;Lớp chưa có học viên để gửi&quot;, khóa nút &quot;Gửi&quot;. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Huấn luyện viên mở lớp mình không phụ trách, hoặc Huấn luyện viên thiếu quyền <code>message.send</code>.</td><td>Nút &quot;Gửi thông báo&quot; bị ẩn, API trả lỗi 403. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi soạn tin, Huấn luyện viên bỏ trống tiêu đề hoặc nội dung, hoặc nhập quá độ dài cho phép.</td><td>Báo lỗi tại trường đó, không gửi. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi đánh dấu bài tập về nhà, Huấn luyện viên chọn hạn trước ngày hôm nay.</td><td>Báo &quot;Hạn bài tập không được ở quá khứ&quot; tại trường hạn, không gửi. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2">Ở hộp xác nhận gửi tin, Huấn luyện viên chọn &quot;Quay lại&quot;.</td><td>Không gửi, giữ nội dung đang soạn. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Huấn luyện viên chỉ gửi tin cho học viên có đăng ký hợp lệ của lớp mình phụ trách.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tin có thể đánh dấu &quot;Bài tập về nhà&quot; kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Tin đã gửi không sửa được.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Tin nhắn và bài tập về nhà chỉ gửi qua thông báo trong ứng dụng (không gửi kèm email).</td></tr>
@@ -3816,7 +3816,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Người nhận |  | Có | Cả lớp hoặc Một học viên | Cả lớp |
-| 2 | Học viên |  | Có nếu người nhận là một học viên | Học viên đã thanh toán của lớp | Nguyễn Thị Lan (M000123) |
+| 2 | Học viên |  | Có nếu người nhận là một học viên | Học viên có đăng ký hợp lệ của lớp | Nguyễn Thị Lan (M000123) |
 | 3 | Tiêu đề |  | Có | 1–150 ký tự | Bài tập tuần 2 |
 | 4 | Nội dung |  | Có | 1–2.000 ký tự | Tập thở 10 phút mỗi ngày trước khi ngủ |
 | 5 | Bài tập về nhà |  | Không | Có hoặc Không | Có |
@@ -3860,11 +3860,11 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi Học viên mở một mục Điểm danh, Kế hoạch, Kết quả, Nhận xét hoặc Tin của Huấn luyện viên, mục đó chưa có dữ liệu. Hiển thị &quot;Chưa có dữ liệu&quot; cho mục đó. Học viên chọn mục khác như các bước 4 đến 7 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi mở &quot;Lớp của tôi&quot;, Học viên chưa có lớp nào đã thanh toán. Hiển thị &quot;Bạn chưa có lớp nào&quot; và liên kết tới danh sách lớp đang mở (UC19). Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Học viên mở lớp mà mình không có đăng ký đã thanh toán (ví dụ qua đường dẫn).</td><td>API trả lỗi 403, báo &quot;Bạn không có quyền xem lớp này&quot;. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi mở &quot;Lớp của tôi&quot;, Học viên chưa có lớp nào có đăng ký hợp lệ. Hiển thị &quot;Bạn chưa có lớp nào&quot; và liên kết tới danh sách lớp đang mở (UC19). Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Học viên mở lớp mà mình không có đăng ký có đăng ký hợp lệ (ví dụ qua đường dẫn).</td><td>API trả lỗi 403, báo &quot;Bạn không có quyền xem lớp này&quot;. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Học viên chỉ thấy dữ liệu của mình (NFR-1).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Kế hoạch cả lớp hiển thị cho mọi học viên đã thanh toán. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Kế hoạch cả lớp hiển thị cho mọi học viên có đăng ký hợp lệ. Kế hoạch cá nhân chỉ học viên đó xem (FR-4.5).</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Chỉ hiển thị phiên bản hiện hành của kế hoạch.</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Use case không thay đổi dữ liệu, trừ trạng thái đã xem của tin.</td></tr>
 </table>
@@ -3875,7 +3875,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Lớp | Lớp cần xem | Có | Lớp Học viên đã thanh toán | Bơi cơ bản – tối 2-4-6 |
+| 1 | Lớp | Lớp cần xem | Có | Lớp Học viên có đăng ký hợp lệ | Bơi cơ bản – tối 2-4-6 |
 
 <a id="table-2-101"></a>
 
@@ -3959,7 +3959,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Chọn học viên hoặc cả lớp và chọn &quot;Gợi ý bài tập&quot;.</td><td>Hiển thị phạm vi đã chọn, bộ lọc đối tượng 3 chiều (cấp độ lớp, nhóm độ tuổi, khung giờ tập), trọng tâm buổi tập, số bài tập (3–10), ô &quot;Yêu cầu thêm&quot; và số lần gợi ý còn lại trong ngày.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn bộ lọc, nhập yêu cầu thêm nếu cần và chọn &quot;Gửi yêu cầu&quot;.</td><td>Kiểm tra AI đang bật (<code>ai.enabled</code>), lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra và có ≥ 1 học viên đã thanh toán, Huấn luyện viên phụ trách lớp, còn lượt cá nhân (<code>ai.daily_limit_per_coach</code>) và lượt toàn trung tâm (<code>ai.daily_limit_global</code>).</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn bộ lọc, nhập yêu cầu thêm nếu cần và chọn &quot;Gửi yêu cầu&quot;.</td><td>Kiểm tra AI đang bật (<code>ai.enabled</code>), lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra và có ≥ 1 học viên có đăng ký hợp lệ, Huấn luyện viên phụ trách lớp, còn lượt cá nhân (<code>ai.daily_limit_per_coach</code>) và lượt toàn trung tâm (<code>ai.daily_limit_global</code>).</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Lọc học viên đã đồng ý cho AI. Gom mục tiêu, cấp độ, nhóm độ tuổi (suy ẩn danh từ ngày sinh), khung giờ tập (suy từ giờ bắt đầu lớp), mục tiêu đầu ra và đề cương khóa, điểm danh, kết quả, nhận xét gần nhất, chỉ số cơ thể gần nhất, và danh sách bài từ 2 lần gợi ý gần nhất để chống lặp. Bỏ tên, SĐT, email, ngày sinh gốc, khai báo sức khỏe, sinh hiệu.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Tạo lần gợi ý ở trạng thái Đang xử lý, lưu ngữ cảnh đã ẩn danh và gọi Gemini API kèm File Search trên 13 giáo trình chính thống.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Dịch vụ AI trả danh sách bài tập, mỗi bài gồm tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý, nhãn đối tượng phù hợp (<code>targetAudience</code>), giải thích mức độ phù hợp (<code>suitabilityReason</code>) và nguồn giáo trình (<code>sourceReference</code>).</td></tr>
@@ -3975,7 +3975,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Huấn luyện viên mở lớp mình không phụ trách, hoặc Huấn luyện viên thiếu quyền <code>ai.recommend</code>.</td><td>Nút &quot;Gợi ý bài tập&quot; bị ẩn, API trả lỗi 403. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi Huấn luyện viên gửi yêu cầu, chức năng AI đang bị Quản lý tắt (<code>ai.enabled = false</code>), hoặc đã hết lượt cá nhân hay lượt toàn trung tâm trong ngày (<code>ai.daily_limit_global</code>). Báo lỗi rõ nguyên nhân và không gọi AI. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi Huấn luyện viên gửi yêu cầu cho lớp không ở trạng thái Mở đăng ký/Đang diễn ra hoặc lớp có 0 học viên đã thanh toán. Báo lỗi và không trừ lượt. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi Huấn luyện viên gửi yêu cầu cho lớp không ở trạng thái Mở đăng ký/Đang diễn ra hoặc lớp có 0 học viên có đăng ký hợp lệ. Báo lỗi và không trừ lượt. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi gom ngữ cảnh, học viên được chọn chưa đồng ý, hoặc cả lớp không ai đồng ý. Báo &quot;Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI&quot;. Không tạo lần gợi ý, không trừ lượt. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi chờ kết quả, Dịch vụ AI lỗi, quá 60 giây chưa trả lời hoặc trả kết quả sai cấu trúc. Lần gợi ý chuyển Lỗi, thông báo Huấn luyện viên qua ứng dụng. Lần lỗi không tính lượt. Huấn luyện viên thử lại từ bước 1 của luồng cơ bản. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi duyệt kết quả, Huấn luyện viên bỏ hết các bài rồi chọn &quot;Đưa vào kế hoạch&quot;.</td><td>Báo &quot;Chưa có bài nào được chọn&quot;, không áp dụng vào kế hoạch. Quay lại bước 7 của luồng cơ bản.</td></tr>
@@ -3994,7 +3994,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Phạm vi |  | Có | Cả lớp hoặc một học viên đã thanh toán của lớp | Một học viên |
+| 1 | Phạm vi |  | Có | Cả lớp hoặc một học viên có đăng ký hợp lệ của lớp | Một học viên |
 | 2 | Cấp độ / Nhóm tuổi / Ca tập | Bộ lọc 3 chiều ẩn danh | Không | Cấp độ (BASIC/INTERMEDIATE/ADVANCED), Nhóm tuổi, Ca (MORNING/AFTERNOON/EVENING) | Cơ bản · Trung niên · Ca tối |
 | 3 | Trọng tâm & Số bài tập |  | Không | Trọng tâm (BALANCED/TECHNIQUE/CONDITIONING/RECOVERY), 3–10 bài | Cân bằng, 5 bài |
 | 4 | Yêu cầu thêm | Gợi ý hướng cho AI | Không | Tối đa 500 ký tự | Tập trung sức bền |
@@ -4022,7 +4022,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên (chính); Huấn luyện viên phụ trách lớp (quyền <code>health.view</code>, <code>health.record</code>)</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Học viên tự ghi một lần đo chỉ số cơ thể, hoặc Huấn luyện viên ghi cho học viên lớp mình. Mọi chỉ số đều không bắt buộc. Hệ thống lưu theo ngày, tự tính BMI và tỷ lệ eo/hông, hiển thị lịch sử cùng biểu đồ.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Học viên vừa tự cân đo, hoặc Huấn luyện viên đo cho học viên ở buổi đầu khóa hay giữa khóa.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người thao tác đã đăng nhập.<br>2. Huấn luyện viên: phụ trách lớp mà học viên đã thanh toán, có quyền <code>health.view</code> và <code>health.record</code>. Huấn luyện viên dạy thay chỉ ghi được trong ngày dạy.</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người thao tác đã đăng nhập.<br>2. Huấn luyện viên: phụ trách lớp mà học viên có đăng ký hợp lệ, có quyền <code>health.view</code> và <code>health.record</code>. Huấn luyện viên dạy thay chỉ ghi được trong ngày dạy.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: lần đo được lưu kèm ngày đo, người nhập và BMI. Lịch sử và biểu đồ cân nặng được cập nhật.<br>2. Thất bại: không có lần đo nào được lưu.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-1.23, FR-4.8, FR-5.2, NFR-21, NFR-22</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
