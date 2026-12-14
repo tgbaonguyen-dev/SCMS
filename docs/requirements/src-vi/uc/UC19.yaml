@@ -12,7 +12,7 @@ post:
 refs: FR-1.20, FR-2.10, FR-2.9
 main:
   - actor: Mở trang chủ.
-    system: Hiển thị giờ mở cửa theo thứ trong tuần và các mục "Khóa học", "Lớp đang mở", "Gói thành viên", "Huấn luyện viên".
+    system: Hiển thị giờ mở cửa theo thứ trong tuần và các mục "Lớp đang mở" (hỗ trợ lọc theo khóa học), "Gói thành viên", "Huấn luyện viên".
   - actor: Chọn "Lớp đang mở".
     system: Hiển thị các lớp Mở đăng ký gồm khóa học, môn, cấp độ, Huấn luyện viên, lịch, ngày bắt đầu, giá, số chỗ còn lại, nhãn. Kèm bộ lọc môn, khóa học, cấp độ, ngày.
   - actor: Chọn một hoặc nhiều bộ lọc.

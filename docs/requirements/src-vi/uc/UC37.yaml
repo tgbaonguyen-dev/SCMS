@@ -17,9 +17,9 @@ main:
   - actor: Chọn một mục ở thẻ "Cần xử lý".
     system: Hiển thị thông tin khách, đơn, giao dịch (mã giao dịch, số tiền, thời điểm) và lý do. Hiển thị các cách xử lý áp dụng được cho mục đó. "Chấp nhận và hoàn tất" chỉ có cho đơn Cần xử lý. "Chuyển lớp" chỉ có cho đơn lớp Cần xử lý. "Hoàn tiền" có cho mọi mục.
   - actor: Liên hệ khách ngoài hệ thống, thống nhất phương án hoàn tiền và chọn "Hoàn tiền".
-    system: Kiểm tra người thao tác có quyền `refund.record`. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đã nhận của giao dịch), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.
+    system: Kiểm tra người thao tác có quyền `refund.record`. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đủ điều kiện hoàn của mục — bằng khoản thực nhận hợp lệ, áp trần giá lớp đích nếu đã chuyển lớp theo BR-6), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.
   - actor: Chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn "Lưu".
-    system: Kiểm tra số tiền hoàn bằng toàn bộ số tiền thực nhận của mục, các dữ liệu khác theo bảng dữ liệu đầu vào và mục vẫn chưa được xử lý.
+    system: Kiểm tra số tiền hoàn bằng toàn bộ số tiền đủ điều kiện hoàn của mục, các dữ liệu khác theo bảng dữ liệu đầu vào và mục vẫn chưa được xử lý.
   - actor: ""
     system: Tạo bản ghi hoàn tiền. Đơn Cần xử lý chuyển Đã xử lý, hoặc giao dịch Trả trùng được đánh dấu đã xử lý, kèm cách xử lý Hoàn tiền, số tiền, mã tham chiếu, người xử lý.
   - actor: ""
