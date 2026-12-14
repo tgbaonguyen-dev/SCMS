@@ -27,4 +27,9 @@ public interface IUnitOfWork
         string lockKey,
         CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    /// <summary>
+    /// Clears tracked entities so subsequent queries read fresh committed rows after acquiring locks.
+    /// </summary>
+    void ClearTracking() { }
 }

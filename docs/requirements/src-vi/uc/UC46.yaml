@@ -6,7 +6,7 @@ summary: Huấn luyện viên gửi tin cho cả lớp hoặc một học viên 
 trigger: Huấn luyện viên cần nhắc việc, dặn dò hoặc giao bài tập về nhà cho học viên.
 pre:
   - Huấn luyện viên đã đăng nhập, có quyền `message.send` và phụ trách lớp.
-  - Lớp có ít nhất một học viên đã thanh toán.
+  - Lớp có ít nhất một học viên có đăng ký hợp lệ.
 post:
   - "Thành công: tin được lưu, học viên nhận thông báo trong ứng dụng. Huấn luyện viên thấy số người đã xem."
   - "Thất bại: không có tin nào được gửi."
@@ -17,7 +17,7 @@ main:
   - actor: Chọn người nhận, nhập tiêu đề và nội dung, đánh dấu "Bài tập về nhà" và chọn hạn nếu cần, rồi chọn "Gửi".
     system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào. Hỏi xác nhận "Tin đã gửi không sửa được. Gửi tới N học viên?".
   - actor: Chọn "Xác nhận".
-    system: Lưu tin và danh sách người nhận là học viên đã thanh toán của lớp, hoặc học viên được chọn.
+    system: Lưu tin và danh sách người nhận là học viên có đăng ký hợp lệ của lớp, hoặc học viên được chọn.
   - actor: ""
     system: Gửi thông báo trong ứng dụng cho từng người nhận. Báo "Đã gửi tới N học viên".
   - actor: Mở "Tin đã gửi" của lớp.
@@ -35,7 +35,7 @@ exc:
     system: Báo "Hạn bài tập không được ở quá khứ" tại trường hạn, không gửi. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: ""
-    system: Khi Huấn luyện viên mở "Gửi thông báo", lớp chưa có học viên nào đã thanh toán. Báo "Lớp chưa có học viên để gửi", khóa nút "Gửi". Use case kết thúc.
+    system: Khi Huấn luyện viên mở "Gửi thông báo", lớp chưa có học viên nào có đăng ký hợp lệ. Báo "Lớp chưa có học viên để gửi", khóa nút "Gửi". Use case kết thúc.
   - from: 1
     actor: Huấn luyện viên mở lớp mình không phụ trách, hoặc Huấn luyện viên thiếu quyền `message.send`.
     system: Nút "Gửi thông báo" bị ẩn, API trả lỗi 403. Use case kết thúc.
@@ -43,13 +43,13 @@ exc:
     actor: Ở hộp xác nhận gửi tin, Huấn luyện viên chọn "Quay lại".
     system: Không gửi, giữ nội dung đang soạn. Quay lại bước 2 của luồng cơ bản.
 rules:
-  - Huấn luyện viên chỉ gửi tin cho học viên đã thanh toán của lớp mình phụ trách.
+  - Huấn luyện viên chỉ gửi tin cho học viên có đăng ký hợp lệ của lớp mình phụ trách.
   - Tin có thể đánh dấu "Bài tập về nhà" kèm hạn tùy chọn. Không nộp bài, không chấm điểm (FR-4.9).
   - Tin đã gửi không sửa được.
   - Tin nhắn và bài tập về nhà chỉ gửi qua thông báo trong ứng dụng (không gửi kèm email).
 data:
   - [Người nhận, "", Có, Cả lớp hoặc Một học viên, Cả lớp]
-  - [Học viên, "", Có nếu người nhận là một học viên, Học viên đã thanh toán của lớp, Nguyễn Thị Lan (M000123)]
+  - [Học viên, "", Có nếu người nhận là một học viên, Học viên có đăng ký hợp lệ của lớp, Nguyễn Thị Lan (M000123)]
   - [Tiêu đề, "", Có, 1–150 ký tự, Bài tập tuần 2]
   - [Nội dung, "", Có, 1–2.000 ký tự, Tập thở 10 phút mỗi ngày trước khi ngủ]
   - [Bài tập về nhà, "", Không, Có hoặc Không, Có]

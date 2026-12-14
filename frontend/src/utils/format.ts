@@ -12,3 +12,9 @@ export function formatMmSs(totalSeconds: number): string {
   const seconds = safe % 60
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
+
+/** "HLV {name}" for display; strips a leading "Coach"/"HLV" already present in the stored name. */
+export function formatCoachLabel(rawName: string): string {
+  const name = rawName.replace(/^(coach|hlv)\s+/i, '').trim()
+  return name ? `HLV ${name}` : 'HLV'
+}

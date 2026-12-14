@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  BarChart3,
   BookOpen,
   CalendarDays,
   ChevronLeft,
@@ -16,6 +17,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { PremiumDivider } from '@/components/ui/PremiumDivider'
 import { CardGridSkeleton, ListRowsSkeleton } from '@/components/ui/Skeleton'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
@@ -130,6 +132,8 @@ function summarizeClassSchedule(cls: StaffClassDetailDto, todayIso: string): {
 export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
   const { session } = useAuth()
   const routeAllowed = useRouteAccess()
+  const { hasPermission } = usePortalPermissionCheck()
+  const canViewReports = hasPermission('report.class')
   const todayIso = useMemo(() => todayIsoVn(), [])
   const currentWeekStart = useMemo(() => startOfWeekIso(todayIso), [todayIso])
   const currentWeekEnd = useMemo(() => addDaysIso(currentWeekStart, 6), [currentWeekStart])
@@ -304,6 +308,16 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               >
                 <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Gợi ý AI</span>
+              </Button>
+            )}
+            {canViewReports && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onNavigate(ROUTES.COACH.REPORTS)}
+              >
+                <BarChart3 aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Báo cáo lớp</span>
               </Button>
             )}
           </div>

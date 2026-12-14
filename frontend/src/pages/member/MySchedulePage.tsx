@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
@@ -26,7 +27,7 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { addDaysIso, addMonthsIso, formatDateVn, timeToMinutes } from '@/utils/date'
-import { formatMmSs } from '@/utils/format'
+import { formatCoachLabel, formatMmSs } from '@/utils/format'
 
 export interface MySchedulePageProps {
   initialTab?: 'week' | 'month' | 'list' | 'pending'
@@ -123,8 +124,9 @@ export function MySchedulePage({
     cancelPendingOrder,
     cancelPaidEnrollment,
     scheduleStatus,
-    refreshPortalData,
+    portalReadStatus,
     isLoadingPortalData,
+    refreshPortalData,
   } = useMemberPortal()
   const { showToast } = useToast()
 
@@ -179,7 +181,7 @@ export function MySchedulePage({
             ? 'Đã hoàn thành'
             : session.isSubstituteCoach
               ? `HLV dạy thay · ${session.coachName}`
-              : `Coach ${session.coachName}`
+              : formatCoachLabel(session.coachName)
         return {
           key: session.id,
           dateIso: session.dateIso,
@@ -272,6 +274,47 @@ export function MySchedulePage({
     }
   }
 
+  // A failed read is never shown as an empty schedule. Data that did load stays on screen next to the warning.
+  const failedReads = [
+    portalReadStatus.schedule === 'error' ? 'lịch học' : null,
+    portalReadStatus.orders === 'error' ? 'đơn chờ thanh toán' : null,
+    portalReadStatus.dashboard === 'error' ? 'thông báo lớp bị hủy' : null,
+  ].filter((item): item is string => item !== null)
+  const hasScheduleData = sessions.length > 0 || enrollments.length > 0 || orders.length > 0
+  const readErrorPanel =
+    failedReads.length > 0 ? (
+      <LoadErrorState
+        title={`Chưa tải được ${failedReads.join(', ')}`}
+        message={
+          hasScheduleData
+            ? 'Dữ liệu bên dưới có thể chưa phải bản mới nhất. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
+            : 'Không tải được dữ liệu từ máy chủ nên chưa thể hiển thị. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
+        }
+        isRetrying={isLoadingPortalData}
+        onRetry={() => void refreshPortalData()}
+      />
+    ) : null
+
+  if (!hasScheduleData && portalReadStatus.schedule !== 'ready') {
+    return (
+      <MemberPortalLayout
+        activeNav="schedule"
+        title="Lịch Học Của Tôi"
+        subtitle=""
+        onNavigate={onNavigate}
+        onLoggedOut={onLoggedOut}
+      >
+        {portalReadStatus.schedule === 'error' ? (
+          readErrorPanel
+        ) : (
+          <p role="status" className="font-sans text-[14px] text-text-secondary">
+            Đang tải lịch học...
+          </p>
+        )}
+      </MemberPortalLayout>
+    )
+  }
+
   return (
     <MemberPortalLayout
       activeNav="schedule"
@@ -285,7 +328,15 @@ export function MySchedulePage({
         <InlineBanner
           variant="warning"
           title={`Lớp ${pendingCancelledChoice.className} đã bị trung tâm hủy — Cần chọn phương án`}
-          description={`Đã thanh toán ${formatVnd(pendingCancelledChoice.paidAmountVnd)} · Còn ${pendingCancelledChoice.daysLeftToChoose} ngày để chọn Hoàn tiền 100% hoặc Chuyển lớp.`}
+          description={`${
+            pendingCancelledChoice.paidAmountVnd !== null
+              ? `Đã thanh toán ${formatVnd(pendingCancelledChoice.paidAmountVnd)} · `
+              : ''
+          }${
+            pendingCancelledChoice.daysLeftToChoose !== null
+              ? `Còn ${pendingCancelledChoice.daysLeftToChoose} ngày để chọn`
+              : 'Hãy chọn'
+          } Hoàn tiền hoặc Chuyển lớp.`}
           actionLabel="CHỌN PHƯƠNG ÁN NGAY"
           onAction={() =>
             onNavigate(ROUTES.MEMBER.CANCELLED_CHOICE, { noticeId: pendingCancelledChoice.id })
@@ -293,7 +344,7 @@ export function MySchedulePage({
         />
       ) : null}
 
-      {scheduleStatus === 'error' ? (
+      {scheduleStatus === 'error' && cancelOutcomes.length > 0 ? (
         <section
           role="alert"
           className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center"
@@ -301,9 +352,7 @@ export function MySchedulePage({
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="font-sans text-[14px] font-semibold text-amber-200">Chưa làm mới được lịch học</p>
             <p className="font-sans text-[13px] text-amber-100/80">
-              {cancelOutcomes.length > 0
-                ? 'Yêu cầu hủy đăng ký đã được máy chủ ghi nhận, bạn không cần hủy lại. Lịch bên dưới có thể chưa phản ánh đầy đủ.'
-                : 'Không tải được lịch học từ máy chủ. Lịch bên dưới có thể chưa phải bản mới nhất.'}
+              Yêu cầu hủy đăng ký đã được máy chủ ghi nhận, bạn không cần hủy lại. Lịch bên dưới có thể chưa phản ánh đầy đủ.
             </p>
           </div>
           <Button
@@ -315,7 +364,9 @@ export function MySchedulePage({
             {isLoadingPortalData ? 'ĐANG TẢI...' : 'LÀM MỚI LỊCH'}
           </Button>
         </section>
-      ) : null}
+      ) : (
+        readErrorPanel
+      )}
 
       {/* Top Control Bar (Figma 150:66) */}
       <section className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md lg:flex-row lg:items-center">
@@ -540,7 +591,7 @@ export function MySchedulePage({
                         </p>
                         <p className="font-sans text-[12px] tabular-nums text-text-secondary">
                           {formatDateVn(session.dateIso)} · {session.startTime}–{session.endTime} ·{' '}
-                          {session.roomName} · Coach {session.coachName}
+                          {session.roomName} · {formatCoachLabel(session.coachName)}
                         </p>
                       </div>
                     </div>
@@ -765,7 +816,7 @@ export function MySchedulePage({
                 onClick={() => {
                   const classId = selectedSession.classId
                   setSelectedSessionId(null)
-                  onNavigate(ROUTES.MEMBER.MY_CLASSES, { classId })
+                  onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId })
                 }}
               >
                 Lớp của tôi

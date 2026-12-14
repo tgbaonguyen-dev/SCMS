@@ -126,7 +126,7 @@ public class PaymentRepository : IPaymentRepository
         return _db.Orders
             .Include(order => order.Member).ThenInclude(member => member.MemberProfile)
             .Include(order => order.Membership).ThenInclude(membership => membership!.Plan)
-            .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class)
+            .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class).ThenInclude(cls => cls.Sessions)
             .Include(order => order.SourceEnrollment)
             .Include(order => order.SourceOrder)
             .AsSplitQuery();
@@ -409,6 +409,19 @@ public class PaymentRepository : IPaymentRepository
     {
         return _db.Orders.AsNoTracking().AnyAsync(order =>
             order.SourceOrderId == sourceOrderId && order.Status == OrderStatuses.Pending, ct);
+    }
+
+    public Task<List<Order>> GetOtherPendingDifferenceOrdersAsync(
+        int sourceEnrollmentId, int excludeOrderId, CancellationToken ct = default)
+    {
+        return _db.Orders
+            .Include(order => order.Enrollment)
+            .Where(order =>
+                order.OrderType == OrderTypes.ClassDifference &&
+                order.SourceEnrollmentId == sourceEnrollmentId &&
+                order.Id != excludeOrderId &&
+                order.Status == OrderStatuses.Pending)
+            .ToListAsync(ct);
     }
 
     public Task<Payment?> GetPaymentByTransactionIdAsync(string transactionId, CancellationToken ct = default)

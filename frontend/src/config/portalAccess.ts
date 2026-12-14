@@ -60,6 +60,8 @@ export const internalRoutes: readonly InternalRoute[] = [
     label: 'Hồ Sơ Học Viên', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.AI_RECOMMENDATIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     permission: 'ai.recommend', label: 'Gợi Ý Bài Tập AI', group: 'Huấn Luyện' },
+  { path: ROUTES.COACH.REPORTS, role: USER_ROLE.Coach, permission: 'report.class',
+    label: 'Báo Cáo Lớp', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.PROFILE, role: USER_ROLE.Coach,
     label: 'Hồ Sơ HLV', group: 'Cá Nhân' },
   { path: ROUTES.RECEPTION.HOME, role: USER_ROLE.Receptionist, permission: 'member.view', label: 'Quầy Lễ Tân', group: 'Vận Hành' },
@@ -79,6 +81,10 @@ export const internalRoutes: readonly InternalRoute[] = [
     permission: ['payment.resolve', 'refund.record'], label: 'Cần Xử Lý', group: 'Thanh Toán' },
   { path: ROUTES.RECEPTION.CASH_SUMMARY, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: 'report.cash_own', label: 'Chốt Quỹ Ngày', group: 'Thanh Toán' },
+  // Staff reports: report.revenue unlocks Doanh thu, report.class unlocks Lớp học + Điểm danh.
+  // The Manager has its own route (/manager/reports) and is not a direct-access role here.
+  { path: ROUTES.RECEPTION.REPORTS, role: USER_ROLE.Receptionist,
+    permission: ['report.revenue', 'report.class'], label: 'Báo Cáo', group: 'Thanh Toán' },
 ]
 
 /** Default permissions used only when running with VITE_USE_MOCK_AUTH=true. */

@@ -177,14 +177,17 @@ export interface RefundHistoryQuery extends PaginationQuery {
 
 /* --- R11: Receptionist Daily Cash Summary --- */
 
+/** One cash payment of the signed-in receptionist (CashSummaryItemDto). Nullable fields stay null. */
 export interface ReceptionCashTransactionDto {
+  paymentId: number
   orderId: number
   orderCode: string
-  invoiceId?: number | null
-  invoiceCode?: string | null
-  memberName: string
-  memberCode: string
-  itemDescription: string
+  invoiceId: number | null
+  invoiceCode: string | null
+  memberName: string | null
+  memberCode: string | null
+  itemDescription: string | null
+  paymentNote: string | null
   amountVnd: number
   paidAt: string
 }

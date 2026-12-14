@@ -87,7 +87,10 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
       seenKeys.add(key)
       list.push({
         id: key,
-        tag: `LỚP BỊ HỦY · CÒN ${notice.daysLeftToChoose} NGÀY`,
+        tag:
+          notice.daysLeftToChoose === null
+            ? 'LỚP BỊ HỦY · CHỌN PHƯƠNG ÁN'
+            : `LỚP BỊ HỦY · CÒN ${notice.daysLeftToChoose} NGÀY`,
         title: `Lớp ${notice.className} bị trung tâm hủy`,
         description: 'Chọn hoàn tiền 100% hoặc chuyển sang lớp khác (hiện rõ chênh lệch giá).',
         ctaLabel: 'CHỌN PHƯƠNG ÁN',

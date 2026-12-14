@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   AlertCircle,
   ArrowUpRight,
+  BarChart3,
   ChevronRight,
   ReceiptText,
   ScanLine,
@@ -40,8 +41,8 @@ interface QuickShortcut {
   label: string
   path: string
   icon: LucideIcon
-  /** Permission the shortcut needs on top of the route rule (the register shortcut opens the counter in register mode). */
-  permission?: string
+  /** Permission code (or any-of list) the shortcut needs on top of the route rule. */
+  permission?: string | readonly string[]
 }
 
 const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
@@ -70,6 +71,12 @@ const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
     label: 'Chốt quỹ ngày',
     path: ROUTES.RECEPTION.CASH_SUMMARY,
     icon: Wallet,
+  },
+  {
+    label: 'Báo cáo doanh thu & lớp',
+    path: ROUTES.RECEPTION.REPORTS,
+    icon: BarChart3,
+    permission: ['report.revenue', 'report.class'],
   },
 ]
 
@@ -117,15 +124,20 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
   const [telemetry, setTelemetry] = useState<ReceptionTelemetry>(INITIAL_TELEMETRY)
   const [isLoading, setIsLoading] = useState(true)
   // Each block follows the permission of the page it opens (dynamic RBAC): no shortcut, card or request without it.
-  const { permissions } = usePortalPermissionCheck()
+  const { permissions, hasPermission } = usePortalPermissionCheck()
   const routeAllowed = useRouteAccess()
   const canTickets = routeAllowed(ROUTES.RECEPTION.SUPPORT)
   const canNeedsAction = routeAllowed(ROUTES.RECEPTION.NEEDS_ACTION)
   const canCash = routeAllowed(ROUTES.RECEPTION.CASH_SUMMARY)
   const canCounter = routeAllowed(ROUTES.RECEPTION.COUNTER)
   const canRegister = hasPermissionCode(permissions, 'member.register') && canCounter
-  const shortcuts = QUICK_SHORTCUTS.filter((item) =>
-    routeAllowed(item.path) && (!item.permission || hasPermissionCode(permissions, item.permission)))
+  const shortcuts = QUICK_SHORTCUTS.filter((item) => {
+    if (!routeAllowed(item.path)) return false
+    if (!item.permission) return true
+    return typeof item.permission === 'string'
+      ? hasPermissionCode(permissions, item.permission)
+      : item.permission.some((code) => hasPermission(code))
+  })
   const kpiCount = [canTickets, canNeedsAction, canCash].filter(Boolean).length
 
   const loadDashboard = useCallback(async (signal?: AbortSignal) => {

@@ -36,10 +36,10 @@ alt:
     system: Kiểm tra như bước 3. Nếu sức chứa giảm, kiểm tra thêm sức chứa mới không nhỏ hơn sĩ số của lớp và số người đã đăng ký của mọi buổi sắp tới trong phòng. Hợp lệ thì lưu thay đổi và ghi nhật ký giá trị cũ và mới. Use case kết thúc.
   - from: 2
     actor: Khi sửa phòng, Quản lý bỏ một môn khỏi danh sách môn phù hợp.
-    system: Lưu thay đổi và ghi nhật ký. Các lớp và buổi đã xếp vào phòng với môn đó giữ nguyên. Môn đó chỉ không chọn được phòng này cho lớp hoặc buổi mới. Use case kết thúc.
+    system: Kiểm tra phòng không còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu) thuộc môn cần gỡ. Hợp lệ thì lưu thay đổi và ghi nhật ký; nếu còn buổi sắp tới thì báo lỗi xung đột (409) và yêu cầu xử lý lịch trước. Use case kết thúc.
   - from: 2
     actor: Khi xem danh sách phòng, Quản lý chọn một phòng Hoạt động và chọn "Ngừng sử dụng".
-    system: Hỏi xác nhận. Sau khi xác nhận, phòng chuyển Ngừng sử dụng, ghi nhật ký. Phòng không chọn được cho lớp hoặc buổi mới. Các buổi đã xếp trong phòng giữ nguyên. Use case kết thúc.
+    system: Hỏi xác nhận và kiểm tra phòng không còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu). Hợp lệ thì phòng chuyển Ngừng sử dụng, ghi nhật ký và không chọn được cho lớp hoặc buổi mới; nếu còn buổi sắp tới thì báo lỗi xung đột (409) và yêu cầu dời hoặc xử lý lịch trước. Use case kết thúc.
   - from: 2
     actor: Khi xem danh sách phòng, Quản lý chọn một phòng Ngừng sử dụng và chọn "Sử dụng lại".
     system: Phòng chuyển Hoạt động, ghi nhật ký. Phòng chọn lại được cho lớp, buổi mới. Use case kết thúc.

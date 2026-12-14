@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { env } from '@/config/env'
@@ -24,6 +25,8 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatDateVn } from '@/utils/date'
+import { formatCoachLabel } from '@/utils/format'
+import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
 
 export interface MyClassDetailPageProps {
   classId?: string
@@ -405,7 +408,7 @@ function mapSummaryToTrainingPatch(
  * UC47, UC48 | Figma: 04 · Role — Member (37:90 & 37:156)
  */
 export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassDetailPageProps) {
-  const { enrollments, todoItems } = useMemberPortal()
+  const { enrollments, todoItems, portalReadStatus, isLoadingPortalData, refreshPortalData } = useMemberPortal()
   // Read from the current enrolments on every render: a card keeps its old copy of other fields, but whether the class
   // can still be cancelled must follow the schedule (it changes when the class starts or the enrolment is cancelled).
   const notStartedClassIds = useMemo(
@@ -428,6 +431,11 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
   const [activeTab, setActiveTab] = useState<TrainingTabId>('attendance')
   const [reviewsByClass, setReviewsByClass] = useState<Record<string, SubmittedReviewData>>({})
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
+  // Outcome of the training-summary read per class: a failed read is an error with a retry, never an empty class.
+  const [summaryRead, setSummaryRead] = useState<
+    { classId: string; status: 'loading' | 'ready' } | { classId: string; status: 'error'; failure: LoadFailure } | null
+  >(null)
+  const [summaryReload, setSummaryReload] = useState(0)
 
   // Hydrate enrolled classes list from real MemberPortal enrollments when not in mock mode
   useEffect(() => {
@@ -477,14 +485,24 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
     if (env.useMockApi || !selectedClassId) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      setSummaryRead({ classId: selectedClassId, status: 'loading' })
       void Promise.allSettled([
         getMyClassTrainingSummaryApi(selectedClassId, controller.signal),
         getPublicClassDetailApi(selectedClassId, controller.signal),
       ]).then(([summaryRes, classDetailRes]) => {
         if (controller.signal.aborted) return
         if (summaryRes.status === 'rejected' && reportAccessDenied(summaryRes.reason)) return
+        if (summaryRes.status === 'rejected' && isAbortError(summaryRes.reason)) return
         const summary = summaryRes.status === 'fulfilled' ? summaryRes.value : null
         const detail = classDetailRes.status === 'fulfilled' ? classDetailRes.value : null
+        if (summaryRes.status === 'rejected') {
+          const failure = toLoadFailure(summaryRes.reason)
+          setSummaryRead({ classId: selectedClassId, status: 'error', failure })
+          // A class the member cannot open (404/403) is not added from its public data.
+          if (failure.kind === 'not-found' || failure.kind === 'forbidden') return
+        } else {
+          setSummaryRead({ classId: selectedClassId, status: 'ready' })
+        }
         if (!summary && !detail) return
 
         // Persist myReview from backend so "Đã đánh giá" survives F5 reloads (UC48)
@@ -556,10 +574,13 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [selectedClassId])
+  }, [selectedClassId, summaryReload])
 
+  // The class named by the route is the class shown; no other class is substituted for it.
   const currentClass =
-    classes.find((item) => item.id === selectedClassId) ?? classes[0] ?? null
+    classes.find((item) => item.id === selectedClassId) ?? (selectedClassId ? null : classes[0]) ?? null
+  const currentSummary = summaryRead && summaryRead.classId === selectedClassId ? summaryRead : null
+  const trainingReady = env.useMockApi || currentSummary?.status === 'ready'
 
   const unreadCount = useMemo(
     () => (currentClass ? currentClass.messages.filter((m) => !m.isRead).length : 0),
@@ -650,6 +671,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
   }
 
   if (!currentClass) {
+    const summaryFailure = currentSummary?.status === 'error' ? currentSummary.failure : null
+    const isRouteClassUnavailable =
+      summaryFailure?.kind === 'not-found' || summaryFailure?.kind === 'forbidden'
     return (
       <MemberPortalLayout
         activeNav="my-classes"
@@ -658,14 +682,42 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
       >
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-10 text-center backdrop-blur-md">
-          <p className="font-sans text-[15px] text-text-secondary">
-            Bạn chưa có lớp học nào đang tham gia hoặc đã hoàn thành.
+        {summaryFailure && !isRouteClassUnavailable ? (
+          <LoadErrorState
+            title="Không thể tải dữ liệu lớp học"
+            message={summaryFailure.message}
+            onRetry={() => setSummaryReload((key) => key + 1)}
+            secondaryActionLabel="XEM LỊCH HỌC CỦA TÔI"
+            onSecondaryAction={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}
+          />
+        ) : !selectedClassId && portalReadStatus.schedule === 'error' ? (
+          <LoadErrorState
+            title="Không thể tải danh sách lớp của bạn"
+            message="Không tải được lịch học từ máy chủ nên chưa thể hiển thị lớp. Thử lại chỉ tải lại dữ liệu."
+            isRetrying={isLoadingPortalData}
+            onRetry={() => void refreshPortalData()}
+          />
+        ) : (!selectedClassId && portalReadStatus.schedule === 'loading') ||
+          (selectedClassId && !isRouteClassUnavailable) ? (
+          <p role="status" className="font-sans text-[14px] text-text-secondary">
+            Đang tải thông tin lớp học...
           </p>
-          <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}>
-            KHÁM PHÁ & ĐĂNG KÝ LỚP
-          </Button>
-        </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-10 text-center backdrop-blur-md">
+            <p className="font-sans text-[15px] text-text-secondary">
+              {isRouteClassUnavailable
+                ? 'Không tìm thấy lớp học này trong danh sách lớp của bạn.'
+                : 'Bạn chưa có lớp học nào đang tham gia hoặc đã hoàn thành.'}
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => onNavigate(isRouteClassUnavailable ? ROUTES.MEMBER.SCHEDULE : ROUTES.PUBLIC.CLASSES)}
+            >
+              {isRouteClassUnavailable ? 'XEM LỊCH HỌC CỦA TÔI' : 'KHÁM PHÁ & ĐĂNG KÝ LỚP'}
+            </Button>
+          </div>
+        )}
       </MemberPortalLayout>
     )
   }
@@ -734,7 +786,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   {cls.name}
                 </h2>
                 <p className="mt-1 font-sans text-[12.5px] tabular-nums text-text-secondary">
-                  Coach {cls.coachName} · {cls.scheduleLabel} · {cls.roomName}
+                  {formatCoachLabel(cls.coachName)} · {cls.scheduleLabel} · {cls.roomName}
                 </p>
                 {isNotStarted(cls) ? (
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -772,12 +824,12 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             {(
               [
                 { id: 'attendance', label: 'Điểm danh' },
-                { id: 'plans', label: `Kế hoạch (${currentClass.plans.length})` },
-                { id: 'results', label: `Kết quả (${currentClass.results.length})` },
-                { id: 'notes', label: `Nhận xét (${currentClass.progressNotes.length})` },
+                { id: 'plans', label: `Kế hoạch${trainingReady ? ` (${currentClass.plans.length})` : ''}` },
+                { id: 'results', label: `Kết quả${trainingReady ? ` (${currentClass.results.length})` : ''}` },
+                { id: 'notes', label: `Nhận xét${trainingReady ? ` (${currentClass.progressNotes.length})` : ''}` },
                 {
                   id: 'messages',
-                  label: `Tin & BTVN (${currentClass.messages.length})${unreadCount > 0 ? ` · ${unreadCount} mới` : ''}`,
+                  label: `Tin & BTVN${trainingReady ? ` (${currentClass.messages.length})` : ''}${unreadCount > 0 ? ` · ${unreadCount} mới` : ''}`,
                 },
               ] as const
             ).map((tab) => {
@@ -808,8 +860,20 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           </Button>
         </div>
 
+        {currentSummary?.status === 'error' ? (
+          <LoadErrorState
+            title="Không thể tải dữ liệu đào tạo của lớp"
+            message={currentSummary.failure.message}
+            onRetry={() => setSummaryReload((key) => key + 1)}
+          />
+        ) : !trainingReady ? (
+          <p role="status" className="font-sans text-[14px] text-text-secondary">
+            Đang tải dữ liệu đào tạo của lớp...
+          </p>
+        ) : null}
+
         {/* TAB 1: ATTENDANCE */}
-        {activeTab === 'attendance' && (
+        {trainingReady && activeTab === 'attendance' && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-5 py-3.5">
               <span className="font-sans text-[13px] text-text-secondary">
@@ -855,7 +919,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         )}
 
         {/* TAB 2: TRAINING PLANS */}
-        {activeTab === 'plans' && (
+        {trainingReady && activeTab === 'plans' && (
           <div className="flex flex-col gap-4">
             {currentClass.plans.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">
@@ -907,7 +971,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         )}
 
         {/* TAB 3: SESSION RESULTS */}
-        {activeTab === 'results' && (
+        {trainingReady && activeTab === 'results' && (
           <div className="flex flex-col gap-3.5">
             {currentClass.results.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có dữ liệu kết quả buổi.</p>
@@ -942,7 +1006,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         )}
 
         {/* TAB 4: PROGRESS NOTES */}
-        {activeTab === 'notes' && (
+        {trainingReady && activeTab === 'notes' && (
           <div className="flex flex-col gap-3">
             {currentClass.progressNotes.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có nhận xét tiến độ.</p>
@@ -953,7 +1017,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4"
                 >
                   <div className="flex items-center justify-between font-sans text-[12px]">
-                    <span className="font-semibold text-brand-orange">Coach {note.coachName}</span>
+                    <span className="font-semibold text-brand-orange">{formatCoachLabel(note.coachName)}</span>
                     <span className="tabular-nums text-text-muted">{formatDateVn(note.dateIso)}</span>
                   </div>
                   <p className="font-sans text-[14px] leading-[1.6] text-text-primary">
@@ -966,7 +1030,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         )}
 
         {/* TAB 5: COACH MESSAGES & HOMEWORK */}
-        {activeTab === 'messages' && (
+        {trainingReady && activeTab === 'messages' && (
           <div className="flex flex-col gap-3.5">
             {currentClass.messages.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">
@@ -1000,7 +1064,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                       ) : null}
                     </div>
                     <span className="font-sans text-[12px] tabular-nums text-text-muted">
-                      {formatDateVn(msg.sentAtIso)} · Coach {msg.coachName}
+                      {formatDateVn(msg.sentAtIso)} · {formatCoachLabel(msg.coachName)}
                     </span>
                   </div>
 

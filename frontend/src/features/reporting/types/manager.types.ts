@@ -38,25 +38,6 @@ export interface ManagerDashboardDto {
   lowEnrollmentAlerts: LowEnrollmentAlertItem[]
 }
 
-/* --- Receptionist Cash Summary (GET /api/reports/cash-summary/me) --- */
-
-export interface CashSummaryTransactionDto {
-  orderId: number
-  orderCode: string
-  memberName: string
-  itemDescription: string
-  amountVnd: number
-  paidAt: string
-}
-
-export interface CashSummaryDto {
-  date: string
-  collectorName: string
-  totalCashVnd: number
-  transactionCount: number
-  transactions: CashSummaryTransactionDto[]
-}
-
 /* --- G15: 4-Tab Reports (UC39) --- */
 
 export type ReportTabType = 'members' | 'classes' | 'revenue' | 'attendance'
@@ -68,16 +49,44 @@ export interface ReportDateRangeQuery {
   toDate: string
 }
 
+/** Query parameters the backend really supports, per report (GET /api/reports/...). */
+export interface MembersReportQuery extends ReportDateRangeQuery {
+  status?: string
+}
+export interface ClassesReportQuery extends ReportDateRangeQuery {
+  sportId?: number
+  courseId?: number
+  coachId?: number
+  status?: string
+}
+export interface RevenueReportQuery extends ReportDateRangeQuery {
+  groupBy?: RevenueGroupBy
+  orderType?: string
+  method?: string
+  collectedBy?: number
+}
+export interface AttendanceReportQuery extends ReportDateRangeQuery {
+  sportId?: number
+  courseId?: number
+  coachId?: number
+  classId?: number
+}
+export type ReportExportQuery = MembersReportQuery &
+  ClassesReportQuery &
+  RevenueReportQuery &
+  AttendanceReportQuery
+
 export interface MembersReportDto {
   totalNewMembers: number
   activeMemberships: number
   expiringSoonCount: number
   totalCheckIns: number
   dailyTrend: Array<{ date: string; newMembers: number; checkIns: number }>
+  /** Exactly the fields of the backend ExpiringMemberDto: it carries no member code or plan name. */
   expiringMemberships: Array<{
-    memberCode: string
+    membershipId: number
+    memberId: number
     memberName: string
-    planName: string
     endDate: string
     daysLeft: number
   }>
@@ -91,8 +100,9 @@ export interface ClassesReportDto {
   classes: Array<{
     classId: number
     className: string
-    sportName: string
-    coachName: string
+    /** Null when the backend returns no sport name (never replaced by a placeholder here). */
+    sportName: string | null
+    coachName: string | null
     status: string
     enrolledCount: number
     isLowEnrollment: boolean
@@ -126,8 +136,8 @@ export interface RevenueReportDto {
   }>
   cashByCollector: Array<{
     date: string
+    collectorId: number
     collectorName: string
-    transactionCount?: number
     cashAmountVnd: number
   }>
   byMembershipPlan: Array<{
@@ -151,8 +161,8 @@ export interface AttendanceReportDto {
   byClass: Array<{
     classId: number
     className: string
-    sportName: string
-    coachName: string
+    sportName: string | null
+    coachName: string | null
     presentCount: number
     lateCount: number
     absentCount: number

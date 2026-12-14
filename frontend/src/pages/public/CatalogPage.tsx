@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Calendar, Clock, Eye, MapPin, UserCheck, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import heroClassesPhoto from '@/assets/images/hero-classes.jpg'
 import { resolveSportBanner } from '@/features/catalog/utils/sportBanner'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { Drawer } from '@/components/ui/Drawer'
@@ -24,6 +25,8 @@ import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
+import { formatCoachLabel } from '@/utils/format'
+import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
@@ -33,13 +36,13 @@ export interface CatalogPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
-const STATUS_FILTERS = [
-  { id: 'all', label: 'Trạng thái: Tất cả' },
-  { id: 'available', label: 'Còn chỗ' },
-  { id: 'almost_full', label: 'Sắp đầy' },
-  { id: 'free', label: 'Miễn phí (0 ₫)' },
-  { id: 'full', label: 'Đã đầy chỗ' },
-] as const
+const PAGE_SIZE = 9
+
+/** One catalog read, tagged with the query it answers so an answer for an older query is never shown. */
+type ClassRead =
+  | { key: string; status: 'loading' }
+  | { key: string; status: 'error'; failure: LoadFailure }
+  | { key: string; status: 'ready'; items: OpenClassItem[]; totalCount: number; page: number; pageSize: number }
 
 function getCapacityStatus(cls: OpenClassItem): {
   tone: 'success' | 'warning' | 'danger'
@@ -115,38 +118,40 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
   const [selectedSport, setSelectedSport] = useState<string>(initialSport)
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
   const [selectedLevel, setSelectedLevel] = useState<string>('all')
-  const [selectedStatus, setSelectedStatus] = useState<string>('all')
   const [fromDate, setFromDate] = useState<string>('')
   const [toDate, setToDate] = useState<string>('')
-  const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
-  const pageSize = 9
+  const pageSize = PAGE_SIZE
 
   const [sportOptions, setSportOptions] = useState<Array<{ id?: string; name: string }>>([])
-  const [serverClasses, setServerClasses] = useState<OpenClassItem[] | null>(null)
-  const [serverTotalCount, setServerTotalCount] = useState<number>(0)
-  const [isLoadingClasses, setIsLoadingClasses] = useState(false)
+  const [sportsStatus, setSportsStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [classRead, setClassRead] = useState<ClassRead | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [previewClass, setPreviewClass] = useState<OpenClassItem | null>(null)
 
   // Load dynamic sports from /api/public/landing
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      setSportsStatus('loading')
       void getPublicLandingApi(controller.signal)
         .then((landing) => {
-          if (!controller.signal.aborted && landing.featuredSports.length > 0) {
+          if (controller.signal.aborted) return
+          if (landing.featuredSports.length > 0) {
             setSportOptions(landing.featuredSports.map((s) => ({ id: s.id, name: s.name })))
           }
+          setSportsStatus('ready')
         })
-        .catch(() => {
-          // fallback to sports derived from openClasses
+        .catch((error: unknown) => {
+          // Sports derived from the portal's class list still work; only a pre-selected sport needs this answer.
+          if (!controller.signal.aborted && !isAbortError(error)) setSportsStatus('error')
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [])
+  }, [reloadKey])
 
   // Merge dynamic sports from landing API and loaded classes
   const dynamicSports = useMemo(() => {
@@ -173,9 +178,13 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
     [dynamicSports, selectedSport],
   )
 
+  const readItems = useMemo(
+    () => (classRead?.status === 'ready' ? classRead.items : []),
+    [classRead],
+  )
   const courseOptions = useMemo(() => {
     const map = new Map<string, { id: string; name: string; sportName: string }>()
-    for (const cls of openClasses) {
+    for (const cls of [...openClasses, ...readItems]) {
       if (!cls.courseId) continue
       if (selectedSport !== 'Tất cả' && cls.sportName.toLowerCase() !== selectedSport.toLowerCase()) {
         continue
@@ -189,100 +198,102 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
       }
     }
     return Array.from(map.values())
-  }, [openClasses, selectedSport])
+  }, [openClasses, readItems, selectedSport])
 
-  // Server-side filtered & paginated class list
+  // Every filter below is sent to GET /api/public/classes (sportId, courseId, level, fromDate, toDate, page, pageSize),
+  // so the whole open-class dataset is searched by the server and totalCount is the server's count.
+  const sportUnresolved = selectedSport !== 'Tất cả' && !selectedSportObj?.id
+  const apiQuery = useMemo(
+    () => ({
+      sportId: selectedSportObj?.id,
+      courseId: selectedCourseId || undefined,
+      level: mapLevelFilterToApi(selectedLevel),
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+      page,
+      pageSize,
+    }),
+    [fromDate, page, pageSize, selectedCourseId, selectedLevel, selectedSportObj?.id, toDate],
+  )
+  const queryKey = JSON.stringify(apiQuery)
+
   useEffect(() => {
-    if (env.useMockApi) return
+    if (env.useMockApi || sportUnresolved) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      setIsLoadingClasses(true)
-      void getPublicClassesApi(
-        {
-          sportId: selectedSportObj?.id,
-          courseId: selectedCourseId || undefined,
-          level: mapLevelFilterToApi(selectedLevel),
-          fromDate: fromDate || undefined,
-          toDate: toDate || undefined,
-          page,
-          pageSize,
-        },
-        controller.signal,
-      )
+      setClassRead({ key: queryKey, status: 'loading' })
+      void getPublicClassesApi(apiQuery, controller.signal)
         .then((res) => {
-          if (!controller.signal.aborted) {
-            setServerClasses((res.items ?? []).map(mapPublicClassDtoToUi))
-            setServerTotalCount(res.totalCount ?? 0)
-          }
+          // A newer query aborted this one: its answer must not replace the newer result.
+          if (controller.signal.aborted) return
+          setClassRead({
+            key: queryKey,
+            status: 'ready',
+            items: (res.items ?? []).map(mapPublicClassDtoToUi),
+            totalCount: res.totalCount ?? 0,
+            page: res.page ?? apiQuery.page,
+            pageSize: res.pageSize || apiQuery.pageSize,
+          })
         })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            setServerClasses(null)
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setIsLoadingClasses(false)
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || isAbortError(error)) return
+          setClassRead({ key: queryKey, status: 'error', failure: toLoadFailure(error) })
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [fromDate, page, selectedCourseId, selectedLevel, selectedSportObj?.id, toDate])
+  }, [apiQuery, queryKey, reloadKey, sportUnresolved])
 
   const enrolledClassIds = useMemo(
     () => new Set(enrollments.filter((e) => e.status === 'Enrolled').map((e) => e.classId)),
     [enrollments],
   )
 
-  const sourceClasses = serverClasses ?? openClasses
-
-  const filteredClasses = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return sourceClasses.filter((cls) => {
-      if (
-        selectedSport !== 'Tất cả' &&
-        !selectedSportObj?.id &&
-        cls.sportName.toLowerCase() !== selectedSport.toLowerCase()
-      ) {
-        return false
-      }
-      if (selectedCourseId && cls.courseId && cls.courseId !== selectedCourseId) return false
+  // Mock mode only (demo data, no server): the same supported filters applied to the seed list.
+  const mockRead = useMemo<ClassRead | null>(() => {
+    if (!env.useMockApi) return null
+    const filtered = openClasses.filter((cls) => {
+      if (selectedSport !== 'Tất cả' && cls.sportName.toLowerCase() !== selectedSport.toLowerCase()) return false
+      if (selectedCourseId && cls.courseId !== selectedCourseId) return false
       if (selectedLevel !== 'all' && cls.level !== selectedLevel) return false
       if (fromDate && cls.startDateIso < fromDate) return false
       if (toDate && cls.startDateIso > toDate) return false
-
-      const cap = getCapacityStatus(cls)
-      if (selectedStatus === 'available' && cap.isFull) return false
-      if (selectedStatus === 'almost_full' && !cap.isAlmostFull) return false
-      if (selectedStatus === 'free' && cls.priceVnd > 0) return false
-      if (selectedStatus === 'full' && !cap.isFull) return false
-
-      if (
-        q &&
-        !cls.name.toLowerCase().includes(q) &&
-        !cls.sportName.toLowerCase().includes(q) &&
-        !cls.coachName.toLowerCase().includes(q) &&
-        !cls.courseName.toLowerCase().includes(q)
-      ) {
-        return false
-      }
       return true
     })
-  }, [
-    fromDate,
-    searchQuery,
-    selectedCourseId,
-    selectedLevel,
-    selectedSport,
-    selectedSportObj?.id,
-    selectedStatus,
-    sourceClasses,
-    toDate,
-  ])
+    return {
+      key: queryKey,
+      status: 'ready',
+      items: filtered.slice((page - 1) * pageSize, page * pageSize),
+      totalCount: filtered.length,
+      page,
+      pageSize,
+    }
+  }, [fromDate, openClasses, page, pageSize, queryKey, selectedCourseId, selectedLevel, selectedSport, toDate])
 
-  const totalClassesCount = serverClasses !== null ? serverTotalCount : openClasses.length
-  const totalPages = Math.max(1, Math.ceil(totalClassesCount / pageSize))
+  // An answer that belongs to an older query counts as "loading", never as the current result.
+  const currentRead: ClassRead | null = mockRead ?? (classRead?.key === queryKey ? classRead : null)
+  const sportFailure =
+    sportUnresolved && sportsStatus === 'error'
+      ? toLoadFailure(null, 'Không tải được danh sách môn học để lọc theo môn.')
+      : null
+  const readyRead = currentRead?.status === 'ready' ? currentRead : null
+  const filteredClasses = readyRead?.items ?? []
+  const totalClassesCount = readyRead?.totalCount ?? 0
+  const totalPages = Math.max(1, Math.ceil(totalClassesCount / (readyRead?.pageSize ?? pageSize)))
+  const isLoadingClasses =
+    !sportFailure && (sportUnresolved ? sportsStatus === 'loading' : !currentRead || currentRead.status === 'loading')
+
+  // The server answered with a page past the end (the data shrank): go back to the last real page.
+  useEffect(() => {
+    if (readyRead && readyRead.items.length === 0 && readyRead.totalCount > 0 && page > totalPages) {
+      const timer = window.setTimeout(() => setPage(totalPages), 0)
+      return () => window.clearTimeout(timer)
+    }
+  }, [page, readyRead, totalPages])
+
+  const retryClasses = useCallback(() => setReloadKey((key) => key + 1), [])
 
   const previewCap = previewClass ? getCapacityStatus(previewClass) : null
   const previewSeatsLeft = previewClass
@@ -293,10 +304,8 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
     setSelectedSport('Tất cả')
     setSelectedCourseId('')
     setSelectedLevel('all')
-    setSelectedStatus('all')
     setFromDate('')
     setToDate('')
-    setSearchQuery('')
     setPage(1)
   }
 
@@ -315,7 +324,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
               : 'border-border-subtle bg-bg-elevated font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary'
           }`}
         >
-          LỚP HỌC THEO KHÓA ({totalClassesCount})
+          LỚP HỌC THEO KHÓA{readyRead ? ` (${totalClassesCount})` : ''}
         </button>
 
         <button
@@ -376,15 +385,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
               })}
             </div>
 
-            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tên lớp, HLV..."
-                className="h-[38px] w-full rounded-[4px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
-              />
-
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2 xl:grid-cols-4">
               <Select
                 aria-label="Lọc theo khóa học"
                 value={selectedCourseId}
@@ -417,19 +418,6 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                 <option value={CLASS_LEVEL.Advanced}>{CLASS_LEVEL.Advanced}</option>
               </Select>
 
-              <Select
-                aria-label="Lọc theo trạng thái"
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-secondary focus:border-brand-orange focus:outline-none"
-              >
-                {STATUS_FILTERS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-
               <DatePicker
  
  aria-label="Khai giảng từ ngày"
@@ -458,7 +446,23 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
           </div>
 
           {/* Class Grid */}
-          {isLoadingClasses ? (
+          {sportFailure ? (
+            <LoadErrorState
+              title="Không thể tải danh sách môn học"
+              message="Chưa xác định được môn học đã chọn nên chưa thể lọc lớp. Hãy thử lại."
+              onRetry={retryClasses}
+              secondaryActionLabel="XÓA BỘ LỌC"
+              onSecondaryAction={resetFilters}
+            />
+          ) : currentRead?.status === 'error' ? (
+            <LoadErrorState
+              title="Không thể tải danh sách lớp học"
+              message={currentRead.failure.message}
+              onRetry={retryClasses}
+              secondaryActionLabel="XÓA BỘ LỌC"
+              onSecondaryAction={resetFilters}
+            />
+          ) : isLoadingClasses ? (
             <CardGridSkeleton count={6} columns={3} label="Đang tải danh sách lớp học..." />
           ) : filteredClasses.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[40px] text-center">
@@ -466,7 +470,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                 Không tìm thấy lớp học phù hợp
               </p>
               <p className="font-sans text-[14px] text-text-secondary">
-                Hãy thử đổi bộ lọc môn học, khóa học, ngày khai giảng hoặc xóa từ khóa tìm kiếm.
+                Hãy thử đổi bộ lọc môn học, khóa học, cấp độ hoặc ngày khai giảng.
               </p>
               <Button type="button" variant="secondary" onClick={resetFilters}>
                 XÓA BỘ LỌC
@@ -726,7 +730,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                   <span>Huấn luyện viên</span>
                 </p>
                 <p className="mt-1 font-sans text-[14px] font-semibold text-text-primary">
-                  Coach {previewClass.coachName}
+                  {formatCoachLabel(previewClass.coachName)}
                 </p>
               </div>
 
