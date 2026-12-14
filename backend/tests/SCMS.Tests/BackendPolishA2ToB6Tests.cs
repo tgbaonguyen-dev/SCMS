@@ -167,7 +167,16 @@ public class BackendPolishA2ToB6Tests
                 Price = 0,
                 Capacity = 20,
                 Enrollments = [],
-                Sessions = []
+                Sessions =
+                [
+                    new Session
+                    {
+                        SeqNo = 1,
+                        StartsAt = DateTime.UtcNow.AddDays(3),
+                        EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1),
+                        Status = SessionStatuses.Scheduled
+                    }
+                ]
             },
             Member = new User
             {

@@ -532,6 +532,52 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.True(revJson.GetProperty("refundedAmount").GetInt64() >= 70000);
     }
 
+    [PostgresFact]
+    public async Task H01_H02_BlocksEnrollingInEmptySessionClassAndMidnightReschedule()
+    {
+        const int g = 10100;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'h01@test.local', 'Member H01', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Empty Class H01', @g + 1, @g, 20, 100000, current_date + 7, current_date + 30, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Midnight Class H02', @g + 1, @g, 20, 100000, current_date + 7, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES
+                (@g + 1, @g + 1, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'CANCELLED'),
+                (@g + 2, @g + 2, 1, now() + interval '8 days', now() + interval '8 days 1 hour', @g, @g + 1, 'SCHEDULED');
+            """, ("g", g));
+
+        // H01: booking-check and enrollment reject class with zero active sessions.
+        using var checkResp = await StaffRequestAsync(token, $"/api/classes/{g + 1}/booking-check?memberId={g + 10}");
+        Assert.Equal(HttpStatusCode.OK, checkResp.StatusCode);
+        JsonElement checkJson = await checkResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(checkJson.GetProperty("canEnroll").GetBoolean());
+
+        using var enrollResp = await StaffRequestAsync(token, "/api/enrollments", new { classId = g + 1, memberId = g + 10 });
+        Assert.Equal(HttpStatusCode.BadRequest, enrollResp.StatusCode);
+
+        // H02: rescheduling to 20:00 -> 00:00 next day (Vietnam time) is rejected with 400.
+        DateOnly futureVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(10);
+        DateTime startUtc = DateTime.SpecifyKind(futureVn.ToDateTime(new TimeOnly(20, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime endUtc = DateTime.SpecifyKind(futureVn.AddDays(1).ToDateTime(new TimeOnly(0, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 2}/reschedule")
+        {
+            Content = JsonContent.Create(new
+            {
+                newStartsAt = startUtc,
+                newEndsAt = endUtc,
+                newRoomId = g,
+                reason = "Thử dời sang nửa đêm"
+            })
+        };
+        putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var reschedResp = await _fixture.Client.SendAsync(putReq);
+        Assert.Equal(HttpStatusCode.BadRequest, reschedResp.StatusCode);
+    }
+
     private async Task SeedBaseAsync(int g)
     {
         await _fixture.ExecuteAsync("""

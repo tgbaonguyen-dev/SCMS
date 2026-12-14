@@ -142,9 +142,14 @@ public class SessionService : ISessionService
             throw new BusinessException("Thời điểm bắt đầu mới không được ở quá khứ.");
         }
 
-        // FR-2.8: the center is closed on holidays, so a session cannot be moved onto one.
+        // FR-2.8 & FR-2.9: session must stay within a single Vietnam calendar day and not fall on a holiday.
         DateOnly newStartDate = ScheduleTimeHelper.ToVietnamDate(newStart);
         DateOnly newEndDate = ScheduleTimeHelper.ToVietnamDate(newEnd);
+        if (newStartDate != newEndDate)
+        {
+            throw new BusinessException("Buổi học phải bắt đầu và kết thúc trong cùng một ngày theo giờ Việt Nam.");
+        }
+
         bool fallsOnHoliday = await _holidayRepository.HasOverlapAsync(newStartDate, newEndDate, excludeId: null, ct);
         if (fallsOnHoliday)
         {

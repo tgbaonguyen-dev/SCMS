@@ -104,7 +104,11 @@ public class EnrollmentService : IEnrollmentService
         }
 
         DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
-        if (firstSessionStart.HasValue && firstSessionStart.Value <= DateTime.UtcNow)
+        if (!firstSessionStart.HasValue)
+        {
+            reasons.Add("Lớp học không còn buổi học nào khả dụng để đăng ký.");
+        }
+        else if (firstSessionStart.Value <= DateTime.UtcNow)
         {
             reasons.Add("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
         }
@@ -214,7 +218,12 @@ public class EnrollmentService : IEnrollmentService
 
             DateTime now = DateTime.UtcNow;
             DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
-            if (firstSessionStart.HasValue && firstSessionStart.Value <= now)
+            if (!firstSessionStart.HasValue)
+            {
+                throw new BusinessException("Lớp học không còn buổi học nào khả dụng để đăng ký.");
+            }
+
+            if (firstSessionStart.Value <= now)
             {
                 throw new BusinessException("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
             }
@@ -560,7 +569,12 @@ public class EnrollmentService : IEnrollmentService
             }
 
             DateTime? targetFirstSession = GetFirstActiveSessionStart(targetClass.Sessions);
-            if (targetFirstSession.HasValue && targetFirstSession.Value <= now)
+            if (!targetFirstSession.HasValue)
+            {
+                throw new BusinessException("Lớp đích không còn buổi học nào khả dụng để chuyển sang.");
+            }
+
+            if (targetFirstSession.Value <= now)
             {
                 throw new BusinessException("Lớp đích đã bắt đầu buổi đầu tiên, không thể chuyển sang.");
             }

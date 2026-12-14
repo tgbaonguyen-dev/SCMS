@@ -21,7 +21,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 0,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 10, Status = ActiveStatuses.Active } };
         var uow = new FakeUow();
@@ -44,7 +45,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 1200000,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 10, Status = ActiveStatuses.Active } };
         var uow = new FakeUow();
@@ -70,7 +72,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 1000000,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 2, SportId = 99 }
+            Course = new Course { Id = 2, SportId = 99 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var existing = new Enrollment
         {
@@ -107,7 +110,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 0,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 10, Status = ActiveStatuses.Active } };
         var uow = new FakeUow();
@@ -130,7 +134,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 0,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 44, Status = ActiveStatuses.Active } };
         var service = CreateService(enrollRepo, new FakeUow(), new FakeUser(3, RoleCodes.Receptionist));
