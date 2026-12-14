@@ -88,8 +88,10 @@ export interface CancelledClassChoiceItem {
   className: string
   sportName: string
   courseName: string
-  paidAmountVnd: number
-  daysLeftToChoose: number
+  /** Amount the server recognizes as paid for the cancelled class; null when the server did not send it. */
+  paidAmountVnd: number | null
+  /** Whole days left until the server-side choice deadline; null when the server sent no deadline. */
+  daysLeftToChoose: number | null
   choiceDeadlineIso?: string
   cancelledReason: string
   status: 'PendingChoice' | 'PendingRefund' | 'Transferred'

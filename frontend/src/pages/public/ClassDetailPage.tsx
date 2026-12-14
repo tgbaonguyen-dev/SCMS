@@ -3,6 +3,7 @@ import { Calendar, ChevronDown, Clock, Dumbbell, MapPin, Star, Users } from 'luc
 import { motion } from 'motion/react'
 import boltIcon from '@/assets/icons/kinetra-bolt.svg'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
@@ -28,6 +29,7 @@ import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
+import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
 
 export interface ClassDetailPageProps {
   classId?: string
@@ -80,38 +82,44 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
     message: string
     existingOrderId?: string
   } | null>(null)
-  const [detailedClass, setDetailedClass] = useState<OpenClassItem | null>(null)
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false)
+  // The result of the read is tagged with the class it was asked for, so a late answer or a route change can never
+  // show another class. "Not found" (HTTP 404) and "could not load" (network, HTTP 5xx) are different states.
+  const [detailRead, setDetailRead] = useState<
+    | { classId: string; status: 'ready'; cls: OpenClassItem }
+    | { classId: string; status: 'error'; failure: LoadFailure }
+    | { classId: string; status: 'loading' }
+    | null
+  >(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [confirmEnrollOpen, setConfirmEnrollOpen] = useState(false)
   const [isBooking, setIsBooking] = useState(false)
   const [showAllSessions, setShowAllSessions] = useState(false)
   const [preCheck, setPreCheck] = useState<{ classId: string; reasons: string[] } | null>(null)
 
-  const targetClassId = classId ?? openClasses[0]?.id
+  // The class comes from the route only; no other class is ever opened in its place.
+  const targetClassId = classId
 
   useEffect(() => {
     if (env.useMockApi || !targetClassId) return
     const controller = new AbortController()
+    const requested = targetClassId
     const timer = window.setTimeout(() => {
-      setIsLoadingDetail(true)
-      void getPublicClassDetailApi(targetClassId, controller.signal)
+      setDetailRead({ classId: requested, status: 'loading' })
+      void getPublicClassDetailApi(requested, controller.signal)
         .then((dto) => {
-          if (!controller.signal.aborted) {
-            setDetailedClass(mapPublicClassDtoToUi(dto))
-          }
+          if (controller.signal.aborted) return
+          setDetailRead({ classId: requested, status: 'ready', cls: mapPublicClassDtoToUi(dto) })
         })
-        .catch(() => {
-          if (!controller.signal.aborted) setDetailedClass(null)
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setIsLoadingDetail(false)
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || isAbortError(error)) return
+          setDetailRead({ classId: requested, status: 'error', failure: toLoadFailure(error) })
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [targetClassId])
+  }, [targetClassId, reloadKey])
 
   // Pre-check booking eligibility (BR-2 overlap, BR-9 same sport, <16 emergency contact) before payment.
   useEffect(() => {
@@ -135,24 +143,46 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   const preCheckReasons =
     isMember && targetClassId && preCheck?.classId === targetClassId ? preCheck.reasons : []
 
-  const cls =
-    (detailedClass && (!targetClassId || detailedClass.id === targetClassId)
-      ? detailedClass
-      : openClasses.find((item) => item.id === targetClassId) ?? openClasses[0]) ?? null
+  const currentRead = detailRead && detailRead.classId === targetClassId ? detailRead : null
+  const cls: OpenClassItem | null = !targetClassId
+    ? null
+    : env.useMockApi
+      ? (openClasses.find((item) => item.id === targetClassId) ?? null)
+      : currentRead?.status === 'ready'
+        ? currentRead.cls
+        : null
 
   if (!cls) {
-    const emptyState = isLoadingDetail ? (
-      <DetailPanelSkeleton sections={3} label="Đang tải thông tin chi tiết lớp học..." />
-    ) : (
-      <div className="flex flex-col items-center gap-4 rounded-[4px] border border-border-subtle bg-bg-elevated p-10 text-center">
-        <p className="font-sans text-[15px] text-text-secondary">
-          Không tìm thấy thông tin lớp học.
-        </p>
-        <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}>
-          QUAY LẠI DANH SÁCH LỚP
-        </Button>
-      </div>
-    )
+    const failure = !env.useMockApi && currentRead?.status === 'error' ? currentRead.failure : null
+    const isNotFound = !targetClassId || env.useMockApi || failure?.kind === 'not-found'
+    const backToCatalog = () => onNavigate(ROUTES.PUBLIC.CLASSES)
+    const emptyState =
+      failure && failure.kind !== 'not-found' ? (
+        <LoadErrorState
+          title="Không thể tải thông tin lớp học"
+          message={failure.message}
+          onRetry={() => setReloadKey((key) => key + 1)}
+          secondaryActionLabel="QUAY LẠI DANH SÁCH LỚP"
+          onSecondaryAction={backToCatalog}
+        />
+      ) : isNotFound ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-4 rounded-[4px] border border-border-subtle bg-bg-elevated p-10 text-center"
+        >
+          <p className="font-display text-[18px] font-bold uppercase text-text-primary">
+            Không tìm thấy lớp học
+          </p>
+          <p className="font-sans text-[15px] text-text-secondary">
+            Lớp học này không tồn tại hoặc không còn mở đăng ký.
+          </p>
+          <Button type="button" variant="secondary" onClick={backToCatalog}>
+            QUAY LẠI DANH SÁCH LỚP
+          </Button>
+        </div>
+      ) : (
+        <DetailPanelSkeleton sections={3} label="Đang tải thông tin chi tiết lớp học..." />
+      )
     if (isMember) {
       return (
         <MemberPortalLayout

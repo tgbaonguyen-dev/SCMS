@@ -68,6 +68,20 @@ import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
 import {
+  isCancelledNotice,
+  isConfirmedRejection,
+  isDifferenceOrder,
+  validateChoiceResponse,
+  validateDashboard,
+  type DashboardSnapshot,
+} from '@/features/scheduling/utils/choiceContract'
+import {
+  listChoiceLedger,
+  readChoiceLedger,
+  removeChoiceLedger,
+  writeChoiceLedger,
+} from '@/features/scheduling/utils/choiceLedger'
+import {
   createInitialMembershipHistory,
   createInitialOrders,
   INITIAL_CANCELLED_CHOICES,
@@ -81,11 +95,15 @@ import {
   ORDER_TTL_MS,
 } from '@/lib/mock/memberPortalSeed'
 import { addDaysIso, diffDaysFromToday, todayIso } from '@/utils/date'
+import { toLoadFailure } from '@/utils/loadError'
 import {
   MemberPortalContext,
   type ActionResult,
+  type CancelledChoiceOutcome,
+  type ChoiceReconciliation,
   type MemberPortalContextValue,
   type PortalReadStatus,
+  type PortalReadStatuses,
 } from './memberPortalContext'
 
 /** Identifies one sign-in; token rotation keeps it, a new login replaces it. */
@@ -96,6 +114,31 @@ function signInKeyOf(session: AuthSession | null): string | undefined {
 /** Requests are sent with the stored token, so the stored sign-in decides whose data comes back. */
 function isStoredSignIn(key: string | undefined): boolean {
   return signInKeyOf(readStoredSession()) === key
+}
+
+/** The ledger is scoped by account (not by sign-in), so logging out and in again does not lift an unresolved lock. */
+function accountIdOf(session: AuthSession | null): string | undefined {
+  return session ? String(session.user.id) : undefined
+}
+
+/**
+ * Applies an authoritative, complete dashboard to the unresolved choices of one account.
+ * A notice that no longer awaits a choice settles its entry. A transfer whose target class has exactly one pending
+ * difference order is marked as observed; once that order is gone the entry settles. Absence of an order alone settles nothing.
+ */
+function settleChoiceLedger(accountId: string, snapshot: DashboardSnapshot): void {
+  const awaiting = new Set(snapshot.todoItems.filter(isCancelledNotice).map((todo) => String(todo.referenceId)))
+  const differenceOrders = snapshot.pendingOrders.filter(isDifferenceOrder)
+  for (const [noticeId, entry] of Object.entries(listChoiceLedger(accountId))) {
+    if (!awaiting.has(noticeId)) {
+      removeChoiceLedger(accountId, noticeId)
+    } else if (entry.state === 'order-observed') {
+      if (differenceOrders.length === 0) removeChoiceLedger(accountId, noticeId)
+    } else if (entry.choice === 'TRANSFER' && entry.targetClassName) {
+      const matches = differenceOrders.filter((order) => order.targetName === entry.targetClassName)
+      if (matches.length === 1) writeChoiceLedger(accountId, noticeId, { ...entry, state: 'order-observed' })
+    }
+  }
 }
 
 /** Only route background MemberPortal 403s to X02 while viewing a Member portal route. */
@@ -161,7 +204,20 @@ const initialReceipts = () => (env.useMockApi ? INITIAL_RECEIPTS : [])
 const initialTickets = () => (env.useMockApi ? INITIAL_TICKETS : [])
 
 /** Result of an action whose answer arrived after another sign-in took over. */
-const SIGN_IN_CHANGED = { ok: false, error: 'Phiên đăng nhập đã thay đổi.' } as const
+const SIGN_IN_CHANGED = { ok: false, error: 'Phiên đăng nhập đã thay đổi.', signInChanged: true } as const
+
+const initialReadStatuses = (): PortalReadStatuses => {
+  const status: PortalReadStatus = env.useMockApi ? 'ready' : 'loading'
+  return { classes: status, schedule: status, dashboard: status, orders: status, receipts: status }
+}
+
+/** Whole days until a server deadline, rounded up; null when there is no usable deadline. */
+function daysUntilDeadline(deadlineIso?: string | null): number | null {
+  if (!deadlineIso) return null
+  const deadlineMs = Date.parse(deadlineIso)
+  if (Number.isNaN(deadlineMs)) return null
+  return Math.max(0, Math.ceil((deadlineMs - Date.now()) / 86_400_000))
+}
 
 export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const { session, isAuthenticated } = useAuth()
@@ -180,6 +236,9 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const plansRequest = useRef(0)
   const membershipsRequest = useRef(0)
   const portalLoad = useRef(0)
+  // Cancelled-class choices, keyed by sign-in and notice. One choice per notice at a time (refund and transfer share the
+  // entry), and an accepted refund or free transfer is never submitted again, even if the reload that follows fails.
+  const choiceRequests = useRef(new Map<string, 'pending' | 'accepted' | 'unknown'>())
   const loadedHistoryOwner = useRef<string | undefined>(undefined)
   const memberId = session?.user.role === USER_ROLE.Member ? session.user.id : undefined
   const signInKey = signInKeyOf(session)
@@ -201,6 +260,12 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [cancelledChoices, setCancelledChoices] = useState<CancelledClassChoiceItem[]>(initialCancelledChoices)
   const [todoItems, setTodoItems] = useState<BackendMemberTodoItemDto[]>([])
   const [orders, setOrders] = useState<PaymentOrder[]>(initialOrders)
+  const [pendingDifferenceOrders, setPendingDifferenceOrders] = useState<PaymentOrder[]>([])
+  // Bumped whenever the durable ledger of unresolved choices changes, so every reader re-reads it.
+  const [ledgerVersion, setLedgerVersion] = useState(0)
+  const accountId = accountIdOf(session)
+  // ledgerVersion only signals that the external store changed.
+  const unresolvedChoices = useMemo(() => (accountId && ledgerVersion >= 0 ? listChoiceLedger(accountId) : {}), [accountId, ledgerVersion])
   const ordersRef = useRef<PaymentOrder[]>(orders)
   useEffect(() => {
     ordersRef.current = orders
@@ -209,6 +274,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<SupportTicket[]>(initialTickets)
   const [isLoadingPortalData, setIsLoadingPortalData] = useState(false)
   const [portalDataError, setPortalDataError] = useState<string | null>(null)
+  const [portalReadStatus, setPortalReadStatus] = useState<PortalReadStatuses>(initialReadStatuses)
   const [orderSeq, setOrderSeq] = useState(852)
   const [ticketSeq, setTicketSeq] = useState(189)
 
@@ -224,10 +290,12 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     setCancelledChoices(initialCancelledChoices())
     setTodoItems([])
     setOrders(initialOrders())
+    setPendingDifferenceOrders([])
     setReceipts(initialReceipts())
     setTickets(initialTickets())
     setIsLoadingPortalData(false)
     setPortalDataError(null)
+    setPortalReadStatus(initialReadStatuses())
   }
 
   // A refresh keeps ready data on screen; after a failure it shows loading again.
@@ -268,13 +336,30 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     }
   }, [memberId, signInKey])
 
-  const refreshPortalData = useCallback(async () => {
+  // Resolves true when every read this load ran succeeded (or a newer load took over), false when one failed. Data of
+  // reads that did succeed stays on screen; a failed read keeps its earlier data and reports 'error' instead of "empty".
+  const loadPortalData = useCallback(async (): Promise<boolean> => {
     const initiator = signInKeyOf(session)
-    if (env.useMockApi || !isStoredSignIn(initiator)) return
+    if (env.useMockApi || !isStoredSignIn(initiator)) return true
 
     // Only the newest load of the stored sign-in may write data, an error or the loading flag.
     const load = ++portalLoad.current
     const isCurrent = () => load === portalLoad.current && isStoredSignIn(initiator)
+
+    const nextStatus: Partial<PortalReadStatuses> = {}
+    const failures: unknown[] = []
+    const note = (key: keyof PortalReadStatuses, result: PromiseSettledResult<unknown>) => {
+      if (result.status === 'fulfilled') {
+        nextStatus[key] = 'ready'
+      } else {
+        nextStatus[key] = 'error'
+        failures.push(result.reason)
+      }
+    }
+    const commitStatuses = () => {
+      setPortalReadStatus((previous) => ({ ...previous, ...nextStatus }))
+      if (failures.length > 0) setPortalDataError(toLoadFailure(failures[0]).message)
+    }
 
     setIsLoadingPortalData(true)
     setPortalDataError(null)
@@ -285,42 +370,48 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         getPublicClassesApi({ page: 1, pageSize: 50 }),
       ])
 
-      if (!isCurrent()) return
+      if (!isCurrent()) return true
       if (classesRes.status === 'fulfilled') {
         setOpenClasses(classesRes.value.items.map(mapPublicClassDtoToUi))
       }
+      note('classes', classesRes)
 
-      if (!isAuthenticated || session?.user.role !== USER_ROLE.Member) return
+      if (!isAuthenticated || session?.user.role !== USER_ROLE.Member) {
+        // Nothing member-specific is read for a visitor or a staff account.
+        nextStatus.schedule = nextStatus.dashboard = nextStatus.orders = nextStatus.receipts = 'ready'
+        commitStatuses()
+        return failures.length === 0
+      }
 
-      const [, scheduleRes, dashboardRes] = await Promise.allSettled([
+      const [, scheduleRes, dashboardSettled] = await Promise.allSettled([
         reloadMemberships(),
         getMemberScheduleApi(),
         getMemberDashboardApi(),
       ])
+      // A 200 whose body lacks todoItems or pendingOrders is an incomplete read, not an empty dashboard: it must not close a notice.
+      const dashboardSnapshot = dashboardSettled.status === 'fulfilled' ? validateDashboard(dashboardSettled.value) : null
+      const dashboardRes: typeof dashboardSettled =
+        dashboardSettled.status === 'fulfilled' && !dashboardSnapshot
+          ? { status: 'rejected', reason: new Error('Máy chủ trả về dữ liệu tổng quan chưa đầy đủ.') }
+          : dashboardSettled
 
-      if (!isCurrent()) return
+      if (!isCurrent()) return true
       if (
         isOnMemberPortalPath() &&
         scheduleRes.status === 'rejected' &&
         reportAccessDenied(scheduleRes.reason)
       ) {
-        return
+        return true
       }
       if (
         isOnMemberPortalPath() &&
         dashboardRes.status === 'rejected' &&
         reportAccessDenied(dashboardRes.reason)
       ) {
-        return
+        return true
       }
-      if (scheduleRes.status === 'rejected' && dashboardRes.status === 'rejected') {
-        setPortalDataError(
-          toErrorMessage(
-            dashboardRes.reason ?? scheduleRes.reason,
-            'Không thể tải dữ liệu Cổng Học viên từ máy chủ.',
-          ),
-        )
-      }
+      note('schedule', scheduleRes)
+      note('dashboard', dashboardRes)
       if (scheduleRes.status === 'fulfilled') {
         const rawSessions = scheduleRes.value.sessions ?? []
         const totalByClass = new Map<number, number>()
@@ -338,53 +429,67 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           return [...realPendingOrders, ...prev.filter((o) => !realIds.has(o.id) && o.status !== ORDER_STATUS.Pending)]
         })
       }
-      if (dashboardRes.status === 'fulfilled') {
-        const rawTodos = dashboardRes.value.todoItems ?? []
+      if (dashboardRes.status === 'fulfilled' && dashboardSnapshot) {
+        const ledgerOwner = accountIdOf(session)
+        if (ledgerOwner) {
+          settleChoiceLedger(ledgerOwner, dashboardSnapshot)
+          setLedgerVersion((version) => version + 1)
+        }
+        const rawTodos = dashboardSnapshot.todoItems
         setTodoItems(rawTodos)
         const cancelledTodos = rawTodos.filter((item) =>
           item.type.toUpperCase().includes('CANCELLED'),
         )
+        // Every value comes from MemberTodoItemDto; a field the server left out stays unknown instead of being invented.
         setCancelledChoices(
           cancelledTodos.map((todo) => ({
             id: String(todo.referenceId),
-            className: todo.title,
-            sportName: 'Kinetra',
-            courseName: todo.title,
-            paidAmountVnd: 0,
-            daysLeftToChoose: todo.deadline
-              ? Math.max(0, diffDaysFromToday(todo.deadline.slice(0, 10)))
-              : 7,
+            className: todo.className ?? 'Lớp đã bị hủy',
+            sportName: todo.sportName ?? '',
+            courseName: '',
+            paidAmountVnd: todo.paidAmountVnd ?? null,
+            daysLeftToChoose: daysUntilDeadline(todo.deadline),
             choiceDeadlineIso: todo.deadline ?? undefined,
-            cancelledReason: 'Lớp đã bị trung tâm hủy — vui lòng chọn chuyển lớp hoặc hoàn tiền.',
+            cancelledReason:
+              todo.cancelledReason?.trim() ||
+              'Trung tâm đã hủy lớp này. Vui lòng chọn chuyển lớp hoặc hoàn tiền.',
             status: 'PendingChoice',
           })),
         )
-        if (scheduleRes.status !== 'fulfilled' && dashboardRes.value.pendingOrders?.length) {
-          setOrders(dashboardRes.value.pendingOrders.map(mapPendingOrderDtoToUi))
+        // Authoritative pending difference orders (the same read that lists the notices). The DTO carries no source enrolment.
+        setPendingDifferenceOrders(
+          dashboardSnapshot.pendingOrders.filter(isDifferenceOrder).map(mapPendingOrderDtoToUi),
+        )
+        if (scheduleRes.status !== 'fulfilled' && dashboardSnapshot.pendingOrders.length) {
+          setOrders(dashboardSnapshot.pendingOrders.map(mapPendingOrderDtoToUi))
         }
       }
 
       // Temporary mock exception: /api/orders/* and /api/invoices/* are not yet merged on dev
-      if (!env.useMockPayments) {
+      if (env.useMockPayments) {
+        nextStatus.orders = nextStatus.receipts = 'ready'
+      } else {
         const [ordersRes, invoicesRes] = await Promise.allSettled([
           getMyOrdersApi({ page: 1, pageSize: 50 }),
           getMyInvoicesApi({ page: 1, pageSize: 50 }),
         ])
-        if (!isCurrent()) return
+        if (!isCurrent()) return true
         if (
           isOnMemberPortalPath() &&
           ordersRes.status === 'rejected' &&
           reportAccessDenied(ordersRes.reason)
         ) {
-          return
+          return true
         }
         if (
           isOnMemberPortalPath() &&
           invoicesRes.status === 'rejected' &&
           reportAccessDenied(invoicesRes.reason)
         ) {
-          return
+          return true
         }
+        note('orders', ordersRes)
+        note('receipts', invoicesRes)
         if (ordersRes.status === 'fulfilled') {
           setOrders(ordersRes.value.items.map(mapOrderDtoToUi))
         }
@@ -392,14 +497,26 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           setReceipts(invoicesRes.value.items.map(mapInvoiceDtoToReceiptUi))
         }
       }
+      commitStatuses()
+      return failures.length === 0
     } catch (error) {
-      if (!isCurrent()) return
-      if (isOnMemberPortalPath() && reportAccessDenied(error)) return
-      setPortalDataError(toErrorMessage(error, 'Không thể tải dữ liệu Cổng Học viên từ máy chủ.'))
+      if (!isCurrent()) return true
+      if (isOnMemberPortalPath() && reportAccessDenied(error)) return true
+      failures.push(error)
+      // An unexpected failure leaves every read that did not finish marked as failed, never as empty or loading.
+      for (const key of ['classes', 'schedule', 'dashboard', 'orders', 'receipts'] as const) {
+        nextStatus[key] ??= 'error'
+      }
+      commitStatuses()
+      return false
     } finally {
       if (isCurrent()) setIsLoadingPortalData(false)
     }
   }, [isAuthenticated, session, reloadPlans, reloadMemberships])
+
+  const refreshPortalData = useCallback(async () => {
+    await loadPortalData()
+  }, [loadPortalData])
 
   useEffect(() => {
     if (env.useMockApi) return
@@ -825,18 +942,60 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   )
 
   const chooseCancelledClassRefund = useCallback(
-    async (noticeId: string): Promise<ActionResult> => {
+    async (noticeId: string): Promise<ActionResult<CancelledChoiceOutcome>> => {
       if (!env.useMockApi) {
+        const initiator = signInKeyOf(readStoredSession())
+        const owner = accountIdOf(readStoredSession())
+        const key = `${initiator ?? ''}:${noticeId}`
+        // One choice per notice: a second click, the other action, or a reload while an earlier request is unsettled is refused.
+        if (choiceRequests.current.has(key) || (owner && readChoiceLedger(owner, noticeId))) {
+          return { ok: false, error: 'Lựa chọn trước đó đang được xử lý hoặc chưa xác định được kết quả.' }
+        }
+        choiceRequests.current.set(key, 'pending')
+        // Written before the request leaves: a reload during it leaves this entry, and the outcome is then unknown.
+        if (owner) writeChoiceLedger(owner, noticeId, { state: 'in-flight', choice: 'REFUND', at: Date.now() })
+        setLedgerVersion((version) => version + 1)
+        let response: unknown
         try {
-          await submitCancelledClassChoiceApi(noticeId, { choice: 'REFUND' })
-          await refreshPortalData()
-          return { ok: true }
+          response = await submitCancelledClassChoiceApi(noticeId, { choice: 'REFUND' })
         } catch (error) {
+          // Only a rejection the backend contract proves harmless releases the lock; anything else may hide a commit.
+          const rejected = isConfirmedRejection(error)
+          if (rejected) {
+            choiceRequests.current.delete(key)
+            if (owner) removeChoiceLedger(owner, noticeId)
+          } else {
+            choiceRequests.current.set(key, 'unknown')
+            if (owner) writeChoiceLedger(owner, noticeId, { state: 'unknown', choice: 'REFUND', at: Date.now() })
+          }
+          setLedgerVersion((version) => version + 1)
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          if (!rejected) return { ok: false, outcomeUnknown: true, error: 'Chưa xác định được kết quả.' }
           return {
             ok: false,
             error: toErrorMessage(error, 'Không thể gửi yêu cầu hoàn tiền.'),
+            errorStatus: error instanceof ApiError ? error.status : undefined,
           }
         }
+        // HTTP 200 is not enough: the body must show the enrolment awaiting its refund, otherwise the outcome is unknown.
+        if (validateChoiceResponse(response, { noticeId, choice: 'REFUND' })?.kind !== 'refund') {
+          choiceRequests.current.set(key, 'unknown')
+          if (owner) writeChoiceLedger(owner, noticeId, { state: 'unknown', choice: 'REFUND', at: Date.now() })
+          setLedgerVersion((version) => version + 1)
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          return { ok: false, outcomeUnknown: true, error: 'Chưa xác định được kết quả.' }
+        }
+        // Accepted by the server. From here on the request is never sent again, whatever the reload does.
+        choiceRequests.current.set(key, 'accepted')
+        if (owner) writeChoiceLedger(owner, noticeId, { state: 'accepted', choice: 'REFUND', at: Date.now() })
+        setLedgerVersion((version) => version + 1)
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+        setCancelledChoices((prev) =>
+          prev.map((item) => (item.id === noticeId ? { ...item, status: 'PendingRefund' } : item)),
+        )
+        const refreshed = await loadPortalData()
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+        return { ok: true, data: { refreshed } }
       }
 
       const notice = cancelledChoices.find((item) => item.id === noticeId)
@@ -848,49 +1007,146 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           item.id === noticeId ? { ...item, status: 'PendingRefund' } : item,
         ),
       )
-      return { ok: true }
+      return { ok: true, data: { refreshed: true } }
     },
-    [cancelledChoices, refreshPortalData],
+    [cancelledChoices, loadPortalData],
+  )
+
+  const reconcileCancelledChoice = useCallback(
+    async (noticeId: string): Promise<ActionResult<{ outcome: ChoiceReconciliation }>> => {
+      if (env.useMockApi) return { ok: true, data: { outcome: 'released' } }
+      const initiator = signInKeyOf(readStoredSession())
+      const owner = accountIdOf(readStoredSession())
+      const key = `${initiator ?? ''}:${noticeId}`
+      let raw: unknown
+      try {
+        raw = await getMemberDashboardApi()
+      } catch (error) {
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+        return { ok: false, error: toLoadFailure(error).message }
+      }
+      if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+      // An incomplete body proves nothing: the lock stays and the member can read again.
+      const snapshot = validateDashboard(raw)
+      if (!snapshot || !owner) {
+        return { ok: false, error: 'Máy chủ trả về dữ liệu chưa đầy đủ nên chưa thể xác định kết quả. Hãy kiểm tra lại sau.' }
+      }
+      const differenceOrders = snapshot.pendingOrders.filter(isDifferenceOrder)
+      setPendingDifferenceOrders(differenceOrders.map(mapPendingOrderDtoToUi))
+      const before = readChoiceLedger(owner, noticeId)
+      settleChoiceLedger(owner, snapshot)
+      const after = readChoiceLedger(owner, noticeId)
+      setLedgerVersion((version) => version + 1)
+      const stillAwaiting = snapshot.todoItems.some(
+        (todo) => isCancelledNotice(todo) && String(todo.referenceId) === noticeId,
+      )
+      let outcome: ChoiceReconciliation
+      if (!stillAwaiting) {
+        choiceRequests.current.set(key, 'accepted')
+        outcome = 'closed'
+      } else if (before && !after) {
+        // The pending order seen earlier for this transfer is gone and the notice awaits again: that request is settled.
+        choiceRequests.current.delete(key)
+        outcome = 'released'
+      } else if (differenceOrders.length > 0) {
+        outcome = 'pending-order'
+      } else {
+        // No order is visible, but a missing order does not show the earlier request was never applied.
+        outcome = 'unresolved'
+      }
+      await loadPortalData()
+      return isStoredSignIn(initiator) ? { ok: true, data: { outcome } } : SIGN_IN_CHANGED
+    },
+    [loadPortalData],
   )
 
   const chooseCancelledClassTransfer = useCallback(
     async (
       noticeId: string,
       targetClassId: string,
-    ): Promise<ActionResult<{ order?: PaymentOrder }>> => {
+    ): Promise<ActionResult<CancelledChoiceOutcome & { order?: PaymentOrder }>> => {
       if (!env.useMockApi) {
+        const initiator = signInKeyOf(readStoredSession())
+        const owner = accountIdOf(readStoredSession())
+        const key = `${initiator ?? ''}:${noticeId}`
+        if (choiceRequests.current.has(key) || (owner && readChoiceLedger(owner, noticeId))) {
+          return { ok: false, error: 'Lựa chọn trước đó đang được xử lý hoặc chưa xác định được kết quả.' }
+        }
+        const targetClassName = openClasses.find((item) => item.id === targetClassId)?.name
+        const ledgerBase = { choice: 'TRANSFER' as const, targetClassName }
+        choiceRequests.current.set(key, 'pending')
+        if (owner) writeChoiceLedger(owner, noticeId, { ...ledgerBase, state: 'in-flight', at: Date.now() })
+        setLedgerVersion((version) => version + 1)
+        let raw: unknown
         try {
-          const initiator = signInKeyOf(readStoredSession())
-          const response = await submitCancelledClassChoiceApi(noticeId, {
+          raw = await submitCancelledClassChoiceApi(noticeId, {
             choice: 'TRANSFER',
             targetClassId: Number(targetClassId),
           })
-          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
-          if (response.orderId) {
-            const mappedOrder = mapOrderDtoToUi({
-              id: response.orderId,
-              orderCode: response.orderCode ?? `DH-${response.orderId}`,
-              transferContent: response.orderCode ?? `DH-${response.orderId}`,
-              orderType: 'CLASS_TRANSFER_DIFF',
-              itemId: response.classId,
-              itemName: `Chênh lệch chuyển lớp → ${response.className}`,
-              itemSubtitle: 'Bù chênh lệch học phí chuyển lớp',
-              amount: response.amount ?? response.priceDiff ?? 0,
-              status: 'PENDING',
-              createdAt: new Date().toISOString(),
-              expiresAt: response.expiresAt ?? new Date(Date.now() + ORDER_TTL_MS).toISOString(),
-            })
-            setOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)])
-            return { ok: true, data: { order: mappedOrder } }
-          }
-          await refreshPortalData()
-          return { ok: true, data: {} }
         } catch (error) {
+          const rejected = isConfirmedRejection(error)
+          if (rejected) {
+            choiceRequests.current.delete(key)
+            if (owner) removeChoiceLedger(owner, noticeId)
+          } else {
+            choiceRequests.current.set(key, 'unknown')
+            if (owner) writeChoiceLedger(owner, noticeId, { ...ledgerBase, state: 'unknown', at: Date.now() })
+          }
+          setLedgerVersion((version) => version + 1)
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          if (!rejected) return { ok: false, outcomeUnknown: true, error: 'Chưa xác định được kết quả.' }
           return {
             ok: false,
             error: toErrorMessage(error, 'Không thể chuyển sang lớp đã chọn.'),
+            errorStatus: error instanceof ApiError ? error.status : undefined,
           }
         }
+        const validated = validateChoiceResponse(raw, { noticeId, choice: 'TRANSFER', targetClassId })
+        if (!validated || validated.kind === 'refund') {
+          // HTTP 200 with a body that does not match the contract: nothing is invented, the outcome is unknown.
+          choiceRequests.current.set(key, 'unknown')
+          if (owner) writeChoiceLedger(owner, noticeId, { ...ledgerBase, state: 'unknown', at: Date.now() })
+          setLedgerVersion((version) => version + 1)
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          return { ok: false, outcomeUnknown: true, error: 'Chưa xác định được kết quả.' }
+        }
+        if (validated.kind === 'paid-transfer') {
+          const response = raw as { classId: number; className: string; priceDiff: number }
+          // A pending difference order keeps the source enrolment waiting; the server refuses another choice until
+          // that order is paid or expires. The ledger keeps the choice locked across a reload until a read settles it.
+          choiceRequests.current.delete(key)
+          if (owner) writeChoiceLedger(owner, noticeId, { ...ledgerBase, state: 'order-observed', at: Date.now() })
+          setLedgerVersion((version) => version + 1)
+          if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+          const mappedOrder = mapOrderDtoToUi({
+            id: validated.orderId,
+            orderCode: validated.orderCode,
+            transferContent: validated.orderCode,
+            orderType: 'CLASS_TRANSFER_DIFF',
+            itemId: response.classId,
+            itemName: `Chênh lệch chuyển lớp → ${response.className}`,
+            itemSubtitle: 'Bù chênh lệch học phí chuyển lớp',
+            amount: validated.amount,
+            status: 'PENDING',
+            createdAt: new Date().toISOString(),
+            expiresAt: validated.expiresAt,
+          })
+          setOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)])
+          // Until the next read says otherwise, the notice must not offer another choice.
+          setPendingDifferenceOrders((prev) => [mappedOrder, ...prev.filter((o) => o.id !== mappedOrder.id)])
+          return { ok: true, data: { order: mappedOrder, refreshed: true } }
+        }
+        // Free transfer accepted: never submitted again, whatever the reload does.
+        choiceRequests.current.set(key, 'accepted')
+        if (owner) writeChoiceLedger(owner, noticeId, { ...ledgerBase, state: 'accepted', at: Date.now() })
+        setLedgerVersion((version) => version + 1)
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+        setCancelledChoices((prev) =>
+          prev.map((item) => (item.id === noticeId ? { ...item, status: 'Transferred' } : item)),
+        )
+        const refreshed = await loadPortalData()
+        if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
+        return { ok: true, data: { refreshed } }
       }
 
       const notice = cancelledChoices.find((item) => item.id === noticeId)
@@ -908,9 +1164,10 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: eligibilityError }
       }
 
-      const diffAmount = targetClass.priceVnd - notice.paidAmountVnd
+      const paidAmountVnd = notice.paidAmountVnd ?? 0
+      const diffAmount = targetClass.priceVnd - paidAmountVnd
       if (diffAmount <= 0) {
-        activateClassEnrollment(targetClass, notice.paidAmountVnd)
+        activateClassEnrollment(targetClass, paidAmountVnd)
         setCancelledChoices((prev) =>
           prev.map((item) =>
             item.id === noticeId
@@ -922,7 +1179,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
               : item,
           ),
         )
-        return { ok: true, data: {} }
+        return { ok: true, data: { refreshed: true } }
       }
 
       // BR-6: Target class is pricier -> create 15-min diff order
@@ -948,14 +1205,14 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       }
 
       setOrders((prev) => [diffOrder, ...prev])
-      return { ok: true, data: { order: diffOrder } }
+      return { ok: true, data: { order: diffOrder, refreshed: true } }
     },
     [
       activateClassEnrollment,
       cancelledChoices,
+      loadPortalData,
       openClasses,
       orderSeq,
-      refreshPortalData,
       validateClassEligibility,
     ],
   )
@@ -1196,10 +1453,13 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       cancelledChoices,
       todoItems,
       orders,
+      pendingDifferenceOrders,
+      unresolvedChoices,
       receipts,
       tickets,
       isLoadingPortalData,
       portalDataError,
+      portalReadStatus,
       refreshPortalData,
       getMembershipCheckoutPreview,
       createMembershipOrder,
@@ -1208,6 +1468,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       cancelPaidEnrollment,
       chooseCancelledClassRefund,
       chooseCancelledClassTransfer,
+      reconcileCancelledChoice,
       refreshOrderStatus,
       downloadReceiptPdf,
       simulateOrderPaid,
@@ -1229,10 +1490,13 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       cancelledChoices,
       todoItems,
       orders,
+      pendingDifferenceOrders,
+      unresolvedChoices,
       receipts,
       tickets,
       isLoadingPortalData,
       portalDataError,
+      portalReadStatus,
       refreshPortalData,
       getMembershipCheckoutPreview,
       createMembershipOrder,
@@ -1241,6 +1505,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       cancelPaidEnrollment,
       chooseCancelledClassRefund,
       chooseCancelledClassTransfer,
+      reconcileCancelledChoice,
       refreshOrderStatus,
       downloadReceiptPdf,
       simulateOrderPaid,
