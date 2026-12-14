@@ -504,3 +504,9 @@ Các quyết định nghiệp vụ đã được Leader chốt và triển khai 
   - **H04 (`UC21`):** Giữ BE chặn (`409`) gỡ môn khỏi phòng hoặc ngừng sử dụng phòng khi còn buổi học sắp tới (yêu cầu xử lý lịch trước qua `UC30`).
   - **H05 (`UC17`):** Giữ BE cho phép Lễ tân/Quản lý nhận phiếu sang `IN_PROGRESS` trước khi gửi phản hồi; chuyển sang `DONE` bắt buộc có ≥ 1 phản hồi.
   - **H09 (`UC48`, `FR-4.12`):** Giữ BE cho phép mọi học viên có đăng ký hợp lệ (`ENROLLED`), kể cả lớp miễn phí 0đ, được đánh giá lớp sau khi kết thúc.
+- **Đồng bộ 6 mục nhỏ BE (`N03`, `P05–P07`, `G05`, `I04`):**
+  - **N03 (`UC25`/`UC26`):** Cờ khẩn cấp (`IsEmergency`) cho phép vượt `BR-14`/`BR-15` (sức chứa & môn phòng) giống `UC30`.
+  - **P05 & P06 (`UC46`/`UC47`):** Học viên chỉ thấy tin nhắn có tên trong danh sách người nhận tại thời điểm gửi (hết lỗi 404 khi đánh dấu đã xem); `CoachMessageDto` bổ sung `readCount`, `totalRecipients`, `recipientNames`; phạm vi `MEMBER` chỉ nhận đúng 1 học viên.
+  - **P07 (`UC44`):** Bắt buộc truyền `EffectiveTo` khi tạo và cập nhật kế hoạch tập luyện.
+  - **G05 (`UC39`):** Báo cáo lớp lọc số buổi thiếu kết quả theo đúng khoảng `fromDate..toDate`.
+  - **I04 (`UC29`):** Link thông báo nhắc buổi học gắn `?sessionId={id}` (`/member/schedule?sessionId={id}`).
