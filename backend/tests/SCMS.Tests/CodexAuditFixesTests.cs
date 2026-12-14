@@ -638,6 +638,19 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         using var reschedResp = await _fixture.Client.SendAsync(putReq);
         Assert.Equal(HttpStatusCode.OK, reschedResp.StatusCode);
         Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 3} AND reminder_sent_at IS NULL"));
+
+        // I05 same-day: rescheduling to a different time on the same Vietnam date (>2h ahead) also resets reminder_sent_at.
+        await _fixture.ExecuteAsync($"UPDATE sessions SET reminder_sent_at = now() WHERE id = {g + 3}");
+        DateTime sameDayStartUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(14, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime sameDayEndUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(15, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var sameDayReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 3}/reschedule")
+        {
+            Content = JsonContent.Create(new { newStartsAt = sameDayStartUtc, newEndsAt = sameDayEndUtc, newRoomId = g, reason = "Dời giờ cùng ngày" })
+        };
+        sameDayReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var sameDayResp = await _fixture.Client.SendAsync(sameDayReq);
+        Assert.Equal(HttpStatusCode.OK, sameDayResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 3} AND reminder_sent_at IS NULL"));
     }
 
     [PostgresFact]
@@ -695,6 +708,14 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
             }
         }
         Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE class_id = {g + 1} AND status = 'SCHEDULED'"));
+        // K01: Class start_date and end_date must match the single remaining scheduled session's Vietnam date.
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM classes c
+            JOIN sessions s ON s.class_id = c.id AND s.status = 'SCHEDULED'
+            WHERE c.id = {g + 1}
+              AND c.start_date = (s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+              AND c.end_date = (s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+            """));
 
         // I03 defensive: OPEN class with zero active sessions blocks QR, cash, and routes webhook to NEEDS_REVIEW.
         using var qrResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/qr", new { });

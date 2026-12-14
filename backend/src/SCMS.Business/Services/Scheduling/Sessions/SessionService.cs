@@ -216,24 +216,14 @@ public class SessionService : ISessionService
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
-        // I05: Reset reminder marker when rescheduled to a different date so students receive a fresh reminder.
-        if (ScheduleTimeHelper.ToVietnamDate(oldStart) != ScheduleTimeHelper.ToVietnamDate(newStart))
+        // I05: Reset reminder marker when rescheduled to a different time that is still more than 2 hours away.
+        if (oldStart != newStart && newStart > now.AddHours(2))
         {
             session.ReminderSentAt = null;
         }
 
-        // Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
-        if (session.Class.Sessions.Count > 0)
-        {
-            List<Session> activeSessions = session.Class.Sessions
-                .Where(s => s.Status != SessionStatuses.Cancelled)
-                .ToList();
-            if (activeSessions.Count > 0)
-            {
-                session.Class.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
-                session.Class.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
-            }
-        }
+        // K01: Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
+        SyncClassDateBounds(session.Class);
 
         DateTime newStartLocal = newStart + ScheduleTimeHelper.VietnamOffset;
         string content = $"Buổi học chuyển sang {newStartLocal:HH:mm dd/MM/yyyy} tại phòng {newRoom.Name}.";
@@ -318,6 +308,8 @@ public class SessionService : ISessionService
             session.Status = SessionStatuses.Cancelled;
             session.CancelReason = request.Reason.Trim();
             session.IsEmergency = request.IsEmergency;
+            // K01: Recompute Class.StartDate / EndDate from remaining non-cancelled sessions.
+            SyncClassDateBounds(session.Class);
 
             List<Notification> notifications = NotifyParticipants(
                 session,
@@ -473,6 +465,23 @@ public class SessionService : ISessionService
 
         _sessionRepository.AddNotifications(notifications);
         return notifications;
+    }
+
+    private static void SyncClassDateBounds(Class cls)
+    {
+        if (cls.Sessions.Count == 0)
+        {
+            return;
+        }
+
+        List<Session> activeSessions = cls.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .ToList();
+        if (activeSessions.Count > 0)
+        {
+            cls.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+            cls.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+        }
     }
 
     private async Task SaveAndEnqueueEmailsAsync(IReadOnlyList<Notification> notifications, CancellationToken ct)
