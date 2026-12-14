@@ -1,0 +1,25 @@
+{
+  "name": "scms-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --config playwright.config.ts",
+    "test:all": "node runner.mjs --with-shared",
+    "test:integration": "node runner.mjs",
+    "test:infra": "node --test \"lib/*.test.mjs\"",
+    "test:infra:db": "node --test \"lib/db/*.test.mjs\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:headed": "playwright test --config playwright.config.ts --headed",
+    "test:ui": "playwright test --config playwright.config.ts --ui",
+    "test:report": "playwright show-report playwright-report",
+    "test:deps": "node lib/check-deps.mjs",
+    "lint": "oxlint"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.6",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2"
+  }
+}

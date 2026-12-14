@@ -8,14 +8,11 @@
 docs
 scripts
 backend/tests
-frontend/e2e
-frontend/scripts
+e2e
 **/node_modules
 **/bin
 **/obj
 frontend/dist
-frontend/test-results
-frontend/playwright-report
 compose.yaml
 lefthook.yml
 railway.toml
