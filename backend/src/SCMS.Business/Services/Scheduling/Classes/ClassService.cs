@@ -172,7 +172,30 @@ public class ClassService : IClassService
             throw new NotFoundException($"Không tìm thấy khóa học với mã {request.CourseId}.");
         }
 
+        Room? room = await _roomRepository.GetByIdDetailAsync(request.RoomId, ct);
+        if (room == null)
+        {
+            throw new NotFoundException($"Không tìm thấy phòng với mã {request.RoomId}.");
+        }
+
+        if (room.Status != ActiveStatuses.Active)
+        {
+            throw new BusinessException("Không thể xếp lớp vào phòng đã ngừng sử dụng.");
+        }
+
+        if (!room.Sports.Any(s => s.Id == course.SportId))
+        {
+            throw new BusinessException($"Phòng '{room.Name}' không phù hợp với môn học của khóa '{course.Name}'.");
+        }
+
         List<short> distinctDays = request.DaysOfWeek.Distinct().OrderBy(d => d).ToList();
+        string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+        string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, distinctDays, request.StartTime, request.EndTime);
+        if (openingError != null)
+        {
+            throw new BusinessException(openingError);
+        }
+
         IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(request.StartDate, ct);
 
         List<ScheduleSlotDto> slots = GenerateSlots(
@@ -182,6 +205,8 @@ public class ClassService : IClassService
             request.EndTime,
             course.StandardSessions,
             holidays);
+
+        List<DateOnly> skippedHolidays = FindSkippedHolidays(request.StartDate, slots[^1].Date, distinctDays, holidays);
 
         DateTime windowStart = slots[0].StartsAt;
         DateTime windowEnd = slots[^1].EndsAt;
@@ -199,7 +224,8 @@ public class ClassService : IClassService
         {
             EndDate = slots[^1].Date,
             Sessions = slots,
-            Conflicts = conflicts
+            Conflicts = conflicts,
+            SkippedHolidays = skippedHolidays
         };
     }
 
@@ -249,6 +275,13 @@ public class ClassService : IClassService
         }
 
         List<short> distinctDays = request.DaysOfWeek.Distinct().OrderBy(d => d).ToList();
+        string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+        string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, distinctDays, request.StartTime, request.EndTime);
+        if (openingError != null)
+        {
+            throw new BusinessException(openingError);
+        }
+
         IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(request.StartDate, ct);
 
         List<ScheduleSlotDto> slots = GenerateSlots(
@@ -295,6 +328,17 @@ public class ClassService : IClassService
 
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
+                room.Id, coach.Id, slots[0].StartsAt, slots[^1].EndsAt, excludeClassId: null, innerCt);
+            IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
+                room.Id, slots[0].StartsAt, slots[^1].EndsAt, innerCt);
+            List<ScheduleConflictDto> conflicts = DetectConflicts(slots, room.Id, coach.Id, occupied, roomClosures);
+            if (conflicts.Count > 0)
+            {
+                string summary = string.Join("; ", conflicts.Take(3).Select(c => $"Buổi #{c.SeqNo}: {c.Detail}"));
+                throw new ConflictException($"Không thể tạo lớp do xung đột lịch: {summary}.");
+            }
+
             _classRepository.Add(cls);
             await _unitOfWork.SaveChangesAsync(innerCt);
 
@@ -339,12 +383,32 @@ public class ClassService : IClassService
             throw new NotFoundException($"Không tìm thấy lớp học với mã {id}.");
         }
 
-        if (cls.Status == ClassStatuses.Finished || cls.Status == ClassStatuses.Cancelled)
+        if (cls.Status != ClassStatuses.Draft && cls.Status != ClassStatuses.Open)
         {
-            throw new BusinessException("Không thể chỉnh sửa lớp đã kết thúc hoặc đã hủy.");
+            throw new BusinessException("Không thể chỉnh sửa lớp đang diễn ra, đã kết thúc hoặc đã hủy.");
         }
 
-        var oldValues = new { name = cls.Name, price = cls.Price, capacity = cls.Capacity };
+        bool hasScheduleChange = request.RoomId.HasValue ||
+            request.CoachId.HasValue ||
+            request.StartDate.HasValue ||
+            request.DaysOfWeek != null ||
+            request.StartTime.HasValue ||
+            request.EndTime.HasValue;
+
+        if (cls.Status == ClassStatuses.Open)
+        {
+            if (request.Name != null && !string.Equals(request.Name.Trim(), cls.Name, StringComparison.Ordinal))
+            {
+                throw new BusinessException("Chỉ được đổi tên lớp khi lớp đang ở trạng thái Nháp (DRAFT).");
+            }
+
+            if (hasScheduleChange)
+            {
+                throw new BusinessException("Chỉ được đổi phòng, HLV hoặc lịch học khi lớp đang ở trạng thái Nháp (DRAFT).");
+            }
+        }
+
+        var oldValues = new { name = cls.Name, price = cls.Price, capacity = cls.Capacity, roomId = cls.RoomId, coachId = cls.CoachId };
 
         if (request.Name != null)
         {
@@ -361,7 +425,103 @@ public class ClassService : IClassService
             cls.Price = request.Price.Value;
         }
 
-        if (request.MaxStudents.HasValue)
+        short targetCapacity = request.MaxStudents ?? cls.Capacity;
+        int targetRoomId = request.RoomId ?? cls.RoomId;
+        int targetCoachId = request.CoachId ?? cls.CoachId;
+
+        if (cls.Status == ClassStatuses.Draft && hasScheduleChange)
+        {
+            Room? targetRoom = await _roomRepository.GetByIdDetailAsync(targetRoomId, ct);
+            if (targetRoom == null)
+            {
+                throw new NotFoundException($"Không tìm thấy phòng với mã {targetRoomId}.");
+            }
+
+            if (targetRoom.Status != ActiveStatuses.Active)
+            {
+                throw new BusinessException("Không thể xếp lớp vào phòng đã ngừng sử dụng.");
+            }
+
+            if (cls.Course != null && !targetRoom.Sports.Any(s => s.Id == cls.Course.SportId))
+            {
+                throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của khóa '{cls.Course.Name}'.");
+            }
+
+            if (targetCapacity > targetRoom.Capacity)
+            {
+                throw new BusinessException(
+                    $"Sĩ số tối đa ({targetCapacity}) không được vượt sức chứa của phòng '{targetRoom.Name}' ({targetRoom.Capacity}).");
+            }
+
+            User? targetCoach = await _classRepository.GetActiveCoachAsync(targetCoachId, ct);
+            if (targetCoach == null)
+            {
+                throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {targetCoachId}.");
+            }
+
+            DateOnly newStartDate = request.StartDate ?? cls.StartDate;
+            if (newStartDate <= ScheduleTimeHelper.TodayVietnam())
+            {
+                throw new BusinessException("Ngày khai giảng phải sau ngày hôm nay.");
+            }
+
+            List<short> newDays = (request.DaysOfWeek ?? cls.DaysOfWeek).Distinct().OrderBy(d => d).ToList();
+            TimeOnly newStartTime = request.StartTime ?? cls.StartTime;
+            TimeOnly newEndTime = request.EndTime ?? cls.EndTime;
+            double durationMinutes = (newEndTime - newStartTime).TotalMinutes;
+            if (durationMinutes < 30 || durationMinutes > 240)
+            {
+                throw new BusinessException("Thời lượng buổi học phải từ 30 đến 240 phút.");
+            }
+
+            string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+            string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, newDays, newStartTime, newEndTime);
+            if (openingError != null)
+            {
+                throw new BusinessException(openingError);
+            }
+
+            short standardSessions = cls.Course?.StandardSessions ?? (short)cls.Sessions.Count;
+            IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(newStartDate, ct);
+            List<ScheduleSlotDto> newSlots = GenerateSlots(
+                newStartDate, newDays, newStartTime, newEndTime, standardSessions, holidays);
+
+            IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
+                targetRoom.Id, targetCoach.Id, newSlots[0].StartsAt, newSlots[^1].EndsAt, excludeClassId: cls.Id, ct);
+            IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
+                targetRoom.Id, newSlots[0].StartsAt, newSlots[^1].EndsAt, ct);
+            List<ScheduleConflictDto> conflicts = DetectConflicts(newSlots, targetRoom.Id, targetCoach.Id, occupied, roomClosures);
+            if (conflicts.Count > 0)
+            {
+                string summary = string.Join("; ", conflicts.Take(3).Select(c => $"Buổi #{c.SeqNo}: {c.Detail}"));
+                throw new ConflictException($"Không thể cập nhật lịch lớp do xung đột: {summary}.");
+            }
+
+            cls.RoomId = targetRoom.Id;
+            cls.CoachId = targetCoach.Id;
+            cls.StartDate = newSlots[0].Date;
+            cls.EndDate = newSlots[^1].Date;
+            cls.DaysOfWeek = newDays;
+            cls.StartTime = newStartTime;
+            cls.EndTime = newEndTime;
+            cls.Capacity = targetCapacity;
+
+            cls.Sessions.Clear();
+            foreach (ScheduleSlotDto slot in newSlots)
+            {
+                cls.Sessions.Add(new Session
+                {
+                    SeqNo = slot.SeqNo,
+                    StartsAt = slot.StartsAt,
+                    EndsAt = slot.EndsAt,
+                    RoomId = targetRoom.Id,
+                    CoachId = targetCoach.Id,
+                    IsSubstitute = false,
+                    Status = SessionStatuses.Draft
+                });
+            }
+        }
+        else if (request.MaxStudents.HasValue)
         {
             short newMax = request.MaxStudents.Value;
             if (newMax > cls.Room.Capacity)
@@ -438,14 +598,34 @@ public class ClassService : IClassService
             throw new BusinessException("Khóa học của lớp này không còn ở trạng thái hoạt động.");
         }
 
-        if (cls.Room != null && cls.Room.Status != ActiveStatuses.Active)
+        Room? currentRoom = await _roomRepository.GetByIdDetailAsync(cls.RoomId, ct);
+        if (currentRoom == null || currentRoom.Status != ActiveStatuses.Active)
         {
             throw new BusinessException("Phòng học của lớp này không còn ở trạng thái hoạt động.");
+        }
+
+        // BR-15: re-verify room still supports the course's sport before opening.
+        if (cls.Course != null && !currentRoom.Sports.Any(s => s.Id == cls.Course.SportId))
+        {
+            throw new BusinessException($"Phòng '{currentRoom.Name}' không còn phù hợp với môn học của khóa '{cls.Course.Name}'.");
+        }
+
+        // BR-14: re-verify class capacity still fits room capacity.
+        if (cls.Capacity > currentRoom.Capacity)
+        {
+            throw new BusinessException($"Sĩ số lớp ({cls.Capacity}) vượt quá sức chứa hiện tại của phòng '{currentRoom.Name}' ({currentRoom.Capacity}).");
         }
 
         if (cls.Coach != null && cls.Coach.Status != ActiveStatuses.Active)
         {
             throw new BusinessException("Huấn luyện viên của lớp này không còn ở trạng thái hoạt động.");
+        }
+
+        string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+        string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, cls.DaysOfWeek, cls.StartTime, cls.EndTime);
+        if (openingError != null)
+        {
+            throw new BusinessException(openingError);
         }
 
         DateTime now = DateTime.UtcNow;
@@ -538,6 +718,11 @@ public class ClassService : IClassService
         if (cls.Status == ClassStatuses.Finished || cls.Status == ClassStatuses.Cancelled)
         {
             throw new BusinessException("Không thể đổi huấn luyện viên cho lớp đã kết thúc hoặc đã hủy.");
+        }
+
+        if (request.NewCoachId == cls.CoachId)
+        {
+            throw new BusinessException("HLV mới trùng với HLV đang phụ trách lớp này.");
         }
 
         User? newCoach = await _classRepository.GetActiveCoachAsync(request.NewCoachId, ct);
@@ -885,6 +1070,26 @@ public class ClassService : IClassService
         return slots;
     }
 
+    private static List<DateOnly> FindSkippedHolidays(
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyCollection<short> daysOfWeek,
+        IReadOnlyList<HolidayClosure> holidays)
+    {
+        HashSet<short> allowedDays = daysOfWeek.ToHashSet();
+        var skipped = new List<DateOnly>();
+        for (DateOnly d = startDate; d <= endDate; d = d.AddDays(1))
+        {
+            short isoDay = ScheduleTimeHelper.ToIsoDayOfWeek(d);
+            if (allowedDays.Contains(isoDay) && holidays.Any(h => d >= h.StartDate && d <= h.EndDate))
+            {
+                skipped.Add(d);
+            }
+        }
+
+        return skipped;
+    }
+
     private static List<ScheduleConflictDto> DetectConflicts(
         IReadOnlyList<ScheduleSlotDto> slots,
         int roomId,
@@ -900,13 +1105,20 @@ public class ClassService : IClassService
             {
                 if (slot.StartsAt < closure.EndsAt && slot.EndsAt > closure.StartsAt)
                 {
+                    string closureLabel = closure.ClosureType switch
+                    {
+                        "MAINTENANCE" => "Bảo trì",
+                        "EVENT" => "Sự kiện",
+                        _ => "Đóng phòng"
+                    };
+
                     conflicts.Add(new ScheduleConflictDto
                     {
                         SeqNo = slot.SeqNo,
                         StartsAt = slot.StartsAt,
                         EndsAt = slot.EndsAt,
                         ConflictType = "ROOM_CLOSURE",
-                        Detail = $"Trùng lịch chặn phòng ({closure.ClosureType})."
+                        Detail = $"Trùng lịch chặn phòng ({closureLabel})."
                     });
                 }
             }

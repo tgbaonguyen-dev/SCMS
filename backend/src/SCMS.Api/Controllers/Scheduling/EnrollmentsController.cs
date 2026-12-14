@@ -19,6 +19,17 @@ public class EnrollmentsController : ControllerBase
         _enrollmentService = enrollmentService;
     }
 
+    [HttpGet("/api/classes/{classId:int}/booking-check")]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
+    public async Task<ActionResult<ClassBookingCheckDto>> CheckBooking(
+        int classId,
+        [FromQuery] int? memberId,
+        CancellationToken ct)
+    {
+        ClassBookingCheckDto result = await _enrollmentService.CheckBookingAsync(classId, memberId, ct);
+        return Ok(result);
+    }
+
     [ReceptionPermission("enrollment.create")]
     [HttpPost]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]

@@ -26,6 +26,7 @@ public class EnrollmentService : IEnrollmentService
     private readonly IValidator<CreateEnrollmentRequest> _createValidator;
     private readonly IValidator<CancelledClassChoiceRequest> _choiceValidator;
     private readonly ILogger<EnrollmentService> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public EnrollmentService(
         IEnrollmentRepository enrollmentRepository,
@@ -34,7 +35,8 @@ public class EnrollmentService : IEnrollmentService
         ICurrentUserAccessor currentUser,
         IValidator<CreateEnrollmentRequest> createValidator,
         IValidator<CancelledClassChoiceRequest> choiceValidator,
-        ILogger<EnrollmentService> logger)
+        ILogger<EnrollmentService> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _enrollmentRepository = enrollmentRepository;
         _classRepository = classRepository;
@@ -43,6 +45,121 @@ public class EnrollmentService : IEnrollmentService
         _createValidator = createValidator;
         _choiceValidator = choiceValidator;
         _logger = logger;
+        _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
+    }
+
+    public async Task<ClassBookingCheckDto> CheckBookingAsync(
+        int classId,
+        int? requestedMemberId,
+        CancellationToken ct = default)
+    {
+        int memberId;
+        if (_currentUser.RoleCode == RoleCodes.Member)
+        {
+            if (requestedMemberId.HasValue && requestedMemberId.Value != _currentUser.UserId)
+            {
+                throw new ForbiddenException("Học viên chỉ được kiểm tra điều kiện đăng ký cho chính mình.");
+            }
+
+            memberId = _currentUser.UserId;
+        }
+        else
+        {
+            if (!requestedMemberId.HasValue)
+            {
+                throw new BusinessException("Vui lòng chọn học viên.");
+            }
+
+            memberId = requestedMemberId.Value;
+        }
+
+        User? member = await _enrollmentRepository.GetActiveMemberAsync(memberId, ct);
+        if (member == null)
+        {
+            throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
+        }
+
+        Class? cls = await _enrollmentRepository.GetClassForEnrollmentAsync(classId, ct);
+        if (cls == null)
+        {
+            throw new NotFoundException($"Không tìm thấy lớp học với mã {classId}.");
+        }
+
+        var reasons = new List<string>();
+        string? conflictingClassName = null;
+        int seatsLeft = Math.Max(0, cls.Capacity - cls.Enrollments.Count);
+
+        try
+        {
+            OrderMemberValidation.CheckEmergencyContact(member.MemberProfile);
+        }
+        catch (BusinessException ex)
+        {
+            reasons.Add(ex.Message);
+        }
+
+        if (cls.Status != ClassStatuses.Open)
+        {
+            reasons.Add("Lớp học hiện không ở trạng thái mở đăng ký.");
+        }
+
+        DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
+        if (firstSessionStart.HasValue && firstSessionStart.Value <= DateTime.UtcNow)
+        {
+            reasons.Add("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
+        }
+
+        if (seatsLeft == 0)
+        {
+            reasons.Add($"Lớp '{cls.Name}' đã hết chỗ.");
+        }
+
+        if (cls.Enrollments.Any(e => e.MemberId == memberId))
+        {
+            reasons.Add("Học viên đã đăng ký hoặc đang có đơn chờ thanh toán cho lớp này.");
+        }
+
+        IReadOnlyList<Enrollment> existingEnrollments = await _enrollmentRepository.GetMemberActiveEnrollmentsWithSessionsAsync(memberId, ct);
+        Enrollment? sameSport = existingEnrollments.FirstOrDefault(e =>
+            e.ClassId != cls.Id && e.Class.Course.SportId == cls.Course.SportId);
+        if (sameSport != null)
+        {
+            conflictingClassName = sameSport.Class.Name;
+            reasons.Add($"Học viên đã có lớp đang mở/đang học cùng bộ môn này ('{sameSport.Class.Name}').");
+        }
+
+        foreach (Session newSession in cls.Sessions)
+        {
+            bool foundOverlap = false;
+            foreach (Enrollment existing in existingEnrollments)
+            {
+                if (existing.ClassId == cls.Id)
+                {
+                    continue;
+                }
+
+                if (existing.Class.Sessions.Any(s => newSession.StartsAt < s.EndsAt && newSession.EndsAt > s.StartsAt))
+                {
+                    conflictingClassName ??= existing.Class.Name;
+                    reasons.Add($"Lịch buổi #{newSession.SeqNo} bị trùng giờ với lớp '{existing.Class.Name}' đã đăng ký.");
+                    foundOverlap = true;
+                    break;
+                }
+            }
+
+            if (foundOverlap)
+            {
+                break;
+            }
+        }
+
+        return new ClassBookingCheckDto
+        {
+            CanEnroll = reasons.Count == 0,
+            SeatsLeft = seatsLeft,
+            Reasons = reasons,
+            ConflictingClassName = conflictingClassName
+        };
     }
 
     public async Task<EnrollmentResultDto> EnrollAsync(CreateEnrollmentRequest request, CancellationToken ct = default)
@@ -159,7 +276,6 @@ public class EnrollmentService : IEnrollmentService
                     Amount = cls.Price,
                     Status = OrderStatuses.Pending,
                     ExpiresAt = now.AddMinutes(expiryMinutes),
-                    // TODO: populate QrContent/ProviderRef via IPaymentGateway once Payments module merges.
                     CreatedBy = _currentUser.UserId,
                     CreatedAt = now
                 };
@@ -331,6 +447,15 @@ public class EnrollmentService : IEnrollmentService
             if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
             {
                 throw new ForbiddenException("Bạn không có quyền chọn phương án cho đăng ký của người khác.");
+            }
+
+            if (_currentUser.RoleCode == RoleCodes.Receptionist)
+            {
+                string requiredPerm = normalizedChoice == "TRANSFER" ? "enrollment.create" : "enrollment.cancel";
+                if (!await _permissionChecker.HasPermissionAsync(requiredPerm, innerCt))
+                {
+                    throw new ForbiddenException("Lễ tân chưa được cấp quyền thực hiện thao tác này.");
+                }
             }
 
             DateTime now = DateTime.UtcNow;

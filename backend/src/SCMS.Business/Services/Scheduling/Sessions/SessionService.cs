@@ -33,6 +33,7 @@ public class SessionService : ISessionService
     private readonly IValidator<CancelSessionRequest> _cancelValidator;
     private readonly IValidator<SubstituteCoachRequest> _substituteValidator;
     private readonly ILogger<SessionService> _logger;
+    private readonly IPermissionChecker _permissionChecker;
 
     public SessionService(
         ISessionRepository sessionRepository,
@@ -45,7 +46,8 @@ public class SessionService : ISessionService
         IValidator<RescheduleSessionRequest> rescheduleValidator,
         IValidator<CancelSessionRequest> cancelValidator,
         IValidator<SubstituteCoachRequest> substituteValidator,
-        ILogger<SessionService> logger)
+        ILogger<SessionService> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _sessionRepository = sessionRepository;
         _classRepository = classRepository;
@@ -58,6 +60,7 @@ public class SessionService : ISessionService
         _cancelValidator = cancelValidator;
         _substituteValidator = substituteValidator;
         _logger = logger;
+        _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
     }
 
     public async Task<IReadOnlyList<SessionCalendarItemDto>> GetCalendarAsync(
@@ -71,10 +74,16 @@ public class SessionService : ISessionService
         DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
         DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
 
-        // Coaches only see their own sessions (ignore arbitrary coachId query parameter).
-        int? effectiveCoachId = _currentUser.RoleCode == RoleCodes.Coach
-            ? _currentUser.UserId
-            : coachId;
+        // UC34: Coaches with schedule.view_all can view the full center calendar; otherwise only their own sessions.
+        int? effectiveCoachId = coachId;
+        if (_currentUser.RoleCode == RoleCodes.Coach)
+        {
+            bool canViewAll = await _permissionChecker.HasPermissionAsync("schedule.view_all", ct);
+            if (!canViewAll)
+            {
+                effectiveCoachId = _currentUser.UserId;
+            }
+        }
 
         IReadOnlyList<Session> sessions = await _sessionRepository.GetCalendarAsync(
             fromUtc, toUtc, roomId, effectiveCoachId, classId, ct);
@@ -136,6 +145,20 @@ public class SessionService : ISessionService
             throw new BusinessException("Ngày mới trùng ngày nghỉ lễ của trung tâm, vui lòng chọn ngày khác.");
         }
 
+        // Enforce center opening hours for the new session slot.
+        DateTime newStartVn = newStart + ScheduleTimeHelper.VietnamOffset;
+        DateTime newEndVn = newEnd + ScheduleTimeHelper.VietnamOffset;
+        string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+        string? openingError = OpeningHoursHelper.ValidateSlot(
+            openingHoursJson,
+            ScheduleTimeHelper.ToIsoDayOfWeek(newStartDate),
+            TimeOnly.FromDateTime(newStartVn),
+            TimeOnly.FromDateTime(newEndVn));
+        if (openingError != null)
+        {
+            throw new BusinessException(openingError);
+        }
+
         Room? newRoom = await _roomRepository.GetByIdDetailAsync(request.NewRoomId, ct);
         if (newRoom == null)
         {
@@ -182,6 +205,19 @@ public class SessionService : ISessionService
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
+
+        // Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
+        if (session.Class.Sessions.Count > 0)
+        {
+            List<Session> activeSessions = session.Class.Sessions
+                .Where(s => s.Status != SessionStatuses.Cancelled)
+                .ToList();
+            if (activeSessions.Count > 0)
+            {
+                session.Class.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+                session.Class.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+            }
+        }
 
         DateTime newStartLocal = newStart + ScheduleTimeHelper.VietnamOffset;
         string content = $"Buổi học chuyển sang {newStartLocal:HH:mm dd/MM/yyyy} tại phòng {newRoom.Name}.";
@@ -293,6 +329,11 @@ public class SessionService : ISessionService
             throw new BusinessException("Chỉ có thể gán dạy thay cho buổi học chưa diễn ra.");
         }
 
+        if (request.SubstituteCoachId == session.CoachId)
+        {
+            throw new BusinessException("Huấn luyện viên được chọn đang phụ trách buổi học này.");
+        }
+
         User? subCoach = await _classRepository.GetActiveCoachAsync(request.SubstituteCoachId, ct);
         if (subCoach == null)
         {
@@ -307,8 +348,9 @@ public class SessionService : ISessionService
         }
 
         int previousCoachId = session.CoachId;
+        bool isReturningMainCoach = subCoach.Id == session.Class.CoachId;
         session.CoachId = subCoach.Id;
-        session.IsSubstitute = true;
+        session.IsSubstitute = !isReturningMainCoach;
 
         NotifyParticipants(
             session,
@@ -325,7 +367,7 @@ public class SessionService : ISessionService
             EntityType = "SESSION",
             EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
             OldValues = JsonSerializer.Serialize(new { coachId = previousCoachId }, ScmsJsonOptions.Default),
-            NewValues = JsonSerializer.Serialize(new { coachId = subCoach.Id, isSubstitute = true }, ScmsJsonOptions.Default),
+            NewValues = JsonSerializer.Serialize(new { coachId = subCoach.Id, isSubstitute = !isReturningMainCoach }, ScmsJsonOptions.Default),
             Reason = request.Reason.Trim(),
             CreatedAt = now
         });

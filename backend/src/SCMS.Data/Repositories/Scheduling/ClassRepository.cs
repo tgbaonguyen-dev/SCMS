@@ -180,13 +180,17 @@ public class ClassRepository : IClassRepository
 
     public async Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default)
     {
-        string? raw = await _db.SystemSettings
+        string? raw = await GetSettingStringAsync(key, ct);
+        return int.TryParse(raw, out int parsed) ? parsed : defaultValue;
+    }
+
+    public Task<string?> GetSettingStringAsync(string key, CancellationToken ct = default)
+    {
+        return _db.SystemSettings
             .AsNoTracking()
             .Where(s => s.Key == key)
             .Select(s => s.Value)
             .FirstOrDefaultAsync(ct);
-
-        return int.TryParse(raw, out int parsed) ? parsed : defaultValue;
     }
 
     public void Add(Class cls)

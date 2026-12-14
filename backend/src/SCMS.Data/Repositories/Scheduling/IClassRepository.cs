@@ -32,6 +32,8 @@ public interface IClassRepository
 
     Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default);
 
+    Task<string?> GetSettingStringAsync(string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
     void Add(Class cls);
 
     void AddNotifications(IEnumerable<Notification> notifications);

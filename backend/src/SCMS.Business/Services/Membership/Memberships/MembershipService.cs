@@ -159,7 +159,6 @@ public class MembershipService : IMembershipService
                 Amount = plan.Price,
                 Status = OrderStatuses.Pending,
                 ExpiresAt = now.AddMinutes(expiryMinutes),
-                // TODO: populate QrContent/ProviderRef via IPaymentGateway once Payments module merges.
                 CreatedBy = _currentUser.UserId,
                 CreatedAt = now
             };

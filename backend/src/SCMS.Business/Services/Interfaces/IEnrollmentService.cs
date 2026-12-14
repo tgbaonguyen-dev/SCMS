@@ -7,6 +7,8 @@ public interface IEnrollmentService
 {
     Task<EnrollmentResultDto> EnrollAsync(CreateEnrollmentRequest request, CancellationToken ct = default);
 
+    Task<ClassBookingCheckDto> CheckBookingAsync(int classId, int? memberId, CancellationToken ct = default);
+
     Task<EnrollmentResultDto> CancelAsync(int id, CancelEnrollmentRequest request, CancellationToken ct = default);
 
     Task<EnrollmentResultDto> ChooseCancelledClassOptionAsync(
