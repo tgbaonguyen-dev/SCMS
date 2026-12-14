@@ -41,6 +41,12 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
 
             try
             {
+                // Install btree_gist into shared public schema so dropping an individual test schema never cascades into other test schemas.
+                await using (var extCmd = new NpgsqlCommand("CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public", conn))
+                {
+                    await extCmd.ExecuteNonQueryAsync();
+                }
+
                 await using (var createSchemaCmd = new NpgsqlCommand($"CREATE SCHEMA {_schema}", conn))
                 {
                     await createSchemaCmd.ExecuteNonQueryAsync();
