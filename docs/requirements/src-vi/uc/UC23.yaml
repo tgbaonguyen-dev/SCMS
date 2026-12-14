@@ -38,8 +38,8 @@ alt:
     actor: Khi xem bản xem trước, Quản lý đổi giờ hoặc phòng của riêng một buổi.
     system: Kiểm tra lại riêng buổi đó về trùng phòng, trùng Huấn luyện viên, phòng bị chặn, phòng phù hợp môn (BR-15) và sức chứa (BR-14). Hợp lệ thì cập nhật bản xem trước. Quay lại bước 5 của luồng cơ bản.
   - from: 5
-    actor: Khi xem bản xem trước, Quản lý đổi Huấn luyện viên, phòng, giờ, ngày bắt đầu hoặc ngày trong tuần rồi chọn "Xem trước lịch" lần nữa.
-    system: Bỏ bản xem trước cũ. Quay lại bước 2 của luồng cơ bản để kiểm tra và sinh lại toàn bộ lịch.
+    actor: Khi xem bản xem trước, Quản lý đổi phòng mặc định, giờ, ngày bắt đầu, ngày trong tuần hoặc Huấn luyện viên rồi chọn "Xem trước lịch" lần nữa.
+    system: Bỏ bản xem trước cũ (trừ trường hợp kèm danh sách điều chỉnh từng buổi `sessionOverrides`). Quay lại bước 2 của luồng cơ bản để kiểm tra và sinh lại lịch.
 exc:
   - from: 2
     actor: Khi nhập thông tin lớp, Quản lý bỏ trống trường bắt buộc hoặc nhập sai định dạng.

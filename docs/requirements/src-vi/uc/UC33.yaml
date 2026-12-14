@@ -15,7 +15,7 @@ main:
   - actor: Mở thông báo hủy lớp hoặc "Lịch học của tôi", chọn đăng ký Chờ chọn và chọn "Chọn phương án".
     system: Hiển thị lớp bị hủy, số tiền đã trả, hạn chọn còn lại và hai nút "Hoàn tiền", "Chuyển lớp".
   - actor: Chọn "Chuyển lớp".
-    system: Liệt kê các lớp Mở đăng ký còn chỗ, ưu tiên lớp cùng khóa. Mỗi lớp hiện giá và phần chênh lệch so với số tiền đã trả.
+    system: Liệt kê các lớp Mở đăng ký còn chỗ, ưu tiên lớp cùng khóa. Mỗi lớp hiện giá và phần chênh lệch so với giá trị đã công nhận của đăng ký (bằng khoản thực nhận ở lần chuyển đầu; nếu đã chuyển lớp trước đó thì áp trần theo giá lớp hiện tại theo BR-6).
   - actor: Chọn một lớp đích.
     system: Kiểm tra lớp đích còn chỗ, không trùng giờ (BR-2), không trùng môn (BR-9) với các lớp khác của Học viên, không tính lớp bị hủy.
   - actor: ""
@@ -29,8 +29,8 @@ alt:
     actor: Trên màn hình chọn phương án, người dùng chọn "Hoàn tiền" và xác nhận.
     system: Chuyển đăng ký sang Chờ hoàn tiền. Báo "Trung tâm sẽ liên hệ để hoàn tiền". Lễ tân hoặc Quản lý chuyển khoản ngoài hệ thống và ghi nhận ở UC37. Nếu Lễ tân làm hộ thì ghi nhật ký. Use case kết thúc.
   - from: 5
-    actor: Người dùng xác nhận chuyển sang một lớp đích có giá cao hơn số tiền đã trả.
-    system: Trong một giao dịch, giữ chỗ ở lớp đích, tạo đăng ký Chờ thanh toán và đơn cho phần chênh lệch, hạn 15 phút. Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Chuyển sang UC35 để trả bằng QR.
+    actor: Người dùng xác nhận chuyển sang một lớp đích có giá cao hơn giá trị đã công nhận.
+    system: Trong một giao dịch, giữ chỗ ở lớp đích, tạo đăng ký Chờ thanh toán và đơn cho phần chênh lệch, hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút). Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Chuyển sang UC35 để trả bằng QR.
   - from: 5
     actor: Khi chuyển sang lớp đắt hơn tại quầy, Lễ tân làm hộ và khách muốn trả phần chênh lệch bằng tiền mặt.
     system: Chuyển sang UC36 thay cho UC35.
@@ -42,7 +42,7 @@ alt:
     system: Thực hiện như luồng cơ bản hoặc nhánh "Hoàn tiền". Thao tác của Lễ tân được ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: ""
-    system: Khi đăng ký Chờ chọn quá 7 ngày mà Học viên chưa chọn, Bộ lập lịch chuyển đăng ký sang Chờ xử lý (BR-6). Học viên không còn tự chọn được. Use case tiếp tục ở nhánh Quản lý xử lý đăng ký Chờ xử lý.
+    system: Khi đăng ký Chờ chọn quá thời hạn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày) mà Học viên chưa chọn, Bộ lập lịch chuyển đăng ký sang Chờ xử lý (BR-6). Học viên không còn tự chọn được. Use case tiếp tục ở nhánh Quản lý xử lý đăng ký Chờ xử lý.
   - from: 1
     actor: Khi đăng ký đã Chờ xử lý, Quản lý liên hệ khách ngoài hệ thống, mở đăng ký đó trên hồ sơ thành viên và chọn "Chọn phương án".
     system: Hiển thị như bước 1 kèm nhãn "Chờ xử lý". Quản lý chọn "Hoàn tiền" thì đăng ký chuyển từ Chờ xử lý sang Chờ hoàn tiền, ghi nhận hoàn tiền ở UC37. Quản lý chọn "Chuyển lớp" thì làm như bước 2 đến bước 6 (lớp đắt hơn thì có đơn chênh lệch như nhánh trả chênh lệch), khi hoàn tất đăng ký chuyển từ Chờ xử lý sang Đã chuyển lớp. Ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
@@ -64,7 +64,7 @@ exc:
     system: Báo "Đăng ký này không còn chờ chọn" kèm trạng thái hiện tại. Use case kết thúc.
   - from: 5
     actor: ""
-    system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết 15 phút mà chưa trả. Đơn và đăng ký mới chuyển Hết hạn, nhả chỗ ở lớp đích. Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Quay lại bước 1 của luồng cơ bản nếu còn hạn chọn.
+    system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết thời hạn cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút) mà chưa trả. Đơn và đăng ký mới chuyển Hết hạn, nhả chỗ ở lớp đích. Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Quay lại bước 1 của luồng cơ bản nếu còn hạn chọn.
   - from: 5
     actor: ""
     system: Sau khi đơn chênh lệch đã chuyển Hết hạn, tiền chuyển khoản mới về. Xử lý như tiền về trễ ở UC35 (FR-3.6). Số tiền khớp, lớp đích còn chỗ và đăng ký cũ còn Chờ chọn hoặc Chờ xử lý thì hoàn tất chuyển lớp như khi đơn chênh lệch được thanh toán. Ngược lại đơn chuyển Cần xử lý (UC37), đăng ký mới giữ Hết hạn, không giữ chỗ. Use case kết thúc.
@@ -74,10 +74,10 @@ exc:
 rules:
   - Mỗi học viên đã trả của lớp bị hủy chọn hoàn tiền hoặc chuyển lớp khác (BR-6).
   - Lớp đích phải đang Mở đăng ký, còn chỗ và qua kiểm tra trùng giờ (BR-2), trùng môn (BR-9).
-  - Lớp đích giá bằng hoặc thấp hơn thì chuyển miễn phí, không hoàn chênh. Giá cao hơn thì trả thêm chênh lệch qua đơn riêng (BR-6, BR-11).
-  - Đơn chênh lệch theo quy tắc đơn thường, hạn 15 phút, không làm mới (BR-4).
+  - Lớp đích giá bằng hoặc thấp hơn giá trị đã công nhận thì chuyển miễn phí, không hoàn chênh. Giá cao hơn thì trả thêm chênh lệch qua đơn riêng. Với đăng ký đã chuyển lớp trước đó, giá trị công nhận cho lần chuyển tiếp theo cũng áp trần theo giá lớp hiện tại (BR-6, BR-11).
+  - Đơn chênh lệch theo quy tắc đơn thường, hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút), không làm mới (BR-4).
   - Hoàn tiền là chuyển khoản ngoài hệ thống. Hệ thống chỉ ghi nhận Đã hoàn kèm mã tham chiếu ở UC37 (FR-3.10).
-  - "Quá 7 ngày chưa chọn thì đăng ký chuyển Chờ xử lý (BR-6). Chỉ Quản lý xử lý đăng ký Chờ xử lý, bằng một trong hai cách: hoàn tiền (Chờ xử lý → Chờ hoàn tiền, ghi nhận ở UC37) hoặc chuyển lớp (Chờ xử lý → Đã chuyển lớp)."
+  - "Quá thời hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày) chưa chọn thì đăng ký chuyển Chờ xử lý (BR-6). Chỉ Quản lý xử lý đăng ký Chờ xử lý, bằng một trong hai cách: hoàn tiền (Chờ xử lý → Chờ hoàn tiền, ghi nhận ở UC37) hoặc chuyển lớp (Chờ xử lý → Đã chuyển lớp)."
   - Lễ tân làm hộ phương án chuyển lớp cần quyền `enrollment.create`, phương án hoàn tiền cần quyền `enrollment.cancel`. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Thao tác của Lễ tân được ghi nhật ký.
 data:
   - [Phương án, "", Có, Hoàn tiền hoặc Chuyển lớp, Chuyển lớp]

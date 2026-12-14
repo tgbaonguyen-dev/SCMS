@@ -845,8 +845,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 9.3 Default role_permissions (only COACH = 2 and RECEPTIONIST = 4)
 INSERT INTO role_permissions (role_id, permission_id, is_core, is_default, is_enabled) VALUES
-    -- COACH (role_id = 2): 14 configurable permissions (2 core)
-    (2, 11, FALSE, TRUE,  TRUE),   -- schedule.view_all
+    -- COACH (role_id = 2): 13 configurable permissions (2 core); schedule.view_all is RECEPTIONIST-only per 02f
     (2, 19, TRUE,  TRUE,  TRUE),   -- attendance.own (core)
     (2, 21, TRUE,  TRUE,  TRUE),   -- plan.manage (core)
     (2, 22, FALSE, TRUE,  TRUE),   -- progress.note
