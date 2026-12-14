@@ -257,6 +257,12 @@ public class PaymentService : IPaymentService
                 throw new ConflictException("Đơn không còn chờ thanh toán.");
             }
 
+            if (order.Enrollment != null &&
+                (order.Enrollment.Class.DeletedAt != null || !HasActiveSessions(order.Enrollment.Class)))
+            {
+                throw new ConflictException("Lớp không còn buổi học nào khả dụng để thanh toán.");
+            }
+
             if (order.QrContent == null)
             {
                 if (order.Amount <= 0 || order.Amount > int.MaxValue)
@@ -398,10 +404,12 @@ public class PaymentService : IPaymentService
         }
         else
         {
-            bool canActivate = await CanActivateAsync(order, ct);
+            // J01: Evaluate expiration directly against order.ExpiresAt so results do not depend on background sweep timing.
+            bool isLate = order.Status == OrderStatuses.Expired || order.ExpiresAt <= incoming.ReceivedAt;
+            bool canActivate = await CanActivateAsync(order, isLate, ct);
             if (canActivate)
             {
-                await ActivateProductAsync(order, now, order.Status == OrderStatuses.Expired, ct);
+                await ActivateProductAsync(order, now, isLate, ct);
                 order.Status = OrderStatuses.Paid;
                 order.PaidAt = incoming.ReceivedAt;
                 Invoice invoice = await MakeReceiptAsync(order, payment, now, ct);
@@ -481,7 +489,10 @@ public class PaymentService : IPaymentService
              order.SourceEnrollment?.Status is EnrollmentStatuses.AwaitingChoice or EnrollmentStatuses.PendingDecision);
     }
 
-    private async Task<bool> CanActivateAsync(Order order, CancellationToken ct)
+    private static bool HasActiveSessions(Class cls)
+        => cls.Sessions.Any(s => s.Status != SessionStatuses.Cancelled);
+
+    private async Task<bool> CanActivateAsync(Order order, bool isLate, CancellationToken ct)
     {
         if (order.OrderType == OrderTypes.ClassDifference && !CanCompleteDifference(order))
         {
@@ -502,8 +513,14 @@ public class PaymentService : IPaymentService
             return false;
         }
 
-        // I01 (FR-2.16): An already-reserved PENDING_PAYMENT seat may still be paid after the class transitions to ONGOING while the order is valid.
-        if (enrollment.Status == EnrollmentStatuses.PendingPayment)
+        // I03: Never activate enrollment for a class with zero non-cancelled sessions.
+        if (!HasActiveSessions(enrollment.Class))
+        {
+            return false;
+        }
+
+        // I01 (FR-2.16) & J01: An already-reserved PENDING_PAYMENT seat may still be paid on time after the class transitions to ONGOING.
+        if (!isLate && enrollment.Status == EnrollmentStatuses.PendingPayment)
         {
             return enrollment.Class.Status == ClassStatuses.Open || enrollment.Class.Status == ClassStatuses.Ongoing;
         }
@@ -514,8 +531,8 @@ public class PaymentService : IPaymentService
         }
 
         Class? target = await _enrollments.GetClassForEnrollmentAsync(enrollment.ClassId, ct);
-        return order.Status == OrderStatuses.Expired && target != null &&
-            await GetClassConflictAsync(order.MemberId, target, ct) == null;
+        return target != null &&
+            await GetClassConflictAsync(order.MemberId, target, ct, excludeEnrollmentId: enrollment.Id) == null;
     }
 
     private static void CancelPendingProduct(Order order)
@@ -1187,7 +1204,7 @@ public class PaymentService : IPaymentService
         return target;
     }
 
-    private async Task<string?> GetClassConflictAsync(int memberId, Class target, CancellationToken ct)
+    private async Task<string?> GetClassConflictAsync(int memberId, Class target, CancellationToken ct, int? excludeEnrollmentId = null)
     {
         // I02: Reject enrolling or transferring into a class with no active sessions or whose first session already started.
         DateTime? firstActiveStart = target.Sessions
@@ -1206,12 +1223,15 @@ public class PaymentService : IPaymentService
 
         // An expired enrollment can already be tracked through the order and appear in this navigation.
         int reserved = target.Enrollments.Count(item =>
+            item.Id != excludeEnrollmentId &&
             item.Status is EnrollmentStatuses.PendingPayment or EnrollmentStatuses.Enrolled);
         if (reserved >= target.Capacity)
         {
             return "Lớp đã hết chỗ.";
         }
-        IReadOnlyList<Enrollment> existing = await _enrollments.GetMemberActiveEnrollmentsWithSessionsAsync(memberId, ct);
+        IReadOnlyList<Enrollment> existing = (await _enrollments.GetMemberActiveEnrollmentsWithSessionsAsync(memberId, ct))
+            .Where(item => item.Id != excludeEnrollmentId)
+            .ToList();
         if (existing.Any(item => item.ClassId == target.Id))
         {
             return "Học viên đã có đăng ký ở lớp này.";
@@ -1221,9 +1241,10 @@ public class PaymentService : IPaymentService
             return "Học viên đã có lớp cùng môn đang hiệu lực.";
         }
 
-        foreach (Session session in target.Sessions)
+        foreach (Session session in target.Sessions.Where(s => s.Status != SessionStatuses.Cancelled))
         {
             if (existing.Any(item => item.Class.Sessions.Any(another =>
+                another.Status != SessionStatuses.Cancelled &&
                 session.StartsAt < another.EndsAt && session.EndsAt > another.StartsAt)))
             {
                 return "Lớp đích trùng lịch học hiện có.";
@@ -1390,11 +1411,14 @@ public class PaymentService : IPaymentService
         }
 
         Enrollment? enrollment = order.Enrollment;
+        bool hasActiveSessions = enrollment != null && HasActiveSessions(enrollment.Class);
         bool canActivatePending = enrollment != null &&
             enrollment.Status == EnrollmentStatuses.PendingPayment &&
+            hasActiveSessions &&
             (enrollment.Class.Status == ClassStatuses.Open || enrollment.Class.Status == ClassStatuses.Ongoing);
         bool canReopenExpired = reopen && enrollment != null &&
             enrollment.Status == EnrollmentStatuses.Expired &&
+            hasActiveSessions &&
             enrollment.Class.Status == ClassStatuses.Open;
 
         if (enrollment == null || enrollment.Class.DeletedAt != null || (!canActivatePending && !canReopenExpired))

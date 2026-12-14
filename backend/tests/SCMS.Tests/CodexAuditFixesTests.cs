@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using SCMS.Business.Services.Membership.Memberships;
@@ -636,6 +638,95 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         using var reschedResp = await _fixture.Client.SendAsync(putReq);
         Assert.Equal(HttpStatusCode.OK, reschedResp.StatusCode);
         Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 3} AND reminder_sent_at IS NULL"));
+    }
+
+    [PostgresFact]
+    public async Task I03_J01_ConcurrentCancelLock_ZeroSessionPaymentGuard_LateWebhookConsistency()
+    {
+        const int g = 10300;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'i03-zero@test.local', 'Member Zero', 3),
+                (@g + 11, 'j01-unswept@test.local', 'Member Unswept', 3),
+                (@g + 12, 'j01-swept@test.local', 'Member Swept', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Concurrent Cancel Class', @g + 1, @g, 20, 120000, current_date + 7, current_date + 30, ARRAY[1,3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Zero Active Session Class', @g + 1, @g, 20, 120000, current_date + 7, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'Ongoing Late Class J01', @g + 1, @g, 20, 120000, current_date, current_date + 30, ARRAY[4]::smallint[], '08:00'::time, '09:00'::time, 'ONGOING', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES
+                (@g + 1, @g + 1, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'SCHEDULED'),
+                (@g + 2, @g + 1, 2, now() + interval '9 days', now() + interval '9 days 1 hour', @g, @g + 1, 'SCHEDULED'),
+                (@g + 3, @g + 2, 1, now() + interval '11 days', now() + interval '11 days 1 hour', @g, @g + 1, 'CANCELLED'),
+                (@g + 4, @g + 3, 1, now() - interval '10 minutes', now() + interval '50 minutes', @g, @g + 1, 'SCHEDULED');
+            -- Legacy zero-active-session OPEN class with valid PENDING order
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 2, @g + 10, 'PENDING_PAYMENT');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at)
+            VALUES (@g + 31, 'DH00010331', @g + 10, 'CLASS', @g + 21, 120000, 'PENDING', now() + interval '14 minutes');
+            -- J01: Two expired orders on the same ONGOING class: one unswept (PENDING), one already swept (EXPIRED)
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES
+                (@g + 22, @g + 3, @g + 11, 'PENDING_PAYMENT'),
+                (@g + 23, @g + 3, @g + 12, 'EXPIRED');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at) VALUES
+                (@g + 32, 'DH00010332', @g + 11, 'CLASS', @g + 22, 120000, 'PENDING', now() - interval '10 seconds'),
+                (@g + 33, 'DH00010333', @g + 12, 'CLASS', @g + 23, 120000, 'EXPIRED', now() - interval '10 seconds');
+            """, ("g", g));
+
+        // I03: Two concurrent cancellations on a 2-session class must leave exactly 1 active session.
+        Task<HttpResponseMessage> cancelA = StaffRequestAsync(token, $"/api/sessions/{g + 1}/cancel",
+            new { reason = "Hủy đồng thời buổi 1", isEmergency = false });
+        Task<HttpResponseMessage> cancelB = StaffRequestAsync(token, $"/api/sessions/{g + 2}/cancel",
+            new { reason = "Hủy đồng thời buổi 2", isEmergency = false });
+        HttpResponseMessage[] cancelResults = await Task.WhenAll(cancelA, cancelB);
+        try
+        {
+            HttpStatusCode[] codes = [cancelResults[0].StatusCode, cancelResults[1].StatusCode];
+            Assert.Contains(HttpStatusCode.OK, codes);
+            Assert.Contains(HttpStatusCode.BadRequest, codes);
+        }
+        finally
+        {
+            foreach (HttpResponseMessage r in cancelResults)
+            {
+                r.Dispose();
+            }
+        }
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE class_id = {g + 1} AND status = 'SCHEDULED'"));
+
+        // I03 defensive: OPEN class with zero active sessions blocks QR, cash, and routes webhook to NEEDS_REVIEW.
+        using var qrResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/qr", new { });
+        Assert.Equal(HttpStatusCode.Conflict, qrResp.StatusCode);
+        using var cashResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/cash", new { amountReceived = 120000 });
+        Assert.Equal(HttpStatusCode.Conflict, cashResp.StatusCode);
+        using var zeroWebhook = await WebhookAsync(g + 31, 120000, $"i03-zero-{g + 31}");
+        Assert.Equal(HttpStatusCode.OK, zeroWebhook.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id = {g + 31} AND status = 'NEEDS_REVIEW' AND review_reason = 'LATE_NO_SEAT'"));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id = {g + 21} AND status = 'ENROLLED'"));
+
+        // J01: Both unswept PENDING (past expires_at) and swept EXPIRED orders on an ONGOING class route to NEEDS_REVIEW consistently.
+        using var unsweptWebhook = await WebhookAsync(g + 32, 120000, $"j01-unswept-{g + 32}");
+        Assert.Equal(HttpStatusCode.OK, unsweptWebhook.StatusCode);
+        using var sweptWebhook = await WebhookAsync(g + 33, 120000, $"j01-swept-{g + 33}");
+        Assert.Equal(HttpStatusCode.OK, sweptWebhook.StatusCode);
+        Assert.Equal(2, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id IN ({g + 32}, {g + 33}) AND status = 'NEEDS_REVIEW' AND review_reason = 'LATE_NO_SEAT'"));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id IN ({g + 22}, {g + 23}) AND status = 'ENROLLED'"));
+    }
+
+    private Task<HttpResponseMessage> WebhookAsync(int orderId, long amount, string reference)
+    {
+        string signed = $"amount={amount}&orderCode={orderId}&reference={reference}";
+        string signature = Convert.ToHexStringLower(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes("payment-integration-checksum"), Encoding.UTF8.GetBytes(signed)));
+        return _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", new
+        {
+            code = "00",
+            success = true,
+            data = new { orderCode = orderId, amount, reference },
+            signature
+        });
     }
 
     private async Task SeedBaseAsync(int g)

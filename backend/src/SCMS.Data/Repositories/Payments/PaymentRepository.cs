@@ -126,7 +126,7 @@ public class PaymentRepository : IPaymentRepository
         return _db.Orders
             .Include(order => order.Member).ThenInclude(member => member.MemberProfile)
             .Include(order => order.Membership).ThenInclude(membership => membership!.Plan)
-            .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class)
+            .Include(order => order.Enrollment).ThenInclude(enrollment => enrollment!.Class).ThenInclude(cls => cls.Sessions)
             .Include(order => order.SourceEnrollment)
             .Include(order => order.SourceOrder)
             .AsSplitQuery();
