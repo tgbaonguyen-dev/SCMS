@@ -6,7 +6,7 @@ namespace SCMS.Business.Services.Scheduling;
 
 public static class OpeningHoursHelper
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
     };
@@ -80,7 +80,7 @@ public static class OpeningHoursHelper
 
         try
         {
-            return JsonSerializer.Deserialize<List<OpeningHourDto>>(json, JsonOptions);
+            return JsonSerializer.Deserialize<List<OpeningHourDto>>(json, _jsonOptions);
         }
         catch (JsonException)
         {

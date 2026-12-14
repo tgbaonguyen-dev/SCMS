@@ -4,7 +4,7 @@ using SCMS.Business.Common.Exceptions;
 
 namespace SCMS.Business.Services.Audit;
 
-internal static class SettingRules
+public static class SettingRules
 {
     private static readonly Dictionary<string, (int Min, int Max)> _integerRanges = new()
     {

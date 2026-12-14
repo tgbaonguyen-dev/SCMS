@@ -18,6 +18,14 @@
 BEGIN;
 
 -- -----------------------------------------------------------------------------
+-- 0. Additional AI governance settings (idempotent, compatible with v1.5 schema)
+-- -----------------------------------------------------------------------------
+INSERT INTO system_settings (key, group_name, value, default_value, value_type, unit, description) VALUES
+    ('ai.enabled',             'AI', 'true', 'true', 'bool', NULL,        'Bật hoặc tắt chức năng gợi ý bài tập bằng AI toàn trung tâm'),
+    ('ai.daily_limit_global',  'AI', '100',  '100',  'int',  'lượt/ngày', 'Tổng số lượt gợi ý AI tối đa mỗi ngày của toàn trung tâm')
+ON CONFLICT (key) DO NOTHING;
+
+-- -----------------------------------------------------------------------------
 -- 1. Core Users (1 Manager, 4 Coaches, 2 Receptionists, 10 Members)
 --    Preserves all 6 core E2E accounts (manager, coach.minh, coach.hoa,
 --    reception.lan, member.an [HV00001], member.linh [HV00002]).
@@ -198,6 +206,7 @@ FROM (VALUES
     ('Vợt tập & ống cầu lông tiêu chuẩn', 'Dụng cụ Cầu lông', 'Bộ'),
     ('Bàn & bộ lưới bóng bàn thi đấu',    'Dụng cụ Bóng bàn', 'Bộ'),
     ('Vợt Tennis tập & giỏ bóng áp suất', 'Dụng cụ Tennis',   'Bộ'),
+    ('Dây kháng lực tập bổ trợ (Mini Band)', 'Dụng cụ bổ trợ', 'Sợi'),
     ('Thanh đòn Olympic 20kg & bánh tạ',  'Thiết bị Gym',     'Bộ'),
     ('Tạ đơn lục giác bọc cao su 2–30kg', 'Thiết bị Gym',     'Cặp')
 ) AS v(name, group_name, unit)
@@ -315,9 +324,9 @@ WHERE NOT EXISTS (
 INSERT INTO membership_plans (name, price, duration_days, description, is_on_sale)
 SELECT v.name, v.price, v.days, v.description, TRUE
 FROM (VALUES
-    ('Gói Hội Viên 1 Tháng', 500000,  30,  'Quyền sử dụng toàn bộ khu vực tập tự do (Gym, Cardio, giãn cơ), tủ đồ cá nhân khóa từ và khu phòng tắm nóng lạnh trong suốt thời hạn gói.'),
-    ('Gói Hội Viên 3 Tháng', 1350000, 90,  'Phù hợp cho hội viên duy trì thói quen vận động định kỳ. Bao gồm toàn bộ khu vực tập tự do, tủ đồ cá nhân và đo chỉ số cơ thể định kỳ tại trung tâm.'),
-    ('Gói Hội Viên 6 Tháng', 2400000, 180, 'Lựa chọn tối ưu chi phí cho hội viên gắn bó dài hạn. Bao gồm toàn bộ tiện ích tập tự do, ưu tiên đặt lịch đo thành phần cơ thể chuyên sâu và tư vấn thể trạng ban đầu.')
+    ('Gói thành viên 1 Tháng', 500000,  30,  'Quyền sử dụng toàn bộ khu vực tập tự do (Gym, Cardio, giãn cơ), tủ đồ cá nhân khóa từ và khu phòng tắm nóng lạnh trong suốt thời hạn gói.'),
+    ('Gói thành viên 3 Tháng', 1350000, 90,  'Phù hợp cho hội viên duy trì thói quen vận động định kỳ. Bao gồm toàn bộ khu vực tập tự do, tủ đồ cá nhân và đo chỉ số cơ thể định kỳ tại trung tâm.'),
+    ('Gói thành viên 6 Tháng', 2400000, 180, 'Lựa chọn tối ưu chi phí cho hội viên gắn bó dài hạn. Bao gồm toàn bộ tiện ích tập tự do, ưu tiên đặt lịch đo thành phần cơ thể chuyên sâu và tư vấn thể trạng ban đầu.')
 ) AS v(name, price, days, description)
 WHERE NOT EXISTS (
     SELECT 1 FROM membership_plans mp WHERE LOWER(BTRIM(mp.name)) = LOWER(BTRIM(v.name)) AND mp.deleted_at IS NULL
@@ -501,9 +510,9 @@ BEGIN
     SELECT id INTO v_c_badm_i   FROM courses WHERE name = 'Cầu Lông Nâng Cao' AND deleted_at IS NULL;
 
     -- Look up membership plans
-    SELECT id INTO v_plan_1m FROM membership_plans WHERE name = 'Gói Hội Viên 1 Tháng' AND deleted_at IS NULL;
-    SELECT id INTO v_plan_3m FROM membership_plans WHERE name = 'Gói Hội Viên 3 Tháng' AND deleted_at IS NULL;
-    SELECT id INTO v_plan_6m FROM membership_plans WHERE name = 'Gói Hội Viên 6 Tháng' AND deleted_at IS NULL;
+    SELECT id INTO v_plan_1m FROM membership_plans WHERE name = 'Gói thành viên 1 Tháng' AND deleted_at IS NULL;
+    SELECT id INTO v_plan_3m FROM membership_plans WHERE name = 'Gói thành viên 3 Tháng' AND deleted_at IS NULL;
+    SELECT id INTO v_plan_6m FROM membership_plans WHERE name = 'Gói thành viên 6 Tháng' AND deleted_at IS NULL;
 
     -- Idempotency guard
     IF EXISTS (SELECT 1 FROM classes WHERE name = 'Bơi Ếch Cơ Bản K01' AND deleted_at IS NULL) THEN
@@ -755,21 +764,21 @@ BEGIN
         END LOOP;
     END;
 
-    -- [Class 10 - DRAFT] Bóng Chuyền Cơ Bản K01 (Coach Nam, Room C1, Tue/Thu/Sat 08:00-09:30)
+    -- [Class 10 - DRAFT] Bóng Chuyền Cơ Bản K01 (Coach Nam, Room C1, Mon/Wed/Fri 14:00-15:30 — no conflict with Class 11b)
     INSERT INTO classes (
         course_id, name, coach_id, room_id, capacity, price,
         start_date, end_date, days_of_week, start_time, end_time,
         status, created_by
     ) VALUES (
         v_c_voll_b, 'Bóng Chuyền Cơ Bản K01', v_coach_nam, v_r_multi, 16, 1400000,
-        v_mon + 15, v_mon + 40, ARRAY[2::smallint, 4::smallint, 6::smallint],
-        TIME '08:00', TIME '09:30', 'DRAFT', v_mgr
+        v_mon + 14, v_mon + 39, ARRAY[1::smallint, 3::smallint, 5::smallint],
+        TIME '14:00', TIME '15:30', 'DRAFT', v_mgr
     ) RETURNING id INTO v_cls_voll;
 
     INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
     VALUES
-        (v_cls_voll, 1, (v_mon + 15 + TIME '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 15 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT'),
-        (v_cls_voll, 2, (v_mon + 17 + TIME '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 17 + TIME '09:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
+        (v_cls_voll, 1, (v_mon + 14 + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 14 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT'),
+        (v_cls_voll, 2, (v_mon + 16 + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 16 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
 
     -- [Class 11b - ONGOING] Bóng Chuyền Sáng K01 (Coach Minh, Room C1, Tue/Thu/Sat 07:00-10:00, live attendance demo today!)
     INSERT INTO classes (
@@ -851,7 +860,7 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0001', 'ORIGINAL', v_ord_id, v_pay_id, 'Nguyễn Văn An', 'Gói Hội Viên 1 Tháng', 500000, NULL, NOW() - INTERVAL '12 days');
+    VALUES ('BN202612-0001', 'ORIGINAL', v_ord_id, v_pay_id, 'Nguyễn Văn An', 'Gói thành viên 1 Tháng', 500000, NULL, NOW() - INTERVAL '12 days');
 
     -- Member Linh (HV00002): Active 3-month plan — Paid by Cash 18 days ago (includes ADJUSTMENT receipt!)
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
@@ -867,11 +876,11 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0002', 'ORIGINAL', v_ord_id, v_pay_id, 'Phạm Thùy Linh', 'Gói Hội Viên 3 Tháng', 1350000, v_rec_lan, NOW() - INTERVAL '18 days')
+    VALUES ('BN202612-0002', 'ORIGINAL', v_ord_id, v_pay_id, 'Phạm Thùy Linh', 'Gói thành viên 3 Tháng', 1350000, v_rec_lan, NOW() - INTERVAL '18 days')
     RETURNING id INTO v_inv_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, original_id, payer_name, content, amount, reason, issued_by, issued_at)
-    VALUES ('BN202612-0002-DC', 'ADJUSTMENT', v_ord_id, v_pay_id, v_inv_id, 'Phạm Thùy Linh (HV00002)', 'Điều chỉnh bổ sung mã học viên trên biên nhận Gói Hội Viên 3 Tháng', 1350000, 'Học viên đề nghị bổ sung mã học viên vào nội dung biên nhận.', v_mgr, NOW() - INTERVAL '16 days');
+    VALUES ('BN202612-0002-DC', 'ADJUSTMENT', v_ord_id, v_pay_id, v_inv_id, 'Phạm Thùy Linh (HV00002)', 'Điều chỉnh bổ sung mã học viên trên biên nhận Gói thành viên 3 Tháng', 1350000, 'Học viên đề nghị bổ sung mã học viên vào nội dung biên nhận.', v_mgr, NOW() - INTERVAL '16 days');
 
     -- Member Tuấn (HV00004): Active 1-month plan EXPIRING IN 5 DAYS
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, expiry_reminded_at, created_by)
@@ -887,7 +896,7 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0003', 'ORIGINAL', v_ord_id, v_pay_id, 'Lê Minh Tuấn', 'Gói Hội Viên 1 Tháng', 500000, NULL, NOW() - INTERVAL '25 days');
+    VALUES ('BN202612-0003', 'ORIGINAL', v_ord_id, v_pay_id, 'Lê Minh Tuấn', 'Gói thành viên 1 Tháng', 500000, NULL, NOW() - INTERVAL '25 days');
 
     -- Member Mai (HV00005): Active 1-month plan + PENDING_START 3-month renewal plan
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
@@ -903,7 +912,7 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0004', 'ORIGINAL', v_ord_id, v_pay_id, 'Hoàng Ngọc Mai', 'Gói Hội Viên 1 Tháng', 500000, NULL, NOW() - INTERVAL '20 days');
+    VALUES ('BN202612-0004', 'ORIGINAL', v_ord_id, v_pay_id, 'Hoàng Ngọc Mai', 'Gói thành viên 1 Tháng', 500000, NULL, NOW() - INTERVAL '20 days');
 
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
     VALUES (v_m_mai, v_plan_3m, 90, CURRENT_DATE + 11, CURRENT_DATE + 100, 1350000, 'PENDING_START', v_m_mai)
@@ -918,7 +927,7 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0005', 'ORIGINAL', v_ord_id, v_pay_id, 'Hoàng Ngọc Mai', 'Gia hạn nối tiếp Gói Hội Viên 3 Tháng', 1350000, NULL, NOW() - INTERVAL '4 days');
+    VALUES ('BN202612-0005', 'ORIGINAL', v_ord_id, v_pay_id, 'Hoàng Ngọc Mai', 'Gia hạn nối tiếp Gói thành viên 3 Tháng', 1350000, NULL, NOW() - INTERVAL '4 days');
 
     -- Member Vy (HV00007): Active 3-month plan — Paid by Cash TODAY
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
@@ -934,7 +943,7 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0006', 'ORIGINAL', v_ord_id, v_pay_id, 'Nguyễn Khánh Vy', 'Gói Hội Viên 3 Tháng', 1350000, v_rec_lan, NOW() - INTERVAL '1 hour');
+    VALUES ('BN202612-0006', 'ORIGINAL', v_ord_id, v_pay_id, 'Nguyễn Khánh Vy', 'Gói thành viên 3 Tháng', 1350000, v_rec_lan, NOW() - INTERVAL '1 hour');
 
     -- Member Đức (HV00008): Active 6-month plan — Paid by VietQR 6 days ago
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
@@ -950,7 +959,7 @@ BEGIN
     RETURNING id INTO v_pay_id;
 
     INSERT INTO invoices (receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
-    VALUES ('BN202612-0007', 'ORIGINAL', v_ord_id, v_pay_id, 'Phan Trung Đức', 'Gói Hội Viên 6 Tháng', 2400000, NULL, NOW() - INTERVAL '6 days');
+    VALUES ('BN202612-0007', 'ORIGINAL', v_ord_id, v_pay_id, 'Phan Trung Đức', 'Gói thành viên 6 Tháng', 2400000, NULL, NOW() - INTERVAL '6 days');
 
     -- Member Hùng (HV00006): Class-only member + 1 EXPIRED VietQR membership order from yesterday
     INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
@@ -971,6 +980,25 @@ BEGIN
 
     INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at, note)
     VALUES (v_ord_id, 'VIETQR', 450000, 'VQR-202612-0016', NOW() - INTERVAL '4 hours', 'Khách chuyển thiếu 50.000đ so với giá trị đơn hàng, hệ thống tự động chuyển trạng thái Cần xử lý.');
+
+    -- Member Chi (HV00010): 1 PENDING VietQR order with qr_content ready for immediate VietQR demo
+    DECLARE
+        v_m_chi_id INT;
+    BEGIN
+        SELECT id INTO v_m_chi_id FROM users WHERE LOWER(BTRIM(email)) = 'member.chi@kinetra.local';
+        IF v_m_chi_id IS NOT NULL THEN
+            INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status, created_by)
+            VALUES (v_m_chi_id, v_plan_1m, 30, CURRENT_DATE, CURRENT_DATE + 29, 500000, 'PENDING_PAYMENT', v_m_chi_id)
+            RETURNING id INTO v_mem_id;
+
+            INSERT INTO orders (order_code, member_id, order_type, membership_id, amount, status, qr_content, expires_at, qr_created_at, qr_issued_by, created_by, created_at)
+            VALUES (
+                'DH20260099', v_m_chi_id, 'MEMBERSHIP', v_mem_id, 500000, 'PENDING',
+                '00020101021238570010A00000072701270006970422011301234567890120208QRIBFTTA530370454065000005802VN62140810DH202600996304ABCD',
+                NOW() + INTERVAL '15 minutes', NOW(), v_m_chi_id, v_m_chi_id, NOW()
+            );
+        END IF;
+    END;
 
     -- =========================================================================
     -- 8.3 ENROLLMENTS + CLASS ORDERS/PAYMENTS/INVOICES + REFUND RECORD
@@ -1543,7 +1571,7 @@ BEGIN
 
         -- Receptionists
         (v_rec_lan, 'ORDER_NEEDS_REVIEW', 'Đơn DH20260016 cần xử lý lệch tiền',
-         'Học viên Trần Đăng Khoa chuyển thiếu 50.000đ cho Gói Hội Viên 1 Tháng.',
+         'Học viên Trần Đăng Khoa chuyển thiếu 50.000đ cho Gói thành viên 1 Tháng.',
          '/reception/needs-action', NULL, NOW() - INTERVAL '4 hours'),
         (v_rec_lan, 'TICKET_CREATED', 'Phiếu hỗ trợ mới từ học viên',
          'Lê Minh Tuấn gửi câu hỏi về lịch học lớp Bơi Ếch Cơ Bản K01.',
@@ -1568,10 +1596,10 @@ BEGIN
          'Bài tập thở & giãn khớp vai trước buổi tập sắp tới (Lớp Bơi Ếch Cơ Bản K01).',
          '/member/my-classes', NULL, NOW() - INTERVAL '1 day'),
         (v_m_an, 'SYSTEM', 'Cộng bù 5 ngày gói hội viên',
-         'Gói Hội Viên 1 Tháng của bạn đã được cộng thêm 5 ngày do bảo trì khu vực tủ đồ.',
+         'Gói thành viên 1 Tháng của bạn đã được cộng thêm 5 ngày do bảo trì khu vực tủ đồ.',
          '/member/memberships', NOW() - INTERVAL '3 days', NOW() - INTERVAL '4 days'),
         (v_m_tuan, 'MEMBERSHIP_EXPIRING', 'Gói hội viên sắp hết hạn sau 5 ngày',
-         'Gói Hội Viên 1 Tháng của bạn sẽ hết hạn sau 5 ngày. Gia hạn nối tiếp để không gián đoạn lịch tập.',
+         'Gói thành viên 1 Tháng của bạn sẽ hết hạn sau 5 ngày. Gia hạn nối tiếp để không gián đoạn lịch tập.',
          '/member/memberships', NULL, NOW() - INTERVAL '2 days'),
         (v_m_linh, 'COACH_MESSAGE', 'Thông báo từ HLV Nguyễn Thị Hoa',
          'Lưu ý chuẩn bị cho buổi tập mở vai tối thứ Năm (Lớp Yoga Căn Bản K01).',
@@ -1587,7 +1615,7 @@ BEGIN
         (v_mgr, 'CLASS_OPENED', 'CLASS', v_cls_swim::text, 'CL-' || v_cls_swim,
          '{"status":"DRAFT"}'::jsonb, '{"status":"ONGOING","capacity":12}'::jsonb,
          'Mở lớp Bơi Ếch Cơ Bản K01 đúng kế hoạch khai giảng', NOW() - INTERVAL '10 days'),
-        (v_mgr, 'INVOICE_ADJUSTMENT', 'INVOICE', 'BN202612-0002-DC', 'BN202612-0002-DC',
+        (v_mgr, 'INVOICE_ADJUSTMENT', 'INVOICE', COALESCE((SELECT id::text FROM invoices WHERE receipt_no = 'BN202612-0002-DC' LIMIT 1), '0'), 'BN202612-0002-DC',
          '{"payer_name":"Phạm Thùy Linh"}'::jsonb, '{"payer_name":"Phạm Thùy Linh (HV00002)"}'::jsonb,
          'Bổ sung mã học viên vào biên nhận theo yêu cầu học viên', NOW() - INTERVAL '16 days'),
         (v_mgr, 'MEMBERSHIP_DAYS_ADJUSTED', 'MEMBERSHIP', v_m_an::text, 'HV00001',
@@ -1596,13 +1624,13 @@ BEGIN
         (v_mgr, 'CLASS_CANCELLED', 'CLASS', v_cls_cancel::text, 'CL-' || v_cls_cancel,
          '{"status":"OPEN"}'::jsonb, '{"status":"CANCELLED"}'::jsonb,
          'Hủy lớp Bóng Chuyền Cơ Bản Sáng K00 do chưa đạt sĩ số tối thiểu', NOW() - INTERVAL '2 days'),
-        (v_mgr, 'REFUND_RECORD', 'ENROLLMENT', 'FT26120988412', 'FT26120988412',
+        (v_mgr, 'REFUND_RECORD', 'ENROLLMENT', COALESCE((SELECT enrollment_id::text FROM refund_records WHERE reference_code = 'FT26120988412' LIMIT 1), '0'), 'FT26120988412',
          NULL, '{"amount":1400000,"member":"HV00008","reference_code":"FT26120988412"}'::jsonb,
          'Hoàn 100% học phí lớp Bóng Chuyền Cơ Bản Sáng K00 cho Phan Trung Đức', NOW() - INTERVAL '1 day'),
-        (v_rec_lan, 'PAYMENT_CASH', 'ORDER', 'DH20260006', 'DH20260006',
+        (v_rec_lan, 'PAYMENT_CASH', 'ORDER', COALESCE((SELECT id::text FROM orders WHERE order_code = 'DH20260006' LIMIT 1), '0'), 'DH20260006',
          '{"status":"PENDING"}'::jsonb, '{"status":"PAID","method":"CASH","amount":1350000}'::jsonb,
-         'Thu tiền mặt Gói Hội Viên 3 Tháng tại quầy lễ tân', NOW() - INTERVAL '1 hour'),
-        (v_rec_lan, 'PAYMENT_CASH', 'ORDER', 'DH20260015', 'DH20260015',
+         'Thu tiền mặt Gói thành viên 3 Tháng tại quầy lễ tân', NOW() - INTERVAL '1 hour'),
+        (v_rec_lan, 'PAYMENT_CASH', 'ORDER', COALESCE((SELECT id::text FROM orders WHERE order_code = 'DH20260015' LIMIT 1), '0'), 'DH20260015',
          '{"status":"PENDING"}'::jsonb, '{"status":"PAID","method":"CASH","amount":1650000}'::jsonb,
          'Thu tiền mặt học phí Cầu Lông Nâng Cao K02 tại quầy lễ tân', NOW() - INTERVAL '30 minutes');
 

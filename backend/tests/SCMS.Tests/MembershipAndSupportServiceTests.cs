@@ -278,7 +278,8 @@ public class MembershipAndSupportServiceTests
             CreatedBy = 10,
             Owner = new User { Id = 10, Role = new Role { Code = RoleCodes.Member } },
             Title = "Hỗ trợ thanh toán",
-            Status = initialStatus
+            Status = initialStatus,
+            SupportTicketReplies = [new SupportTicketReply { Id = 1, TicketId = 9, AuthorId = 3, Content = "Đã tiếp nhận xử lý." }]
         };
         var ticketRepo = new FakeSupportTicketRepository(ticket);
         var uow = new FakeUow();
