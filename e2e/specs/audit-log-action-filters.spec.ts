@@ -62,7 +62,7 @@ test.describe('SCMS-88 F13: audit log filters follow the implemented audit codes
     await page.route('**/api/audit-logs**', async (route) => {
       const query = new URL(route.request().url()).searchParams
       queries.push(query)
-      // Only the PAYMENT object has a (mocked) row; the two producer-less action codes answer an honest empty page.
+      // Only the PAYMENT object has a (mocked) row; the two action codes answer an empty page, no audit row is invented.
       const items = query.get('entityType') === 'PAYMENT'
         ? [{ ...ROW(21, 'REFUND_RECORD'), actionGroup: 'PAYMENTS', entityType: 'PAYMENT', entityId: '9' }]
         : []
@@ -98,7 +98,7 @@ test.describe('SCMS-88 F13: audit log filters follow the implemented audit codes
       'action=AI_RECOMMENDATION_APPLIED&entityType=AI_RECOMMENDATION',
       'action=SYSTEM_SETTING_UPDATED&entityType=SystemSetting',
       'actionGroup=PAYMENTS&page=1&pageSize=20',
-      // Accepted by the filter contract; the backend does not write these two codes yet, so the answer is an empty page.
+      // Both codes have a backend writer since PR #122 (checked in code, not triggered here); the seed has no such rows, so the page may be empty.
       'action=CLASS_LOW_ENROLLMENT_DISMISSED',
       'action=CANCELLED_CLASS_CHOICE_ON_BEHALF',
       'entityType=PAYMENT',
