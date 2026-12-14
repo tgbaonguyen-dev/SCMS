@@ -403,8 +403,9 @@ public class HolidayClosureService : IHolidayClosureService
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
-        // L05: Reset reminder marker when pushed to a different time more than 2 hours ahead.
-        if (oldStart != newStart && newStart > now.AddHours(2))
+        // M07 / L05: Reset reminder marker when pushed to a different time beyond the configured reminder window.
+        int reminderHours = await _classRepository.GetSettingIntAsync("class.session_reminder_hours", 2, ct);
+        if (oldStart != newStart && newStart > now.AddHours(reminderHours))
         {
             session.ReminderSentAt = null;
         }
@@ -682,8 +683,9 @@ public class HolidayClosureService : IHolidayClosureService
             session.StartsAt = newStart;
             session.EndsAt = newEnd;
             session.IsEmergency = actionInput.IsEmergency;
-            // L05: Reset reminder marker when rescheduled to a different time more than 2 hours ahead.
-            if (oldStart != newStart && newStart > now.AddHours(2))
+            // M07 / L05: Reset reminder marker when rescheduled to a different time beyond the configured reminder window.
+            int reminderHours = await _classRepository.GetSettingIntAsync("class.session_reminder_hours", 2, ct);
+            if (oldStart != newStart && newStart > now.AddHours(reminderHours))
             {
                 session.ReminderSentAt = null;
             }
@@ -765,8 +767,9 @@ public class HolidayClosureService : IHolidayClosureService
             session.StartsAt = newStart;
             session.EndsAt = newEnd;
             session.IsEmergency = actionInput.IsEmergency;
-            // L05: Reset reminder marker when pushed to a different time more than 2 hours ahead.
-            if (oldStart != newStart && newStart > now.AddHours(2))
+            // M07 / L05: Reset reminder marker when pushed to a different time beyond the configured reminder window.
+            int reminderHours = await _classRepository.GetSettingIntAsync("class.session_reminder_hours", 2, ct);
+            if (oldStart != newStart && newStart > now.AddHours(reminderHours))
             {
                 session.ReminderSentAt = null;
             }

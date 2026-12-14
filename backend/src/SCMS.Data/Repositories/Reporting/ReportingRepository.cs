@@ -172,7 +172,8 @@ public sealed class ReportingRepository
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.ClassRating) : null,
                 item.ClassReviews.Any() ? item.ClassReviews.Average(review => (double?)review.CoachRating) : null,
                 item.Course.Sport.Name,
-                item.Coach.FullName))
+                item.Coach.FullName,
+                item.ClassReviews.Count))
             .ToListAsync(ct);
     }
 

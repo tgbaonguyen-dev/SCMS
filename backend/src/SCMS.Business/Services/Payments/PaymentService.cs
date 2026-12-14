@@ -794,6 +794,11 @@ public class PaymentService : IPaymentService
 
         string payer = string.IsNullOrWhiteSpace(request.PayerName) ? original.PayerName : request.PayerName.Trim();
         string content = string.IsNullOrWhiteSpace(request.Content) ? original.Content : request.Content.Trim();
+        if (!string.IsNullOrWhiteSpace(request.PayerName) &&
+            !System.Text.RegularExpressions.Regex.IsMatch(payer, @"\A[\p{L}\p{M} ]{2,100}\z"))
+        {
+            throw new BusinessException("Tên người nộp tiền phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.");
+        }
         if (payer.Length > 100 || content.Length > 150 ||
             (payer == original.PayerName && content == original.Content))
         {

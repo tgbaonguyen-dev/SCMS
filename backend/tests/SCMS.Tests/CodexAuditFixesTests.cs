@@ -817,6 +817,128 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 2} AND reminder_sent_at IS NULL"));
     }
 
+    [PostgresFact]
+    public async Task M01_To_M07_And_H10_RoomClosureGuards_NameValidation_CoachReportThreshold()
+    {
+        const int g = 10500;
+        await SeedBaseAsync(g);
+        string mgrToken = await ManagerTokenAsync(g);
+
+        DateOnly closureDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(50);
+        DateOnly moveDate = closureDate.AddDays(2);
+        DateTime sessionStartUtc = DateTime.SpecifyKind(closureDate.ToDateTime(new TimeOnly(8, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime sessionEndUtc = DateTime.SpecifyKind(closureDate.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        var coach = new User { Email = $"{g + 1}@audit.coach", FullName = "Coach" };
+        string hash = new PasswordHasher<User>().HashPassword(coach, "Passphrase12");
+        await _fixture.ExecuteAsync("""
+            UPDATE users SET password_hash = @hash WHERE id = @g + 1;
+            INSERT INTO role_permissions (role_id, permission_id, is_enabled, is_default)
+            SELECT 2, id, true, false FROM permissions WHERE code = 'report.class'
+            ON CONFLICT (role_id, permission_id) DO UPDATE SET is_enabled = true;
+            INSERT INTO users (id, email, full_name, role_id, password_hash) VALUES
+                (@g + 10, 'm04@test.local', 'Valid Member', 3, @hash);
+            INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender)
+            VALUES (@g + 10, 'M010510', '2000-01-01', 'MALE');
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Room Closure Single Class M01', @g + 1, @g, 20, 120000, @cDate, @cDate, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Coach Report Class H10', @g + 1, @g, 20, 120000, current_date - 10, current_date - 1, ARRAY[1]::smallint[], '10:00'::time, '11:00'::time, 'COMPLETED', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, reminder_sent_at) VALUES
+                (@g + 1, @g + 1, 1, @sStart, @sEnd, @g, @g + 1, 'SCHEDULED', now() - interval '1 hour');
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 20, @g + 2, @g + 10, 'ENROLLED');
+            INSERT INTO class_reviews (class_id, member_id, coach_id, class_rating, coach_rating, comment)
+            VALUES (@g + 2, @g + 10, @g + 1, 4, 5, 'Single review below threshold');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, paid_at, expires_at)
+            VALUES (@g + 30, 'DH00010530', @g + 10, 'CLASS', @g + 20, 120000, 'PAID', now(), now());
+            INSERT INTO payments (id, order_id, method, amount, received_at) VALUES (@g + 30, @g + 30, 'CASH', 120000, now());
+            INSERT INTO invoices (id, receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
+            VALUES (@g + 30, 'BN2026-010530', 'ORIGINAL', @g + 30, @g + 30, 'Valid Member', 'Class fee', 120000, @g, now());
+            """, ("g", g), ("hash", hash), ("cDate", closureDate), ("sStart", sessionStartUtc), ("sEnd", sessionEndUtc));
+
+        // M01: Room closure cannot cancel the last active session.
+        using var m01Resp = await StaffRequestAsync(mgrToken, "/api/room-closures", new
+        {
+            roomId = g,
+            closureType = "MAINTENANCE",
+            startsAt = sessionStartUtc.AddMinutes(-30),
+            endsAt = sessionEndUtc.AddMinutes(30),
+            reason = "Bảo trì phòng",
+            sessionActions = new[] { new { sessionId = g + 1, action = "CANCEL", isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, m01Resp.StatusCode);
+
+        // M02: Room closure reschedule outside opening hours (22:00-23:00 VN) is rejected.
+        DateTime outsideStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(22, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime outsideEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(23, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var m02Resp = await StaffRequestAsync(mgrToken, "/api/room-closures", new
+        {
+            roomId = g,
+            closureType = "MAINTENANCE",
+            startsAt = sessionStartUtc.AddMinutes(-30),
+            endsAt = sessionEndUtc.AddMinutes(30),
+            reason = "Bảo trì phòng",
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = outsideStartUtc, newEndsAt = outsideEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, m02Resp.StatusCode);
+
+        // M03: Valid room closure reschedule updates class StartDate/EndDate and resets ReminderSentAt.
+        DateTime validStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime validEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var m03Resp = await StaffRequestAsync(mgrToken, "/api/room-closures", new
+        {
+            roomId = g,
+            closureType = "MAINTENANCE",
+            startsAt = sessionStartUtc.AddMinutes(-30),
+            endsAt = sessionEndUtc.AddMinutes(30),
+            reason = "Bảo trì phòng",
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = validStartUtc, newEndsAt = validEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.Created, m03Resp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM classes WHERE id = {g + 1} AND start_date = '{moveDate:yyyy-MM-dd}' AND end_date = '{moveDate:yyyy-MM-dd}'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 1} AND reminder_sent_at IS NULL"));
+
+        // M04: Member profile rejects invalid full names (single char / digits).
+        using var memLogin = await _fixture.Client.PostAsJsonAsync("/api/auth/login", new { email = "m04@test.local", password = "Passphrase12" });
+        Assert.Equal(HttpStatusCode.OK, memLogin.StatusCode);
+        string memToken = (await memLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+        using var badProfileReq = new HttpRequestMessage(HttpMethod.Put, "/api/members/me/profile")
+        {
+            Content = JsonContent.Create(new { fullName = "Tuan 123" })
+        };
+        badProfileReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", memToken);
+        using var m04Resp = await _fixture.Client.SendAsync(badProfileReq);
+        Assert.Equal(HttpStatusCode.BadRequest, m04Resp.StatusCode);
+
+        // M05: Invoice adjustment rejects invalid payerName ("9").
+        using var m05Resp = await StaffRequestAsync(mgrToken, $"/api/invoices/{g + 30}/adjust", new
+        {
+            payerName = "9",
+            reason = "Điều chỉnh tên người nộp"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, m05Resp.StatusCode);
+
+        // H10: Coach class report hides ratings below threshold (1 < 3); Manager still sees them.
+        using var coachLogin = await _fixture.Client.PostAsJsonAsync("/api/auth/login", new { email = $"{g}@audit.coach", password = "Passphrase12" });
+        Assert.Equal(HttpStatusCode.OK, coachLogin.StatusCode);
+        string coachToken = (await coachLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+
+        string range = $"fromDate={DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-15):yyyy-MM-dd}&toDate={DateOnly.FromDateTime(DateTime.UtcNow):yyyy-MM-dd}";
+        using var coachReport = await StaffRequestAsync(coachToken, $"/api/reports/classes?{range}");
+        Assert.Equal(HttpStatusCode.OK, coachReport.StatusCode);
+        JsonElement coachRow = (await coachReport.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("classes").EnumerateArray().First(c => c.GetProperty("classId").GetInt32() == g + 2);
+        Assert.Equal(JsonValueKind.Null, coachRow.GetProperty("averageClassRating").ValueKind);
+        Assert.Equal(JsonValueKind.Null, coachRow.GetProperty("averageCoachRating").ValueKind);
+
+        using var mgrReport = await StaffRequestAsync(mgrToken, $"/api/reports/classes?{range}");
+        Assert.Equal(HttpStatusCode.OK, mgrReport.StatusCode);
+        JsonElement mgrRow = (await mgrReport.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("classes").EnumerateArray().First(c => c.GetProperty("classId").GetInt32() == g + 2);
+        Assert.Equal(4.0, mgrRow.GetProperty("averageClassRating").GetDouble());
+        Assert.Equal(5.0, mgrRow.GetProperty("averageCoachRating").GetDouble());
+    }
+
     private Task<HttpResponseMessage> WebhookAsync(int orderId, long amount, string reference)
     {
         string signed = $"amount={amount}&orderCode={orderId}&reference={reference}";
