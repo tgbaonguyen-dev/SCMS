@@ -139,6 +139,27 @@ public sealed class ReportService : IReportService
             }).ToList();
         long grossAmount = payments.Sum(row => row.Amount);
         long refundedAmount = refunds.Sum(row => row.Amount);
+        List<ReportPlanRevenueDto> byMembershipPlan = payments
+            .Where(row => row.OrderType == OrderTypes.Membership && !string.IsNullOrWhiteSpace(row.PlanName))
+            .GroupBy(row => row.PlanName!)
+            .Select(group => new ReportPlanRevenueDto(
+                group.Key,
+                group.Select(r => r.OrderId).Distinct().Count(),
+                group.Where(r => r.IsRenewal).Select(r => r.OrderId).Distinct().Count(),
+                group.Sum(r => r.Amount)))
+            .OrderByDescending(item => item.Amount)
+            .ToList();
+
+        List<ReportSportRevenueDto> bySport = payments
+            .Where(row => row.OrderType != OrderTypes.Membership && !string.IsNullOrWhiteSpace(row.SportName))
+            .GroupBy(row => row.SportName!)
+            .Select(group => new ReportSportRevenueDto(
+                group.Key,
+                group.Select(r => r.OrderId).Distinct().Count(),
+                group.Sum(r => r.Amount)))
+            .OrderByDescending(item => item.Amount)
+            .ToList();
+
         return new RevenueReportDto(from, to, period, grossAmount, refundedAmount,
             grossAmount - refundedAmount, periods,
             payments.GroupBy(row => row.OrderType == OrderTypes.Membership ? "MEMBERSHIP" : "CLASS")
@@ -155,7 +176,9 @@ public sealed class ReportService : IReportService
                     Date = ScheduleTimeHelper.ToVietnamDate(row.ReceivedAt)
                 })
                 .Select(group => new ReportCollectorDto(group.Key.UserId, group.Key.Name, group.Key.Date,
-                    group.Sum(row => row.Amount))).OrderBy(item => item.Date).ThenBy(item => item.UserId).ToList());
+                    group.Sum(row => row.Amount))).OrderBy(item => item.Date).ThenBy(item => item.UserId).ToList(),
+            byMembershipPlan,
+            bySport);
     }
 
     public async Task<AttendanceReportDto> GetAttendanceAsync(DateOnly? fromDate, DateOnly? toDate,

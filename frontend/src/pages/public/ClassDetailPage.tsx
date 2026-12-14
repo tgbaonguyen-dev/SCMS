@@ -11,6 +11,7 @@ import { BorderBeam } from '@/components/ui/motion/BorderBeam'
 import { Marquee } from '@/components/ui/motion/Marquee'
 import { SpotlightCard } from '@/components/ui/motion/SpotlightCard'
 import { env } from '@/config/env'
+import { httpRequest } from '@/lib/http/httpClient'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import { resolveCoachAvatar } from '@/features/catalog/utils/coachAvatar'
@@ -84,6 +85,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   const [confirmEnrollOpen, setConfirmEnrollOpen] = useState(false)
   const [isBooking, setIsBooking] = useState(false)
   const [showAllSessions, setShowAllSessions] = useState(false)
+  const [preCheck, setPreCheck] = useState<{ classId: string; reasons: string[] } | null>(null)
 
   const targetClassId = classId ?? openClasses[0]?.id
 
@@ -110,6 +112,28 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
       controller.abort()
     }
   }, [targetClassId])
+
+  // Pre-check booking eligibility (BR-2 overlap, BR-9 same sport, <16 emergency contact) before payment.
+  useEffect(() => {
+    if (env.useMockApi || !isMember || !targetClassId) return
+    const controller = new AbortController()
+    void httpRequest<{ canEnroll: boolean; reasons: string[] }>(
+      `/api/classes/${encodeURIComponent(targetClassId)}/booking-check`,
+      { method: 'GET', auth: true, signal: controller.signal },
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPreCheck({ classId: targetClassId, reasons: res.canEnroll ? [] : res.reasons ?? [] })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPreCheck(null)
+      })
+    return () => controller.abort()
+  }, [isMember, targetClassId])
+
+  const preCheckReasons =
+    isMember && targetClassId && preCheck?.classId === targetClassId ? preCheck.reasons : []
 
   const cls =
     (detailedClass && (!targetClassId || detailedClass.id === targetClassId)
@@ -763,6 +787,14 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                   </div>
                 </div>
               </dl>
+
+              {!bookingError && !isAlreadyEnrolled && preCheckReasons.length > 0 ? (
+                <InlineBanner
+                  variant="warning"
+                  title="Lưu ý trước khi đăng ký"
+                  description={preCheckReasons.join(' ')}
+                />
+              ) : null}
 
               {bookingError ? (
                 <InlineBanner

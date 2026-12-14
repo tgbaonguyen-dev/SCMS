@@ -119,7 +119,7 @@ public class CourseService : ICourseService
                 Action = "COURSE_CREATED",
                 EntityType = "COURSE",
                 EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = course.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(course.Name),
                 NewValues = JsonSerializer.Serialize(new
                 {
                     sportId = course.SportId,
@@ -199,7 +199,7 @@ public class CourseService : ICourseService
             Action = "COURSE_UPDATED",
             EntityType = "COURSE",
             EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = course.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(course.Name),
             OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new
             {
@@ -239,7 +239,7 @@ public class CourseService : ICourseService
             Action = "COURSE_DISCONTINUED",
             EntityType = "COURSE",
             EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = course.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(course.Name),
             OldValues = JsonSerializer.Serialize(new { status = oldStatus }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { status = course.Status }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -281,7 +281,7 @@ public class CourseService : ICourseService
             Action = "COURSE_REOPENED",
             EntityType = "COURSE",
             EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = course.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(course.Name),
             OldValues = JsonSerializer.Serialize(new { status = CourseStatuses.Discontinued }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { status = CourseStatuses.Active }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -319,7 +319,7 @@ public class CourseService : ICourseService
             Action = "COURSE_DELETED",
             EntityType = "COURSE",
             EntityId = course.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = course.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(course.Name),
             OldValues = JsonSerializer.Serialize(new { name = course.Name, status = course.Status }, ScmsJsonOptions.Default),
             CreatedAt = now
         });

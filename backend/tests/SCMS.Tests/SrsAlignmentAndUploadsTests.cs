@@ -820,6 +820,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         public User? Member { get; set; }
         public List<SCMS.Domain.Entities.Membership> Memberships { get; set; } = [];
         public Task<IReadOnlyList<SCMS.Domain.Entities.Membership>> GetByMemberAsync(int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<SCMS.Domain.Entities.Membership>>(Memberships);
+        public Task<int?> GetMemberIdByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<int?>(Memberships.FirstOrDefault(m => m.Id == id)?.MemberId);
         public Task<SCMS.Domain.Entities.Membership?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<SCMS.Domain.Entities.Membership?>(null);
         public Task<List<SCMS.Domain.Entities.Membership>> GetQueuedAfterAsync(int memberId, DateOnly afterDate, int excludeId, CancellationToken ct = default) => Task.FromResult(new List<SCMS.Domain.Entities.Membership>());
         public Task<bool> HasPendingMembershipOrderAsync(int memberId, CancellationToken ct = default) => Task.FromResult(false);

@@ -26,6 +26,15 @@ public class MembershipRepository : IMembershipRepository
             .ToListAsync(ct);
     }
 
+    public Task<int?> GetMemberIdByIdAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Memberships
+            .AsNoTracking()
+            .Where(m => m.Id == id)
+            .Select(m => (int?)m.MemberId)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public Task<SCMS.Domain.Entities.Membership?> GetByIdForUpdateAsync(int id, CancellationToken ct = default)
     {
         return _db.Memberships

@@ -5,4 +5,10 @@ public class UpdateClassRequest
     public string? Name { get; set; }
     public long? Price { get; set; }
     public short? MaxStudents { get; set; }
+    public int? RoomId { get; set; }
+    public int? CoachId { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public List<short>? DaysOfWeek { get; set; }
+    public TimeOnly? StartTime { get; set; }
+    public TimeOnly? EndTime { get; set; }
 }

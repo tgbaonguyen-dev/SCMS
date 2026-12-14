@@ -20,6 +20,9 @@ public interface ISupportTicketRepository
 
     Task<SupportTicketReply?> GetReplyDetailAsync(int replyId, CancellationToken ct = default);
 
+    Task<IReadOnlyList<(int UserId, string RoleCode)>> GetActiveTicketHandlersAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<(int UserId, string RoleCode)>>([]);
+
     void Add(SupportTicket ticket);
 
     void AddReply(SupportTicketReply reply);

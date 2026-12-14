@@ -105,7 +105,7 @@ public class MembershipPlanService : IMembershipPlanService
                 Action = "MEMBERSHIP_PLAN_CREATED",
                 EntityType = "MEMBERSHIP_PLAN",
                 EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = plan.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(plan.Name),
                 NewValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale }, ScmsJsonOptions.Default),
                 CreatedAt = now
             });
@@ -147,7 +147,7 @@ public class MembershipPlanService : IMembershipPlanService
             Action = "MEMBERSHIP_PLAN_UPDATED",
             EntityType = "MEMBERSHIP_PLAN",
             EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = plan.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(plan.Name),
             OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays, isActive = plan.IsOnSale }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -183,7 +183,7 @@ public class MembershipPlanService : IMembershipPlanService
             Action = "MEMBERSHIP_PLAN_DELETED",
             EntityType = "MEMBERSHIP_PLAN",
             EntityId = plan.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = plan.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(plan.Name),
             OldValues = JsonSerializer.Serialize(new { name = plan.Name, price = plan.Price, durationDays = plan.DurationDays }, ScmsJsonOptions.Default),
             CreatedAt = now
         });

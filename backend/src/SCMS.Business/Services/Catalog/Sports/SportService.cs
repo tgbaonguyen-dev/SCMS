@@ -99,7 +99,7 @@ public class SportService : ISportService
                 Action = "SPORT_CREATED",
                 EntityType = "SPORT",
                 EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = sport.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(sport.Name),
                 NewValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
                 CreatedAt = now
             });
@@ -144,7 +144,7 @@ public class SportService : ISportService
             Action = "SPORT_UPDATED",
             EntityType = "SPORT",
             EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = sport.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(sport.Name),
             OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
@@ -180,7 +180,7 @@ public class SportService : ISportService
             Action = "SPORT_DELETED",
             EntityType = "SPORT",
             EntityId = sport.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = sport.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(sport.Name),
             OldValues = JsonSerializer.Serialize(new { name = sport.Name, status = sport.Status }, ScmsJsonOptions.Default),
             CreatedAt = now
         });

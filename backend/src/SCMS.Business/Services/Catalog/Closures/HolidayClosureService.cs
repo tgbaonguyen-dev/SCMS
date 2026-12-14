@@ -64,7 +64,17 @@ public class HolidayClosureService : IHolidayClosureService
         }
 
         IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetByYearAsync(year, ct);
-        return holidays.Select(h => HolidayClosureDto.From(h)).ToList();
+        var dtos = new List<HolidayClosureDto>(holidays.Count);
+        foreach (HolidayClosure holiday in holidays)
+        {
+            DateTime startsAtUtc = ScheduleTimeHelper.VietnamDayStartUtc(holiday.StartDate);
+            DateTime endsAtUtc = ScheduleTimeHelper.VietnamDayEndExclusiveUtc(holiday.EndDate);
+            List<Session> affected = await _holidayRepository.GetAffectedScheduledSessionsAsync(
+                startsAtUtc, endsAtUtc, ct);
+            dtos.Add(HolidayClosureDto.From(holiday, affected.Count));
+        }
+
+        return dtos;
     }
 
     public async Task<ClosureConflictPreviewDto> PreviewConflictsAsync(
@@ -167,7 +177,7 @@ public class HolidayClosureService : IHolidayClosureService
                 Action = "HOLIDAY_CLOSURE_CREATED",
                 EntityType = "HOLIDAY_CLOSURE",
                 EntityId = holiday.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = holiday.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(holiday.Name),
                 NewValues = JsonSerializer.Serialize(new
                 {
                     name = holiday.Name,
@@ -226,7 +236,7 @@ public class HolidayClosureService : IHolidayClosureService
             Action = "HOLIDAY_CLOSURE_UPDATED",
             EntityType = "HOLIDAY_CLOSURE",
             EntityId = holiday.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = holiday.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(holiday.Name),
             OldValues = JsonSerializer.Serialize(new
             {
                 name = oldName,
@@ -377,7 +387,7 @@ public class HolidayClosureService : IHolidayClosureService
             Action = "SESSION_PUSHED_TO_END",
             EntityType = "SESSION",
             EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = cls.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
             OldValues = JsonSerializer.Serialize(new { startsAt = oldStart, endsAt = oldEnd, classEndDate = oldClassEndDate }, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new { startsAt = newStart, endsAt = newEnd, classEndDate = cls.EndDate, isEmergency = request.IsEmergency }, ScmsJsonOptions.Default),
             Reason = auditReason,
@@ -409,7 +419,7 @@ public class HolidayClosureService : IHolidayClosureService
             Action = "HOLIDAY_CLOSURE_DELETED",
             EntityType = "HOLIDAY_CLOSURE",
             EntityId = holiday.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = holiday.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(holiday.Name),
             OldValues = JsonSerializer.Serialize(new
             {
                 name = holiday.Name,
@@ -671,7 +681,7 @@ public class HolidayClosureService : IHolidayClosureService
                 Action = "SESSION_PUSHED_TO_END",
                 EntityType = "SESSION",
                 EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = cls.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(cls.Name),
                 OldValues = JsonSerializer.Serialize(new { startsAt = oldStart, endsAt = oldEnd, classEndDate = oldEndDate }, ScmsJsonOptions.Default),
                 NewValues = JsonSerializer.Serialize(new { startsAt = newStart, endsAt = newEnd, classEndDate = cls.EndDate, isEmergency = session.IsEmergency }, ScmsJsonOptions.Default),
                 Reason = actionReason ?? $"Dời cuối khóa do nghỉ lễ: {holidayName}",

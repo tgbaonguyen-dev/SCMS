@@ -132,6 +132,8 @@ public class EnrollmentRepository : IEnrollmentRepository
         return await _db.Enrollments
             .AsNoTracking()
             .Include(e => e.Class)
+                .ThenInclude(c => c.Course)
+                    .ThenInclude(co => co.Sport)
             .Where(e => e.MemberId == memberId && e.Status == EnrollmentStatuses.AwaitingChoice)
             .OrderBy(e => e.ChoiceDeadline)
             .ToListAsync(ct);

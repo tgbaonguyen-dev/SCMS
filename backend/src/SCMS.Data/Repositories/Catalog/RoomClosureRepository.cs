@@ -121,7 +121,8 @@ public class RoomClosureRepository : IRoomClosureRepository
                 (s.Status == SessionStatuses.Scheduled || s.Status == SessionStatuses.Completed) &&
                 (s.RoomId == roomId || s.CoachId == coachId) &&
                 s.StartsAt < endsAtUtc &&
-                s.EndsAt > startsAtUtc);
+                s.EndsAt > startsAtUtc &&
+                s.Class.DeletedAt == null);
 
         if (excludeSessionId.HasValue)
         {

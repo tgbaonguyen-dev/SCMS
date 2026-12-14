@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, BookOpen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, Info, Pencil, Plus, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { AiContextTrace, AiThinkingPanel } from '@/components/ai/AiThinkingPanel'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -202,6 +202,18 @@ export function CoachAiRecommendationPage({
     reason: '',
   })
   const [editError, setEditError] = useState<string | null>(null)
+
+  // 3D audience & session filters (optional — backend auto-detects when empty)
+  const [targetLevel, setTargetLevel] = useState<string>('')
+  const [ageGroup, setAgeGroup] = useState<string>('')
+  const [timeSlot, setTimeSlot] = useState<string>('')
+  const [sessionFocus, setSessionFocus] = useState<string>('BALANCED')
+  const [exerciseCount, setExerciseCount] = useState<string>('5')
+  const [openInfoIds, setOpenInfoIds] = useState<Record<string, boolean>>({})
+
+  const toggleExerciseInfo = (exerciseId: string) => {
+    setOpenInfoIds((prev) => ({ ...prev, [exerciseId]: !prev[exerciseId] }))
+  }
 
   // Apply to training plan form state
   const [targetPlanId, setTargetPlanId] = useState<string>('')
@@ -594,6 +606,11 @@ export function CoachAiRecommendationPage({
           scope,
           memberId: scope === AI_RECOMMENDATION_SCOPE.Member ? selectedMemberId : undefined,
           extraPrompt: extraPrompt.trim() || undefined,
+          targetLevel: targetLevel || undefined,
+          ageGroup: ageGroup || undefined,
+          timeSlot: timeSlot || undefined,
+          sessionFocus: sessionFocus || undefined,
+          exerciseCount: Number(exerciseCount) || 5,
         },
         coachClasses,
       )
@@ -1313,6 +1330,104 @@ export function CoachAiRecommendationPage({
               )
             )}
 
+            {/* 3D audience & session filters */}
+            <div className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
+              <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.06em] text-text-muted">
+                Tùy chỉnh đối tượng & buổi tập
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className="font-sans text-[11px] font-medium text-text-secondary">Cấp độ</span>
+                  <Select
+                    aria-label="Cấp độ lớp"
+                    value={targetLevel}
+                    onChange={(e) => setTargetLevel(e.target.value)}
+                    className="h-[36px] w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    options={[
+                      { value: '', label: 'Theo khóa' },
+                      { value: 'BASIC', label: 'Cơ bản' },
+                      { value: 'INTERMEDIATE', label: 'Trung cấp' },
+                      { value: 'ADVANCED', label: 'Nâng cao' },
+                    ]}
+                  />
+                </label>
+
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className="font-sans text-[11px] font-medium text-text-secondary">Độ tuổi</span>
+                  <Select
+                    aria-label="Nhóm độ tuổi"
+                    value={ageGroup}
+                    onChange={(e) => setAgeGroup(e.target.value)}
+                    className="h-[36px] w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    options={[
+                      { value: '', label: 'Tự động' },
+                      { value: 'YOUTH', label: 'Thiếu niên (<16)' },
+                      { value: 'YOUNG_ADULT', label: 'Thanh niên (16–35)' },
+                      { value: 'MIDDLE_AGED', label: 'Trung niên (36–55)' },
+                      { value: 'SENIOR', label: 'Cao tuổi (>55)' },
+                      { value: 'MIXED', label: 'Nhiều độ tuổi' },
+                    ]}
+                  />
+                </label>
+
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className="font-sans text-[11px] font-medium text-text-secondary">Khung giờ</span>
+                  <Select
+                    aria-label="Khung giờ tập"
+                    value={timeSlot}
+                    onChange={(e) => setTimeSlot(e.target.value)}
+                    className="h-[36px] w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    options={[
+                      { value: '', label: 'Theo giờ học' },
+                      { value: 'MORNING', label: 'Ca sáng' },
+                      { value: 'AFTERNOON', label: 'Ca chiều' },
+                      { value: 'EVENING', label: 'Ca tối' },
+                    ]}
+                  />
+                </label>
+
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className="font-sans text-[11px] font-medium text-text-secondary">Trọng tâm</span>
+                  <Select
+                    aria-label="Trọng tâm buổi tập"
+                    value={sessionFocus}
+                    onChange={(e) => setSessionFocus(e.target.value)}
+                    className="h-[36px] w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    options={[
+                      { value: 'BALANCED', label: 'Cân bằng' },
+                      { value: 'TECHNIQUE', label: 'Kỹ thuật' },
+                      { value: 'CONDITIONING', label: 'Thể lực' },
+                      { value: 'RECOVERY', label: 'Phục hồi' },
+                    ]}
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="font-sans text-[11px] font-medium text-text-secondary">Số bài tập</span>
+                <div className="flex items-center gap-1">
+                  {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+                    const active = exerciseCount === String(n)
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setExerciseCount(String(n))}
+                        className={[
+                          'h-7 w-7 cursor-pointer rounded-md border font-mono text-[12px] font-semibold transition-colors',
+                          active
+                            ? 'border-[#ff7a00] bg-[#ff7a00] text-[#09090b]'
+                            : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-[#ff7a00]/50 hover:text-text-primary',
+                        ].join(' ')}
+                      >
+                        {n}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
             {/* Extra prompt */}
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
@@ -1741,7 +1856,53 @@ export function CoachAiRecommendationPage({
                                     >
                                       {difficultyLabel(ex.difficulty)}
                                     </span>
+                                    {ex.targetAudience && (
+                                      <span className="inline-flex items-center rounded border border-[#ff7a00]/30 bg-[#ff7a00]/[0.08] px-2 py-0.5 font-sans text-[11px] font-medium text-[#ff9a3c]">
+                                        {ex.targetAudience}
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      aria-label={`Xem giải thích AI cho bước ${idx + 1}`}
+                                      aria-expanded={Boolean(openInfoIds[ex.id])}
+                                      onClick={() => toggleExerciseInfo(ex.id)}
+                                      className={[
+                                        'inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 font-sans text-[11px] font-medium transition-colors',
+                                        openInfoIds[ex.id]
+                                          ? 'border-[#ff7a00]/60 bg-[#ff7a00]/15 text-[#ff9a3c]'
+                                          : 'border-white/[0.1] bg-white/[0.03] text-text-secondary hover:border-[#ff7a00]/50 hover:text-text-primary',
+                                      ].join(' ')}
+                                    >
+                                      <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                      <span>Vì sao AI chọn?</span>
+                                    </button>
                                   </div>
+
+                                  {openInfoIds[ex.id] && (
+                                    <div className="mt-2.5 flex flex-col gap-1.5 rounded-lg border border-[#ff7a00]/25 bg-[#ff7a00]/[0.05] p-3 font-sans text-[12px] leading-[1.55] text-text-secondary">
+                                      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#ff9a3c]">
+                                        <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                        <span>Giải thích từ AI cho bước {String(idx + 1).padStart(2, '0')}</span>
+                                      </div>
+                                      {ex.targetAudience && (
+                                        <p>
+                                          <span className="font-semibold text-text-primary">Đối tượng phù hợp: </span>
+                                          {ex.targetAudience}
+                                        </p>
+                                      )}
+                                      <p>
+                                        <span className="font-semibold text-text-primary">Lý do đề xuất: </span>
+                                        {ex.suitabilityReason ||
+                                          'Bài tập được chọn theo trình độ khóa học, lịch sử tập luyện gần nhất và giáo trình chuẩn của bộ môn.'}
+                                      </p>
+                                      {parsedReason.citation && (
+                                        <p className="text-[11px] text-text-muted">
+                                          <span className="font-semibold text-text-secondary">Nguồn tham khảo: </span>
+                                          {parsedReason.citation}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
 
                                   {/* Row 3: Reason */}
                                   <p className="mt-2 font-sans text-[13px] leading-[1.55] text-text-secondary">

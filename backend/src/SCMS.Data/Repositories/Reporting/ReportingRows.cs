@@ -1,7 +1,8 @@
 namespace SCMS.Data.Repositories.Reporting;
 
 public sealed record RevenuePaymentRow(DateTime ReceivedAt, long Amount, string Method,
-    string OrderType, int? CollectedBy, string? CollectorName, int OrderId);
+    string OrderType, int? CollectedBy, string? CollectorName, int OrderId,
+    string? PlanName = null, bool IsRenewal = false, string? SportName = null);
 
 public sealed record RevenueRefundRow(DateOnly TransferDate, long Amount, string? OrderType,
     string? Method, int? CollectedBy);

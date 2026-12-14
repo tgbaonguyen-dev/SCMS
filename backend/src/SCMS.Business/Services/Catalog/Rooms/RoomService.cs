@@ -126,7 +126,7 @@ public class RoomService : IRoomService
                 Action = "ROOM_CREATED",
                 EntityType = "ROOM",
                 EntityId = room.Id.ToString(CultureInfo.InvariantCulture),
-                EntityCode = room.Name,
+                EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(room.Name),
                 NewValues = JsonSerializer.Serialize(new
                 {
                     name = room.Name,
@@ -233,7 +233,7 @@ public class RoomService : IRoomService
             Action = "ROOM_UPDATED",
             EntityType = "ROOM",
             EntityId = room.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = room.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(room.Name),
             OldValues = JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
             NewValues = JsonSerializer.Serialize(new
             {
@@ -317,7 +317,7 @@ public class RoomService : IRoomService
             Action = "ROOM_EQUIPMENT_SYNCED",
             EntityType = "ROOM",
             EntityId = roomId.ToString(CultureInfo.InvariantCulture),
-            EntityCode = room.Name,
+            EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(room.Name),
             NewValues = JsonSerializer.Serialize(new
             {
                 items = request.Items.Select(i => new { equipmentId = i.EquipmentId, totalQty = i.TotalQty, brokenQty = i.BrokenQty }).ToList()

@@ -69,6 +69,7 @@ public class SessionRepository : ISessionRepository
     {
         return _db.Sessions
             .Include(s => s.Class).ThenInclude(c => c.Course)
+            .Include(s => s.Class).ThenInclude(c => c.Sessions)
             .Include(s => s.Class).ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
             .Include(s => s.Room)
             .Include(s => s.Coach)

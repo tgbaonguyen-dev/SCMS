@@ -532,6 +532,7 @@ public class TrainingExtendedServiceTests
         {
             Id = 3,
             CoachId = 1,
+            Status = ClassStatuses.Ongoing,
             Course = new Course
             {
                 Level = CourseLevels.Basic,
@@ -780,7 +781,7 @@ public class TrainingExtendedServiceTests
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public void Add(Class cls) => throw new NotImplementedException();
         public void AddNotifications(IEnumerable<Notification> notifications) => throw new NotImplementedException();
-        public void AddAuditLog(AuditLog log) => throw new NotImplementedException();
+        public void AddAuditLog(AuditLog log) { }
     }
 
     private sealed class StubUnitOfWork : IUnitOfWork

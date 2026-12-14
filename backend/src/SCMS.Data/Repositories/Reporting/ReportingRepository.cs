@@ -46,7 +46,14 @@ public sealed class ReportingRepository
                 payment.Order.OrderType,
                 payment.CollectedBy,
                 payment.CollectedByNavigation == null ? null : payment.CollectedByNavigation.FullName,
-                payment.OrderId))
+                payment.OrderId,
+                payment.Order.Membership == null ? null : payment.Order.Membership.Plan.Name,
+                payment.Order.Membership != null && _db.Memberships.Any(m =>
+                    m.MemberId == payment.Order.MemberId &&
+                    m.Id != payment.Order.MembershipId &&
+                    m.CreatedAt < payment.Order.Membership.CreatedAt &&
+                    m.Status != MembershipStatuses.Cancelled),
+                payment.Order.Enrollment == null ? null : payment.Order.Enrollment.Class.Course.Sport.Name))
             .ToListAsync(ct);
     }
 

@@ -1,4 +1,5 @@
 using FluentValidation;
+using SCMS.Business.Common.Time;
 
 namespace SCMS.Business.Services.Scheduling.Classes;
 
@@ -23,6 +24,10 @@ public class CreateClassRequestValidator : AbstractValidator<CreateClassRequest>
             .GreaterThanOrEqualTo(0L)
             .WithMessage("Học phí lớp không được âm.");
 
+        RuleFor(x => x.StartDate)
+            .GreaterThan(_ => ScheduleTimeHelper.TodayVietnam())
+            .WithMessage("Ngày khai giảng phải sau ngày hôm nay.");
+
         RuleFor(x => x.DaysOfWeek)
             .NotEmpty().WithMessage("Phải chọn ít nhất một thứ trong tuần.")
             .Must(days => days.All(d => d >= 1 && d <= 7))
@@ -30,6 +35,12 @@ public class CreateClassRequestValidator : AbstractValidator<CreateClassRequest>
 
         RuleFor(x => x.EndTime)
             .GreaterThan(x => x.StartTime)
-            .WithMessage("Giờ kết thúc phải sau giờ bắt đầu.");
+            .WithMessage("Giờ kết thúc phải sau giờ bắt đầu.")
+            .Must((req, end) =>
+            {
+                double minutes = (end - req.StartTime).TotalMinutes;
+                return minutes >= 30 && minutes <= 240;
+            })
+            .WithMessage("Thời lượng buổi học phải từ 30 đến 240 phút.");
     }
 }

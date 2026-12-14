@@ -13,6 +13,7 @@ import {
   getEligibleRooms,
   listClasses,
   listActiveCoaches,
+  listSessions,
   previewSchedule,
 } from '@/features/scheduling/api/classManagementApi'
 import { DateTextField, TimeTextField } from '@/features/scheduling/components/ScheduleFields'
@@ -27,7 +28,7 @@ import { describeConflict, formatSessionSlot, shortTime, WEEKDAYS } from '@/feat
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVndInput } from '@/utils/currency'
-import { formatDateVn } from '@/utils/date'
+import { formatDateVn, todayIsoVn } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 
 const panel =
@@ -90,6 +91,23 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
   const rooms = useManagementQuery(courseId && classSize ? loadRooms : undefined, { auxiliary: true })
   const roomList = rooms.resource.status === 'ready' ? rooms.resource.data : undefined
   const room = roomList?.find((item) => String(item.id) === draft.roomId)
+
+  // Show upcoming busy slots of the selected room so the manager can pick a free time slot immediately.
+  const roomWindowStart = /^\d{4}-\d{2}-\d{2}$/.test(draft.startDate) ? draft.startDate : todayIsoVn()
+  const roomWindowEnd = (() => {
+    const base = new Date(`${roomWindowStart}T00:00:00Z`)
+    base.setUTCDate(base.getUTCDate() + 6)
+    return base.toISOString().slice(0, 10)
+  })()
+  const loadRoomBusy = useCallback(
+    (signal: AbortSignal) =>
+      listSessions({ roomId: room!.id, fromDate: roomWindowStart, toDate: roomWindowEnd }, signal),
+    [room, roomWindowStart, roomWindowEnd],
+  )
+  const roomBusy = useManagementQuery(room ? loadRoomBusy : undefined, { auxiliary: true })
+  const roomBusySlots = roomBusy.resource.status === 'ready'
+    ? roomBusy.resource.data.filter((s) => s.status !== 'CANCELLED')
+    : []
 
   // Adjusted during render: a room that no longer fits the course or class size is cleared.
   if (roomList && draft.roomId && !room) {
@@ -331,6 +349,39 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
 
         <section className={panel} aria-label="Xem trước lịch và kiểm tra xung đột">
           <h2 className={panelTitle}>Xem trước lịch</h2>
+          {room && (
+            <div className="rounded-lg border border-white/[0.08] bg-[#0b0d12] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-sans text-[12px] font-semibold text-text-primary">
+                  Lịch đang bận của {room.name}
+                </p>
+                <span className="font-sans text-[11px] tabular-nums text-text-muted">
+                  {formatDateVn(roomWindowStart)} – {formatDateVn(roomWindowEnd)}
+                </span>
+              </div>
+              {roomBusy.resource.status === 'loading' ? (
+                <p className="mt-1.5 font-sans text-[12px] text-text-muted">Đang tải lịch phòng…</p>
+              ) : roomBusySlots.length === 0 ? (
+                <p className="mt-1.5 font-sans text-[12px] text-emerald-400">
+                  Phòng hoàn toàn trống trong 7 ngày này.
+                </p>
+              ) : (
+                <ul className="mt-2 flex max-h-[160px] flex-col gap-1.5 overflow-y-auto pr-1">
+                  {roomBusySlots.slice(0, 12).map((slot) => (
+                    <li
+                      key={slot.id}
+                      className="flex items-center justify-between gap-2 rounded border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[12px]"
+                    >
+                      <span className="truncate font-medium text-text-primary">{slot.className}</span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-amber-400">
+                        {formatSessionSlot(slot.startsAt, slot.endsAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {!current && (
             <p role="status" className="text-sm text-text-muted">
               Chưa có bản xem trước cho thông tin hiện tại. Chọn “Xem trước lịch” để kiểm tra.

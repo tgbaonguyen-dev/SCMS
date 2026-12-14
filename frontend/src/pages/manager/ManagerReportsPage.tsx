@@ -698,6 +698,93 @@ export function ManagerReportsPage({
               </div>
             </div>
 
+            {/* Revenue breakdown by Membership Plan (with renewals) & by Sport */}
+            <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-2">
+              <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
+                <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                  Doanh thu theo từng Gói thành viên
+                </h3>
+                <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left font-sans text-[13px]">
+                      <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
+                        <tr>
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Gói thành viên</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số đơn</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Gia hạn nối tiếp</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Doanh thu</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05]">
+                        {revenueReport.byMembershipPlan.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="px-4 py-6 text-center text-text-muted">
+                              Chưa có đơn gói thành viên trong kỳ này.
+                            </td>
+                          </tr>
+                        ) : (
+                          revenueReport.byMembershipPlan.map((row) => (
+                            <tr key={row.planName} className="transition-colors hover:bg-white/[0.03]">
+                              <td className="px-4 py-3 font-medium text-text-primary">{row.planName}</td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
+                                {row.orderCount}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-emerald-400">
+                                {row.renewalCount}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
+                                {formatVnd(row.amountVnd)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
+                <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                  Doanh thu lớp học theo Bộ môn
+                </h3>
+                <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left font-sans text-[13px]">
+                      <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
+                        <tr>
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Bộ môn</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Lượt đăng ký</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Doanh thu</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05]">
+                        {revenueReport.bySport.length === 0 ? (
+                          <tr>
+                            <td colSpan={3} className="px-4 py-6 text-center text-text-muted">
+                              Chưa có đơn học phí lớp trong kỳ này.
+                            </td>
+                          </tr>
+                        ) : (
+                          revenueReport.bySport.map((row) => (
+                            <tr key={row.sportName} className="transition-colors hover:bg-white/[0.03]">
+                              <td className="px-4 py-3 font-medium text-text-primary">{row.sportName}</td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
+                                {row.orderCount}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
+                                {formatVnd(row.amountVnd)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            </div>
+
             {/* Cash by Collector Table */}
             <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
               <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
