@@ -21,7 +21,7 @@ main:
   - actor: ""
     system: Trong một giao dịch, chuyển lớp và mọi buổi sang Đã hủy. Hủy các đơn chưa trả cùng QR, đăng ký Chờ thanh toán chuyển Đã hủy.
   - actor: ""
-    system: Chuyển mỗi đăng ký Đã đăng ký sang Chờ chọn, hạn chọn 7 ngày (UC33).
+    system: Với lớp có thu phí, chuyển mỗi đăng ký Đã đăng ký sang Chờ chọn, hạn chọn theo cấu hình (mặc định 7 ngày, UC33); với lớp miễn phí (0đ), chuyển thẳng sang Đã hủy.
   - actor: ""
     system: Thông báo hủy lớp cho học viên và Huấn luyện viên liên quan (Huấn luyện viên phụ trách, Huấn luyện viên dạy thay nếu có) qua email và ứng dụng. Ghi nhật ký kèm lý do.
 alt:

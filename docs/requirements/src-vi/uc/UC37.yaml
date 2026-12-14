@@ -75,14 +75,14 @@ rules:
   - Chuyển lớp từ đơn Cần xử lý áp quy tắc chênh lệch giá như BR-6. Mỗi khoản thanh toán gắn với đúng một đơn, không có số dư (BR-11).
   - Hoàn tiền áp dụng cho: trung tâm hủy lớp (BR-6), Học viên/nhân sự hủy đăng ký lớp đã thanh toán trước mốc `policy.member_cancel_refund_hours` (BR-5), hoặc đơn ở trạng thái Cần xử lý / giao dịch Trả trùng (FR-3.6).
   - Hoàn tiền thực hiện ngoài hệ thống bằng chuyển khoản. Hệ thống chỉ ghi nhận, không tự chuyển tiền (FR-3.10). Mã tham chiếu chuyển khoản bắt buộc khi ghi nhận hoàn tiền.
-  - Mỗi mục chỉ được kết thúc bằng một phương án. Khi chọn hoàn tiền, ghi nhận toàn bộ số tiền thực nhận của mục; không ghi nhận hoàn một phần.
+  - Mỗi mục chỉ được kết thúc bằng một phương án. Khi chọn hoàn tiền, ghi nhận toàn bộ số tiền đủ điều kiện hoàn của mục (bằng khoản thực nhận hợp lệ; riêng đăng ký đã chuyển lớp áp trần theo giá lớp đích BR-6, không hoàn cho lớp miễn phí 0đ); không ghi nhận hoàn một phần.
   - Xử lý mục cần xử lý và ghi nhận hoàn tiền luôn được ghi nhật ký kèm kết quả và mã tham chiếu (FR-3.6).
   - Lễ tân cần `payment.resolve` để xử lý mục cần xử lý và `refund.record` để ghi nhận hoàn tiền. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Quản lý không cần hai quyền này.
   - Đăng ký Chờ xử lý (quá 7 ngày chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.
 data:
   - [Cách xử lý, "", Có, "Chấp nhận và hoàn tất (chỉ đơn Cần xử lý), Chuyển lớp (chỉ đơn lớp Cần xử lý), hoặc Hoàn tiền", Hoàn tiền]
   - [Lớp chuyển đến, "", Có nếu chọn Chuyển lớp, "Lớp Mở đăng ký, còn chỗ, không trùng giờ, không trùng môn", Bơi cơ bản 12 buổi – lớp tối 3-5-7]
-  - [Số tiền hoàn, "", Có nếu chọn Hoàn tiền, "Theo quy tắc Tiền, bằng toàn bộ số tiền thực nhận của mục", 1.200.000 ₫]
+  - [Số tiền hoàn, "", Có nếu chọn Hoàn tiền, "Theo quy tắc Tiền, bằng toàn bộ số tiền đủ điều kiện hoàn của mục (áp trần giá lớp đích nếu là đăng ký chuyển lớp theo BR-6)", 1.200.000 ₫]
   - [Ngày chuyển khoản, "", Có nếu chọn Hoàn tiền, "dd/mm/yyyy, không ở tương lai", 30/11/2026]
   - [Mã tham chiếu, Mã giao dịch chuyển khoản hoàn tiền, Có nếu chọn Hoàn tiền, "1–50 ký tự, chữ và số", FT26334XYZ789]
   - [Ghi chú, "", Không, Tối đa 2.000 ký tự, Đã gọi điện xác nhận với khách]

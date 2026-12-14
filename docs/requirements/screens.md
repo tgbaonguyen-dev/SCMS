@@ -57,8 +57,8 @@
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| R01 | Quầy: tra cứu thành viên | Ô tìm Email/SĐT/mã/tên; thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào". **Chờ API tìm thành viên.** | UC10 |
-| R02 | Hồ sơ thành viên (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào; nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa. **Chờ API hồ sơ, sửa, khóa/mở khóa và đổi Email tại quầy.** | UC10, UC08, UC11, UC16 |
+| R01 | Quầy: tra cứu thành viên ✔ | Ô tìm Email/SĐT/mã/tên (`GET /api/desk/members`); thẻ kết quả có trạng thái gói; nút "Ghi nhận lượt vào" | UC10 |
+| R02 | Hồ sơ thành viên ✔ (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào (`GET /api/desk/members/{id}`); nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa/mở khóa | UC10, UC08, UC11, UC16 |
 | R03 | Thêm thành viên | Tạo tài khoản Chưa kích hoạt, gửi email hướng dẫn kích hoạt qua UC02, chọn bán gói hoặc đăng ký lớp ngay tại quầy | UC09 |
 | R04 | Bán gói | Chọn học viên và gói, chọn VietQR hoặc tiền mặt. Hiển thị mã ngay tại quầy khi khách chọn VietQR. | UC15 |
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |
