@@ -37,7 +37,7 @@ rules:
   - Chỉ cấu hình quyền cho Huấn luyện viên và Lễ tân. Quyền của Quản lý và Học viên cố định.
   - Mỗi quyền chỉ hiển thị ở cột của vai trò được phép nhận nó, nên không thể cấp sai.
   - Quyền lõi luôn bật (`member.view`, `attendance.own`, `plan.manage`).
-  - "Quyền phụ thuộc: `receipt.void` cần `receipt.print`, `message.email` cần `message.send`."
+  - "Quyền phụ thuộc: `receipt.void` cần `receipt.print`, `health.record` cần `health.view` (quyền `message.email` đã tắt do tin nhắn lớp chỉ gửi trong ứng dụng)."
   - Đổi quyền có hiệu lực ngay, kể cả với người đang đăng nhập, ở yêu cầu kế tiếp. Kiểm tra quyền thực hiện ở máy chủ (NFR-16).
   - Quyền bị tắt thì nút tương ứng bị ẩn (NFR-10), API trả mã lỗi 403.
   - Không tạo vai trò mới, không cấp quyền riêng cho từng người.
