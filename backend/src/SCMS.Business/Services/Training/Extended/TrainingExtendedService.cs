@@ -351,13 +351,19 @@ public class TrainingExtendedService : ITrainingExtendedService
         IReadOnlyList<ClassReview> reviews = await _extendedRepository.GetCoachReviewsAsync(
             _currentUser.UserId, classId, ct);
 
+        int minReviews = await _classRepository.GetSettingIntAsync("training.coach_rating_min_reviews", 3, ct);
         if (reviews.Count == 0)
         {
-            return new CoachReviewSummaryDto { ReviewCount = 0 };
+            return new CoachReviewSummaryDto
+            {
+                ReviewCount = 0,
+                MinReviewsRequired = minReviews,
+                MeetsMinReviews = false
+            };
         }
 
-        int minReviews = await _classRepository.GetSettingIntAsync("training.coach_rating_min_reviews", 3, ct);
-        List<string> comments = reviews.Count >= minReviews
+        bool meetsMinReviews = reviews.Count >= minReviews;
+        List<string> comments = meetsMinReviews
             ? reviews
                 .Where(r => !string.IsNullOrWhiteSpace(r.Comment))
                 .Select(r => r.Comment!)
@@ -365,12 +371,14 @@ public class TrainingExtendedService : ITrainingExtendedService
                 .ToList()
             : [];
 
-        // UC48: strictly anonymous — NEVER return member ID, name, or chronological submission order to coach.
+        // UC48: strictly anonymous — NEVER return member ID, name, chronological order, or averages below minReviews.
         return new CoachReviewSummaryDto
         {
             ReviewCount = reviews.Count,
-            AvgClassRating = Math.Round(reviews.Average(r => r.ClassRating), 1),
-            AvgCoachRating = Math.Round(reviews.Average(r => r.CoachRating), 1),
+            MinReviewsRequired = minReviews,
+            MeetsMinReviews = meetsMinReviews,
+            AvgClassRating = meetsMinReviews ? Math.Round(reviews.Average(r => r.ClassRating), 1) : null,
+            AvgCoachRating = meetsMinReviews ? Math.Round(reviews.Average(r => r.CoachRating), 1) : null,
             AnonymousComments = comments
         };
     }

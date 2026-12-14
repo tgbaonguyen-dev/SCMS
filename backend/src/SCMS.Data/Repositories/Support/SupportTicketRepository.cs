@@ -72,6 +72,7 @@ public class SupportTicketRepository : ISupportTicketRepository
         return _db.SupportTickets
             .Include(t => t.Owner)
                 .ThenInclude(u => u.Role)
+            .Include(t => t.SupportTicketReplies)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
@@ -86,6 +87,20 @@ public class SupportTicketRepository : ISupportTicketRepository
             .AsNoTracking()
             .Include(r => r.Author)
             .FirstOrDefaultAsync(r => r.Id == replyId, ct);
+    }
+
+    public async Task<IReadOnlyList<(int UserId, string RoleCode)>> GetActiveTicketHandlersAsync(
+        CancellationToken ct = default)
+    {
+        var rows = await _db.Users
+            .AsNoTracking()
+            .Where(u =>
+                u.Status == SCMS.Domain.Enums.ActiveStatuses.Active &&
+                (u.Role.Code == RoleCodes.Manager || u.Role.Code == RoleCodes.Receptionist))
+            .Select(u => new { u.Id, RoleCode = u.Role.Code })
+            .ToListAsync(ct);
+
+        return rows.Select(r => (r.Id, r.RoleCode)).ToList();
     }
 
     public void Add(SupportTicket ticket)

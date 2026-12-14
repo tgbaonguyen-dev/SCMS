@@ -75,11 +75,16 @@ public class SupportTicketService : ISupportTicketService
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
-        // Managers and Receptionists with ticket.handle can view all tickets; Members and Coaches only see their own.
+        // Managers and Receptionists with ticket.handle can view all tickets;
+        // Receptionists with ticket.facility only, Members, and Coaches see their own tickets.
         bool isTicketHandler = await IsTicketHandlerAsync(ct);
         if (_currentUser.RoleCode == RoleCodes.Receptionist && !isTicketHandler)
         {
-            throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
+            bool canReportFacility = await _permissionChecker.HasPermissionAsync("ticket.facility", ct);
+            if (!canReportFacility)
+            {
+                throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
+            }
         }
 
         int? scopedOwner = isTicketHandler ? memberId : _currentUser.UserId;
@@ -118,28 +123,31 @@ public class SupportTicketService : ISupportTicketService
         await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
         string category = request.Category.Trim().ToUpperInvariant();
+        int? roomId = category == TicketCategories.Facility ? request.RoomId : null;
+        int? equipmentId = category == TicketCategories.Facility ? request.EquipmentId : null;
+
         Room? room = null;
-        if (request.RoomId.HasValue)
+        if (roomId.HasValue)
         {
-            room = await _roomRepository.GetByIdDetailAsync(request.RoomId.Value, ct);
+            room = await _roomRepository.GetByIdDetailAsync(roomId.Value, ct);
             if (room == null)
             {
-                throw new NotFoundException($"Không tìm thấy phòng với mã {request.RoomId.Value}.");
+                throw new NotFoundException($"Không tìm thấy phòng với mã {roomId.Value}.");
             }
         }
 
-        if (request.EquipmentId.HasValue)
+        if (equipmentId.HasValue)
         {
-            Equipment? equipment = await _equipmentRepository.GetByIdReadOnlyAsync(request.EquipmentId.Value, ct);
+            Equipment? equipment = await _equipmentRepository.GetByIdReadOnlyAsync(equipmentId.Value, ct);
             if (equipment == null)
             {
-                throw new NotFoundException($"Không tìm thấy thiết bị với mã {request.EquipmentId.Value}.");
+                throw new NotFoundException($"Không tìm thấy thiết bị với mã {equipmentId.Value}.");
             }
         }
 
-        if (room != null && request.EquipmentId.HasValue)
+        if (room != null && equipmentId.HasValue)
         {
-            bool belongsToRoom = room.RoomEquipments.Any(re => re.EquipmentId == request.EquipmentId.Value);
+            bool belongsToRoom = room.RoomEquipments.Any(re => re.EquipmentId == equipmentId.Value);
             if (!belongsToRoom)
             {
                 throw new BusinessException("Thiết bị đã chọn không thuộc phòng này.");
@@ -201,8 +209,8 @@ public class SupportTicketService : ISupportTicketService
             Category = category,
             Title = request.Title.Trim(),
             Content = request.Content.Trim(),
-            RoomId = request.RoomId,
-            EquipmentId = request.EquipmentId,
+            RoomId = roomId,
+            EquipmentId = equipmentId,
             Status = TicketStatuses.New,
             CreatedAt = now,
             UpdatedAt = now
@@ -210,6 +218,47 @@ public class SupportTicketService : ISupportTicketService
 
         _ticketRepository.Add(ticket);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Notify active managers/receptionists of the new ticket, and notify the member if created on their behalf.
+        IReadOnlyList<(int UserId, string RoleCode)> handlers = await _ticketRepository.GetActiveTicketHandlersAsync(ct);
+        bool hasNotifications = false;
+        foreach (var (handlerId, handlerRole) in handlers)
+        {
+            if (handlerId == _currentUser.UserId)
+            {
+                continue;
+            }
+
+            _ticketRepository.AddNotification(new Notification
+            {
+                UserId = handlerId,
+                EventType = "TICKET_CREATED",
+                Title = $"Phiếu hỗ trợ mới HT-{ticket.Id}",
+                Content = ticket.Title,
+                Link = ResolveTicketNotificationLink(handlerRole),
+                CreatedAt = now
+            });
+            hasNotifications = true;
+        }
+
+        if (ownerId != _currentUser.UserId)
+        {
+            _ticketRepository.AddNotification(new Notification
+            {
+                UserId = ownerId,
+                EventType = "TICKET_CREATED",
+                Title = $"Trung tâm đã tạo phiếu hỗ trợ HT-{ticket.Id} giúp bạn",
+                Content = ticket.Title,
+                Link = "/member/support",
+                CreatedAt = now
+            });
+            hasNotifications = true;
+        }
+
+        if (hasNotifications)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         _logger.LogInformation("Created support ticket {TicketId} (category={Category})", ticket.Id, ticket.Category);
 
@@ -311,6 +360,11 @@ public class SupportTicketService : ISupportTicketService
                 throw new BusinessException("Trạng thái phiếu chỉ được chuyển một chiều từ Mới sang Đang xử lý hoặc Đã xong.");
             }
 
+            if (nextStatus == TicketStatuses.Done && ticket.SupportTicketReplies.Count == 0)
+            {
+                throw new BusinessException("Cần có ít nhất một phản hồi trước khi đánh dấu phiếu Đã xong.");
+            }
+
             DateTime now = DateTime.UtcNow;
             ticket.Status = nextStatus;
             ticket.UpdatedAt = now;
@@ -357,7 +411,8 @@ public class SupportTicketService : ISupportTicketService
         {
             RoleCodes.Member => "/member/support",
             RoleCodes.Coach => "/notifications",
-            RoleCodes.Receptionist or RoleCodes.Manager => "/reception/support",
+            RoleCodes.Receptionist => "/reception/support",
+            RoleCodes.Manager => "/manager/support",
             _ => null
         };
     }
