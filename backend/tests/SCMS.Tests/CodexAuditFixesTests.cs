@@ -259,10 +259,107 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         using var prematureDismiss = await StaffRequestAsync(token, $"/api/classes/{classId}/dismiss-low-enrollment", new { });
         Assert.Equal(HttpStatusCode.BadRequest, prematureDismiss.StatusCode);
 
-        // After warning timestamp is set, dismiss succeeds (200).
+        // After warning timestamp is set, dismiss succeeds (200) and second dismiss is idempotent (only 1 audit log — C05).
         await _fixture.ExecuteAsync("UPDATE classes SET low_enrollment_alerted_at = now() WHERE id = @id", ("id", classId));
-        using var validDismiss = await StaffRequestAsync(token, $"/api/classes/{classId}/dismiss-low-enrollment", new { });
-        Assert.Equal(HttpStatusCode.OK, validDismiss.StatusCode);
+        using var validDismiss1 = await StaffRequestAsync(token, $"/api/classes/{classId}/dismiss-low-enrollment", new { });
+        Assert.Equal(HttpStatusCode.OK, validDismiss1.StatusCode);
+        using var validDismiss2 = await StaffRequestAsync(token, $"/api/classes/{classId}/dismiss-low-enrollment", new { });
+        Assert.Equal(HttpStatusCode.OK, validDismiss2.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync(
+            $"SELECT count(*) FROM audit_logs WHERE action = 'CLASS_LOW_ENROLLMENT_DISMISSED' AND entity_id = '{classId}'"));
+    }
+
+    [PostgresFact]
+    public async Task C01_TransferPriceDiffUsesActualRecognizedPayment()
+    {
+        const int g = 9400;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'c01a@test.local', 'Member C01A', 3),
+                (@g + 11, 'c01b@test.local', 'Member C01B', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Old Class 100k', @g + 1, @g, 20, 100000, current_date + 7, current_date + 30, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'CANCELLED', @g),
+                (@g + 2, @g, 'Target Class 110k', @g + 1, @g, 20, 110000, current_date + 7, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'Target Class 90k', @g + 1, @g, 20, 90000, current_date + 7, current_date + 30, ARRAY[3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES
+                (@g + 2, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'SCHEDULED'),
+                (@g + 3, 1, now() + interval '8 days', now() + interval '8 days 1 hour', @g, @g + 1, 'SCHEDULED');
+            -- Member A paid 120k (overpayment accepted) -> target 110k should enroll immediately with no diff order.
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 1, @g + 10, 'AWAITING_CHOICE');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, resolution, expires_at)
+            VALUES (@g + 31, 'DH00009431', @g + 10, 'CLASS', @g + 21, 100000, 'RESOLVED', 'ACCEPTED', now());
+            INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at) VALUES (@g + 31, 'VIETQR', 120000, 'txn-c01a', now());
+            -- Member B paid 80k (underpayment accepted) -> target 90k should require 10k difference order.
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 22, @g + 1, @g + 11, 'AWAITING_CHOICE');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, resolution, expires_at)
+            VALUES (@g + 32, 'DH00009432', @g + 11, 'CLASS', @g + 22, 100000, 'RESOLVED', 'ACCEPTED', now());
+            INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at) VALUES (@g + 32, 'VIETQR', 80000, 'txn-c01b', now());
+            """, ("g", g));
+
+        using var transferA = await StaffRequestAsync(token, $"/api/enrollments/{g + 21}/cancelled-class-choice",
+            new { choice = "TRANSFER", targetClassId = g + 2 });
+        Assert.Equal(HttpStatusCode.OK, transferA.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync(
+            $"SELECT count(*) FROM enrollments WHERE class_id = {g + 2} AND member_id = {g + 10} AND status = 'ENROLLED'"));
+
+        using var transferB = await StaffRequestAsync(token, $"/api/enrollments/{g + 22}/cancelled-class-choice",
+            new { choice = "TRANSFER", targetClassId = g + 3 });
+        Assert.Equal(HttpStatusCode.OK, transferB.StatusCode);
+        JsonElement jsonB = await transferB.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("PENDING_PAYMENT", jsonB.GetProperty("status").GetString());
+        Assert.Equal(10000, jsonB.GetProperty("amount").GetInt64());
+    }
+
+    [PostgresFact]
+    public async Task C02_C04_OpenRejectsMismatchedSessionCountAndCoachChangePreservesOverrides()
+    {
+        const int g = 9500;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 2, @g || '@audit.coach2', 'Coach Two', 2);
+            INSERT INTO rooms (id, name, room_type, capacity) VALUES (@g + 2, 'Override Room C04', 'GENERAL', 20);
+            INSERT INTO room_sports (room_id, sport_id) VALUES (@g + 2, @g);
+            """, ("g", g));
+
+        DateOnly startDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(5);
+        using var created = await StaffRequestAsync(token, "/api/classes", new
+        {
+            courseId = g,
+            name = "Class C02 C04",
+            coachId = g + 1,
+            roomId = g,
+            maxStudents = 15,
+            price = 100000,
+            startDate,
+            daysOfWeek = new short[] { 1, 2, 3, 4, 5, 6, 7 },
+            startTime = "08:00:00",
+            endTime = "09:00:00",
+            sessionOverrides = new[] { new { seqNo = 1, roomId = g + 2, startTime = "10:00:00", endTime = "11:00:00" } }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        int classId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        // C04: Updating ONLY coachId preserves the custom room (g + 2) and time (10:00-11:00).
+        using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/classes/{classId}")
+        {
+            Content = JsonContent.Create(new { coachId = g + 2 })
+        };
+        putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var updated = await _fixture.Client.SendAsync(putReq);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync(
+            $"SELECT count(*) FROM sessions WHERE class_id = {classId} AND seq_no = 1 AND room_id = {g + 2} AND coach_id = {g + 2}"));
+
+        // C02: Increasing course.standard_sessions from 1 to 2 blocks opening the 1-session draft class.
+        await _fixture.ExecuteAsync("UPDATE courses SET standard_sessions = 2 WHERE id = @id", ("id", g));
+        using var blockedOpen = await StaffRequestAsync(token, $"/api/classes/{classId}/open", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, blockedOpen.StatusCode);
     }
 
     private async Task SeedBaseAsync(int g)

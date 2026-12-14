@@ -399,6 +399,8 @@ public class EnrollmentServiceTests
                 o.PaidAt != null ||
                 o.Status == OrderStatuses.Paid ||
                 (o.Status == OrderStatuses.Resolved && (o.Resolution == "ACCEPTED" || o.Resolution == "TRANSFERRED"))));
+        public Task<long> GetRecognizedPaidAmountAsync(int enrollmentId, CancellationToken ct = default)
+            => Task.FromResult(Enrollment?.Class?.Price ?? 0L);
         public void Add(Enrollment enrollment) => enrollment.Id = 77;
         public void AddOrder(Order order) { order.Id = 88; Orders.Add(order); }
         public void AddNotification(Notification notification) => Notifications.Add(notification);

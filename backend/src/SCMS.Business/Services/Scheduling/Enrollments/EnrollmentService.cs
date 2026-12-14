@@ -572,7 +572,9 @@ public class EnrollmentService : IEnrollmentService
 
             await ValidateMemberClassRulesAsync(enrollment.MemberId, targetClass, innerCt);
 
-            long priceDiff = targetClass.Price - enrollment.Class.Price;
+            long recognizedPaid = await _enrollmentRepository.GetRecognizedPaidAmountAsync(enrollment.Id, innerCt);
+            long paidAmount = recognizedPaid > 0 ? recognizedPaid : enrollment.Class.Price;
+            long priceDiff = targetClass.Price - paidAmount;
             targetClass.UpdatedAt = now;
 
             var transferredEnrollment = new Enrollment
@@ -687,6 +689,8 @@ public class EnrollmentService : IEnrollmentService
 
         foreach (Enrollment e in awaitingChoices)
         {
+            long recognizedPaid = await _enrollmentRepository.GetRecognizedPaidAmountAsync(e.Id, ct);
+            long paidAmount = recognizedPaid > 0 ? recognizedPaid : e.Class.Price;
             todos.Add(new MemberTodoItemDto
             {
                 Type = "CANCELLED_CLASS_CHOICE",
@@ -696,7 +700,7 @@ public class EnrollmentService : IEnrollmentService
                 ClassId = e.ClassId,
                 ClassName = e.Class.Name,
                 SportName = e.Class.Course?.Sport?.Name,
-                PaidAmountVnd = e.Class.Price,
+                PaidAmountVnd = paidAmount,
                 CancelledReason = e.Class.CancelReason
             });
         }

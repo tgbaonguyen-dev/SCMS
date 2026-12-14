@@ -306,7 +306,7 @@ public class PaymentRepository : IPaymentRepository
             .Select(enrollment => new ReviewItemRow("ENROLLMENT", enrollment.Id, null,
                 enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
                 enrollment.Member.Phone, null, 0L,
-                enrollment.Class.Status == ClassStatuses.Cancelled ? "CLASS_CANCELLED" : "MEMBER_CANCELLED",
+                enrollment.CancelledAt.HasValue ? "MEMBER_CANCELLED" : "CLASS_CANCELLED",
                 enrollment.CancelledAt ?? enrollment.CreatedAt))
             .ToListAsync(ct);
         List<ReviewItemRow> refunds = new(rawRefunds.Count);

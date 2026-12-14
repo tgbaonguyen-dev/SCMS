@@ -46,6 +46,11 @@ public interface IEnrollmentRepository
     /// </summary>
     Task<bool> HasRecognizedPaymentInChainAsync(int enrollmentId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Returns the recognized paid amount for the enrollment (or its transfer chain, capped by target class price when transferred).
+    /// </summary>
+    Task<long> GetRecognizedPaidAmountAsync(int enrollmentId, CancellationToken ct = default);
+
     void Add(Enrollment enrollment);
 
     void AddOrder(Order order);
