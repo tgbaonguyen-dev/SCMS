@@ -35,6 +35,8 @@ export interface AiExerciseItem {
   setsOrDuration: string
   difficulty: ExerciseDifficulty
   reason: string
+  targetAudience?: string
+  suitabilityReason?: string
   selected: boolean
 }
 
@@ -43,6 +45,11 @@ export interface CreateAiRecommendationRequest {
   scope: AiRecommendationScope
   memberId?: string
   extraPrompt?: string
+  targetLevel?: string
+  ageGroup?: string
+  timeSlot?: string
+  sessionFocus?: string
+  exerciseCount?: number
 }
 
 export interface CreateAiRecommendationResponse {

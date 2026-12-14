@@ -3,11 +3,15 @@ namespace SCMS.Business.Services.Reporting;
 public sealed record ReportPeriodDto(DateOnly Date, long GrossAmount, long RefundedAmount, long NetAmount);
 public sealed record ReportGroupDto(string Key, long Amount);
 public sealed record ReportCollectorDto(int UserId, string Name, DateOnly Date, long Amount);
+public sealed record ReportPlanRevenueDto(string PlanName, int OrderCount, int RenewalCount, long Amount);
+public sealed record ReportSportRevenueDto(string SportName, int OrderCount, long Amount);
 
 public sealed record RevenueReportDto(
     DateOnly FromDate, DateOnly ToDate, string GroupBy, long GrossAmount, long RefundedAmount,
     long NetAmount, IReadOnlyList<ReportPeriodDto> Periods, IReadOnlyList<ReportGroupDto> ByOrderType,
-    IReadOnlyList<ReportGroupDto> ByMethod, IReadOnlyList<ReportCollectorDto> CashByCollector);
+    IReadOnlyList<ReportGroupDto> ByMethod, IReadOnlyList<ReportCollectorDto> CashByCollector,
+    IReadOnlyList<ReportPlanRevenueDto>? ByMembershipPlan = null,
+    IReadOnlyList<ReportSportRevenueDto>? BySport = null);
 
 public sealed record ClassReportItemDto(
     int ClassId, string Name, string Status, int Capacity, int EnrolledCount,

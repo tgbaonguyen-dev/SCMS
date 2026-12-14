@@ -165,6 +165,8 @@ export async function getRevenueReportApi(
     byMethod: AmountGroup[]
     periods: Array<{ date: string; grossAmount: number; refundedAmount: number; netAmount: number }>
     cashByCollector: Array<{ date: string; name: string; amount: number }>
+    byMembershipPlan?: Array<{ planName: string; orderCount: number; renewalCount: number; amount: number }>
+    bySport?: Array<{ sportName: string; orderCount: number; amount: number }>
   }>('/api/reports/revenue', { signal, query: { ...query } })
   const amount = (groups: AmountGroup[], key: string) =>
     groups.find((g) => g.key === key)?.amount ?? 0
@@ -186,6 +188,17 @@ export async function getRevenueReportApi(
       date: c.date,
       collectorName: c.name,
       cashAmountVnd: c.amount,
+    })),
+    byMembershipPlan: (d.byMembershipPlan ?? []).map((p) => ({
+      planName: p.planName,
+      orderCount: p.orderCount,
+      renewalCount: p.renewalCount,
+      amountVnd: p.amount,
+    })),
+    bySport: (d.bySport ?? []).map((s) => ({
+      sportName: s.sportName,
+      orderCount: s.orderCount,
+      amountVnd: s.amount,
     })),
   }
 }

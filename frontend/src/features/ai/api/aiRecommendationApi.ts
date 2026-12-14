@@ -27,6 +27,8 @@ interface BackendAiExerciseSuggestion {
   difficulty: string
   notes: string
   sourceReference?: string
+  targetAudience?: string
+  suitabilityReason?: string
 }
 
 interface BackendAiRecommendationDto {
@@ -220,6 +222,8 @@ function mapBackendRecommendationToUi(
       setsOrDuration: ex.setsReps,
       difficulty: parseBackendDifficulty(ex.difficulty),
       reason: ex.sourceReference ? `${ex.notes} (${ex.sourceReference})` : ex.notes,
+      targetAudience: ex.targetAudience?.trim() || undefined,
+      suitabilityReason: ex.suitabilityReason?.trim() || undefined,
       selected: true,
     })),
   }
@@ -478,6 +482,11 @@ export async function createAiRecommendationApi(
           ? Number(payload.memberId)
           : undefined,
       extraPrompt: payload.extraPrompt?.trim() || undefined,
+      targetLevel: payload.targetLevel || undefined,
+      ageGroup: payload.ageGroup || undefined,
+      timeSlot: payload.timeSlot || undefined,
+      sessionFocus: payload.sessionFocus || undefined,
+      exerciseCount: payload.exerciseCount,
     },
     signal,
   })

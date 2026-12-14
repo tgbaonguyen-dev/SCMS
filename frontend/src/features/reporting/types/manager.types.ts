@@ -130,6 +130,17 @@ export interface RevenueReportDto {
     transactionCount?: number
     cashAmountVnd: number
   }>
+  byMembershipPlan: Array<{
+    planName: string
+    orderCount: number
+    renewalCount: number
+    amountVnd: number
+  }>
+  bySport: Array<{
+    sportName: string
+    orderCount: number
+    amountVnd: number
+  }>
 }
 
 export interface AttendanceReportDto {
