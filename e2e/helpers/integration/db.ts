@@ -18,7 +18,8 @@ import { composeFixtureScript, OWNER_GUARD } from '../../lib/fixture-sql.mjs'
  * Names and "yes" flags are not accepted as evidence: a pre-existing development database has
  * neither the marker table nor the label, so every mutation is refused and fails closed.
  */
-const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures')
+/** `e2e/fixtures`, two levels above this file (helpers/integration). Checked by lib/fixture-dir.test.mjs. */
+export const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures')
 
 export interface OwnedDb {
   runId: string
@@ -156,10 +157,12 @@ export function resolveFixtureIdentities(): unknown {
   return JSON.parse(out.trim())
 }
 
+export const PREPARED_FIXTURES = ['manager-prep.sql', 'c05-ai-prep.sql', 'c04-plans-prep.sql', 'c03-session-prep.sql', 'c06-note-prep.sql']
+
 /** Idempotent, deterministic fixtures (order matters: AI rows reference plans). Requires a verified backend identity. Each file runs after the identity resolver. */
 export function prepareFixtures(): void {
   const db = assertOwned()
-  for (const name of ['manager-prep.sql', 'c05-ai-prep.sql', 'c04-plans-prep.sql', 'c03-session-prep.sql', 'c06-note-prep.sql']) {
+  for (const name of PREPARED_FIXTURES) {
     runPsql(db, composeFixtureScript([fixture('_identity.sql'), fixture(name)]))
   }
 }
