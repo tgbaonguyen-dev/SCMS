@@ -481,6 +481,57 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(0, row2.GetProperty("unrecordedSessions").GetInt32());
     }
 
+    [PostgresFact]
+    public async Task G01_RevenueReportCountsRefundAfterClassTransfer()
+    {
+        const int g = 9900;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'g01@test.local', 'Member G01', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Old 100k G01', @g + 1, @g, 20, 100000, current_date + 7, current_date + 30, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'CANCELLED', @g),
+                (@g + 2, @g, 'Cheaper 70k G01', @g + 1, @g, 20, 70000, current_date + 7, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
+            VALUES (@g + 2, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'SCHEDULED');
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 1, @g + 10, 'AWAITING_CHOICE');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, paid_at, expires_at)
+            VALUES (@g + 31, 'DH00009931', @g + 10, 'CLASS', @g + 21, 100000, 'PAID', now(), now() + interval '15 minutes');
+            INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at)
+            VALUES (@g + 31, 'VIETQR', 100000, 'txn-g01', now());
+            """, ("g", g));
+
+        using var transfer = await StaffRequestAsync(token, $"/api/enrollments/{g + 21}/cancelled-class-choice",
+            new { choice = "TRANSFER", targetClassId = g + 2 });
+        Assert.Equal(HttpStatusCode.OK, transfer.StatusCode);
+        int targetEnrollmentId = await _fixture.CountAsync(
+            $"SELECT id FROM enrollments WHERE class_id = {g + 2} AND member_id = {g + 10} AND status = 'ENROLLED'");
+
+        using var cancel = await StaffRequestAsync(token, $"/api/enrollments/{targetEnrollmentId}/cancel",
+            new { reason = "Học viên hủy lớp đích" });
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+
+        DateOnly todayVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        using var refund = await StaffRequestAsync(token, "/api/refunds", new
+        {
+            sourceType = "ENROLLMENT",
+            sourceId = targetEnrollmentId,
+            amount = 70000,
+            transferDate = todayVn,
+            referenceCode = "FT9931",
+            note = "Hoàn 70k sau chuyển lớp"
+        });
+        Assert.Equal(HttpStatusCode.Created, refund.StatusCode);
+
+        string d = todayVn.ToString("yyyy-MM-dd");
+        using var rev = await StaffRequestAsync(token, $"/api/reports/revenue?fromDate={d}&toDate={d}");
+        Assert.Equal(HttpStatusCode.OK, rev.StatusCode);
+        JsonElement revJson = await rev.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(revJson.GetProperty("refundedAmount").GetInt64() >= 70000);
+    }
+
     private async Task SeedBaseAsync(int g)
     {
         await _fixture.ExecuteAsync("""

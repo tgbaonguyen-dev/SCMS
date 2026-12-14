@@ -279,7 +279,6 @@ public class AccountRepository
     public Task<Dictionary<string, string>> GetSettingsAsync(CancellationToken ct = default)
     {
         return _db.SystemSettings.AsNoTracking()
-            .Where(setting => setting.Key.StartsWith("auth."))
             .Select(setting => new { setting.Key, setting.Value })
             .ToDictionaryAsync(setting => setting.Key, setting => setting.Value, ct);
     }
