@@ -192,6 +192,12 @@ public class ClassService : IClassService
             throw new BusinessException($"Phòng '{room.Name}' không phù hợp với môn học của khóa '{course.Name}'.");
         }
 
+        if (request.MaxStudents.HasValue && request.MaxStudents.Value > room.Capacity)
+        {
+            throw new BusinessException(
+                $"Sĩ số tối đa ({request.MaxStudents.Value}) vượt quá sức chứa của phòng '{room.Name}' ({room.Capacity}).");
+        }
+
         List<short> distinctDays = request.DaysOfWeek.Distinct().OrderBy(d => d).ToList();
         string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
         string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, distinctDays, request.StartTime, request.EndTime);
@@ -213,7 +219,7 @@ public class ClassService : IClassService
         List<DateOnly> skippedHolidays = FindSkippedHolidays(request.StartDate, slots[^1].Date, distinctDays, holidays);
 
         HashSet<int> usedRoomIds = await ApplySessionOverridesAsync(
-            slots, room, course, maxStudents: null, openingHoursJson, request.SessionOverrides, ct);
+            slots, room, course, request.MaxStudents, openingHoursJson, request.SessionOverrides, ct);
 
         DateTime windowStart = slots.Min(s => s.StartsAt);
         DateTime windowEnd = slots.Max(s => s.EndsAt);
@@ -401,7 +407,8 @@ public class ClassService : IClassService
             request.StartDate.HasValue ||
             request.DaysOfWeek != null ||
             request.StartTime.HasValue ||
-            request.EndTime.HasValue;
+            request.EndTime.HasValue ||
+            request.SessionOverrides != null;
 
         if (cls.Status == ClassStatuses.Open)
         {
@@ -493,16 +500,24 @@ public class ClassService : IClassService
             IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(newStartDate, ct);
             List<ScheduleSlotDto> newSlots = GenerateSlots(
                 newStartDate, newDays, newStartTime, newEndTime, standardSessions, holidays);
-            foreach (ScheduleSlotDto slot in newSlots)
+            Course? courseForOverride = cls.Course ?? await _courseRepository.GetByIdAsync(cls.CourseId, ct);
+            HashSet<int> usedRoomIds = courseForOverride != null
+                ? await ApplySessionOverridesAsync(
+                    newSlots, targetRoom, courseForOverride, targetCapacity, openingHoursJson, request.SessionOverrides, ct)
+                : new HashSet<int> { targetRoom.Id };
+            if (courseForOverride == null)
             {
-                slot.RoomId = targetRoom.Id;
-                slot.RoomName = targetRoom.Name;
+                foreach (ScheduleSlotDto slot in newSlots)
+                {
+                    slot.RoomId = targetRoom.Id;
+                    slot.RoomName = targetRoom.Name;
+                }
             }
 
-            IReadOnlyList<Session> occupied = await _classRepository.GetOccupiedSessionsInRangeAsync(
-                targetRoom.Id, targetCoach.Id, newSlots[0].StartsAt, newSlots[^1].EndsAt, excludeClassId: cls.Id, ct);
-            IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
-                targetRoom.Id, newSlots[0].StartsAt, newSlots[^1].EndsAt, ct);
+            DateTime updateWindowStart = newSlots.Min(s => s.StartsAt);
+            DateTime updateWindowEnd = newSlots.Max(s => s.EndsAt);
+            (List<Session> occupied, List<RoomClosure> roomClosures) = await LoadOccupancyAsync(
+                usedRoomIds, targetCoach.Id, updateWindowStart, updateWindowEnd, ct, excludeClassId: cls.Id);
             List<ScheduleConflictDto> conflicts = DetectConflicts(newSlots, targetCoach.Id, occupied, roomClosures);
             if (conflicts.Count > 0)
             {
@@ -527,7 +542,7 @@ public class ClassService : IClassService
                     SeqNo = slot.SeqNo,
                     StartsAt = slot.StartsAt,
                     EndsAt = slot.EndsAt,
-                    RoomId = targetRoom.Id,
+                    RoomId = slot.RoomId,
                     CoachId = targetCoach.Id,
                     IsSubstitute = false,
                     Status = SessionStatuses.Draft
@@ -639,6 +654,45 @@ public class ClassService : IClassService
         if (openingError != null)
         {
             throw new BusinessException(openingError);
+        }
+
+        // B04: Verify every actual session (including overridden rooms/times) against opening hours and room constraints.
+        var verifiedRooms = new Dictionary<int, Room> { [currentRoom.Id] = currentRoom };
+        foreach (Session draft in draftSessions)
+        {
+            DateTime vnStart = draft.StartsAt + ScheduleTimeHelper.VietnamOffset;
+            DateTime vnEnd = draft.EndsAt + ScheduleTimeHelper.VietnamOffset;
+            short sessionIsoDay = ScheduleTimeHelper.ToIsoDayOfWeek(DateOnly.FromDateTime(vnStart));
+            string? sessionOpeningError = OpeningHoursHelper.ValidateDays(
+                openingHoursJson,
+                [sessionIsoDay],
+                TimeOnly.FromDateTime(vnStart),
+                TimeOnly.FromDateTime(vnEnd));
+            if (sessionOpeningError != null)
+            {
+                throw new BusinessException($"Buổi #{draft.SeqNo}: {sessionOpeningError}");
+            }
+
+            if (!verifiedRooms.TryGetValue(draft.RoomId, out Room? sessionRoom))
+            {
+                sessionRoom = await _roomRepository.GetByIdDetailAsync(draft.RoomId, ct);
+                if (sessionRoom == null || sessionRoom.Status != ActiveStatuses.Active)
+                {
+                    throw new BusinessException($"Buổi #{draft.SeqNo}: phòng học không còn ở trạng thái hoạt động.");
+                }
+
+                if (cls.Course != null && !sessionRoom.Sports.Any(s => s.Id == cls.Course.SportId))
+                {
+                    throw new BusinessException($"Buổi #{draft.SeqNo}: phòng '{sessionRoom.Name}' không còn phù hợp với môn học của khóa '{cls.Course.Name}'.");
+                }
+
+                if (cls.Capacity > sessionRoom.Capacity)
+                {
+                    throw new BusinessException($"Buổi #{draft.SeqNo}: sĩ số lớp ({cls.Capacity}) vượt quá sức chứa hiện tại của phòng '{sessionRoom.Name}' ({sessionRoom.Capacity}).");
+                }
+
+                verifiedRooms[draft.RoomId] = sessionRoom;
+            }
         }
 
         DateTime now = DateTime.UtcNow;
@@ -1030,6 +1084,11 @@ public class ClassService : IClassService
             throw new BusinessException("Chỉ có thể xác nhận giữ lớp cho lớp đang ở trạng thái mở đăng ký (OPEN).");
         }
 
+        if (!cls.LowEnrollmentAlertedAt.HasValue)
+        {
+            throw new BusinessException("Lớp này chưa có cảnh báo thiếu sĩ số.");
+        }
+
         DateTime now = DateTime.UtcNow;
         cls.LowEnrollmentDismissedAt = now;
         cls.UpdatedAt = now;
@@ -1172,6 +1231,11 @@ public class ClassService : IClassService
 
         foreach (SessionOverrideRequest item in overrides)
         {
+            if (item == null)
+            {
+                throw new SCMS.Business.Common.Exceptions.ValidationException("Phần tử điều chỉnh buổi học không được để trống.");
+            }
+
             if (!seenSeqs.Add(item.SeqNo))
             {
                 throw new BusinessException($"Buổi #{item.SeqNo} bị khai báo trùng trong danh sách điều chỉnh.");
@@ -1192,6 +1256,12 @@ public class ClassService : IClassService
                 if (newEnd <= newStart)
                 {
                     throw new BusinessException($"Buổi #{item.SeqNo}: giờ kết thúc phải sau giờ bắt đầu.");
+                }
+
+                double overrideMinutes = (newEnd - newStart).TotalMinutes;
+                if (overrideMinutes < 30 || overrideMinutes > 240)
+                {
+                    throw new BusinessException($"Buổi #{item.SeqNo}: thời lượng buổi học phải từ 30 đến 240 phút.");
                 }
 
                 short isoDay = ScheduleTimeHelper.ToIsoDayOfWeek(slot.Date);

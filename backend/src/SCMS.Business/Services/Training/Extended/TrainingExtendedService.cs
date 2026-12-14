@@ -740,7 +740,7 @@ public class TrainingExtendedService : ITrainingExtendedService
                     EventType = "AI_RECOMMENDATION_FAILED",
                     Title = "Gợi ý bài tập không thành công",
                     Content = $"Yêu cầu gợi ý bài tập AI cho lớp {cls.Name} không thành công. Lượt này không bị trừ vào hạn mức ngày.",
-                    Link = "/coach/ai",
+                    Link = "/coach/ai-recommendations",
                     CreatedAt = DateTime.UtcNow
                 }
             ]);
@@ -769,7 +769,7 @@ public class TrainingExtendedService : ITrainingExtendedService
                 EventType = "AI_RECOMMENDATION_DONE",
                 Title = "Gợi ý bài tập đã xong",
                 Content = $"Đã tạo {suggestions.Count} gợi ý bài tập cho lớp {cls.Name}.",
-                Link = "/coach/ai",
+                Link = "/coach/ai-recommendations",
                 CreatedAt = DateTime.UtcNow
             }
         ]);

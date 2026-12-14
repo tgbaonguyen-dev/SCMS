@@ -12,7 +12,9 @@ public class AdjustMembershipDaysRequestValidator : AbstractValidator<AdjustMemb
 
         RuleFor(x => x.Reason)
             .NotEmpty().WithMessage("Vui lòng nhập lý do cộng bù ngày.")
-            .MinimumLength(5).WithMessage("Lý do cộng bù phải có ít nhất 5 ký tự.")
-            .MaximumLength(500).WithMessage("Lý do không được vượt quá 500 ký tự.");
+            .Must(r => !string.IsNullOrWhiteSpace(r) && r.Trim().Length >= 5)
+            .WithMessage("Lý do cộng bù phải có ít nhất 5 ký tự.")
+            .Must(r => r == null || r.Trim().Length <= 500)
+            .WithMessage("Lý do không được vượt quá 500 ký tự.");
     }
 }

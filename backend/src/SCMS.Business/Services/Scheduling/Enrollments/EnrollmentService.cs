@@ -393,7 +393,8 @@ public class EnrollmentService : IEnrollmentService
             // at least policy.member_cancel_refund_hours (default 24h) before the first session move to
             // AWAITING_REFUND (manual refund via Needs Action); late cancellations (< cutoff) or free classes
             // move directly to CANCELLED with no refund.
-            bool hasPaidOrder = await _enrollmentRepository.HasRecognizedPaymentInChainAsync(enrollment.Id, ct);
+            bool hasPaidOrder = enrollment.Class.Price > 0 &&
+                await _enrollmentRepository.HasRecognizedPaymentInChainAsync(enrollment.Id, ct);
             int refundMinHours = await _classRepository.GetSettingIntAsync("policy.member_cancel_refund_hours", 24, ct);
             bool eligibleForRefund = hasPaidOrder &&
                 (!firstSessionStart.HasValue || firstSessionStart.Value >= now.AddHours(refundMinHours));

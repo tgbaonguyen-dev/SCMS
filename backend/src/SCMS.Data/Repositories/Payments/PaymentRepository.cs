@@ -306,7 +306,8 @@ public class PaymentRepository : IPaymentRepository
             .Select(enrollment => new ReviewItemRow("ENROLLMENT", enrollment.Id, null,
                 enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
                 enrollment.Member.Phone, null, 0L,
-                "CLASS_CANCELLED", enrollment.CreatedAt))
+                enrollment.Class.Status == ClassStatuses.Cancelled ? "CLASS_CANCELLED" : "MEMBER_CANCELLED",
+                enrollment.CancelledAt ?? enrollment.CreatedAt))
             .ToListAsync(ct);
         List<ReviewItemRow> refunds = new(rawRefunds.Count);
         foreach (ReviewItemRow item in rawRefunds)
@@ -356,16 +357,27 @@ public class PaymentRepository : IPaymentRepository
             currentId = previousId.Value;
         }
 
-        long totalReceived = await GetRecognizedEnrollmentPayments()
-            .Where(payment => payment.Order.EnrollmentId.HasValue && chainIds.Contains(payment.Order.EnrollmentId.Value))
-            .SumAsync(payment => payment.Amount, ct);
-
         long? targetClassPrice = await _db.Enrollments.AsNoTracking()
             .Where(e => e.Id == enrollmentId)
             .Select(e => (long?)e.Class.Price)
             .FirstOrDefaultAsync(ct);
 
-        return targetClassPrice.HasValue && targetClassPrice.Value > 0
+        // B01: Free classes (price == 0) are never eligible for refunds, even after transferring from a paid class.
+        if (targetClassPrice.HasValue && targetClassPrice.Value <= 0)
+        {
+            return 0L;
+        }
+
+        long totalReceived = await GetRecognizedEnrollmentPayments()
+            .Where(payment => payment.Order.EnrollmentId.HasValue && chainIds.Contains(payment.Order.EnrollmentId.Value))
+            .SumAsync(payment => payment.Amount, ct);
+
+        // B02: BR-6 target-class cap applies ONLY when the enrollment was transferred (via TransferredToId or TRANSFERRED order).
+        // Non-transferred enrollments (e.g., accepted overpayment) refund the full recognized amount per FR-3.10 / UC37.
+        bool isTransferred = chainIds.Count > 1 || await _db.Orders.AsNoTracking()
+            .AnyAsync(o => o.EnrollmentId == enrollmentId && o.Status == OrderStatuses.Resolved && o.Resolution == "TRANSFERRED", ct);
+
+        return isTransferred && targetClassPrice.HasValue
             ? Math.Min(totalReceived, targetClassPrice.Value)
             : totalReceived;
     }
