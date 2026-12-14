@@ -10,6 +10,12 @@ interface PortalAccess {
   directAccess?: readonly StaffRole[]
   /** Required permission code, or any-of list of permission codes (OR logic). */
   permission?: string | readonly string[]
+  /**
+   * Permission codes that must ALL be held on top of `permission` (AND logic). Use it when the page cannot work without
+   * a second endpoint that has its own permission, so the route, the menu and the shortcuts agree with the API.
+   * It applies to the route's own role only: roles that open the URL directly (Manager) are not limited by dynamic permissions.
+   */
+  alsoRequires?: readonly string[]
 }
 
 export interface InternalRoute extends PortalAccess {
@@ -60,11 +66,15 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.RECEPTION.COUNTER, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: ['member.view', 'member.register'], label: 'Phục Vụ Tại Quầy', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.ATTENDANCE, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
-    permission: 'attendance.on_behalf', label: 'Điểm Danh Hộ', group: 'Vận Hành' },
+    permission: 'attendance.on_behalf',
+    // The workspace finds the class and its roster through the class detail API, which needs class.roster_all.
+    alsoRequires: ['class.roster_all'],
+    label: 'Điểm Danh Hộ', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.SUPPORT, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: 'ticket.handle', label: 'Phiếu Hỗ Trợ', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.ORDERS, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
-    permission: ['payment.cash', 'payment.qr', 'payment.resolve', 'membership.sell', 'receipt.print'], label: 'Đơn & Biên Nhận', group: 'Thanh Toán' },
+    permission: ['payment.cash', 'payment.qr', 'payment.resolve', 'refund.record', 'membership.sell', 'receipt.print'],
+    label: 'Đơn & Biên Nhận', group: 'Thanh Toán' },
   { path: ROUTES.RECEPTION.NEEDS_ACTION, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: ['payment.resolve', 'refund.record'], label: 'Cần Xử Lý', group: 'Thanh Toán' },
   { path: ROUTES.RECEPTION.CASH_SUMMARY, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
@@ -124,6 +134,7 @@ export function canAccessPortalRoute(
   permissions: unknown,
 ): boolean {
   if (!portalRoleFor(access, role)) return false
+  if (role === access.role && access.alsoRequires?.some((code) => !hasAnyPermissionCode(permissions, code))) return false
   if (!access.permission) return true
   return hasAnyPermissionCode(permissions, access.permission)
 }

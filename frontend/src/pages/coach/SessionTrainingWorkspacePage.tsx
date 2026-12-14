@@ -168,6 +168,11 @@ export function SessionTrainingWorkspacePage({
   const canViewOwnReview = role === USER_ROLE.Coach && hasPermission('review.view_own')
   const viewerCoachId =
     role === USER_ROLE.Coach && session ? Number(session.user.id) : undefined
+  /**
+   * The workspace finds a class, its sessions and its roster through the class detail API. For a Receptionist that API
+   * needs class.roster_all; without it no class request is sent and the page says so instead of showing an empty list.
+   */
+  const canLoadClasses = role !== USER_ROLE.Receptionist || hasPermission('class.roster_all')
 
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
@@ -257,6 +262,12 @@ export function SessionTrainingWorkspacePage({
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      if (!canLoadClasses) {
+        setClasses([])
+        setIsLoading(false)
+        setErrorMsg('Tài khoản của bạn chưa được cấp quyền xem danh sách lớp và học viên nên chưa thể mở phiên điểm danh hộ.')
+        return
+      }
       setIsLoading(true)
       const coachId = role === USER_ROLE.Coach ? session?.user.id : undefined
       void listStaffClassesWithDetailsApi(coachId, controller.signal)
@@ -297,7 +308,7 @@ export function SessionTrainingWorkspacePage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
+  }, [canLoadClasses, commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
 
   useEffect(() => {
     attendanceRowsRef.current = attendanceRows
