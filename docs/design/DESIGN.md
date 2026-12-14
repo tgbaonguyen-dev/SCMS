@@ -20,7 +20,7 @@ Job chốt điểm danh kiểm tra mỗi phút để áp dụng cả giờ chố
 
 Khi đơn quá hạn, hệ thống lưu trạng thái hết hạn, nhả chỗ và đánh dấu QR cần hủy trong cùng giao dịch. Job `cancel-expired-order-qr` chạy mỗi phút, chỉ xóa dấu sau khi payOS xác nhận hoặc đơn đã chuyển trạng thái.
 
-Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng một giao dịch PostgreSQL. Tin nhắn lớp có chọn email và lời nhắc hết hạn gói đưa ID thông báo vào Hangfire. Worker chờ giao dịch ghi hoàn tất trước khi đọc người nhận và nội dung. Resend nhận khóa idempotency theo ID thông báo. SMTP dùng Message-ID ổn định. Ở Development, khi tắt worker và chọn Pickup, thư được ghi vào hộp thư cục bộ.
+Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng một giao dịch PostgreSQL. Thông báo thay đổi lịch học (đổi giờ/phòng, hủy buổi, đổi HLV, hủy lớp, chặn phòng, nghỉ lễ) và lời nhắc hết hạn gói đưa ID thông báo vào Hangfire. Worker chờ giao dịch ghi hoàn tất trước khi đọc người nhận và nội dung. Resend nhận khóa idempotency theo ID thông báo. SMTP dùng Message-ID ổn định. Ở Development, khi tắt worker và chọn Pickup, thư được ghi vào hộp thư cục bộ.
 
 ### Lưu trữ ảnh nội bộ (`POST /api/uploads/images`)
 

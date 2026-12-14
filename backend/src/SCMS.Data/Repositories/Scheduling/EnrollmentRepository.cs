@@ -198,6 +198,88 @@ public class EnrollmentRepository : IEnrollmentRepository
         return result;
     }
 
+    public async Task<bool> HasRecognizedPaymentInChainAsync(int enrollmentId, CancellationToken ct = default)
+    {
+        var chainIds = new HashSet<int> { enrollmentId };
+        int currentId = enrollmentId;
+
+        for (int depth = 0; depth < 20; depth++)
+        {
+            int? prevId = await _db.Enrollments
+                .AsNoTracking()
+                .Where(e => e.TransferredToId == currentId)
+                .Select(e => (int?)e.Id)
+                .FirstOrDefaultAsync(ct);
+
+            if (!prevId.HasValue || !chainIds.Add(prevId.Value))
+            {
+                break;
+            }
+
+            currentId = prevId.Value;
+        }
+
+        return await _db.Orders
+            .AsNoTracking()
+            .AnyAsync(o =>
+                o.EnrollmentId.HasValue &&
+                chainIds.Contains(o.EnrollmentId.Value) &&
+                (o.PaidAt != null ||
+                 (o.Status == OrderStatuses.Resolved &&
+                  (o.Resolution == "ACCEPTED" || o.Resolution == "TRANSFERRED"))), ct);
+    }
+
+    public async Task<long> GetRecognizedPaidAmountAsync(int enrollmentId, CancellationToken ct = default)
+    {
+        var chainIds = new HashSet<int> { enrollmentId };
+        int currentId = enrollmentId;
+
+        for (int depth = 0; depth < 20; depth++)
+        {
+            int? prevId = await _db.Enrollments
+                .AsNoTracking()
+                .Where(e => e.TransferredToId == currentId)
+                .Select(e => (int?)e.Id)
+                .FirstOrDefaultAsync(ct);
+
+            if (!prevId.HasValue || !chainIds.Add(prevId.Value))
+            {
+                break;
+            }
+
+            currentId = prevId.Value;
+        }
+
+        long? currentClassPrice = await _db.Enrollments
+            .AsNoTracking()
+            .Where(e => e.Id == enrollmentId)
+            .Select(e => (long?)e.Class.Price)
+            .FirstOrDefaultAsync(ct);
+
+        if (currentClassPrice.HasValue && currentClassPrice.Value <= 0)
+        {
+            return 0L;
+        }
+
+        long totalReceived = await _db.Payments
+            .AsNoTracking()
+            .Where(p => !p.IsDuplicate &&
+                p.Order.EnrollmentId.HasValue &&
+                chainIds.Contains(p.Order.EnrollmentId.Value) &&
+                (p.Order.PaidAt != null ||
+                 (p.Order.Status == OrderStatuses.Resolved &&
+                  (p.Order.Resolution == "ACCEPTED" || p.Order.Resolution == "TRANSFERRED"))))
+            .SumAsync(p => p.Amount, ct);
+
+        bool isTransferred = chainIds.Count > 1 || await _db.Orders
+            .AsNoTracking()
+            .AnyAsync(o => o.EnrollmentId == enrollmentId && o.Status == OrderStatuses.Resolved && o.Resolution == "TRANSFERRED", ct);
+
+        return isTransferred && currentClassPrice.HasValue
+            ? Math.Min(totalReceived, currentClassPrice.Value)
+            : totalReceived;
+    }
+
     public void Add(Enrollment enrollment)
     {
         _db.Enrollments.Add(enrollment);

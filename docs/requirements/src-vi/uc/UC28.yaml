@@ -8,14 +8,14 @@ pre:
   - Học viên đã đăng nhập, hoặc Lễ tân đã đăng nhập và đã mở hồ sơ thành viên (UC10).
   - Học viên có đăng ký Chờ thanh toán hoặc Đã đăng ký.
 post:
-  - "Thành công: đơn chưa trả hoặc hủy sát giờ (< 24h) / lớp 0đ chuyển Đã hủy; đăng ký đã thanh toán hủy trước mốc `policy.member_cancel_refund_hours` (mặc định 24h) chuyển Chờ hoàn tiền (`AWAITING_REFUND`). Chỗ được nhả ngay và mở lại cho bất kỳ ai đăng ký trước. Thao tác của nhân sự được ghi nhật ký."
+  - "Thành công: đơn chưa trả hoặc hủy sát giờ (ngắn hơn mốc cấu hình `policy.member_cancel_refund_hours`, mặc định 24 giờ) / lớp 0đ chuyển Đã hủy; đăng ký đã thanh toán hủy trước mốc cấu hình chuyển Chờ hoàn tiền (`AWAITING_REFUND`). Chỗ được nhả ngay và mở lại cho bất kỳ ai đăng ký trước. Thao tác của nhân sự được ghi nhật ký."
   - "Thất bại: đăng ký giữ nguyên."
 refs: FR-2.12, FR-3.1, FR-3.6, FR-3.10, BR-5, BR-7, BR-8
 main:
   - actor: "Học viên: trong \"Lịch học của tôi\" chọn lớp đã đăng ký và chọn \"Hủy đăng ký\". Lễ tân: làm tương tự trên hồ sơ thành viên."
     system: Kiểm tra đăng ký ở trạng thái Đã đăng ký và buổi đầu của lớp chưa bắt đầu.
   - actor: ""
-    system: "Hiển thị cảnh báo rõ chính sách hoàn tiền theo mốc `policy.member_cancel_refund_hours` (mặc định 24 giờ trước buổi đầu): hủy trước mốc giờ sẽ chuyển Chờ hoàn tiền 100%, hủy sát giờ (< 24h) không được hoàn tiền; kèm số tiền đã trả và hai nút \"Xác nhận hủy\", \"Quay lại\"."
+    system: "Hiển thị cảnh báo rõ chính sách hoàn tiền theo mốc cấu hình `policy.member_cancel_refund_hours` (mặc định 24 giờ trước buổi đầu): hủy trước mốc giờ sẽ chuyển Chờ hoàn tiền 100%, hủy sát giờ hơn mốc cấu hình không được hoàn tiền; kèm số tiền đã trả và hai nút \"Xác nhận hủy\", \"Quay lại\"."
   - actor: Chọn "Xác nhận hủy".
     system: Nếu đăng ký đã thanh toán và còn ít nhất `policy.member_cancel_refund_hours` trước buổi đầu thì chuyển Chờ hoàn tiền (`AWAITING_REFUND`) để nhân sự hoàn 100% ở UC37; ngược lại (hủy sát giờ hoặc lớp 0đ) chuyển Đã hủy (`CANCELLED`). Nhả chỗ ngay. Biên nhận đã phát hành giữ nguyên (BR-8).
   - actor: ""

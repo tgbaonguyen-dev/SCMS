@@ -167,7 +167,16 @@ public class BackendPolishA2ToB6Tests
                 Price = 0,
                 Capacity = 20,
                 Enrollments = [],
-                Sessions = []
+                Sessions =
+                [
+                    new Session
+                    {
+                        SeqNo = 1,
+                        StartsAt = DateTime.UtcNow.AddDays(3),
+                        EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1),
+                        Status = SessionStatuses.Scheduled
+                    }
+                ]
             },
             Member = new User
             {
@@ -486,6 +495,8 @@ public class BackendPolishA2ToB6Tests
         public Task<IReadOnlyList<Enrollment>> GetMemberAwaitingChoiceEnrollmentsAsync(int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Enrollment>>([]);
         public Task<IReadOnlyList<Session>> GetCoachSessionsAsync(int coachId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<IReadOnlyDictionary<int, DateTime>> GetFirstActiveSessionStartsAsync(IReadOnlyCollection<int> classIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<int, DateTime>>(new Dictionary<int, DateTime>());
+        public Task<bool> HasRecognizedPaymentInChainAsync(int enrollmentId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<long> GetRecognizedPaidAmountAsync(int enrollmentId, CancellationToken ct = default) => Task.FromResult(0L);
         public void Add(Enrollment enrollment) => enrollment.Id = 100;
         public void AddOrder(Order order) { }
         public void AddNotification(Notification notification) => Notifications.Add(notification);

@@ -41,6 +41,12 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
 
             try
             {
+                // Install btree_gist into shared public schema so dropping an individual test schema never cascades into other test schemas.
+                await using (var extCmd = new NpgsqlCommand("CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA public", conn))
+                {
+                    await extCmd.ExecuteNonQueryAsync();
+                }
+
                 await using (var createSchemaCmd = new NpgsqlCommand($"CREATE SCHEMA {_schema}", conn))
                 {
                     await createSchemaCmd.ExecuteNonQueryAsync();
@@ -177,8 +183,27 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
 
         if (_database is not null)
         {
-            // This schema belongs exclusively to this fixture.
-            await ExecuteAsync($"DROP SCHEMA IF EXISTS {_schema} CASCADE");
+            // Serialize schema teardown with schema setup so concurrent test fixtures never deadlock on pg_catalog.
+            await using var conn = await _database.OpenConnectionAsync();
+            await using (var lockCmd = conn.CreateCommand())
+            {
+                lockCmd.CommandText = "SELECT pg_advisory_lock(987654321)";
+                await lockCmd.ExecuteNonQueryAsync();
+            }
+
+            try
+            {
+                await using var dropCmd = conn.CreateCommand();
+                dropCmd.CommandText = $"DROP SCHEMA IF EXISTS {_schema} CASCADE";
+                await dropCmd.ExecuteNonQueryAsync();
+            }
+            finally
+            {
+                await using var unlockCmd = conn.CreateCommand();
+                unlockCmd.CommandText = "SELECT pg_advisory_unlock(987654321)";
+                await unlockCmd.ExecuteNonQueryAsync();
+            }
+
             await _database.DisposeAsync();
         }
 

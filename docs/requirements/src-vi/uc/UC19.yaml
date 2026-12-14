@@ -12,7 +12,7 @@ post:
 refs: FR-1.20, FR-2.10, FR-2.9
 main:
   - actor: Mở trang chủ.
-    system: Hiển thị giờ mở cửa theo thứ trong tuần và các mục "Khóa học", "Lớp đang mở", "Gói thành viên", "Huấn luyện viên".
+    system: Hiển thị giờ mở cửa theo thứ trong tuần và các mục "Lớp đang mở" (hỗ trợ lọc theo khóa học), "Gói thành viên", "Huấn luyện viên".
   - actor: Chọn "Lớp đang mở".
     system: Hiển thị các lớp Mở đăng ký gồm khóa học, môn, cấp độ, Huấn luyện viên, lịch, ngày bắt đầu, giá, số chỗ còn lại, nhãn. Kèm bộ lọc môn, khóa học, cấp độ, ngày.
   - actor: Chọn một hoặc nhiều bộ lọc.
@@ -23,8 +23,8 @@ main:
     system: Khách chưa đăng nhập thì chuyển tới Đăng nhập (UC03), kèm liên kết Đăng ký (UC01). Học viên đã đăng nhập thì chuyển sang UC27.
 alt:
   - from: 2
-    actor: Ở trang chủ, người dùng chọn "Khóa học" thay vì "Lớp đang mở".
-    system: Hiển thị các khóa học Hoạt động gồm môn, cấp độ, số buổi chuẩn, mục tiêu đầu ra, đề cương, giá gợi ý và số lớp đang mở. Chọn một khóa thì thấy các lớp đang mở của khóa. Tiếp tục bước 4 của luồng cơ bản.
+    actor: Ở trang chủ hoặc danh sách lớp, người dùng lọc theo khóa học cụ thể.
+    system: Hiển thị các lớp đang mở thuộc khóa học đã chọn kèm thông tin khóa (môn, cấp độ, số buổi chuẩn, mục tiêu đầu ra, đề cương). Tiếp tục bước 4 của luồng cơ bản.
   - from: 2
     actor: Ở trang chủ, người dùng chọn "Gói thành viên".
     system: Hiển thị các gói Đang bán gồm tên, giá, thời hạn, mô tả, nút "Mua gói". Chọn "Mua gói" thì chuyển tới UC03 nếu chưa đăng nhập, hoặc UC15 nếu là Học viên. Use case kết thúc.

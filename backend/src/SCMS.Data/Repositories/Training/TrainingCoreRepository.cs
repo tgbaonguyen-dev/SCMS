@@ -32,6 +32,7 @@ public class TrainingCoreRepository : ITrainingCoreRepository
                 .ThenInclude(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
                     .ThenInclude(e => e.Member).ThenInclude(m => m.MemberProfile)
             .Include(s => s.Attendances)
+            .Include(s => s.SessionResults)
             .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == sessionId && s.Class.DeletedAt == null, ct);
     }

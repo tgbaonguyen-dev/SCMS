@@ -113,6 +113,14 @@ public class ClassesController : ControllerBase
         return Ok(cancelled);
     }
 
+    [HttpPost("{id:int}/dismiss-low-enrollment")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<ClassDetailDto>> DismissLowEnrollment(int id, CancellationToken ct)
+    {
+        ClassDetailDto updated = await _classService.DismissLowEnrollmentAsync(id, ct);
+        return Ok(updated);
+    }
+
     [HttpDelete("{id:int}")]
     [Authorize(Roles = RoleCodes.Manager)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)

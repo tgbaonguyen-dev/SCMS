@@ -268,6 +268,11 @@ public sealed class ReportService : IReportService
                         MapRows(report.ByOrderType, item => [item.Key, item.Amount])),
                     new ReportTable("Phương thức", ["Phương thức", "Doanh thu"],
                         MapRows(report.ByMethod, item => [item.Key, item.Amount])),
+                    new ReportTable("Theo môn học", ["Môn học", "Số đơn", "Doanh thu"],
+                        MapRows(report.BySport ?? [], item => [item.SportName, item.OrderCount, item.Amount])),
+                    new ReportTable("Theo gói thành viên", ["Gói thành viên", "Số đơn", "Gia hạn", "Doanh thu"],
+                        MapRows(report.ByMembershipPlan ?? [], item => [item.PlanName, item.OrderCount,
+                            item.RenewalCount, item.Amount])),
                     new ReportTable("Tiền mặt theo người thu", ["Ngày", "Mã nhân viên", "Người thu", "Tiền mặt"],
                         MapRows(report.CashByCollector, item => [item.Date, item.UserId,
                             item.Name, item.Amount]))
@@ -288,11 +293,12 @@ public sealed class ReportService : IReportService
                     to = report.ToDate;
                     tables =
                     [
-                        new ReportTable("Lớp", ["Mã lớp", "Tên lớp", "Trạng thái", "Sĩ số", "Ghi danh",
+                        new ReportTable("Lớp", ["Mã lớp", "Tên lớp", "Môn học", "HLV", "Trạng thái", "Sĩ số", "Ghi danh",
                             "Lấp đầy", "Ít người", "Buổi thiếu kết quả", "Đánh giá lớp", "Đánh giá HLV"],
-                        MapRows(report.Classes, item => [item.ClassId, item.Name, item.Status,
-                            item.Capacity, item.EnrolledCount, item.OccupancyRate, item.IsLowEnrollment,
-                            item.UnrecordedSessions, item.AverageClassRating, item.AverageCoachRating]))
+                        MapRows(report.Classes, item => [item.ClassId, item.Name, item.SportName ?? string.Empty,
+                            item.CoachName ?? string.Empty, item.Status, item.Capacity, item.EnrolledCount,
+                            item.OccupancyRate, item.IsLowEnrollment, item.UnrecordedSessions,
+                            item.AverageClassRating, item.AverageCoachRating]))
                     ];
                     break;
                 }
@@ -339,8 +345,9 @@ public sealed class ReportService : IReportService
                     [
                         new ReportTable("Tổng hợp", ["Có mặt", "Đi trễ", "Vắng", "Tỷ lệ có mặt"],
                         Rows([report.Present, report.Late, report.Absent, report.AttendanceRate])),
-                    new ReportTable("Theo lớp", ["Mã lớp", "Lớp", "Có mặt", "Đi trễ", "Vắng", "Tỷ lệ"],
+                    new ReportTable("Theo lớp", ["Mã lớp", "Lớp", "Môn học", "HLV", "Có mặt", "Đi trễ", "Vắng", "Tỷ lệ"],
                         MapRows(report.Classes, item => [item.ClassId, item.ClassName,
+                            item.SportName ?? string.Empty, item.CoachName ?? string.Empty,
                             item.Present, item.Late, item.Absent, item.AttendanceRate]))
                     ];
                     break;
