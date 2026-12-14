@@ -75,16 +75,11 @@ public class SupportTicketService : ISupportTicketService
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
-        // Managers and Receptionists with ticket.handle can view all tickets;
-        // Receptionists with ticket.facility only, Members, and Coaches see their own tickets.
+        // Managers and Receptionists with ticket.handle can view tickets; Members and Coaches see their own.
         bool isTicketHandler = await IsTicketHandlerAsync(ct);
         if (_currentUser.RoleCode == RoleCodes.Receptionist && !isTicketHandler)
         {
-            bool canReportFacility = await _permissionChecker.HasPermissionAsync("ticket.facility", ct);
-            if (!canReportFacility)
-            {
-                throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
-            }
+            throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
         }
 
         int? scopedOwner = isTicketHandler ? memberId : _currentUser.UserId;
