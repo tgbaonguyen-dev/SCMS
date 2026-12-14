@@ -5,7 +5,7 @@ import {
   type BackendMembershipPreviewResponse,
 } from '../api/membershipApi'
 
-/** UC16: lý do cộng bù dài 5–500 ký tự (SRS), chặt hơn validator backend (1–1000). */
+/** UC16: lý do cộng bù dài 5–500 ký tự đã cắt khoảng trắng (SRS); backend `AdjustMembershipDaysRequestValidator` kiểm đúng khoảng này kể từ PR #122. */
 export const ADJUST_REASON_MIN = 5
 export const ADJUST_REASON_MAX = 500
 export const ADJUST_DAYS_MIN = 1

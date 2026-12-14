@@ -29,6 +29,7 @@ import {
   type MemberDirectoryItem,
 } from '@/features/members/api/memberManagementApi'
 import { MemberProfileDialog } from '@/features/members/components/MemberProfileDialog'
+import { getPublicMembershipPlansApi } from '@/features/membership/api/membershipApi'
 import { CounterPlanSale } from '@/features/membership/components/CounterPlanSale'
 import {
   ADJUST_DAYS_MAX,
@@ -71,6 +72,33 @@ const panel = 'grid min-w-0 gap-4 rounded-xl border border-white/[0.08] bg-[#0e0
 const recessedControl = `${managementControl} border-white/[0.09] bg-[#0b0d12]`
 const errorText = (err: unknown) => err instanceof Error ? stripRuleCodes(err.message) : 'Chưa thể hoàn tất thao tác.'
 
+const ADJUSTED_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: 'đang hiệu lực',
+  PENDING_START: 'chờ hiệu lực',
+}
+
+/**
+ * Describes the membership the server adjusted, from the response only. The response may carry an empty plan name (the
+ * backend does not load the plan of a queued membership); the name is then resolved from the plan id of the SAME response,
+ * and when that fails the message is generic. The plan of the membership shown on the desk is never used as a stand-in.
+ */
+function adjustedMembershipLabel(updated: { status: string }, planName: string | undefined): string {
+  const status = ADJUSTED_STATUS_LABEL[updated.status] ?? 'cuối chuỗi'
+  return planName ? `gói ${planName} (${status})` : `gói cuối chuỗi (${status})`
+}
+
+async function resolveAdjustedPlanName(updated: { planId?: number; planName?: string }): Promise<string | undefined> {
+  const direct = updated.planName?.trim()
+  if (direct) return direct
+  if (!updated.planId) return undefined
+  try {
+    const plans = await getPublicMembershipPlansApi()
+    return plans.find((plan) => String(plan.id) === String(updated.planId))?.name.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
@@ -100,7 +128,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const [adjustReason, setAdjustReason] = useState('')
   const [adjusting, setAdjusting] = useState(false)
   const [adjustError, setAdjustError] = useState('')
-  // Hạn của gói cuối chuỗi (kể cả PENDING_START cuối) suy ra từ bản xem trước; tải lại mỗi lần mở hộp thoại.
+  // Hạn hiện tại của gói cuối chuỗi (kể cả PENDING_START cuối) suy ra từ bản xem trước; chỉ để thông tin, tải lại mỗi lần mở hộp thoại.
   const [chainEnd, setChainEnd] = useState<
     { state: 'loading' } | ({ state: 'ready' } & MembershipChainEnd) | { state: 'unavailable' }
   >({ state: 'loading' })
@@ -277,12 +305,14 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
         addedDays: days,
         reason: trimmedReason,
       })
+      const adjustedPlanName = await resolveAdjustedPlanName(updated)
       setAdjustOpen(false)
       setAdjustDays('7')
       setAdjustReason('')
       setDetailTick((t) => t + 1)
+      // The server decides which membership receives the days (the last ACTIVE / PENDING_START one) and answers with it.
       setNotice(
-        `Đã cộng bù +${days} ngày cho gói được chọn (hết hạn mới: ${formatDateVn(updated.endDate)}); các gói chờ hiệu lực phía sau đã dời theo.`,
+        `Đã cộng bù +${days} ngày vào ${adjustedMembershipLabel(updated, adjustedPlanName)}, hạn mới ${formatDateVn(updated.endDate)}.`,
       )
       showToast({
         variant: 'success',
@@ -307,15 +337,12 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const previewEnd = chainState.state === 'ready' ? chainState : null
   const chainKnown = previewEnd !== null && (!currentEndIso || previewEnd.endDate >= currentEndIso)
   const chainEndIso = chainKnown ? previewEnd.endDate : null
-  const chainHasQueued = Boolean(chainEndIso && currentEndIso && chainEndIso > currentEndIso)
   const chainUnavailable = chainState.state === 'unavailable' || (chainState.state === 'ready' && !chainKnown)
   const pendingDays = Number(adjustDays.trim())
   const validPendingDays = Number.isInteger(pendingDays) && pendingDays >= ADJUST_DAYS_MIN && pendingDays <= ADJUST_DAYS_MAX
-  // Số ngày luôn được cộng vào đúng gói có mã đã gửi (gói hiện tại); chuỗi chỉ dịch theo khi biết hạn cuối chuỗi.
-  const targetNewEndIso = validPendingDays && currentEndIso ? addDaysIso(currentEndIso, pendingDays) : null
-  const chainNewEndIso = validPendingDays && chainEndIso ? addDaysIso(chainEndIso, pendingDays) : null
-  const adjustExceedsCap = chainNewEndIso !== null && previewEnd !== null
-    && remainingDaysFromToday(chainNewEndIso) > previewEnd.maxRemainingDays
+  // Chỉ gợi ý trần ngày còn lại từ hạn cuối chuỗi của bản xem trước. Kết quả cộng bù do máy chủ quyết định và trả về sau khi lưu.
+  const adjustExceedsCap = validPendingDays && chainEndIso !== null && previewEnd !== null
+    && remainingDaysFromToday(addDaysIso(chainEndIso, pendingDays)) > previewEnd.maxRemainingDays
   const canAdjustCurrentMembership =
     canAdjustMembership &&
     Boolean(memberDetail?.currentMembershipId) &&
@@ -560,20 +587,12 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   <dl data-testid="adjust-chain-summary" className="grid gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-3 text-sm tabular-nums">
                     <div className="flex flex-wrap justify-between gap-2">
                       <dt className="text-text-secondary">
-                        {activeMembershipStatus === 'PENDING_START' ? 'Gói chờ hiệu lực hiện tại hết hạn' : 'Gói đang hiệu lực hết hạn'}
+                        {activeMembershipStatus === 'PENDING_START' ? 'Gói chờ hiệu lực gần nhất hết hạn' : 'Gói đang hiệu lực hết hạn'}
                       </dt>
                       <dd data-testid="adjust-target-end">{activeMembershipEndDate ? formatDateVn(activeMembershipEndDate) : '—'}</dd>
                     </div>
-                    {targetNewEndIso && (
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <dt className="text-text-secondary">Hạn mới của gói được cộng bù</dt>
-                        <dd data-testid="adjust-target-new-end" className="font-semibold text-text-primary">{formatDateVn(targetNewEndIso)}</dd>
-                      </div>
-                    )}
                     <div className="flex flex-wrap justify-between gap-2">
-                      <dt className="text-text-secondary">
-                        {chainHasQueued ? 'Gói chờ hiệu lực cuối chuỗi hết hạn' : 'Gói cuối chuỗi hết hạn'}
-                      </dt>
+                      <dt className="text-text-secondary">Gói cuối chuỗi hiện hết hạn</dt>
                       <dd data-testid="adjust-chain-end">
                         {chainState.state === 'loading'
                           ? 'Đang tải…'
@@ -582,22 +601,16 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                             : formatDateVn(chainEndIso)}
                       </dd>
                     </div>
-                    {chainNewEndIso && (
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <dt className="text-text-secondary">Hạn mới của gói cuối chuỗi (sau khi dời)</dt>
-                        <dd data-testid="adjust-new-end" className="font-semibold text-text-primary">{formatDateVn(chainNewEndIso)}</dd>
-                      </div>
-                    )}
                   </dl>
                   <p data-testid="adjust-target-note" className="text-xs text-text-secondary">
-                    Số ngày được cộng vào {activeMembershipStatus === 'PENDING_START' ? 'gói chờ hiệu lực hiện tại' : 'gói đang hiệu lực'} ở trên;
-                    các gói chờ hiệu lực phía sau tự dời theo cùng số ngày. Hệ thống chưa cho chọn riêng gói cuối chuỗi.
+                    Số ngày được cộng vào gói cuối cùng của chuỗi (đang hiệu lực hoặc chờ hiệu lực); hệ thống tự xác định gói này.
+                    Các gói trước đó giữ nguyên, gói chờ thanh toán phía sau (nếu có) dời theo cùng số ngày.
                   </p>
                   {chainUnavailable && (
                     <p role="status" className="text-xs text-status-warning">
                       {canSell
-                        ? 'Chưa xác định được hạn gói cuối chuỗi nên chưa dự kiến được hạn mới của chuỗi. Bạn vẫn có thể cộng bù cho gói ở trên. '
-                        : 'Tài khoản không có quyền xem trước gói nên chưa xác định được hạn gói cuối chuỗi. Bạn vẫn có thể cộng bù cho gói ở trên.'}
+                        ? 'Chưa xác định được hạn gói cuối chuỗi. Bạn vẫn có thể cộng bù; hệ thống vẫn áp dụng cho gói cuối chuỗi và báo kết quả sau khi lưu. '
+                        : 'Tài khoản không có quyền xem trước gói nên chưa xác định được hạn gói cuối chuỗi. Bạn vẫn có thể cộng bù; hệ thống báo kết quả sau khi lưu.'}
                       {canSell && (
                         <button type="button" className="underline" onClick={() => { setChainEnd({ state: 'loading' }); setChainTick(value => value + 1) }}>Thử lại</button>
                       )}
