@@ -17,6 +17,7 @@ import { formatDateTimeVn } from '@/utils/date'
 import { getSystemSettingLabel } from '@/utils/systemSettingLabels'
 import { ApiError } from '@/lib/http/httpClient'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { Switch } from '@/components/ui/Switch'
 
 export interface SystemSettingsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -58,6 +59,11 @@ function formatOpeningHoursSummary(hours: OpeningHourEntry[]): string {
 }
 
 const REFUND_HOURS_KEY = 'policy.member_cancel_refund_hours'
+
+function displaySettingValue(item: SystemSettingItemDto, value: string): string {
+  if (item.valueType === 'bool') return value === 'true' ? 'Bật' : 'Tắt'
+  return `${value}${item.unit ? ` ${item.unit}` : ''}`
+}
 
 export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPageProps) {
   const [settings, setSettings] = useState<SystemSettingItemDto[]>([])
@@ -158,6 +164,12 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải ≤ ${item.max}.`)
           return
         }
+      } else if (item.valueType === 'bool') {
+        // Backend stores booleans as the exact strings "true" / "false" (SettingRules).
+        if (nextVal !== 'true' && nextVal !== 'false') {
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" chỉ nhận Bật hoặc Tắt.`)
+          return
+        }
       } else if (item.valueType === 'time') {
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nextVal)) {
           setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải đúng định dạng HH:mm (00:00–23:59).`)
@@ -174,8 +186,8 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
         previews.push({
           key: item.key,
           label: getSystemSettingLabel(item.key, item.description),
-          oldValue: `${item.value}${item.unit ? ` ${item.unit}` : ''}`,
-          newValue: `${nextVal}${item.unit ? ` ${item.unit}` : ''}`,
+          oldValue: displaySettingValue(item, item.value),
+          newValue: displaySettingValue(item, nextVal),
         })
       }
     }
@@ -538,8 +550,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                           {getSystemSettingLabel(item.key, item.description)}
                         </span>
                         <span className="font-sans text-[11px] tabular-nums text-text-muted">
-                          Mặc định: {item.defaultValue}
-                          {item.unit ? ` ${item.unit}` : ''}
+                          Mặc định: {displaySettingValue(item, item.defaultValue)}
                           {item.min != null && item.max != null
                             ? ` (Cho phép: ${item.min}–${item.max})`
                             : ''}
@@ -553,6 +564,19 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
 
                       <div className="flex shrink-0 items-center gap-[8px]">
                         {isEditing ? (
+                          item.valueType === 'bool' ? (
+                            <label className="flex items-center gap-[8px] font-sans text-[13px] text-text-primary">
+                              <span aria-hidden="true">{(draftValues[item.key] ?? item.value) === 'true' ? 'Bật' : 'Tắt'}</span>
+                              <Switch
+                                data-testid={`setting-switch-${item.key}`}
+                                aria-label={getSystemSettingLabel(item.key, item.description)}
+                                checked={(draftValues[item.key] ?? item.value) === 'true'}
+                                onCheckedChange={(checked) =>
+                                  setDraftValues((prev) => ({ ...prev, [item.key]: checked ? 'true' : 'false' }))
+                                }
+                              />
+                            </label>
+                          ) : (
                           <input
                             type={item.valueType === 'time' ? 'time' : 'number'}
                             value={draftValues[item.key] ?? item.value}
@@ -564,10 +588,10 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                             }
                             className="h-[36px] w-[112px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] text-right font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
                           />
+                          )
                         ) : (
                           <span className="whitespace-nowrap rounded-[6px] border border-white/[0.08] bg-white/[0.03] px-[10px] py-[5px] font-mono text-[13px] font-semibold tabular-nums text-brand-orange">
-                            {item.value}
-                            {item.unit ? ` ${item.unit}` : ''}
+                            {displaySettingValue(item, item.value)}
                           </span>
                         )}
                       </div>
