@@ -2003,9 +2003,9 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
 | 1 | Ảnh | Ảnh đại diện công khai | Không | JPG, PNG hoặc WebP, tối đa 5 MB |  |
-| 2 | Giới thiệu ngắn |  | Không | Tối đa 2.000 ký tự | 8 năm huấn luyện bơi cho trẻ em và người lớn |
+| 2 | Giới thiệu ngắn |  | Không | Tối đa 3.000 ký tự | 8 năm huấn luyện bơi cho trẻ em và người lớn |
 | 3 | Số năm kinh nghiệm |  | Không | Số nguyên, 0–60 | 8 |
-| 4 | Chuyên môn |  | Không | 1–150 ký tự | Bơi, Yoga |
+| 4 | Chuyên môn |  | Không | Tối đa 500 ký tự | Bơi, Yoga |
 | 5 | Chứng chỉ | Danh sách chứng chỉ | Không | Tối đa 20 dòng, mỗi dòng 1–150 ký tự | Chứng chỉ huấn luyện viên bơi cấp quốc gia |
 
 <a id="table-2-43"></a>
@@ -4304,10 +4304,10 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 
 | Tác vụ | Tần suất | Kết quả |
 |---|---|---|
-| Hết hạn đơn | Mỗi phút | Đơn quá hạn chuyển `Hết hạn`, hủy QR, nhả chỗ |
-| Đối soát thanh toán | 5 phút | Hỏi lại dịch vụ thanh toán cho các đơn quá hạn chưa nhận webhook |
+| Hết hạn đơn & hủy QR | Mỗi phút | Đơn quá hạn chuyển `Hết hạn`, hủy QR phía payOS (tác vụ riêng `cancel-expired-order-qr`), nhả chỗ |
+| Đối soát thanh toán | 5 phút (cấu hình được) | Hỏi lại dịch vụ thanh toán cho các đơn quá hạn chưa nhận webhook |
 | Chuyển trạng thái lớp và buổi | Mỗi phút | Đóng đăng ký khi buổi đầu bắt đầu. Lớp sang `Đang diễn ra`, `Kết thúc`. Buổi sang `Hoàn thành` khi kết thúc |
-| Chốt điểm danh | Hằng ngày, 00:00 | Học viên chưa đánh dấu của các buổi trong ngày trước được tính là Vắng, khóa sửa với Huấn luyện viên và Lễ tân |
+| Chốt điểm danh | Mỗi phút (theo giờ chốt) | Khi quá `training.attendance_cutoff_time` (mặc định 23:59 ngày diễn ra buổi), học viên chưa đánh dấu được tính là Vắng, khóa sửa với Huấn luyện viên và Lễ tân |
 | Kích hoạt và hết hạn gói | Hằng ngày, 00:05 | Gói `Chờ hiệu lực` đến ngày bắt đầu chuyển `Đang hiệu lực`. Gói quá ngày hết hạn chuyển `Hết hạn` |
 | Nhắc gói sắp hết hạn | Hằng ngày, 08:00 | Gửi nhắc cho gói còn 7 ngày và chưa có gói nối tiếp |
 | Nhắc buổi học | 5 phút | Gửi nhắc cho các buổi bắt đầu sau khoảng 2 giờ |

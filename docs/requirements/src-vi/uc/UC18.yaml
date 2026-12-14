@@ -43,7 +43,7 @@ rules:
   - Họ tên, SĐT, email là thông tin tài khoản, sửa ở UC12. Hồ sơ công khai không hiển thị SĐT và email.
 data:
   - [Ảnh, Ảnh đại diện công khai, Không, "JPG, PNG hoặc WebP, tối đa 5 MB", ""]
-  - [Giới thiệu ngắn, "", Không, Tối đa 2.000 ký tự, 8 năm huấn luyện bơi cho trẻ em và người lớn]
+  - [Giới thiệu ngắn, "", Không, Tối đa 3.000 ký tự, 8 năm huấn luyện bơi cho trẻ em và người lớn]
   - [Số năm kinh nghiệm, "", Không, "Số nguyên, 0–60", "8"]
-  - [Chuyên môn, "", Không, 1–150 ký tự, "Bơi, Yoga"]
+  - [Chuyên môn, "", Không, Tối đa 500 ký tự, "Bơi, Yoga"]
   - [Chứng chỉ, Danh sách chứng chỉ, Không, "Tối đa 20 dòng, mỗi dòng 1–150 ký tự", Chứng chỉ huấn luyện viên bơi cấp quốc gia]
