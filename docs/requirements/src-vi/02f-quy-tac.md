@@ -122,7 +122,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Khóa học | `Hoạt động ⇄ Ngừng mở` |
 | Lớp | `Nháp → Mở đăng ký → Đang diễn ra → Kết thúc`, hoặc `Mở đăng ký → Đã hủy`. Lớp `Nháp` xóa được |
 | Buổi học | `Đã lên lịch → Hoàn thành`, hoặc `Đã lên lịch → Đã hủy` |
-| Đăng ký lớp | `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy đơn chưa trả hoặc hủy lớp đã trả trong vòng < 24h trước buổi đầu). Hủy lớp đã trả trước mốc `policy.member_cancel_refund_hours` (mặc định 24h): `Đã đăng ký → Chờ hoàn tiền → Đã hoàn`. Tiền về trễ mà lớp còn chỗ: `Hết hạn → Đã đăng ký`. Khi trung tâm hủy lớp: `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá 7 ngày: `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
+| Đăng ký lớp | `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy đơn chưa trả hoặc hủy lớp đã trả sát giờ hơn mốc cấu hình `policy.member_cancel_refund_hours`, mặc định 24 giờ trước buổi đầu). Hủy lớp đã trả trước mốc cấu hình: `Đã đăng ký → Chờ hoàn tiền → Đã hoàn`. Tiền về trễ mà lớp còn chỗ: `Hết hạn → Đã đăng ký`. Khi trung tâm hủy lớp: `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá thời hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày): `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
 | Đơn thanh toán | `Chờ thanh toán → Đã thanh toán`, hoặc `→ Hết hạn`, hoặc `→ Đã hủy`. Tiền về trễ: `Hết hạn → Đã thanh toán` (gói, hoặc lớp còn chỗ) hoặc `Hết hạn → Cần xử lý → Đã xử lý` (lớp hết chỗ). Số tiền nhận không khớp đơn: `Chờ thanh toán → Cần xử lý`. Tiền về cho đơn đã hủy: `Đã hủy → Cần xử lý`. Mục cần xử lý được giải quyết: `Cần xử lý → Đã xử lý` (chấp nhận, chuyển lớp hoặc hoàn tiền). Giao dịch trả trùng không đổi trạng thái đơn, chỉ đánh dấu giao dịch "Trả trùng" |
 | Phòng | `Hoạt động ⇄ Ngừng sử dụng` |
 | Chặn phòng | `Có hiệu lực → Đã hủy` |
@@ -190,7 +190,7 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | Nhắc buổi học | 5 phút | Gửi nhắc cho các buổi bắt đầu sau khoảng 2 giờ |
 | Cảnh báo thiếu sĩ số | Mỗi giờ | Cảnh báo Quản lý cho lớp còn 48 giờ trước buổi đầu mà chưa đủ sĩ số tối thiểu |
 | Mời và đóng đánh giá | Hằng ngày | Mời đánh giá lớp vừa kết thúc. Đóng đánh giá sau 14 ngày |
-| Hạn chọn phương án khi lớp bị hủy | Hằng ngày | Đăng ký `Chờ chọn` quá 7 ngày chuyển `Chờ xử lý` |
+| Hạn chọn phương án khi lớp bị hủy | Hằng ngày | Đăng ký `Chờ chọn` quá thời hạn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày) chuyển `Chờ xử lý` |
 | Gửi thông báo | Liên tục | Gửi email theo hàng đợi, thử lại khi lỗi |
 
 {{BANG:Danh sách tác vụ tự động}}

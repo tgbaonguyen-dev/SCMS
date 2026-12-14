@@ -3,7 +3,7 @@ name: Chọn phương án khi lớp bị hủy
 priority: Must Have
 actors: "Học viên (chính); Lễ tân hoặc Quản lý (làm hộ); Bộ lập lịch (phụ)"
 summary: Học viên đã trả tiền của lớp bị trung tâm hủy chọn hoàn tiền, hoặc chuyển sang một lớp khác đang Mở đăng ký. Lớp đích giá cao hơn thì trả thêm phần chênh lệch.
-trigger: Học viên nhận thông báo hủy lớp và chọn "Chọn phương án", Lễ tân hoặc Quản lý mở đăng ký Chờ chọn trên hồ sơ thành viên, hoặc Quản lý mở đăng ký Chờ xử lý (quá 7 ngày chưa chọn).
+trigger: Học viên nhận thông báo hủy lớp và chọn "Chọn phương án", Lễ tân hoặc Quản lý mở đăng ký Chờ chọn trên hồ sơ thành viên, hoặc Quản lý mở đăng ký Chờ xử lý (quá thời hạn chọn cấu hình `class.cancel_choice_deadline_days`, mặc định 7 ngày).
 pre:
   - Người dùng đã đăng nhập.
   - Đăng ký ở trạng thái Chờ chọn (UC32), hoặc Chờ xử lý nếu người thực hiện là Quản lý.
@@ -19,9 +19,9 @@ main:
   - actor: Chọn một lớp đích.
     system: Kiểm tra lớp đích còn chỗ, không trùng giờ (BR-2), không trùng môn (BR-9) với các lớp khác của Học viên, không tính lớp bị hủy.
   - actor: ""
-    system: Hiển thị tóm tắt gồm lớp đích, lịch, giá, số tiền đã trả và lưu ý "Không hoàn phần chênh nếu lớp mới rẻ hơn". Kèm nút "Xác nhận chuyển".
+    system: Hiển thị tóm tắt gồm lớp đích, lịch, giá, giá trị đã công nhận và lưu ý "Không hoàn phần chênh nếu lớp mới rẻ hơn". Kèm nút "Xác nhận chuyển".
   - actor: Chọn "Xác nhận chuyển".
-    system: Lớp đích giá bằng hoặc thấp hơn số tiền đã trả. Trong một giao dịch, giữ chỗ, tạo đăng ký Đã đăng ký ở lớp đích. Đăng ký cũ chuyển Đã chuyển lớp.
+    system: Lớp đích giá bằng hoặc thấp hơn giá trị đã công nhận. Trong một giao dịch, giữ chỗ, tạo đăng ký Đã đăng ký ở lớp đích. Đăng ký cũ chuyển Đã chuyển lớp.
   - actor: ""
     system: Báo "Đã chuyển sang lớp …". Các buổi của lớp đích xuất hiện trong lịch học (UC29). Nếu Lễ tân làm hộ thì ghi nhật ký.
 alt:

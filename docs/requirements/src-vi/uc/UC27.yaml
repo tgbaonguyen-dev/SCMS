@@ -19,7 +19,7 @@ main:
   - actor: ""
     system: Hiển thị tóm tắt gồm lớp, lịch các buổi, phòng, Huấn luyện viên, giá, số chỗ còn lại và chính sách "Không hoàn tiền khi tự hủy" (BR-5). Kèm nút "Xác nhận đăng ký".
   - actor: Chọn "Xác nhận đăng ký".
-    system: Trong một giao dịch, kiểm tra lớp còn chỗ và giữ một chỗ. Tạo đăng ký Chờ thanh toán và đơn Chờ thanh toán có hạn 15 phút (BR-3, BR-4).
+    system: Trong một giao dịch, kiểm tra lớp còn chỗ và giữ một chỗ. Tạo đăng ký Chờ thanh toán và đơn Chờ thanh toán có hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút — BR-3, BR-4).
   - actor: "Học viên: dùng QR. Lễ tân: chọn phương thức \"QR\" hoặc \"Tiền mặt\" theo lựa chọn của khách."
     system: Chuyển sang UC35 để thanh toán bằng QR, hoặc UC36 để thu tiền mặt. Màn hình hiển thị rõ hạn đơn, không có nút làm mới.
   - actor: ""
@@ -57,7 +57,7 @@ exc:
     system: Khi xác nhận đăng ký, lớp vừa hết chỗ do người khác giữ chỗ trước. Báo "Lớp đã đầy", lớp hiển thị nhãn "Đã đầy" (FR-2.10). Không tạo đăng ký. Use case kết thúc.
   - from: 6
     actor: ""
-    system: Khi chờ thanh toán, đơn hết 15 phút mà chưa được trả. Bộ lập lịch chuyển đơn và đăng ký sang Hết hạn, hủy QR, nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7). Use case kết thúc.
+    system: Khi chờ thanh toán, đơn hết thời hạn cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút) mà chưa được trả. Bộ lập lịch chuyển đơn và đăng ký sang Hết hạn, hủy QR, nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7). Use case kết thúc.
   - from: 6
     actor: Khi đơn còn Chờ thanh toán, Học viên hoặc Lễ tân chọn "Hủy" đơn.
     system: Chuyển sang UC28 để hủy đơn chưa trả. Use case kết thúc.
@@ -74,9 +74,9 @@ rules:
   - Học viên đăng ký cả lớp một lần và tự có tất cả buổi của lớp (FR-2.11). Đăng ký lớp không cần có gói thành viên (BR-1).
   - Không trùng giờ với buổi của lớp mà Học viên đang có đăng ký Chờ thanh toán hoặc Đã đăng ký (BR-2).
   - Mỗi Học viên chỉ có một lớp của cùng một môn ở trạng thái đang học hoặc sắp học (BR-9).
-  - Chỗ được giữ từ lúc tạo đơn đến hết hạn đơn. Đơn hết hạn sau 15 phút, không làm mới (BR-3, BR-4, FR-3.1).
+  - Chỗ được giữ từ lúc tạo đơn đến hết hạn đơn. Đơn hết hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút), không làm mới (BR-3, BR-4, FR-3.1).
   - Lớp giá bằng 0 thì đăng ký thành công ngay, không tạo đơn (FR-3.9).
-  - Chính sách hoàn tiền khi hủy lớp trước khai giảng (mốc 24 giờ theo BR-5) được hiển thị trước khi xác nhận.
+  - Chính sách hoàn tiền khi hủy lớp trước khai giảng (mốc cấu hình `policy.member_cancel_refund_hours`, mặc định 24 giờ theo BR-5) được hiển thị trước khi xác nhận.
   - Đăng ký đồng thời không được vượt sĩ số (NFR-2).
   - Lễ tân cần quyền `enrollment.create`. Thu bằng QR cần `payment.qr`, thu tiền mặt cần `payment.cash`. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Đăng ký hộ được ghi nhật ký.
   - Lễ tân đăng ký hộ được cho cả tài khoản Chưa kích hoạt (FR-1.2).
