@@ -69,7 +69,7 @@
 - UC21: Tên thiết bị là duy nhất trong danh mục. Nhóm và đơn vị là văn bản ngắn, đơn vị tối đa 50 ký tự.
 - UC21: Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng.
 - UC21: Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng".
-- UC21: Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục.
+- UC21: Không có thao tác xóa phòng. Thiết bị trong danh mục chỉ được xóa mềm khi không còn gán trong phòng tập nào và chưa có phiếu báo hỏng liên quan (ghi nhật ký).
 - UC21: Gỡ môn khỏi phòng hoặc ngừng sử dụng phòng bị chặn (409) nếu phòng còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu) liên quan; Quản lý phải đổi phòng hoặc xử lý lịch trước qua UC30.
 - UC22: Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình.
 - UC22: Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng.
@@ -153,7 +153,7 @@
 - UC43: Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo.
 - UC43: Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh.
 - UC43: Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi.
-- UC44: Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Không có chức năng xóa kế hoạch.
+- UC44: Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Huấn luyện viên phụ trách được xóa mềm kế hoạch khi lớp chưa Kết thúc hoặc Đã hủy.
 - UC44: Bài tập AI đã duyệt được áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới lưu lịch sử (`D06`).
 - UC44: Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem.
 - UC45: "Thông tin cơ bản" của học viên gồm họ tên, mã thành viên, giới tính, năm sinh.
