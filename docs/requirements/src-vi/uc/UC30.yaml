@@ -62,7 +62,7 @@ rules:
   - Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục {{REF:gio-quy-dinh}}).
   - Quản lý vượt giới hạn trên khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.
   - Phòng mới phải phù hợp môn (BR-15) và chứa đủ sĩ số tối đa của lớp (BR-14). Không đạt thì chặn, trừ khi bật cờ khẩn cấp (FR-2.14).
-  - Không cho trùng phòng, trùng Huấn luyện viên, không đặt vào phòng đang bị chặn, kể cả khi bật cờ khẩn cấp (FR-2.5). Đổi giờ buổi học cũng kiểm tra giờ mở cửa trung tâm (FR-2.9), ngày nghỉ lễ (FR-2.8) và tự cập nhật lại ngày bắt đầu/kết thúc lớp nếu thay đổi.
+  - Không cho trùng phòng, trùng Huấn luyện viên, không đặt vào phòng đang bị chặn, kể cả khi bật cờ khẩn cấp (FR-2.5). Đổi giờ buổi học cũng kiểm tra giờ mở cửa trung tâm (FR-2.9), ngày nghỉ lễ (FR-2.8). Đổi giờ hoặc hủy buổi tự cập nhật lại ngày bắt đầu/kết thúc lớp theo các buổi chưa hủy còn lại.
   - Hủy buổi không tự sinh buổi bù và không phát sinh hoàn tiền (BR-5). Không cho hủy buổi hoạt động cuối cùng của lớp qua UC30 (phải dùng UC32).
   - Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Huấn luyện viên liên quan qua email và ứng dụng.
   - Hủy buổi, đổi giờ, đổi phòng được ghi nhật ký kèm cờ khẩn cấp và lý do.
