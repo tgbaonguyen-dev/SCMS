@@ -3,6 +3,7 @@ using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Services.Audit;
+using SCMS.Business.Services.Identity;
 using SCMS.Business.Services.Scheduling;
 using SCMS.Business.Services.Scheduling.Classes;
 using Xunit;
@@ -111,5 +112,33 @@ public class BaoConstraintsAndAiTests
         Assert.Contains("Session focus: RECOVERY", prompt);
         Assert.Contains("Requested exercise count: 7", prompt);
         Assert.Contains("Bơi sải 25m", prompt);
+    }
+
+    [Fact]
+    public void SettingRules_AcceptsMemberCancelRefundHours()
+    {
+        SettingRules.Validate("policy.member_cancel_refund_hours", "24");
+        SettingRules.Validate("policy.member_cancel_refund_hours", "0");
+        SettingRules.Validate("policy.member_cancel_refund_hours", "168");
+        Assert.Throws<ValidationException>(() => SettingRules.Validate("policy.member_cancel_refund_hours", "200"));
+        Assert.Throws<ValidationException>(() => SettingRules.Validate("policy.member_cancel_refund_hours", "-1"));
+    }
+
+    [Fact]
+    public void UpdateMemberValidator_RejectsUnsafeAvatarUrlSchemes()
+    {
+        DateOnly today = new(2026, 12, 14);
+        AuthInputValidator.Validate(
+            new UpdateManagedMemberRequest("Nguyễn Văn An", new DateOnly(1998, 5, 1), "MALE", null, "/uploads/avatars/an.jpg"),
+            today);
+        AuthInputValidator.Validate(
+            new UpdateManagedMemberRequest("Nguyễn Văn An", new DateOnly(1998, 5, 1), "MALE", null, "https://cdn.kinetra.vn/avatars/an.jpg"),
+            today);
+        Assert.Throws<ValidationException>(() => AuthInputValidator.Validate(
+            new UpdateManagedMemberRequest("Nguyễn Văn An", new DateOnly(1998, 5, 1), "MALE", null, "javascript:alert(1)"),
+            today));
+        Assert.Throws<ValidationException>(() => AuthInputValidator.Validate(
+            new UpdateManagedMemberRequest("Nguyễn Văn An", new DateOnly(1998, 5, 1), "MALE", null, "http://insecure.example.com/a.jpg"),
+            today));
     }
 }

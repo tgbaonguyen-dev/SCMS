@@ -37,7 +37,6 @@ public class ProfilesController : ControllerBase
 
     [HttpGet("coaches/me/profile")]
     [Authorize(Roles = RoleCodes.Coach)]
-    [RequirePermission("coach_profile.edit_own")]
     public async Task<ActionResult<CoachProfileDto>> GetMyCoachProfile(CancellationToken ct)
     {
         return Ok(await _profileService.GetMyCoachProfileAsync(ct));

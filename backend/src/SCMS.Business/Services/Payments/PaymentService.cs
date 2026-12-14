@@ -913,6 +913,7 @@ public class PaymentService : IPaymentService
             if (target.Price > payment.Amount)
             {
                 string orderCode = await GenerateUniqueOrderCodeAsync(ct);
+                int orderExpiryMinutes = await GetOrderExpiryMinutesAsync(ct);
                 replacement.Status = EnrollmentStatuses.PendingPayment;
                 var difference = new Order
                 {
@@ -924,7 +925,7 @@ public class PaymentService : IPaymentService
                     SourceOrder = order,
                     Amount = target.Price - payment.Amount,
                     Status = OrderStatuses.Pending,
-                    ExpiresAt = now.AddMinutes(15),
+                    ExpiresAt = now.AddMinutes(orderExpiryMinutes),
                     CreatedBy = _currentUser.UserId,
                     CreatedAt = now
                 };
@@ -1117,6 +1118,45 @@ public class PaymentService : IPaymentService
         await _unitOfWork.SaveChangesAsync(ct);
         return new RefundDto(refund.Id, request.SourceType, request.SourceId, refund.Amount,
             refund.TransferDate, refund.ReferenceCode, refund.RecordedBy, refund.CreatedAt);
+    }
+
+    public async Task<PagedResult<RefundHistoryItemDto>> GetRefundsAsync(
+        DateOnly? fromDate, DateOnly? toDate, string? sourceType,
+        int? page, int? pageSize, CancellationToken ct = default)
+    {
+        await EnsureStaffPermissionAsync("refund.record", ct);
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+        {
+            throw new BusinessException("Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sourceType))
+        {
+            string norm = sourceType.Trim().ToUpperInvariant();
+            if (norm is not ("ORDER" or "PAYMENT" or "ENROLLMENT"))
+            {
+                throw new BusinessException("Loại nguồn hoàn tiền chỉ nhận ORDER, PAYMENT hoặc ENROLLMENT.");
+            }
+        }
+
+        var (normalizedPage, normalizedPageSize) = PaginationParams.Normalize(page, pageSize);
+        var (items, totalCount) = await _payments.GetRefundsAsync(
+            fromDate, toDate, sourceType, normalizedPage, normalizedPageSize, ct);
+        return new PagedResult<RefundHistoryItemDto>(
+            items.Select(RefundHistoryItemDto.From).ToList(),
+            normalizedPage,
+            normalizedPageSize,
+            totalCount);
+    }
+
+    private async Task<int> GetOrderExpiryMinutesAsync(CancellationToken ct)
+    {
+        Dictionary<string, string> settings = await _accounts.GetSettingsAsync(ct);
+        return settings.TryGetValue("payment.order_expiry_minutes", out string? raw) &&
+               int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes) &&
+               minutes >= 1
+            ? minutes
+            : 15;
     }
 
     private async Task<Class> ValidateClassForResolutionAsync(int memberId, int? classId,

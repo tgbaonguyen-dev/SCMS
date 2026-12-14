@@ -40,6 +40,9 @@ public interface IPaymentRepository
     Task<(IReadOnlyList<InvoiceReadModel> Items, int TotalCount)> GetInvoicesAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? keyword,
         int page, int pageSize, CancellationToken ct = default);
+    Task<(IReadOnlyList<RefundHistoryRow> Items, int TotalCount)> GetRefundsAsync(
+        DateOnly? fromDate, DateOnly? toDate, string? sourceType,
+        int page, int pageSize, CancellationToken ct = default);
     Task<int> NextInvoiceIdAsync(CancellationToken ct = default);
     void AddPayment(Payment payment);
     void AddInvoice(Invoice invoice);

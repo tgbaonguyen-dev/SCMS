@@ -109,7 +109,7 @@ public class TrainingExtendedController : ControllerBase
     }
 
     [HttpPost("members/{memberId:int}/body-measurements")]
-    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach)]
     [RequirePermission("health.record", AllowMember = true)]
     public async Task<ActionResult<BodyMeasurementDto>> CreateBodyMeasurement(
         int memberId,
@@ -121,7 +121,7 @@ public class TrainingExtendedController : ControllerBase
     }
 
     [HttpPut("body-measurements/{id:int}")]
-    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach)]
     [RequirePermission("health.record", AllowMember = true)]
     public async Task<ActionResult<BodyMeasurementDto>> UpdateBodyMeasurement(
         int id,
@@ -132,7 +132,7 @@ public class TrainingExtendedController : ControllerBase
     }
 
     [HttpDelete("body-measurements/{id:int}")]
-    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Coach)]
     [RequirePermission("health.record", AllowMember = true)]
     public async Task<IActionResult> DeleteBodyMeasurement(int id, CancellationToken ct)
     {

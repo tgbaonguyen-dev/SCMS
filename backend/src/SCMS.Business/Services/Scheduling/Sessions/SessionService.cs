@@ -74,15 +74,17 @@ public class SessionService : ISessionService
         DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
         DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
 
-        // UC34: Coaches with schedule.view_all can view the full center calendar; otherwise only their own sessions.
+        // D04: Coaches only ever see their own sessions (never other coaches' classes/rosters).
+        // Receptionists require schedule.view_all; Managers always see the full center calendar.
         int? effectiveCoachId = coachId;
         if (_currentUser.RoleCode == RoleCodes.Coach)
         {
-            bool canViewAll = await _permissionChecker.HasPermissionAsync("schedule.view_all", ct);
-            if (!canViewAll)
-            {
-                effectiveCoachId = _currentUser.UserId;
-            }
+            effectiveCoachId = _currentUser.UserId;
+        }
+        else if (_currentUser.RoleCode == RoleCodes.Receptionist &&
+                 !await _permissionChecker.HasPermissionAsync("schedule.view_all", ct))
+        {
+            throw new ForbiddenException("Bạn không có quyền xem lịch toàn trung tâm.");
         }
 
         IReadOnlyList<Session> sessions = await _sessionRepository.GetCalendarAsync(

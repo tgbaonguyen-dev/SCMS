@@ -268,9 +268,13 @@ public partial class ControllerAuthorizationTests :
                 new { enabledPermissionCodes = coachReduced });
 
             await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", coach, HttpStatusCode.Forbidden);
-            await AssertStatusAsync(HttpMethod.Get, "/api/sessions", coach, HttpStatusCode.Forbidden);
+            // D04: Coach always views only their own schedule regardless of schedule.view_all.
+            await AssertStatusAsync(HttpMethod.Get, "/api/sessions", coach, HttpStatusCode.OK);
             await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/reviews/summary", coach, HttpStatusCode.Forbidden);
-            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/profile", coach, HttpStatusCode.Forbidden);
+            // P1-15: Coach can always read their own profile; coach_profile.edit_own only gates PUT.
+            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/profile", coach, HttpStatusCode.OK);
+            await AssertStatusAsync(HttpMethod.Put, "/api/coaches/99999/profile", coach, HttpStatusCode.Forbidden,
+                new { bio = "Updated bio" });
 
             // Reset Coach defaults -> same JWT immediately regains 200.
             await AssertStatusAsync(HttpMethod.Post, "/api/permissions/roles/COACH/reset-defaults", manager, HttpStatusCode.OK);

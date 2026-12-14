@@ -128,6 +128,8 @@ if (enablePaymentJobs)
     builder.Services.AddHostedService<PaymentRecurringJobsHostedService>();
 }
 
+builder.Services.AddHostedService<CenterRecurringJobsHostedService>();
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -146,8 +148,6 @@ if (!app.Environment.IsDevelopment())
             app.Environment.EnvironmentName);
     }
 }
-
-app.RegisterCenterJobs();
 
 // One-time CLI helpers for Gemini File Search (100% C#):
 //   dotnet run --project backend/src/SCMS.Api -- --manage-knowledge

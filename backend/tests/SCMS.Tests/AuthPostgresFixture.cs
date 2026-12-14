@@ -30,9 +30,33 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
 
         var settings = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = $"{_schema},public" };
         _database = NpgsqlDataSource.Create(settings.ConnectionString);
-        await ExecuteAsync($"CREATE SCHEMA {_schema}");
         string schemaSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema.sql"));
-        await ExecuteAsync(schemaSql);
+        // D19: Serialize CREATE EXTENSION / schema bootstrap across parallel xUnit collections to avoid pg_extension_name_index 23505 races.
+        await using (NpgsqlConnection conn = await _database.OpenConnectionAsync())
+        {
+            await using (var lockCmd = new NpgsqlCommand("SELECT pg_advisory_lock(987654321)", conn))
+            {
+                await lockCmd.ExecuteNonQueryAsync();
+            }
+
+            try
+            {
+                await using (var createSchemaCmd = new NpgsqlCommand($"CREATE SCHEMA {_schema}", conn))
+                {
+                    await createSchemaCmd.ExecuteNonQueryAsync();
+                }
+
+                await using (var bootstrapCmd = new NpgsqlCommand(schemaSql, conn))
+                {
+                    await bootstrapCmd.ExecuteNonQueryAsync();
+                }
+            }
+            finally
+            {
+                await using var unlockCmd = new NpgsqlCommand("SELECT pg_advisory_unlock(987654321)", conn);
+                await unlockCmd.ExecuteNonQueryAsync();
+            }
+        }
 
         // UseSetting reaches Program as command-line arguments, which Program.cs re-adds after
         // User Secrets. Email registration reads Email:Mode while services are being registered,

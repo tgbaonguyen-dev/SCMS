@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Payments;
 using SCMS.Domain.Entities;
@@ -16,6 +17,18 @@ public sealed class RefundsController : ControllerBase
     public RefundsController(IPaymentService payments)
     {
         _payments = payments;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<PagedResult<RefundHistoryItemDto>>> GetAll(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] string? sourceType,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken ct)
+    {
+        return Ok(await _payments.GetRefundsAsync(fromDate, toDate, sourceType, page, pageSize, ct));
     }
 
     [HttpPost]
