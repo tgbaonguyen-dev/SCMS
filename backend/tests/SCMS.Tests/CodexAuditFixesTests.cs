@@ -144,6 +144,7 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         JsonElement row = queueJson.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == activeEnrollmentId);
         Assert.Equal(120000, row.GetProperty("receivedAmount").GetInt64());
         Assert.Equal("MEMBER_CANCELLED", row.GetProperty("reason").GetString());
+        Assert.Equal("CLASS", row.GetProperty("orderType").GetString());
 
         using var refund = await StaffRequestAsync(token, "/api/refunds", new
         {
@@ -360,6 +361,27 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         await _fixture.ExecuteAsync("UPDATE courses SET standard_sessions = 2 WHERE id = @id", ("id", g));
         using var blockedOpen = await StaffRequestAsync(token, $"/api/classes/{classId}/open", new { });
         Assert.Equal(HttpStatusCode.BadRequest, blockedOpen.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Uc10_DuplicateCheckInWithin30MinutesRequiresForceConfirmation()
+    {
+        const int g = 9600;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'uc10@test.local', 'Member UC10', 3);
+            """, ("g", g));
+
+        using var first = await StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10 });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        using var duplicate = await StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10 });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+
+        using var forced = await StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10, force = true });
+        Assert.Equal(HttpStatusCode.Created, forced.StatusCode);
     }
 
     private async Task SeedBaseAsync(int g)
