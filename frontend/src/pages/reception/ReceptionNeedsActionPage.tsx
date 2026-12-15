@@ -1,3 +1,5 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowRightLeft, Banknote, Check } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -27,6 +29,7 @@ import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface ReceptionNeedsActionPageProps {
+  showRefundHistory: boolean
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -74,11 +77,12 @@ function refundNoteFor(reason: string): string {
 }
 
 /**
- * Screen: R08 · Hàng đợi Cần xử lý (UC37, FR-3.6)
+ * Screen: R08 · Đối soát (UC37, FR-3.6)
  * Supports ACCEPT, TRANSFER_CLASS, and Record Refund (POST /api/refunds with referenceCode).
  * AC: Resolved items disappear immediately from the queue.
  */
 export function ReceptionNeedsActionPage({
+  showRefundHistory,
   onNavigate,
   onLoggedOut,
 }: ReceptionNeedsActionPageProps) {
@@ -86,6 +90,8 @@ export function ReceptionNeedsActionPage({
   const { hasPermission } = usePortalPermissionCheck()
   const canResolvePayment = hasPermission('payment.resolve')
   const canRecordRefund = hasPermission('refund.record')
+  const [page, setPage] = useState(1)
+  const [queueRevision, setQueueRevision] = useState(0)
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -114,7 +120,7 @@ export function ReceptionNeedsActionPage({
       setErrorMsg(null)
       try {
         const res = await getNeedsActionQueueApi(
-          { type: typeFilter || undefined, page: 1, pageSize: 50 },
+          { type: typeFilter || undefined, page, pageSize: MANAGEMENT_PAGE_SIZE },
           signal,
         )
         if (!signal?.aborted) {
@@ -123,13 +129,13 @@ export function ReceptionNeedsActionPage({
         }
       } catch (err) {
         if (!signal?.aborted) {
-          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải hàng đợi cần xử lý.')
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải hàng đợi đối soát.')
         }
       } finally {
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [typeFilter],
+    [typeFilter, page],
   )
 
   useEffect(() => {
@@ -141,11 +147,13 @@ export function ReceptionNeedsActionPage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadQueue])
+  }, [loadQueue, queueRevision])
 
   const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
     setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
     setTotalCount((c) => Math.max(0, c - 1))
+    if (items.length === 1 && page > 1) setPage(page - 1)
+    else if (totalCount > page * MANAGEMENT_PAGE_SIZE) setQueueRevision(value => value + 1)
   }
 
   const handleAccept = async (item: NeedsActionItemDto) => {
@@ -157,7 +165,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã chấp nhận đơn ${item.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
+        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi đối soát.',
       })
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể chấp nhận mục này.')
@@ -185,7 +193,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã chuyển lớp cho ${transferTarget.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
+        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi đối soát.',
       })
       setTransferTarget(null)
       setSelectedTargetClassId('')
@@ -231,7 +239,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
-        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi cần xử lý.`,
+        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi đối soát.`,
       })
       setRefundTarget(null)
       setRefundAmount('')
@@ -247,7 +255,7 @@ export function ReceptionNeedsActionPage({
   return (
     <ReceptionPortalLayout
       activeNav="needs-action"
-      title="Cần Xử Lý"
+      title="Đối Soát"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -267,7 +275,7 @@ export function ReceptionNeedsActionPage({
                   <button
                     key={chip.id || 'all'}
                     type="button"
-                    onClick={() => setTypeFilter(chip.id)}
+                    onClick={() => { setTypeFilter(chip.id); setPage(1) }}
                     className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                       active
                         ? 'border-brand-orange bg-brand-orange text-[#09090b]'
@@ -280,7 +288,7 @@ export function ReceptionNeedsActionPage({
               })}
             </div>
             <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">
-              Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ xử lý
+              Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ đối soát
             </span>
           </section>
         </motion.div>
@@ -289,7 +297,7 @@ export function ReceptionNeedsActionPage({
 
         {/* Queue List */}
         {isLoading ? (
-          <ListRowsSkeleton rows={4} label="Đang tải hàng đợi cần xử lý..." />
+          <ListRowsSkeleton rows={4} label="Đang tải hàng đợi đối soát..." />
         ) : items.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -298,7 +306,7 @@ export function ReceptionNeedsActionPage({
             className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-8 text-center backdrop-blur-md"
           >
             <p className="font-display text-[19px] font-bold text-emerald-400">
-              Không còn mục nào chờ xử lý
+              Không còn mục nào chờ đối soát
             </p>
             <p className="mt-[6px] font-sans text-[13px] text-text-muted">
               Tất cả trường hợp ngoại lệ thanh toán và hoàn tiền trong bộ lọc đã được giải quyết.
@@ -410,8 +418,14 @@ export function ReceptionNeedsActionPage({
           </div>
         )}
 
+        {!isLoading && totalCount > 0 && (
+          <nav aria-label="Phân trang hàng đợi đối soát">
+            <ManagementPagination page={page} totalCount={totalCount} onPage={setPage} />
+          </nav>
+        )}
+
         {/* Recorded refunds: separate from the queue above, which only holds refunds still waiting to be recorded. */}
-        {canRecordRefund && (
+        {showRefundHistory && canRecordRefund && (
           <RefundHistoryPanel
             refreshKey={historyRefreshKey}
             description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."

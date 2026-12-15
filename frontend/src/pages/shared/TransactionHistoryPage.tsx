@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { RefundHistoryPanel } from '@/features/payments/components/RefundHistoryPanel'
 import { getTransactionHistory, type TransactionHistoryFilters, type TransactionHistoryItem } from '@/features/payments/api/paymentsApi'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -124,7 +125,7 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
   }
 
   return (
-    <Layout activeNav="transactions" title="Lịch Sử Giao Dịch"
+    <Layout activeNav="transactions" title={manager ? 'Lịch Sử Giao Dịch & Hoàn Tiền' : 'Lịch Sử Giao Dịch'}
       subtitle={manager ? 'Giao dịch VietQR và tiền mặt của toàn trung tâm.' : 'Giao dịch VietQR và tiền mặt của bạn.'}
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
       {manager && <form className="mb-4 flex flex-wrap items-end gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md" onSubmit={applyFilters}>
@@ -179,6 +180,12 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
         }) : <ManagementTableState columns={headers.length} resource={resource} onRetry={retry}
           empty="Chưa có giao dịch." unavailable="Chưa thể tải lịch sử giao dịch." />}
       </ManagementTable>
+      {manager && (
+        <RefundHistoryPanel
+          className="mt-5"
+          description="Lọc theo ngày chuyển tiền hoàn và nguồn hoàn tiền. Các khoản chờ hoàn nằm ở mục Đối soát."
+        />
+      )}
       {detail && <HistoryDetail item={detail} manager={manager} onClose={() => setDetail(undefined)} />}
     </Layout>
   )

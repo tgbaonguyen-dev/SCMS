@@ -13,6 +13,7 @@ async function readHistory(page: Page, open: () => Promise<unknown>) {
   expect(result.status()).toBe(200)
   const query = new URL(result.url()).searchParams
   expect([...query.keys()].sort()).toEqual(['page', 'pageSize'])
+  expect(query.get('pageSize')).toBe('5')
   const data = await result.json() as {
     items: {
       orderCode: string; transactionCode: string | null; method: string
@@ -50,7 +51,8 @@ test('real history matches each signed-in member and the manager can see both', 
       const path = account.homePath + '/transactions'
       const group = account.homePath === '/member' ? 'Gói & Thanh Toán' : 'Tài Chính'
       await page.getByRole('button', { name: 'Mục ' + group }).click()
-      let data = await readHistory(page, () => page.getByRole('button', { name: 'Lịch Sử Giao Dịch', exact: true }).click())
+      const label = account.homePath === '/manager' ? 'Lịch Sử Giao Dịch & Hoàn Tiền' : 'Lịch Sử Giao Dịch'
+      let data = await readHistory(page, () => page.getByRole('button', { name: label, exact: true }).click())
       await expect(page).toHaveURL(new RegExp(path + '$'))
       const orders = new Set(data.items.map(item => item.orderCode))
       let count = data.items.length
@@ -87,7 +89,7 @@ test('mobile history recovers from an error and renders empty and unpaid states'
       orderCode: 'DH00000007', transactionCode: null, method: 'VIETQR', amount: 20000,
       qrCreatedAt: '2026-12-06T17:23:00Z', paidAt: null, status: 'CANCELLED',
     }]
-    return route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 20 } })
+    return route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 5 } })
   })
   await page.goto('/member/transactions')
   await expect(page.getByRole('alert')).toContainText('Tạm thời gián đoạn.')
@@ -126,7 +128,7 @@ for (const role of ['manager', 'member'] as const) {
         orderCode: status, method: 'VIETQR', status, amount: 20000,
         transactionCode: null, qrCreatedAt: null, paidAt: null,
       })),
-      page: 1, pageSize: 20, totalCount: 2,
+      page: 1, pageSize: 5, totalCount: 2,
     } }))
     await loginViaUi(page, account)
     await page.goto(account.homePath + '/transactions')
@@ -143,7 +145,7 @@ test('manager filters refunded transactions and views the member and provider re
       ? [{ orderId: 7, orderCode: 'DH000007', orderCreatedAt: '2026-12-06T17:20:00Z', memberName: 'Nguyễn An', memberCode: 'M000009',
           amount: 20000, method: 'VIETQR', status: 'REFUNDED', transactionCode: 'TX07', providerTxnId: 'PAYOS07',
           qrCreatedAt: '2026-12-06T17:21:00Z', paidAt: '2026-12-06T17:23:00Z' }] : []
-    return route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 20 } })
+    return route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 5 } })
   })
   await page.goto('/manager/transactions')
   await page.getByLabel('Tìm giao dịch').fill('M000009')
