@@ -14,6 +14,9 @@ import { useToast } from '@/hooks/useToast'
 import { formatVnd, formatVndInput, parseVndInput } from '@/utils/currency'
 import { stripRuleCodes } from '@/utils/uiCopy'
 
+/** The backend validator (CashPaymentRequestValidator) allows at most 150 characters for the collection note. */
+export const CASH_NOTE_MAX_LENGTH = 150
+
 /** An order that already exists, or a draft that `prepareOrder` turns into one when the cash is confirmed. */
 export type CashCollectionOrder = Pick<ReceptionOrderDto, 'memberName' | 'memberCode' | 'itemName' | 'amount'> &
   Partial<Pick<ReceptionOrderDto, 'id' | 'orderCode'>>
@@ -67,6 +70,12 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
       setErrorMsg('Số tiền khách đưa phải lớn hơn hoặc bằng số tiền phải thu.')
       return
     }
+    // The note is sent trimmed, so the trimmed length is what the server validates.
+    const trimmedNote = note.trim()
+    if (trimmedNote.length > CASH_NOTE_MAX_LENGTH) {
+      setErrorMsg(`Ghi chú thu tiền tối đa ${CASH_NOTE_MAX_LENGTH} ký tự.`)
+      return
+    }
     setIsSubmitting(true)
     setErrorMsg(null)
     try {
@@ -79,7 +88,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
       }
       const res = await collectCashOrderApi(id, {
         amountReceived,
-        note: note.trim() || undefined,
+        note: trimmedNote || undefined,
       })
       setResult(res)
       onCollected(res)
@@ -202,15 +211,24 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
             </div>
 
             <label className="flex flex-col gap-[6px]">
-              <span className="font-sans text-[12px] font-medium text-text-secondary">
-                Ghi chú thu tiền (không bắt buộc)
+              <span className="flex items-baseline justify-between gap-2 font-sans text-[12px] font-medium text-text-secondary">
+                <span>Ghi chú thu tiền (không bắt buộc)</span>
+                <span
+                  data-testid="cash-note-counter"
+                  className={`tabular-nums ${note.trim().length > CASH_NOTE_MAX_LENGTH ? 'text-rose-300' : 'text-text-muted'}`}
+                >
+                  {note.length}/{CASH_NOTE_MAX_LENGTH}
+                </span>
               </span>
               <input
                 type="text"
-                maxLength={250}
+                maxLength={CASH_NOTE_MAX_LENGTH}
                 value={note}
                 disabled={isSubmitting}
-                onChange={(e) => setNote(e.target.value)}
+                onChange={(e) => {
+                  setNote(e.target.value)
+                  setErrorMsg(null)
+                }}
                 placeholder="Ví dụ: Khách thanh toán đủ tại quầy sáng..."
                 className="h-[40px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
