@@ -6,10 +6,8 @@ export { displayDate, gridIndex, parseIso }
 /**
  * Interaction helper for the shared `DatePicker` (`src/components/ui/DatePicker.tsx`).
  *
- * The control is NOT an `<input type="date">`: the trigger is a button that shows `dd/mm/yyyy` (or the placeholder), and the
- * value is chosen in a popover (portal) with a month grid. `fill('2026-12-10')` therefore cannot work, and `fill()` on the
- * trigger fails. Dates are given as ISO `YYYY-MM-DD` calendar dates (no time zone is involved: the helper never builds a
- * `Date` from the browser clock, so the Asia/Ho_Chi_Minh business date a test computes is exactly what is picked).
+ * The labelled text field displays dd/mm/yyyy. The adjacent calendar button opens a popup.
+ * Helpers take the field locator and ISO YYYY-MM-DD calendar dates, independent of the browser time zone.
  *
  * What the helper does, always through the real UI:
  *   1. open the popover of THIS trigger (found through `aria-controls`, so several pickers on a page never mix up);
@@ -34,7 +32,12 @@ export function datePickerTrigger(scope: Locator | import('@playwright/test').Pa
   return scope.getByLabel(label)
 }
 
-async function openPopover(trigger: Locator, settings: DatePickerSettings): Promise<Locator> {
+function calendarButton(field: Locator) {
+  return field.locator('..').getByRole('button', { name: 'Mở lịch', exact: true })
+}
+
+async function openPopover(field: Locator, settings: DatePickerSettings): Promise<Locator> {
+  const trigger = calendarButton(field)
   const timeout = settings.timeout
   await expect(trigger, 'the date picker must be visible').toBeVisible({ timeout })
   await expect(trigger, 'the date picker must be editable (enabled)').toBeEnabled({ timeout })
@@ -48,7 +51,8 @@ async function openPopover(trigger: Locator, settings: DatePickerSettings): Prom
   return popup
 }
 
-async function closePopover(trigger: Locator, settings: DatePickerSettings): Promise<void> {
+async function closePopover(field: Locator, settings: DatePickerSettings): Promise<void> {
+  const trigger = calendarButton(field)
   if ((await trigger.getAttribute('aria-expanded')) === 'true') {
     await trigger.page().keyboard.press('Escape')
   }
@@ -121,8 +125,8 @@ export async function pickDate(trigger: Locator, iso: string, settings: DatePick
     throw new Error(`${displayDate(iso)} is disabled in the date picker (outside its allowed range) and cannot be chosen.`)
   }
   await cell.click({ timeout: settings.timeout })
-  await expect(trigger, 'the date picker popover must close after choosing').toHaveAttribute('aria-expanded', 'false', { timeout: settings.timeout })
-  await expect(trigger, `the date picker must now show ${displayDate(iso)}`).toContainText(displayDate(iso), { timeout: settings.timeout })
+  await expect(calendarButton(trigger), 'the date picker popover must close after choosing').toHaveAttribute('aria-expanded', 'false', { timeout: settings.timeout })
+  await expect(trigger, `the date picker must now show ${displayDate(iso)}`).toHaveValue(displayDate(iso), { timeout: settings.timeout })
 }
 
 /** Assert that `iso` is shown as disabled by the picker (opens, inspects, closes; the value is not changed). */
@@ -150,14 +154,14 @@ export async function expectDateEnabled(trigger: Locator, iso: string, settings:
 /** Assert the picker shows `iso` (as `dd/mm/yyyy`), or the placeholder when `iso` is `''`. */
 export async function expectDateValue(trigger: Locator, iso: string, settings: DatePickerSettings = {}): Promise<void> {
   if (iso === '') {
-    await expect(trigger).toContainText('dd/mm/yyyy', { timeout: settings.timeout })
+    await expect(trigger).toHaveValue('', { timeout: settings.timeout })
     return
   }
-  await expect(trigger).toContainText(displayDate(iso), { timeout: settings.timeout })
+  await expect(trigger).toHaveValue(displayDate(iso), { timeout: settings.timeout })
 }
 
 /** Clear an optional date through the picker's own "Xóa ngày" control and prove the placeholder is back. */
 export async function clearDate(trigger: Locator, settings: DatePickerSettings = {}): Promise<void> {
-  await trigger.getByRole('button', { name: 'Xóa ngày' }).click({ timeout: settings.timeout })
+  await trigger.locator('..').getByRole('button', { name: 'Xóa ngày' }).click({ timeout: settings.timeout })
   await expectDateValue(trigger, '', settings)
 }

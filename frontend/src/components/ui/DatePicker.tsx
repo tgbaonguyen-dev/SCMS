@@ -1,6 +1,7 @@
-import { useMemo, useState, type AriaAttributes, type MouseEvent } from 'react'
+import { useId, useMemo, useState, type AriaAttributes, type MouseEvent } from 'react'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { maskVnDateInput, vnDisplayToIsoDate } from '@/utils/date'
 import { cn } from '@/utils/cn'
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
@@ -161,6 +162,9 @@ export function DatePicker({
 }: DatePickerProps) {
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? '')
   const currentValue = value !== undefined ? value : uncontrolledValue
+  const [draft, setDraft] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const errorId = useId()
   const [open, setOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'days' | 'years'>('days')
 
@@ -183,6 +187,7 @@ export function DatePicker({
   }
 
   const emitChange = (nextIso: string) => {
+    setDraft(null)
     if (value === undefined) {
       setUncontrolledValue(nextIso)
     }
@@ -235,51 +240,88 @@ export function DatePicker({
 
   const todayDisabled = Boolean((min && todayIso < min) || (max && todayIso > max))
   const displayValue = formatDisplayVn(currentValue)
+  const text = draft ?? displayValue
+  const typedIso = vnDisplayToIsoDate(text)
+  const error = !text || disabled || readOnly ? ''
+    : !typedIso ? 'Nhập ngày hợp lệ theo định dạng dd/mm/yyyy.'
+    : min && typedIso < min ? 'Chọn ngày từ ' + formatDisplayVn(min) + '.'
+    : max && typedIso > max ? 'Chọn ngày đến ' + formatDisplayVn(max) + '.'
+    : ''
+  const showError = Boolean(error && (!editing || text.length === 10))
 
   return (
     <BasePopover.Root open={open} onOpenChange={handleOpenChange} modal={false}>
-      <BasePopover.Trigger
-        id={id}
-        type="button"
-        title={title}
-        disabled={disabled}
-        data-testid={dataTestId}
-        {...ariaProps}
+      <span
         className={cn(
-          'min-h-10 min-w-0 px-3 py-2 text-sm',
+          'inline-flex min-h-10 min-w-0 items-center gap-1 rounded-[7px] border border-white/10 bg-[#111113] px-3 py-2 text-sm text-text-primary transition-colors hover:border-white/20 focus-within:border-brand-orange focus-within:ring-2 focus-within:ring-brand-orange/20',
           className,
-          'group inline-flex cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-white/[0.1] bg-[#111113] text-left font-sans text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-white/[0.2] hover:bg-[#161619] focus:border-brand-orange/80 focus:outline-none focus-visible:border-brand-orange/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/20 data-[popup-open]:border-brand-orange/75 data-[popup-open]:bg-[#161619] data-[popup-open]:ring-2 data-[popup-open]:ring-brand-orange/15 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-danger',
+          disabled && 'cursor-not-allowed opacity-50',
+          (showError || ariaProps['aria-invalid'] === true) && 'border-status-danger',
         )}
       >
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate tabular-nums',
-            displayValue ? 'text-text-primary' : 'text-text-muted',
-          )}
+        <input
+          {...ariaProps}
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={placeholder}
+          value={text}
+          title={title}
+          disabled={disabled}
+          readOnly={readOnly}
+          required={required}
+          data-testid={dataTestId}
+          aria-invalid={showError || ariaProps['aria-invalid']}
+          aria-describedby={showError ? errorId : ariaProps['aria-describedby']}
+          ref={(input) => { input?.setCustomValidity(error) }}
+          className="w-[10ch] min-w-0 flex-1 bg-transparent text-left tabular-nums outline-none placeholder:text-text-muted disabled:cursor-not-allowed"
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
+          onChange={(event) => {
+            const raw = event.currentTarget.value
+            const next = parseIsoDate(raw) ? formatDisplayVn(raw) : maskVnDateInput(raw)
+            const iso = vnDisplayToIsoDate(next)
+            if (!next) emitChange('')
+            else if (iso && (!min || iso >= min) && (!max || iso <= max)) emitChange(iso)
+            else setDraft(next)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && draft !== null) {
+              event.preventDefault()
+              event.stopPropagation()
+              setDraft(null)
+            } else if (event.key === 'ArrowDown' && event.altKey) {
+              event.preventDefault()
+              handleOpenChange(true)
+            } else if (event.key === 'Enter' && error) {
+              event.preventDefault()
+              event.currentTarget.reportValidity()
+            }
+          }}
+        />
+        {!required && !disabled && !readOnly && text && (
+          <button
+            type="button"
+            aria-label="Xóa ngày"
+            onClick={handleClear}
+            className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-text-muted hover:bg-white/10 hover:text-text-primary"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        )}
+        <BasePopover.Trigger
+          type="button"
+          disabled={disabled || readOnly}
+          aria-label="Mở lịch"
+          title="Mở lịch"
+          className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-text-muted hover:text-brand-orange focus-visible:outline-brand-orange disabled:cursor-not-allowed data-[popup-open]:text-brand-orange"
         >
-          {displayValue || placeholder}
-        </span>
-
-        <span className="flex shrink-0 items-center gap-1">
-          {!required && !disabled && !readOnly && currentValue && (
-            <span
-              role="button"
-              tabIndex={-1}
-              aria-label="Xóa ngày"
-              onClick={handleClear}
-              className="inline-flex size-5 items-center justify-center rounded-[4px] text-text-muted transition-colors hover:bg-white/[0.08] hover:text-text-primary"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </span>
-          )}
-          <Calendar
-            className="size-4 text-text-muted transition-colors group-hover:text-text-secondary group-data-[popup-open]:text-brand-orange"
-            aria-hidden="true"
-          />
-        </span>
-      </BasePopover.Trigger>
-
-      {name && <input type="hidden" name={name} value={currentValue} />}
+          <Calendar className="size-4" aria-hidden="true" />
+        </BasePopover.Trigger>
+      </span>
+      {showError && <span id={errorId} role="alert" className="block text-xs text-status-danger">{error}</span>}
+      {name && <input type="hidden" name={name} value={error ? '' : currentValue} disabled={disabled} />}
 
       <BasePopover.Portal>
         <BasePopover.Positioner
