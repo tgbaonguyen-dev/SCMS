@@ -50,6 +50,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
+import { resolveUploadedImageUrl } from '@/lib/uploads/imageUpload'
 import {
   addDaysIso,
   formatDateTimeVn,
@@ -91,8 +92,42 @@ interface AttendanceDraftRow {
   memberId: number
   memberName: string
   memberCode: string
+  avatarUrl?: string | null
   /** null = not marked yet (the backend has no record for this member). */
   status: AttendanceStatusValue | null
+}
+
+function getMemberInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'HV'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase()
+}
+
+function AttendanceMemberAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const resolved = avatarUrl?.trim() ? (resolveUploadedImageUrl(avatarUrl.trim()) ?? '') : ''
+  const showImage = Boolean(resolved) && failedUrl !== resolved
+
+  if (showImage) {
+    return (
+      <img
+        src={resolved}
+        alt=""
+        onError={() => setFailedUrl(resolved)}
+        className="h-9 w-9 shrink-0 rounded-full border border-white/[0.1] object-cover"
+      />
+    )
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] font-display text-[12px] font-bold tracking-wide text-text-secondary"
+    >
+      {getMemberInitials(name)}
+    </span>
+  )
 }
 
 interface ResultDraftRow {
@@ -365,6 +400,7 @@ export function SessionTrainingWorkspacePage({
           memberId: item.memberId,
           memberName: item.memberName ?? `Học viên #${item.memberId}`,
           memberCode: item.memberCode ?? `HV-${item.memberId}`,
+          avatarUrl: item.avatarUrl ?? null,
           status:
             item.status === 'PRESENT' || item.status === 'LATE' || item.status === 'ABSENT'
               ? item.status
@@ -858,8 +894,13 @@ export function SessionTrainingWorkspacePage({
                       {attendanceRows.map((row, idx) => (
                         <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
                           <td className="px-4 py-3">
-                            <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
-                            <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
+                            <div className="flex items-center gap-3">
+                              <AttendanceMemberAvatar name={row.memberName} avatarUrl={row.avatarUrl} />
+                              <div className="min-w-0">
+                                <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
+                                <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
+                              </div>
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">

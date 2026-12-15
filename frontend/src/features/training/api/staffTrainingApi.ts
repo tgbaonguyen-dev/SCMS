@@ -52,6 +52,7 @@ export interface SessionAttendanceItemDto {
   memberId: number
   memberName: string
   memberCode?: string | null
+  avatarUrl?: string | null
   status?: 'PRESENT' | 'LATE' | 'ABSENT' | string | null
   recordedAt?: string | null
 }

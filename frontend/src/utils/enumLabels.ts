@@ -230,6 +230,8 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
     TICKET_RESOLVED: 'Phiếu đã hoàn tất',
     REFUND_COMPLETED: 'Hoàn tiền hoàn tất',
     LOW_ENROLLMENT: 'Cảnh báo ít học viên',
+    AI_RECOMMENDATION_DONE: 'Gợi ý bài tập AI đã xong',
+    AI_RECOMMENDATION_FAILED: 'Gợi ý bài tập AI thất bại',
     SYSTEM: 'Hệ thống',
     GENERAL: 'Thông báo chung',
   }
