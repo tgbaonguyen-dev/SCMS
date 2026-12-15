@@ -85,6 +85,7 @@ const ENTITY_OPTIONS = [
   { value: '', label: 'Tất cả đối tượng' },
   { value: 'SystemSetting', label: 'Cấu hình hệ thống' },
   { value: 'ORDER', label: 'Đơn hàng' },
+  { value: 'PAYMENT', label: 'Giao dịch thanh toán' },
   { value: 'SESSION', label: 'Buổi học' },
   { value: 'User', label: 'Tài khoản' },
   { value: 'Member', label: 'Học viên' },
