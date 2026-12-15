@@ -161,6 +161,8 @@ export function mapMembershipPreviewDtoToUi(
   dto: BackendMembershipPreviewResponse,
   hasActiveOrQueued: boolean,
 ): MembershipCheckoutPreview {
+  // The cap is the configured membership.max_remaining_days the server reports with the preview; 180 only when absent.
+  const capDays = dto.maxRemainingDays ?? 180
   return {
     // The preview price is the one the server will charge; the listed plan may be older.
     plan: { ...plan, priceVnd: dto.price },
@@ -168,9 +170,9 @@ export function mapMembershipPreviewDtoToUi(
     startDateIso: dto.startDate,
     endDateIso: dto.endDate,
     totalRemainingDaysAfter: dto.totalRemainingDays,
-    capDays: 180,
+    capDays,
     exceedsCap: dto.exceeds180DayCap,
-    maxAllowedDays: Math.max(0, 180 - Math.max(0, dto.totalRemainingDays - plan.durationDays)),
+    maxAllowedDays: Math.max(0, capDays - Math.max(0, dto.totalRemainingDays - plan.durationDays)),
   }
 }
 

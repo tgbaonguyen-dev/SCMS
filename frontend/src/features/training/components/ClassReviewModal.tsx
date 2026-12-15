@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { CLASS_REVIEW_NOTES } from '@/features/policy/centerPolicy'
 import { Button } from '@/components/ui/Button'
 
 export interface SubmittedReviewData {
@@ -135,7 +136,7 @@ export function ClassReviewModal({
           <InlineBanner
             variant="warning"
             title="Đã hết thời gian đánh giá lớp này"
-            description="Đánh giá chỉ mở trong vòng 14 ngày sau khi lớp kết thúc."
+            description="Đánh giá chỉ mở trong thời hạn quy định sau khi lớp kết thúc (mặc định 14 ngày)."
           />
         ) : null}
 
@@ -174,11 +175,21 @@ export function ClassReviewModal({
             />
           </div>
 
-          <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
-            {isReadOnly
-              ? 'Đánh giá này đã được lưu ở chế độ chỉ xem. Danh tính của bạn được ẩn hoàn toàn với Huấn luyện viên.'
-              : `Lưu ý: Đánh giá đã gửi không thể sửa lại. Còn ${daysLeftToReview} ngày để gửi đánh giá.`}
-          </p>
+          <div
+            data-testid="class-review-notes"
+            className="flex flex-col gap-1 font-sans text-[12px] leading-[1.5] text-text-muted"
+          >
+            <p className="font-medium text-text-secondary">
+              {isReadOnly
+                ? 'Đánh giá này đã được lưu ở chế độ chỉ xem và không thể sửa lại.'
+                : `Đánh giá đã gửi không thể sửa lại. Còn ${daysLeftToReview} ngày để gửi đánh giá.`}
+            </p>
+            <ul className="list-disc space-y-0.5 pl-4">
+              {CLASS_REVIEW_NOTES.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </div>
 
           <div className="flex items-center justify-end gap-3 pt-1">
             <Button type="button" variant="secondary" onClick={onClose}>

@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
+import { CenterPolicyModal } from '@/features/policy/components/CenterPolicyModal'
 import { RegistrationFields } from '@/features/auth/components/RegistrationFields'
 import { ROUTES } from '@/config/routes'
 import { completeRegisterApi, sendOtpApi } from '@/features/auth/api/authApi'
@@ -62,6 +63,10 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
   })
   const [passwordErrors, setPasswordErrors] = useState<SetPasswordErrors>({})
   const [aiConsent, setAiConsent] = useState(false)
+  // Required agreement to the rules and data privacy policy. The backend does not store it (no policy version or time).
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [termsError, setTermsError] = useState<string>()
+  const [policyOpen, setPolicyOpen] = useState(false)
   const [step3Banner, setStep3Banner] = useState<LoginBannerState | null>(null)
   const [isCompleting, setIsCompleting] = useState(false)
 
@@ -174,6 +179,12 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
 
     if (!infoValues.gender) return
 
+    if (!termsAccepted) {
+      setTermsError('Vui lòng đồng ý với Quy định và chính sách bảo mật dữ liệu để tiếp tục.')
+      return
+    }
+
+    setTermsError(undefined)
     setPasswordErrors({})
     setIsCompleting(true)
 
@@ -210,6 +221,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       setIsCompleting(false)
     }
   }, [
+    termsAccepted,
     aiConsent,
     infoValues,
     normalizedEmail,
@@ -229,6 +241,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         : { label: 'Quay lại', action: () => setStep(1) }
 
   return (
+    <>
     <AuthCardLayout topRightLabel={topRightConfig.label} onTopRightClick={topRightConfig.action}>
       {step === 1 && (
         <form
@@ -313,7 +326,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
           subtitleSuffix="đã xác minh thành công. Thiết lập mật khẩu để hoàn tất đăng ký."
           submitLabel="HOÀN TẤT ĐĂNG KÝ"
           loadingLabel="ĐANG TẠO TÀI KHOẢN..."
-          footerNote="Bằng việc đăng ký, bạn đồng ý với Điều khoản sử dụng của Kinetra."
+          footerNote="Đăng ký bằng Email đã xác minh. Bạn có thể xem lại Quy định và chính sách trung tâm ở chân trang website."
           values={passwordValues}
           fieldErrors={passwordErrors}
           banner={step3Banner}
@@ -321,6 +334,14 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
           showAiConsent
           aiConsent={aiConsent}
           onAiConsentChange={setAiConsent}
+          showTerms
+          termsAccepted={termsAccepted}
+          termsError={termsError}
+          onTermsChange={(checked) => {
+            setTermsAccepted(checked)
+            if (checked) setTermsError(undefined)
+          }}
+          onOpenPolicy={() => setPolicyOpen(true)}
           onFieldChange={handlePasswordChange}
           onSubmit={() => {
             void handleStep3Submit()
@@ -328,5 +349,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         />
       )}
     </AuthCardLayout>
+      <CenterPolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
+    </>
   )
 }

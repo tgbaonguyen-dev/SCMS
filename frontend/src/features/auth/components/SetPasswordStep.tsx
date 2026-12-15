@@ -8,6 +8,7 @@ import type {
   SetPasswordValues,
 } from '../types/auth.types'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { AI_ANONYMIZATION_NOTE } from '@/features/policy/centerPolicy'
 
 export interface SetPasswordStepProps {
   email: string
@@ -24,6 +25,12 @@ export interface SetPasswordStepProps {
   showAiConsent?: boolean
   aiConsent?: boolean
   onAiConsentChange?: (checked: boolean) => void
+  /** Registration only: required agreement to the center rules and data privacy policy. */
+  showTerms?: boolean
+  termsAccepted?: boolean
+  termsError?: string
+  onTermsChange?: (checked: boolean) => void
+  onOpenPolicy?: () => void
   onFieldChange: (field: keyof SetPasswordValues, value: string) => void
   onSubmit: () => void
 }
@@ -46,6 +53,11 @@ export function SetPasswordStep({
   showAiConsent = false,
   aiConsent = false,
   onAiConsentChange,
+  showTerms = false,
+  termsAccepted = false,
+  termsError,
+  onTermsChange,
+  onOpenPolicy,
   onFieldChange,
   onSubmit,
 }: SetPasswordStepProps) {
@@ -107,20 +119,62 @@ export function SetPasswordStep({
         onChange={(event) => onFieldChange('confirmPassword', event.target.value)}
       />
 
+      {showTerms && (
+        <div className="flex flex-col gap-[6px]">
+          <label className="flex cursor-pointer items-start gap-[10px] font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
+            <Checkbox
+              checked={termsAccepted}
+              disabled={isSubmitting}
+              required
+              aria-invalid={Boolean(termsError)}
+              aria-describedby={termsError ? 'register-terms-error' : undefined}
+              data-testid="register-terms-checkbox"
+              onChange={(event) => onTermsChange?.(event.target.checked)}
+              className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
+            />
+            <span>
+              Tôi đã đọc và đồng ý với{' '}
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault()
+                  onOpenPolicy?.()
+                }}
+                className="cursor-pointer text-brand-orange underline underline-offset-2"
+              >
+                Quy định và chính sách bảo mật dữ liệu
+              </button>{' '}
+              của trung tâm. <span className="text-brand-orange">*</span>
+            </span>
+          </label>
+          {termsError && (
+            <p id="register-terms-error" role="alert" className="font-sans text-[12px] font-medium text-status-danger">
+              {termsError}
+            </p>
+          )}
+        </div>
+      )}
+
       {showAiConsent && (
-        <label className="flex cursor-pointer items-start gap-[10px] font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
-          <Checkbox
- 
- checked={aiConsent}
- disabled={isSubmitting}
- onChange={(event) => onAiConsentChange?.(event.target.checked)}
- className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
- />
-          <span>
-            Tôi đồng ý cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý bài tập AI (có thể đổi
-            sau trong hồ sơ).
-          </span>
-        </label>
+        <div className="flex flex-col gap-[6px]">
+          <label className="flex cursor-pointer items-start gap-[10px] font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
+            <Checkbox
+              checked={aiConsent}
+              disabled={isSubmitting}
+              aria-describedby="register-ai-note"
+              data-testid="register-ai-consent-checkbox"
+              onChange={(event) => onAiConsentChange?.(event.target.checked)}
+              className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
+            />
+            <span>
+              Tôi đồng ý cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý bài tập AI (không bắt buộc, có thể
+              đổi sau trong hồ sơ).
+            </span>
+          </label>
+          <p id="register-ai-note" className="pl-[26px] font-sans text-[12px] leading-[1.55] text-text-muted">
+            {AI_ANONYMIZATION_NOTE}
+          </p>
+        </div>
       )}
 
       <Button

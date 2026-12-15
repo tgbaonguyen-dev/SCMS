@@ -1,3 +1,4 @@
+import { cancelRefundPolicyLines } from '@/features/policy/centerPolicy'
 import { ENROLLMENT_STATUS_META, getEnumMeta, type EnumBadgeTone } from '@/utils/enumLabels'
 
 /**
@@ -7,12 +8,7 @@ import { ENROLLMENT_STATUS_META, getEnumMeta, type EnumBadgeTone } from '@/utils
  * which only the Manager can read. The Member portal has no API for the live value, so the screens must not
  * turn 24 hours into a condition: the real outcome is always the status the cancel call returns.
  */
-export const CANCEL_REFUND_POLICY_LINES: readonly string[] = [
-  'Đăng ký đã thanh toán, hủy đủ sớm trước buổi học đầu tiên (theo thời hạn trung tâm cấu hình, mặc định 24 giờ): chuyển sang Chờ hoàn tiền và được hoàn 100%.',
-  'Hủy sát giờ hơn thời hạn đó, hoặc lớp miễn phí: đăng ký được hủy và không hoàn tiền.',
-  'Đăng ký chưa thanh toán: hủy bất kỳ lúc nào, không phát sinh hoàn tiền.',
-  'Sau khi lớp khai giảng, không thể tự hủy đăng ký.',
-]
+export const CANCEL_REFUND_POLICY_LINES: readonly string[] = cancelRefundPolicyLines()
 
 export interface CancelOutcome {
   status: string

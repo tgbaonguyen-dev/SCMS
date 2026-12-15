@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRightLeft, Banknote, Check } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -9,6 +9,7 @@ import { TableActionGroup, TableIconAction } from '@/components/management/Manag
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { ListRowsSkeleton } from '@/components/ui/Skeleton'
+import { AcceptPaymentConfirmDialog } from '@/features/payments/components/AcceptPaymentConfirmDialog'
 import { RefundHistoryPanel } from '@/features/payments/components/RefundHistoryPanel'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -96,6 +97,13 @@ export function ReceptionNeedsActionPage({
   // Bumped after a refund is recorded so the refund history reloads from the server.
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
 
+  // Accept confirmation: the accept mutation runs only from the dialog's confirm button.
+  const [acceptTarget, setAcceptTarget] = useState<Pick<NeedsActionItemDto, 'id' | 'sourceType' | 'referenceCode'> | null>(null)
+  const [accepting, setAccepting] = useState(false)
+  // While the accept request runs the queue may drop the item; the dialog keeps showing what was confirmed.
+  const [acceptedSnapshot, setAcceptedSnapshot] = useState<NeedsActionItemDto | null>(null)
+  const acceptLock = useRef(false)
+
   // Transfer Class Modal state
   const [transferTarget, setTransferTarget] = useState<NeedsActionItemDto | null>(null)
   const [selectedTargetClassId, setSelectedTargetClassId] = useState('')
@@ -163,6 +171,30 @@ export function ReceptionNeedsActionPage({
       setErrorMsg(err instanceof Error ? err.message : 'Không thể chấp nhận mục này.')
     } finally {
       setProcessingId(null)
+    }
+  }
+
+  // The dialog shows the item as the queue holds it now, so a changed or removed item is never confirmed from stale data.
+  const liveAcceptItem = acceptTarget
+    ? (items.find((item) => item.id === acceptTarget.id && item.sourceType === acceptTarget.sourceType) ?? null)
+    : null
+  const canConfirmAccept = Boolean(canResolvePayment && liveAcceptItem &&
+    liveAcceptItem.sourceType === 'ORDER' && liveAcceptItem.type === 'NEEDS_ACTION' &&
+    liveAcceptItem.referenceCode === acceptTarget?.referenceCode && /^DH\d{8}$/.test(liveAcceptItem.referenceCode) &&
+    liveAcceptItem.memberName?.trim() && ['MEMBERSHIP', 'CLASS', 'CLASS_DIFFERENCE'].some((type) => type === liveAcceptItem.orderType) &&
+    Number.isSafeInteger(liveAcceptItem.receivedAmount) && liveAcceptItem.receivedAmount > 0)
+
+  const handleConfirmAccept = async () => {
+    if (!canConfirmAccept || !liveAcceptItem || acceptLock.current) return
+    acceptLock.current = true
+    setAcceptedSnapshot(liveAcceptItem)
+    setAccepting(true)
+    try {
+      await handleAccept(liveAcceptItem)
+    } finally {
+      acceptLock.current = false
+      setAccepting(false)
+      setAcceptTarget(null)
     }
   }
 
@@ -365,7 +397,8 @@ export function ReceptionNeedsActionPage({
                                 disabled={isBusy}
                                 icon={<Check className="h-4 w-4" aria-hidden="true" />}
                                 onClick={() => {
-                                  void handleAccept(item)
+                                  setErrorMsg(null)
+                                  setAcceptTarget({ id: item.id, sourceType: item.sourceType, referenceCode: item.referenceCode })
                                 }}
                               />
                               <TableIconAction
@@ -415,6 +448,19 @@ export function ReceptionNeedsActionPage({
           <RefundHistoryPanel
             refreshKey={historyRefreshKey}
             description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."
+          />
+        )}
+
+        {acceptTarget && (
+          <AcceptPaymentConfirmDialog
+            item={accepting ? acceptedSnapshot : liveAcceptItem}
+            chosenReferenceCode={acceptTarget.referenceCode}
+            canConfirm={canConfirmAccept}
+            busy={accepting}
+            onConfirm={() => {
+              void handleConfirmAccept()
+            }}
+            onCancel={() => setAcceptTarget(null)}
           />
         )}
 

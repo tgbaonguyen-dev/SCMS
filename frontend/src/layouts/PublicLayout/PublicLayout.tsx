@@ -9,6 +9,7 @@ import {
   type PublicOpeningHourItem,
 } from '@/features/catalog/api/publicApi'
 import { groupOpeningHours } from '@/features/catalog/utils/openingHours'
+import { CenterPolicyModal } from '@/features/policy/components/CenterPolicyModal'
 import { useAuth } from '@/hooks/useAuth'
 
 export type PublicNavKey = 'home' | 'classes' | 'plans' | 'coaches' | 'support'
@@ -49,6 +50,7 @@ type OpeningHoursState =
 export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutProps) {
   const { session, isAuthenticated } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [policyOpen, setPolicyOpen] = useState(false)
   const [openingHours, setOpeningHours] = useState<OpeningHoursState>(() =>
     cachedOpeningHours ? { status: 'ready', hours: cachedOpeningHours } : { status: 'loading' },
   )
@@ -415,12 +417,18 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
 
           <div className="flex flex-col justify-between gap-2 border-t border-border-divider pt-6 font-sans text-[12px] text-text-muted sm:flex-row sm:items-center">
             <p>© 2026 Kinetra Sports Center.</p>
-            <p className="text-text-muted/80">
-              Chính sách hủy lớp · Điều khoản gói thành viên · Quyền riêng tư AI
-            </p>
+            <button
+              type="button"
+              onClick={() => setPolicyOpen(true)}
+              aria-haspopup="dialog"
+              className="cursor-pointer self-start text-left text-text-secondary underline-offset-4 transition-colors hover:text-brand-orange hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange sm:self-auto"
+            >
+              Quy định và chính sách trung tâm
+            </button>
           </div>
         </div>
       </footer>
+      <CenterPolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
     </div>
   )
 }

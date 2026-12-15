@@ -87,10 +87,10 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     label: 'Thanh toán',
     title: 'Quét VietQR, nhận biên nhận ngay',
     description:
-      'Đơn được giữ chỗ 15 phút để bạn chuyển khoản. Giao dịch được xác nhận tự động qua webhook và xuất biên nhận PDF khổ A5 ngay sau đó.',
+      'Đơn được giữ chỗ đến khi hết hạn (có đồng hồ đếm ngược) để bạn chuyển khoản. Giao dịch được xác nhận tự động qua webhook và xuất biên nhận PDF khổ A5 ngay sau đó.',
     imageSrc: heroClassesPhoto,
     imageAlt: 'Không gian lớp học nhóm tại Kinetra Sports Center',
-    metric: '15 phút giữ chỗ',
+    metric: 'Giữ chỗ có đếm ngược',
   },
   {
     id: 'progress',
