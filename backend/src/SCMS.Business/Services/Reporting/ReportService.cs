@@ -1,5 +1,6 @@
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Data.Repositories.Identity;
@@ -28,18 +29,47 @@ public sealed class ReportService : IReportService
         DateOnly today = ScheduleTimeHelper.TodayVietnam();
         DateOnly monthStart = new(today.Year, today.Month, 1);
         MembersReportDto members = await GetMembersAsync(monthStart, today, null, ct);
-        List<double> occupancyRates = await _reports.GetActiveClassOccupancyRatesAsync(ct);
+        var classes = await _reports.GetActiveClassOccupancyAsync(ct);
         RevenueReportDto monthRevenue = await GetRevenueAsync(monthStart, today, null, null, null, null, ct);
         RevenueReportDto todayRevenue = await GetRevenueAsync(today, today, null, null, null, null, ct);
         AttendanceReportDto attendance = await GetAttendanceAsync(today.AddDays(-29), today,
             null, null, null, null, ct);
         int needsReview = await _reports.CountNeedsReviewAsync(ct);
-        return new DashboardDto(today, members.NewMemberCount, members.ActiveMembershipCount,
+        int purchased = monthRevenue.ByMembershipPlan?.Sum(plan => plan.OrderCount) ?? 0;
+        return new DashboardDto(today, members.NewMemberCount, purchased, members.ActiveMembershipCount,
             members.ExpiringMemberships.Count, members.CheckInsByDay
                 .Where(item => item.Date == today).Sum(item => item.Count),
-            occupancyRates.Count, occupancyRates.Count == 0 ? 0 : occupancyRates.Average(),
+            classes.Count, classes.Count == 0 ? 0 : classes.Average(c => (double)c.EnrolledCount / c.Capacity),
             todayRevenue.NetAmount, monthRevenue.NetAmount,
-            needsReview, attendance.AttendanceRate);
+            needsReview, attendance.AttendanceRate,
+            classes.Select(c => new DashboardClassDto(c.Id, c.Name, c.Status, c.EnrolledCount, c.Capacity)).ToList());
+    }
+
+    public async Task<PagedResult<ActiveMembershipDto>> GetActiveMembershipsAsync(int page, CancellationToken ct = default)
+    {
+        EnsureManager();
+        const int pageSize = 5;
+        DateOnly today = ScheduleTimeHelper.TodayVietnam();
+        int total = await _reports.CountActiveMembershipsAsync(today, ct);
+        page = Math.Clamp(page, 1, Math.Max(1, (total + pageSize - 1) / pageSize));
+        var rows = await _reports.GetActiveMembershipsAsync(today, (page - 1) * pageSize, pageSize, ct);
+        return new PagedResult<ActiveMembershipDto>(rows.Select(row => new ActiveMembershipDto(
+            row.Id, row.MemberCode, row.MemberName, row.PlanName, row.StartDate, row.EndDate)).ToList(),
+            page, pageSize, total);
+    }
+
+    public async Task<PagedResult<PurchasedMembershipDto>> GetPurchasedMembershipsAsync(int page, CancellationToken ct = default)
+    {
+        EnsureManager();
+        const int pageSize = 5;
+        page = Math.Clamp(page, 1, int.MaxValue / pageSize);
+        DateOnly today = ScheduleTimeHelper.TodayVietnam();
+        var (rows, total) = await _reports.GetPurchasedMembershipsAsync(
+            ScheduleTimeHelper.VietnamDayStartUtc(new DateOnly(today.Year, today.Month, 1)),
+            ScheduleTimeHelper.VietnamDayEndExclusiveUtc(today), (page - 1) * pageSize, pageSize, ct);
+        return new PagedResult<PurchasedMembershipDto>(rows.Select(row => new PurchasedMembershipDto(
+            row.Id, row.MemberCode, row.MemberName, row.PlanName, row.StartDate, row.EndDate,
+            ScheduleTimeHelper.ToVietnamDate(row.PurchasedAt), row.Status)).ToList(), page, pageSize, total);
     }
 
     public async Task<CashSummaryDto> GetMyCashAsync(CancellationToken ct = default)
@@ -194,6 +224,22 @@ public sealed class ReportService : IReportService
             .OrderByDescending(item => item.Amount)
             .ToList();
 
+        // Refunds can fall in a different period from the original payment.
+        var netEntries = payments.Select(row => new { row.OrderType, row.Method, row.Amount })
+            .Concat(refunds.Select(row => new
+            {
+                OrderType = row.OrderType ?? "UNKNOWN",
+                Method = row.Method ?? "UNKNOWN",
+                Amount = -row.Amount
+            })).ToList();
+        var netByOrderType = netEntries
+            .GroupBy(row => row.OrderType == OrderTypes.ClassDifference ? OrderTypes.Class : row.OrderType)
+            .Select(group => new ReportGroupDto(group.Key, group.Sum(row => row.Amount)))
+            .OrderBy(item => item.Key).ToList();
+        var netByMethod = netEntries.GroupBy(row => row.Method)
+            .Select(group => new ReportGroupDto(group.Key, group.Sum(row => row.Amount)))
+            .OrderBy(item => item.Key).ToList();
+
         return new RevenueReportDto(from, to, period, grossAmount, refundedAmount,
             grossAmount - refundedAmount, periods,
             payments.GroupBy(row => row.OrderType == OrderTypes.Membership ? "MEMBERSHIP" : "CLASS")
@@ -212,7 +258,7 @@ public sealed class ReportService : IReportService
                 .Select(group => new ReportCollectorDto(group.Key.UserId, group.Key.Name, group.Key.Date,
                     group.Sum(row => row.Amount))).OrderBy(item => item.Date).ThenBy(item => item.UserId).ToList(),
             byMembershipPlan,
-            bySport);
+            bySport, netByOrderType, netByMethod);
     }
 
     public async Task<AttendanceReportDto> GetAttendanceAsync(DateOnly? fromDate, DateOnly? toDate,

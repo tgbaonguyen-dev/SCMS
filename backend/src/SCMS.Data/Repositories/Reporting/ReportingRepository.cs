@@ -4,6 +4,14 @@ using SCMS.Domain.Enums;
 
 namespace SCMS.Data.Repositories.Reporting;
 
+public sealed record ActiveMembershipRow(int Id, string? MemberCode, string MemberName,
+    string PlanName, DateOnly StartDate, DateOnly EndDate);
+
+public sealed record PurchasedMembershipRow(int Id, string? MemberCode, string MemberName,
+    string PlanName, DateOnly StartDate, DateOnly EndDate, DateTime PurchasedAt, string Status);
+
+public sealed record ActiveClassRow(int Id, string Name, string Status, int EnrolledCount, int Capacity);
+
 public sealed class ReportingRepository
 {
     private readonly AppDbContext _db;
@@ -13,16 +21,39 @@ public sealed class ReportingRepository
         _db = db;
     }
 
-    public Task<List<RevenuePaymentRow>> GetRevenuePaymentsAsync(
-        DateTime fromUtc, DateTime toUtc, string? orderType, string? method, int? collectedBy,
-        CancellationToken ct = default)
-    {
-        IQueryable<Payment> query = _db.Payments.AsNoTracking().Where(payment =>
+    private IQueryable<Payment> RevenuePayments(DateTime fromUtc, DateTime toUtc)
+        => _db.Payments.AsNoTracking().Where(payment =>
             payment.ReceivedAt >= fromUtc && payment.ReceivedAt < toUtc &&
             !payment.IsDuplicate &&
             (payment.Order.PaidAt != null ||
              (payment.Order.Status == OrderStatuses.Resolved &&
               (payment.Order.Resolution == "ACCEPTED" || payment.Order.Resolution == "TRANSFERRED"))));
+
+    public async Task<(List<PurchasedMembershipRow> Items, int Total)> GetPurchasedMembershipsAsync(
+        DateTime fromUtc, DateTime toUtc, int offset, int limit, CancellationToken ct)
+    {
+        var purchases = RevenuePayments(fromUtc, toUtc)
+            .Where(p => p.Order.OrderType == OrderTypes.Membership && p.Order.Membership != null &&
+                !string.IsNullOrWhiteSpace(p.Order.Membership.Plan.Name))
+            .GroupBy(p => p.OrderId)
+            .Select(g => new { OrderId = g.Key, PurchasedAt = g.Min(p => p.ReceivedAt) });
+        int total = await purchases.CountAsync(ct);
+        var items = await purchases.Join(_db.Orders, p => p.OrderId, o => o.Id,
+                (p, o) => new { p.PurchasedAt, Order = o })
+            .OrderByDescending(x => x.PurchasedAt).ThenByDescending(x => x.Order.Id)
+            .Skip(offset).Take(limit)
+            .Select(x => new PurchasedMembershipRow(x.Order.Id, x.Order.Member.MemberProfile!.MemberCode,
+                x.Order.Member.FullName, x.Order.Membership!.Plan.Name, x.Order.Membership.StartDate,
+                x.Order.Membership.EndDate, x.PurchasedAt, x.Order.Membership.Status))
+            .ToListAsync(ct);
+        return (items, total);
+    }
+
+    public Task<List<RevenuePaymentRow>> GetRevenuePaymentsAsync(
+        DateTime fromUtc, DateTime toUtc, string? orderType, string? method, int? collectedBy,
+        CancellationToken ct = default)
+    {
+        IQueryable<Payment> query = RevenuePayments(fromUtc, toUtc);
         if (orderType != null)
         {
             query = query.Where(payment => payment.Order.OrderType == orderType ||
@@ -185,13 +216,14 @@ public sealed class ReportingRepository
             .ToListAsync(ct);
     }
 
-    public Task<List<double>> GetActiveClassOccupancyRatesAsync(CancellationToken ct = default)
+    public Task<List<ActiveClassRow>> GetActiveClassOccupancyAsync(CancellationToken ct = default)
     {
         return _db.Classes.AsNoTracking()
             .Where(item => item.DeletedAt == null &&
                 (item.Status == ClassStatuses.Open || item.Status == ClassStatuses.Ongoing))
-            .Select(item => (double)item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled)
-                / item.Capacity)
+            .OrderBy(item => item.Name).ThenBy(item => item.Id)
+            .Select(item => new ActiveClassRow(item.Id, item.Name, item.Status,
+                item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled), item.Capacity))
             .ToListAsync(ct);
     }
 
@@ -250,12 +282,22 @@ public sealed class ReportingRepository
             .Select(checkIn => new MemberDailyRow(checkIn.CheckedInAt)).ToListAsync(ct);
     }
 
-    public Task<int> CountActiveMembershipsAsync(DateOnly today, CancellationToken ct = default)
-    {
-        return _db.Memberships.AsNoTracking().CountAsync(membership =>
+    private IQueryable<SCMS.Domain.Entities.Membership> ActiveMemberships(DateOnly today)
+        => _db.Memberships.AsNoTracking().Where(membership =>
             membership.Status == MembershipStatuses.Active &&
-            membership.StartDate <= today && membership.EndDate >= today, ct);
-    }
+            membership.StartDate <= today && membership.EndDate >= today);
+
+    public Task<int> CountActiveMembershipsAsync(DateOnly today, CancellationToken ct = default)
+        => ActiveMemberships(today).CountAsync(ct);
+
+    public Task<List<ActiveMembershipRow>> GetActiveMembershipsAsync(DateOnly today,
+        int offset, int limit, CancellationToken ct)
+        => ActiveMemberships(today)
+            .OrderBy(m => m.EndDate).ThenBy(m => m.Id)
+            .Skip(offset).Take(limit)
+            .Select(m => new ActiveMembershipRow(m.Id, m.Member.MemberProfile!.MemberCode,
+                m.Member.FullName, m.Plan.Name, m.StartDate, m.EndDate))
+            .ToListAsync(ct);
 
     public Task<List<ExpiringMembershipRow>> GetExpiringMembershipsAsync(
         DateOnly today, int reminderDays = 7, CancellationToken ct = default)

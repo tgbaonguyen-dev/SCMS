@@ -24,11 +24,12 @@ export interface ManagerPendingActionItem {
 }
 
 export interface ManagerDashboardDto {
-  newMembersThisMonth: number
+  membershipsPurchasedThisMonth: number
   activeMemberships: number
   expiringMemberships7Days: number
   todayCheckIns: number
   openOrRunningClasses: number
+  classOccupancy: Array<{ id: number; name: string; status: string; enrolledCount: number; capacity: number }>
   avgClassFillRatePct: number
   todayRevenueVnd: number
   monthRevenueVnd: number
@@ -127,8 +128,7 @@ export interface RevenueReportDto {
   grossRevenueVnd: number
   totalRefundedVnd: number
   netRevenueVnd: number
-  membershipRevenueVnd: number
-  classRevenueVnd: number
+  netBySource: { membership: number; classes: number; cash: number; vietQr: number } | null
   vietQrRevenueVnd: number
   cashRevenueVnd: number
   series: Array<{
