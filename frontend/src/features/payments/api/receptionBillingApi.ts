@@ -1,4 +1,5 @@
 import { httpDownloadBlob, httpRequest } from '@/lib/http/httpClient'
+import { isPositiveId, isRecord, UnverifiedAcknowledgementError } from '@/lib/http/mutationFailure'
 import type { PagedResult } from '@/types/api.types'
 import type { BackendInvoiceDto, BackendOrderDto } from './paymentsApi'
 import type {
@@ -15,13 +16,24 @@ import type {
   ReceptionInvoicesQuery,
   ReceptionOrderDto,
   ReceptionOrdersQuery,
+  RecordedRefundMatch,
   RecordRefundRequest,
+  ResolveExpectation,
   ResolveNeedsActionRequest,
+  ResolveNeedsActionResult,
+  VerifiedOrder,
   VoidInvoiceRequest,
 } from '../types/receptionBilling.types'
 
 type Order = BackendOrderDto & { memberId: number; memberName: string }
-type Invoice = BackendInvoiceDto & { memberId: number; originalId: number | null }
+type Invoice = BackendInvoiceDto & {
+  memberId: number
+  originalId: number | null
+  /** ORIGINAL, ADJUSTMENT or VOID (SCMS.Domain Invoice.Kind). */
+  kind: string
+  /** The backend does not serialize the order code on invoices (InvoiceDto.OrderCode is internal). */
+  orderCode?: string | null
+}
 type QueueItem = {
   id: number
   type: 'ORDER' | 'PAYMENT' | 'ENROLLMENT'
@@ -59,7 +71,8 @@ function invoiceView(i: Invoice): ReceptionInvoiceDto {
     ...i,
     id: Number(i.id),
     invoiceCode: i.receiptNo,
-    orderCode: String(i.orderId),
+    // Never build a code from the numeric order id: it is shown only when the API really supplies it.
+    orderCode: typeof i.orderCode === 'string' && i.orderCode ? i.orderCode : null,
     memberName: i.payerName,
     itemDescription: i.content,
     paymentMethod: i.method ?? '',
@@ -123,21 +136,159 @@ export async function getNeedsActionQueueApi(
     })),
   }
 }
-export function resolveNeedsActionApi(
-  id: number | string,
+/**
+ * POST /api/billing/needs-action/{id}/resolve. The answer is checked against the request that was sent (the order id,
+ * the member, the action): a 2xx answer that does not match is reported as unverified, because the write may have been
+ * applied to something else or not at all. A transfer that needs an extra payment comes back as `awaiting-difference`.
+ */
+export async function resolveNeedsActionApi(
+  id: number,
   body: ResolveNeedsActionRequest,
+  expected: ResolveExpectation,
   signal?: AbortSignal,
-) {
-  return httpRequest<void>(`/api/billing/needs-action/${id}/resolve`, {
+): Promise<ResolveNeedsActionResult> {
+  const answer = await httpRequest<unknown>(`/api/billing/needs-action/${id}/resolve`, {
     method: 'POST',
     body,
     signal,
   })
+  const unverified = () => new UnverifiedAcknowledgementError('thao tác xử lý')
+  // `differenceOrder` is always serialized by the backend (null when there is none); a missing key is not "none".
+  if (!isRecord(answer) || !('differenceOrder' in answer) || !isRecord(answer.order)) throw unverified()
+  const { order } = answer
+  if (order.id !== id || order.memberId !== expected.memberId || typeof order.status !== 'string') throw unverified()
+  const difference = answer.differenceOrder
+  if (difference === null) {
+    if (order.status !== 'RESOLVED') throw unverified()
+    return { outcome: 'completed' }
+  }
+  if (
+    body.action !== 'TRANSFER_CLASS' ||
+    order.status !== 'NEEDS_REVIEW' ||
+    !isRecord(difference) ||
+    !isPositiveId(difference.id) ||
+    difference.id === id ||
+    typeof difference.orderCode !== 'string' ||
+    !difference.orderCode ||
+    difference.memberId !== expected.memberId ||
+    difference.orderType !== 'CLASS_DIFFERENCE' ||
+    difference.status !== 'PENDING' ||
+    !isPositiveId(difference.amount) ||
+    typeof difference.expiresAt !== 'string' ||
+    !Number.isFinite(Date.parse(difference.expiresAt))
+  ) {
+    throw unverified()
+  }
+  return {
+    outcome: 'awaiting-difference',
+    differenceOrderId: difference.id,
+    differenceOrderCode: difference.orderCode,
+    differenceAmount: difference.amount,
+    differenceExpiresAt: difference.expiresAt,
+  }
 }
-export function recordRefundApi(payload: RecordRefundRequest, signal?: AbortSignal) {
+
+/**
+ * POST /api/refunds. The 201 answer must be the refund that was asked for (same source, amount, reference and date);
+ * any other 2xx answer is unverified, not a success.
+ */
+export async function recordRefundApi(payload: RecordRefundRequest, signal?: AbortSignal): Promise<RecordedRefundMatch> {
   const { reason, ...fields } = payload
-  return httpRequest('/api/refunds', { method: 'POST', body: { ...fields, note: reason }, signal })
+  const recorded = await httpRequest<unknown>('/api/refunds', {
+    method: 'POST',
+    body: { ...fields, note: reason },
+    signal,
+  })
+  if (
+    !isRecord(recorded) ||
+    !isPositiveId(recorded.id) ||
+    recorded.sourceType !== payload.sourceType ||
+    recorded.sourceId !== payload.sourceId ||
+    recorded.amount !== payload.amount ||
+    recorded.referenceCode !== payload.referenceCode ||
+    recorded.transferDate !== payload.transferDate
+  ) {
+    throw new UnverifiedAcknowledgementError('thao tác ghi nhận hoàn tiền')
+  }
+  return {
+    id: recorded.id,
+    sourceType: payload.sourceType,
+    sourceId: payload.sourceId,
+    amount: payload.amount,
+    referenceCode: payload.referenceCode,
+  }
 }
+
+/**
+ * GET /api/orders/{id} for reconciliation. Only the fields needed to establish identity are kept and each one is checked;
+ * an answer of another shape is unverified. Whether the order is the right one is for the caller to decide.
+ */
+export async function readOrderForReconciliationApi(id: number, signal?: AbortSignal): Promise<VerifiedOrder> {
+  const order = await httpRequest<unknown>(`/api/orders/${id}`, { signal })
+  if (
+    !isRecord(order) ||
+    !isPositiveId(order.id) ||
+    !isPositiveId(order.memberId) ||
+    typeof order.orderCode !== 'string' ||
+    !order.orderCode ||
+    typeof order.orderType !== 'string' ||
+    typeof order.status !== 'string' ||
+    typeof order.amount !== 'number' ||
+    !Number.isSafeInteger(order.amount)
+  ) {
+    throw new UnverifiedAcknowledgementError('đơn hàng')
+  }
+  return {
+    id: order.id,
+    memberId: order.memberId,
+    orderCode: order.orderCode,
+    orderType: order.orderType,
+    status: order.status,
+    amount: order.amount,
+  }
+}
+
+const REFUND_CHECK_PAGE_SIZE = 50
+const REFUND_CHECK_MAX_PAGES = 40
+
+/**
+ * Read-only: looks for the refund of one source in the recorded refunds (GET /api/refunds, `refund.record`). A match on
+ * source, amount and reference is the only proof that the refund was recorded. `undefined` means "not seen yet", never
+ * "not recorded": the server may still be committing. A read failure, or a history too long to scan, throws.
+ */
+export async function findRecordedRefundApi(
+  wanted: { sourceType: string; sourceId: number; memberId: number; amount: number; referenceCode: string },
+  signal?: AbortSignal,
+): Promise<RecordedRefundMatch | undefined> {
+  for (let page = 1; page <= REFUND_CHECK_MAX_PAGES; page += 1) {
+    const result = await httpRequest<unknown>('/api/refunds', {
+      signal,
+      query: { sourceType: wanted.sourceType, page, pageSize: REFUND_CHECK_PAGE_SIZE },
+    })
+    if (!isRecord(result) || !Array.isArray(result.items) || typeof result.totalCount !== 'number') {
+      throw new UnverifiedAcknowledgementError('lịch sử hoàn tiền')
+    }
+    for (const row of result.items) {
+      if (
+        isRecord(row) &&
+        isPositiveId(row.id) &&
+        row.sourceType === wanted.sourceType &&
+        row.sourceId === wanted.sourceId &&
+        row.amount === wanted.amount &&
+        row.referenceCode === wanted.referenceCode
+      ) {
+        // The source, amount and reference match. The refund is only accepted for the SAME member: a row naming another
+        // member (or none) cannot be tied to this operation, so the check fails and the caller keeps its lock.
+        if (row.memberId !== wanted.memberId) throw new UnverifiedAcknowledgementError('lịch sử hoàn tiền (không khớp học viên)')
+        const { memberId: _member, ...match } = wanted
+        return { ...match, id: row.id }
+      }
+    }
+    if (!result.items.length || page * REFUND_CHECK_PAGE_SIZE >= result.totalCount) return undefined
+  }
+  throw new Error('Lịch sử hoàn tiền quá dài để kiểm tra đầy đủ.')
+}
+
 export async function getReceptionInvoicesApi(
   query: ReceptionInvoicesQuery = {},
   signal?: AbortSignal,
@@ -152,6 +303,84 @@ export async function getReceptionInvoiceDetailApi(id: number | string, signal?:
   const detail = await httpRequest<{ invoice: Invoice }>(`/api/invoices/${id}`, { signal })
   return invoiceView(detail.invoice)
 }
+const ORDER_CODE_LOOKUP_CONCURRENCY = 6
+
+/**
+ * Order codes for invoices, through the authorized order lookup (GET /api/orders/{id}).
+ * An order that cannot be read is simply absent from the result: the caller shows that honestly.
+ */
+export async function getOrderCodesByIdApi(
+  orderIds: number[],
+  signal?: AbortSignal,
+): Promise<Map<number, string>> {
+  const codes = new Map<number, string>()
+  const queue = [...new Set(orderIds)]
+  async function worker() {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      try {
+        const order = await httpRequest<{ orderCode?: string }>(`/api/orders/${id}`, { signal })
+        if (order.orderCode) codes.set(id, order.orderCode)
+      } catch {
+        if (signal?.aborted) return
+      }
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(ORDER_CODE_LOOKUP_CONCURRENCY, queue.length) }, () => worker()),
+  )
+  return codes
+}
+
+export type OrderReceiptSelection =
+  | { status: 'found'; invoice: ReceptionInvoiceDto; kind: 'ORIGINAL' | 'ADJUSTMENT'; adjustmentCount: number }
+  | { status: 'voided' }
+  | { status: 'none' }
+
+const RECEIPT_PAGE_SIZE = 100
+const RECEIPT_MAX_PAGES = 20
+
+/**
+ * Picks the receipt to print for one order: the latest ADJUSTMENT of that order, otherwise its ORIGINAL.
+ * Receipts are matched by `orderId` (never by member), "latest" is by `issuedAt` then by id (ids come from one
+ * sequence), and an order whose receipt was voided is reported instead of printing a cancelled receipt.
+ * Needs `receipt.print`, like the receipts list it reads.
+ */
+export async function selectOrderReceiptApi(
+  order: { id: number; memberId: number },
+  signal?: AbortSignal,
+): Promise<OrderReceiptSelection> {
+  const forOrder: Invoice[] = []
+  let seen = 0
+  for (let page = 1; page <= RECEIPT_MAX_PAGES; page += 1) {
+    const result = await httpRequest<PagedResult<Invoice>>('/api/invoices', {
+      signal,
+      query: { memberId: order.memberId, page, pageSize: RECEIPT_PAGE_SIZE },
+    })
+    forOrder.push(...result.items.filter((invoice) => Number(invoice.orderId) === order.id))
+    seen += result.items.length
+    if (!result.items.length || seen >= result.totalCount) break
+    if (page === RECEIPT_MAX_PAGES) {
+      throw new Error('Học viên có quá nhiều biên nhận, chưa xác định được biên nhận mới nhất của đơn này.')
+    }
+  }
+  if (forOrder.some((invoice) => invoice.kind === 'VOID')) return { status: 'voided' }
+  const newestFirst = (a: Invoice, b: Invoice) =>
+    Date.parse(b.issuedAt) - Date.parse(a.issuedAt) || Number(b.id) - Number(a.id)
+  const adjustments = forOrder.filter((invoice) => invoice.kind === 'ADJUSTMENT').sort(newestFirst)
+  if (adjustments.length) {
+    return {
+      status: 'found',
+      invoice: invoiceView(adjustments[0]),
+      kind: 'ADJUSTMENT',
+      adjustmentCount: adjustments.length,
+    }
+  }
+  const original = forOrder.filter((invoice) => invoice.kind === 'ORIGINAL').sort(newestFirst)[0]
+  return original
+    ? { status: 'found', invoice: invoiceView(original), kind: 'ORIGINAL', adjustmentCount: 0 }
+    : { status: 'none' }
+}
+
 export function downloadReceptionInvoicePdfApi(
   id: number | string,
   _invoice?: ReceptionInvoiceDto,

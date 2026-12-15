@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, Banknote, Download, Eye, FilePenLine, Printer } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -12,9 +12,11 @@ import { TableCardSkeleton } from '@/components/ui/Skeleton'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
+  getOrderCodesByIdApi,
   getReceptionInvoiceDetailApi,
   getReceptionInvoicesApi,
   getReceptionOrdersApi,
+  selectOrderReceiptApi,
   voidReceptionInvoiceApi,
 } from '@/features/payments/api/receptionBillingApi'
 import { AdjustInvoiceModal } from '@/features/payments/components/AdjustInvoiceModal'
@@ -92,6 +94,11 @@ export function ReceptionOrdersReceiptsPage({
   const [voidError, setVoidError] = useState<string | null>(null)
   const [isVoiding, setIsVoiding] = useState(false)
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<number | null>(null)
+  const [printingOrderId, setPrintingOrderId] = useState<number | null>(null)
+  const printLock = useRef(false)
+  // Order codes the invoice API does not carry, read through the order lookup; absent means "not known".
+  const [orderCodes, setOrderCodes] = useState<Map<number, string>>(() => new Map())
+  const requestedOrderCodes = useRef(new Set<number>())
 
   const voidedOriginalIds = useMemo(
     () =>
@@ -104,6 +111,11 @@ export function ReceptionOrdersReceiptsPage({
   )
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const orderCodeLabel = (inv: ReceptionInvoiceDto) => {
+    const code = inv.orderCode ?? orderCodes.get(inv.orderId)
+    return code ? `Đơn ${code}` : 'Mã đơn chưa xác định'
+  }
 
   const loadOrders = useCallback(
     async (signal?: AbortSignal) => {
@@ -134,6 +146,19 @@ export function ReceptionOrdersReceiptsPage({
     [orderDate, orderStatus, orderPage],
   )
 
+  const resolveOrderCodes = useCallback(async (orderIds: number[], signal?: AbortSignal) => {
+    const missing = orderIds.filter((id) => !requestedOrderCodes.current.has(id))
+    if (!missing.length) return
+    missing.forEach((id) => requestedOrderCodes.current.add(id))
+    const found = await getOrderCodesByIdApi(missing, signal)
+    if (signal?.aborted) {
+      // An aborted lookup must be retried by the next load.
+      missing.forEach((id) => requestedOrderCodes.current.delete(id))
+      return
+    }
+    if (found.size) setOrderCodes((previous) => new Map([...previous, ...found]))
+  }, [])
+
   const loadInvoices = useCallback(
     async (signal?: AbortSignal) => {
       if (!canPrintReceipt) {
@@ -161,6 +186,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) {
           setInvoices(res.items ?? [])
           setInvoicesTotal(res.totalCount ?? 0)
+          void resolveOrderCodes((res.items ?? []).map((item) => item.orderId), signal)
         }
       } catch (err) {
         if (!signal?.aborted) {
@@ -170,7 +196,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [canPrintReceipt, fromDate, toDate],
+    [canPrintReceipt, fromDate, toDate, resolveOrderCodes],
   )
 
   useEffect(() => {
@@ -222,6 +248,42 @@ export function ReceptionOrdersReceiptsPage({
       setDetailInvoice(fresh)
     } catch {
       setDetailInvoice(inv)
+    }
+  }
+
+  /** Orders tab: print the latest adjustment receipt of this order, otherwise its original receipt. */
+  const handlePrintOrderReceipt = async (order: ReceptionOrderDto) => {
+    if (printLock.current) return
+    printLock.current = true
+    setPrintingOrderId(order.id)
+    try {
+      const selection = await selectOrderReceiptApi({ id: order.id, memberId: order.memberId })
+      if (selection.status === 'voided') {
+        showToast({
+          variant: 'warning',
+          title: 'Biên nhận của đơn này đã bị hủy',
+          description: 'Không in biên nhận đã hủy. Mở tab Biên nhận để xem bản hủy.',
+        })
+        return
+      }
+      if (selection.status === 'none') {
+        showToast({
+          variant: 'warning',
+          title: 'Chưa tìm thấy biên nhận của đơn này',
+          description: 'Đơn đã thanh toán nhưng chưa có biên nhận để in. Kiểm tra lại ở tab Biên nhận.',
+        })
+        return
+      }
+      await handleDownloadPdf(selection.invoice.id, selection.invoice)
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Không thể chọn biên nhận để in',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
+      })
+    } finally {
+      printLock.current = false
+      setPrintingOrderId(null)
     }
   }
 
@@ -442,14 +504,14 @@ export function ReceptionOrdersReceiptsPage({
                                     onClick={() => setCashModalOrder(order)}
                                   />
                                 )}
-                                {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
+                                {order.status === 'PAID' && canPrintReceipt && (
                                   <TableIconAction
                                     label="In biên nhận PDF"
                                     aria-label="In biên nhận PDF"
-                                    disabled={downloadingInvoiceId === order.invoiceId}
+                                    disabled={printingOrderId !== null || downloadingInvoiceId !== null}
                                     icon={<Printer className="h-4 w-4" aria-hidden="true" />}
                                     onClick={() => {
-                                      void handleDownloadPdf(order.invoiceId!)
+                                      void handlePrintOrderReceipt(order)
                                     }}
                                   />
                                 )}
@@ -522,7 +584,7 @@ export function ReceptionOrdersReceiptsPage({
                             <td className="min-w-[200px] px-4 py-3">
                               <p className="text-text-primary">{inv.itemDescription}</p>
                               <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
-                                Đơn {inv.orderCode}
+                                {orderCodeLabel(inv)}
                                 {inv.originalInvoiceCode ? ` · Gốc ${inv.originalInvoiceCode}` : ''}
                               </p>
                             </td>
@@ -633,7 +695,9 @@ export function ReceptionOrdersReceiptsPage({
                 </div>
                 <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
                   <dt className="shrink-0 whitespace-nowrap text-text-muted">Mã đơn</dt>
-                  <dd className="whitespace-nowrap font-mono text-text-primary">{detailInvoice.orderCode}</dd>
+                  <dd className="whitespace-nowrap font-mono text-text-primary">
+                    {orderCodes.get(detailInvoice.orderId) ?? detailInvoice.orderCode ?? 'Chưa xác định'}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
                   <dt className="shrink-0 whitespace-nowrap text-text-muted">Nội dung</dt>
