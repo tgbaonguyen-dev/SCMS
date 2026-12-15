@@ -59,7 +59,8 @@ export interface ReceptionInvoiceDto {
   id: number
   invoiceCode: string
   orderId: number
-  orderCode: string
+  /** `null` when the API does not supply it; resolve through the order lookup instead of inventing one. */
+  orderCode: string | null
   memberId: number
   memberName: string
   memberCode: string
@@ -108,6 +109,8 @@ export interface NeedsActionItemDto {
   receivedAmount: number
   reason: string
   createdAt: string
+  /** MEMBERSHIP, CLASS or CLASS_DIFFERENCE for an order item (ReviewItemDto.OrderType); absent for other sources. */
+  orderType?: string | null
   availableTargetClasses?: Array<{ id: number; name: string; seatsLeft: number }>
 }
 
@@ -121,6 +124,46 @@ export interface ResolveNeedsActionRequest {
   action: ResolveNeedsActionType
   targetClassId?: number
   note?: string
+}
+
+/**
+ * What POST /api/billing/needs-action/{id}/resolve answered (ResolveOrderDto), after the answer was checked.
+ * - `completed`: the review item is resolved (accepted, or transferred with no extra amount to pay).
+ * - `awaiting-difference`: the transfer created a payable difference order and the source order stays in the queue
+ *   until that order is paid, so the item must NOT be shown as finished.
+ */
+export type ResolveNeedsActionResult =
+  | { outcome: 'completed' }
+  | {
+      outcome: 'awaiting-difference'
+      differenceOrderId: number
+      differenceOrderCode: string
+      differenceAmount: number
+      differenceExpiresAt: string
+    }
+
+/** What the resolve answer must agree with: the item that was sent. */
+export interface ResolveExpectation {
+  memberId: number
+}
+
+/** An order read back for reconciliation, after its shape was checked. Identity is compared by the caller. */
+export interface VerifiedOrder {
+  id: number
+  memberId: number
+  orderCode: string
+  orderType: string
+  status: string
+  amount: number
+}
+
+/** A refund the history read found for one source: the only authoritative proof that a refund was recorded. */
+export interface RecordedRefundMatch {
+  id: number
+  sourceType: string
+  sourceId: number
+  amount: number
+  referenceCode: string
 }
 
 export interface RecordRefundRequest {

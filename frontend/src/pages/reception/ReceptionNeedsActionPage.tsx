@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRightLeft, Banknote, Check } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -13,16 +13,29 @@ import { RefundHistoryPanel } from '@/features/payments/components/RefundHistory
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getNeedsActionQueueApi,
+  findRecordedRefundApi,
+  readOrderForReconciliationApi,
   recordRefundApi,
   resolveNeedsActionApi,
 } from '@/features/payments/api/receptionBillingApi'
 import type {
   NeedsActionItemDto,
   NeedsActionItemType,
+  VerifiedOrder,
 } from '@/features/payments/types/receptionBilling.types'
+import { useAuth } from '@/hooks/useAuth'
+import { useMutationLedger } from '@/hooks/useMutationLedger'
 import { useToast } from '@/hooks/useToast'
+import { classifyMutationFailure } from '@/lib/http/mutationFailure'
+import {
+  readMutationLedger,
+  removeMutationLedger,
+  writeMutationLedger,
+  type LedgerEntry,
+} from '@/lib/http/mutationLedger'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
+import { todayIso } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
@@ -52,11 +65,13 @@ function getTypeMeta(type: NeedsActionItemType): {
   }
 }
 
+// Reason codes written by the backend: PaymentService (AMOUNT_MISMATCH, CANCELLED_ORDER, LATE_NO_SEAT) and
+// PaymentRepository.GetReviewItemsAsync (DUPLICATE, MEMBER_CANCELLED, CLASS_CANCELLED).
 const NEEDS_ACTION_REASON_LABELS: Record<string, string> = {
   AMOUNT_MISMATCH: 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.',
-  LATE_FULL: 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.',
+  LATE_NO_SEAT: 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.',
   CANCELLED_ORDER: 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.',
-  DUPLICATE_PAYMENT: 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.',
+  DUPLICATE: 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.',
   // The queue tells the two refund causes apart: the center cancelled the class, or the member cancelled in time.
   CLASS_CANCELLED: 'Trung tâm hủy lớp — chờ hoàn tiền 100% hoặc chuyển lớp cho học viên.',
   // Neutral on purpose: the backend returns this code both when the member cancels and when staff cancel on the member's behalf.
@@ -71,6 +86,131 @@ function formatNeedsActionReason(reason: string): string {
 /** Default note of the refund dialog: the Vietnamese cause, or empty for a code the screen does not know (never a raw code). */
 function refundNoteFor(reason: string): string {
   return NEEDS_ACTION_REASON_LABELS[reason.trim().toUpperCase()] ?? ''
+}
+
+const itemKey = (item: Pick<NeedsActionItemDto, 'sourceType' | 'id'>) => `${item.sourceType}:${item.id}`
+
+/** Mirrors the backend rule for RefundRequest.ReferenceCode: letters and digits only, at most 50 characters. */
+const REFUND_REFERENCE_PATTERN = /^[\p{L}\p{N}]{1,50}$/u
+const NOTE_MAX_LENGTH = 2000
+
+const ACTION_LABEL: Record<string, string> = {
+  ACCEPT: 'chấp nhận đơn',
+  TRANSFER_CLASS: 'chuyển lớp',
+  REFUND: 'ghi nhận hoàn tiền',
+}
+
+/** `in-flight` is a request this tab sent (or one a reload interrupted), `unknown` one whose answer was lost or unusable. */
+const isFenced = (entry: LedgerEntry | undefined) => entry?.state === 'in-flight' || entry?.state === 'unknown'
+const isAwaiting = (entry: LedgerEntry | undefined) => entry?.state === 'awaiting-difference'
+
+const ORDER_TYPES: readonly string[] = ['MEMBERSHIP', 'CLASS', 'CLASS_DIFFERENCE']
+
+/**
+ * Is `order` (read back from the server) the source order of the operation in `entry`? The id and member are the ones the
+ * operation was started with, the code is the one the queue showed, the type is the one the queue reported (or at least a
+ * known order type), and a transfer can only ever apply to a class order. A status alone never settles anything.
+ */
+function isSourceOrder(order: VerifiedOrder, itemId: number, entry: LedgerEntry): boolean {
+  const detail = entry.detail ?? {}
+  if (order.id !== itemId || order.memberId !== Number(detail.memberId) || order.orderCode !== detail.orderCode) return false
+  const expectedType = typeof detail.orderType === 'string' && detail.orderType ? detail.orderType : undefined
+  if (expectedType ? order.orderType !== expectedType : !ORDER_TYPES.includes(order.orderType)) return false
+  return entry.action !== 'TRANSFER_CLASS' || order.orderType === 'CLASS'
+}
+
+/**
+ * Is `order` the difference order the transfer answer named? Its id, code, member, type and amount must be the ones that
+ * were returned. The server exposes no field linking it to its source order, so that relationship is NOT verifiable;
+ * identity of the order itself plus a source order that matches (checked by the caller) is the most the client can establish.
+ */
+function isDifferenceOrder(order: VerifiedOrder, entry: LedgerEntry): boolean {
+  const detail = entry.detail ?? {}
+  return (
+    order.id === Number(detail.differenceOrderId) &&
+    order.memberId === Number(detail.memberId) &&
+    order.orderCode === detail.differenceOrderCode &&
+    order.orderType === 'CLASS_DIFFERENCE' &&
+    order.amount === Number(detail.differenceAmount)
+  )
+}
+
+const formatLedgerTime = (at: number) =>
+  new Date(at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+
+interface CheckNote {
+  tone: 'info' | 'warning'
+  text: string
+}
+
+/**
+ * Shown on the card and inside the dialogs for an item whose write is fenced or waits for a difference payment. The
+ * fence is only lifted by an authoritative read (the order is resolved, the refund is in the history, the difference
+ * order expired); a read that finds nothing keeps it, because the server may still be committing.
+ */
+function UnresolvedNotice({
+  entry,
+  note,
+  checking,
+  onCheck,
+}: {
+  entry: LedgerEntry | undefined
+  note: CheckNote | undefined
+  checking: boolean
+  onCheck: () => void
+}) {
+  if (!entry) return null
+  const awaiting = isAwaiting(entry)
+  const action = ACTION_LABEL[entry.action] ?? entry.action
+  return (
+    <div
+      role="alert"
+      data-testid={awaiting ? 'needs-action-awaiting-difference' : 'needs-action-unresolved'}
+      className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 font-sans text-[12.5px] font-medium text-amber-200"
+    >
+      {awaiting ? (
+        <p>
+          Đã tạo đơn chênh lệch <span className="font-mono">{String(entry.detail?.differenceOrderCode ?? '')}</span> (
+          {formatVnd(Number(entry.detail?.differenceAmount ?? 0))}). Mục {entry.label} chưa chuyển lớp xong: nó chỉ hoàn tất
+          khi đơn chênh lệch được thanh toán. Trong lúc chờ, máy chủ từ chối chấp nhận, chuyển lớp lại và ghi nhận hoàn tiền
+          cho mục này nên các nút đó bị khóa.
+        </p>
+      ) : (
+        <>
+          <p>
+            Chưa biết thao tác {action} cho {entry.label} lúc {formatLedgerTime(entry.at)} đã được ghi nhận hay chưa.
+            Hệ thống không tự gửi lại. Mục này bị khóa trên trình duyệt này, kể cả khi đóng hộp thoại, chuyển trang hoặc
+            tải lại, và chỉ mở khi đọc được bằng chứng từ máy chủ.
+          </p>
+          <p className="font-normal">
+            Việc không thấy thay đổi chưa chứng minh thao tác chưa xảy ra: máy chủ có thể còn đang xử lý. Nếu kiểm tra nhiều
+            lần vẫn không rõ, báo quản lý hoặc bộ phận kỹ thuật kèm mã {entry.label}
+            {entry.traceId ? `, mã vết ${entry.traceId}` : ''} và thời điểm trên để đối chiếu trực tiếp trên máy chủ. Khóa này
+            chỉ nằm trong trình duyệt này; không có tác dụng với máy hoặc trình duyệt khác.
+          </p>
+        </>
+      )}
+      {note && <p className={note.tone === 'warning' ? 'text-amber-100' : 'text-text-secondary'}>{note.text}</p>}
+      <div>
+        <Button type="button" variant="secondary" isLoading={checking} loadingText="Đang kiểm tra…" onClick={onCheck}>
+          Kiểm tra lại
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function DialogError({ message }: { message: string | null }) {
+  if (!message) return null
+  return (
+    <p
+      role="alert"
+      data-testid="needs-action-dialog-error"
+      className="rounded-lg border border-status-danger/40 bg-status-danger/10 px-3.5 py-2.5 font-sans text-[12.5px] font-medium text-rose-300"
+    >
+      {message}
+    </p>
+  )
 }
 
 /**
@@ -92,7 +232,21 @@ export function ReceptionNeedsActionPage({
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const [processingId, setProcessingId] = useState<number | null>(null)
+  const [processingKey, setProcessingKey] = useState<string | null>(null)
+  // A ref closes the gap before the disabled state renders, so a double click cannot send two writes.
+  const submitLock = useRef(false)
+  // Errors of the open dialog only; the page banner stays for the queue itself and the one-click accept.
+  const [dialogError, setDialogError] = useState<string | null>(null)
+  // Writes whose outcome is not settled (and transfers waiting for a difference payment) are kept per staff account in
+  // the browser, so closing a dialog, leaving the page or reloading does not lift the fence.
+  const { session } = useAuth()
+  const accountId = session?.user.id ?? 'anonymous'
+  const ledger = useMutationLedger(accountId, 'needs-action')
+  const [checkNotes, setCheckNotes] = useState<Record<string, CheckNote>>({})
+  const [checkingKey, setCheckingKey] = useState<string | null>(null)
+  const checkLock = useRef(false)
+  // Each read of the queue gets a number; an answer that is no longer the latest is dropped.
+  const queueGeneration = useRef(0)
   // Bumped after a refund is recorded so the refund history reloads from the server.
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
 
@@ -112,12 +266,13 @@ export function ReceptionNeedsActionPage({
     async (signal?: AbortSignal) => {
       setIsLoading(true)
       setErrorMsg(null)
+      const generation = (queueGeneration.current += 1)
       try {
         const res = await getNeedsActionQueueApi(
           { type: typeFilter || undefined, page: 1, pageSize: 50 },
           signal,
         )
-        if (!signal?.aborted) {
+        if (!signal?.aborted && generation === queueGeneration.current) {
           setItems(res.items ?? [])
           setTotalCount(res.totalCount ?? 0)
         }
@@ -144,103 +299,389 @@ export function ReceptionNeedsActionPage({
   }, [loadQueue])
 
   const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
-    setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
+    setItems((prev) => prev.filter((item) => itemKey(item) !== itemKey(removed)))
     setTotalCount((c) => Math.max(0, c - 1))
   }
 
-  const handleAccept = async (item: NeedsActionItemDto) => {
-    setProcessingId(item.id)
-    setErrorMsg(null)
+  /** What identifies the operation: the queue item's member, code and order type, read back later to establish identity. */
+  const identityOf = (item: NeedsActionItemDto) => ({
+    memberId: item.memberId,
+    orderCode: item.referenceCode,
+    orderType: item.orderType ?? '',
+  })
+
+  const currentEntry = (item: Pick<NeedsActionItemDto, 'sourceType' | 'id'>) =>
+    readMutationLedger(accountId, 'needs-action', itemKey(item))
+
+  /** Writes the in-flight entry before the request leaves and returns its start time, which is never reset afterwards. */
+  const fence = (item: NeedsActionItemDto, action: string, detail?: LedgerEntry['detail']): number => {
+    const startedAt = Date.now()
+    writeMutationLedger(accountId, 'needs-action', itemKey(item), {
+      state: 'in-flight',
+      action,
+      label: item.referenceCode,
+      at: startedAt,
+      detail: { ...identityOf(item), ...detail },
+    })
+    return startedAt
+  }
+
+  const unfence = (item: Pick<NeedsActionItemDto, 'sourceType' | 'id'>) =>
+    removeMutationLedger(accountId, 'needs-action', itemKey(item))
+
+  const markUnknown = (
+    item: NeedsActionItemDto,
+    action: string,
+    detail: LedgerEntry['detail'],
+    startedAt: number,
+    traceId?: string,
+  ) =>
+    writeMutationLedger(accountId, 'needs-action', itemKey(item), {
+      state: 'unknown',
+      action,
+      label: item.referenceCode,
+      at: startedAt,
+      traceId,
+      detail: { ...identityOf(item), ...detail },
+    })
+
+  /** Read-only reload of the first page; never touches the loading skeleton or the banner. A later read wins. */
+  const refreshQueueQuietly = async (): Promise<boolean> => {
+    const generation = (queueGeneration.current += 1)
     try {
-      await resolveNeedsActionApi(item.id, { action: 'ACCEPT' })
+      const res = await getNeedsActionQueueApi({ type: typeFilter || undefined, page: 1, pageSize: 50 })
+      if (generation !== queueGeneration.current) return true
+      setItems(res.items ?? [])
+      setTotalCount(res.totalCount ?? 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** The write already succeeded: a failed reload must not look like a failed write, and nothing is sent again. */
+  const refreshAfterSuccess = () => {
+    void refreshQueueQuietly().then((ok) => {
+      if (ok) return
+      showToast({
+        variant: 'warning',
+        title: 'Đã xử lý thành công, chưa tải lại được hàng đợi',
+        description:
+          'Thao tác trước đó đã hoàn tất, không cần thực hiện lại. Bấm tải lại trang để xem hàng đợi mới nhất.',
+      })
+    })
+  }
+
+  /**
+   * The only way out of a fenced write, and read-only. It lifts the fence only on evidence that the operation is settled:
+   * the order is RESOLVED, the refund is in the recorded refunds, or the difference order expired or was cancelled. An item
+   * that is still listed, a refund that is not (yet) in the history or an order that is still in review prove nothing,
+   * so those keep the fence. A failed read keeps it too.
+   */
+  const reconcile = async (item: NeedsActionItemDto) => {
+    const key = itemKey(item)
+    const entry = currentEntry(item)
+    if (!entry || checkLock.current) return
+    checkLock.current = true
+    setCheckingKey(key)
+    const say = (note: CheckNote) => setCheckNotes((prev) => ({ ...prev, [key]: note }))
+    const retained = (text: string) => say({ tone: 'warning', text })
+    const clearNote = () =>
+      setCheckNotes((prev) => {
+        const { [key]: _removed, ...rest } = prev
+        return rest
+      })
+    const settled = (title: string, description: string) => {
+      unfence(item)
+      removeFromQueueLocally(item)
+      setTransferTarget((current) => (current && itemKey(current) === key ? null : current))
+      setRefundTarget((current) => (current && itemKey(current) === key ? null : current))
+      setDialogError(null)
+      clearNote()
+      showToast({ variant: 'success', title, description })
+      void refreshQueueQuietly()
+    }
+    try {
+      if (entry.action === 'REFUND') {
+        const found = await findRecordedRefundApi({
+          sourceType: item.sourceType,
+          sourceId: item.sourceId,
+          memberId: Number(entry.detail?.memberId),
+          amount: Number(entry.detail?.amount),
+          referenceCode: String(entry.detail?.referenceCode ?? ''),
+        })
+        if (found) {
+          settled(
+            `Hoàn tiền ${item.referenceCode} đã được ghi nhận`,
+            `Đã thấy khoản hoàn mã tham chiếu ${found.referenceCode} trong lịch sử. Không cần ghi nhận lại.`,
+          )
+        } else {
+          retained(
+            'Chưa thấy khoản hoàn tiền này trong lịch sử. Điều đó không chứng minh nó chưa được ghi: máy chủ có thể còn đang xử lý. Mục vẫn bị khóa; hãy kiểm tra lại sau ít phút.',
+          )
+        }
+        return
+      }
+      const source = await readOrderForReconciliationApi(item.id)
+      if (!isSourceOrder(source, item.id, entry)) {
+        retained(
+          'Máy chủ trả về một đơn không khớp với thao tác này (mã đơn, học viên hoặc loại đơn khác). Không xác lập được danh tính nên mục vẫn bị khóa; báo quản lý hoặc bộ phận kỹ thuật.',
+        )
+        return
+      }
+      if (source.status === 'RESOLVED') {
+        settled(
+          `Đơn ${item.referenceCode} đã được xử lý`,
+          'Máy chủ cho biết đơn đúng của thao tác này đã hoàn tất. Không cần làm lại; hãy xem lịch sử nếu cần biết ai đã xử lý.',
+        )
+        return
+      }
+      if (isAwaiting(entry)) {
+        const difference = await readOrderForReconciliationApi(Number(entry.detail?.differenceOrderId))
+        if (!isDifferenceOrder(difference, entry)) {
+          retained(
+            'Máy chủ trả về một đơn chênh lệch không khớp với đơn đã tạo (mã, học viên, loại hoặc số tiền khác). Không xác lập được danh tính nên mục vẫn bị khóa; báo quản lý hoặc bộ phận kỹ thuật.',
+          )
+          return
+        }
+        if ((difference.status === 'EXPIRED' || difference.status === 'CANCELLED') && source.status === 'NEEDS_REVIEW') {
+          unfence(item)
+          clearNote()
+          showToast({
+            variant: 'warning',
+            title: `Đơn chênh lệch ${difference.orderCode} không còn hiệu lực`,
+            description: `Mục ${item.referenceCode} vẫn chờ xử lý và có thể thao tác lại.`,
+          })
+          void refreshQueueQuietly()
+        } else {
+          say({
+            tone: 'info',
+            text:
+              difference.status === 'PENDING'
+                ? 'Đơn chênh lệch vẫn đang chờ thanh toán.'
+                : 'Đơn chênh lệch đã được thanh toán; đang chờ máy chủ hoàn tất mục này. Kiểm tra lại sau ít phút.',
+          })
+        }
+        return
+      }
+      retained(
+        'Đơn vẫn ở trạng thái chờ xử lý. Điều đó không chứng minh thao tác trước chưa được ghi: máy chủ có thể đã tạo đơn chênh lệch hoặc chưa hoàn tất. Mục vẫn bị khóa.',
+      )
+    } catch {
+      retained('Chưa đọc được hoặc chưa xác lập được kết quả từ máy chủ. Mục vẫn bị khóa để tránh ghi trùng; hãy thử kiểm tra lại.')
+    } finally {
+      checkLock.current = false
+      setCheckingKey(null)
+    }
+  }
+
+  const closeTransferDialog = () => {
+    if (submitLock.current) return
+    setTransferTarget(null)
+    setDialogError(null)
+  }
+
+  const closeRefundDialog = () => {
+    if (submitLock.current) return
+    setRefundTarget(null)
+    setDialogError(null)
+  }
+
+  const handleAccept = async (item: NeedsActionItemDto) => {
+    const key = itemKey(item)
+    if (submitLock.current || isFenced(currentEntry(item)) || isAwaiting(currentEntry(item))) return
+    submitLock.current = true
+    setProcessingKey(key)
+    setErrorMsg(null)
+    // Written before the request leaves: a reload while it is in flight leaves the fence behind.
+    const startedAt = fence(item, 'ACCEPT')
+    try {
+      await resolveNeedsActionApi(item.id, { action: 'ACCEPT' }, { memberId: item.memberId })
+      unfence(item)
       removeFromQueueLocally(item)
       showToast({
         variant: 'success',
         title: `Đã chấp nhận đơn ${item.referenceCode}`,
         description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
       })
+      refreshAfterSuccess()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể chấp nhận mục này.')
+      const failure = classifyMutationFailure(
+        err,
+        'Không thể chấp nhận mục này.',
+        'Chưa xác nhận được kết quả chấp nhận đơn. Hệ thống không tự gửi lại và đã khóa mục này.',
+      )
+      setErrorMsg(failure.message)
+      if (failure.kind === 'unresolved') markUnknown(item, 'ACCEPT', undefined, startedAt, failure.traceId)
+      else {
+        unfence(item)
+        if (failure.status === 404 || failure.status === 409) void refreshQueueQuietly()
+      }
     } finally {
-      setProcessingId(null)
+      submitLock.current = false
+      setProcessingKey(null)
     }
   }
 
   const handleConfirmTransfer = async () => {
-    if (!transferTarget) return
+    if (!transferTarget || submitLock.current) return
+    const target = transferTarget
+    const key = itemKey(target)
+    if (isFenced(currentEntry(target)) || isAwaiting(currentEntry(target))) return
     const targetClassNum = Number(selectedTargetClassId)
-    if (!targetClassNum) {
-      setErrorMsg('Vui lòng chọn lớp đích còn chỗ để chuyển.')
+    if (!Number.isInteger(targetClassNum) || targetClassNum <= 0) {
+      setDialogError('Vui lòng chọn lớp đích còn chỗ để chuyển.')
       return
     }
-    setProcessingId(transferTarget.id)
-    setErrorMsg(null)
+    const note = transferNote.trim()
+    if (note.length > NOTE_MAX_LENGTH) {
+      setDialogError(`Ghi chú xử lý tối đa ${NOTE_MAX_LENGTH.toLocaleString('vi-VN')} ký tự.`)
+      return
+    }
+    submitLock.current = true
+    setProcessingKey(key)
+    setDialogError(null)
+    const startedAt = fence(target, 'TRANSFER_CLASS', { targetClassId: targetClassNum })
     try {
-      await resolveNeedsActionApi(transferTarget.id, {
-        action: 'TRANSFER_CLASS',
-        targetClassId: targetClassNum,
-        note: transferNote.trim() || undefined,
-      })
-      removeFromQueueLocally(transferTarget)
-      showToast({
-        variant: 'success',
-        title: `Đã chuyển lớp cho ${transferTarget.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
-      })
+      const result = await resolveNeedsActionApi(
+        target.id,
+        { action: 'TRANSFER_CLASS', targetClassId: targetClassNum, note: note || undefined },
+        { memberId: target.memberId },
+      )
+      if (result.outcome === 'awaiting-difference') {
+        // The source order is NOT finished: it waits in the queue for the difference order to be paid.
+        writeMutationLedger(accountId, 'needs-action', key, {
+          state: 'awaiting-difference',
+          action: 'TRANSFER_CLASS',
+          label: target.referenceCode,
+          at: startedAt,
+          detail: {
+            ...identityOf(target),
+            differenceOrderId: result.differenceOrderId,
+            differenceOrderCode: result.differenceOrderCode,
+            differenceAmount: result.differenceAmount,
+            differenceExpiresAt: result.differenceExpiresAt,
+          },
+        })
+        showToast({
+          variant: 'warning',
+          title: `Đã tạo đơn chênh lệch ${result.differenceOrderCode}`,
+          description: `Học viên cần thanh toán ${formatVnd(result.differenceAmount)} để hoàn tất chuyển lớp. Mục ${target.referenceCode} vẫn ở lại hàng đợi cho đến khi đơn này được thanh toán.`,
+        })
+      } else {
+        unfence(target)
+        removeFromQueueLocally(target)
+        showToast({
+          variant: 'success',
+          title: `Đã chuyển lớp cho ${target.referenceCode}`,
+          description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
+        })
+      }
       setTransferTarget(null)
       setSelectedTargetClassId('')
       setTransferNote('')
+      refreshAfterSuccess()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể chuyển lớp lúc này.')
+      // The dialog stays open with every entered value. A confirmed rejection lifts the fence so a corrected form can be
+      // sent; anything else keeps it.
+      const failure = classifyMutationFailure(
+        err,
+        'Không thể chuyển lớp lúc này.',
+        'Chưa xác nhận được kết quả chuyển lớp. Hệ thống không tự gửi lại và đã khóa mục này.',
+      )
+      setDialogError(failure.message)
+      if (failure.kind === 'unresolved') markUnknown(target, 'TRANSFER_CLASS', { targetClassId: targetClassNum }, startedAt, failure.traceId)
+      else {
+        unfence(target)
+        if (failure.status === 404 || failure.status === 409) void refreshQueueQuietly()
+      }
     } finally {
-      setProcessingId(null)
+      submitLock.current = false
+      setProcessingKey(null)
     }
   }
 
   const handleConfirmRefund = async () => {
-    if (!refundTarget) return
+    if (!refundTarget || submitLock.current) return
+    const target = refundTarget
+    const key = itemKey(target)
+    if (isFenced(currentEntry(target)) || isAwaiting(currentEntry(target))) return
     const parsedRefund = parseVndInput(refundAmount)
     const amountNum = Number.isNaN(parsedRefund) ? 0 : parsedRefund
+    const referenceCode = refundReferenceCode.trim()
+    const reason = refundReason.trim()
     if (amountNum <= 0) {
-      setErrorMsg('Số tiền hoàn phải lớn hơn 0.')
+      setDialogError('Số tiền hoàn phải lớn hơn 0.')
       return
     }
-    if (!refundReferenceCode.trim()) {
-      setErrorMsg('Vui lòng nhập mã tham chiếu giao dịch hoàn tiền (bắt buộc).')
+    if (!transferDate) {
+      setDialogError('Vui lòng chọn ngày chuyển tiền hoàn.')
       return
     }
-    if (!refundReason.trim()) {
-      setErrorMsg('Vui lòng nhập lý do hoàn tiền.')
+    if (transferDate > todayIso()) {
+      setDialogError('Ngày chuyển tiền hoàn không được ở tương lai.')
       return
     }
-    setProcessingId(refundTarget.id)
-    setErrorMsg(null)
+    if (!referenceCode) {
+      setDialogError('Vui lòng nhập mã tham chiếu giao dịch hoàn tiền (bắt buộc).')
+      return
+    }
+    if (!REFUND_REFERENCE_PATTERN.test(referenceCode)) {
+      setDialogError('Mã tham chiếu chỉ gồm chữ và số (không khoảng trắng), tối đa 50 ký tự.')
+      return
+    }
+    if (!reason) {
+      setDialogError('Vui lòng nhập lý do hoàn tiền.')
+      return
+    }
+    if (reason.length > NOTE_MAX_LENGTH) {
+      setDialogError(`Lý do hoàn tiền tối đa ${NOTE_MAX_LENGTH.toLocaleString('vi-VN')} ký tự.`)
+      return
+    }
+    submitLock.current = true
+    setProcessingKey(key)
+    setDialogError(null)
+    const detail = { amount: amountNum, referenceCode }
+    const startedAt = fence(target, 'REFUND', detail)
     try {
-      await recordRefundApi(
-        {
-          transferDate,
-          sourceType: refundTarget.sourceType,
-          sourceId: refundTarget.sourceId,
-          amount: amountNum,
-          referenceCode: refundReferenceCode.trim(),
-          reason: refundReason.trim(),
-        },
-      )
-      removeFromQueueLocally(refundTarget)
+      await recordRefundApi({
+        transferDate,
+        sourceType: target.sourceType,
+        sourceId: target.sourceId,
+        amount: amountNum,
+        referenceCode,
+        reason,
+      })
+      unfence(target)
+      removeFromQueueLocally(target)
+      // Confirmed by a validated 201: reload the history read-only. This never repeats the refund.
       setHistoryRefreshKey((key) => key + 1)
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
-        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi cần xử lý.`,
+        description: `Mã tham chiếu ${referenceCode} đã lưu vào nhật ký và gỡ khỏi hàng đợi cần xử lý.`,
       })
       setRefundTarget(null)
       setRefundAmount('')
       setRefundReferenceCode('')
       setRefundReason('')
+      refreshAfterSuccess()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể ghi nhận hoàn tiền lúc này.')
+      // A refund is money out: never retried here. The dialog keeps every value; an unknown outcome fences the item.
+      const failure = classifyMutationFailure(
+        err,
+        'Không thể ghi nhận hoàn tiền lúc này.',
+        'Chưa xác nhận được kết quả ghi nhận hoàn tiền. Hệ thống không tự gửi lại và đã khóa mục này để tránh ghi nhận trùng.',
+      )
+      setDialogError(failure.message)
+      if (failure.kind === 'unresolved') markUnknown(target, 'REFUND', detail, startedAt, failure.traceId)
+      else {
+        unfence(target)
+        if (failure.status === 404 || failure.status === 409) void refreshQueueQuietly()
+      }
     } finally {
-      setProcessingId(null)
+      submitLock.current = false
+      setProcessingKey(null)
     }
   }
 
@@ -308,7 +749,11 @@ export function ReceptionNeedsActionPage({
           <div className="flex flex-col gap-[14px]">
             {items.map((item, idx) => {
               const meta = getTypeMeta(item.type)
-              const isBusy = processingId === item.id
+              const isBusy = processingKey === itemKey(item)
+              const entry = ledger[itemKey(item)]
+              // Every write on the item is closed while one is fenced or a difference payment is pending: the server
+              // refuses accept, transfer and refund for a source order that has a pending difference order.
+              const isLocked = isFenced(entry) || isAwaiting(entry)
               return (
                 <motion.div
                   key={`${item.sourceType}-${item.id}`}
@@ -362,7 +807,7 @@ export function ReceptionNeedsActionPage({
                               <TableIconAction
                                 label="Chấp nhận đơn"
                                 aria-label="Chấp nhận đơn"
-                                disabled={isBusy}
+                                disabled={isBusy || isLocked}
                                 icon={<Check className="h-4 w-4" aria-hidden="true" />}
                                 onClick={() => {
                                   void handleAccept(item)
@@ -371,7 +816,7 @@ export function ReceptionNeedsActionPage({
                               <TableIconAction
                                 label="Chuyển lớp"
                                 aria-label="Chuyển lớp"
-                                disabled={isBusy}
+                                disabled={isBusy || isLocked}
                                 icon={<ArrowRightLeft className="h-4 w-4" aria-hidden="true" />}
                                 onClick={() => {
                                   setTransferTarget(item)
@@ -380,6 +825,7 @@ export function ReceptionNeedsActionPage({
                                   )
                                   setTransferNote('')
                                   setErrorMsg(null)
+                                  setDialogError(null)
                                 }}
                               />
                             </>
@@ -389,7 +835,7 @@ export function ReceptionNeedsActionPage({
                               label="Ghi nhận đã hoàn tiền"
                               aria-label="Ghi nhận đã hoàn tiền"
                               tone="accent"
-                              disabled={isBusy}
+                              disabled={isBusy || isLocked}
                               icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
                               onClick={() => {
                                 setRefundTarget(item)
@@ -397,12 +843,25 @@ export function ReceptionNeedsActionPage({
                                 setRefundReferenceCode('')
                                 setRefundReason(refundNoteFor(item.reason))
                                 setErrorMsg(null)
+                                setDialogError(null)
                               }}
                             />
                           )}
                         </TableActionGroup>
                       </div>
                     </div>
+                    {!isBusy &&
+                      !(transferTarget && itemKey(transferTarget) === itemKey(item)) &&
+                      !(refundTarget && itemKey(refundTarget) === itemKey(item)) && (
+                      <UnresolvedNotice
+                        entry={entry}
+                        note={checkNotes[itemKey(item)]}
+                        checking={checkingKey === itemKey(item)}
+                        onCheck={() => {
+                          void reconcile(item)
+                        }}
+                      />
+                    )}
                   </article>
                 </motion.div>
               )
@@ -423,11 +882,18 @@ export function ReceptionNeedsActionPage({
           <ManagementDialog
             title={`Chuyển lớp · ${transferTarget.referenceCode}`}
             compact
-            onClose={() => {
-              if (processingId !== transferTarget.id) setTransferTarget(null)
-            }}
+            onClose={closeTransferDialog}
           >
             <div className="flex flex-col gap-[16px]">
+              <DialogError message={dialogError} />
+              <UnresolvedNotice
+                entry={processingKey === itemKey(transferTarget) ? undefined : ledger[itemKey(transferTarget)]}
+                note={checkNotes[itemKey(transferTarget)]}
+                checking={checkingKey === itemKey(transferTarget)}
+                onCheck={() => {
+                  void reconcile(transferTarget)
+                }}
+              />
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
                   Lớp đích *
@@ -436,7 +902,11 @@ export function ReceptionNeedsActionPage({
                 transferTarget.availableTargetClasses.length > 0 ? (
                   <Select
                     value={selectedTargetClassId}
-                    onChange={(e) => setSelectedTargetClassId(e.target.value)}
+                    disabled={processingKey === itemKey(transferTarget)}
+                    onChange={(e) => {
+                      setSelectedTargetClassId(e.target.value)
+                      setDialogError(null)
+                    }}
                     className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
                     {transferTarget.availableTargetClasses.map((cls) => (
@@ -450,7 +920,11 @@ export function ReceptionNeedsActionPage({
                     type="number"
                     placeholder="Nhập mã lớp đích (classId)..."
                     value={selectedTargetClassId}
-                    onChange={(e) => setSelectedTargetClassId(e.target.value)}
+                    disabled={processingKey === itemKey(transferTarget)}
+                    onChange={(e) => {
+                      setSelectedTargetClassId(e.target.value)
+                      setDialogError(null)
+                    }}
                     className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 )}
@@ -462,8 +936,13 @@ export function ReceptionNeedsActionPage({
                 </span>
                 <input
                   type="text"
+                  maxLength={NOTE_MAX_LENGTH}
                   value={transferNote}
-                  onChange={(e) => setTransferNote(e.target.value)}
+                  disabled={processingKey === itemKey(transferTarget)}
+                  onChange={(e) => {
+                    setTransferNote(e.target.value)
+                    setDialogError(null)
+                  }}
                   placeholder="Khách đồng ý chuyển sang lớp khác..."
                   className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
@@ -473,15 +952,17 @@ export function ReceptionNeedsActionPage({
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => setTransferTarget(null)}
+                  disabled={processingKey === itemKey(transferTarget)}
+                  onClick={closeTransferDialog}
                 >
                   Hủy
                 </Button>
                 <Button
                   type="button"
                   variant="primary"
-                  isLoading={processingId === transferTarget.id}
+                  isLoading={processingKey === itemKey(transferTarget)}
                   loadingText="Đang chuyển lớp..."
+                  disabled={isFenced(ledger[itemKey(transferTarget)]) || isAwaiting(ledger[itemKey(transferTarget)])}
                   onClick={() => {
                     void handleConfirmTransfer()
                   }}
@@ -498,11 +979,18 @@ export function ReceptionNeedsActionPage({
           <ManagementDialog
             title={`Ghi nhận hoàn tiền · ${refundTarget.referenceCode}`}
             compact
-            onClose={() => {
-              if (processingId !== refundTarget.id) setRefundTarget(null)
-            }}
+            onClose={closeRefundDialog}
           >
             <div className="flex flex-col gap-[16px]">
+              <DialogError message={dialogError} />
+              <UnresolvedNotice
+                entry={processingKey === itemKey(refundTarget) ? undefined : ledger[itemKey(refundTarget)]}
+                note={checkNotes[itemKey(refundTarget)]}
+                checking={checkingKey === itemKey(refundTarget)}
+                onCheck={() => {
+                  void reconcile(refundTarget)
+                }}
+              />
               <p className="font-sans text-[13px] text-text-secondary">
                 Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong>
               </p>
@@ -529,7 +1017,11 @@ export function ReceptionNeedsActionPage({
                 <DatePicker
                   required
                   value={transferDate}
-                  onChange={(e) => setTransferDate(e.target.value)}
+                  disabled={processingKey === itemKey(refundTarget)}
+                  onChange={(e) => {
+                    setTransferDate(e.target.value)
+                    setDialogError(null)
+                  }}
                   className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
                 />
               </label>
@@ -540,7 +1032,12 @@ export function ReceptionNeedsActionPage({
                 <input
                   type="text"
                   value={refundReferenceCode}
-                  onChange={(e) => setRefundReferenceCode(e.target.value)}
+                  maxLength={50}
+                  disabled={processingKey === itemKey(refundTarget)}
+                  onChange={(e) => {
+                    setRefundReferenceCode(e.target.value)
+                    setDialogError(null)
+                  }}
                   placeholder="VD: FT263370918273 hoặc PHIEUCHI012"
                   className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
@@ -553,7 +1050,12 @@ export function ReceptionNeedsActionPage({
                 <textarea
                   rows={2}
                   value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
+                  maxLength={NOTE_MAX_LENGTH}
+                  disabled={processingKey === itemKey(refundTarget)}
+                  onChange={(e) => {
+                    setRefundReason(e.target.value)
+                    setDialogError(null)
+                  }}
                   className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
@@ -562,16 +1064,17 @@ export function ReceptionNeedsActionPage({
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={processingId === refundTarget.id}
-                  onClick={() => setRefundTarget(null)}
+                  disabled={processingKey === itemKey(refundTarget)}
+                  onClick={closeRefundDialog}
                 >
                   Hủy
                 </Button>
                 <Button
                   type="button"
                   variant="primary"
-                  isLoading={processingId === refundTarget.id}
+                  isLoading={processingKey === itemKey(refundTarget)}
                   loadingText="Đang ghi nhận..."
+                  disabled={isFenced(ledger[itemKey(refundTarget)]) || isAwaiting(ledger[itemKey(refundTarget)])}
                   onClick={() => {
                     void handleConfirmRefund()
                   }}

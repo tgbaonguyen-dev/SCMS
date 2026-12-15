@@ -250,6 +250,8 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     setErrorMsg(null)
     setConflictMsg(null)
     try {
+      // The opening-hours claim is only true when this save sent that key and the server echoes it back.
+      const sentHours = pendingConfirm.items.find((item) => item.key === 'center.opening_hours')
       const updated = await updateSystemSettingsApi({ items: pendingConfirm.items })
       setSettings(updated)
       const hoursSetting = updated.find((s) => s.key === 'center.opening_hours')
@@ -259,8 +261,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       setEditingGroup(null)
       setIsEditingHours(false)
       setPendingConfirm(null)
+      const hoursSynced = sentHours !== undefined && hoursSetting?.value === sentHours.value
       setSuccessMsg(
-        'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác. Giờ mở cửa mới đã đồng bộ lên Trang chủ.',
+        hoursSynced
+          ? 'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác. Giờ mở cửa mới đã đồng bộ lên Trang chủ.'
+          : 'Đã lưu cấu hình hệ thống thành công và ghi nhận vào Nhật ký thao tác.',
       )
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {

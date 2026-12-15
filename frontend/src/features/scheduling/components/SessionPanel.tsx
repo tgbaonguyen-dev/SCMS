@@ -266,8 +266,17 @@ function SubstituteForm(props: ActionProps) {
     }
     setErrors(next)
     if (next.coach || next.reason) return
-    write.save(() => substituteSessionCoach(session.id, Number(coachId), reason.trim()), 'Đã gán Huấn luyện viên dạy thay')
+    const restoring = Number(coachId) === record.coachId
+    write.save(
+      () => substituteSessionCoach(session.id, Number(coachId), reason.trim()),
+      restoring ? 'Đã trả buổi học về Huấn luyện viên phụ trách' : 'Đã gán Huấn luyện viên dạy thay',
+    )
   }
+
+  // The class coach may take the session back; only the coach teaching it now is excluded. The list holds
+  // active coaches once each, so an inactive class coach is not offered (the server would refuse them too).
+  const options = [...new Map((coaches ?? []).filter((coach) => coach.id !== session.coachId)
+    .map((coach) => [coach.id, coach])).values()]
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Gán dạy thay">
@@ -278,12 +287,15 @@ function SubstituteForm(props: ActionProps) {
           actionLabel="Thử lại" onAction={onRetryCoaches} />
       )}
       <CatalogField label="Huấn luyện viên dạy thay" required error={errors.coach}
-        hint={`Chỉ áp dụng cho buổi này. Huấn luyện viên phụ trách lớp: ${record.coachName}.`}>
+        hint={`Chỉ áp dụng cho buổi này. Huấn luyện viên phụ trách lớp: ${record.coachName}. Chọn lại người này để trả buổi về cho họ.`}>
         {(field) => (
           <Select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
             <option value="">{coaches ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
-            {coaches?.filter((coach) => coach.id !== session.coachId && coach.id !== record.coachId)
-              .map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
+            {options.map((coach) => (
+              <option key={coach.id} value={coach.id}>
+                {coach.id === record.coachId ? `${coach.fullName} (phụ trách lớp)` : coach.fullName}
+              </option>
+            ))}
           </Select>
         )}
       </CatalogField>

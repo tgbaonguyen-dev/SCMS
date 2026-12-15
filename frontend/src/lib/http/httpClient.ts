@@ -22,6 +22,8 @@ export interface ApiErrorPayload {
   retryAfterSeconds?: number
   attemptsRemaining?: number
   errors?: Record<string, string[]>
+  /** Set by the backend on a duplicate-email conflict when the email already belongs to a Member. */
+  memberId?: number
 }
 
 export class ApiError extends Error {
@@ -32,6 +34,7 @@ export class ApiError extends Error {
   readonly retryAfterSeconds?: number
   readonly attemptsRemaining?: number
   readonly fieldErrors?: Record<string, string[]>
+  readonly memberId?: number
 
   constructor(params: {
     status: number
@@ -42,6 +45,7 @@ export class ApiError extends Error {
     retryAfterSeconds?: number
     attemptsRemaining?: number
     fieldErrors?: Record<string, string[]>
+    memberId?: number
   }) {
     super(params.message)
     this.name = 'ApiError'
@@ -52,6 +56,7 @@ export class ApiError extends Error {
     this.retryAfterSeconds = params.retryAfterSeconds
     this.attemptsRemaining = params.attemptsRemaining
     this.fieldErrors = params.fieldErrors
+    this.memberId = params.memberId
   }
 }
 
@@ -244,6 +249,7 @@ async function throwIfErrorResponse(response: Response): Promise<void> {
     retryAfterSeconds: payload.retryAfterSeconds,
     attemptsRemaining: payload.attemptsRemaining,
     fieldErrors: payload.errors,
+    memberId: Number.isSafeInteger(payload.memberId) && payload.memberId! > 0 ? payload.memberId : undefined,
   })
 }
 
