@@ -11,6 +11,15 @@ public class PreviewScheduleRequestValidator : AbstractValidator<PreviewSchedule
         RuleFor(x => x.CoachId).GreaterThan(0).WithMessage("Mã huấn luyện viên không hợp lệ.");
         RuleFor(x => x.RoomId).GreaterThan(0).WithMessage("Mã phòng không hợp lệ.");
 
+        RuleFor(x => x.MaxStudents)
+            .InclusiveBetween((short)1, (short)500)
+            .WithMessage("Sĩ số tối đa phải từ 1 đến 500.")
+            .When(x => x.MaxStudents.HasValue);
+
+        RuleForEach(x => x.SessionOverrides)
+            .NotNull().WithMessage("Phần tử điều chỉnh buổi học không được để trống.")
+            .When(x => x.SessionOverrides != null);
+
         RuleFor(x => x.StartDate)
             .GreaterThan(_ => ScheduleTimeHelper.TodayVietnam())
             .WithMessage("Ngày khai giảng phải sau ngày hôm nay.");

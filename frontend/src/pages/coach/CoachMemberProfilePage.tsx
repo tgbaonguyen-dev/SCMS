@@ -93,7 +93,27 @@ export function CoachMemberProfilePage({
   const canWriteProgressNote = isCoachUser && hasPermission('progress.note')
   const canRecordHealth = isCoachUser && hasPermission('health.record')
   const canSendMessage = isCoachUser && hasPermission('message.send')
-  const canReadMeasurements = canViewHealth || canRecordHealth
+  /**
+   * Each read endpoint has its own permission (backend): the member profile needs progress.note, health.view or
+   * injury.view; progress notes need progress.note; body measurements need health.view (health.record only writes).
+   * A request is only sent when its own permission is held, so a route permission such as message.send alone never
+   * produces a 403 round trip.
+   */
+  const canReadProfile = canViewInjury || canViewHealth || hasPermission('progress.note')
+  const canReadNotes = hasPermission('progress.note')
+  const canReadMeasurements = canViewHealth
+  const showNotesTab = canReadNotes
+  const showMeasurementsTab = canReadMeasurements || canRecordHealth
+  const effectiveTab: 'notes' | 'measurements' | null =
+    activeTab === 'notes' && showNotesTab
+      ? 'notes'
+      : activeTab === 'measurements' && showMeasurementsTab
+        ? 'measurements'
+        : showNotesTab
+          ? 'notes'
+          : showMeasurementsTab
+            ? 'measurements'
+            : null
 
   // Progress note form
   const [newNoteContent, setNewNoteContent] = useState('')
@@ -232,19 +252,23 @@ export function CoachMemberProfilePage({
       setMemberLoading(true)
       try {
         const [prof, notesRes, measRes] = await Promise.all([
-          getClassMemberProfileApi(selectedClassId, selectedMemberId, signal),
-          getClassProgressNotesApi(
-            selectedClassId,
-            { memberId: selectedMemberId, page: 1, pageSize: 30 },
-            signal,
-          ),
+          canReadProfile
+            ? getClassMemberProfileApi(selectedClassId, selectedMemberId, signal)
+            : Promise.resolve(null),
+          canReadNotes
+            ? getClassProgressNotesApi(
+                selectedClassId,
+                { memberId: selectedMemberId, page: 1, pageSize: 30 },
+                signal,
+              )
+            : Promise.resolve(null),
           canReadMeasurements
             ? getBodyMeasurementsApi(selectedMemberId, undefined, signal)
             : Promise.resolve([]),
         ])
         if (signal?.aborted || contextRef.current !== requestedKey) return
         setProfile(prof)
-        setNotes(notesRes.items ?? [])
+        setNotes(notesRes?.items ?? [])
         setMeasurements(measRes ?? [])
         setMemberLoading(false)
       } catch (err) {
@@ -253,7 +277,7 @@ export function CoachMemberProfilePage({
         setMemberLoading(false)
       }
     },
-    [canReadMeasurements, selectedClassId, selectedMemberId],
+    [canReadMeasurements, canReadNotes, canReadProfile, selectedClassId, selectedMemberId],
   )
 
   useEffect(() => {
@@ -689,6 +713,21 @@ export function CoachMemberProfilePage({
               </section>
             )}
 
+            {/* Without any profile permission the page still names the member from the roster, with no health data. */}
+            {!profile && !canReadProfile && selectedMemberId && !memberLoading && !memberLoadError && (
+              <section
+                data-testid="c06-profile-restricted"
+                className="flex flex-col gap-1.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+              >
+                <h2 className="font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
+                  {roster.find((m) => String(m.memberId) === selectedMemberId)?.memberName ?? 'Học viên'}
+                </h2>
+                <p className="font-sans text-[12.5px] text-text-muted">
+                  Tài khoản của bạn chưa được cấp quyền xem thông tin hồ sơ, nhận xét hoặc chỉ số của học viên.
+                </p>
+              </section>
+            )}
+
             {/* Member Summary & PAR-Q+ Warning Banner */}
             {profile && (
               <motion.section
@@ -780,35 +819,39 @@ export function CoachMemberProfilePage({
             )}
 
             {/* Sub-tabs */}
-            {selectedMemberId && (
+            {selectedMemberId && effectiveTab && (
               <div className="inline-flex flex-wrap gap-1 self-start rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1">
+                {showNotesTab && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('notes')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-                    activeTab === 'notes'
+                    effectiveTab === 'notes'
                       ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >
                   Nhận xét tiến độ ({notes.length})
                 </button>
+                )}
+                {showMeasurementsTab && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('measurements')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-                    activeTab === 'measurements'
+                    effectiveTab === 'measurements'
                       ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >
-                  Chỉ số cơ thể ({measurements.length})
+                  {canReadMeasurements ? `Chỉ số cơ thể (${measurements.length})` : 'Chỉ số cơ thể'}
                 </button>
+                )}
               </div>
             )}
 
             {/* TAB 1: PROGRESS NOTES */}
-            {selectedMemberId && activeTab === 'notes' && (
+            {selectedMemberId && effectiveTab === 'notes' && (
           <motion.section
             key="notes"
             initial={{ opacity: 0, y: 6 }}
@@ -936,7 +979,7 @@ export function CoachMemberProfilePage({
         )}
 
         {/* TAB 2: BODY MEASUREMENTS */}
-        {selectedMemberId && activeTab === 'measurements' && (
+        {selectedMemberId && effectiveTab === 'measurements' && (
           <motion.section
             key="measurements"
             initial={{ opacity: 0, y: 6 }}
@@ -1037,7 +1080,14 @@ export function CoachMemberProfilePage({
               </p>
             )}
 
-            {measurements.length === 0 ? (
+            {!canReadMeasurements ? (
+              <p
+                data-testid="c06-measurements-restricted"
+                className="py-[16px] text-center font-sans text-[13px] text-text-muted"
+              >
+                Bạn có thể ghi nhận chỉ số mới nhưng chưa được cấp quyền xem lịch sử chỉ số cơ thể.
+              </p>
+            ) : measurements.length === 0 ? (
               <p className="py-[16px] text-center font-sans text-[13px] text-text-muted">
                 Chưa có lịch sử đo chỉ số cơ thể.
               </p>

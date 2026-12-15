@@ -21,7 +21,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 0,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 10, Status = ActiveStatuses.Active } };
         var uow = new FakeUow();
@@ -44,7 +45,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 1200000,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 10, Status = ActiveStatuses.Active } };
         var uow = new FakeUow();
@@ -70,7 +72,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 1000000,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 2, SportId = 99 }
+            Course = new Course { Id = 2, SportId = 99 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var existing = new Enrollment
         {
@@ -107,7 +110,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 0,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 10, Status = ActiveStatuses.Active } };
         var uow = new FakeUow();
@@ -130,7 +134,8 @@ public class EnrollmentServiceTests
             Capacity = 20,
             Price = 0,
             Status = ClassStatuses.Open,
-            Course = new Course { Id = 1, SportId = 2 }
+            Course = new Course { Id = 1, SportId = 2 },
+            Sessions = [new Session { SeqNo = 1, StartsAt = DateTime.UtcNow.AddDays(3), EndsAt = DateTime.UtcNow.AddDays(3).AddHours(1), Status = SessionStatuses.Scheduled }]
         };
         var enrollRepo = new FakeEnrollmentRepo { Class = cls, Member = new User { Id = 44, Status = ActiveStatuses.Active } };
         var service = CreateService(enrollRepo, new FakeUow(), new FakeUser(3, RoleCodes.Receptionist));
@@ -394,6 +399,13 @@ public class EnrollmentServiceTests
         public Task<SCMS.Domain.Entities.Membership?> GetMemberActiveMembershipAsync(int memberId, CancellationToken ct = default) => Task.FromResult<SCMS.Domain.Entities.Membership?>(null);
         public Task<IReadOnlyList<Enrollment>> GetMemberAwaitingChoiceEnrollmentsAsync(int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Enrollment>>([]);
         public Task<IReadOnlyList<Session>> GetCoachSessionsAsync(int coachId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
+        public Task<bool> HasRecognizedPaymentInChainAsync(int enrollmentId, CancellationToken ct = default)
+            => Task.FromResult(Enrollment != null && Enrollment.OrderEnrollments.Any(o =>
+                o.PaidAt != null ||
+                o.Status == OrderStatuses.Paid ||
+                (o.Status == OrderStatuses.Resolved && (o.Resolution == "ACCEPTED" || o.Resolution == "TRANSFERRED"))));
+        public Task<long> GetRecognizedPaidAmountAsync(int enrollmentId, CancellationToken ct = default)
+            => Task.FromResult(Enrollment?.Class?.Price ?? 0L);
         public void Add(Enrollment enrollment) => enrollment.Id = 77;
         public void AddOrder(Order order) { order.Id = 88; Orders.Add(order); }
         public void AddNotification(Notification notification) => Notifications.Add(notification);

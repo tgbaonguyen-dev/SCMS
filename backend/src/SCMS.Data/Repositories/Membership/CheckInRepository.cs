@@ -54,6 +54,16 @@ public class CheckInRepository : ICheckInRepository
         return (items, totalCount);
     }
 
+    public Task<DateTime?> GetLatestCheckedInAtAsync(int memberId, CancellationToken ct = default)
+    {
+        return _db.CheckIns
+            .AsNoTracking()
+            .Where(c => c.MemberId == memberId)
+            .OrderByDescending(c => c.CheckedInAt)
+            .Select(c => (DateTime?)c.CheckedInAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public void Add(CheckIn checkIn)
     {
         _db.CheckIns.Add(checkIn);

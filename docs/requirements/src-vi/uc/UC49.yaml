@@ -7,26 +7,26 @@ trigger: Huấn luyện viên chọn "Gợi ý bài tập" trên học viên, tr
 pre:
   - Huấn luyện viên đã đăng nhập, có quyền `ai.recommend` và phụ trách lớp.
 post:
-  - "Thành công: lần gợi ý được lưu với trạng thái Xong, ngữ cảnh đã ẩn danh và kết quả. Chỉ các bài Huấn luyện viên duyệt mới được chèn vào kế hoạch."
+  - "Thành công: lần gợi ý được lưu với trạng thái Xong, ngữ cảnh đã ẩn danh và kết quả. Chỉ các bài Huấn luyện viên duyệt mới được áp dụng vào kế hoạch (tạo mới hoặc phiên bản mới)."
   - "Thất bại: lần gợi ý ở trạng thái Lỗi hoặc không được tạo. Kế hoạch tập không thay đổi."
 refs: FR-5.1, FR-5.2, FR-5.3, FR-5.4, FR-5.5, FR-5.6, FR-5.7, FR-5.8, FR-1.6, NFR-4, NFR-5
 main:
   - actor: Chọn học viên hoặc cả lớp và chọn "Gợi ý bài tập".
-    system: Hiển thị phạm vi đã chọn, ô "Yêu cầu thêm" và số lần gợi ý còn lại trong ngày.
-  - actor: Nhập yêu cầu thêm nếu cần (ví dụ "tập trung sức bền") và chọn "Gửi yêu cầu".
-    system: Kiểm tra Huấn luyện viên phụ trách lớp và còn lượt gợi ý trong ngày.
+    system: Hiển thị phạm vi đã chọn, bộ lọc đối tượng 3 chiều (cấp độ lớp, nhóm độ tuổi, khung giờ tập), trọng tâm buổi tập, số bài tập (3–10), ô "Yêu cầu thêm" và số lần gợi ý còn lại trong ngày.
+  - actor: Chọn bộ lọc, nhập yêu cầu thêm nếu cần và chọn "Gửi yêu cầu".
+    system: Kiểm tra AI đang bật (`ai.enabled`), lớp ở trạng thái Mở đăng ký hoặc Đang diễn ra và có ≥ 1 học viên có đăng ký hợp lệ, Huấn luyện viên phụ trách lớp, còn lượt cá nhân (`ai.daily_limit_per_coach`) và lượt toàn trung tâm (`ai.daily_limit_global`).
   - actor: ""
-    system: Lọc học viên đã đồng ý cho AI. Gom mục tiêu, cấp độ, mục tiêu đầu ra và đề cương của khóa, điểm danh, kết quả, nhận xét gần nhất, chỉ số cơ thể gần nhất (cân nặng, chiều cao, BMI, % mỡ, khối lượng cơ, vòng eo). Bỏ tên, SĐT, email, khai báo sức khỏe, sinh hiệu.
+    system: Lọc học viên đã đồng ý cho AI. Gom mục tiêu, cấp độ, nhóm độ tuổi (suy ẩn danh từ ngày sinh), khung giờ tập (suy từ giờ bắt đầu lớp), mục tiêu đầu ra và đề cương khóa, điểm danh, kết quả, nhận xét gần nhất, chỉ số cơ thể gần nhất, và danh sách bài từ 2 lần gợi ý gần nhất để chống lặp. Bỏ tên, SĐT, email, ngày sinh gốc, khai báo sức khỏe, sinh hiệu.
   - actor: ""
-    system: Tạo lần gợi ý ở trạng thái Đang xử lý, lưu ngữ cảnh đã ẩn danh và gửi chạy nền. Báo "Đang tạo gợi ý, bạn sẽ được thông báo khi xong".
+    system: Tạo lần gợi ý ở trạng thái Đang xử lý, lưu ngữ cảnh đã ẩn danh và gọi Gemini API kèm File Search trên 13 giáo trình chính thống.
   - actor: ""
-    system: Dịch vụ AI trả danh sách bài tập, mỗi bài gồm tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý.
+    system: Dịch vụ AI trả danh sách bài tập, mỗi bài gồm tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý, nhãn đối tượng phù hợp (`targetAudience`), giải thích mức độ phù hợp (`suitabilityReason`) và nguồn giáo trình (`sourceReference`).
   - actor: ""
-    system: Kiểm tra kết quả đúng cấu trúc, lưu kết quả, chuyển trạng thái Xong. Gửi thông báo "Gợi ý bài tập đã xong" cho Huấn luyện viên qua ứng dụng.
-  - actor: Mở kết quả, xem từng bài, sửa hoặc bỏ bài không phù hợp, rồi chọn "Đưa vào kế hoạch".
+    system: Kiểm tra kết quả đúng cấu trúc, lưu kết quả, chuyển trạng thái Xong, ghi nhật ký `AI_RECOMMENDATION_CREATED` (không PII) và gửi thông báo "Gợi ý bài tập đã xong" cho Huấn luyện viên qua ứng dụng.
+  - actor: Mở kết quả, xem từng bài (kèm nút giải thích đối tượng phù hợp), sửa hoặc bỏ bài không phù hợp, rồi chọn "Đưa vào kế hoạch".
     system: Kiểm tra còn ít nhất một bài được giữ lại. Lưu danh sách bài đã duyệt vào lần gợi ý.
   - actor: ""
-    system: Tạo kế hoạch mới hoặc cập nhật kế hoạch đích của lớp/học viên (tạo phiên bản mới lưu lịch sử theo UC44) với các bài tập đã duyệt. Huấn luyện viên xác nhận và lưu kế hoạch.
+    system: Tạo kế hoạch mới hoặc cập nhật kế hoạch đích của lớp/học viên (tạo phiên bản mới lưu lịch sử theo UC44) với các bài tập đã duyệt, ghi nhật ký `AI_RECOMMENDATION_APPLIED`. Huấn luyện viên xác nhận và lưu kế hoạch.
 alt:
   - from: 3
     actor: ""
@@ -40,7 +40,10 @@ alt:
 exc:
   - from: 2
     actor: ""
-    system: Khi Huấn luyện viên gửi yêu cầu, Huấn luyện viên đã dùng hết số lượt gợi ý trong ngày. Báo "Bạn đã dùng hết N lượt gợi ý hôm nay. Bạn có thể dùng lại sau 00:00". Use case kết thúc.
+    system: Khi Huấn luyện viên gửi yêu cầu, chức năng AI đang bị Quản lý tắt (`ai.enabled = false`), hoặc đã hết lượt cá nhân hay lượt toàn trung tâm trong ngày (`ai.daily_limit_global`). Báo lỗi rõ nguyên nhân và không gọi AI. Use case kết thúc.
+  - from: 2
+    actor: ""
+    system: Khi Huấn luyện viên gửi yêu cầu cho lớp không ở trạng thái Mở đăng ký/Đang diễn ra hoặc lớp có 0 học viên có đăng ký hợp lệ. Báo lỗi và không trừ lượt. Use case kết thúc.
   - from: 3
     actor: ""
     system: Khi gom ngữ cảnh, học viên được chọn chưa đồng ý, hoặc cả lớp không ai đồng ý. Báo "Không thể gợi ý vì học viên chưa đồng ý dùng dữ liệu cho AI". Không tạo lần gợi ý, không trừ lượt. Use case kết thúc.
@@ -49,7 +52,7 @@ exc:
     system: Khi chờ kết quả, Dịch vụ AI lỗi, quá 60 giây chưa trả lời hoặc trả kết quả sai cấu trúc. Lần gợi ý chuyển Lỗi, thông báo Huấn luyện viên qua ứng dụng. Lần lỗi không tính lượt. Huấn luyện viên thử lại từ bước 1 của luồng cơ bản. Use case kết thúc.
   - from: 7
     actor: Khi duyệt kết quả, Huấn luyện viên bỏ hết các bài rồi chọn "Đưa vào kế hoạch".
-    system: Báo "Chưa có bài nào được chọn", không chèn vào kế hoạch. Quay lại bước 7 của luồng cơ bản.
+    system: Báo "Chưa có bài nào được chọn", không áp dụng vào kế hoạch. Quay lại bước 7 của luồng cơ bản.
   - from: 1
     actor: Huấn luyện viên mở lớp mình không phụ trách, hoặc Huấn luyện viên thiếu quyền `ai.recommend`.
     system: Nút "Gợi ý bài tập" bị ẩn, API trả lỗi 403. Use case kết thúc.
@@ -57,13 +60,15 @@ rules:
   - Ngữ cảnh gồm mục tiêu của học viên, cấp độ, mục tiêu đầu ra và đề cương của khóa, lịch sử tập luyện gần nhất và chỉ số cơ thể gần nhất (FR-5.2, FR-1.23).
   - Không gửi tên, SĐT, email, khai báo sức khỏe, sinh hiệu ra ngoài. Chỉ dùng dữ liệu của học viên đã đồng ý (FR-5.7, FR-1.6, NFR-4).
   - AI không tự lưu vào kế hoạch. Huấn luyện viên xem, sửa hoặc bỏ từng bài rồi mới lưu (FR-5.4).
-  - Gọi AI chạy nền với trạng thái Đang xử lý rồi Xong hoặc Lỗi. Mỗi lần gợi ý được lưu để đối chiếu (FR-5.5).
-  - Mỗi Huấn luyện viên có tối đa 20 lần gợi ý mỗi ngày, cấu hình được ở Phụ lục B. Lần lỗi không tính (FR-5.6).
-  - Dịch vụ AI tích hợp Gemini API (`gemini-3.5-flash-lite`) kèm File Search trên bộ giáo trình chính thống theo môn (có bản giả lập dự phòng khi chưa cấu hình khóa API) (FR-5.8, NFR-5).
+  - Mỗi lần gọi AI tạo bản ghi ở trạng thái Đang xử lý, gọi Gemini API đồng bộ rồi cập nhật Xong hoặc Lỗi; lưu ngữ cảnh đã ẩn danh và kết quả để đối chiếu, đồng thời ghi nhật ký không PII (FR-5.5).
+  - Quản lý kiểm soát AI bằng `ai.enabled`, hạn mức mỗi Huấn luyện viên (`ai.daily_limit_per_coach`, mặc định 20/ngày) và trần toàn trung tâm (`ai.daily_limit_global`, mặc định 100/ngày). Lần lỗi không tính lượt (FR-5.6).
+  - Dịch vụ AI tích hợp Gemini API (`gemini-3.5-flash-lite`) kèm File Search trên 13 giáo trình chính thống (4 nền tảng chung + 9 theo môn), có bản giả lập dự phòng khi chưa cấu hình khóa API (FR-5.8, NFR-5).
 data:
-  - [Phạm vi, "", Có, Cả lớp hoặc một học viên đã thanh toán của lớp, Một học viên]
+  - [Phạm vi, "", Có, Cả lớp hoặc một học viên có đăng ký hợp lệ của lớp, Một học viên]
+  - [Cấp độ / Nhóm tuổi / Ca tập, Bộ lọc 3 chiều ẩn danh, Không, "Cấp độ (BASIC/INTERMEDIATE/ADVANCED), Nhóm tuổi, Ca (MORNING/AFTERNOON/EVENING)", "Cơ bản · Trung niên · Ca tối"]
+  - [Trọng tâm & Số bài tập, "", Không, "Trọng tâm (BALANCED/TECHNIQUE/CONDITIONING/RECOVERY), 3–10 bài", "Cân bằng, 5 bài"]
   - [Yêu cầu thêm, Gợi ý hướng cho AI, Không, Tối đa 500 ký tự, Tập trung sức bền]
   - [Tên bài, Trong kết quả AI trả về, Có, 1–150 ký tự, Bơi sải 25 m]
   - [Số hiệp hoặc thời lượng, Trong kết quả AI trả về, Có, Tối đa 50 ký tự, 4 hiệp]
   - [Mức độ, Trong kết quả AI trả về, Có, "Dễ, Trung bình hoặc Khó", Trung bình]
-  - [Lý do gợi ý, Trong kết quả AI trả về, Không, Tối đa 2.000 ký tự, Học viên muốn tăng sức bền]
+  - [Đối tượng & Giải thích phù hợp, Trong kết quả AI trả về, Không, "`targetAudience`, `suitabilityReason`, `sourceReference`", "Cơ bản · Ca tối — Giảm tải khớp gối"]

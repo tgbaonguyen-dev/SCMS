@@ -11,4 +11,5 @@ public class UpdateClassRequest
     public List<short>? DaysOfWeek { get; set; }
     public TimeOnly? StartTime { get; set; }
     public TimeOnly? EndTime { get; set; }
+    public List<SessionOverrideRequest>? SessionOverrides { get; set; }
 }

@@ -67,8 +67,8 @@
 
 | Mã | Ràng buộc |
 |---|---|
-| NFR-7 | Triển khai demo bằng Docker Compose (API, PostgreSQL). Webhook thanh toán thật cần địa chỉ công khai (đường hầm hoặc máy chủ có IP công khai) |
-| NFR-23 | Backend: ASP.NET Core 10 (.NET 10) Web API, PostgreSQL 17, Hangfire cho tác vụ nền. Frontend React 19 + TypeScript + Vite giao tiếp qua REST API |
+| NFR-7 | Phát triển cục bộ dùng Docker Compose cho PostgreSQL 17 (`compose.yaml`), còn Backend (.NET 10) và Frontend (Vite) chạy trực tiếp; triển khai production dạng single-container trên Railway (kèm volume bền vững cho ảnh tải lên & khóa DataProtection). Webhook payOS thật dùng địa chỉ HTTPS công khai |
+| NFR-23 | Backend: ASP.NET Core 10 (.NET 10) Web API, EF Core, PostgreSQL 17, Hangfire, ClosedXML/QuestPDF. Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 giao tiếp qua REST API |
 | NFR-24 | Người dùng cần thiết bị có kết nối Internet và trình duyệt hiện đại (Chrome, Edge, Firefox, Safari, hai phiên bản mới nhất). Thanh toán QR cần ứng dụng ngân hàng hỗ trợ VietQR |
 | NFR-25 | Hệ thống phục vụ một trung tâm, một múi giờ (UTC+7), một đơn vị tiền tệ (VND) |
 

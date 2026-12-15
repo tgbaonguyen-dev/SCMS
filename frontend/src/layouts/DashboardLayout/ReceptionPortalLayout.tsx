@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { PremiumDivider } from '@/components/ui/PremiumDivider'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 
-export type ReceptionNavId = 'home' | 'counter' | 'orders' | 'needs-action' | 'cash-summary' | 'password'
+export type ReceptionNavId = 'reports' | 'home' | 'counter' | 'orders' | 'needs-action' | 'cash-summary' | 'password'
 
 export interface ReceptionPortalLayoutProps {
   activeNav: ReceptionNavId

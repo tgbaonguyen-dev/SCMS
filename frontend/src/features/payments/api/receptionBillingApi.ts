@@ -16,6 +16,8 @@ import type {
   ReceptionOrderDto,
   ReceptionOrdersQuery,
   RecordRefundRequest,
+  RefundHistoryItemDto,
+  RefundHistoryQuery,
   ResolveNeedsActionRequest,
   VoidInvoiceRequest,
 } from '../types/receptionBilling.types'
@@ -138,6 +140,13 @@ export function recordRefundApi(payload: RecordRefundRequest, signal?: AbortSign
   const { reason, ...fields } = payload
   return httpRequest('/api/refunds', { method: 'POST', body: { ...fields, note: reason }, signal })
 }
+/** GET /api/refunds: recorded refund transactions (requires refund.record), newest transfer date first. */
+export function getRefundHistoryApi(
+  query: RefundHistoryQuery = {},
+  signal?: AbortSignal,
+): Promise<PagedResult<RefundHistoryItemDto>> {
+  return httpRequest<PagedResult<RefundHistoryItemDto>>('/api/refunds', { signal, query: { ...query } })
+}
 export async function getReceptionInvoicesApi(
   query: ReceptionInvoicesQuery = {},
   signal?: AbortSignal,
@@ -191,20 +200,38 @@ export async function getReceptionCashSummaryApi(
   const res = await httpRequest<{
     date: string
     totalAmount: number
-    items: Array<{ orderId: number; orderCode: string; amount: number; receivedAt: string }>
+    items: Array<{
+      paymentId: number
+      orderId: number
+      orderCode: string
+      amount: number
+      receivedAt: string
+      memberName?: string | null
+      memberCode?: string | null
+      itemDescription?: string | null
+      invoiceId?: number | null
+      invoiceCode?: string | null
+      paymentNote?: string | null
+    }>
   }>('/api/reports/cash-summary/me', { signal })
   return {
     date: res.date,
+    // The endpoint does not return the collector: the page falls back to the signed-in user.
     collectorName: '',
     totalCashVnd: res.totalAmount,
     transactionCount: res.items.length,
-    transactions: res.items.map((i) => ({
-      ...i,
-      paidAt: i.receivedAt,
-      amountVnd: i.amount,
-      memberCode: '',
-      memberName: '—',
-      itemDescription: '—',
+    transactions: res.items.map((item) => ({
+      paymentId: item.paymentId,
+      orderId: item.orderId,
+      orderCode: item.orderCode,
+      invoiceId: item.invoiceId ?? null,
+      invoiceCode: item.invoiceCode ?? null,
+      memberName: item.memberName ?? null,
+      memberCode: item.memberCode ?? null,
+      itemDescription: item.itemDescription ?? null,
+      paymentNote: item.paymentNote ?? null,
+      amountVnd: item.amount,
+      paidAt: item.receivedAt,
     })),
   }
 }

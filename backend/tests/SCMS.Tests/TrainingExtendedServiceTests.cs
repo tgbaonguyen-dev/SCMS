@@ -779,8 +779,9 @@ public class TrainingExtendedServiceTests
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public List<Notification> Notifications { get; } = [];
         public void Add(Class cls) => throw new NotImplementedException();
-        public void AddNotifications(IEnumerable<Notification> notifications) => throw new NotImplementedException();
+        public void AddNotifications(IEnumerable<Notification> notifications) => Notifications.AddRange(notifications);
         public void AddAuditLog(AuditLog log) { }
     }
 

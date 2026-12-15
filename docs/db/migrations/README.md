@@ -13,6 +13,7 @@ Thư mục lưu các script SQL nâng cấp **từ phiên bản DB cũ lên phi�
 | `002_v1.2_to_v1.3_training_plan_soft_delete.sql` | `v1.2` → `v1.3` | Bổ sung xóa mềm `deleted_at` cho `training_plans` & `equipment` (kèm partial index) và `applied_plan_id`/`applied_at` cho `ai_recommendations` |
 | `003_v1.3_to_v1.4_payment_qr.sql` | `v1.3` → `v1.4` | Lưu lượt cấp QR và ràng buộc duy nhất cho liên kết payOS |
 | `004_v1.4_to_v1.5_automatic_absence.sql` | `v1.4` → `v1.5` | Cho phép hệ thống ghi Vắng khi chốt buổi, giữ các dòng điểm danh hiện có và lưu yêu cầu hủy QR chờ xử lý |
+| `005_v1.5_sync_settings_and_coach_schedule_perm.sql` | `v1.5` (sync) | Thu hồi quyền mặc định `schedule.view_all` khỏi vai trò `COACH` và bổ sung 3 khóa cấu hình (`ai.enabled`, `ai.daily_limit_global`, `policy.member_cancel_refund_hours`) cho DB đã khởi tạo trước đó |
 
 ## Cách chạy
 

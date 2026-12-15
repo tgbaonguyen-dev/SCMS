@@ -190,6 +190,12 @@ const MembershipPlansPage = lazy(() =>
 const PublicSupportPage = lazy(() =>
   import('@/pages/public/PublicSupportPage').then((m) => ({ default: m.PublicSupportPage })),
 )
+const ReceptionReportsPage = lazy(() =>
+  import('@/pages/reception/ReceptionReportsPage').then((m) => ({ default: m.ReceptionReportsPage })),
+)
+const CoachReportsPage = lazy(() =>
+  import('@/pages/coach/CoachReportsPage').then((m) => ({ default: m.CoachReportsPage })),
+)
 const ReceptionCashSummaryPage = lazy(() =>
   import('@/pages/reception/ReceptionCashSummaryPage').then((m) => ({
     default: m.ReceptionCashSummaryPage,
@@ -359,6 +365,8 @@ export function AppRouter() {
       [ROUTES.MANAGER.NEEDS_ACTION]: 'Kinetra — Đơn cần xử lý & Hoàn tiền | SCMS',
       [ROUTES.MANAGER.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
+      [ROUTES.RECEPTION.REPORTS]: 'Kinetra — Báo cáo Lễ tân | SCMS',
+      [ROUTES.COACH.REPORTS]: 'Kinetra — Báo cáo lớp của tôi | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
       [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống | SCMS',
     }
@@ -693,6 +701,8 @@ export function AppRouter() {
     case ROUTES.RECEPTION.ORDERS:
     case ROUTES.RECEPTION.NEEDS_ACTION:
     case ROUTES.RECEPTION.CASH_SUMMARY:
+    case ROUTES.RECEPTION.REPORTS:
+    case ROUTES.COACH.REPORTS:
     case ROUTES.COACH.HOME:
     case '/coach/schedule':
     case ROUTES.COACH.CLASSES:
@@ -823,6 +833,20 @@ export function AppRouter() {
             : 'members'
         content = (
           <ManagerReportsPage
+            initialTab={initialTab}
+            onNavigate={navigate}
+            onLoggedOut={handleLoggedOut}
+          />
+        )
+      } else if (pathname === ROUTES.RECEPTION.REPORTS || pathname === ROUTES.COACH.REPORTS) {
+        const tabParam = routeState.tab
+        const initialTab: ReportTabType =
+          tabParam === 'classes' || tabParam === 'revenue' || tabParam === 'attendance'
+            ? tabParam
+            : pathname === ROUTES.COACH.REPORTS ? 'classes' : 'revenue'
+        const StaffReportsPage = pathname === ROUTES.COACH.REPORTS ? CoachReportsPage : ReceptionReportsPage
+        content = (
+          <StaffReportsPage
             initialTab={initialTab}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}

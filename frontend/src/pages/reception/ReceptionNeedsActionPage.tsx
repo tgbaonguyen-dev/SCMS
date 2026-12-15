@@ -9,6 +9,7 @@ import { TableActionGroup, TableIconAction } from '@/components/management/Manag
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { ListRowsSkeleton } from '@/components/ui/Skeleton'
+import { RefundHistoryPanel } from '@/features/payments/components/RefundHistoryPanel'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getNeedsActionQueueApi,
@@ -51,24 +52,25 @@ function getTypeMeta(type: NeedsActionItemType): {
   }
 }
 
+const NEEDS_ACTION_REASON_LABELS: Record<string, string> = {
+  AMOUNT_MISMATCH: 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.',
+  LATE_FULL: 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.',
+  CANCELLED_ORDER: 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.',
+  DUPLICATE_PAYMENT: 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.',
+  // The queue tells the two refund causes apart: the center cancelled the class, or the member cancelled in time.
+  CLASS_CANCELLED: 'Trung tâm hủy lớp — chờ hoàn tiền 100% hoặc chuyển lớp cho học viên.',
+  // Neutral on purpose: the backend returns this code both when the member cancels and when staff cancel on the member's behalf.
+  MEMBER_CANCELLED: 'Đăng ký lớp đã được hủy và đang chờ hoàn tiền.',
+  AWAITING_REFUND: 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.',
+}
+
 function formatNeedsActionReason(reason: string): string {
-  const key = reason.trim().toUpperCase()
-  switch (key) {
-    case 'AMOUNT_MISMATCH':
-      return 'Số tiền chuyển khoản không khớp với giá trị đơn hàng.'
-    case 'LATE_FULL':
-      return 'Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.'
-    case 'CANCELLED_ORDER':
-      return 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.'
-    case 'DUPLICATE_PAYMENT':
-      return 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.'
-    case 'CLASS_CANCELLED':
-      return 'Trung tâm hủy lớp — chờ xử lý hoàn tiền hoặc chuyển lớp cho học viên.'
-    case 'AWAITING_REFUND':
-      return 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.'
-    default:
-      return reason
-  }
+  return NEEDS_ACTION_REASON_LABELS[reason.trim().toUpperCase()] ?? reason
+}
+
+/** Default note of the refund dialog: the Vietnamese cause, or empty for a code the screen does not know (never a raw code). */
+function refundNoteFor(reason: string): string {
+  return NEEDS_ACTION_REASON_LABELS[reason.trim().toUpperCase()] ?? ''
 }
 
 /**
@@ -91,6 +93,8 @@ export function ReceptionNeedsActionPage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const [processingId, setProcessingId] = useState<number | null>(null)
+  // Bumped after a refund is recorded so the refund history reloads from the server.
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
 
   // Transfer Class Modal state
   const [transferTarget, setTransferTarget] = useState<NeedsActionItemDto | null>(null)
@@ -223,6 +227,7 @@ export function ReceptionNeedsActionPage({
         },
       )
       removeFromQueueLocally(refundTarget)
+      setHistoryRefreshKey((key) => key + 1)
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
@@ -390,7 +395,7 @@ export function ReceptionNeedsActionPage({
                                 setRefundTarget(item)
                                 setRefundAmount(String(item.receivedAmount))
                                 setRefundReferenceCode('')
-                                setRefundReason(formatNeedsActionReason(item.reason))
+                                setRefundReason(refundNoteFor(item.reason))
                                 setErrorMsg(null)
                               }}
                             />
@@ -403,6 +408,14 @@ export function ReceptionNeedsActionPage({
               )
             })}
           </div>
+        )}
+
+        {/* Recorded refunds: separate from the queue above, which only holds refunds still waiting to be recorded. */}
+        {canRecordRefund && (
+          <RefundHistoryPanel
+            refreshKey={historyRefreshKey}
+            description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."
+          />
         )}
 
         {/* Transfer Class Modal */}
@@ -546,7 +559,12 @@ export function ReceptionNeedsActionPage({
               </label>
 
               <div className="flex justify-end gap-[10px]">
-                <Button type="button" variant="secondary" onClick={() => setRefundTarget(null)}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={processingId === refundTarget.id}
+                  onClick={() => setRefundTarget(null)}
+                >
                   Hủy
                 </Button>
                 <Button

@@ -141,9 +141,13 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
         else
         {
-            // Scope MEMBER (the validator already rejected other scopes and an empty MemberIds list).
+            // Scope MEMBER (UC46): personal message targets exactly one enrolled member.
             HashSet<int> enrolledIds = cls.Enrollments.Select(e => e.MemberId).ToHashSet();
             List<int> requestedIds = request.MemberIds!.Distinct().ToList();
+            if (requestedIds.Count != 1)
+            {
+                throw new BusinessException("Gửi tin cá nhân chỉ được chọn đúng một học viên.");
+            }
             List<int> invalidIds = requestedIds.Where(id => !enrolledIds.Contains(id)).ToList();
             if (invalidIds.Count > 0)
             {
@@ -732,6 +736,18 @@ public class TrainingExtendedService : ITrainingExtendedService
                 ? ex.Message
                 : "Không thể tạo gợi ý AI lúc này.";
             rec.CompletedAt = DateTime.UtcNow;
+            _classRepository.AddNotifications(
+            [
+                new Notification
+                {
+                    UserId = _currentUser.UserId,
+                    EventType = "AI_RECOMMENDATION_FAILED",
+                    Title = "Gợi ý bài tập không thành công",
+                    Content = $"Yêu cầu gợi ý bài tập AI cho lớp {cls.Name} không thành công. Lượt này không bị trừ vào hạn mức ngày.",
+                    Link = "/coach/ai-recommendations",
+                    CreatedAt = DateTime.UtcNow
+                }
+            ]);
             await _unitOfWork.SaveChangesAsync(CancellationToken.None);
 
             _logger.LogError(ex, "AI recommendation failed for class {ClassId}", cls.Id);
@@ -748,6 +764,19 @@ public class TrainingExtendedService : ITrainingExtendedService
         rec.Result = JsonSerializer.Serialize(suggestions, ScmsJsonOptions.Default);
         rec.CountsTowardLimit = true;
         rec.CompletedAt = DateTime.UtcNow;
+
+        _classRepository.AddNotifications(
+        [
+            new Notification
+            {
+                UserId = _currentUser.UserId,
+                EventType = "AI_RECOMMENDATION_DONE",
+                Title = "Gợi ý bài tập đã xong",
+                Content = $"Đã tạo {suggestions.Count} gợi ý bài tập cho lớp {cls.Name}.",
+                Link = "/coach/ai-recommendations",
+                CreatedAt = DateTime.UtcNow
+            }
+        ]);
 
         // Manager visibility: PII-free audit log for AI usage.
         _classRepository.AddAuditLog(new AuditLog

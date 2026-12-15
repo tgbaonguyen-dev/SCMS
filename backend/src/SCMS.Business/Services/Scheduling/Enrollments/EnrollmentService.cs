@@ -104,7 +104,11 @@ public class EnrollmentService : IEnrollmentService
         }
 
         DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
-        if (firstSessionStart.HasValue && firstSessionStart.Value <= DateTime.UtcNow)
+        if (!firstSessionStart.HasValue)
+        {
+            reasons.Add("Lớp học không còn buổi học nào khả dụng để đăng ký.");
+        }
+        else if (firstSessionStart.Value <= DateTime.UtcNow)
         {
             reasons.Add("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
         }
@@ -214,7 +218,12 @@ public class EnrollmentService : IEnrollmentService
 
             DateTime now = DateTime.UtcNow;
             DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
-            if (firstSessionStart.HasValue && firstSessionStart.Value <= now)
+            if (!firstSessionStart.HasValue)
+            {
+                throw new BusinessException("Lớp học không còn buổi học nào khả dụng để đăng ký.");
+            }
+
+            if (firstSessionStart.Value <= now)
             {
                 throw new BusinessException("Lớp học đã bắt đầu buổi đầu tiên, không thể đăng ký.");
             }
@@ -380,15 +389,21 @@ public class EnrollmentService : IEnrollmentService
             foreach (Order order in enrollment.OrderEnrollments.Where(o => o.Status == OrderStatuses.Pending))
             {
                 order.Status = OrderStatuses.Cancelled;
+                if (!string.IsNullOrWhiteSpace(order.ProviderRef))
+                {
+                    order.QrCancelPending = true;
+                }
             }
         }
         else
         {
             // BR-5 (updated): ENROLLED cancellation before the first session releases the seat immediately.
-            // Paid enrollments cancelled at least policy.member_cancel_refund_hours (default 24h) before the first session
-            // move to AWAITING_REFUND (100% manual refund via Needs Action); late cancellations (< cutoff) or free classes
+            // Paid enrollments (including resolved late-payment orders and transferred-in enrollments) cancelled
+            // at least policy.member_cancel_refund_hours (default 24h) before the first session move to
+            // AWAITING_REFUND (manual refund via Needs Action); late cancellations (< cutoff) or free classes
             // move directly to CANCELLED with no refund.
-            bool hasPaidOrder = enrollment.OrderEnrollments.Any(o => o.Status == OrderStatuses.Paid);
+            bool hasPaidOrder = enrollment.Class.Price > 0 &&
+                await _enrollmentRepository.HasRecognizedPaymentInChainAsync(enrollment.Id, ct);
             int refundMinHours = await _classRepository.GetSettingIntAsync("policy.member_cancel_refund_hours", 24, ct);
             bool eligibleForRefund = hasPaidOrder &&
                 (!firstSessionStart.HasValue || firstSessionStart.Value >= now.AddHours(refundMinHours));
@@ -454,6 +469,14 @@ public class EnrollmentService : IEnrollmentService
 
             await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{enrollment.MemberId}", innerCt);
 
+            // P03: Clear EF change tracker and reload after acquiring locks so concurrent choices see fresh state.
+            _unitOfWork.ClearTracking();
+            enrollment = await _enrollmentRepository.GetByIdForUpdateAsync(id, innerCt);
+            if (enrollment == null)
+            {
+                throw new NotFoundException($"Không tìm thấy đăng ký với mã {id}.");
+            }
+
             if (_currentUser.RoleCode == RoleCodes.Member && enrollment.MemberId != _currentUser.UserId)
             {
                 throw new ForbiddenException("Bạn không có quyền chọn phương án cho đăng ký của người khác.");
@@ -514,12 +537,12 @@ public class EnrollmentService : IEnrollmentService
             if (choice == "REFUND")
             {
                 enrollment.Status = EnrollmentStatuses.AwaitingRefund;
-                if (isManager)
+                if (_currentUser.RoleCode != RoleCodes.Member)
                 {
                     _enrollmentRepository.AddAuditLog(new AuditLog
                     {
                         ActorId = _currentUser.UserId,
-                        Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                        Action = isManager ? "CANCELLED_CLASS_DECISION_BY_MANAGER" : "CANCELLED_CLASS_CHOICE_ON_BEHALF",
                         EntityType = "ENROLLMENT",
                         EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
                         EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),
@@ -554,7 +577,12 @@ public class EnrollmentService : IEnrollmentService
             }
 
             DateTime? targetFirstSession = GetFirstActiveSessionStart(targetClass.Sessions);
-            if (targetFirstSession.HasValue && targetFirstSession.Value <= now)
+            if (!targetFirstSession.HasValue)
+            {
+                throw new BusinessException("Lớp đích không còn buổi học nào khả dụng để chuyển sang.");
+            }
+
+            if (targetFirstSession.Value <= now)
             {
                 throw new BusinessException("Lớp đích đã bắt đầu buổi đầu tiên, không thể chuyển sang.");
             }
@@ -566,7 +594,9 @@ public class EnrollmentService : IEnrollmentService
 
             await ValidateMemberClassRulesAsync(enrollment.MemberId, targetClass, innerCt);
 
-            long priceDiff = targetClass.Price - enrollment.Class.Price;
+            long recognizedPaid = await _enrollmentRepository.GetRecognizedPaidAmountAsync(enrollment.Id, innerCt);
+            long paidAmount = recognizedPaid > 0 ? recognizedPaid : enrollment.Class.Price;
+            long priceDiff = targetClass.Price - paidAmount;
             targetClass.UpdatedAt = now;
 
             var transferredEnrollment = new Enrollment
@@ -610,12 +640,12 @@ public class EnrollmentService : IEnrollmentService
                 _enrollmentRepository.AddOrder(diffOrder);
             }
 
-            if (isManager)
+            if (_currentUser.RoleCode != RoleCodes.Member)
             {
                 _enrollmentRepository.AddAuditLog(new AuditLog
                 {
                     ActorId = _currentUser.UserId,
-                    Action = "CANCELLED_CLASS_DECISION_BY_MANAGER",
+                    Action = isManager ? "CANCELLED_CLASS_DECISION_BY_MANAGER" : "CANCELLED_CLASS_CHOICE_ON_BEHALF",
                     EntityType = "ENROLLMENT",
                     EntityId = enrollment.Id.ToString(CultureInfo.InvariantCulture),
                     EntityCode = SCMS.Business.Common.AuditCodeHelper.Trim50(enrollment.Class.Name),
@@ -681,6 +711,8 @@ public class EnrollmentService : IEnrollmentService
 
         foreach (Enrollment e in awaitingChoices)
         {
+            long recognizedPaid = await _enrollmentRepository.GetRecognizedPaidAmountAsync(e.Id, ct);
+            long paidAmount = recognizedPaid > 0 ? recognizedPaid : e.Class.Price;
             todos.Add(new MemberTodoItemDto
             {
                 Type = "CANCELLED_CLASS_CHOICE",
@@ -690,7 +722,7 @@ public class EnrollmentService : IEnrollmentService
                 ClassId = e.ClassId,
                 ClassName = e.Class.Name,
                 SportName = e.Class.Course?.Sport?.Name,
-                PaidAmountVnd = e.Class.Price,
+                PaidAmountVnd = paidAmount,
                 CancelledReason = e.Class.CancelReason
             });
         }

@@ -6,7 +6,7 @@ summary: Học viên tự ghi một lần đo chỉ số cơ thể, hoặc Huấ
 trigger: Học viên vừa tự cân đo, hoặc Huấn luyện viên đo cho học viên ở buổi đầu khóa hay giữa khóa.
 pre:
   - Người thao tác đã đăng nhập.
-  - "Huấn luyện viên: phụ trách lớp mà học viên đã thanh toán, có quyền `health.view` và `health.record`. Huấn luyện viên dạy thay chỉ ghi được trong ngày dạy."
+  - "Huấn luyện viên: phụ trách lớp mà học viên có đăng ký hợp lệ, có quyền `health.view` và `health.record`. Huấn luyện viên dạy thay chỉ ghi được trong ngày dạy."
 post:
   - "Thành công: lần đo được lưu kèm ngày đo, người nhập và BMI. Lịch sử và biểu đồ cân nặng được cập nhật."
   - "Thất bại: không có lần đo nào được lưu."
@@ -56,8 +56,8 @@ rules:
   - Mọi chỉ số đều không bắt buộc, mỗi lần đo cần ít nhất một chỉ số (FR-1.23).
   - BMI và tỷ lệ eo/hông do hệ thống tính, không nhập tay. Thiếu dữ liệu đầu vào thì để trống.
   - Nhóm thành phần cơ thể thường lấy từ phiếu kết quả của máy đo (ví dụ InBody). Phương pháp đo được lưu để so sánh các lần đo cho đúng.
-  - Chỉ Học viên đó, Huấn luyện viên phụ trách (Huấn luyện viên dạy thay chỉ trong ngày dạy) và Quản lý xem được. Lễ tân không xem và không nhập (NFR-21).
-  - Người nhập chỉ sửa hoặc xóa được lần đo của mình trong 24 giờ sau khi nhập.
+  - Chỉ Học viên đó, Huấn luyện viên phụ trách (Huấn luyện viên dạy thay chỉ trong ngày dạy) và Quản lý xem được. **Quản lý chỉ có quyền xem (không tạo, sửa hoặc xóa chỉ số cơ thể)**; Lễ tân không xem và không nhập (FR-1.23, NFR-21).
+  - Chỉ chính người đã nhập bản ghi được sửa hoặc xóa lần đo của mình trong 24 giờ sau khi nhập.
   - Nếu Học viên đã đồng ý cho AI, chỉ số gần nhất (cân nặng, chiều cao, BMI, % mỡ, khối lượng cơ, vòng eo) được dùng làm ngữ cảnh gợi ý bài tập. Sinh hiệu không gửi cho AI (FR-5.2, FR-5.7).
 data:
   - [Ngày đo, "", Có, "dd/mm/yyyy, không ở tương lai", 01/12/2026]

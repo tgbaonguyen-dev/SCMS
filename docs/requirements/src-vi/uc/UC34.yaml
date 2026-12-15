@@ -20,9 +20,6 @@ main:
   - actor: Chọn "Danh sách học viên".
     system: Hiển thị học viên có đăng ký Đã đăng ký của lớp, gồm họ tên, mã thành viên, giới tính, tuổi và mục tiêu tập luyện. Ghi chú chấn thương hiển thị khi Huấn luyện viên có quyền `injury.view`.
 alt:
-  - from: 1
-    actor: Trên màn hình "Lịch dạy", Huấn luyện viên có quyền `schedule.view_all` chọn "Lịch toàn trung tâm".
-    system: Hiển thị lịch mọi lớp, lọc được theo phòng, Huấn luyện viên, môn. Chỉ xem lịch, không xem danh sách học viên của lớp khác. Quay lại bước 2 của luồng cơ bản.
   - from: 4
     actor: Huấn luyện viên mở danh sách học viên từ một buổi mình được gán dạy thay.
     system: Hiển thị học viên Đã đăng ký của lớp có buổi đó. Ghi chú chấn thương chỉ hiển thị trong ngày dạy, nếu Huấn luyện viên có quyền `injury.view`. Use case kết thúc.
@@ -36,9 +33,6 @@ exc:
   - from: 3
     actor: Huấn luyện viên mở liên kết tới buổi hoặc lớp không do mình phụ trách hay dạy thay.
     system: Báo "Bạn không có quyền xem lớp này" (lỗi 403). Quay lại bước 1 của luồng cơ bản.
-  - from: 1
-    actor: Huấn luyện viên không có quyền `schedule.view_all` tìm cách mở lịch toàn trung tâm.
-    system: Không hiển thị "Lịch toàn trung tâm". Gọi trực tiếp API thì nhận lỗi 403. Quay lại bước 1 của luồng cơ bản.
 rules:
   - Huấn luyện viên luôn xem được lịch dạy của mình, gồm buổi dạy thay, và danh sách học viên lớp mình (FR-2.23).
   - Danh sách chỉ gồm học viên đã thanh toán. Đăng ký Chờ thanh toán không hiển thị.
@@ -49,4 +43,3 @@ rules:
 data:
   - [Chế độ xem, "", Có, Tuần hoặc Tháng, Tuần]
   - [Khoảng thời gian, Tuần hoặc tháng đang xem, Có, Mặc định là tuần hoặc tháng hiện tại, 30/11/2026–06/12/2026]
-  - [Bộ lọc lịch toàn trung tâm, "Phòng, Huấn luyện viên, môn", Không, Chỉ dùng khi có quyền `schedule.view_all`, Hồ bơi 1]

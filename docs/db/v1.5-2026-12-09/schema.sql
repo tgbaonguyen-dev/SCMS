@@ -845,8 +845,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 9.3 Default role_permissions (only COACH = 2 and RECEPTIONIST = 4)
 INSERT INTO role_permissions (role_id, permission_id, is_core, is_default, is_enabled) VALUES
-    -- COACH (role_id = 2): 14 configurable permissions (2 core)
-    (2, 11, FALSE, TRUE,  TRUE),   -- schedule.view_all
+    -- COACH (role_id = 2): 13 configurable permissions (2 core); schedule.view_all is RECEPTIONIST-only per 02f
     (2, 19, TRUE,  TRUE,  TRUE),   -- attendance.own (core)
     (2, 21, TRUE,  TRUE,  TRUE),   -- plan.manage (core)
     (2, 22, FALSE, TRUE,  TRUE),   -- progress.note
@@ -905,10 +904,13 @@ INSERT INTO system_settings (key, group_name, value, default_value, value_type, 
     ('class.cancel_choice_deadline_days', 'Lớp',          '7',     '7',     'int',  'ngày',      'Hạn chọn phương án khi trung tâm hủy lớp'),
     ('policy.cancel_class_min_hours',     'Giờ quy định', '48',    '48',    'int',  'giờ',       'Hủy cả lớp tối thiểu trước buổi đầu N giờ'),
     ('policy.modify_session_min_hours',   'Giờ quy định', '12',    '12',    'int',  'giờ',       'Hủy, đổi giờ hoặc đổi phòng một buổi trước N giờ'),
+    ('policy.member_cancel_refund_hours', 'Giờ quy định', '24',    '24',    'int',  'giờ',       'Số giờ tối thiểu trước buổi đầu để Học viên hủy lớp được hoàn 100%'),
     ('training.attendance_cutoff_time',   'Đào tạo',      '23:59', '23:59', 'time', 'HH:mm',     'Giờ chốt điểm danh và kết quả trong ngày học'),
     ('training.review_window_days',       'Đào tạo',      '14',    '14',    'int',  'ngày',      'Thời gian mở đánh giá sau khi lớp kết thúc'),
     ('training.coach_rating_min_reviews', 'Đào tạo',      '3',     '3',     'int',  'lượt',      'Số lượt đánh giá tối thiểu để hiện điểm Huấn luyện viên'),
+    ('ai.enabled',                        'AI',           'true',  'true',  'bool', NULL,        'Bật hoặc tắt chức năng gợi ý bài tập bằng AI cho Huấn luyện viên'),
     ('ai.daily_limit_per_coach',          'AI',           '20',    '20',    'int',  'lượt/ngày', 'Số lần gợi ý AI tối đa mỗi Huấn luyện viên mỗi ngày'),
+    ('ai.daily_limit_global',             'AI',           '100',   '100',   'int',  'lượt/ngày', 'Tổng số lượt gọi AI tối đa toàn trung tâm mỗi ngày'),
     ('center.opening_hours',              'Trung tâm',
      '[{"day":1,"open":"06:00","close":"21:00","closed":false},{"day":2,"open":"06:00","close":"21:00","closed":false},{"day":3,"open":"06:00","close":"21:00","closed":false},{"day":4,"open":"06:00","close":"21:00","closed":false},{"day":5,"open":"06:00","close":"21:00","closed":false},{"day":6,"open":"06:00","close":"21:00","closed":false},{"day":7,"open":"06:00","close":"21:00","closed":false}]',
      '[{"day":1,"open":"06:00","close":"21:00","closed":false},{"day":2,"open":"06:00","close":"21:00","closed":false},{"day":3,"open":"06:00","close":"21:00","closed":false},{"day":4,"open":"06:00","close":"21:00","closed":false},{"day":5,"open":"06:00","close":"21:00","closed":false},{"day":6,"open":"06:00","close":"21:00","closed":false},{"day":7,"open":"06:00","close":"21:00","closed":false}]',

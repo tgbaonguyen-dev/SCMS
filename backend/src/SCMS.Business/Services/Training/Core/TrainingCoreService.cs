@@ -76,90 +76,111 @@ public class TrainingCoreService : ITrainingCoreService
             throw new BusinessException("Danh sách điểm danh không được để trống.");
         }
 
+        if (request.Items.Any(i => i == null))
+        {
+            throw new BusinessException("Phần tử trong danh sách điểm danh không được để trống.");
+        }
+
         if (request.Items.Select(i => i.MemberId).Distinct().Count() != request.Items.Count)
         {
             throw new BusinessException("Danh sách điểm danh có học viên bị trùng lặp.");
         }
 
-        Session? session = await _trainingRepository.GetSessionWithRosterAndAttendanceForUpdateAsync(sessionId, ct);
-        if (session == null)
+        SessionAttendanceResponse response = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
-        }
+            // E01: Serialize attendance and session-result writes for the same session.
+            await _unitOfWork.AcquireAdvisoryLockAsync($"session-training:{sessionId}", innerCt);
 
-        EnsureCoachOwnsSession(session);
-        DateTime now = DateTime.UtcNow;
-        string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", ct);
-        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now, cutoffTime);
-
-        HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
-        Dictionary<int, Attendance> existingByMember = session.Attendances.ToDictionary(a => a.MemberId);
-        var oldValues = new Dictionary<int, string?>();
-        var newValues = new Dictionary<int, string>();
-
-        foreach (AttendanceItemInput item in request.Items)
-        {
-            if (string.IsNullOrWhiteSpace(item.Status))
+            Session? session = await _trainingRepository.GetSessionWithRosterAndAttendanceForUpdateAsync(sessionId, innerCt);
+            if (session == null)
             {
-                throw new BusinessException("Trạng thái điểm danh chỉ nhận PRESENT, LATE hoặc ABSENT.");
+                throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
             }
 
-            string status = item.Status.Trim().ToUpperInvariant();
-            if (!AttendanceStatuses.IsValid(status))
-            {
-                throw new BusinessException("Trạng thái điểm danh chỉ nhận PRESENT, LATE hoặc ABSENT.");
-            }
+            EnsureCoachOwnsSession(session);
+            DateTime now = DateTime.UtcNow;
+            string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", innerCt);
+            bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now, cutoffTime);
 
-            if (!enrolledIds.Contains(item.MemberId))
-            {
-                throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
-            }
+            HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
+            Dictionary<int, Attendance> existingByMember = session.Attendances.ToDictionary(a => a.MemberId);
+            var oldValues = new Dictionary<int, string?>();
+            var newValues = new Dictionary<int, string>();
 
-            oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out Attendance? old) ? old.Status : null;
-            newValues[item.MemberId] = status;
+            HashSet<int> memberIdsWithResult = session.SessionResults.Select(r => r.MemberId).ToHashSet();
 
-            if (existingByMember.TryGetValue(item.MemberId, out Attendance? existing))
+            foreach (AttendanceItemInput item in request.Items)
             {
-                existing.Status = status;
-                existing.RecordedBy = _currentUser.UserId;
-                existing.RecordedAt = now;
-            }
-            else
-            {
-                var created = new Attendance
+                if (string.IsNullOrWhiteSpace(item.Status))
                 {
-                    SessionId = sessionId,
-                    MemberId = item.MemberId,
-                    Status = status,
-                    RecordedBy = _currentUser.UserId,
-                    RecordedAt = now
-                };
-                _trainingRepository.AddAttendance(created);
-                if (!session.Attendances.Contains(created))
-                {
-                    session.Attendances.Add(created);
+                    throw new BusinessException("Trạng thái điểm danh chỉ nhận PRESENT, LATE hoặc ABSENT.");
                 }
-                existingByMember[item.MemberId] = created;
+
+                string status = item.Status.Trim().ToUpperInvariant();
+                if (!AttendanceStatuses.IsValid(status))
+                {
+                    throw new BusinessException("Trạng thái điểm danh chỉ nhận PRESENT, LATE hoặc ABSENT.");
+                }
+
+                if (!enrolledIds.Contains(item.MemberId))
+                {
+                    throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
+                }
+
+                if (status == AttendanceStatuses.Absent && memberIdsWithResult.Contains(item.MemberId))
+                {
+                    throw new BusinessException(
+                        $"Học viên mã {item.MemberId} đã có kết quả buổi học, không thể đổi điểm danh sang Vắng.");
+                }
+
+                oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out Attendance? old) ? old.Status : null;
+                newValues[item.MemberId] = status;
+
+                if (existingByMember.TryGetValue(item.MemberId, out Attendance? existing))
+                {
+                    existing.Status = status;
+                    existing.RecordedBy = _currentUser.UserId;
+                    existing.RecordedAt = now;
+                }
+                else
+                {
+                    var created = new Attendance
+                    {
+                        SessionId = sessionId,
+                        MemberId = item.MemberId,
+                        Status = status,
+                        RecordedBy = _currentUser.UserId,
+                        RecordedAt = now
+                    };
+                    _trainingRepository.AddAttendance(created);
+                    if (!session.Attendances.Contains(created))
+                    {
+                        session.Attendances.Add(created);
+                    }
+                    existingByMember[item.MemberId] = created;
+                }
             }
-        }
 
-        if (isOverride)
-        {
-            // BR-12: edits after the cutoff are audit-logged with old values, new values and reason.
-            AddOverrideAuditLog(
-                "ATTENDANCE_OVERRIDE",
-                sessionId,
-                JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
-                JsonSerializer.Serialize(newValues, ScmsJsonOptions.Default),
-                request.OverrideReason,
-                now);
-        }
+            if (isOverride)
+            {
+                // BR-12: edits after the cutoff are audit-logged with old values, new values and reason.
+                AddOverrideAuditLog(
+                    "ATTENDANCE_OVERRIDE",
+                    sessionId,
+                    JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+                    JsonSerializer.Serialize(newValues, ScmsJsonOptions.Default),
+                    request.OverrideReason,
+                    now);
+            }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            response = BuildAttendanceResponse(session, cutoffTime);
+        }, ct);
 
         _logger.LogInformation("Saved {Count} attendance records for session {SessionId}", request.Items.Count, sessionId);
 
-        return BuildAttendanceResponse(session, cutoffTime);
+        return response;
     }
 
     public async Task<SessionResultsResponse> GetSessionResultsAsync(int sessionId, CancellationToken ct = default)
@@ -182,119 +203,127 @@ public class TrainingCoreService : ITrainingCoreService
     {
         await ValidationHelper.ValidateAndThrowAsync(_saveResultsValidator, request, ct);
 
-        Session? session = await _trainingRepository.GetSessionWithRosterAndResultsForUpdateAsync(sessionId, ct);
-        if (session == null)
+        SessionResultsResponse response = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
-        }
+            // E01: Serialize attendance and session-result writes for the same session.
+            await _unitOfWork.AcquireAdvisoryLockAsync($"session-training:{sessionId}", innerCt);
 
-        EnsureCoachOwnsSession(session);
-        DateTime now = DateTime.UtcNow;
-        string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", ct);
-        bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now, cutoffTime);
-
-        // UC43 exception 1: results can only be recorded after attendance was taken.
-        if (session.Attendances.Count == 0)
-        {
-            throw new BusinessException("Vui lòng điểm danh trước khi ghi kết quả.");
-        }
-
-        var seenMembers = new HashSet<int>();
-        foreach (SessionResultItemInput item in request.Items)
-        {
-            if (!seenMembers.Add(item.MemberId))
+            Session? session = await _trainingRepository.GetSessionWithRosterAndResultsForUpdateAsync(sessionId, innerCt);
+            if (session == null)
             {
-                throw new BusinessException($"Học viên mã {item.MemberId} bị trùng trong danh sách kết quả.");
-            }
-        }
-
-        HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
-        Dictionary<int, Attendance> attendanceByMember = session.Attendances.ToDictionary(a => a.MemberId);
-        Dictionary<int, SessionResult> existingByMember = session.SessionResults.ToDictionary(r => r.MemberId);
-        var oldValues = new Dictionary<int, object?>();
-        var newValues = new Dictionary<int, object>();
-
-        foreach (SessionResultItemInput item in request.Items)
-        {
-            if (item.CompletionLevel < 1 || item.CompletionLevel > 5)
-            {
-                throw new BusinessException("Mức độ hoàn thành phải từ 1 đến 5.");
+                throw new NotFoundException($"Không tìm thấy buổi học với mã {sessionId}.");
             }
 
-            if (!enrolledIds.Contains(item.MemberId))
+            EnsureCoachOwnsSession(session);
+            DateTime now = DateTime.UtcNow;
+            string cutoffTime = await _trainingRepository.GetSettingStringAsync("training.attendance_cutoff_time", "23:59", innerCt);
+            bool isOverride = EnforceRecordingWindow(session, request.OverrideReason, now, cutoffTime);
+
+            // UC43 exception 1: results can only be recorded after attendance was taken.
+            if (session.Attendances.Count == 0)
             {
-                throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
+                throw new BusinessException("Vui lòng điểm danh trước khi ghi kết quả.");
             }
 
-            // FR-4.6: results are recorded only for members marked PRESENT or LATE.
-            bool attended = attendanceByMember.TryGetValue(item.MemberId, out Attendance? attendance)
-                && (attendance.Status == AttendanceStatuses.Present || attendance.Status == AttendanceStatuses.Late);
-            if (!attended)
+            var seenMembers = new HashSet<int>();
+            foreach (SessionResultItemInput item in request.Items)
             {
-                throw new BusinessException($"Học viên mã {item.MemberId} không có mặt trong buổi này, không thể ghi kết quả.");
-            }
-
-            if (item.Metrics != null && item.Metrics.Count > 10)
-            {
-                throw new BusinessException("Mỗi học viên có tối đa 10 chỉ số trong một buổi.");
-            }
-
-            string? metricsJson = item.Metrics != null
-                ? JsonSerializer.Serialize(item.Metrics, ScmsJsonOptions.Default)
-                : null;
-            string? note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
-
-            oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out SessionResult? old)
-                ? new { completionLevel = old.CompletionLevel, note = old.Note, metrics = old.Metrics }
-                : null;
-            newValues[item.MemberId] = new { completionLevel = item.CompletionLevel, note, metrics = metricsJson };
-
-            if (existingByMember.TryGetValue(item.MemberId, out SessionResult? existing))
-            {
-                existing.CompletionLevel = item.CompletionLevel;
-                existing.Note = note;
-                existing.Metrics = metricsJson;
-                existing.RecordedBy = _currentUser.UserId;
-                existing.RecordedAt = now;
-            }
-            else
-            {
-                var created = new SessionResult
+                if (!seenMembers.Add(item.MemberId))
                 {
-                    SessionId = sessionId,
-                    MemberId = item.MemberId,
-                    CompletionLevel = item.CompletionLevel,
-                    Note = note,
-                    Metrics = metricsJson,
-                    RecordedBy = _currentUser.UserId,
-                    RecordedAt = now
-                };
-                _trainingRepository.AddSessionResult(created);
-                if (!session.SessionResults.Contains(created))
-                {
-                    session.SessionResults.Add(created);
+                    throw new BusinessException($"Học viên mã {item.MemberId} bị trùng trong danh sách kết quả.");
                 }
-                existingByMember[item.MemberId] = created;
             }
-        }
 
-        if (isOverride)
-        {
-            // BR-12: edits after the cutoff are audit-logged with old values, new values and reason.
-            AddOverrideAuditLog(
-                "SESSION_RESULT_OVERRIDE",
-                sessionId,
-                JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
-                JsonSerializer.Serialize(newValues, ScmsJsonOptions.Default),
-                request.OverrideReason,
-                now);
-        }
+            HashSet<int> enrolledIds = session.Class.Enrollments.Select(e => e.MemberId).ToHashSet();
+            Dictionary<int, Attendance> attendanceByMember = session.Attendances.ToDictionary(a => a.MemberId);
+            Dictionary<int, SessionResult> existingByMember = session.SessionResults.ToDictionary(r => r.MemberId);
+            var oldValues = new Dictionary<int, object?>();
+            var newValues = new Dictionary<int, object>();
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            foreach (SessionResultItemInput item in request.Items)
+            {
+                if (item.CompletionLevel < 1 || item.CompletionLevel > 5)
+                {
+                    throw new BusinessException("Mức độ hoàn thành phải từ 1 đến 5.");
+                }
+
+                if (!enrolledIds.Contains(item.MemberId))
+                {
+                    throw new BusinessException($"Học viên mã {item.MemberId} không nằm trong danh sách lớp.");
+                }
+
+                // FR-4.6: results are recorded only for members marked PRESENT or LATE.
+                bool attended = attendanceByMember.TryGetValue(item.MemberId, out Attendance? attendance)
+                    && (attendance.Status == AttendanceStatuses.Present || attendance.Status == AttendanceStatuses.Late);
+                if (!attended)
+                {
+                    throw new BusinessException($"Học viên mã {item.MemberId} không có mặt trong buổi này, không thể ghi kết quả.");
+                }
+
+                if (item.Metrics != null && item.Metrics.Count > 10)
+                {
+                    throw new BusinessException("Mỗi học viên có tối đa 10 chỉ số trong một buổi.");
+                }
+
+                string? metricsJson = item.Metrics != null
+                    ? JsonSerializer.Serialize(item.Metrics, ScmsJsonOptions.Default)
+                    : null;
+                string? note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
+
+                oldValues[item.MemberId] = existingByMember.TryGetValue(item.MemberId, out SessionResult? old)
+                    ? new { completionLevel = old.CompletionLevel, note = old.Note, metrics = old.Metrics }
+                    : null;
+                newValues[item.MemberId] = new { completionLevel = item.CompletionLevel, note, metrics = metricsJson };
+
+                if (existingByMember.TryGetValue(item.MemberId, out SessionResult? existing))
+                {
+                    existing.CompletionLevel = item.CompletionLevel;
+                    existing.Note = note;
+                    existing.Metrics = metricsJson;
+                    existing.RecordedBy = _currentUser.UserId;
+                    existing.RecordedAt = now;
+                }
+                else
+                {
+                    var created = new SessionResult
+                    {
+                        SessionId = sessionId,
+                        MemberId = item.MemberId,
+                        CompletionLevel = item.CompletionLevel,
+                        Note = note,
+                        Metrics = metricsJson,
+                        RecordedBy = _currentUser.UserId,
+                        RecordedAt = now
+                    };
+                    _trainingRepository.AddSessionResult(created);
+                    if (!session.SessionResults.Contains(created))
+                    {
+                        session.SessionResults.Add(created);
+                    }
+                    existingByMember[item.MemberId] = created;
+                }
+            }
+
+            if (isOverride)
+            {
+                // BR-12: edits after the cutoff are audit-logged with old values, new values and reason.
+                AddOverrideAuditLog(
+                    "SESSION_RESULT_OVERRIDE",
+                    sessionId,
+                    JsonSerializer.Serialize(oldValues, ScmsJsonOptions.Default),
+                    JsonSerializer.Serialize(newValues, ScmsJsonOptions.Default),
+                    request.OverrideReason,
+                    now);
+            }
+
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            response = BuildResultsResponse(session, cutoffTime);
+        }, ct);
 
         _logger.LogInformation("Saved {Count} session results for session {SessionId}", request.Items.Count, sessionId);
 
-        return BuildResultsResponse(session, cutoffTime);
+        return response;
     }
 
     public async Task<IReadOnlyList<TrainingPlanDto>> GetTrainingPlansAsync(
@@ -337,7 +366,11 @@ public class TrainingCoreService : ITrainingCoreService
         }
 
         DateOnly effectiveFrom = request.EffectiveDate;
-        DateOnly effectiveTo = request.EffectiveTo ?? (cls.EndDate >= effectiveFrom ? cls.EndDate : effectiveFrom);
+        if (!request.EffectiveTo.HasValue)
+        {
+            throw new BusinessException("Vui lòng nhập ngày kết thúc hiệu lực của kế hoạch tập.");
+        }
+        DateOnly effectiveTo = request.EffectiveTo.Value;
         EnsureEffectiveRangeInsideClass(cls, effectiveFrom, effectiveTo);
 
         DateTime now = DateTime.UtcNow;
@@ -396,7 +429,11 @@ public class TrainingCoreService : ITrainingCoreService
 
             int nextVersion = plan.TrainingPlanVersions.Select(v => v.VersionNo).DefaultIfEmpty(0).Max() + 1;
             DateOnly effectiveFrom = request.EffectiveDate;
-            DateOnly effectiveTo = request.EffectiveTo ?? (plan.Class.EndDate >= effectiveFrom ? plan.Class.EndDate : effectiveFrom);
+            if (!request.EffectiveTo.HasValue)
+            {
+                throw new BusinessException("Vui lòng nhập ngày kết thúc hiệu lực của kế hoạch tập.");
+            }
+            DateOnly effectiveTo = request.EffectiveTo.Value;
             EnsureEffectiveRangeInsideClass(plan.Class, effectiveFrom, effectiveTo);
 
             DateTime now = DateTime.UtcNow;
@@ -841,6 +878,7 @@ public class TrainingCoreService : ITrainingCoreService
                     MemberId = e.MemberId,
                     MemberName = e.Member?.FullName ?? string.Empty,
                     MemberCode = e.Member?.MemberProfile?.MemberCode,
+                    AvatarUrl = e.Member?.MemberProfile?.AvatarUrl,
                     Status = att?.Status,
                     RecordedAt = att?.RecordedAt
                 };

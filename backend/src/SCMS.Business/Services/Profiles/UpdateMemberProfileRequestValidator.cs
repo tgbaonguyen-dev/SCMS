@@ -7,6 +7,7 @@ namespace SCMS.Business.Services.Profiles;
 public class UpdateMemberProfileRequestValidator : AbstractValidator<UpdateMemberProfileRequest>
 {
     private static readonly Regex _vietnamPhoneRegex = new Regex("^0\\d{9}$", RegexOptions.Compiled);
+    private static readonly Regex _personNameRegex = new Regex(@"\A[\p{L}\p{M} ]{2,100}\z", RegexOptions.Compiled);
     private static readonly Regex _localUploadRegex = new Regex(
         "^/uploads/(avatars|coaches|general)/[0-9a-f]{32}\\.(jpg|jpeg|png|webp)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -15,7 +16,8 @@ public class UpdateMemberProfileRequestValidator : AbstractValidator<UpdateMembe
     {
         RuleFor(x => x.FullName)
             .NotEmpty().WithMessage("Họ tên không được để trống.")
-            .MaximumLength(150).WithMessage("Họ tên không được vượt quá 150 ký tự.");
+            .Must(name => !string.IsNullOrWhiteSpace(name) && _personNameRegex.IsMatch(name.Trim()))
+            .WithMessage("Họ tên phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.");
 
         RuleFor(x => x.DateOfBirth)
             .Must(dob => dob!.Value >= ScheduleTimeHelper.MinSupportedDate &&
@@ -52,7 +54,8 @@ public class UpdateMemberProfileRequestValidator : AbstractValidator<UpdateMembe
             .When(x => x.InjuryNotes != null);
 
         RuleFor(x => x.EmergencyContactName)
-            .MaximumLength(100).WithMessage("Họ tên người liên hệ khẩn cấp không được vượt quá 100 ký tự.")
+            .Must(name => string.IsNullOrWhiteSpace(name) || _personNameRegex.IsMatch(name.Trim()))
+            .WithMessage("Tên người liên hệ phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.")
             .When(x => x.EmergencyContactName != null);
 
         RuleFor(x => x.EmergencyContactPhone)

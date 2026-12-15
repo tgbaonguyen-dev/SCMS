@@ -8,6 +8,7 @@ using SCMS.Business.Common.Json;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Notifications;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Scheduling;
@@ -34,6 +35,7 @@ public class SessionService : ISessionService
     private readonly IValidator<SubstituteCoachRequest> _substituteValidator;
     private readonly ILogger<SessionService> _logger;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly INotificationEmailQueue? _emailQueue;
 
     public SessionService(
         ISessionRepository sessionRepository,
@@ -47,7 +49,8 @@ public class SessionService : ISessionService
         IValidator<CancelSessionRequest> cancelValidator,
         IValidator<SubstituteCoachRequest> substituteValidator,
         ILogger<SessionService> logger,
-        IPermissionChecker? permissionChecker = null)
+        IPermissionChecker? permissionChecker = null,
+        INotificationEmailQueue? emailQueue = null)
     {
         _sessionRepository = sessionRepository;
         _classRepository = classRepository;
@@ -61,6 +64,7 @@ public class SessionService : ISessionService
         _substituteValidator = substituteValidator;
         _logger = logger;
         _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
+        _emailQueue = emailQueue;
     }
 
     public async Task<IReadOnlyList<SessionCalendarItemDto>> GetCalendarAsync(
@@ -138,9 +142,14 @@ public class SessionService : ISessionService
             throw new BusinessException("Thời điểm bắt đầu mới không được ở quá khứ.");
         }
 
-        // FR-2.8: the center is closed on holidays, so a session cannot be moved onto one.
+        // FR-2.8 & FR-2.9: session must stay within a single Vietnam calendar day and not fall on a holiday.
         DateOnly newStartDate = ScheduleTimeHelper.ToVietnamDate(newStart);
         DateOnly newEndDate = ScheduleTimeHelper.ToVietnamDate(newEnd);
+        if (newStartDate != newEndDate)
+        {
+            throw new BusinessException("Buổi học phải bắt đầu và kết thúc trong cùng một ngày theo giờ Việt Nam.");
+        }
+
         bool fallsOnHoliday = await _holidayRepository.HasOverlapAsync(newStartDate, newEndDate, excludeId: null, ct);
         if (fallsOnHoliday)
         {
@@ -207,19 +216,15 @@ public class SessionService : ISessionService
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
         session.IsEmergency = request.IsEmergency;
-
-        // Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
-        if (session.Class.Sessions.Count > 0)
+        // M07 / I05: Reset reminder marker when rescheduled to a different time beyond the configured reminder window.
+        int reminderHours = await _classRepository.GetSettingIntAsync("class.session_reminder_hours", 2, ct);
+        if (oldStart != newStart && newStart > now.AddHours(reminderHours))
         {
-            List<Session> activeSessions = session.Class.Sessions
-                .Where(s => s.Status != SessionStatuses.Cancelled)
-                .ToList();
-            if (activeSessions.Count > 0)
-            {
-                session.Class.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
-                session.Class.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
-            }
+            session.ReminderSentAt = null;
         }
+
+        // K01: Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
+        SyncClassDateBounds(session.Class);
 
         DateTime newStartLocal = newStart + ScheduleTimeHelper.VietnamOffset;
         string content = $"Buổi học chuyển sang {newStartLocal:HH:mm dd/MM/yyyy} tại phòng {newRoom.Name}.";
@@ -228,7 +233,7 @@ public class SessionService : ISessionService
             content = content + $" Lý do: {request.Reason.Trim()}";
         }
 
-        NotifyParticipants(
+        List<Notification> notifications = NotifyParticipants(
             session,
             "SESSION_RESCHEDULED",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã đổi lịch/phòng",
@@ -247,7 +252,7 @@ public class SessionService : ISessionService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(notifications, ct);
 
         _logger.LogInformation(
             "Rescheduled session {SessionId} to room {RoomId} at {StartsAt} (emergency={IsEmergency})",
@@ -264,52 +269,87 @@ public class SessionService : ISessionService
     {
         await ValidationHelper.ValidateAndThrowAsync(_cancelValidator, request, ct);
 
-        Session? session = await _sessionRepository.GetByIdForUpdateAsync(id, ct);
-        if (session == null)
+        Session? cancelled = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            throw new NotFoundException($"Không tìm thấy buổi học với mã {id}.");
-        }
+            Session? preview = await _sessionRepository.GetByIdDetailAsync(id, innerCt);
+            if (preview == null)
+            {
+                throw new NotFoundException($"Không tìm thấy buổi học với mã {id}.");
+            }
 
-        DateTime now = DateTime.UtcNow;
-        EnsureSessionNotStarted(session, now, "Chỉ có thể hủy buổi học đã lên lịch và chưa bắt đầu.");
+            // I03: Serialize session cancellations per class so concurrent requests cannot cancel the final active session.
+            await _unitOfWork.AcquireAdvisoryLockAsync($"class-sessions:{preview.ClassId}", innerCt);
 
-        int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, ct);
-        if (!request.IsEmergency && session.StartsAt < now.AddHours(minHours))
-        {
-            throw new BusinessException(
-                $"Buổi bắt đầu sau chưa đầy {minHours} giờ. Bật Khẩn cấp để tiếp tục.");
-        }
+            Session? session = await _sessionRepository.GetByIdForUpdateAsync(id, innerCt);
+            if (session == null)
+            {
+                throw new NotFoundException($"Không tìm thấy buổi học với mã {id}.");
+            }
 
-        // BR-5: cancelling one session creates no make-up session and no refund.
-        session.Status = SessionStatuses.Cancelled;
-        session.CancelReason = request.Reason.Trim();
-        session.IsEmergency = request.IsEmergency;
+            DateTime now = DateTime.UtcNow;
+            EnsureSessionNotStarted(session, now, "Chỉ có thể hủy buổi học đã lên lịch và chưa bắt đầu.");
 
-        NotifyParticipants(
-            session,
-            "SESSION_CANCELLED",
-            $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã bị hủy",
-            $"Lý do: {session.CancelReason}",
-            now);
+            int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, innerCt);
+            if (!request.IsEmergency && session.StartsAt < now.AddHours(minHours))
+            {
+                throw new BusinessException(
+                    $"Buổi bắt đầu sau chưa đầy {minHours} giờ. Bật Khẩn cấp để tiếp tục.");
+            }
 
-        _sessionRepository.AddAuditLog(new AuditLog
-        {
-            ActorId = _currentUser.UserId,
-            Action = "SESSION_CANCELLED",
-            EntityType = "SESSION",
-            EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
-            OldValues = JsonSerializer.Serialize(new { status = SessionStatuses.Scheduled }, ScmsJsonOptions.Default),
-            NewValues = JsonSerializer.Serialize(new { status = session.Status, isEmergency = session.IsEmergency }, ScmsJsonOptions.Default),
-            Reason = session.CancelReason,
-            CreatedAt = now
-        });
+            // I03: Prevent cancelling the last remaining active session via UC30; require UC32 class cancellation instead.
+            if (session.Class.Sessions.Count > 0 &&
+                !session.Class.Sessions.Any(s => s.Id != session.Id && s.Status != SessionStatuses.Cancelled))
+            {
+                throw new BusinessException(
+                    "Đây là buổi học khả dụng cuối cùng của lớp. Vui lòng dùng chức năng Hủy cả lớp (UC32).");
+            }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+            // BR-5: cancelling one session creates no make-up session and no refund.
+            session.Status = SessionStatuses.Cancelled;
+            session.CancelReason = request.Reason.Trim();
+            session.IsEmergency = request.IsEmergency;
+            // K01: Recompute Class.StartDate / EndDate from remaining non-cancelled sessions.
+            SyncClassDateBounds(session.Class);
+
+            List<Notification> notifications = NotifyParticipants(
+                session,
+                "SESSION_CANCELLED",
+                $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã bị hủy",
+                $"Lý do: {session.CancelReason}",
+                now);
+
+            _sessionRepository.AddAuditLog(new AuditLog
+            {
+                ActorId = _currentUser.UserId,
+                Action = "SESSION_CANCELLED",
+                EntityType = "SESSION",
+                EntityId = session.Id.ToString(CultureInfo.InvariantCulture),
+                OldValues = JsonSerializer.Serialize(new { status = SessionStatuses.Scheduled }, ScmsJsonOptions.Default),
+                NewValues = JsonSerializer.Serialize(new { status = session.Status, isEmergency = session.IsEmergency }, ScmsJsonOptions.Default),
+                Reason = session.CancelReason,
+                CreatedAt = now
+            });
+
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            if (_emailQueue != null)
+            {
+                foreach (Notification n in notifications)
+                {
+                    if (n.Id > 0)
+                    {
+                        await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                    }
+                }
+            }
+
+            cancelled = session;
+        }, ct);
 
         _logger.LogInformation("Cancelled session {SessionId} (emergency={IsEmergency})", id, request.IsEmergency);
 
         Session? refreshed = await _sessionRepository.GetByIdDetailAsync(id, ct);
-        return SessionCalendarItemDto.From(refreshed ?? session);
+        return SessionCalendarItemDto.From(refreshed ?? cancelled!);
     }
 
     public async Task<SessionCalendarItemDto> SubstituteCoachAsync(
@@ -354,7 +394,7 @@ public class SessionService : ISessionService
         session.CoachId = subCoach.Id;
         session.IsSubstitute = !isReturningMainCoach;
 
-        NotifyParticipants(
+        List<Notification> notifications = NotifyParticipants(
             session,
             "SESSION_SUBSTITUTE_COACH",
             $"Buổi #{session.SeqNo} lớp {session.Class.Name} đổi HLV dạy thay",
@@ -374,7 +414,7 @@ public class SessionService : ISessionService
             CreatedAt = now
         });
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await SaveAndEnqueueEmailsAsync(notifications, ct);
 
         _logger.LogInformation("Assigned substitute coach {CoachId} to session {SessionId}", subCoach.Id, id);
 
@@ -393,7 +433,7 @@ public class SessionService : ISessionService
         }
     }
 
-    private void NotifyParticipants(
+    private List<Notification> NotifyParticipants(
         Session session,
         string eventType,
         string title,
@@ -414,7 +454,7 @@ public class SessionService : ISessionService
             recipients.Add(extraRecipientId.Value);
         }
 
-        var notifications = recipients.Distinct().Select(uid => new Notification
+        List<Notification> notifications = recipients.Distinct().Select(uid => new Notification
         {
             UserId = uid,
             EventType = eventType,
@@ -422,8 +462,47 @@ public class SessionService : ISessionService
             Content = content,
             Link = memberIds.Contains(uid) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
             CreatedAt = now
-        });
+        }).ToList();
 
         _sessionRepository.AddNotifications(notifications);
+        return notifications;
+    }
+
+    private static void SyncClassDateBounds(Class cls)
+    {
+        if (cls.Sessions.Count == 0)
+        {
+            return;
+        }
+
+        List<Session> activeSessions = cls.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .ToList();
+        if (activeSessions.Count > 0)
+        {
+            cls.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+            cls.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+        }
+    }
+
+    private async Task SaveAndEnqueueEmailsAsync(IReadOnlyList<Notification> notifications, CancellationToken ct)
+    {
+        if (_emailQueue == null || notifications.Count == 0)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            return;
+        }
+
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+        {
+            await _unitOfWork.SaveChangesAsync(innerCt);
+            foreach (Notification n in notifications)
+            {
+                if (n.Id > 0)
+                {
+                    await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                }
+            }
+        }, ct);
     }
 }

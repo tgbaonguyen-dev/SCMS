@@ -24,8 +24,8 @@ main:
     system: Lớp xuất hiện trong danh sách lớp đang mở (UC19) với số chỗ còn lại. Học viên đăng ký được theo UC27.
 alt:
   - from: 1
-    actor: Ở trang chi tiết lớp Nháp, Quản lý chọn "Sửa", đổi bất kỳ thông tin nào rồi chọn "Xem trước lịch".
-    system: Kiểm tra và sinh lại lịch như UC23 từ bước 2 đến bước 5. Quản lý chọn "Lưu" thì lưu thay đổi và ghi nhật ký giá trị cũ và mới. Quay lại bước 1 của luồng cơ bản.
+    actor: Ở trang chi tiết lớp Nháp, Quản lý chọn "Sửa", đổi bất kỳ thông tin nào rồi chọn "Lưu".
+    system: Nếu chỉ đổi Huấn luyện viên (không đổi ngày bắt đầu, thứ, khung giờ chung, phòng mặc định hay điều chỉnh buổi), hệ thống kiểm tra xung đột Huấn luyện viên mới trên các buổi hiện có và giữ nguyên phòng/giờ đã tùy chỉnh của từng buổi. Nếu đổi quy tắc lịch hoặc phòng mặc định, hệ thống kiểm tra và sinh lại lịch như UC23 từ bước 2 đến bước 5. Khi hợp lệ thì lưu thay đổi và ghi nhật ký giá trị cũ và mới. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Ở trang chi tiết lớp Nháp, Quản lý chọn "Xóa".
     system: Hỏi xác nhận. Sau khi xác nhận, xóa lớp cùng mọi buổi của lớp, ghi nhật ký và cập nhật danh sách. Use case kết thúc.

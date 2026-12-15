@@ -11,6 +11,7 @@ import type { AuditLogItemDto } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { formatDateTimeVn } from '@/utils/date'
 import { getEnumMeta, ROLE_CODE_META } from '@/utils/enumLabels'
+import { getSystemSettingLabel } from '@/utils/systemSettingLabels'
 import { Select } from '@/components/ui/Select'
 
 export interface AuditLogsPageProps {
@@ -37,6 +38,12 @@ const ACTION_OPTIONS = [
   { value: 'SESSION_CANCELLED', label: 'Hủy buổi học' },
   { value: 'SESSION_PUSHED_TO_END', label: 'Dời buổi học xuống cuối lịch' },
   { value: 'SESSION_SUBSTITUTE_COACH', label: 'Gán huấn luyện viên dạy thay' },
+  { value: 'AI_RECOMMENDATION_CREATED', label: 'Tạo gợi ý bài tập bằng AI' },
+  { value: 'AI_RECOMMENDATION_APPLIED', label: 'Áp dụng gợi ý bài tập bằng AI' },
+  // Written by the backend since PR #122: CLASS_LOW_ENROLLMENT_DISMISSED (manager dismisses the low-enrollment warning) and
+  // CANCELLED_CLASS_CHOICE_ON_BEHALF (staff choose the cancelled-class option for a member). The filter is an exact match.
+  { value: 'CLASS_LOW_ENROLLMENT_DISMISSED', label: 'Bỏ qua cảnh báo lớp thiếu sĩ số' },
+  { value: 'CANCELLED_CLASS_CHOICE_ON_BEHALF', label: 'Chọn phương án lớp bị hủy hộ học viên' },
   { value: 'ATTENDANCE_OVERRIDE', label: 'Sửa điểm danh sau hạn chốt' },
   { value: 'SESSION_RESULT_OVERRIDE', label: 'Sửa kết quả sau hạn chốt' },
   { value: 'LOGIN_TEMP_LOCKED', label: 'Tạm khóa đăng nhập' },
@@ -85,6 +92,7 @@ const ENTITY_OPTIONS = [
   { value: '', label: 'Tất cả đối tượng' },
   { value: 'SystemSetting', label: 'Cấu hình hệ thống' },
   { value: 'ORDER', label: 'Đơn hàng' },
+  { value: 'PAYMENT', label: 'Giao dịch thanh toán' },
   { value: 'SESSION', label: 'Buổi học' },
   { value: 'User', label: 'Tài khoản' },
   { value: 'Member', label: 'Học viên' },
@@ -100,6 +108,7 @@ const ENTITY_OPTIONS = [
   { value: 'SPORT', label: 'Môn học' },
   { value: 'COURSE', label: 'Khóa học' },
   { value: 'EQUIPMENT', label: 'Thiết bị' },
+  { value: 'AI_RECOMMENDATION', label: 'Gợi ý bài tập bằng AI' },
 ]
 
 const ACTION_LABEL_MAP: Record<string, string> = Object.fromEntries(
@@ -159,15 +168,6 @@ const WEEKDAY_VN_MAP: Record<number, string> = {
   7: 'Chủ nhật',
 }
 
-const FIELD_LABEL_VN: Record<string, string> = {
-  'center.opening_hours': 'Giờ mở cửa trung tâm',
-  'auth.otp_expiry_minutes': 'Thời hạn mã OTP',
-  'auth.otp_max_attempts': 'Số lần nhập sai OTP tối đa',
-  'auth.login_max_failed_attempts': 'Số lần sai mật khẩu tối đa',
-  'membership.max_remaining_days': 'Thời hạn gói cộng dồn tối đa',
-  'payment.order_expiry_minutes': 'Thời hạn đơn chờ thanh toán',
-  'ai.daily_limit_per_coach': 'Giới hạn gợi ý AI/ngày',
-}
 
 function tryParseOpeningHours(value: unknown): OpeningHourEntryLike[] | null {
   let parsed: unknown = value
@@ -623,7 +623,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                       const newVal = selectedLog.newValues?.[key]
                       const oldHours = tryParseOpeningHours(oldVal)
                       const newHours = tryParseOpeningHours(newVal)
-                      const fieldLabel = FIELD_LABEL_VN[key] ?? key
+                      const fieldLabel = getSystemSettingLabel(key)
 
                       if (oldHours || newHours) {
                         const days = [1, 2, 3, 4, 5, 6, 7]

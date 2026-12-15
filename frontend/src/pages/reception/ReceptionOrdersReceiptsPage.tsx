@@ -66,9 +66,11 @@ export function ReceptionOrdersReceiptsPage({
   const canCollectCash = hasPermission('payment.cash')
   const canPrintReceipt = hasPermission('receipt.print')
   const canVoidReceipt = hasPermission('receipt.void')
-  const [activeTab, setActiveTab] = useState<'orders' | 'invoices'>(() =>
+  const [requestedTab, setActiveTab] = useState<'orders' | 'invoices'>(() =>
     initialTab === 'invoices' && canPrintReceipt ? 'invoices' : 'orders',
   )
+  // Receipts need receipt.print; an account that may only read orders (for example refund.record) never sees that tab.
+  const activeTab = canPrintReceipt ? requestedTab : 'orders'
 
   // Orders state
   const [orderDate, setOrderDate] = useState('')
@@ -282,6 +284,7 @@ export function ReceptionOrdersReceiptsPage({
               >
                 Đơn hàng (<AnimatedNumber value={ordersTotal} />)
               </button>
+              {canPrintReceipt && (
               <button
                 type="button"
                 role="tab"
@@ -295,6 +298,7 @@ export function ReceptionOrdersReceiptsPage({
               >
                 Biên nhận (<AnimatedNumber value={invoicesTotal} />)
               </button>
+              )}
             </div>
 
             {activeTab === 'orders' ? (

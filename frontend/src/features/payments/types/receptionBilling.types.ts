@@ -142,16 +142,52 @@ export interface RecordRefundResponse {
   recordedAt: string
 }
 
+/* --- R08 / G15: Refund history (GET /api/refunds, RefundHistoryItemDto) --- */
+
+export type RefundSourceType = 'ORDER' | 'PAYMENT' | 'ENROLLMENT'
+
+/**
+ * Matches RefundHistoryItemDto. For ORDER and PAYMENT sources `sourceCode` is the order code;
+ * for ENROLLMENT it is the class name. `memberId`, `memberName`, `memberCode` and `note` are nullable.
+ */
+export interface RefundHistoryItemDto {
+  id: number
+  sourceType: RefundSourceType
+  sourceId: number
+  sourceCode: string
+  memberId: number | null
+  memberName: string | null
+  memberCode: string | null
+  amount: number
+  /** DateOnly, 'YYYY-MM-DD' */
+  transferDate: string
+  referenceCode: string
+  note: string | null
+  recordedBy: number
+  recordedByName: string
+  createdAt: string
+}
+
+export interface RefundHistoryQuery extends PaginationQuery {
+  /** 'YYYY-MM-DD' */
+  fromDate?: string
+  toDate?: string
+  sourceType?: RefundSourceType | ''
+}
+
 /* --- R11: Receptionist Daily Cash Summary --- */
 
+/** One cash payment of the signed-in receptionist (CashSummaryItemDto). Nullable fields stay null. */
 export interface ReceptionCashTransactionDto {
+  paymentId: number
   orderId: number
   orderCode: string
-  invoiceId?: number | null
-  invoiceCode?: string | null
-  memberName: string
-  memberCode: string
-  itemDescription: string
+  invoiceId: number | null
+  invoiceCode: string | null
+  memberName: string | null
+  memberCode: string | null
+  itemDescription: string | null
+  paymentNote: string | null
   amountVnd: number
   paidAt: string
 }

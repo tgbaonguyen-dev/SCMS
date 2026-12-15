@@ -103,6 +103,12 @@ export interface BackendMemberTodoItemDto {
   title: string
   referenceId: number
   deadline?: string | null
+  /** CANCELLED_CLASS_CHOICE only: the cancelled class and what the member paid for it. */
+  classId?: number | null
+  className?: string | null
+  sportName?: string | null
+  paidAmountVnd?: number | null
+  cancelledReason?: string | null
 }
 
 /** Matches MemberScheduleResponse */

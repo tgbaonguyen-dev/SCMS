@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Star } from 'lucide-react'
 import heroCoachesPhoto from '@/assets/images/hero-coaches.jpg'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { Button } from '@/components/ui/Button'
 import { CardGridSkeleton } from '@/components/ui/Skeleton'
 import { AthleticPageHero, ScrollProgressBar } from '@/components/ui/motion/ScrollCraft'
@@ -17,6 +18,9 @@ import {
 } from '@/features/catalog/utils/coachAvatar'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
+import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
+
+const NO_COACHES: PublicCoachCardItem[] = []
 
 export interface CoachesPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -27,38 +31,46 @@ export interface CoachesPageProps {
  */
 export function CoachesPage({ onNavigate }: CoachesPageProps) {
   const { openClasses } = useMemberPortal()
-  const [coaches, setCoaches] = useState<PublicCoachCardItem[]>([])
-  const [totalCount, setTotalCount] = useState(0)
   const [page, setPage] = useState(1)
   const pageSize = 10
-  const [isLoading, setIsLoading] = useState(true)
+  // The answer is tagged with the query it belongs to; a failed read is an error, never "no coaches".
+  const [read, setRead] = useState<
+    | { key: string; status: 'ready'; coaches: PublicCoachCardItem[]; totalCount: number }
+    | { key: string; status: 'error'; failure: LoadFailure }
+    | null
+  >(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   const [sportOptions, setSportOptions] = useState<Array<{ id: string; name: string }>>([])
+  const [sportsFailed, setSportsFailed] = useState(false)
   const [selectedSportId, setSelectedSportId] = useState<string>('')
+  const queryKey = `${selectedSportId}|${page}`
 
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      setSportsFailed(false)
       void getPublicLandingApi(controller.signal)
         .then((landing) => {
           if (!controller.signal.aborted && landing.featuredSports.length > 0) {
             setSportOptions(landing.featuredSports.map((s) => ({ id: s.id, name: s.name })))
           }
         })
-        .catch(() => {
-          // ignore
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted && !isAbortError(error)) setSportsFailed(true)
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [])
+  }, [reloadKey])
 
   useEffect(() => {
     const controller = new AbortController()
+    const key = queryKey
     const timer = window.setTimeout(() => {
-      setIsLoading(true)
+      setRead(null)
       void getPublicCoachesApi(
         {
           sportId: selectedSportId || undefined,
@@ -68,26 +80,24 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
         controller.signal,
       )
         .then((res) => {
-          if (!controller.signal.aborted) {
-            setCoaches(res.items ?? [])
-            setTotalCount(res.totalCount ?? 0)
-          }
+          if (controller.signal.aborted) return
+          setRead({ key, status: 'ready', coaches: res.items ?? [], totalCount: res.totalCount ?? 0 })
         })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            setCoaches([])
-            setTotalCount(0)
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setIsLoading(false)
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || isAbortError(error)) return
+          setRead({ key, status: 'error', failure: toLoadFailure(error) })
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [page, selectedSportId])
+  }, [page, queryKey, reloadKey, selectedSportId])
+
+  const currentRead = read?.key === queryKey ? read : null
+  const isLoading = currentRead === null
+  const coaches = currentRead?.status === 'ready' ? currentRead.coaches : NO_COACHES
+  const totalCount = currentRead?.status === 'ready' ? currentRead.totalCount : 0
 
   const sortedCoaches = useMemo(() => {
     return [...coaches].sort((a, b) => getCoachDisplayOrder(a) - getCoachDisplayOrder(b))
@@ -146,7 +156,21 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
               )
             })}
           </div>
-          {isLoading ? (
+          {sportsFailed ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 font-sans text-[13px] text-text-secondary">
+              <span>Không tải được danh sách môn học để lọc.</span>
+              <Button type="button" variant="secondary" onClick={() => setReloadKey((key) => key + 1)}>
+                Thử lại
+              </Button>
+            </div>
+          ) : null}
+          {currentRead?.status === 'error' ? (
+            <LoadErrorState
+              title="Không thể tải danh sách Huấn luyện viên"
+              message={currentRead.failure.message}
+              onRetry={() => setReloadKey((key) => key + 1)}
+            />
+          ) : isLoading ? (
             <CardGridSkeleton count={3} columns={2} label="Đang tải danh sách Huấn luyện viên..." />
           ) : sortedCoaches.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-[4px] border border-border-subtle bg-bg-surface p-[36px] text-center">

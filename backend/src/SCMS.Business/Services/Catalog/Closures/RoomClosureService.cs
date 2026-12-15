@@ -9,6 +9,8 @@ using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Time;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Notifications;
+using SCMS.Business.Services.Scheduling;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Scheduling;
@@ -29,6 +31,7 @@ public class RoomClosureService : IRoomClosureService
     private readonly IValidator<CreateRoomClosureRequest> _createValidator;
     private readonly IValidator<UpdateRoomClosureRequest> _updateValidator;
     private readonly ILogger<RoomClosureService> _logger;
+    private readonly INotificationEmailQueue? _emailQueue;
 
     public RoomClosureService(
         IRoomClosureRepository closureRepository,
@@ -40,7 +43,8 @@ public class RoomClosureService : IRoomClosureService
         IValidator<PreviewRoomClosureConflictsRequest> previewValidator,
         IValidator<CreateRoomClosureRequest> createValidator,
         IValidator<UpdateRoomClosureRequest> updateValidator,
-        ILogger<RoomClosureService> logger)
+        ILogger<RoomClosureService> logger,
+        INotificationEmailQueue? emailQueue = null)
     {
         _closureRepository = closureRepository;
         _roomRepository = roomRepository;
@@ -52,6 +56,7 @@ public class RoomClosureService : IRoomClosureService
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _logger = logger;
+        _emailQueue = emailQueue;
     }
 
     public async Task<PagedResult<RoomClosureDto>> GetListAsync(
@@ -125,52 +130,6 @@ public class RoomClosureService : IRoomClosureService
         DateTime endsAt = ScheduleTimeHelper.EnsureUtc(request.EndsAt);
         DateTime now = DateTime.UtcNow;
 
-        List<Session> affectedSessions = await _closureRepository.GetAffectedScheduledSessionsAsync(
-            request.RoomId, startsAt, endsAt, ct);
-
-        int resolvedCount = 0;
-        var notifications = new List<Notification>();
-
-        // UC25 2-step flow: when SessionActions is empty, save the closure immediately and keep
-        // overlapping SCHEDULED sessions in GET /api/room-closures/{id}/affected-sessions for UC30 handling.
-        // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
-        var sessionActions = request.SessionActions ?? [];
-        if (sessionActions.Count > 0)
-        {
-            Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
-                .GroupBy(a => a.SessionId)
-                .ToDictionary(g => g.Key, g => g.Last());
-
-            int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, ct);
-            IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(
-                ScheduleTimeHelper.TodayVietnam(), ct);
-            var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
-
-            foreach (Session session in affectedSessions)
-            {
-                if (!actionsBySession.TryGetValue(session.Id, out SessionClosureActionInput? actionInput))
-                {
-                    continue;
-                }
-
-                await ApplyInlineActionAsync(
-                    session,
-                    actionInput,
-                    room,
-                    request.RoomId,
-                    startsAt,
-                    endsAt,
-                    request.Reason,
-                    minHours,
-                    holidays,
-                    plannedMoves,
-                    notifications,
-                    now,
-                    ct);
-                resolvedCount++;
-            }
-        }
-
         var closure = new RoomClosure
         {
             RoomId = request.RoomId,
@@ -183,8 +142,81 @@ public class RoomClosureService : IRoomClosureService
             CreatedAt = now
         };
 
+        int affectedCount = 0;
+        int resolvedCount = 0;
+        var sessionActions = request.SessionActions ?? [];
+
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            List<Session> affectedSessions = await _closureRepository.GetAffectedScheduledSessionsAsync(
+                request.RoomId, startsAt, endsAt, innerCt);
+
+            var notifications = new List<Notification>();
+
+            // UC25 2-step flow: when SessionActions is empty, save the closure immediately and keep
+            // overlapping SCHEDULED sessions in GET /api/room-closures/{id}/affected-sessions for UC30 handling.
+            // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
+            if (sessionActions.Count > 0)
+            {
+                Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
+                    .GroupBy(a => a.SessionId)
+                    .ToDictionary(g => g.Key, g => g.Last());
+
+                // M01: Lock affected classes in ascending order when cancelling sessions to prevent concurrent races.
+                List<int> cancelClassIds = affectedSessions
+                    .Where(s => actionsBySession.TryGetValue(s.Id, out SessionClosureActionInput? input) &&
+                                string.Equals(input.Action.Trim(), "CANCEL", StringComparison.OrdinalIgnoreCase))
+                    .Select(s => s.ClassId)
+                    .Distinct()
+                    .OrderBy(id => id)
+                    .ToList();
+                if (cancelClassIds.Count > 0)
+                {
+                    foreach (int classId in cancelClassIds)
+                    {
+                        await _unitOfWork.AcquireAdvisoryLockAsync($"class-sessions:{classId}", innerCt);
+                    }
+
+                    // N01: Clear EF change tracker so the reload materializes fresh committed rows after locking.
+                    _unitOfWork.ClearTracking();
+                    affectedSessions = await _closureRepository.GetAffectedScheduledSessionsAsync(
+                        request.RoomId, startsAt, endsAt, innerCt);
+                }
+
+                int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, innerCt);
+                int reminderHours = await _classRepository.GetSettingIntAsync("class.session_reminder_hours", 2, innerCt);
+                IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(
+                    ScheduleTimeHelper.TodayVietnam(), innerCt);
+                var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
+
+                foreach (Session session in affectedSessions)
+                {
+                    if (!actionsBySession.TryGetValue(session.Id, out SessionClosureActionInput? actionInput))
+                    {
+                        continue;
+                    }
+
+                    await ApplyInlineActionAsync(
+                        session,
+                        actionInput,
+                        room,
+                        request.RoomId,
+                        startsAt,
+                        endsAt,
+                        request.Reason,
+                        minHours,
+                        reminderHours,
+                        holidays,
+                        plannedMoves,
+                        notifications,
+                        now,
+                        innerCt);
+                    resolvedCount++;
+                }
+            }
+
+            affectedCount = affectedSessions.Count;
+
             _closureRepository.Add(closure);
             if (notifications.Count > 0)
             {
@@ -192,6 +224,17 @@ public class RoomClosureService : IRoomClosureService
             }
 
             await _unitOfWork.SaveChangesAsync(innerCt);
+
+            if (_emailQueue != null)
+            {
+                foreach (Notification n in notifications)
+                {
+                    if (n.Id > 0)
+                    {
+                        await _emailQueue.EnqueueAsync(n.Id, innerCt);
+                    }
+                }
+            }
 
             _closureRepository.AddAuditLog(new AuditLog
             {
@@ -206,7 +249,7 @@ public class RoomClosureService : IRoomClosureService
                     closureType = closure.ClosureType,
                     startsAt = closure.StartsAt,
                     endsAt = closure.EndsAt,
-                    pendingAffectedSessions = affectedSessions.Count - resolvedCount
+                    pendingAffectedSessions = affectedCount - resolvedCount
                 }, ScmsJsonOptions.Default),
                 Reason = closure.Note,
                 CreatedAt = now
@@ -215,10 +258,10 @@ public class RoomClosureService : IRoomClosureService
             await _unitOfWork.SaveChangesAsync(innerCt);
         }, ct);
 
-        int pendingCount = Math.Max(0, affectedSessions.Count - resolvedCount);
+        int pendingCount = Math.Max(0, affectedCount - resolvedCount);
         _logger.LogInformation(
             "Created room closure {ClosureId} for room {RoomId} (affected={AffectedCount}, pending={PendingCount})",
-            closure.Id, closure.RoomId, affectedSessions.Count, pendingCount);
+            closure.Id, closure.RoomId, affectedCount, pendingCount);
 
         return RoomClosureDto.From(closure, room.Name, pendingCount);
     }
@@ -360,6 +403,7 @@ public class RoomClosureService : IRoomClosureService
         DateTime closureEndsAt,
         string? closureReason,
         int minHours,
+        int reminderHours,
         IReadOnlyList<HolidayClosure> holidays,
         List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)> plannedMoves,
         List<Notification> notifications,
@@ -388,11 +432,21 @@ public class RoomClosureService : IRoomClosureService
         string action = actionInput.Action.Trim().ToUpperInvariant();
         if (action == "CANCEL")
         {
+            // M01: Prevent cancelling the last remaining active session via UC25; require UC32 class cancellation instead.
+            if (session.Class.Sessions.Count > 0 &&
+                !session.Class.Sessions.Any(s => s.Id != session.Id && s.Status != SessionStatuses.Cancelled))
+            {
+                throw new BusinessException(
+                    $"Buổi #{session.SeqNo} là buổi học khả dụng cuối cùng của lớp '{session.Class.Name}'. Vui lòng dùng chức năng Hủy cả lớp (UC32).");
+            }
+
             string cancelReason = actionReason
                 ?? (string.IsNullOrWhiteSpace(closureReason) ? "Hủy do chặn phòng." : closureReason.Trim());
             session.Status = SessionStatuses.Cancelled;
             session.CancelReason = cancelReason;
             session.IsEmergency = actionInput.IsEmergency;
+            // M03: Recompute Class.StartDate and EndDate from remaining active sessions.
+            SyncClassDateBounds(session.Class);
 
             AddSessionNotifications(
                 notifications,
@@ -448,6 +502,26 @@ public class RoomClosureService : IRoomClosureService
             }
 
             DateOnly newDateVn = ScheduleTimeHelper.ToVietnamDate(newStart);
+            DateOnly newEndDateVn = ScheduleTimeHelper.ToVietnamDate(newEnd);
+            if (newDateVn != newEndDateVn)
+            {
+                throw new BusinessException($"Buổi #{session.SeqNo} phải bắt đầu và kết thúc trong cùng một ngày theo giờ Việt Nam.");
+            }
+
+            // M02 (FR-2.9): Enforce center opening hours for rescheduled session slot.
+            DateTime newStartVn = newStart + ScheduleTimeHelper.VietnamOffset;
+            DateTime newEndVn = newEnd + ScheduleTimeHelper.VietnamOffset;
+            string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
+            string? openingError = OpeningHoursHelper.ValidateSlot(
+                openingHoursJson,
+                ScheduleTimeHelper.ToIsoDayOfWeek(newDateVn),
+                TimeOnly.FromDateTime(newStartVn),
+                TimeOnly.FromDateTime(newEndVn));
+            if (openingError != null)
+            {
+                throw new BusinessException(openingError);
+            }
+
             if (holidays.Any(h => newDateVn >= h.StartDate && newDateVn <= h.EndDate))
             {
                 throw new BusinessException($"Ngày mới của buổi #{session.SeqNo} rơi vào ngày nghỉ lễ.");
@@ -466,17 +540,21 @@ public class RoomClosureService : IRoomClosureService
                     throw new BusinessException($"Phòng '{targetRoom.Name}' không còn hoạt động.");
                 }
 
-                // BR-15: target room must explicitly support the class's sport.
-                if (session.Class.Course != null &&
-                    !targetRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
+                // N03 (UC30 / FR-2.14): Emergency flag allows overriding sport (BR-15) and capacity (BR-14) checks.
+                if (!actionInput.IsEmergency)
                 {
-                    throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của lớp.");
-                }
+                    // BR-15: target room must explicitly support the class's sport.
+                    if (session.Class.Course != null &&
+                        !targetRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
+                    {
+                        throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của lớp.");
+                    }
 
-                if (targetRoom.Capacity < session.Class.Capacity)
-                {
-                    throw new BusinessException(
-                        $"Sức chứa phòng '{targetRoom.Name}' ({targetRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
+                    if (targetRoom.Capacity < session.Class.Capacity)
+                    {
+                        throw new BusinessException(
+                            $"Sức chứa phòng '{targetRoom.Name}' ({targetRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
+                    }
                 }
             }
 
@@ -507,6 +585,13 @@ public class RoomClosureService : IRoomClosureService
             session.StartsAt = newStart;
             session.EndsAt = newEnd;
             session.IsEmergency = actionInput.IsEmergency;
+            // M07: Reset reminder marker when rescheduled to a different time beyond the configured reminder window.
+            if (oldStart != newStart && newStart > now.AddHours(reminderHours))
+            {
+                session.ReminderSentAt = null;
+            }
+            // M03: Recompute Class.StartDate and EndDate from active sessions.
+            SyncClassDateBounds(session.Class);
             plannedMoves.Add((newRoomId, session.CoachId, newStart, newEnd));
 
             AddSessionNotifications(
@@ -561,6 +646,23 @@ public class RoomClosureService : IRoomClosureService
                 Link = memberIds.Contains(userId) ? $"/member/my-classes/{session.ClassId}" : "/coach/sessions",
                 CreatedAt = now
             });
+        }
+    }
+
+    private static void SyncClassDateBounds(Class cls)
+    {
+        if (cls.Sessions.Count == 0)
+        {
+            return;
+        }
+
+        List<Session> activeSessions = cls.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .ToList();
+        if (activeSessions.Count > 0)
+        {
+            cls.StartDate = activeSessions.Min(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
+            cls.EndDate = activeSessions.Max(s => ScheduleTimeHelper.ToVietnamDate(s.StartsAt));
         }
     }
 }

@@ -13,9 +13,9 @@ post:
 refs: FR-4.12, FR-1.19
 main:
   - actor: ""
-    system: Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên đã thanh toán.
+    system: Bộ lập lịch phát hiện lớp vừa Kết thúc, gửi lời mời đánh giá qua ứng dụng cho mọi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ).
   - actor: Chọn lời mời, hoặc mở lớp đã kết thúc và chọn "Đánh giá lớp".
-    system: Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên đã thanh toán lớp và chưa đánh giá.
+    system: Kiểm tra lớp Kết thúc chưa quá 14 ngày, Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) và chưa đánh giá.
   - actor: ""
     system: Hiển thị tên lớp, tên Huấn luyện viên được chấm, ô chấm sao cho lớp và cho Huấn luyện viên, ô nhận xét. Kèm lưu ý "Đánh giá đã gửi không sửa được".
   - actor: Chọn số sao cho lớp và cho Huấn luyện viên, nhập nhận xét nếu muốn, rồi chọn "Gửi đánh giá".
@@ -37,16 +37,16 @@ exc:
     actor: ""
     system: Khi Học viên mở đánh giá, Học viên đã đánh giá lớp này. Hiển thị đánh giá đã gửi ở chế độ chỉ xem. Use case kết thúc.
   - from: 2
-    actor: Học viên mở đánh giá của lớp mình không có đăng ký đã thanh toán.
+    actor: Học viên mở đánh giá của lớp mình không có đăng ký hợp lệ.
     system: API trả lỗi 403, báo "Bạn không có quyền đánh giá lớp này". Use case kết thúc.
   - from: 4
     actor: Khi gửi đánh giá, Học viên chưa chọn sao cho lớp hoặc cho Huấn luyện viên, hoặc nhập nhận xét quá 2.000 ký tự.
     system: Báo lỗi tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.
 rules:
-  - Mỗi học viên đã thanh toán đánh giá một lần cho mỗi lớp. Đánh giá không sửa được (FR-4.12).
+  - Mỗi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) đánh giá một lần cho mỗi lớp. Đánh giá không sửa được (FR-4.12).
   - Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc (FR-4.12).
   - Đánh giá mở trong 14 ngày sau khi lớp kết thúc. Bộ lập lịch đóng đánh giá khi hết hạn.
-  - Huấn luyện viên chỉ xem điểm trung bình lớp mình (quyền `review.view_own`), không biết ai chấm. Quản lý xem chi tiết.
+  - Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh (quyền `review.view_own`) khi đạt tối thiểu `training.coach_rating_min_reviews` lượt đánh giá (mặc định 3); dưới ngưỡng này hệ thống ẩn cả điểm trung bình lẫn nhận xét để bảo vệ ẩn danh học viên. Quản lý xem chi tiết.
   - Điểm Huấn luyện viên hiện trên hồ sơ công khai khi có ít nhất 3 lượt đánh giá (FR-1.19).
 data:
   - [Sao cho lớp, "", Có, Số nguyên 1–5, "5"]

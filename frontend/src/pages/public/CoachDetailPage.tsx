@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { Button } from '@/components/ui/Button'
 import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { SpotlightCard } from '@/components/ui/motion/SpotlightCard'
@@ -14,6 +15,7 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
+import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
 
 export interface CoachDetailPageProps {
   coachId?: string
@@ -26,30 +28,66 @@ export interface CoachDetailPageProps {
  */
 export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
   const { openClasses } = useMemberPortal()
-  const [coach, setCoach] = useState<PublicCoachCardItem | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  // The answer is tagged with the coach it was asked for: a late answer never shows another coach, and a failed
+  // read (network, HTTP 5xx) offers a retry instead of looking like a coach that does not exist.
+  const [read, setRead] = useState<
+    | { coachId: string; status: 'ready'; coach: PublicCoachCardItem | null }
+    | { coachId: string; status: 'error'; failure: LoadFailure }
+    | null
+  >(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    const targetId = coachId ?? '1'
+    if (!coachId) return
+    const requested = coachId
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      setIsLoading(true)
-      void getPublicCoachDetailApi(targetId, controller.signal)
-        .then((res) => setCoach(res))
-        .catch(() => setCoach(null))
-        .finally(() => setIsLoading(false))
+      setRead(null)
+      void getPublicCoachDetailApi(requested, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) setRead({ coachId: requested, status: 'ready', coach: res })
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || isAbortError(error)) return
+          const failure = toLoadFailure(error)
+          setRead(
+            failure.kind === 'not-found'
+              ? { coachId: requested, status: 'ready', coach: null }
+              : { coachId: requested, status: 'error', failure },
+          )
+        })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [coachId])
+  }, [coachId, reloadKey])
+
+  const currentRead = coachId && read?.coachId === coachId ? read : null
+  const coach = currentRead?.status === 'ready' ? currentRead.coach : null
+  const isLoading = Boolean(coachId) && currentRead === null
 
   if (isLoading) {
     return (
       <PublicLayout activeNav="coaches" onNavigate={onNavigate}>
         <div className="mx-auto max-w-[1280px] px-6 py-[48px] lg:px-[80px]">
           <DetailPanelSkeleton sections={3} label="Đang tải hồ sơ huấn luyện viên..." />
+        </div>
+      </PublicLayout>
+    )
+  }
+
+  if (currentRead?.status === 'error') {
+    return (
+      <PublicLayout activeNav="coaches" onNavigate={onNavigate}>
+        <div className="mx-auto max-w-[1280px] px-6 py-[48px] lg:px-[80px]">
+          <LoadErrorState
+            title="Không thể tải hồ sơ huấn luyện viên"
+            message={currentRead.failure.message}
+            onRetry={() => setReloadKey((key) => key + 1)}
+            secondaryActionLabel="QUAY LẠI DANH SÁCH HLV"
+            onSecondaryAction={() => onNavigate(ROUTES.PUBLIC.COACHES)}
+          />
         </div>
       </PublicLayout>
     )
@@ -145,7 +183,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
         <section className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-[24px] font-bold uppercase text-text-primary">
-              LỚP ĐANG MỞ CỦA COACH {coach.fullName} ({coachOpenClasses.length})
+              LỚP ĐANG MỞ CỦA HLV {coach.fullName} ({coachOpenClasses.length})
             </h2>
             <Button
               type="button"
