@@ -20,6 +20,7 @@ import {
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import {
+  getManagedMember,
   listManagedMembers,
   listMemberClassOptions,
   loadManagedMemberProfile,
@@ -257,6 +258,14 @@ export function MembersManagementPage({
           <DeskRegistrationForm
             busy={registerBusy}
             setBusy={setRegisterBusy}
+            onOpenExistingMember={hasPermission('member.view') ? async (memberId) => {
+              const detail = await getManagedMember(memberId)
+              setRegisterOpen(false)
+              setSelected({
+                id: detail.id, fullName: detail.fullName, email: detail.email, memberCode: detail.memberCode,
+                phone: detail.phone ?? undefined, status: detail.status,
+              })
+            } : undefined}
             onCreated={(member) => {
               setRegisterOpen(false)
               setFeedback(

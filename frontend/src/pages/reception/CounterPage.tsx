@@ -682,7 +682,20 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           <DeskRegistrationForm initialSearch={lastQuery} busy={busy} setBusy={setBusy} onCreated={created => {
             setMember(created)
             setNotice('Đã thêm thành viên. Học viên sẽ nhận email hướng dẫn kích hoạt tài khoản.')
-          }} />
+          }}
+            // Shown only to a receptionist who may read member profiles; the profile is read by its real id.
+            onOpenExistingMember={canView ? async memberId => {
+              const detail = await getManagedMember(memberId)
+              setRegistration(false)
+              setNotice('')
+              setError('')
+              setMember({
+                id: detail.id, fullName: detail.fullName, email: detail.email, memberCode: detail.memberCode,
+                phone: detail.phone, status: detail.status, membershipStatus: detail.membershipStatus,
+                membershipEndDate: detail.membershipEndDate, activeClassCount: detail.activeClassCount,
+              })
+              setMemberDetail(detail)
+            } : undefined} />
         </motion.div>
       ) : canView && (
         <motion.div
