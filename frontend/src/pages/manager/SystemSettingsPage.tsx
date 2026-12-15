@@ -14,8 +14,10 @@ import type {
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
 import { formatDateTimeVn } from '@/utils/date'
+import { getSystemSettingLabel } from '@/utils/systemSettingLabels'
 import { ApiError } from '@/lib/http/httpClient'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { Switch } from '@/components/ui/Switch'
 
 export interface SystemSettingsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -54,6 +56,13 @@ function formatOpeningHoursSummary(hours: OpeningHourEntry[]): string {
   return hours
     .map((h) => `${DAY_LABELS[h.day] ?? `T${h.day}`}: ${h.closed ? 'Nghỉ' : `${h.open}-${h.close}`}`)
     .join(' · ')
+}
+
+const REFUND_HOURS_KEY = 'policy.member_cancel_refund_hours'
+
+function displaySettingValue(item: SystemSettingItemDto, value: string): string {
+  if (item.valueType === 'bool') return value === 'true' ? 'Bật' : 'Tắt'
+  return `${value}${item.unit ? ` ${item.unit}` : ''}`
 }
 
 export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPageProps) {
@@ -112,9 +121,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     const map = new Map<string, SystemSettingItemDto[]>()
     for (const item of settings) {
       if (item.key === 'center.opening_hours') continue
-      const existing = map.get(item.groupName) ?? []
+      // The refund-deadline row is seeded with the raw group code POLICY; show it with the other policy hours.
+      const groupName = item.groupName === 'POLICY' ? 'Giờ quy định' : item.groupName
+      const existing = map.get(groupName) ?? []
       existing.push(item)
-      map.set(item.groupName, existing)
+      map.set(groupName, existing)
     }
     return Array.from(map.entries())
   }, [settings])
@@ -142,20 +153,26 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
       if (item.valueType === 'int') {
         const parsed = Number(nextVal)
         if (!nextVal || !Number.isInteger(parsed)) {
-          setErrorMsg(`Tham số "${item.description}" phải là số nguyên hợp lệ.`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải là số nguyên hợp lệ.`)
           return
         }
         if (item.min != null && parsed < item.min) {
-          setErrorMsg(`Tham số "${item.description}" phải ≥ ${item.min}.`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải ≥ ${item.min}.`)
           return
         }
         if (item.max != null && parsed > item.max) {
-          setErrorMsg(`Tham số "${item.description}" phải ≤ ${item.max}.`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải ≤ ${item.max}.`)
+          return
+        }
+      } else if (item.valueType === 'bool') {
+        // Backend stores booleans as the exact strings "true" / "false" (SettingRules).
+        if (nextVal !== 'true' && nextVal !== 'false') {
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" chỉ nhận Bật hoặc Tắt.`)
           return
         }
       } else if (item.valueType === 'time') {
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nextVal)) {
-          setErrorMsg(`Tham số "${item.description}" phải đúng định dạng HH:mm (00:00–23:59).`)
+          setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải đúng định dạng HH:mm (00:00–23:59).`)
           return
         }
       }
@@ -168,9 +185,9 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
         })
         previews.push({
           key: item.key,
-          label: item.description,
-          oldValue: `${item.value}${item.unit ? ` ${item.unit}` : ''}`,
-          newValue: `${nextVal}${item.unit ? ` ${item.unit}` : ''}`,
+          label: getSystemSettingLabel(item.key, item.description),
+          oldValue: displaySettingValue(item, item.value),
+          newValue: displaySettingValue(item, nextVal),
         })
       }
     }
@@ -299,6 +316,21 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           </div>
         ) : (
           <>
+        {!isLoading && settings.length > 0 && !settings.some((item) => item.key === REFUND_HOURS_KEY) && (
+          <section
+            role="status"
+            className="flex flex-col gap-1 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-[18px] py-[14px]"
+          >
+            <p className="font-sans text-[14px] font-semibold text-amber-200">
+              Chưa có cấu hình &ldquo;{getSystemSettingLabel(REFUND_HOURS_KEY)}&rdquo;
+            </p>
+            <p className="font-sans text-[13px] leading-[1.5] text-amber-100/80">
+              Cơ sở dữ liệu này chưa có dòng cấu hình trên, nên mục này chưa chỉnh được ở đây. Khi học viên hủy lớp đã
+              thanh toán, hệ thống đang áp dụng mức mặc định 24 giờ. Cần người quản trị dữ liệu bổ sung cấu hình rồi
+              tải lại trang để chỉnh.
+            </p>
+          </section>
+        )}
         {/* Opening Hours Section (center.opening_hours) + Live P01 Preview */}
         <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
           <div className="mb-[18px] flex flex-wrap items-center justify-between gap-[12px] border-b border-white/[0.07] pb-[14px]">
@@ -520,11 +552,10 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                     >
                       <div className="flex min-w-0 max-w-[340px] flex-col gap-[2px]">
                         <span className="break-words font-sans text-[13px] font-medium text-text-primary">
-                          {item.description}
+                          {getSystemSettingLabel(item.key, item.description)}
                         </span>
                         <span className="font-sans text-[11px] tabular-nums text-text-muted">
-                          Mặc định: {item.defaultValue}
-                          {item.unit ? ` ${item.unit}` : ''}
+                          Mặc định: {displaySettingValue(item, item.defaultValue)}
                           {item.min != null && item.max != null
                             ? ` (Cho phép: ${item.min}–${item.max})`
                             : ''}
@@ -538,21 +569,34 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
 
                       <div className="flex shrink-0 items-center gap-[8px]">
                         {isEditing ? (
+                          item.valueType === 'bool' ? (
+                            <label className="flex items-center gap-[8px] font-sans text-[13px] text-text-primary">
+                              <span aria-hidden="true">{(draftValues[item.key] ?? item.value) === 'true' ? 'Bật' : 'Tắt'}</span>
+                              <Switch
+                                data-testid={`setting-switch-${item.key}`}
+                                aria-label={getSystemSettingLabel(item.key, item.description)}
+                                checked={(draftValues[item.key] ?? item.value) === 'true'}
+                                onCheckedChange={(checked) =>
+                                  setDraftValues((prev) => ({ ...prev, [item.key]: checked ? 'true' : 'false' }))
+                                }
+                              />
+                            </label>
+                          ) : (
                           <input
                             type={item.valueType === 'time' ? 'time' : 'number'}
                             value={draftValues[item.key] ?? item.value}
                             min={item.min}
                             max={item.max}
-                            aria-label={item.description}
+                            aria-label={getSystemSettingLabel(item.key, item.description)}
                             onChange={(e) =>
                               setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
                             }
                             className="h-[36px] w-[112px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] text-right font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
                           />
+                          )
                         ) : (
                           <span className="whitespace-nowrap rounded-[6px] border border-white/[0.08] bg-white/[0.03] px-[10px] py-[5px] font-mono text-[13px] font-semibold tabular-nums text-brand-orange">
-                            {item.value}
-                            {item.unit ? ` ${item.unit}` : ''}
+                            {displaySettingValue(item, item.value)}
                           </span>
                         )}
                       </div>

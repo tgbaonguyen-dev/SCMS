@@ -72,13 +72,13 @@ public sealed class ScheduledOperationsRepository
                 WHERE c.id = s.class_id AND c.deleted_at IS NULL AND c.status IN ('OPEN','ONGOING')
                   AND s.status = 'SCHEDULED' AND s.reminder_sent_at IS NULL
                   AND s.starts_at > {now} AND s.starts_at <= {horizon}
-                RETURNING s.class_id, s.starts_at, c.name
+                RETURNING s.id, s.class_id, s.starts_at, c.name
             )
             INSERT INTO notifications (user_id,event_type,title,content,link,created_at)
             SELECT e.member_id, 'SESSION_REMINDER', 'Nhắc buổi học',
                 'Buổi học của lớp ' || d.name || ' bắt đầu lúc ' ||
                 to_char(d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI DD/MM/YYYY') || '.',
-                '/member/schedule', {now}
+                '/member/schedule?sessionId=' || d.id, {now}
             FROM due d JOIN enrollments e ON e.class_id = d.class_id AND e.status = 'ENROLLED';
             """, ct);
 

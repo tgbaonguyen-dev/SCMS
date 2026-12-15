@@ -192,8 +192,11 @@ export function createCheckInApi(memberId: number) {
   })
 }
 
+/** Response of the adjustment: the membership the server really adjusted (the last ACTIVE / PENDING_START of the chain). */
 export interface AdjustedMembershipDto {
   id: number
+  planId?: number
+  planName?: string
   status: string
   startDate: string
   endDate: string

@@ -177,7 +177,7 @@ test.describe('C03 attendance & results — real API', () => {
     expect(results.items.find((i) => i.memberId === LINH.id)?.completionLevel).toBeNull()
   })
 
-  test('an earlier result survives when that member is later marked absent and others are re-saved', async ({
+  test('a member with a stored result cannot be changed to absent (PR #122): the save is refused with a clear error and nothing changes; valid updates still save', async ({
     page,
     request,
   }) => {
@@ -216,21 +216,57 @@ test.describe('C03 attendance & results — real API', () => {
       .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
       .toEqual([5, 3])
 
-    // Now the absence is saved; Linh's earlier result is still preserved and An can be edited again.
+    // PR #122: a member who already has a session result cannot be changed to ABSENT. The coach tries to save Linh's absence
+    // (draft still on screen): the backend refuses with a business error, and nothing stored changes.
+    const attendanceBefore = await getAttendance(request, token, sessionId(1))
+    const resultsBefore = await getResults(request, token, sessionId(1))
+    expect(attendanceBefore.items.find((i) => i.memberId === LINH.id)?.status).toBe('PRESENT')
     await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
+    const refused = page.waitForResponse(
+      (res) => res.request().method() === 'PUT' && res.url().includes(`/api/sessions/${sessionId(1)}/attendances`),
+    )
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
+    const refusal = await refused
+    expect(refusal.status()).toBe(400)
+    const refusalBody = (await refusal.json()) as { code?: string; message?: string }
+    expect(refusalBody.code).toBe('BUSINESS_RULE_VIOLATION')
+    expect(refusalBody.message).toBe(`Học viên mã ${LINH.id} đã có kết quả buổi học, không thể đổi điểm danh sang Vắng.`)
+
+    // The coach sees an understandable error (member name, what happened, what to do), not an internal number or a silent no-op.
+    const banner = page.getByRole('alert').filter({ hasText: 'Thông báo lỗi' }).first()
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText(`${LINH.name} đã có kết quả buổi học nên không thể đổi điểm danh sang Vắng`)
+    await expect(banner).toContainText('Điểm danh chưa được lưu')
+    await expect(banner).not.toContainText(`mã ${LINH.id}`)
+    await expect(page.getByText('Đã lưu điểm danh buổi học')).toHaveCount(0)
+    // The draft stays on screen so the coach can correct it, and nothing stored was touched.
+    await expect(attendanceRow(page, LINH.name).getByRole('button', { name: 'Vắng' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await getAttendance(request, token, sessionId(1))).toEqual(attendanceBefore)
+    expect(await getResults(request, token, sessionId(1))).toEqual(resultsBefore)
+
+    // The same rule through the API directly: a refused batch changes nothing, even for members that are valid in it.
+    const direct = await request.put(`${E2E_API_BASE_URL}/api/sessions/${sessionId(1)}/attendances`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { items: [{ memberId: AN.id, status: 'LATE' }, { memberId: LINH.id, status: 'ABSENT' }] },
+    })
+    expect(direct.status()).toBe(400)
+    expect(await getAttendance(request, token, sessionId(1))).toEqual(attendanceBefore)
+
+    // Valid updates keep working: the coach corrects the draft to Late and saves; Linh's result is preserved.
+    await attendanceRow(page, LINH.name).getByRole('button', { name: 'Đi trễ' }).click()
+    await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
+    await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
     await expect
       .poll(async () => (await getAttendance(request, token, sessionId(1))).items.find((i) => i.memberId === LINH.id)?.status)
-      .toBe('ABSENT')
+      .toBe('LATE')
+    expect(await getResults(request, token, sessionId(1))).toEqual(resultsBefore)
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
-    await expect(page.getByText(LINH.name, { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` }).click()
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect
       .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
       .toEqual([4, 3])
     expect(putBodies.length).toBe(2)
-    expect((JSON.parse(putBodies[1]) as { items: unknown[] }).items).toHaveLength(1)
   })
 
   test('a future session is locked with a "not started" explanation and cannot be saved', async ({

@@ -55,7 +55,7 @@ test.describe('needs-action queue', () => {
     await openAs(page, SEEDED_ACCOUNTS.receptionist, '/reception/needs-action')
     await expect(page.getByText('Tiền chuyển khoản về trễ khi lớp học đã đủ sĩ số.')).toBeVisible()
     await expect(page.getByText('Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.')).toBeVisible()
-    await expect(page.getByText('Học viên đã hủy đăng ký — chờ ghi nhận hoàn tiền.')).toBeVisible()
+    await expect(page.getByText('Đăng ký lớp đã được hủy và đang chờ hoàn tiền.')).toBeVisible()
     for (const code of ['LATE_NO_SEAT', 'DUPLICATE', 'MEMBER_CANCELLED']) {
       await expect(page.getByText(code, { exact: false })).toHaveCount(0)
     }

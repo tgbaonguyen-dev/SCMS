@@ -100,6 +100,23 @@ public class PaymentService : IPaymentService
             throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
         }
 
+        // P01 & P02: Serialize membership chain and class enrollment updates across concurrent cash/webhook payments.
+        if (order.OrderType == OrderTypes.Membership)
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync($"membership:member:{order.MemberId}", ct);
+            _payments.ClearTracking();
+            order = await _payments.GetOrderForUpdateAsync(id, ct)
+                ?? throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
+        }
+        else if (order.Enrollment != null)
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:class:{order.Enrollment.ClassId}", ct);
+            await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{order.MemberId}", ct);
+            _payments.ClearTracking();
+            order = await _payments.GetOrderForUpdateAsync(id, ct)
+                ?? throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
+        }
+
         DateTime now = DateTime.UtcNow;
         if (order.Status != OrderStatuses.Pending || order.ExpiresAt <= now)
         {
@@ -257,6 +274,17 @@ public class PaymentService : IPaymentService
                 throw new ConflictException("Đơn không còn chờ thanh toán.");
             }
 
+            if (order.Enrollment != null &&
+                (order.Enrollment.Class.DeletedAt != null || !HasActiveSessions(order.Enrollment.Class)))
+            {
+                throw new ConflictException("Lớp không còn buổi học nào khả dụng để thanh toán.");
+            }
+
+            if (order.OrderType == OrderTypes.ClassDifference && !CanCompleteDifference(order))
+            {
+                throw new ConflictException("Đơn hoặc đăng ký gốc không còn chờ chuyển lớp.");
+            }
+
             if (order.QrContent == null)
             {
                 if (order.Amount <= 0 || order.Amount > int.MaxValue)
@@ -349,106 +377,142 @@ public class PaymentService : IPaymentService
 
     public async Task RecordIncomingAsync(IncomingPayment incoming, CancellationToken ct = default)
     {
-        // Only the development gateway accepts a signed payload without a payment link.
-        Order? order = null;
-        if (incoming.ProviderRef != null)
-        {
-            order = await _payments.GetOrderByProviderRefAsync(incoming.ProviderRef, ct);
-        }
-        else if (incoming.OrderCode is > 0 and <= int.MaxValue)
-        {
-            order = await _payments.GetOrderForUpdateAsync((int)incoming.OrderCode, ct);
-        }
-        if (order == null || incoming.OrderCode != (PaymentQr.ReadStored(order.QrContent)?.ProviderOrderCode ?? order.Id))
-        {
-            _logger.LogWarning("Payment transaction {TransactionId} refers to an unknown order", incoming.TransactionId);
-            return;
-        }
-
-        DateTime now = DateTime.UtcNow;
-        if (await HasRecordedIncomingAsync(order.Id, incoming, ct))
-        {
-            return;
-        }
-        var payment = new Payment
-        {
-            Order = order,
-            Method = "VIETQR",
-            Amount = incoming.Amount,
-            ProviderTxnId = incoming.TransactionId,
-            ReceivedAt = incoming.ReceivedAt,
-            RawPayload = incoming.RawPayload
-        };
-        _payments.AddPayment(payment);
-
         Invoice? issuedInvoice = null;
         Invoice? sourceInvoice = null;
-        if (order.Status == OrderStatuses.Paid || order.Status == OrderStatuses.Resolved ||
-            order.Status == OrderStatuses.NeedsReview)
+        await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
-            payment.IsDuplicate = true;
-            await AddReviewNotificationsAsync(order, "Đã nhận thêm một giao dịch QR.", now, ct);
-        }
-        else if (incoming.Amount != order.Amount || order.Status == OrderStatuses.Cancelled)
-        {
-            order.Status = OrderStatuses.NeedsReview;
-            order.ReviewReason = incoming.Amount != order.Amount ? "AMOUNT_MISMATCH" : "CANCELLED_ORDER";
-            CancelPendingProduct(order);
-            await AddReviewNotificationsAsync(order, "Giao dịch QR cần xử lý thủ công.", now, ct);
-        }
-        else
-        {
-            bool canActivate = await CanActivateAsync(order, ct);
-            if (canActivate)
+            // Only the development gateway accepts a signed payload without a payment link.
+            Order? order = null;
+            if (incoming.ProviderRef != null)
             {
-                await ActivateProductAsync(order, now, order.Status == OrderStatuses.Expired, ct);
-                order.Status = OrderStatuses.Paid;
-                order.PaidAt = incoming.ReceivedAt;
-                Invoice invoice = await MakeReceiptAsync(order, payment, now, ct);
-                issuedInvoice = invoice;
-                sourceInvoice = await FinalizeSourceOrderAsync(order, now, ct);
-                _payments.AddNotification(new Notification
-                {
-                    UserId = order.MemberId,
-                    EventType = "PAYMENT_SUCCESS",
-                    Title = "Thanh toán thành công",
-                    Content = $"Đơn {order.OrderCode} đã thanh toán. Biên nhận {invoice.ReceiptNo}.",
-                    Link = "/member/receipts",
-                    CreatedAt = now
-                });
+                order = await _payments.GetOrderByProviderRefAsync(incoming.ProviderRef, innerCt);
             }
-            else
+            else if (incoming.OrderCode is > 0 and <= int.MaxValue)
             {
-                order.Status = OrderStatuses.NeedsReview;
-                order.ReviewReason = "LATE_NO_SEAT";
-                CancelPendingProduct(order);
-                await AddReviewNotificationsAsync(order, "Đơn không còn đủ điều kiện để tự động hoàn tất.", now, ct);
+                order = await _payments.GetOrderForUpdateAsync((int)incoming.OrderCode, innerCt);
             }
-        }
+            if (order == null || incoming.OrderCode != (PaymentQr.ReadStored(order.QrContent)?.ProviderOrderCode ?? order.Id))
+            {
+                _logger.LogWarning("Payment transaction {TransactionId} refers to an unknown order", incoming.TransactionId);
+                return;
+            }
 
-        _payments.AddAuditLog(new AuditLog
-        {
-            Action = "PAYMENT_QR_RECEIVED",
-            EntityType = "ORDER",
-            EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = order.OrderCode,
-            NewValues = JsonSerializer.Serialize(new { order.Status, payment.ProviderTxnId, payment.Amount, payment.IsDuplicate }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
-        try
-        {
-            await _unitOfWork.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException ||
-            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "payments_provider_txn_id_key" })
-        {
-            _payments.ClearTracking();
-            if (await HasRecordedIncomingAsync(order.Id, incoming, ct))
+            int orderId = order.Id;
+            int memberId = order.MemberId;
+            string orderType = order.OrderType;
+            int? classId = order.Enrollment?.ClassId;
+
+            // P01 & P02: Acquire order + membership/enrollment locks when order can still activate;
+            // already-settled orders only record idempotent duplicates via unique provider_txn_id.
+            if (order.Status is OrderStatuses.Pending or OrderStatuses.Expired)
+            {
+                await _unitOfWork.AcquireAdvisoryLockAsync($"payment-qr:{orderId}", innerCt);
+                if (orderType == OrderTypes.Membership)
+                {
+                    await _unitOfWork.AcquireAdvisoryLockAsync($"membership:member:{memberId}", innerCt);
+                }
+                else if (classId.HasValue)
+                {
+                    await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:class:{classId.Value}", innerCt);
+                    await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{memberId}", innerCt);
+                }
+
+                _payments.ClearTracking();
+                order = await _payments.GetOrderForUpdateAsync(orderId, innerCt);
+                if (order == null)
+                {
+                    return;
+                }
+            }
+
+            DateTime now = DateTime.UtcNow;
+            if (await HasRecordedIncomingAsync(order.Id, incoming, innerCt))
             {
                 return;
             }
-            throw;
-        }
+            var payment = new Payment
+            {
+                Order = order,
+                Method = "VIETQR",
+                Amount = incoming.Amount,
+                ProviderTxnId = incoming.TransactionId,
+                ReceivedAt = incoming.ReceivedAt,
+                RawPayload = incoming.RawPayload
+            };
+            _payments.AddPayment(payment);
+
+            if (order.Status == OrderStatuses.Paid || order.Status == OrderStatuses.Resolved ||
+                order.Status == OrderStatuses.NeedsReview)
+            {
+                payment.IsDuplicate = true;
+                await AddReviewNotificationsAsync(order, "Đã nhận thêm một giao dịch QR.", now, innerCt);
+            }
+            else if (incoming.Amount != order.Amount || order.Status == OrderStatuses.Cancelled)
+            {
+                order.Status = OrderStatuses.NeedsReview;
+                order.ReviewReason = incoming.Amount != order.Amount ? "AMOUNT_MISMATCH" : "CANCELLED_ORDER";
+                CancelPendingProduct(order);
+                await AddReviewNotificationsAsync(order, "Giao dịch QR cần xử lý thủ công.", now, innerCt);
+            }
+            else
+            {
+                // J01: Evaluate expiration directly against order.ExpiresAt so results do not depend on background sweep timing.
+                bool isLate = order.Status == OrderStatuses.Expired || order.ExpiresAt <= incoming.ReceivedAt;
+                bool canActivate = await CanActivateAsync(order, isLate, innerCt);
+                if (canActivate)
+                {
+                    await ActivateProductAsync(order, now, isLate, innerCt);
+                    order.Status = OrderStatuses.Paid;
+                    order.PaidAt = incoming.ReceivedAt;
+                    Invoice invoice = await MakeReceiptAsync(order, payment, now, innerCt);
+                    issuedInvoice = invoice;
+                    sourceInvoice = await FinalizeSourceOrderAsync(order, now, innerCt);
+                    _payments.AddNotification(new Notification
+                    {
+                        UserId = order.MemberId,
+                        EventType = "PAYMENT_SUCCESS",
+                        Title = "Thanh toán thành công",
+                        Content = $"Đơn {order.OrderCode} đã thanh toán. Biên nhận {invoice.ReceiptNo}.",
+                        Link = "/member/receipts",
+                        CreatedAt = now
+                    });
+                }
+                else
+                {
+                    order.Status = OrderStatuses.NeedsReview;
+                    order.ReviewReason = "LATE_NO_SEAT";
+                    CancelPendingProduct(order);
+                    await AddReviewNotificationsAsync(order, "Đơn không còn đủ điều kiện để tự động hoàn tất.", now, innerCt);
+                }
+            }
+
+            _payments.AddAuditLog(new AuditLog
+            {
+                Action = "PAYMENT_QR_RECEIVED",
+                EntityType = "ORDER",
+                EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
+                EntityCode = order.OrderCode,
+                NewValues = JsonSerializer.Serialize(new { order.Status, payment.ProviderTxnId, payment.Amount, payment.IsDuplicate }, ScmsJsonOptions.Default),
+                CreatedAt = now
+            });
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(innerCt);
+            }
+            catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException ||
+                exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "payments_provider_txn_id_key" })
+            {
+                _payments.ClearTracking();
+                if (await HasRecordedIncomingAsync(order.Id, incoming, innerCt))
+                {
+                    issuedInvoice = null;
+                    sourceInvoice = null;
+                    return;
+                }
+                throw;
+            }
+        }, ct);
+
         if (issuedInvoice != null)
         {
             await QueueReceiptSafelyAsync(issuedInvoice.Id, ct);
@@ -481,7 +545,10 @@ public class PaymentService : IPaymentService
              order.SourceEnrollment?.Status is EnrollmentStatuses.AwaitingChoice or EnrollmentStatuses.PendingDecision);
     }
 
-    private async Task<bool> CanActivateAsync(Order order, CancellationToken ct)
+    private static bool HasActiveSessions(Class cls)
+        => cls.Sessions.Any(s => s.Status != SessionStatuses.Cancelled);
+
+    private async Task<bool> CanActivateAsync(Order order, bool isLate, CancellationToken ct)
     {
         if (order.OrderType == OrderTypes.ClassDifference && !CanCompleteDifference(order))
         {
@@ -496,20 +563,52 @@ public class PaymentService : IPaymentService
         }
 
         Enrollment? enrollment = order.Enrollment;
-        if (enrollment == null || enrollment.Class.DeletedAt != null || enrollment.Class.Status != ClassStatuses.Open ||
+        if (enrollment == null || enrollment.Class.DeletedAt != null ||
             (enrollment.Status != EnrollmentStatuses.PendingPayment && enrollment.Status != EnrollmentStatuses.Expired))
         {
             return false;
         }
 
-        if (enrollment.Status == EnrollmentStatuses.PendingPayment)
+        // I03: Never activate enrollment for a class with zero non-cancelled sessions.
+        if (!HasActiveSessions(enrollment.Class))
         {
-            return true;
+            return false;
+        }
+
+        // I01 (FR-2.16) & J01: An already-reserved PENDING_PAYMENT seat may still be paid on time after the class transitions to ONGOING.
+        if (!isLate && enrollment.Status == EnrollmentStatuses.PendingPayment)
+        {
+            return enrollment.Class.Status == ClassStatuses.Open || enrollment.Class.Status == ClassStatuses.Ongoing;
+        }
+
+        if (enrollment.Class.Status != ClassStatuses.Open)
+        {
+            return false;
         }
 
         Class? target = await _enrollments.GetClassForEnrollmentAsync(enrollment.ClassId, ct);
-        return order.Status == OrderStatuses.Expired && target != null &&
-            await GetClassConflictAsync(order.MemberId, target, ct) == null;
+        if (target == null)
+        {
+            return false;
+        }
+
+        // P04: Exclude self and any sibling PENDING_PAYMENT transfer enrollments for the same cancelled source enrollment
+        // because they will be cancelled/expired atomically when this difference order activates.
+        HashSet<int> excludedIds = [enrollment.Id];
+        if (order.OrderType == OrderTypes.ClassDifference && order.SourceEnrollmentId.HasValue)
+        {
+            List<Order> siblings = await _payments.GetOtherPendingDifferenceOrdersAsync(
+                order.SourceEnrollmentId.Value, order.Id, ct);
+            foreach (Order sibling in siblings)
+            {
+                if (sibling.EnrollmentId.HasValue)
+                {
+                    excludedIds.Add(sibling.EnrollmentId.Value);
+                }
+            }
+        }
+
+        return await GetClassConflictAsync(order.MemberId, target, ct, excludeEnrollmentIds: excludedIds) == null;
     }
 
     private static void CancelPendingProduct(Order order)
@@ -771,6 +870,11 @@ public class PaymentService : IPaymentService
 
         string payer = string.IsNullOrWhiteSpace(request.PayerName) ? original.PayerName : request.PayerName.Trim();
         string content = string.IsNullOrWhiteSpace(request.Content) ? original.Content : request.Content.Trim();
+        if (!string.IsNullOrWhiteSpace(request.PayerName) &&
+            !System.Text.RegularExpressions.Regex.IsMatch(payer, @"\A[\p{L}\p{M} ]{2,100}\z"))
+        {
+            throw new BusinessException("Tên người nộp tiền phải từ 2 đến 100 ký tự, gồm chữ cái và khoảng trắng.");
+        }
         if (payer.Length > 100 || content.Length > 150 ||
             (payer == original.PayerName && content == original.Content))
         {
@@ -1181,16 +1285,34 @@ public class PaymentService : IPaymentService
         return target;
     }
 
-    private async Task<string?> GetClassConflictAsync(int memberId, Class target, CancellationToken ct)
+    private async Task<string?> GetClassConflictAsync(int memberId, Class target, CancellationToken ct, IReadOnlyCollection<int>? excludeEnrollmentIds = null)
     {
+        // I02: Reject enrolling or transferring into a class with no active sessions or whose first session already started.
+        DateTime? firstActiveStart = target.Sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled)
+            .OrderBy(s => s.StartsAt)
+            .Select(s => (DateTime?)s.StartsAt)
+            .FirstOrDefault();
+        if (!firstActiveStart.HasValue)
+        {
+            return "Lớp không còn buổi học nào khả dụng để đăng ký.";
+        }
+        if (firstActiveStart.Value <= DateTime.UtcNow)
+        {
+            return "Lớp đã bắt đầu buổi đầu tiên, không thể đăng ký mới.";
+        }
+
         // An expired enrollment can already be tracked through the order and appear in this navigation.
         int reserved = target.Enrollments.Count(item =>
+            (excludeEnrollmentIds == null || !excludeEnrollmentIds.Contains(item.Id)) &&
             item.Status is EnrollmentStatuses.PendingPayment or EnrollmentStatuses.Enrolled);
         if (reserved >= target.Capacity)
         {
             return "Lớp đã hết chỗ.";
         }
-        IReadOnlyList<Enrollment> existing = await _enrollments.GetMemberActiveEnrollmentsWithSessionsAsync(memberId, ct);
+        IReadOnlyList<Enrollment> existing = (await _enrollments.GetMemberActiveEnrollmentsWithSessionsAsync(memberId, ct))
+            .Where(item => excludeEnrollmentIds == null || !excludeEnrollmentIds.Contains(item.Id))
+            .ToList();
         if (existing.Any(item => item.ClassId == target.Id))
         {
             return "Học viên đã có đăng ký ở lớp này.";
@@ -1200,9 +1322,10 @@ public class PaymentService : IPaymentService
             return "Học viên đã có lớp cùng môn đang hiệu lực.";
         }
 
-        foreach (Session session in target.Sessions)
+        foreach (Session session in target.Sessions.Where(s => s.Status != SessionStatuses.Cancelled))
         {
             if (existing.Any(item => item.Class.Sessions.Any(another =>
+                another.Status != SessionStatuses.Cancelled &&
                 session.StartsAt < another.EndsAt && session.EndsAt > another.StartsAt)))
             {
                 return "Lớp đích trùng lịch học hiện có.";
@@ -1369,9 +1492,17 @@ public class PaymentService : IPaymentService
         }
 
         Enrollment? enrollment = order.Enrollment;
-        if (enrollment == null || (enrollment.Status != EnrollmentStatuses.PendingPayment &&
-            !(reopen && enrollment.Status == EnrollmentStatuses.Expired)) ||
-            enrollment.Class.DeletedAt != null || enrollment.Class.Status != ClassStatuses.Open)
+        bool hasActiveSessions = enrollment != null && HasActiveSessions(enrollment.Class);
+        bool canActivatePending = enrollment != null &&
+            enrollment.Status == EnrollmentStatuses.PendingPayment &&
+            hasActiveSessions &&
+            (enrollment.Class.Status == ClassStatuses.Open || enrollment.Class.Status == ClassStatuses.Ongoing);
+        bool canReopenExpired = reopen && enrollment != null &&
+            enrollment.Status == EnrollmentStatuses.Expired &&
+            hasActiveSessions &&
+            enrollment.Class.Status == ClassStatuses.Open;
+
+        if (enrollment == null || enrollment.Class.DeletedAt != null || (!canActivatePending && !canReopenExpired))
         {
             throw new ConflictException("Đăng ký lớp của đơn không còn chờ thanh toán.");
         }
@@ -1394,6 +1525,21 @@ public class PaymentService : IPaymentService
             {
                 order.SourceEnrollment.Status = EnrollmentStatuses.Transferred;
                 order.SourceEnrollment.TransferredToId = enrollment.Id;
+            }
+
+            // P04: Cancel any sibling PENDING difference orders for the same source enrollment and release their seats.
+            if (order.SourceEnrollmentId.HasValue)
+            {
+                List<Order> siblingOrders = await _payments.GetOtherPendingDifferenceOrdersAsync(
+                    order.SourceEnrollmentId.Value, order.Id, ct);
+                foreach (Order sibling in siblingOrders)
+                {
+                    sibling.Status = OrderStatuses.Cancelled;
+                    if (sibling.Enrollment?.Status == EnrollmentStatuses.PendingPayment)
+                    {
+                        sibling.Enrollment.Status = EnrollmentStatuses.Expired;
+                    }
+                }
             }
 
             if (order.SourceOrder != null)

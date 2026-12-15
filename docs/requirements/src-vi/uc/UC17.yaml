@@ -50,14 +50,14 @@ exc:
     actor: Khi mở hàng đợi xử lý, người xử lý chọn một phiếu đã ở trạng thái Đã xong.
     system: Hiển thị phiếu ở chế độ chỉ đọc. Không cho phản hồi hay đổi trạng thái. Use case kết thúc.
   - from: 5
-    actor: Khi xử lý phiếu, người xử lý chọn "Lưu" mà để trống phản hồi.
+    actor: Khi đóng phiếu (chuyển sang Đã xong), người xử lý chọn "Lưu" mà phiếu chưa có phản hồi nào.
     system: Báo "Vui lòng nhập nội dung phản hồi", không lưu. Quay lại bước 5 của luồng cơ bản.
 rules:
   - Loại phiếu gồm Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác (FR-1.14).
   - Loại Cơ sở vật chất dùng để báo hỏng thiết bị, bắt buộc chọn phòng và thiết bị (FR-1.14, FR-2.24).
   - Huấn luyện viên chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Quản lý xử lý phiếu.
   - Học viên chỉ xem phiếu của mình.
-  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
+  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong (cho phép nhận phiếu sang Đang xử lý trước khi gửi phản hồi; chuyển sang Đã xong bắt buộc có ít nhất một phản hồi). Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
   - Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.
 data:
   - [Loại, "", Có, "Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất hoặc Khác", Cơ sở vật chất]
@@ -65,5 +65,5 @@ data:
   - [Nội dung, Mô tả chi tiết vấn đề, Có, "1–2.000 ký tự", Máy báo lỗi E02 khi bật nguồn từ sáng nay]
   - [Phòng, Phòng có thiết bị hỏng, Có nếu loại Cơ sở vật chất, Phòng đang có trong danh mục, Phòng Gym 1]
   - [Thiết bị, Thiết bị bị hỏng, Có nếu loại Cơ sở vật chất, Thiết bị có trong danh sách thiết bị của phòng đã chọn, Máy chạy bộ]
-  - [Phản hồi, Nội dung trả lời của người xử lý, Có khi xử lý phiếu, "1–2.000 ký tự", Đã báo kỹ thuật kiểm tra trong chiều nay]
+  - [Phản hồi, Nội dung trả lời của người xử lý, Có khi đóng phiếu (tùy chọn khi nhận sang Đang xử lý), "1–2.000 ký tự", Đã báo kỹ thuật kiểm tra trong chiều nay]
   - [Trạng thái, "", Có khi xử lý phiếu, Đang xử lý hoặc Đã xong theo thứ tự, Đang xử lý]

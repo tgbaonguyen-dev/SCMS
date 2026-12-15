@@ -149,6 +149,19 @@ function buildResultRows(
  * UC42, UC43, UC46 — Seamless 1-screen session workflow:
  * Attendance -> Session Results (1-5 + dynamic metrics) -> Send Homework/Message (C07 modal).
  */
+/**
+ * The backend refuses to change a member who already has a session result to Absent ("Học viên mã N đã có kết quả buổi học,
+ * không thể đổi điểm danh sang Vắng."). Say it with the member's name instead of an internal number, and what to do next.
+ * Any other error keeps the backend's own message.
+ */
+function describeAttendanceSaveError(err: unknown, rows: ReadonlyArray<{ memberId: number; memberName: string }>): string {
+  const message = err instanceof Error ? err.message : 'Lưu điểm danh thất bại.'
+  const match = /^Học viên mã (\d+) đã có kết quả buổi học, không thể đổi điểm danh sang Vắng\./.exec(message)
+  if (!match) return message
+  const name = rows.find((row) => String(row.memberId) === match[1])?.memberName
+  return `${name ?? 'Học viên này'} đã có kết quả buổi học nên không thể đổi điểm danh sang Vắng. Điểm danh chưa được lưu; hãy chọn lại Có mặt hoặc Đi trễ cho học viên này rồi lưu.`
+}
+
 export function SessionTrainingWorkspacePage({
   mode = 'coach',
   initialClassId,
@@ -168,6 +181,11 @@ export function SessionTrainingWorkspacePage({
   const canViewOwnReview = role === USER_ROLE.Coach && hasPermission('review.view_own')
   const viewerCoachId =
     role === USER_ROLE.Coach && session ? Number(session.user.id) : undefined
+  /**
+   * The workspace finds a class, its sessions and its roster through the class detail API. For a Receptionist that API
+   * needs class.roster_all; without it no class request is sent and the page says so instead of showing an empty list.
+   */
+  const canLoadClasses = role !== USER_ROLE.Receptionist || hasPermission('class.roster_all')
 
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
@@ -257,6 +275,12 @@ export function SessionTrainingWorkspacePage({
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
+      if (!canLoadClasses) {
+        setClasses([])
+        setIsLoading(false)
+        setErrorMsg('Tài khoản của bạn chưa được cấp quyền xem danh sách lớp và học viên nên chưa thể mở phiên điểm danh hộ.')
+        return
+      }
       setIsLoading(true)
       const coachId = role === USER_ROLE.Coach ? session?.user.id : undefined
       void listStaffClassesWithDetailsApi(coachId, controller.signal)
@@ -297,7 +321,7 @@ export function SessionTrainingWorkspacePage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
+  }, [canLoadClasses, commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
 
   useEffect(() => {
     attendanceRowsRef.current = attendanceRows
@@ -552,7 +576,7 @@ export function SessionTrainingWorkspacePage({
     } catch (err) {
       // Draft rows stay as they are so the coach can retry without re-entering anything.
       if (latestSessionRef.current === sessionIdAtSubmit) {
-        setErrorMsg(err instanceof Error ? err.message : 'Lưu điểm danh thất bại.')
+        setErrorMsg(describeAttendanceSaveError(err, rowsAtSubmit))
       }
     } finally {
       setSavingAttendanceFor((cur) => (cur === sessionIdAtSubmit ? null : cur))

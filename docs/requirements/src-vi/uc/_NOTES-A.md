@@ -50,7 +50,7 @@
 - UC16: "Gói hiện tại hoặc gói nối tiếp cuối cùng" được hiểu là cộng vào gói cuối cùng trong chuỗi, để các gói không chồng lấn.
 - UC16: Số ngày cộng bù mỗi lần từ 1 đến 90. Có bước xem trước ngày hết hạn mới và xác nhận trước khi lưu.
 - UC17: Lễ tân tạo phiếu hộ dùng quyền `ticket.handle`, vì danh mục quyền không có quyền riêng cho việc tạo hộ.
-- UC17: Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép chuyển thẳng Mới → Đã xong nếu phiếu đã có ít nhất một phản hồi). Mỗi lần đổi trạng thái phải kèm phản hồi.
+- UC17: Trạng thái phiếu đi một chiều Mới → Đang xử lý → Đã xong (cho phép nhận phiếu sang Đang xử lý trước khi gửi phản hồi; chuyển sang Đã xong bắt buộc có ít nhất một phản hồi).
 - UC17: Nội dung phiếu và phản hồi dài 1–2.000 ký tự. Phiếu không có ảnh đính kèm.
 - UC17: Huấn luyện viên xem được phiếu do mình tạo để nhận phản hồi.
 - UC18: Chứng chỉ là danh sách tối đa 20 dòng văn bản ngắn. Chuyên môn là văn bản ngắn, không liên kết danh mục môn.
@@ -69,8 +69,8 @@
 - UC21: Tên thiết bị là duy nhất trong danh mục. Nhóm và đơn vị là văn bản ngắn, đơn vị tối đa 50 ký tự.
 - UC21: Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng.
 - UC21: Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng".
-- UC21: Không có thao tác xóa phòng và không xóa thiết bị khỏi danh mục.
-- UC21: Ngừng sử dụng phòng không bị chặn khi phòng còn buổi sắp tới. Các buổi đó giữ nguyên, Quản lý tự đổi phòng qua UC30 nếu cần.
+- UC21: Không có thao tác xóa phòng. Thiết bị trong danh mục chỉ được xóa mềm khi không còn gán trong phòng tập nào và chưa có phiếu báo hỏng liên quan (ghi nhật ký).
+- UC21: Gỡ môn khỏi phòng hoặc ngừng sử dụng phòng bị chặn (409) nếu phòng còn buổi học sắp tới (Đã lên lịch, chưa bắt đầu) liên quan; Quản lý phải đổi phòng hoặc xử lý lịch trước qua UC30.
 - UC22: Sửa khóa học chỉ áp cho lớp tạo sau đó. Lớp đã có giữ số buổi và giá của mình.
 - UC22: Mở lại khóa Ngừng mở yêu cầu môn học của khóa đang ở trạng thái Đang sử dụng, để không tạo lớp mới thuộc môn đã ngừng sử dụng.
 - UC23: Hệ thống kiểm tra lại xung đột trong giao dịch lưu. Có xung đột mới thì báo "Lịch vừa thay đổi, vui lòng kiểm tra lại" và không lưu.
@@ -153,7 +153,7 @@
 - UC43: Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo.
 - UC43: Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh.
 - UC43: Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi.
-- UC44: Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Không có chức năng xóa kế hoạch.
+- UC44: Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Huấn luyện viên phụ trách được xóa mềm kế hoạch khi lớp chưa Kết thúc hoặc Đã hủy.
 - UC44: Bài tập AI đã duyệt được áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới lưu lịch sử (`D06`).
 - UC44: Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem.
 - UC45: "Thông tin cơ bản" của học viên gồm họ tên, mã thành viên, giới tính, năm sinh.
@@ -161,7 +161,7 @@
 - UC45: Chỉ Huấn luyện viên phụ trách lớp viết nhận xét. Huấn luyện viên dạy thay không viết.
 - UC46: Tin có hộp xác nhận trước khi gửi vì tin đã gửi không sửa được.
 - UC46: Hạn bài tập về nhà không được trước hôm nay.
-- UC47: Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký đã thanh toán.
+- UC47: Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ).
 - UC47: Buổi chưa điểm danh hiển thị "Chưa điểm danh". Buổi bị hủy có nhãn "Đã hủy".
 - UC48: Lời mời đánh giá gửi một lần qua ứng dụng khi lớp kết thúc. Đây là lần "nhắc một lần" trong FR-4.12, không nhắc thêm.
 - UC48: Học viên chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày.

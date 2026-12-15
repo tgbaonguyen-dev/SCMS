@@ -366,7 +366,11 @@ public class TrainingCoreService : ITrainingCoreService
         }
 
         DateOnly effectiveFrom = request.EffectiveDate;
-        DateOnly effectiveTo = request.EffectiveTo ?? (cls.EndDate >= effectiveFrom ? cls.EndDate : effectiveFrom);
+        if (!request.EffectiveTo.HasValue)
+        {
+            throw new BusinessException("Vui lòng nhập ngày kết thúc hiệu lực của kế hoạch tập.");
+        }
+        DateOnly effectiveTo = request.EffectiveTo.Value;
         EnsureEffectiveRangeInsideClass(cls, effectiveFrom, effectiveTo);
 
         DateTime now = DateTime.UtcNow;
@@ -425,7 +429,11 @@ public class TrainingCoreService : ITrainingCoreService
 
             int nextVersion = plan.TrainingPlanVersions.Select(v => v.VersionNo).DefaultIfEmpty(0).Max() + 1;
             DateOnly effectiveFrom = request.EffectiveDate;
-            DateOnly effectiveTo = request.EffectiveTo ?? (plan.Class.EndDate >= effectiveFrom ? plan.Class.EndDate : effectiveFrom);
+            if (!request.EffectiveTo.HasValue)
+            {
+                throw new BusinessException("Vui lòng nhập ngày kết thúc hiệu lực của kế hoạch tập.");
+            }
+            DateOnly effectiveTo = request.EffectiveTo.Value;
             EnsureEffectiveRangeInsideClass(plan.Class, effectiveFrom, effectiveTo);
 
             DateTime now = DateTime.UtcNow;

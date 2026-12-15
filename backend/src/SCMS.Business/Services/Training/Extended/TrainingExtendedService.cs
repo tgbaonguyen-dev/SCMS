@@ -141,9 +141,13 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
         else
         {
-            // Scope MEMBER (the validator already rejected other scopes and an empty MemberIds list).
+            // Scope MEMBER (UC46): personal message targets exactly one enrolled member.
             HashSet<int> enrolledIds = cls.Enrollments.Select(e => e.MemberId).ToHashSet();
             List<int> requestedIds = request.MemberIds!.Distinct().ToList();
+            if (requestedIds.Count != 1)
+            {
+                throw new BusinessException("Gửi tin cá nhân chỉ được chọn đúng một học viên.");
+            }
             List<int> invalidIds = requestedIds.Where(id => !enrolledIds.Contains(id)).ToList();
             if (invalidIds.Count > 0)
             {

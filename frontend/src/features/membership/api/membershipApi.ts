@@ -53,6 +53,8 @@ export interface BackendMembershipPreviewResponse {
   price: number
   totalRemainingDays: number
   exceeds180DayCap: boolean
+  /** Backend field `MaxRemainingDays` (configurable `membership.max_remaining_days`, default 180). */
+  maxRemainingDays?: number
 }
 
 /** Matches PurchaseMembershipRequest */

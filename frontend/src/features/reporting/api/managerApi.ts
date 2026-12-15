@@ -3,18 +3,22 @@ import {
   httpRequest,
   type BlobDownloadResult,
 } from '@/lib/http/httpClient'
+import { todayIsoVn } from '@/utils/date'
 import type {
   AttendanceReportDto,
+  AttendanceReportQuery,
   AuditLogsQuery,
   ClassesReportDto,
+  ClassesReportQuery,
   ManagerDashboardDto,
   MembersReportDto,
+  MembersReportQuery,
   PagedAuditLogsResponse,
-  ReportDateRangeQuery,
   ReportExportFormat,
+  ReportExportQuery,
   ReportTabType,
-  RevenueGroupBy,
   RevenueReportDto,
+  RevenueReportQuery,
   SystemSettingItemDto,
   UpdateSystemSettingsRequest,
 } from '../types/manager.types'
@@ -76,7 +80,7 @@ export async function getManagerDashboardApi(signal?: AbortSignal): Promise<Mana
 
 type DailyCount = { date: string; count: number }
 export async function getMembersReportApi(
-  query: ReportDateRangeQuery & { status?: string },
+  query: MembersReportQuery,
   signal?: AbortSignal,
 ): Promise<MembersReportDto> {
   const d = await httpRequest<{
@@ -94,7 +98,7 @@ export async function getMembersReportApi(
   }>('/api/reports/members', { signal, query: { ...query } })
   const newMembers = new Map(d.newMembersByDay.map((x) => [x.date, x.count]))
   const visits = new Map(d.checkInsByDay.map((x) => [x.date, x.count]))
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+  const today = todayIsoVn()
   return {
     totalNewMembers: d.newMemberCount,
     activeMemberships: d.activeMembershipCount,
@@ -108,15 +112,16 @@ export async function getMembersReportApi(
         checkIns: visits.get(date) ?? 0,
       })),
     expiringMemberships: d.expiringMemberships.map((m) => ({
-      ...m,
-      memberCode: String(m.memberId),
-      planName: '—',
-      daysLeft: (Date.parse(m.endDate) - Date.parse(today)) / 86400000,
+      membershipId: m.membershipId,
+      memberId: m.memberId,
+      memberName: m.memberName,
+      endDate: m.endDate,
+      daysLeft: Math.round((Date.parse(m.endDate) - Date.parse(today)) / 86400000),
     })),
   }
 }
 export async function getClassesReportApi(
-  query: ReportDateRangeQuery & { sportId?: string; status?: string },
+  query: ClassesReportQuery,
   signal?: AbortSignal,
 ): Promise<ClassesReportDto> {
   const d = await httpRequest<{
@@ -132,6 +137,8 @@ export async function getClassesReportApi(
       averageClassRating: number | null
       averageCoachRating: number | null
       unrecordedSessions: number
+      sportName?: string | null
+      coachName?: string | null
     }>
   }>('/api/reports/classes', { signal, query: { ...query } })
   return {
@@ -143,8 +150,8 @@ export async function getClassesReportApi(
     classes: d.classes.map((c) => ({
       ...c,
       className: c.name,
-      sportName: '—',
-      coachName: '—',
+      sportName: c.sportName ?? null,
+      coachName: c.coachName ?? null,
       maxStudents: c.capacity,
       fillRatePct: c.occupancyRate * 100,
       avgClassRating: c.averageClassRating,
@@ -154,7 +161,7 @@ export async function getClassesReportApi(
 }
 type AmountGroup = { key: string; amount: number }
 export async function getRevenueReportApi(
-  query: ReportDateRangeQuery & { groupBy?: RevenueGroupBy },
+  query: RevenueReportQuery,
   signal?: AbortSignal,
 ): Promise<RevenueReportDto> {
   const d = await httpRequest<{
@@ -164,7 +171,7 @@ export async function getRevenueReportApi(
     byOrderType: AmountGroup[]
     byMethod: AmountGroup[]
     periods: Array<{ date: string; grossAmount: number; refundedAmount: number; netAmount: number }>
-    cashByCollector: Array<{ date: string; name: string; amount: number }>
+    cashByCollector: Array<{ date: string; userId: number; name: string; amount: number }>
     byMembershipPlan?: Array<{ planName: string; orderCount: number; renewalCount: number; amount: number }>
     bySport?: Array<{ sportName: string; orderCount: number; amount: number }>
   }>('/api/reports/revenue', { signal, query: { ...query } })
@@ -186,6 +193,7 @@ export async function getRevenueReportApi(
     })),
     cashByCollector: d.cashByCollector.map((c) => ({
       date: c.date,
+      collectorId: c.userId,
       collectorName: c.name,
       cashAmountVnd: c.amount,
     })),
@@ -203,12 +211,21 @@ export async function getRevenueReportApi(
   }
 }
 export async function getAttendanceReportApi(
-  query: ReportDateRangeQuery & { classId?: string },
+  query: AttendanceReportQuery,
   signal?: AbortSignal,
 ): Promise<AttendanceReportDto> {
   type Counts = { present: number; late: number; absent: number; attendanceRate: number }
   const d = await httpRequest<
-    Counts & { classes: Array<Counts & { classId: number; className: string }> }
+    Counts & {
+      classes: Array<
+        Counts & {
+          classId: number
+          className: string
+          sportName?: string | null
+          coachName?: string | null
+        }
+      >
+    }
   >('/api/reports/attendance', { signal, query: { ...query } })
   return {
     overallAttendanceRatePct: d.attendanceRate * 100,
@@ -216,9 +233,10 @@ export async function getAttendanceReportApi(
     totalLate: d.late,
     totalAbsent: d.absent,
     byClass: d.classes.map((c) => ({
-      ...c,
-      sportName: '—',
-      coachName: '—',
+      classId: c.classId,
+      className: c.className,
+      sportName: c.sportName ?? null,
+      coachName: c.coachName ?? null,
       presentCount: c.present,
       lateCount: c.late,
       absentCount: c.absent,
@@ -227,11 +245,15 @@ export async function getAttendanceReportApi(
   }
 }
 
-/** G15 Export — GET /api/reports/{reportType}/export?format=xlsx|pdf&fromDate=&toDate= */
+/**
+ * Export — GET /api/reports/{reportType}/export?format=xlsx|pdf&...filters.
+ * The server renders the file from the same service call as the on-screen report, so the caller
+ * passes the same query object (see buildReportQuery) that produced the displayed data.
+ */
 export function exportReportFileApi(
   reportType: ReportTabType,
   format: ReportExportFormat,
-  query: ReportDateRangeQuery & { groupBy?: RevenueGroupBy; classId?: string; status?: string },
+  query: Partial<ReportExportQuery>,
   signal?: AbortSignal,
 ): Promise<BlobDownloadResult> {
   return httpDownloadBlob(`/api/reports/${encodeURIComponent(reportType)}/export`, {

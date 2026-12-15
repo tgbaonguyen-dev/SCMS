@@ -93,6 +93,13 @@ export const ENROLLMENT_STATUS_META: Record<string, EnumMeta> = {
   REFUNDED: { label: 'Đã hoàn tiền', tone: 'neutral' },
 }
 
+/** Source of a recorded refund (RefundHistoryItemDto.sourceType). */
+export const REFUND_SOURCE_META: Record<string, EnumMeta> = {
+  ORDER: { label: 'Đơn hàng', tone: 'info' },
+  PAYMENT: { label: 'Thanh toán trùng', tone: 'warning' },
+  ENROLLMENT: { label: 'Đăng ký lớp', tone: 'orange' },
+}
+
 export const MEMBERSHIP_STATUS_META: Record<string, EnumMeta> = {
   PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
   PENDING_START: { label: 'Chờ hiệu lực', tone: 'info' },

@@ -6,7 +6,7 @@ summary: Huấn luyện viên viết nhận xét tự do về tiến độ của
 trigger: Huấn luyện viên muốn ghi nhận tiến bộ hoặc góp ý cho một học viên, vào bất cứ lúc nào.
 pre:
   - Huấn luyện viên đã đăng nhập, có quyền `progress.note` và phụ trách lớp.
-  - Học viên đã thanh toán lớp đó.
+  - Học viên có đăng ký hợp lệ lớp đó.
 post:
   - "Thành công: nhận xét được lưu kèm ngày và tên Huấn luyện viên. Học viên xem được và nhận thông báo trong ứng dụng."
   - "Thất bại: không có nhận xét nào được lưu."

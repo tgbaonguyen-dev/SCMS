@@ -16,12 +16,25 @@ public class CoachMessageDto
     public bool SendEmail { get; init; }
     public DateTime SentAt { get; init; }
     public bool? IsReadByMe { get; init; }
+    public int ReadCount { get; init; }
+    public int TotalRecipients { get; init; }
+    public IReadOnlyList<string> RecipientNames { get; init; } = [];
 
     public static CoachMessageDto From(CoachMessage m, int? currentMemberId = null)
     {
         CoachMessageRecipient? myReceipt = currentMemberId.HasValue
             ? m.CoachMessageRecipients.FirstOrDefault(r => r.MemberId == currentMemberId.Value)
             : null;
+        int totalRecipients = m.CoachMessageRecipients.Count;
+        int readCount = m.CoachMessageRecipients.Count(r => r.SeenAt.HasValue);
+        List<string> recipientNames = !m.IsClassWide
+            ? m.CoachMessageRecipients
+                .Select(r => r.Member?.FullName)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name!)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList()
+            : [];
 
         return new CoachMessageDto
         {
@@ -36,7 +49,10 @@ public class CoachMessageDto
             DueDate = m.DueDate,
             SendEmail = m.SendEmail,
             SentAt = m.SentAt,
-            IsReadByMe = myReceipt != null ? myReceipt.SeenAt.HasValue : null
+            IsReadByMe = myReceipt != null ? myReceipt.SeenAt.HasValue : null,
+            ReadCount = readCount,
+            TotalRecipients = totalRecipients,
+            RecipientNames = recipientNames
         };
     }
 }

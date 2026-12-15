@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using SCMS.Business.Services.Membership.Memberships;
@@ -576,6 +578,549 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var reschedResp = await _fixture.Client.SendAsync(putReq);
         Assert.Equal(HttpStatusCode.BadRequest, reschedResp.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task I01_I02_I03_I05_OngoingOrderPayment_Uc37Guard_LastSessionCancel_ReminderReset()
+    {
+        const int g = 10200;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'i01@test.local', 'Member I01', 3),
+                (@g + 11, 'i02@test.local', 'Member I02', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Ongoing Class I01', @g + 1, @g, 20, 120000, current_date, current_date + 30, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'ONGOING', @g),
+                (@g + 2, @g, 'Started Open Class I02', @g + 1, @g, 20, 120000, current_date - 1, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'Single Session Class I03', @g + 1, @g, 20, 120000, current_date + 7, current_date + 30, ARRAY[3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, reminder_sent_at) VALUES
+                (@g + 1, @g + 1, 1, now() - interval '10 minutes', now() + interval '50 minutes', @g, @g + 1, 'SCHEDULED', NULL),
+                (@g + 2, @g + 2, 1, now() - interval '3 hours', now() - interval '2 hours', @g, @g + 1, 'SCHEDULED', NULL),
+                (@g + 3, @g + 3, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'SCHEDULED', now() - interval '1 hour');
+            -- I01: Pending order & reserved PENDING_PAYMENT seat created before class started.
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 1, @g + 10, 'PENDING_PAYMENT');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at)
+            VALUES (@g + 31, 'DH00010231', @g + 10, 'CLASS', @g + 21, 120000, 'PENDING', now() + interval '14 minutes');
+            -- I02: Needs-review order trying to ACCEPT into a class whose first session already started.
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 22, @g + 2, @g + 11, 'EXPIRED');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at, review_reason)
+            VALUES (@g + 32, 'DH00010232', @g + 11, 'CLASS', @g + 22, 120000, 'NEEDS_REVIEW', now(), 'AMOUNT_MISMATCH');
+            INSERT INTO payments (order_id, method, amount, provider_txn_id, received_at) VALUES (@g + 32, 'VIETQR', 90000, 'txn-i02', now());
+            """, ("g", g));
+
+        // I01: Cash payment completes the reserved PENDING_PAYMENT seat even though class is ONGOING.
+        using var cashResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/cash", new { amountReceived = 120000 });
+        Assert.Equal(HttpStatusCode.OK, cashResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id = {g + 21} AND status = 'ENROLLED'"));
+
+        // I02: UC37 ACCEPT rejects class whose first session already started.
+        using var acceptResp = await StaffRequestAsync(token, $"/api/billing/needs-action/{g + 32}/resolve",
+            new { action = "ACCEPT", note = "Thử chấp nhận vào lớp đã khai giảng" });
+        Assert.Equal(HttpStatusCode.Conflict, acceptResp.StatusCode);
+
+        // I03: Cancelling the only remaining active session of a class via UC30 is rejected (400).
+        using var cancelLastResp = await StaffRequestAsync(token, $"/api/sessions/{g + 3}/cancel",
+            new { reason = "Thử hủy buổi cuối", isEmergency = false });
+        Assert.Equal(HttpStatusCode.BadRequest, cancelLastResp.StatusCode);
+
+        // I05: Rescheduling session to a different date resets reminder_sent_at to NULL.
+        DateOnly newDateVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(12);
+        DateTime startUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime endUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 3}/reschedule")
+        {
+            Content = JsonContent.Create(new { newStartsAt = startUtc, newEndsAt = endUtc, newRoomId = g, reason = "Dời sang ngày mới" })
+        };
+        putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var reschedResp = await _fixture.Client.SendAsync(putReq);
+        Assert.Equal(HttpStatusCode.OK, reschedResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 3} AND reminder_sent_at IS NULL"));
+
+        // I05 same-day: rescheduling to a different time on the same Vietnam date (>2h ahead) also resets reminder_sent_at.
+        await _fixture.ExecuteAsync($"UPDATE sessions SET reminder_sent_at = now() WHERE id = {g + 3}");
+        DateTime sameDayStartUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(14, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime sameDayEndUtc = DateTime.SpecifyKind(newDateVn.ToDateTime(new TimeOnly(15, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var sameDayReq = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{g + 3}/reschedule")
+        {
+            Content = JsonContent.Create(new { newStartsAt = sameDayStartUtc, newEndsAt = sameDayEndUtc, newRoomId = g, reason = "Dời giờ cùng ngày" })
+        };
+        sameDayReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var sameDayResp = await _fixture.Client.SendAsync(sameDayReq);
+        Assert.Equal(HttpStatusCode.OK, sameDayResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 3} AND reminder_sent_at IS NULL"));
+    }
+
+    [PostgresFact]
+    public async Task I03_J01_ConcurrentCancelLock_ZeroSessionPaymentGuard_LateWebhookConsistency()
+    {
+        const int g = 10300;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'i03-zero@test.local', 'Member Zero', 3),
+                (@g + 11, 'j01-unswept@test.local', 'Member Unswept', 3),
+                (@g + 12, 'j01-swept@test.local', 'Member Swept', 3);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Concurrent Cancel Class', @g + 1, @g, 20, 120000, current_date + 7, current_date + 30, ARRAY[1,3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Zero Active Session Class', @g + 1, @g, 20, 120000, current_date + 7, current_date + 30, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'Ongoing Late Class J01', @g + 1, @g, 20, 120000, current_date, current_date + 30, ARRAY[4]::smallint[], '08:00'::time, '09:00'::time, 'ONGOING', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES
+                (@g + 1, @g + 1, 1, now() + interval '7 days', now() + interval '7 days 1 hour', @g, @g + 1, 'SCHEDULED'),
+                (@g + 2, @g + 1, 2, now() + interval '9 days', now() + interval '9 days 1 hour', @g, @g + 1, 'SCHEDULED'),
+                (@g + 3, @g + 2, 1, now() + interval '11 days', now() + interval '11 days 1 hour', @g, @g + 1, 'CANCELLED'),
+                (@g + 4, @g + 3, 1, now() - interval '10 minutes', now() + interval '50 minutes', @g, @g + 1, 'SCHEDULED');
+            -- Legacy zero-active-session OPEN class with valid PENDING order
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 21, @g + 2, @g + 10, 'PENDING_PAYMENT');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at)
+            VALUES (@g + 31, 'DH00010331', @g + 10, 'CLASS', @g + 21, 120000, 'PENDING', now() + interval '14 minutes');
+            -- J01: Two expired orders on the same ONGOING class: one unswept (PENDING), one already swept (EXPIRED)
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES
+                (@g + 22, @g + 3, @g + 11, 'PENDING_PAYMENT'),
+                (@g + 23, @g + 3, @g + 12, 'EXPIRED');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, expires_at) VALUES
+                (@g + 32, 'DH00010332', @g + 11, 'CLASS', @g + 22, 120000, 'PENDING', now() - interval '10 seconds'),
+                (@g + 33, 'DH00010333', @g + 12, 'CLASS', @g + 23, 120000, 'EXPIRED', now() - interval '10 seconds');
+            """, ("g", g));
+
+        // I03: Two concurrent cancellations on a 2-session class must leave exactly 1 active session.
+        Task<HttpResponseMessage> cancelA = StaffRequestAsync(token, $"/api/sessions/{g + 1}/cancel",
+            new { reason = "Hủy đồng thời buổi 1", isEmergency = false });
+        Task<HttpResponseMessage> cancelB = StaffRequestAsync(token, $"/api/sessions/{g + 2}/cancel",
+            new { reason = "Hủy đồng thời buổi 2", isEmergency = false });
+        HttpResponseMessage[] cancelResults = await Task.WhenAll(cancelA, cancelB);
+        try
+        {
+            HttpStatusCode[] codes = [cancelResults[0].StatusCode, cancelResults[1].StatusCode];
+            Assert.Contains(HttpStatusCode.OK, codes);
+            Assert.Contains(HttpStatusCode.BadRequest, codes);
+        }
+        finally
+        {
+            foreach (HttpResponseMessage r in cancelResults)
+            {
+                r.Dispose();
+            }
+        }
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE class_id = {g + 1} AND status = 'SCHEDULED'"));
+        // K01: Class start_date and end_date must match the single remaining scheduled session's Vietnam date.
+        Assert.Equal(1, await _fixture.CountAsync($"""
+            SELECT count(*) FROM classes c
+            JOIN sessions s ON s.class_id = c.id AND s.status = 'SCHEDULED'
+            WHERE c.id = {g + 1}
+              AND c.start_date = (s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+              AND c.end_date = (s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+            """));
+
+        // I03 defensive: OPEN class with zero active sessions blocks QR, cash, and routes webhook to NEEDS_REVIEW.
+        using var qrResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/qr", new { });
+        Assert.Equal(HttpStatusCode.Conflict, qrResp.StatusCode);
+        using var cashResp = await StaffRequestAsync(token, $"/api/orders/{g + 31}/cash", new { amountReceived = 120000 });
+        Assert.Equal(HttpStatusCode.Conflict, cashResp.StatusCode);
+        using var zeroWebhook = await WebhookAsync(g + 31, 120000, $"i03-zero-{g + 31}");
+        Assert.Equal(HttpStatusCode.OK, zeroWebhook.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id = {g + 31} AND status = 'NEEDS_REVIEW' AND review_reason = 'LATE_NO_SEAT'"));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id = {g + 21} AND status = 'ENROLLED'"));
+
+        // J01: Both unswept PENDING (past expires_at) and swept EXPIRED orders on an ONGOING class route to NEEDS_REVIEW consistently.
+        using var unsweptWebhook = await WebhookAsync(g + 32, 120000, $"j01-unswept-{g + 32}");
+        Assert.Equal(HttpStatusCode.OK, unsweptWebhook.StatusCode);
+        using var sweptWebhook = await WebhookAsync(g + 33, 120000, $"j01-swept-{g + 33}");
+        Assert.Equal(HttpStatusCode.OK, sweptWebhook.StatusCode);
+        Assert.Equal(2, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id IN ({g + 32}, {g + 33}) AND status = 'NEEDS_REVIEW' AND review_reason = 'LATE_NO_SEAT'"));
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id IN ({g + 22}, {g + 23}) AND status = 'ENROLLED'"));
+    }
+
+    [PostgresFact]
+    public async Task L01_To_L05_HolidayClosureSessionGuardsAndSync()
+    {
+        const int g = 10400;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+
+        DateOnly holidayDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(40);
+        // Ensure holidayDate is Monday (ISO 1) so push-to-end lands predictably 7 days later.
+        int daysToMonday = ((int)DayOfWeek.Monday - (int)holidayDate.DayOfWeek + 7) % 7;
+        holidayDate = holidayDate.AddDays(daysToMonday);
+        DateOnly moveDate = holidayDate.AddDays(3);
+        DateTime sessionStartUtc = DateTime.SpecifyKind(holidayDate.ToDateTime(new TimeOnly(8, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime sessionEndUtc = DateTime.SpecifyKind(holidayDate.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Holiday Single Class L01', @g + 1, @g, 20, 120000, @hDate, @hDate, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Holiday Push Class L05', @g + 1, @g, 20, 120000, @hDate, @hDate, ARRAY[1]::smallint[], '10:00'::time, '11:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, reminder_sent_at) VALUES
+                (@g + 1, @g + 1, 1, @sStart, @sEnd, @g, @g + 1, 'SCHEDULED', now() - interval '1 hour'),
+                (@g + 2, @g + 2, 1, @sStart + interval '2 hours', @sEnd + interval '2 hours', @g, @g + 1, 'SCHEDULED', now() - interval '1 hour');
+            """, ("g", g), ("hDate", holidayDate), ("sStart", sessionStartUtc), ("sEnd", sessionEndUtc));
+
+        // L01: Cancelling the last remaining active session via UC26 holiday creation must be rejected (400).
+        using var l01Resp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L01",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new[] { new { sessionId = g + 1, action = "CANCEL", isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, l01Resp.StatusCode);
+
+        // L02: Rescheduling outside opening hours (22:00-23:00 VN) via UC26 must be rejected (400).
+        DateTime outsideStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(22, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime outsideEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(23, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var l02Resp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L02",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = outsideStartUtc, newEndsAt = outsideEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, l02Resp.StatusCode);
+
+        // L04: Rescheduling with changed duration (90 min instead of 60 min) via UC26 must be rejected (400).
+        DateTime durStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime durEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(11, 30)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var l04Resp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L04",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = durStartUtc, newEndsAt = durEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, l04Resp.StatusCode);
+
+        // L03 + L05: Valid 60-min reschedule inside opening hours updates class dates & resets reminder_sent_at;
+        // pushing session g+2 to end also updates class dates & resets reminder_sent_at.
+        DateTime validEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(11, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var validResp = await StaffRequestAsync(token, "/api/holiday-closures", new
+        {
+            name = "Holiday L03 L05",
+            startDate = holidayDate,
+            endDate = holidayDate,
+            sessionActions = new object[]
+            {
+                new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = durStartUtc, newEndsAt = validEndUtc, isEmergency = false },
+                new { sessionId = g + 2, action = "PUSH_TO_END", isEmergency = false }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, validResp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM classes WHERE id = {g + 1} AND start_date = '{moveDate:yyyy-MM-dd}' AND end_date = '{moveDate:yyyy-MM-dd}'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 1} AND reminder_sent_at IS NULL"));
+        DateOnly pushedDate = holidayDate.AddDays(7);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM classes WHERE id = {g + 2} AND start_date = '{pushedDate:yyyy-MM-dd}' AND end_date = '{pushedDate:yyyy-MM-dd}'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 2} AND reminder_sent_at IS NULL"));
+    }
+
+    [PostgresFact]
+    public async Task M01_To_M07_And_H10_RoomClosureGuards_NameValidation_CoachReportThreshold()
+    {
+        const int g = 10500;
+        await SeedBaseAsync(g);
+        string mgrToken = await ManagerTokenAsync(g);
+
+        DateOnly closureDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(50);
+        DateOnly moveDate = closureDate.AddDays(2);
+        DateTime sessionStartUtc = DateTime.SpecifyKind(closureDate.ToDateTime(new TimeOnly(8, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime sessionEndUtc = DateTime.SpecifyKind(closureDate.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        var coach = new User { Email = $"{g + 1}@audit.coach", FullName = "Coach" };
+        string hash = new PasswordHasher<User>().HashPassword(coach, "Passphrase12");
+        await _fixture.ExecuteAsync("""
+            UPDATE users SET password_hash = @hash WHERE id = @g + 1;
+            INSERT INTO role_permissions (role_id, permission_id, is_enabled, is_default)
+            SELECT 2, id, true, false FROM permissions WHERE code = 'report.class'
+            ON CONFLICT (role_id, permission_id) DO UPDATE SET is_enabled = true;
+            INSERT INTO users (id, email, full_name, role_id, password_hash) VALUES
+                (@g + 10, 'm04@test.local', 'Valid Member', 3, @hash);
+            INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender)
+            VALUES (@g + 10, 'M010510', '2000-01-01', 'MALE');
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
+            VALUES
+                (@g + 1, @g, 'Room Closure Single Class M01', @g + 1, @g, 20, 120000, @cDate, @cDate, ARRAY[1]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'Coach Report Class H10', @g + 1, @g, 20, 120000, current_date - 10, current_date - 1, ARRAY[1]::smallint[], '10:00'::time, '11:00'::time, 'COMPLETED', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status, reminder_sent_at) VALUES
+                (@g + 1, @g + 1, 1, @sStart, @sEnd, @g, @g + 1, 'SCHEDULED', now() - interval '1 hour');
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES (@g + 20, @g + 2, @g + 10, 'ENROLLED');
+            INSERT INTO class_reviews (class_id, member_id, coach_id, class_rating, coach_rating, comment)
+            VALUES (@g + 2, @g + 10, @g + 1, 4, 5, 'Single review below threshold');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, amount, status, paid_at, expires_at)
+            VALUES (@g + 30, 'DH00010530', @g + 10, 'CLASS', @g + 20, 120000, 'PAID', now(), now());
+            INSERT INTO payments (id, order_id, method, amount, received_at) VALUES (@g + 30, @g + 30, 'CASH', 120000, now());
+            INSERT INTO invoices (id, receipt_no, kind, order_id, payment_id, payer_name, content, amount, issued_by, issued_at)
+            VALUES (@g + 30, 'BN2026-010530', 'ORIGINAL', @g + 30, @g + 30, 'Valid Member', 'Class fee', 120000, @g, now());
+            """, ("g", g), ("hash", hash), ("cDate", closureDate), ("sStart", sessionStartUtc), ("sEnd", sessionEndUtc));
+
+        // M01: Room closure cannot cancel the last active session.
+        using var m01Resp = await StaffRequestAsync(mgrToken, "/api/room-closures", new
+        {
+            roomId = g,
+            closureType = "MAINTENANCE",
+            startsAt = sessionStartUtc.AddMinutes(-30),
+            endsAt = sessionEndUtc.AddMinutes(30),
+            reason = "Bảo trì phòng",
+            sessionActions = new[] { new { sessionId = g + 1, action = "CANCEL", isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, m01Resp.StatusCode);
+
+        // M02: Room closure reschedule outside opening hours (22:00-23:00 VN) is rejected.
+        DateTime outsideStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(22, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime outsideEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(23, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var m02Resp = await StaffRequestAsync(mgrToken, "/api/room-closures", new
+        {
+            roomId = g,
+            closureType = "MAINTENANCE",
+            startsAt = sessionStartUtc.AddMinutes(-30),
+            endsAt = sessionEndUtc.AddMinutes(30),
+            reason = "Bảo trì phòng",
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = outsideStartUtc, newEndsAt = outsideEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, m02Resp.StatusCode);
+
+        // M03: Valid room closure reschedule updates class StartDate/EndDate and resets ReminderSentAt.
+        DateTime validStartUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(9, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime validEndUtc = DateTime.SpecifyKind(moveDate.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        using var m03Resp = await StaffRequestAsync(mgrToken, "/api/room-closures", new
+        {
+            roomId = g,
+            closureType = "MAINTENANCE",
+            startsAt = sessionStartUtc.AddMinutes(-30),
+            endsAt = sessionEndUtc.AddMinutes(30),
+            reason = "Bảo trì phòng",
+            sessionActions = new[] { new { sessionId = g + 1, action = "RESCHEDULE", newStartsAt = validStartUtc, newEndsAt = validEndUtc, isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.Created, m03Resp.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM classes WHERE id = {g + 1} AND start_date = '{moveDate:yyyy-MM-dd}' AND end_date = '{moveDate:yyyy-MM-dd}'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE id = {g + 1} AND reminder_sent_at IS NULL"));
+
+        // M04: Member profile rejects invalid full names (single char / digits).
+        using var memLogin = await _fixture.Client.PostAsJsonAsync("/api/auth/login", new { email = "m04@test.local", password = "Passphrase12" });
+        Assert.Equal(HttpStatusCode.OK, memLogin.StatusCode);
+        string memToken = (await memLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+        using var badProfileReq = new HttpRequestMessage(HttpMethod.Put, "/api/members/me/profile")
+        {
+            Content = JsonContent.Create(new { fullName = "Tuan 123" })
+        };
+        badProfileReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", memToken);
+        using var m04Resp = await _fixture.Client.SendAsync(badProfileReq);
+        Assert.Equal(HttpStatusCode.BadRequest, m04Resp.StatusCode);
+
+        // M05: Invoice adjustment rejects invalid payerName ("9").
+        using var m05Resp = await StaffRequestAsync(mgrToken, $"/api/invoices/{g + 30}/adjust", new
+        {
+            payerName = "9",
+            reason = "Điều chỉnh tên người nộp"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, m05Resp.StatusCode);
+
+        // H10: Coach class report hides ratings below threshold (1 < 3); Manager still sees them.
+        using var coachLogin = await _fixture.Client.PostAsJsonAsync("/api/auth/login", new { email = $"{g}@audit.coach", password = "Passphrase12" });
+        Assert.Equal(HttpStatusCode.OK, coachLogin.StatusCode);
+        string coachToken = (await coachLogin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+
+        string range = $"fromDate={DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-15):yyyy-MM-dd}&toDate={DateOnly.FromDateTime(DateTime.UtcNow):yyyy-MM-dd}";
+        using var coachReport = await StaffRequestAsync(coachToken, $"/api/reports/classes?{range}");
+        Assert.Equal(HttpStatusCode.OK, coachReport.StatusCode);
+        JsonElement coachRow = (await coachReport.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("classes").EnumerateArray().First(c => c.GetProperty("classId").GetInt32() == g + 2);
+        Assert.Equal(JsonValueKind.Null, coachRow.GetProperty("averageClassRating").ValueKind);
+        Assert.Equal(JsonValueKind.Null, coachRow.GetProperty("averageCoachRating").ValueKind);
+
+        using var mgrReport = await StaffRequestAsync(mgrToken, $"/api/reports/classes?{range}");
+        Assert.Equal(HttpStatusCode.OK, mgrReport.StatusCode);
+        JsonElement mgrRow = (await mgrReport.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("classes").EnumerateArray().First(c => c.GetProperty("classId").GetInt32() == g + 2);
+        Assert.Equal(4.0, mgrRow.GetProperty("averageClassRating").GetDouble());
+        Assert.Equal(5.0, mgrRow.GetProperty("averageCoachRating").GetDouble());
+    }
+
+    [PostgresFact]
+    public async Task P01_To_P04_And_N01_N02_ConcurrencyAndPushOpeningHours()
+    {
+        const int g = 10600;
+        await SeedBaseAsync(g);
+        string mgrToken = await ManagerTokenAsync(g);
+
+        DateOnly sameDay = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(60);
+        DateTime s1Start = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime s1End = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(11, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime s2Start = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(13, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime s2End = DateTime.SpecifyKind(sameDay.ToDateTime(new TimeOnly(14, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        DateOnly pushHoliday = sameDay.AddDays(5);
+        int toMon = ((int)DayOfWeek.Monday - (int)pushHoliday.DayOfWeek + 7) % 7;
+        pushHoliday = pushHoliday.AddDays(toMon);
+        DateTime earlyStart = DateTime.SpecifyKind(pushHoliday.ToDateTime(new TimeOnly(10, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+        DateTime earlyEnd = DateTime.SpecifyKind(pushHoliday.ToDateTime(new TimeOnly(11, 0)) - TimeSpan.FromHours(7), DateTimeKind.Utc);
+
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES
+                (@g + 10, 'p01@test.local', 'Member P01', 3),
+                (@g + 11, 'p02@test.local', 'Member P02', 3),
+                (@g + 12, 'p03@test.local', 'Member P03', 3),
+                (@g + 13, 'p04@test.local', 'Member P04', 3);
+            INSERT INTO membership_plans (id, name, duration_days, price)
+            VALUES (@g, 'Plan 30d P01', 30, 100000);
+            -- P01: Active 30d membership + two expired 30d memberships paid concurrently
+            INSERT INTO memberships (id, member_id, plan_id, duration_days, price, start_date, end_date, status) VALUES
+                (@g + 1, @g + 10, @g, 30, 100000, current_date, current_date + 29, 'ACTIVE'),
+                (@g + 2, @g + 10, @g, 30, 100000, current_date + 30, current_date + 59, 'CANCELLED'),
+                (@g + 3, @g + 10, @g, 30, 100000, current_date + 30, current_date + 59, 'CANCELLED');
+            INSERT INTO orders (id, order_code, member_id, order_type, membership_id, amount, status, expires_at) VALUES
+                (@g + 101, 'DH00010601', @g + 10, 'MEMBERSHIP', @g + 2, 100000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 102, 'DH00010602', @g + 10, 'MEMBERSHIP', @g + 3, 100000, 'EXPIRED', now() - interval '1 minute');
+
+            -- P02: Two OPEN classes of same sport, two expired orders paid concurrently
+            INSERT INTO rooms (id, name, room_type, capacity) VALUES (@g + 1, 'Room P02', 'GENERAL', 20);
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES
+                (@g + 1, @g, 'P02 Class A', @g + 1, @g, 20, 150000, @sameDay + 1, @sameDay + 1, ARRAY[2]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 2, @g, 'P02 Class B', @g + 1, @g + 1, 20, 150000, @sameDay + 2, @sameDay + 2, ARRAY[3]::smallint[], '08:00'::time, '09:00'::time, 'OPEN', @g),
+                (@g + 3, @g, 'P03 Cancelled A', @g + 1, @g, 20, 100000, @sameDay + 3, @sameDay + 3, ARRAY[4]::smallint[], '08:00'::time, '09:00'::time, 'CANCELLED', @g),
+                (@g + 4, @g, 'N01 SameDay Class', @g + 1, @g, 20, 100000, @sameDay, @sameDay, ARRAY[1]::smallint[], '10:00'::time, '11:00'::time, 'OPEN', @g),
+                (@g + 5, @g, 'N02 Early Slot Class', @g + 1, @g + 1, 20, 100000, @pushHoliday, @pushHoliday, ARRAY[1]::smallint[], '05:00'::time, '06:00'::time, 'OPEN', @g);
+            INSERT INTO sessions (id, class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES
+                (@g + 1, @g + 1, 1, @s1Start + interval '1 day', @s1End + interval '1 day', @g, @g + 1, 'SCHEDULED'),
+                (@g + 2, @g + 2, 1, @s1Start + interval '2 days', @s1End + interval '2 days', @g + 1, @g + 1, 'SCHEDULED'),
+                (@g + 3, @g + 4, 1, @s1Start, @s1End, @g, @g + 1, 'SCHEDULED'),
+                (@g + 4, @g + 4, 2, @s2Start, @s2End, @g, @g + 1, 'SCHEDULED'),
+                (@g + 5, @g + 5, 1, @earlyStart, @earlyEnd, @g + 1, @g + 1, 'SCHEDULED');
+
+            INSERT INTO enrollments (id, class_id, member_id, status) VALUES
+                (@g + 21, @g + 1, @g + 11, 'EXPIRED'),
+                (@g + 22, @g + 2, @g + 11, 'EXPIRED'),
+                -- P03: Cancelled source enrollment awaiting choice
+                (@g + 23, @g + 3, @g + 12, 'AWAITING_CHOICE'),
+                -- P04: Source enrollment with late expired B and pending sibling C
+                (@g + 24, @g + 3, @g + 13, 'AWAITING_CHOICE'),
+                (@g + 25, @g + 1, @g + 13, 'EXPIRED'),
+                (@g + 26, @g + 2, @g + 13, 'PENDING_PAYMENT');
+            INSERT INTO orders (id, order_code, member_id, order_type, enrollment_id, source_enrollment_id, amount, status, expires_at) VALUES
+                (@g + 103, 'DH00010603', @g + 11, 'CLASS', @g + 21, NULL, 150000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 104, 'DH00010604', @g + 11, 'CLASS', @g + 22, NULL, 150000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 105, 'DH00010605', @g + 12, 'CLASS', @g + 23, NULL, 100000, 'PAID', now()),
+                (@g + 106, 'DH00010606', @g + 13, 'CLASS', @g + 24, NULL, 100000, 'PAID', now()),
+                (@g + 107, 'DH00010607', @g + 13, 'CLASS_DIFFERENCE', @g + 25, @g + 24, 50000, 'EXPIRED', now() - interval '1 minute'),
+                (@g + 108, 'DH00010608', @g + 13, 'CLASS_DIFFERENCE', @g + 26, @g + 24, 50000, 'PENDING', now() + interval '14 minutes');
+            """, ("g", g), ("sameDay", sameDay), ("s1Start", s1Start), ("s1End", s1End), ("s2Start", s2Start), ("s2End", s2End),
+            ("pushHoliday", pushHoliday), ("earlyStart", earlyStart), ("earlyEnd", earlyEnd));
+
+        // P01: Two concurrent late membership webhooks stack sequentially without overlapping (90 total days).
+        HttpResponseMessage[] p01Resps = await Task.WhenAll(
+            WebhookAsync(g + 101, 100000, $"p01-a-{g}"),
+            WebhookAsync(g + 102, 100000, $"p01-b-{g}"));
+        foreach (HttpResponseMessage r in p01Resps)
+        {
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            r.Dispose();
+        }
+        Assert.Equal(0, await _fixture.CountAsync($"""
+            SELECT count(*) FROM memberships a
+            JOIN memberships b ON a.member_id = b.member_id AND a.id < b.id
+            WHERE a.member_id = {g + 10}
+              AND a.status IN ('ACTIVE', 'PENDING_START')
+              AND b.status IN ('ACTIVE', 'PENDING_START')
+              AND a.start_date <= b.end_date AND b.start_date <= a.end_date
+            """));
+
+        // P02: Two concurrent late class webhooks for same sport only enroll one; the other goes to NEEDS_REVIEW.
+        HttpResponseMessage[] p02Resps = await Task.WhenAll(
+            WebhookAsync(g + 103, 150000, $"p02-a-{g}"),
+            WebhookAsync(g + 104, 150000, $"p02-b-{g}"));
+        foreach (HttpResponseMessage r in p02Resps)
+        {
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            r.Dispose();
+        }
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id IN ({g + 21}, {g + 22}) AND status = 'ENROLLED'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id IN ({g + 103}, {g + 104}) AND status = 'NEEDS_REVIEW'"));
+
+        // P03: Concurrent UC33 choice (TRANSFER vs REFUND) only allows one to succeed.
+        HttpResponseMessage[] p03Resps = await Task.WhenAll(
+            StaffRequestAsync(mgrToken, $"/api/enrollments/{g + 23}/cancelled-class-choice", new { choice = "TRANSFER", targetClassId = g + 1 }),
+            StaffRequestAsync(mgrToken, $"/api/enrollments/{g + 23}/cancelled-class-choice", new { choice = "REFUND" }));
+        try
+        {
+            Assert.Equal(1, p03Resps.Count(r => r.StatusCode == HttpStatusCode.OK));
+        }
+        finally
+        {
+            foreach (HttpResponseMessage r in p03Resps)
+            {
+                r.Dispose();
+            }
+        }
+
+        // P04: Late payment B completes transfer, cancels sibling pending order C, releases seat C, and blocks QR on C.
+        using var p04Hook = await WebhookAsync(g + 107, 50000, $"p04-b-{g}");
+        Assert.Equal(HttpStatusCode.OK, p04Hook.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id = {g + 107} AND status = 'PAID'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM orders WHERE id = {g + 108} AND status = 'CANCELLED'"));
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE id = {g + 26} AND status = 'EXPIRED'"));
+        using var p04Qr = await StaffRequestAsync(mgrToken, $"/api/orders/{g + 108}/qr", new { });
+        Assert.Equal(HttpStatusCode.Conflict, p04Qr.StatusCode);
+
+        // N01: Concurrent room closure cancellations on a same-day 2-session class must leave 1 SCHEDULED session.
+        HttpResponseMessage[] n01Resps = await Task.WhenAll(
+            StaffRequestAsync(mgrToken, "/api/room-closures", new
+            {
+                roomId = g,
+                closureType = "MAINTENANCE",
+                startsAt = s1Start.AddMinutes(-15),
+                endsAt = s1End.AddMinutes(15),
+                reason = "Chặn sáng",
+                sessionActions = new[] { new { sessionId = g + 3, action = "CANCEL", isEmergency = false } }
+            }),
+            StaffRequestAsync(mgrToken, "/api/room-closures", new
+            {
+                roomId = g,
+                closureType = "MAINTENANCE",
+                startsAt = s2Start.AddMinutes(-15),
+                endsAt = s2End.AddMinutes(15),
+                reason = "Chặn chiều",
+                sessionActions = new[] { new { sessionId = g + 4, action = "CANCEL", isEmergency = false } }
+            }));
+        try
+        {
+            Assert.Equal(1, n01Resps.Count(r => r.StatusCode == HttpStatusCode.Created));
+            Assert.Equal(1, n01Resps.Count(r => r.StatusCode == HttpStatusCode.BadRequest));
+        }
+        finally
+        {
+            foreach (HttpResponseMessage r in n01Resps)
+            {
+                r.Dispose();
+            }
+        }
+        Assert.Equal(1, await _fixture.CountAsync($"SELECT count(*) FROM sessions WHERE class_id = {g + 4} AND status = 'SCHEDULED'"));
+
+        // N02: Push-to-end whose default class slot (05:00-06:00 VN) is outside opening hours (06:00-21:00) is rejected (400).
+        using var n02Resp = await StaffRequestAsync(mgrToken, "/api/holiday-closures", new
+        {
+            name = "Holiday N02",
+            startDate = pushHoliday,
+            endDate = pushHoliday,
+            sessionActions = new[] { new { sessionId = g + 5, action = "PUSH_TO_END", isEmergency = false } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, n02Resp.StatusCode);
+    }
+
+    private Task<HttpResponseMessage> WebhookAsync(int orderId, long amount, string reference)
+    {
+        string signed = $"amount={amount}&orderCode={orderId}&reference={reference}";
+        string signature = Convert.ToHexStringLower(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes("payment-integration-checksum"), Encoding.UTF8.GetBytes(signed)));
+        return _fixture.Client.PostAsJsonAsync("/api/webhooks/vietqr", new
+        {
+            code = "00",
+            success = true,
+            data = new { orderCode = orderId, amount, reference },
+            signature
+        });
     }
 
     private async Task SeedBaseAsync(int g)

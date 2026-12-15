@@ -18,6 +18,8 @@ import type {
   ReceptionOrdersQuery,
   RecordedRefundMatch,
   RecordRefundRequest,
+  RefundHistoryItemDto,
+  RefundHistoryQuery,
   ResolveExpectation,
   ResolveNeedsActionRequest,
   ResolveNeedsActionResult,
@@ -218,6 +220,13 @@ export async function recordRefundApi(payload: RecordRefundRequest, signal?: Abo
     referenceCode: payload.referenceCode,
   }
 }
+/** GET /api/refunds: recorded refund transactions (requires refund.record), newest transfer date first. */
+export function getRefundHistoryApi(
+  query: RefundHistoryQuery = {},
+  signal?: AbortSignal,
+): Promise<PagedResult<RefundHistoryItemDto>> {
+  return httpRequest<PagedResult<RefundHistoryItemDto>>('/api/refunds', { signal, query: { ...query } })
+}
 
 /**
  * GET /api/orders/{id} for reconciliation. Only the fields needed to establish identity are kept and each one is checked;
@@ -252,23 +261,23 @@ const REFUND_CHECK_PAGE_SIZE = 50
 const REFUND_CHECK_MAX_PAGES = 40
 
 /**
- * Read-only: looks for the refund of one source in the recorded refunds (GET /api/refunds, `refund.record`). A match on
- * source, amount and reference is the only proof that the refund was recorded. `undefined` means "not seen yet", never
- * "not recorded": the server may still be committing. A read failure, or a history too long to scan, throws.
+ * Read-only: looks for the refund of one source in the recorded refunds (GET /api/refunds, `refund.record`), through the
+ * shared `getRefundHistoryApi`. A match on source, amount, reference and member is the only proof that the refund was
+ * recorded. `undefined` means "not seen yet", never "not recorded": the server may still be committing. A read failure,
+ * a malformed page or a history too long to scan throws, so the caller keeps its lock.
  */
 export async function findRecordedRefundApi(
   wanted: { sourceType: string; sourceId: number; memberId: number; amount: number; referenceCode: string },
   signal?: AbortSignal,
 ): Promise<RecordedRefundMatch | undefined> {
+  const sourceType = wanted.sourceType as RefundHistoryQuery['sourceType']
   for (let page = 1; page <= REFUND_CHECK_MAX_PAGES; page += 1) {
-    const result = await httpRequest<unknown>('/api/refunds', {
-      signal,
-      query: { sourceType: wanted.sourceType, page, pageSize: REFUND_CHECK_PAGE_SIZE },
-    })
+    // The typed helper is trusted for transport only: the shape of the answer is checked again here.
+    const result: unknown = await getRefundHistoryApi({ sourceType, page, pageSize: REFUND_CHECK_PAGE_SIZE }, signal)
     if (!isRecord(result) || !Array.isArray(result.items) || typeof result.totalCount !== 'number') {
       throw new UnverifiedAcknowledgementError('lịch sử hoàn tiền')
     }
-    for (const row of result.items) {
+    for (const row of result.items as Array<Partial<RefundHistoryItemDto> | null>) {
       if (
         isRecord(row) &&
         isPositiveId(row.id) &&
@@ -420,20 +429,38 @@ export async function getReceptionCashSummaryApi(
   const res = await httpRequest<{
     date: string
     totalAmount: number
-    items: Array<{ orderId: number; orderCode: string; amount: number; receivedAt: string }>
+    items: Array<{
+      paymentId: number
+      orderId: number
+      orderCode: string
+      amount: number
+      receivedAt: string
+      memberName?: string | null
+      memberCode?: string | null
+      itemDescription?: string | null
+      invoiceId?: number | null
+      invoiceCode?: string | null
+      paymentNote?: string | null
+    }>
   }>('/api/reports/cash-summary/me', { signal })
   return {
     date: res.date,
+    // The endpoint does not return the collector: the page falls back to the signed-in user.
     collectorName: '',
     totalCashVnd: res.totalAmount,
     transactionCount: res.items.length,
-    transactions: res.items.map((i) => ({
-      ...i,
-      paidAt: i.receivedAt,
-      amountVnd: i.amount,
-      memberCode: '',
-      memberName: '—',
-      itemDescription: '—',
+    transactions: res.items.map((item) => ({
+      paymentId: item.paymentId,
+      orderId: item.orderId,
+      orderCode: item.orderCode,
+      invoiceId: item.invoiceId ?? null,
+      invoiceCode: item.invoiceCode ?? null,
+      memberName: item.memberName ?? null,
+      memberCode: item.memberCode ?? null,
+      itemDescription: item.itemDescription ?? null,
+      paymentNote: item.paymentNote ?? null,
+      amountVnd: item.amount,
+      paidAt: item.receivedAt,
     })),
   }
 }

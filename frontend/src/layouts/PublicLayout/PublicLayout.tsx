@@ -6,9 +6,9 @@ import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import {
   getPublicOpeningHoursApi,
-  MOCK_OPENING_HOURS,
   type PublicOpeningHourItem,
 } from '@/features/catalog/api/publicApi'
+import { groupOpeningHours } from '@/features/catalog/utils/openingHours'
 import { useAuth } from '@/hooks/useAuth'
 
 export type PublicNavKey = 'home' | 'classes' | 'plans' | 'coaches' | 'support'
@@ -34,17 +34,11 @@ function getRolePortalPath(role?: string): string {
   }
 }
 
-function summarizeOpeningHours(hours: PublicOpeningHourItem[]): {
-  weekdayText: string
-  weekendText: string
-} {
-  const weekday = hours.find((h) => h.dayOfWeek >= 1 && h.dayOfWeek <= 5 && !h.isClosed)
-  const weekend = hours.find((h) => h.dayOfWeek >= 6 && !h.isClosed)
-  return {
-    weekdayText: weekday ? `${weekday.openTime} – ${weekday.closeTime}` : 'Nghỉ',
-    weekendText: weekend ? `${weekend.openTime} – ${weekend.closeTime}` : 'Nghỉ',
-  }
-}
+type OpeningHoursState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'empty' }
+  | { status: 'ready'; hours: PublicOpeningHourItem[] }
 
 /**
  * Shared Public Layout matching Figma 02 · Landing Page & 03 · Website Screens:
@@ -55,32 +49,51 @@ function summarizeOpeningHours(hours: PublicOpeningHourItem[]): {
 export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutProps) {
   const { session, isAuthenticated } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [openingHours, setOpeningHours] = useState<PublicOpeningHourItem[]>(
-    () => cachedOpeningHours ?? MOCK_OPENING_HOURS,
+  const [openingHours, setOpeningHours] = useState<OpeningHoursState>(() =>
+    cachedOpeningHours ? { status: 'ready', hours: cachedOpeningHours } : { status: 'loading' },
   )
+  const [openingHoursAttempt, setOpeningHoursAttempt] = useState(0)
 
+  // The hours come only from the public opening-hours read (the configured `center.opening_hours`): nothing is shown
+  // as a stand-in while it loads, and a failed or empty read is said so instead of being replaced by invented hours.
   useEffect(() => {
     if (cachedOpeningHours) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void getPublicOpeningHoursApi(controller.signal)
         .then((hours) => {
-          if (!controller.signal.aborted && hours.length > 0) {
+          if (controller.signal.aborted) return
+          if (hours.length > 0) {
             cachedOpeningHours = hours
-            setOpeningHours(hours)
+            setOpeningHours({ status: 'ready', hours })
+          } else {
+            setOpeningHours({ status: 'empty' })
           }
         })
         .catch(() => {
-          // keep fallback hours if API unreachable
+          if (!controller.signal.aborted) setOpeningHours({ status: 'error' })
         })
     }, 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [])
+  }, [openingHoursAttempt])
 
-  const { weekdayText, weekendText } = summarizeOpeningHours(openingHours)
+  const retryOpeningHours = () => {
+    setOpeningHours({ status: 'loading' })
+    setOpeningHoursAttempt((attempt) => attempt + 1)
+  }
+
+  const openingGroups = openingHours.status === 'ready' ? groupOpeningHours(openingHours.hours) : []
+  const openingNotice =
+    openingHours.status === 'loading'
+      ? 'Đang tải giờ mở cửa...'
+      : openingHours.status === 'error'
+        ? 'Chưa tải được giờ mở cửa'
+        : openingHours.status === 'empty'
+          ? 'Chưa có thông tin giờ mở cửa'
+          : null
 
   const navItems: Array<{ id: PublicNavKey; label: string; path: string }> = [
     { id: 'home', label: 'TRANG CHỦ', path: ROUTES.PUBLIC.HOME },
@@ -100,8 +113,23 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
       {/* TopAnnouncementBar (Figma 1:62) */}
       <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 bg-brand-orange px-4 py-1.5 font-sans text-[11px] font-semibold tracking-[0.36px] text-text-inverse uppercase sm:px-6 lg:px-[80px] lg:text-[12px]">
         <span>SUPPORT@KINETRA.VN &nbsp;/&nbsp; 1900 6868</span>
-        <span>
-          GIỜ MỞ CỬA: &nbsp;T2–T6 [ {weekdayText} ] &nbsp;/&nbsp; T7–CN [ {weekendText} ]
+        <span data-testid="opening-hours-bar" aria-live="polite">
+          GIỜ MỞ CỬA: &nbsp;
+          {openingNotice ?? openingGroups.map((group, index) => (
+            <span key={group.days}>
+              {index > 0 ? <>&nbsp;/&nbsp;</> : null}
+              {group.days} [ {group.hours} ]
+            </span>
+          ))}
+          {openingHours.status === 'error' ? (
+            <button
+              type="button"
+              onClick={retryOpeningHours}
+              className="ml-2 cursor-pointer underline underline-offset-2"
+            >
+              Thử lại
+            </button>
+          ) : null}
         </span>
       </div>
 
@@ -353,15 +381,17 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
               <p className="font-sans text-[11px] font-semibold tracking-[0.1em] text-text-muted uppercase">
                 Giờ mở cửa
               </p>
-              <div className="flex flex-col gap-1.5 font-sans text-[13px]">
-                <div className="flex items-center justify-between gap-4 max-w-[210px]">
-                  <span className="text-text-muted">Thứ 2 – Thứ 6</span>
-                  <span className="font-medium tabular-nums text-text-primary">{weekdayText}</span>
-                </div>
-                <div className="flex items-center justify-between gap-4 max-w-[210px]">
-                  <span className="text-text-muted">Thứ 7 – CN</span>
-                  <span className="font-medium tabular-nums text-text-primary">{weekendText}</span>
-                </div>
+              <div data-testid="opening-hours-footer" className="flex flex-col gap-1.5 font-sans text-[13px]">
+                {openingNotice ? (
+                  <p className="text-text-muted">{openingNotice}</p>
+                ) : (
+                  openingGroups.map((group) => (
+                    <div key={group.days} className="flex items-center justify-between gap-4 max-w-[210px]">
+                      <span className="text-text-muted">{group.days}</span>
+                      <span className="font-medium tabular-nums text-text-primary">{group.hours}</span>
+                    </div>
+                  ))
+                )}
               </div>
               <p className="font-sans text-[12px] text-text-muted/80">
                 Lớp học tự động tránh ngày nghỉ lễ.

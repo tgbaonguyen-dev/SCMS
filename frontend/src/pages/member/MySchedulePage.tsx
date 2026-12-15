@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
@@ -15,13 +16,18 @@ import type {
   MemberEnrollment,
 } from '@/features/scheduling/types/scheduling.types'
 import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
+import {
+  CANCEL_REFUND_POLICY_LINES,
+  describeCancelOutcome,
+  type CancelOutcome,
+} from '@/features/scheduling/utils/enrollmentCancelPolicy'
 import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
 import { addDaysIso, addMonthsIso, formatDateVn, timeToMinutes } from '@/utils/date'
-import { formatMmSs } from '@/utils/format'
+import { formatCoachLabel, formatMmSs } from '@/utils/format'
 
 export interface MySchedulePageProps {
   initialTab?: 'week' | 'month' | 'list' | 'pending'
@@ -117,6 +123,10 @@ export function MySchedulePage({
     cancelledChoices,
     cancelPendingOrder,
     cancelPaidEnrollment,
+    scheduleStatus,
+    portalReadStatus,
+    isLoadingPortalData,
+    refreshPortalData,
   } = useMemberPortal()
   const { showToast } = useToast()
 
@@ -125,6 +135,13 @@ export function MySchedulePage({
   const [monthOffset, setMonthOffset] = useState(0)
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
   const [enrollmentToCancel, setEnrollmentToCancel] = useState<MemberEnrollment | null>(null)
+  // Results of cancellations made in this visit, shown with the status the server returned.
+  // A cancelled enrollment leaves the reloaded schedule, so this is the only place its result stays visible.
+  const [cancelOutcomes, setCancelOutcomes] = useState<
+    Array<CancelOutcome & { enrollmentId: string; className: string }>
+  >([])
+  const cancelInFlight = useRef(false)
+  const [cancelBusy, setCancelBusy] = useState(false)
 
   const todayVnIso = useMemo(() => getTodayVietnamIso(), [])
   const currentMondayIso = useMemo(() => getMondayOfIsoDate(todayVnIso), [todayVnIso])
@@ -132,6 +149,11 @@ export function MySchedulePage({
   const pendingOrders = useMemo(
     () => orders.filter((item) => item.status === ORDER_STATUS.Pending),
     [orders],
+  )
+  // An enrolment cancelled in this visit never shows its cancel button again, even if a reload fails or returns it stale.
+  const visibleEnrollments = useMemo(
+    () => enrollments.filter((item) => !cancelOutcomes.some((outcome) => outcome.enrollmentId === item.id)),
+    [enrollments, cancelOutcomes],
   )
   const pendingCancelledChoice = cancelledChoices.find((item) => item.status === 'PendingChoice')
 
@@ -159,7 +181,7 @@ export function MySchedulePage({
             ? 'Đã hoàn thành'
             : session.isSubstituteCoach
               ? `HLV dạy thay · ${session.coachName}`
-              : `Coach ${session.coachName}`
+              : formatCoachLabel(session.coachName)
         return {
           key: session.id,
           dateIso: session.dateIso,
@@ -216,23 +238,81 @@ export function MySchedulePage({
   }
 
   const handleConfirmCancelEnrollment = async () => {
-    if (!enrollmentToCancel) return
-    const res = await cancelPaidEnrollment(enrollmentToCancel.id)
-    if (!res.ok) {
+    if (!enrollmentToCancel || cancelInFlight.current) return
+    const target = enrollmentToCancel
+    cancelInFlight.current = true
+    setCancelBusy(true)
+    try {
+      const res = await cancelPaidEnrollment(target.id)
+      // The sign-in changed while the request was open: this page belongs to a member who is gone, say nothing.
+      if (res.signInChanged) return
+      if (!res.ok) {
+        showToast({
+          variant: 'error',
+          title: 'Không thể hủy đăng ký',
+          description: res.error ?? 'Lớp đã khai giảng nên không thể hủy đăng ký.',
+        })
+        return
+      }
+      // Use the status the server returned (AWAITING_REFUND or CANCELLED); never assume the refund outcome.
+      const outcome = describeCancelOutcome(res.data?.status ?? '', target.className)
+      setCancelOutcomes((prev) => [
+        { ...outcome, enrollmentId: target.id, className: target.className },
+        ...prev.filter((item) => item.enrollmentId !== target.id),
+      ])
       showToast({
-        variant: 'error',
-        title: 'Không thể hủy đăng ký',
-        description: res.error ?? 'Lớp đã bắt đầu học.',
+        variant: outcome.status === 'AWAITING_REFUND' ? 'success' : 'info',
+        title: outcome.title,
+        description: res.data?.scheduleRefreshed === false
+          ? `${outcome.description} Chưa làm mới được lịch học, hãy dùng nút "Làm mới lịch".`
+          : outcome.description,
       })
+    } finally {
+      cancelInFlight.current = false
+      setCancelBusy(false)
       setEnrollmentToCancel(null)
-      return
     }
-    showToast({
-      variant: 'info',
-      title: `Đã hủy lớp ${enrollmentToCancel.className}`,
-      description: 'Các buổi học sắp tới đã được gỡ khỏi lịch của bạn (không hoàn tiền).',
-    })
-    setEnrollmentToCancel(null)
+  }
+
+  // A failed read is never shown as an empty schedule. Data that did load stays on screen next to the warning.
+  const failedReads = [
+    portalReadStatus.schedule === 'error' ? 'lịch học' : null,
+    portalReadStatus.orders === 'error' ? 'đơn chờ thanh toán' : null,
+    portalReadStatus.dashboard === 'error' ? 'thông báo lớp bị hủy' : null,
+  ].filter((item): item is string => item !== null)
+  const hasScheduleData = sessions.length > 0 || enrollments.length > 0 || orders.length > 0
+  const readErrorPanel =
+    failedReads.length > 0 ? (
+      <LoadErrorState
+        title={`Chưa tải được ${failedReads.join(', ')}`}
+        message={
+          hasScheduleData
+            ? 'Dữ liệu bên dưới có thể chưa phải bản mới nhất. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
+            : 'Không tải được dữ liệu từ máy chủ nên chưa thể hiển thị. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
+        }
+        isRetrying={isLoadingPortalData}
+        onRetry={() => void refreshPortalData()}
+      />
+    ) : null
+
+  if (!hasScheduleData && portalReadStatus.schedule !== 'ready') {
+    return (
+      <MemberPortalLayout
+        activeNav="schedule"
+        title="Lịch Học Của Tôi"
+        subtitle=""
+        onNavigate={onNavigate}
+        onLoggedOut={onLoggedOut}
+      >
+        {portalReadStatus.schedule === 'error' ? (
+          readErrorPanel
+        ) : (
+          <p role="status" className="font-sans text-[14px] text-text-secondary">
+            Đang tải lịch học...
+          </p>
+        )}
+      </MemberPortalLayout>
+    )
   }
 
   return (
@@ -248,13 +328,45 @@ export function MySchedulePage({
         <InlineBanner
           variant="warning"
           title={`Lớp ${pendingCancelledChoice.className} đã bị trung tâm hủy — Cần chọn phương án`}
-          description={`Đã thanh toán ${formatVnd(pendingCancelledChoice.paidAmountVnd)} · Còn ${pendingCancelledChoice.daysLeftToChoose} ngày để chọn Hoàn tiền 100% hoặc Chuyển lớp.`}
+          description={`${
+            pendingCancelledChoice.paidAmountVnd !== null
+              ? `Đã thanh toán ${formatVnd(pendingCancelledChoice.paidAmountVnd)} · `
+              : ''
+          }${
+            pendingCancelledChoice.daysLeftToChoose !== null
+              ? `Còn ${pendingCancelledChoice.daysLeftToChoose} ngày để chọn`
+              : 'Hãy chọn'
+          } Hoàn tiền hoặc Chuyển lớp.`}
           actionLabel="CHỌN PHƯƠNG ÁN NGAY"
           onAction={() =>
             onNavigate(ROUTES.MEMBER.CANCELLED_CHOICE, { noticeId: pendingCancelledChoice.id })
           }
         />
       ) : null}
+
+      {scheduleStatus === 'error' && cancelOutcomes.length > 0 ? (
+        <section
+          role="alert"
+          className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="font-sans text-[14px] font-semibold text-amber-200">Chưa làm mới được lịch học</p>
+            <p className="font-sans text-[13px] text-amber-100/80">
+              Yêu cầu hủy đăng ký đã được máy chủ ghi nhận, bạn không cần hủy lại. Lịch bên dưới có thể chưa phản ánh đầy đủ.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isLoadingPortalData}
+            onClick={() => void refreshPortalData()}
+          >
+            {isLoadingPortalData ? 'ĐANG TẢI...' : 'LÀM MỚI LỊCH'}
+          </Button>
+        </section>
+      ) : (
+        readErrorPanel
+      )}
 
       {/* Top Control Bar (Figma 150:66) */}
       <section className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md lg:flex-row lg:items-center">
@@ -479,7 +591,7 @@ export function MySchedulePage({
                         </p>
                         <p className="font-sans text-[12px] tabular-nums text-text-secondary">
                           {formatDateVn(session.dateIso)} · {session.startTime}–{session.endTime} ·{' '}
-                          {session.roomName} · Coach {session.coachName}
+                          {session.roomName} · {formatCoachLabel(session.coachName)}
                         </p>
                       </div>
                     </div>
@@ -518,15 +630,47 @@ export function MySchedulePage({
       <section className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-[16px] font-semibold tracking-[-0.01em] text-text-primary">
-            Lớp học đã đăng ký ({enrollments.filter((e) => e.status === 'Enrolled').length})
+            Lớp học đã đăng ký ({visibleEnrollments.filter((e) => e.status === 'Enrolled').length})
           </h2>
           <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-            Hủy trước khai giảng · Không hoàn tiền
+            Chỉ hủy được trước khai giảng
           </span>
         </div>
 
+        <details className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5">
+          <summary className="cursor-pointer font-sans text-[13px] font-medium text-text-primary">
+            Chính sách hoàn tiền khi hủy đăng ký
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 font-sans text-[12.5px] leading-[1.6] text-text-secondary">
+            {CANCEL_REFUND_POLICY_LINES.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
+
+        {cancelOutcomes.length > 0 && (
+          <ul aria-label="Kết quả hủy đăng ký" className="flex flex-col gap-2">
+            {cancelOutcomes.map((item) => (
+              <li
+                key={item.enrollmentId}
+                className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center"
+              >
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <p className="font-sans text-[14px] font-semibold text-text-primary">{item.className}</p>
+                  <p className="font-sans text-[12px] text-text-secondary">{item.description}</p>
+                </div>
+                <StatusDot
+                  tone={item.tone === 'neutral' ? 'muted' : item.tone}
+                  label={item.label}
+                  className="shrink-0 whitespace-nowrap"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="flex flex-col gap-2.5">
-          {enrollments.map((enrollment) => (
+          {visibleEnrollments.map((enrollment) => (
             <div
               key={enrollment.id}
               className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center"
@@ -672,7 +816,7 @@ export function MySchedulePage({
                 onClick={() => {
                   const classId = selectedSession.classId
                   setSelectedSessionId(null)
-                  onNavigate(ROUTES.MEMBER.MY_CLASSES, { classId })
+                  onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId })
                 }}
               >
                 Lớp của tôi
@@ -686,8 +830,9 @@ export function MySchedulePage({
         open={Boolean(enrollmentToCancel)}
         title={`Hủy đăng ký lớp ${enrollmentToCancel?.className ?? ''}?`}
         description="Khi xác nhận hủy, chỗ học của bạn sẽ được mở lại cho học viên khác và toàn bộ các buổi học sắp tới của lớp này sẽ bị xóa khỏi lịch cá nhân."
-        warningNote="Lưu ý chính sách: Học viên tự hủy trước ngày khai giảng sẽ KHÔNG ĐƯỢC HOÀN TIỀN. Bạn chỉ được hoàn tiền khi trung tâm hủy lớp."
-        confirmLabel="XÁC NHẬN HỦY (KHÔNG HOÀN TIỀN)"
+        warningNote="Chính sách hoàn tiền: nếu bạn đã thanh toán và hủy đủ sớm trước buổi học đầu tiên (theo thời hạn trung tâm cấu hình, mặc định 24 giờ), đăng ký chuyển sang Chờ hoàn tiền và được hoàn 100%. Hủy sát giờ hơn hoặc lớp miễn phí thì không được hoàn tiền."
+        confirmLabel={cancelBusy ? 'ĐANG HỦY...' : 'XÁC NHẬN HỦY ĐĂNG KÝ'}
+        busy={cancelBusy}
         onConfirm={handleConfirmCancelEnrollment}
         onCancel={() => setEnrollmentToCancel(null)}
       />
