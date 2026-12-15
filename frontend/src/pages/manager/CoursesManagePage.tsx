@@ -51,14 +51,13 @@ function CourseEditDialog({ courseId, ...props }: CourseFormProps & { courseId: 
   const load = useCallback((signal: AbortSignal) => getCourse(courseId, signal), [courseId])
   return (
     <CatalogRecordDialog title="Sửa khóa học" load={load} onClose={props.onClose} onOutdated={props.onOutdated}>
-      {(course, reload) => <CourseForm course={course} onReload={reload} {...props} />}
+      {(course) => <CourseForm course={course} {...props} />}
     </CatalogRecordDialog>
   )
 }
 
-function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onClose, onSaved, onOutdated }: CourseFormProps & {
+function CourseForm({ course, sports, sportsError, onRetrySports, onClose, onSaved, onOutdated }: CourseFormProps & {
   course?: CourseDto
-  onReload?: () => void
 }) {
   const [stale, setStale] = useState(false)
   const [draft, setDraft] = useState<CourseDraft>({
@@ -115,7 +114,7 @@ function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onCl
     <ManagementDialog title={course ? 'Sửa khóa học' : 'Tạo khóa học'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
-        {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
+        {stale && <CatalogStaleRecord />}
         {sportsError && (
           <InlineBanner variant="error" title="Không tải được danh sách môn" description={sportsError}
             actionLabel="Thử lại" onAction={onRetrySports} />

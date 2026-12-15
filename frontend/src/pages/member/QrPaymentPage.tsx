@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { motion } from 'motion/react'
 import { VietQrFrame } from '@/components/domain/VietQrFrame'
+import { ORDER_STATUS_META } from '@/utils/enumLabels'
 import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -633,7 +634,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             <span className="font-display text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
-            <StatusDot tone="danger" label="CẦN XỬ LÝ BẤT THƯỜNG" />
+            <StatusDot tone="danger" label={ORDER_STATUS_META.NEEDS_REVIEW.label} />
           </div>
 
           <div className="flex flex-col gap-1.5">

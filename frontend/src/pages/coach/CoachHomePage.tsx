@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BarChart3,
@@ -338,7 +339,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               type="button"
               variant="secondary"
               isLoading={isLoading}
-              loadingText="Đang tải lại..."
+              loadingText="Đang thử lại..."
               onClick={() => {
                 void loadClasses()
               }}
@@ -494,18 +495,6 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                 </span>
               </div>
 
-              <Button
-                type="button"
-                variant="secondary"
-                isLoading={isLoading}
-                loadingText="Đang tải..."
-                onClick={() => {
-                  void loadClasses()
-                }}
-              >
-                <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Làm mới</span>
-              </Button>
             </div>
 
             {classes.length === 0 ? (
@@ -518,114 +507,118 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-white/[0.06]">
-                {classes.map((cls) => {
-                  const theme = getSportTheme(cls.sportName ?? '')
-                  const statusInfo = formatClassStatusLabel(cls.status)
-                  const enrolledCount = cls.roster.filter(
-                    (r) => (r.status ?? '').toUpperCase() !== 'CANCELLED',
-                  ).length
-                  const { roomSummary, nextSessionLabel, activeSessionCount } =
-                    summarizeClassSchedule(cls, todayIso)
-                  const classIdStr = String(cls.id)
+              <PaginatedRows rows={classes}>
+                {(pageRows) => (
+                  <ul className="divide-y divide-white/[0.06]">
+                    {pageRows.map((cls) => {
+                      const theme = getSportTheme(cls.sportName ?? '')
+                      const statusInfo = formatClassStatusLabel(cls.status)
+                      const enrolledCount = cls.roster.filter(
+                        (r) => (r.status ?? '').toUpperCase() !== 'CANCELLED',
+                      ).length
+                      const { roomSummary, nextSessionLabel, activeSessionCount } =
+                        summarizeClassSchedule(cls, todayIso)
+                      const classIdStr = String(cls.id)
 
-                  return (
-                    <li
-                      key={cls.id}
-                      className="group relative flex flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-white/[0.025] lg:flex-row lg:items-center"
-                    >
-                      {/* Sport accent bar */}
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'absolute bottom-3 left-2 top-3 w-[3px] rounded-full',
-                          theme.bar,
-                        )}
-                      />
-
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-display text-[15px] font-bold text-text-primary">
-                            {cls.name}
-                          </h3>
-                          {cls.sportName && (
-                            <span
-                              className={cn(
-                                'font-sans text-[12px] font-medium',
-                                theme.metaText,
-                              )}
-                            >
-                              {cls.sportName}
-                            </span>
-                          )}
+                      return (
+                        <li
+                          key={cls.id}
+                          className="group relative flex flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-white/[0.025] lg:flex-row lg:items-center"
+                        >
+                          {/* Sport accent bar */}
                           <span
+                            aria-hidden="true"
                             className={cn(
-                              'rounded border px-1.5 py-0.5 font-sans text-[11px] font-medium',
-                              statusInfo.className,
+                              'absolute bottom-3 left-2 top-3 w-[3px] rounded-full',
+                              theme.bar,
                             )}
-                          >
-                            {statusInfo.label}
-                          </span>
-                        </div>
+                          />
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[12px] text-text-muted">
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
-                            <span>{roomSummary}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 tabular-nums">
-                            <Users aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
-                            <span>{enrolledCount} học viên</span>
-                          </span>
-                          <span className="tabular-nums">
-                            {activeSessionCount} buổi
-                            {cls.startDate && cls.endDate
-                              ? ` · ${formatDateVn(cls.startDate).slice(0, 5)}–${formatDateVn(cls.endDate).slice(0, 5)}`
-                              : ''}
-                          </span>
-                          {nextSessionLabel && (
-                            <span className="tabular-nums text-text-secondary">
-                              Buổi kế: {nextSessionLabel}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-display text-[15px] font-bold text-text-primary">
+                                {cls.name}
+                              </h3>
+                              {cls.sportName && (
+                                <span
+                                  className={cn(
+                                    'font-sans text-[12px] font-medium',
+                                    theme.metaText,
+                                  )}
+                                >
+                                  {cls.sportName}
+                                </span>
+                              )}
+                              <span
+                                className={cn(
+                                  'rounded border px-1.5 py-0.5 font-sans text-[11px] font-medium',
+                                  statusInfo.className,
+                                )}
+                              >
+                                {statusInfo.label}
+                              </span>
+                            </div>
 
-                      <div className="flex flex-wrap items-center gap-2 pl-3 lg:shrink-0 lg:pl-0">
-                        <Button
-                          type="button"
-                          variant="primary"
-                          onClick={() =>
-                            onNavigate(ROUTES.COACH.SESSIONS, { classId: classIdStr })
-                          }
-                        >
-                          Điểm danh
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() =>
-                            onNavigate(ROUTES.COACH.PLANS, { classId: classIdStr })
-                          }
-                        >
-                          Kế hoạch
-                        </Button>
-                        {routeAllowed(ROUTES.COACH.MEMBER_PROFILE) && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() =>
-                              onNavigate(ROUTES.COACH.MEMBER_PROFILE, { classId: classIdStr })
-                            }
-                          >
-                            Hồ sơ HV
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[12px] text-text-muted">
+                              <span className="inline-flex items-center gap-1.5">
+                                <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
+                                <span>{roomSummary}</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                                <Users aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
+                                <span>{enrolledCount} học viên</span>
+                              </span>
+                              <span className="tabular-nums">
+                                {activeSessionCount} buổi
+                                {cls.startDate && cls.endDate
+                                  ? ` · ${formatDateVn(cls.startDate).slice(0, 5)}–${formatDateVn(cls.endDate).slice(0, 5)}`
+                                  : ''}
+                              </span>
+                              {nextSessionLabel && (
+                                <span className="tabular-nums text-text-secondary">
+                                  Buổi kế: {nextSessionLabel}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pl-3 lg:shrink-0 lg:pl-0">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              onClick={() =>
+                                onNavigate(ROUTES.COACH.SESSIONS, { classId: classIdStr })
+                              }
+                            >
+                              Điểm danh
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() =>
+                                onNavigate(ROUTES.COACH.PLANS, { classId: classIdStr })
+                              }
+                            >
+                              Kế hoạch
+                            </Button>
+                            {routeAllowed(ROUTES.COACH.MEMBER_PROFILE) && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() =>
+                                  onNavigate(ROUTES.COACH.MEMBER_PROFILE, { classId: classIdStr })
+                                }
+                              >
+                                Hồ sơ HV
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </PaginatedRows>
             )}
           </section>
         </motion.div>

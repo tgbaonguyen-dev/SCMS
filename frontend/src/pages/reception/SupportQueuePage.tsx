@@ -375,14 +375,7 @@ export function SupportQueuePage() {
 
   return (
     <>
-      <ManagementHeading
-        title="Hàng Đợi Phiếu Hỗ Trợ"
-        action={
-          <Button variant="secondary" onClick={refresh}>
-            Làm mới
-          </Button>
-        }
-      />
+      <ManagementHeading title="Hàng Đợi Phiếu Hỗ Trợ" />
       <div className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}>
         <div className="flex flex-wrap gap-3">
           <Select
@@ -485,7 +478,7 @@ export function SupportQueuePage() {
                   )
                 })}
               </ul>
-              {(page > 1 || data.totalCount > MANAGEMENT_PAGE_SIZE) && (
+              {(page > 1 || data.totalCount > 0) && (
                 <ManagementPagination
                   page={page}
                   totalCount={data.totalCount}

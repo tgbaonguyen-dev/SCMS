@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
@@ -222,13 +223,14 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
 
       {/* Membership History & Adjustments Table */}
       <motion.section
+        aria-labelledby="membership-history-heading"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
         className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-5 backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+          <h2 id="membership-history-heading" className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
             {env.useMockApi ? 'Lịch sử gói & cộng bù ngày' : 'Lịch sử gói'}
           </h2>
           {!env.useMockApi && (
@@ -243,42 +245,46 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           </p>
         )}
 
-        <div className="divide-y divide-dashed divide-white/[0.08]">
-          {membershipHistory.map((item) => {
-            const statusDisplay = getStatusDisplay(item.status)
-            // The stored status is shown as returned; date validity is stated separately.
-            const isPastEndDate =
-              !env.useMockApi &&
-              OPEN_STATUSES.includes(item.status) &&
-              Boolean(item.endDateIso) &&
-              (item.endDateIso ?? '') < todayInVietnamIso()
-            return (
-              <div
-                key={item.id}
-                className="grid grid-cols-1 gap-2 py-3.5 font-sans text-[13px] sm:grid-cols-12 sm:items-center"
-              >
-                <span className="font-medium text-text-primary sm:col-span-4">{item.title}</span>
-                <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
-                  {item.periodLabel}
-                </span>
-                <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
-                  {formatVnd(item.amountVnd)}
-                  {item.paymentNote && ` (${item.paymentNote})`}
-                </span>
-                <span
-                  className={`whitespace-nowrap font-semibold sm:col-span-2 sm:text-right ${
-                    isPastEndDate ? 'text-text-muted' : statusDisplay.colorClass
-                  }`}
-                >
-                  {statusDisplay.label}
-                  {isPastEndDate && (
-                    <span className="block font-medium text-status-warning">Đã quá ngày hết hạn</span>
-                  )}
-                </span>
-              </div>
-            )
-          })}
-        </div>
+        <PaginatedRows rows={membershipHistory}>
+          {(pageRows) => (
+            <div className="divide-y divide-dashed divide-white/[0.08]">
+              {pageRows.map((item) => {
+                const statusDisplay = getStatusDisplay(item.status)
+                // The stored status is shown as returned; date validity is stated separately.
+                const isPastEndDate =
+                  !env.useMockApi &&
+                  OPEN_STATUSES.includes(item.status) &&
+                  Boolean(item.endDateIso) &&
+                  (item.endDateIso ?? '') < todayInVietnamIso()
+                return (
+                  <div
+                    key={item.id}
+                    className="grid grid-cols-1 gap-2 py-3.5 font-sans text-[13px] sm:grid-cols-12 sm:items-center"
+                  >
+                    <span className="font-medium text-text-primary sm:col-span-4">{item.title}</span>
+                    <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
+                      {item.periodLabel}
+                    </span>
+                    <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
+                      {formatVnd(item.amountVnd)}
+                      {item.paymentNote && ` (${item.paymentNote})`}
+                    </span>
+                    <span
+                      className={`whitespace-nowrap font-semibold sm:col-span-2 sm:text-right ${
+                        isPastEndDate ? 'text-text-muted' : statusDisplay.colorClass
+                      }`}
+                    >
+                      {statusDisplay.label}
+                      {isPastEndDate && (
+                        <span className="block font-medium text-status-warning">Đã quá ngày hết hạn</span>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </PaginatedRows>
       </motion.section>
       </>
       )}

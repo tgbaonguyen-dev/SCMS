@@ -2337,7 +2337,7 @@ export function CoachAiRecommendationPage({
                   })
                 }
               >
-                {historyMoreError ? 'Thử tải lại trang tiếp theo' : `Tải thêm (${Math.max(historyTotal - historyItems.length, 0)} gợi ý nữa)`}
+                {`Tải thêm (${Math.max(historyTotal - historyItems.length, 0)} gợi ý nữa)`}
               </Button>
             </div>
           )}

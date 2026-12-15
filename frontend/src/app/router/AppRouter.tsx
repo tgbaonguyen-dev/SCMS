@@ -52,9 +52,6 @@ const CoachMemberProfilePage = lazy(() =>
     default: m.CoachMemberProfilePage,
   })),
 )
-const CoachProfilePage = lazy(() =>
-  import('@/pages/coach/CoachProfilePage').then((m) => ({ default: m.CoachProfilePage })),
-)
 const CoachTrainingPlansPage = lazy(() =>
   import('@/pages/coach/CoachTrainingPlansPage').then((m) => ({
     default: m.CoachTrainingPlansPage,
@@ -337,14 +334,13 @@ export function AppRouter() {
       [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên | SCMS',
-      [ROUTES.COACH.PROFILE]: 'Kinetra — Hồ sơ Huấn luyện viên | SCMS',
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI | SCMS',
       [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
-      [ROUTES.RECEPTION.COUNTER]: 'Kinetra — Phục vụ tại quầy | SCMS',
+      [ROUTES.RECEPTION.COUNTER]: 'Kinetra — Đăng ký học viên mới | SCMS',
       [ROUTES.RECEPTION.ATTENDANCE]: 'Kinetra — Điểm danh hộ buổi học | SCMS',
       [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy | SCMS',
-      [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Khoản tiền bất thường & Hoàn tiền | SCMS',
+      [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Đối soát | SCMS',
       [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày | SCMS',
       [ROUTES.MANAGER.MEMBERSHIP_PLANS]: 'Kinetra — Gói thành viên | SCMS',
       [ROUTES.MANAGER.HOME]: 'Kinetra — Tổng quan Quản lý | SCMS',
@@ -354,15 +350,15 @@ export function AppRouter() {
       [ROUTES.MANAGER.ROOMS]: 'Kinetra — Quản lý phòng tập | SCMS',
       [ROUTES.MANAGER.EQUIPMENT]: 'Kinetra — Danh mục thiết bị | SCMS',
       [ROUTES.MANAGER.COURSES]: 'Kinetra — Khóa học & đề cương | SCMS',
-      [ROUTES.MANAGER.ROOM_CLOSURES]: 'Kinetra — Chặn phòng tập | SCMS',
+      [ROUTES.MANAGER.ROOM_CLOSURES]: 'Kinetra — Khóa phòng tập | SCMS',
       [ROUTES.MANAGER.HOLIDAY_CLOSURES]: 'Kinetra — Ngày nghỉ lễ | SCMS',
       [ROUTES.MANAGER.PERMISSIONS]: 'Kinetra — Phân quyền vai trò | SCMS',
       [ROUTES.MANAGER.REVIEWS]: 'Kinetra — Quản lý đánh giá lớp & HLV | SCMS',
       [ROUTES.MANAGER.CLASSES]: 'Kinetra — Quản lý lớp học | SCMS',
       [ROUTES.MANAGER.CLASS_NEW]: 'Kinetra — Tạo lớp học | SCMS',
       [ROUTES.MANAGER.SCHEDULE]: 'Kinetra — Lịch trung tâm | SCMS',
-      [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
-      [ROUTES.MANAGER.NEEDS_ACTION]: 'Kinetra — Đơn cần xử lý & Hoàn tiền | SCMS',
+      [ROUTES.MANAGER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch & hoàn tiền | SCMS',
+      [ROUTES.MANAGER.NEEDS_ACTION]: 'Kinetra — Đối soát | SCMS',
       [ROUTES.MANAGER.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.RECEPTION.REPORTS]: 'Kinetra — Báo cáo Lễ tân | SCMS',
@@ -609,7 +605,9 @@ export function AppRouter() {
       return (
         <MySchedulePage
           initialTab={
-            routeState.tab === 'pending' || routeState.tab === 'month' ? routeState.tab : 'week'
+            routeState.tab === 'month' || routeState.tab === 'list' || routeState.tab === 'pending'
+              ? routeState.tab
+              : 'week'
           }
           onNavigate={navigate}
           onLoggedOut={handleLoggedOut}
@@ -709,7 +707,6 @@ export function AppRouter() {
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
     case ROUTES.COACH.MEMBER_PROFILE:
-    case ROUTES.COACH.PROFILE:
     case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
       const staffRoute = internalRoutes.find((route) => route.path === routePath)
@@ -735,7 +732,7 @@ export function AppRouter() {
       } else if (pathname === ROUTES.MANAGER.MEMBERS) {
         content = <MembersManagementPage />
       } else if (pathname === ROUTES.RECEPTION.COUNTER) {
-        content = <CounterPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+        content = <CounterPage key={window.location.search} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.RECEPTION.ORDERS && routeState.orderId) {
         content = <DeskOrderDetail key={routeState.orderId} id={routeState.orderId}
           onNavigate={navigate} onLoggedOut={handleLoggedOut} />
@@ -750,6 +747,7 @@ export function AppRouter() {
       } else if (pathname === ROUTES.RECEPTION.NEEDS_ACTION || pathname === ROUTES.MANAGER.NEEDS_ACTION) {
         content = (
           <ReceptionNeedsActionPage
+            showRefundHistory={pathname === ROUTES.RECEPTION.NEEDS_ACTION}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -789,8 +787,6 @@ export function AppRouter() {
             onLoggedOut={handleLoggedOut}
           />
         )
-      } else if (pathname === ROUTES.COACH.PROFILE) {
-        content = <CoachProfilePage key={session.signInId} userId={session.user.id} />
       } else if (pathname === ROUTES.COACH.MEMBER_PROFILE) {
         content = (
           <CoachMemberProfilePage
@@ -819,6 +815,9 @@ export function AppRouter() {
       } else if (pathname === ROUTES.MANAGER.HOME) {
         content = (
           <ManagerDashboardPage
+            showOccupancy={routeState.view === 'class-occupancy'}
+            membershipView={routeState.view === 'active-memberships' || routeState.view === 'purchased-memberships'
+              ? routeState.view : undefined}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -833,6 +832,8 @@ export function AppRouter() {
             : 'members'
         content = (
           <ManagerReportsPage
+            key={`${initialTab}-${routeState.range ?? ''}`}
+            initialRange={routeState.range}
             initialTab={initialTab}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}

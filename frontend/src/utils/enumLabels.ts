@@ -119,7 +119,7 @@ export const ORDER_STATUS_META: Record<string, EnumMeta> = {
   PAID: { label: 'Đã thanh toán', tone: 'success' },
   EXPIRED: { label: 'Hết hạn', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
-  NEEDS_REVIEW: { label: 'Cần xử lý', tone: 'orange' },
+  NEEDS_REVIEW: { label: 'Chờ đối soát', tone: 'orange' },
   RESOLVED: { label: 'Đã xử lý', tone: 'info' },
 }
 
@@ -208,8 +208,8 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
   const map: Record<string, string> = {
     ORDER_PAID: 'Thanh toán thành công',
     ORDER_EXPIRED: 'Đơn hết hạn',
-    ORDER_NEEDS_REVIEW: 'Cần xử lý',
-    NEEDS_REVIEW: 'Cần xử lý',
+    ORDER_NEEDS_REVIEW: ORDER_STATUS_META.NEEDS_REVIEW.label,
+    NEEDS_REVIEW: ORDER_STATUS_META.NEEDS_REVIEW.label,
     PAYMENT_SUCCESS: 'Thanh toán thành công',
     PAYMENT_ANOMALY: 'Cần đối soát',
     MEMBERSHIP_EXPIRING: 'Sắp hết hạn gói',

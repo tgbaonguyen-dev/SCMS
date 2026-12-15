@@ -179,7 +179,7 @@ export function MembershipPlansManagePage() {
             )
           })}
         </div>
-        {(page > 1 || data.totalCount > MANAGEMENT_PAGE_SIZE) &&
+        {(page > 1 || data.totalCount > 0) &&
           <ManagementPagination page={page} totalCount={data.totalCount} onPage={setPage} />}
       </>}
       {action &&

@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { AddSession } from '@/features/scheduling/components/AddSession'
 import { useCallback, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -198,36 +199,40 @@ function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenPro
   const headers = ['Học viên', 'Giới tính & tuổi', 'Mục tiêu tập luyện', ...(showHealth ? ['Lưu ý sức khỏe'] : []),
     ...(onOpenProfile ? ['Đào tạo'] : [])]
   return (
-    <ManagementTable label="Học viên đã thanh toán" headers={headers}>
-      {record.roster.length ? record.roster.map((item) => (
-        <tr key={item.enrollmentId} className={managementRow}>
-          <td className={managementCell}>
-            <span className="block font-semibold text-text-primary">{item.memberName}</span>
-            <span className="block font-mono text-xs tabular-nums text-text-muted">{item.memberCode}</span>
-          </td>
-          <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
-            {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
-          </td>
-          <td className={managementCell}><span className="block max-w-[260px] break-words">{item.trainingGoal || '—'}</span></td>
-          {showHealth && (
-            <td className={managementCell}>
-              <span className="block max-w-[260px] break-words">
-                {item.injuryNote || (item.hasHealthFlag ? 'Có lưu ý sức khỏe' : '—')}
-              </span>
-            </td>
+    <PaginatedRows rows={record.roster}>
+      {(pageRows) => (
+        <ManagementTable label="Học viên đã thanh toán" headers={headers}>
+          {record.roster.length ? pageRows.map((item) => (
+            <tr key={item.enrollmentId} className={managementRow}>
+              <td className={managementCell}>
+                <span className="block font-semibold text-text-primary">{item.memberName}</span>
+                <span className="block font-mono text-xs tabular-nums text-text-muted">{item.memberCode}</span>
+              </td>
+              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
+                {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
+              </td>
+              <td className={managementCell}><span className="block max-w-[260px] break-words">{item.trainingGoal || '—'}</span></td>
+              {showHealth && (
+                <td className={managementCell}>
+                  <span className="block max-w-[260px] break-words">
+                    {item.injuryNote || (item.hasHealthFlag ? 'Có lưu ý sức khỏe' : '—')}
+                  </span>
+                </td>
+              )}
+              {onOpenProfile && (
+                <td className={managementCell}>
+                  <Button variant="secondary" className="whitespace-nowrap" aria-label={`Hồ sơ tập luyện của ${item.memberName}`}
+                    onClick={() => onOpenProfile(item.memberId)}>
+                    Hồ sơ
+                  </Button>
+                </td>
+              )}
+            </tr>
+          )) : (
+            <tr className={managementRow}><td colSpan={headers.length} className="px-4 py-8">Chưa có học viên đã thanh toán.</td></tr>
           )}
-          {onOpenProfile && (
-            <td className={managementCell}>
-              <Button variant="secondary" className="whitespace-nowrap" aria-label={`Hồ sơ tập luyện của ${item.memberName}`}
-                onClick={() => onOpenProfile(item.memberId)}>
-                Hồ sơ
-              </Button>
-            </td>
-          )}
-        </tr>
-      )) : (
-        <tr className={managementRow}><td colSpan={headers.length} className="px-4 py-8">Chưa có học viên đã thanh toán.</td></tr>
+        </ManagementTable>
       )}
-    </ManagementTable>
+    </PaginatedRows>
   )
 }

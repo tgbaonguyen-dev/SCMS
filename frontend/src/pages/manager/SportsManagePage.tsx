@@ -50,14 +50,13 @@ function SportEditDialog({ sportId, ...props }: SportFormProps & { sportId: numb
   const load = useCallback((signal: AbortSignal) => getSport(sportId, signal), [sportId])
   return (
     <CatalogRecordDialog title="Sửa môn học" load={load} onClose={props.onClose} onOutdated={props.onOutdated}>
-      {(sport, reload) => <SportForm sport={sport} onReload={reload} {...props} />}
+      {(sport) => <SportForm sport={sport} {...props} />}
     </CatalogRecordDialog>
   )
 }
 
-function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormProps & {
+function SportForm({ sport, onClose, onSaved, onOutdated }: SportFormProps & {
   sport?: SportDto
-  onReload?: () => void
 }) {
   const [stale, setStale] = useState(false)
   const [draft, setDraft] = useState<SportDraft>({
@@ -125,7 +124,7 @@ function SportForm({ sport, onReload, onClose, onSaved, onOutdated }: SportFormP
     <ManagementDialog title={sport ? 'Sửa môn học' : 'Thêm môn học'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
-        {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
+        {stale && <CatalogStaleRecord />}
         <TextField label="Tên môn học" required value={draft.name} maxLength={150} error={errors.name}
           onChange={(event) => set({ name: event.target.value })} />
         <CatalogField label="Mô tả" error={errors.description}>

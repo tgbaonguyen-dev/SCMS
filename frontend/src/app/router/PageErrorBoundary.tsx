@@ -39,8 +39,7 @@ export class PageErrorBoundary extends Component<
   render() {
     const { status } = this.state
     if (status) {
-      return <ErrorPage status={status} onNavigate={this.navigate}
-        onRetry={status === 500 ? () => window.location.reload() : undefined} />
+      return <ErrorPage status={status} onNavigate={this.navigate} />
     }
     return this.props.children
   }

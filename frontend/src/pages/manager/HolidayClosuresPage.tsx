@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import type { RoomListItemDto } from '@/features/catalog/types/catalog.types'
 import { planComplete } from '@/features/catalog/schemas/closurePlan'
 import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
@@ -311,83 +312,87 @@ export function HolidayClosuresPage() {
 
       <CatalogWriteError message={write.error} />
 
-      <ManagementTable
-        label="Danh sách ngày nghỉ lễ"
-        headers={columns}
-        busy={holidaysQuery.resource.status === 'loading'}
-      >
-        {holidays && holidays.length > 0 ? (
-          holidays.map((holiday) => (
-            <tr key={holiday.id} className={managementRow}>
-              <td className={`${managementCell} whitespace-nowrap`}>
-                <span className="font-semibold text-text-primary">{holiday.name}</span>
-              </td>
-              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
-                {holiday.startDate === holiday.endDate
-                  ? formatDateVn(holiday.startDate)
-                  : `${formatDateVn(holiday.startDate)} – ${formatDateVn(holiday.endDate)}`}
-              </td>
-              <td className={`${managementCell} whitespace-nowrap`}>
-                {holiday.pendingAffectedSessionCount > 0 ? (
-                  <StatusDot
-                    tone="warning"
-                    textClassName="whitespace-nowrap"
-                    label={`Cần xử lý ${holiday.pendingAffectedSessionCount} buổi`}
-                  />
-                ) : (
-                  <StatusDot tone="success" textClassName="whitespace-nowrap" label="Không có buổi trùng" />
-                )}
-              </td>
-              <td className={`${managementCell} whitespace-nowrap text-right`}>
-                <TableActionGroup>
-                  <TableIconAction
-                    label={
-                      holiday.pendingAffectedSessionCount > 0
-                        ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
-                        : 'Buổi ảnh hưởng'
-                    }
-                    aria-label={
-                      holiday.pendingAffectedSessionCount > 0
-                        ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
-                        : 'Buổi ảnh hưởng'
-                    }
-                    tone={holiday.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
-                    icon={<Eye className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => setResolving(holiday)}
-                  />
-                  <TableIconAction
-                    label={`Sửa ngày lễ ${holiday.name}`}
-                    aria-label={`Sửa ngày lễ ${holiday.name}`}
-                    icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-                    data-testid={`edit-closure-${holiday.id}`} onClick={() => setEditing({ open: true, holiday })}
-                  />
-                  <TableIconAction
-                    label={`Xóa ngày lễ ${holiday.name}`}
-                    aria-label={`Xóa ngày lễ ${holiday.name}`}
-                    tone="danger"
-                    disabled={write.pending}
-                    icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                    data-testid={`remove-closure-${holiday.id}`} onClick={() => setDeleting(holiday)}
-                  />
-                </TableActionGroup>
-              </td>
-            </tr>
-          ))
-        ) : (
-          <ManagementTableState
-            columns={columns.length}
-            resource={holidaysQuery.resource}
-            unavailable="Danh sách ngày nghỉ lễ chưa khả dụng."
-            onRetry={holidaysQuery.retry}
-            empty={
-              selectedYear
-                ? `Chưa có ngày nghỉ lễ nào trong năm ${selectedYear}.`
-                : 'Chưa có ngày nghỉ lễ nào.'
-            }
-            onClear={selectedYear ? () => setSelectedYear(undefined) : undefined}
-          />
+      <PaginatedRows key={selectedYear} rows={holidays ?? []}>
+        {(pageRows) => (
+          <ManagementTable
+            label="Danh sách ngày nghỉ lễ"
+            headers={columns}
+            busy={holidaysQuery.resource.status === 'loading'}
+          >
+            {holidays && holidays.length > 0 ? (
+              pageRows.map((holiday) => (
+                <tr key={holiday.id} className={managementRow}>
+                  <td className={`${managementCell} whitespace-nowrap`}>
+                    <span className="font-semibold text-text-primary">{holiday.name}</span>
+                  </td>
+                  <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
+                    {holiday.startDate === holiday.endDate
+                      ? formatDateVn(holiday.startDate)
+                      : `${formatDateVn(holiday.startDate)} – ${formatDateVn(holiday.endDate)}`}
+                  </td>
+                  <td className={`${managementCell} whitespace-nowrap`}>
+                    {holiday.pendingAffectedSessionCount > 0 ? (
+                      <StatusDot
+                        tone="warning"
+                        textClassName="whitespace-nowrap"
+                        label={`Cần xử lý ${holiday.pendingAffectedSessionCount} buổi`}
+                      />
+                    ) : (
+                      <StatusDot tone="success" textClassName="whitespace-nowrap" label="Không có buổi trùng" />
+                    )}
+                  </td>
+                  <td className={`${managementCell} whitespace-nowrap text-right`}>
+                    <TableActionGroup>
+                      <TableIconAction
+                        label={
+                          holiday.pendingAffectedSessionCount > 0
+                            ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
+                            : 'Buổi ảnh hưởng'
+                        }
+                        aria-label={
+                          holiday.pendingAffectedSessionCount > 0
+                            ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
+                            : 'Buổi ảnh hưởng'
+                        }
+                        tone={holiday.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
+                        icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                        onClick={() => setResolving(holiday)}
+                      />
+                      <TableIconAction
+                        label={`Sửa ngày lễ ${holiday.name}`}
+                        aria-label={`Sửa ngày lễ ${holiday.name}`}
+                        icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                        data-testid={`edit-closure-${holiday.id}`} onClick={() => setEditing({ open: true, holiday })}
+                      />
+                      <TableIconAction
+                        label={`Xóa ngày lễ ${holiday.name}`}
+                        aria-label={`Xóa ngày lễ ${holiday.name}`}
+                        tone="danger"
+                        disabled={write.pending}
+                        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                        data-testid={`remove-closure-${holiday.id}`} onClick={() => setDeleting(holiday)}
+                      />
+                    </TableActionGroup>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <ManagementTableState
+                columns={columns.length}
+                resource={holidaysQuery.resource}
+                unavailable="Danh sách ngày nghỉ lễ chưa khả dụng."
+                onRetry={holidaysQuery.retry}
+                empty={
+                  selectedYear
+                    ? `Chưa có ngày nghỉ lễ nào trong năm ${selectedYear}.`
+                    : 'Chưa có ngày nghỉ lễ nào.'
+                }
+                onClear={selectedYear ? () => setSelectedYear(undefined) : undefined}
+              />
+            )}
+          </ManagementTable>
         )}
-      </ManagementTable>
+      </PaginatedRows>
 
       {editing.open && (
         <HolidayClosureFormDialog rooms={rooms}

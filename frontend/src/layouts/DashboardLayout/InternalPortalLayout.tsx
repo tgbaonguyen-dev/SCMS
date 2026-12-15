@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import coachPattern from '@/assets/images/coach-pattern-bg.png'
 import managerPattern from '@/assets/images/manager-pattern-bg.png'
 import receptionPattern from '@/assets/images/reception-pattern-bg.png'
-import { canAccessPortalRoute, internalRoutes, type StaffRole } from '@/config/portalAccess'
+import { canAccessPortalRoute, hasPermissionCode, internalRoutes, type StaffRole } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import { useLogout } from '@/features/auth/hooks/useLogout'
 import { USER_ROLE, type AuthUser, type LogoutReason } from '@/features/auth/types/auth.types'
@@ -42,8 +42,10 @@ export function InternalPortalLayout({ role, user, permissions, path, onNavigate
   for (const route of internalRoutes) {
     if (route.role !== role || !canAccessPortalRoute(route, user.role, permissions)) continue
     const group = groups.get(route.group) ?? { label: route.group, items: [] }
-    group.items.push({ id: route.path, label: route.label, active: path === route.path,
-      onClick: () => onNavigate(route.path) })
+    const counter = route.path === ROUTES.RECEPTION.COUNTER
+    const register = counter && hasPermissionCode(permissions, 'member.register')
+    group.items.push({ id: route.path, label: counter && !register ? 'Tìm Học Viên' : route.label, active: path === route.path,
+      onClick: () => onNavigate(register ? `${route.path}?register=1` : route.path) })
     groups.set(route.group, group)
   }
   if (canReportFacility) {

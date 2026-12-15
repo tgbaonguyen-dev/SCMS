@@ -16,7 +16,7 @@ const SUPPORT_TOPICS = [
   {
     tag: 'THANH TOÁN VIETQR',
     title: 'Chuyển khoản quá hạn 15 phút hoặc sai nội dung',
-    body: 'Hệ thống tự động đối soát. Nếu lớp còn chỗ, đơn vẫn được hoàn tất; nếu hết chỗ hoặc lệch số tiền, đơn chuyển sang trạng thái "Cần xử lý" để Lễ tân liên hệ hoàn tiền 100% hoặc chuyển lớp.',
+    body: 'Hệ thống tự động đối soát. Nếu lớp còn chỗ, đơn vẫn được hoàn tất; nếu hết chỗ hoặc lệch số tiền, đơn chuyển sang trạng thái "Chờ đối soát" để Lễ tân liên hệ hoàn tiền 100% hoặc chuyển lớp.',
   },
   {
     tag: 'LỚP HỌC & LỊCH TẬP',

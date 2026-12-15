@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
@@ -731,73 +732,28 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+        aria-label="Chỉ số lần đo gần nhất"
+        className="grid grid-cols-1 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md sm:grid-cols-2 xl:grid-cols-5"
       >
-        <div className="flex flex-col gap-1.5 px-6 py-5">
-          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
-            Cân nặng gần nhất
-          </span>
-          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-text-primary">
-            {latest?.weightKg !== undefined ? (
-              <AnimatedNumber value={latest.weightKg} decimals={1} suffix=" kg" />
-            ) : (
-              '—'
-            )}
-          </p>
-          <span className="font-sans text-[12px] tabular-nums text-text-muted">
-            {latest ? `Ngày ${formatDateVn(latest.measuredOn)} · ${latest.method}` : 'Chưa có dữ liệu'}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-1.5 px-6 py-5">
-          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
-            Chỉ số BMI (tự tính)
-          </span>
-          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-brand-orange">
-            {latest?.bmi !== undefined ? (
-              <AnimatedNumber value={latest.bmi} decimals={1} />
-            ) : (
-              '—'
-            )}
-          </p>
-          <span className="font-sans text-[12px] tabular-nums text-text-secondary">
-            {latest?.heightCm ? `Chiều cao ${latest.heightCm} cm` : 'Cần cân nặng + chiều cao'}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-1.5 px-6 py-5">
-          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
-            % Mỡ cơ thể
-          </span>
-          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-text-primary">
-            {latest?.bodyFatPct !== undefined ? (
-              <AnimatedNumber value={latest.bodyFatPct} decimals={1} suffix="%" />
-            ) : (
-              '—'
-            )}
-          </p>
-          <span className="font-sans text-[12px] tabular-nums text-text-secondary">
-            {latest?.skeletalMuscleKg ? `Cơ xương: ${latest.skeletalMuscleKg} kg` : 'Không bắt buộc'}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-1.5 px-6 py-5">
-          <span className="whitespace-nowrap font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
-            Tỷ lệ Eo / Hông (WHR)
-          </span>
-          <p className="whitespace-nowrap font-display text-[28px] font-bold tabular-nums text-text-primary">
-            {latest?.waistHipRatio !== undefined ? (
-              <AnimatedNumber value={latest.waistHipRatio} decimals={2} />
-            ) : (
-              '—'
-            )}
-          </p>
-          <span className="font-sans text-[12px] tabular-nums text-text-secondary">
-            {latest?.waistCm && latest?.hipCm
-              ? `Eo ${latest.waistCm} / Hông ${latest.hipCm} cm`
-              : 'Cần vòng eo + vòng hông'}
-          </span>
-        </div>
+        {[
+          { label: 'Cân nặng gần nhất', value: latest?.weightKg, decimals: 1, suffix: ' kg' },
+          { label: 'Chiều cao', value: latest?.heightCm, decimals: Number.isInteger(latest?.heightCm) ? 0 : 1, suffix: ' cm' },
+          { label: 'Chỉ số BMI', value: latest?.bmi, decimals: 1, highlight: true },
+          { label: '% Mỡ cơ thể', value: latest?.bodyFatPct, decimals: 1, suffix: '%' },
+          { label: 'Tỷ lệ Eo / Hông (WHR)', value: latest?.waistHipRatio, decimals: 2 },
+        ].map(({ label, value, decimals, suffix, highlight }) => (
+          <div
+            key={label}
+            className="flex flex-col gap-1.5 border-white/[0.06] px-6 py-5 not-first:border-t sm:even:border-l sm:nth-2:border-t-0 sm:last:col-span-2 xl:not-first:border-t-0 xl:not-first:border-l xl:last:col-span-1"
+          >
+            <span className={`font-sans text-[11px] font-semibold tracking-[0.06em] uppercase ${highlight ? 'text-brand-orange' : 'text-text-muted'}`}>
+              {label}
+            </span>
+            <p className={`whitespace-nowrap font-display text-[28px] font-bold tabular-nums ${highlight ? 'text-brand-orange' : 'text-text-primary'}`}>
+              {value !== undefined ? <AnimatedNumber value={value} decimals={decimals} suffix={suffix} /> : '—'}
+            </p>
+          </div>
+        ))}
       </motion.section>
 
       {/* Trend Chart + Add Button */}
@@ -1260,128 +1216,83 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
           </span>
         </div>
 
-        <div className="flex flex-col divide-y divide-white/[0.06]">
-          {sortedRecords.map((rec) => {
-            const editable = canModifyRecord(rec)
-            return (
-              <div
-                key={rec.id}
-                className="flex flex-col justify-between gap-3 py-4 lg:flex-row lg:items-center"
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-sans text-[14px] font-semibold tabular-nums text-brand-orange">
-                      {formatDateVn(rec.measuredOn)}
-                    </span>
-                    <span className="rounded-md border border-white/[0.09] bg-[#0b0d12] px-2 py-0.5 font-sans text-[11px] text-text-secondary">
-                      {rec.method}
-                    </span>
-                    <span className="font-sans text-[12px] text-text-muted">
-                      Người nhập: {rec.enteredByName}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1.5 font-sans text-[12px] tabular-nums">
-                    {rec.weightKg !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Cân nặng: <strong>{rec.weightKg} kg</strong>
-                      </span>
-                    )}
-                    {rec.heightCm !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Chiều cao: <strong>{rec.heightCm} cm</strong>
-                      </span>
-                    )}
-                    {rec.bmi !== undefined && (
-                      <span className="rounded-md border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
-                        BMI: <strong>{rec.bmi.toFixed(1)}</strong>
-                      </span>
-                    )}
-                    {rec.bodyFatPct !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        % Mỡ: <strong>{rec.bodyFatPct}%</strong>
-                      </span>
-                    )}
-                    {rec.skeletalMuscleKg !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Cơ xương: <strong>{rec.skeletalMuscleKg} kg</strong>
-                      </span>
-                    )}
-                    {rec.visceralFat !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Mỡ nội tạng: <strong>{rec.visceralFat}</strong>
-                      </span>
-                    )}
-                    {rec.bmrKcal !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        BMR: <strong>{rec.bmrKcal} kcal</strong>
-                      </span>
-                    )}
-                    {rec.waistCm !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Eo: <strong>{rec.waistCm} cm</strong>
-                      </span>
-                    )}
-                    {rec.hipCm !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Hông: <strong>{rec.hipCm} cm</strong>
-                      </span>
-                    )}
-                    {rec.waistHipRatio !== undefined && (
-                      <span className="rounded-md border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 text-brand-orange">
-                        WHR: <strong>{rec.waistHipRatio.toFixed(2)}</strong>
-                      </span>
-                    )}
-                    {rec.chestCm !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Ngực: <strong>{rec.chestCm} cm</strong>
-                      </span>
-                    )}
-                    {rec.bicepCm !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Bắp tay: <strong>{rec.bicepCm} cm</strong>
-                      </span>
-                    )}
-                    {rec.thighCm !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Đùi: <strong>{rec.thighCm} cm</strong>
-                      </span>
-                    )}
-                    {rec.restingHr !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Nhịp tim nghỉ: <strong>{rec.restingHr} bpm</strong>
-                      </span>
-                    )}
-                    {rec.systolicBp !== undefined && rec.diastolicBp !== undefined && (
-                      <span className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-2 py-0.5 text-text-primary">
-                        Huyết áp: <strong>{rec.systolicBp}/{rec.diastolicBp} mmHg</strong>
-                      </span>
-                    )}
-                  </div>
-                  {rec.note ? (
-                    <p className="font-sans text-[12px] text-text-muted">{rec.note}</p>
-                  ) : null}
-                </div>
+        <PaginatedRows rows={sortedRecords}>
+          {(pageRows) => (
+            <div className="flex flex-col divide-y divide-white/[0.06]">
+              {pageRows.map((rec) => {
+                const editable = canModifyRecord(rec)
+                return (
+                  <div
+                    key={rec.id}
+                    className="flex flex-wrap items-start justify-between gap-3 py-4"
+                  >
+                    <details className="min-w-0 flex-[1_1_20rem]">
+                      <summary className="cursor-pointer rounded py-2 text-brand-orange hover:underline focus-visible:outline-2 focus-visible:outline-brand-orange">
+                        <span className="font-sans text-sm font-semibold tabular-nums">
+                          {formatDateVn(rec.measuredOn)}
+                        </span>
+                        {rec.method !== 'InBody' && (
+                          <span className="ml-2 rounded-md border border-white/[0.09] bg-[#0b0d12] px-2 py-0.5 text-[11px] text-text-secondary">
+                            {rec.method}
+                          </span>
+                        )}
+                        <span className="ml-2 text-xs text-text-muted">
+                          Người nhập: {rec.enteredByName}
+                        </span>
+                      </summary>
+                      <dl className="mt-2 max-w-md divide-y divide-white/[0.06] rounded-lg border border-white/[0.08] bg-[#0b0d12] px-4 text-sm">
+                        {[
+                          rec.weightKg !== undefined && { label: 'Cân nặng', value: `${rec.weightKg} kg` },
+                          rec.heightCm !== undefined && { label: 'Chiều cao', value: `${rec.heightCm} cm` },
+                          rec.bmi !== undefined && { label: 'BMI', value: `${rec.bmi.toFixed(1)}` },
+                          rec.bodyFatPct !== undefined && { label: '% Mỡ', value: `${rec.bodyFatPct}%` },
+                          rec.skeletalMuscleKg !== undefined && { label: 'Cơ xương', value: `${rec.skeletalMuscleKg} kg` },
+                          rec.visceralFat !== undefined && { label: 'Mỡ nội tạng', value: `${rec.visceralFat}` },
+                          rec.bmrKcal !== undefined && { label: 'BMR', value: `${rec.bmrKcal} kcal` },
+                          rec.waistCm !== undefined && { label: 'Eo', value: `${rec.waistCm} cm` },
+                          rec.hipCm !== undefined && { label: 'Hông', value: `${rec.hipCm} cm` },
+                          rec.waistHipRatio !== undefined && { label: 'WHR', value: `${rec.waistHipRatio.toFixed(2)}` },
+                          rec.chestCm !== undefined && { label: 'Ngực', value: `${rec.chestCm} cm` },
+                          rec.bicepCm !== undefined && { label: 'Bắp tay', value: `${rec.bicepCm} cm` },
+                          rec.thighCm !== undefined && { label: 'Đùi', value: `${rec.thighCm} cm` },
+                          rec.restingHr !== undefined && { label: 'Nhịp tim nghỉ', value: `${rec.restingHr} bpm` },
+                          rec.systolicBp !== undefined && rec.diastolicBp !== undefined && { label: 'Huyết áp', value: `${rec.systolicBp}/${rec.diastolicBp} mmHg` },
+                        ].map((row) => row && (
+                          <div key={row.label} className="flex justify-between gap-3 py-2">
+                            <dt className="text-text-secondary">{row.label}</dt>
+                            <dd className={`font-semibold tabular-nums ${row.label === 'BMI' || row.label === 'WHR' ? 'text-brand-orange' : 'text-text-primary'}`}>
+                              {row.value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {rec.note && rec.note !== '[DEMO-20261215] Dữ liệu mẫu, không phải số đo thực tế.' ? (
+                        <p className="mt-2 text-xs break-words text-text-muted">{rec.note}</p>
+                      ) : null}
+                    </details>
 
-                {editable ? (
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button type="button" variant="secondary" onClick={() => openEditForm(rec)}>
-                      SỬA
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setRecordToDelete(rec)}
-                    >
-                      XÓA
-                    </Button>
+                    {editable ? (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button type="button" variant="secondary" onClick={() => openEditForm(rec)}>
+                          SỬA
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setRecordToDelete(rec)}
+                        >
+                          XÓA
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="font-sans text-[11px] text-text-muted">Chỉ xem</span>
+                    )}
                   </div>
-                ) : (
-                  <span className="font-sans text-[11px] text-text-muted">Chỉ xem</span>
-                )}
-              </div>
-            )
-          })}
-        </div>
+                )
+              })}
+            </div>
+          )}
+        </PaginatedRows>
       </section>
 
       <ConfirmDestructiveModal

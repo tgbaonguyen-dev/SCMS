@@ -44,17 +44,15 @@ const membershipFilters = [
 ]
 
 const initialFilters: MemberFilters = { search: '', membershipStatus: '', status: '', page: 1 }
-const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Lớp đang học', 'Khai báo PAR-Q+', 'Trạng thái', 'Thao tác']
+const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Lớp đang học', 'Trạng thái', 'Thao tác']
 
 async function loadDirectory(filters: MemberFilters, signal: AbortSignal) {
   const data = await listManagedMembers(filters, signal)
   return { ...data, items: data.items.map(member => ({
     ...member,
     phone: member.phone ?? undefined,
-    membership: [
-      getEnumMeta(MEMBERSHIP_STATUS_META, member.membershipStatus, 'Chưa có gói').label,
-      member.membershipEndDate && formatDateVn(member.membershipEndDate),
-    ].filter(Boolean).join(' · '),
+    membership: getEnumMeta(MEMBERSHIP_STATUS_META, member.membershipStatus, 'Chưa có gói').label,
+    membershipExpiry: member.membershipEndDate ? formatDateVn(member.membershipEndDate) : undefined,
     classNames: member.activeClassCount == null ? undefined : String(member.activeClassCount),
   })) }
 }
@@ -181,9 +179,9 @@ export function MembersManagementPage({
               <span className="block text-xs tabular-nums text-text-muted">{member.memberCode}{member.phone && ` · ${member.phone}`}</span>
             </td>
             <td className={`${managementCell} whitespace-nowrap`}>{member.email}</td>
-            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membershipExpiry ?? '—'}</td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.classNames || '—'}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>{member.hasDeclaration == null ? "—" : member.hasDeclaration ? "Đã khai báo" : "Chưa khai báo"}</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={member.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>
               <TableActionGroup>

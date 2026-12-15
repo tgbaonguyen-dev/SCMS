@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { SlotPicker } from '@/features/scheduling/components/SlotPicker'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -371,19 +372,23 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                   Phòng hoàn toàn trống trong 7 ngày này.
                 </p>
               ) : (
-                <ul className="mt-2 flex max-h-[160px] flex-col gap-1.5 overflow-y-auto pr-1">
-                  {roomBusySlots.slice(0, 12).map((slot) => (
-                    <li
-                      key={slot.id}
-                      className="flex items-center justify-between gap-2 rounded border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[12px]"
-                    >
-                      <span className="truncate font-medium text-text-primary">{slot.className}</span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-amber-400">
-                        {formatSessionSlot(slot.startsAt, slot.endsAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <PaginatedRows rows={roomBusySlots}>
+                  {(pageRows) => (
+                    <ul className="mt-2 flex max-h-[160px] flex-col gap-1.5 overflow-y-auto pr-1">
+                      {pageRows.map((slot) => (
+                        <li
+                          key={slot.id}
+                          className="flex items-center justify-between gap-2 rounded border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[12px]"
+                        >
+                          <span className="truncate font-medium text-text-primary">{slot.className}</span>
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-amber-400">
+                            {formatSessionSlot(slot.startsAt, slot.endsAt)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </PaginatedRows>
               )}
             </div>
           )}
@@ -409,35 +414,39 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                 {conflictCount ? `${result.sessions.length} buổi, kết thúc ngày ${formatDateVn(result.endDate)}. ` : ''}
                 Kết quả chỉ đúng tại thời điểm kiểm tra, chưa giữ phòng hay lịch Huấn luyện viên.
               </p>
-              <ol aria-label="Danh sách buổi dự kiến" tabIndex={0}
-                className="flex max-h-[520px] flex-col gap-2 overflow-y-auto pr-0.5">
-                {result.sessions.map((session) => {
-                  const conflicts = result.conflicts.filter((item) => item.seqNo === session.seqNo)
-                  return (
-                    <li key={session.seqNo}
-                      className={`flex flex-col gap-1 rounded-[6px] border p-3 text-xs ${conflicts.length ? 'border-rose-500/40 bg-rose-500/[0.08]' : 'border-white/[0.07] bg-white/[0.02]'}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-display text-[13px] font-semibold tabular-nums text-text-primary">
-                          Buổi {String(session.seqNo).padStart(2, '0')}
-                        </span>
-                        <StatusDot tone={conflicts.length ? 'danger' : 'success'} textClassName="text-text-secondary"
-                          label={conflicts.length ? 'Xung đột' : 'Hợp lệ'} />
-                      </div>
-                      <span className="tabular-nums text-text-secondary">
-                        {formatSessionSlot(session.startsAt, session.endsAt)}
-                      </span>
-                      {conflicts.map((conflict, index) => {
-                        const { label, detail } = describeConflict(conflict)
-                        return (
-                          <span key={index} className="text-text-primary">
-                            <strong className="text-status-danger">{label}:</strong> {detail}
+              <PaginatedRows rows={result.sessions}>
+                {(pageRows) => (
+                  <ol aria-label="Danh sách buổi dự kiến" tabIndex={0}
+                    className="flex max-h-[520px] flex-col gap-2 overflow-y-auto pr-0.5">
+                    {pageRows.map((session) => {
+                      const conflicts = result.conflicts.filter((item) => item.seqNo === session.seqNo)
+                      return (
+                        <li key={session.seqNo}
+                          className={`flex flex-col gap-1 rounded-[6px] border p-3 text-xs ${conflicts.length ? 'border-rose-500/40 bg-rose-500/[0.08]' : 'border-white/[0.07] bg-white/[0.02]'}`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-display text-[13px] font-semibold tabular-nums text-text-primary">
+                              Buổi {String(session.seqNo).padStart(2, '0')}
+                            </span>
+                            <StatusDot tone={conflicts.length ? 'danger' : 'success'} textClassName="text-text-secondary"
+                              label={conflicts.length ? 'Xung đột' : 'Hợp lệ'} />
+                          </div>
+                          <span className="tabular-nums text-text-secondary">
+                            {formatSessionSlot(session.startsAt, session.endsAt)}
                           </span>
-                        )
-                      })}
-                    </li>
-                  )
-                })}
-              </ol>
+                          {conflicts.map((conflict, index) => {
+                            const { label, detail } = describeConflict(conflict)
+                            return (
+                              <span key={index} className="text-text-primary">
+                                <strong className="text-status-danger">{label}:</strong> {detail}
+                              </span>
+                            )
+                          })}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </PaginatedRows>
             </>
           )}
         </section>
