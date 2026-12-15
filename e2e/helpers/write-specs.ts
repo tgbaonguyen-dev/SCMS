@@ -23,6 +23,7 @@ export const SHARED_SPECS = {
     'public-auth-shared.spec.ts',
     'sidebar-layout.spec.ts',
     'smoke.spec.ts',
+    'staff-workflow-corrections.spec.ts',
     'transaction-history.spec.ts',
     'ui-copy-i18n-cleanup.spec.ts',
     'vietqr-frame.spec.ts',
@@ -34,6 +35,7 @@ export const SHARED_SPECS = {
     'reception-counter.spec.ts',
     'reception-r10-r01.spec.ts',
     'staff-reception-acceptance.spec.ts',
+    'staff-workflow-corrections-live.spec.ts',
     'upload-reopen-lazy.spec.ts',
   ],
   mixed: [
