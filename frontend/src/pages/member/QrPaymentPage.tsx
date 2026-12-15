@@ -5,6 +5,7 @@ import { VietQrFrame } from '@/components/domain/VietQrFrame'
 import { QRCodeSVG } from 'qrcode.react'
 import vietqrSampleSvg from '@/assets/icons/vietqr-sample.svg'
 import { StatusDot } from '@/components/domain/StatusDot'
+import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { AnimatedVnd, CountdownFlow } from '@/components/ui/AnimatedNumber'
@@ -31,8 +32,11 @@ import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
+import { isSameSignIn, readStoredSession } from '@/lib/http/sessionStorage'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
+import { LATE_OR_WRONG_TRANSFER_NOTE, MEMBERSHIP_CAP_NOTE } from '@/features/policy/centerPolicy'
 import { formatVnd } from '@/utils/currency'
+import { formatDateTimeVn } from '@/utils/date'
 import { toLoadFailure, type LoadFailureKind } from '@/utils/loadError'
 
 export interface QrPaymentPageProps {
@@ -45,7 +49,7 @@ export interface QrPaymentPageProps {
 const POLL_INTERVAL_MS = 3000
 
 /**
- * Screen: M06 · Thanh toán VietQR 15 phút (Pending, Paid, Expired 15m, Anomaly)
+ * Screen: M06 · Thanh toán VietQR (Pending, Paid, Expired, Anomaly); the hold time is the order's own expiresAt
  * UC35, BR-4, NFR-12 — Wired directly to GET /api/orders/{id} with 3s polling.
  */
 export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut }: QrPaymentPageProps) {
@@ -84,6 +88,9 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
     setAttempt(value => value + 1)
   }
   const [isCancelling, setIsCancelling] = useState(false)
+  // The unpaid order is cancelled only after this confirmation; closing it sends nothing.
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; signInKey: string | undefined } | null>(null)
+  const cancelLock = useRef(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const prevStatusRef = useRef<PaymentOrder['status'] | null>(order?.status ?? null)
 
@@ -152,9 +159,13 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
   const isPending = order?.status === ORDER_STATUS.Pending
   const { secondsLeft, isExpired } = useOrderCountdown(order?.expiresAtMs, isPending)
 
-  // Auto-transition UI to Expired immediately when 15-minute countdown reaches 00:00 (BR-4 AC)
+  // Auto-transition UI to Expired immediately when the order countdown reaches 00:00 (BR-4 AC)
   const effectiveStatus =
     order && isPending && isExpired ? ORDER_STATUS.Expired : order?.status
+  const canCancelOrder = effectiveStatus === ORDER_STATUS.Pending &&
+    (env.useMockApi || order?.orderType === ORDER_TYPE.Membership)
+  const showingCancelConfirmation = Boolean(canCancelOrder && cancelTarget &&
+    cancelTarget.id === order?.id && cancelTarget.signInKey === signInKey)
 
   // Notify user once when webhook updates status from Pending -> Paid and refresh portal data
   useEffect(() => {
@@ -216,10 +227,16 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
   }
 
   const handleCancelOrder = async () => {
-    if (!order) return
+    if (!order || !showingCancelConfirmation || cancelLock.current || Date.now() >= order.expiresAtMs) return
+    if (!useMockPayments) {
+      const currentSession = readStoredSession()
+      if (!session || !currentSession || !isSameSignIn(session, currentSession)) return
+    }
+    cancelLock.current = true
     setIsCancelling(true)
     try {
       const result = await cancelPendingOrder(order)
+      if (result.signInChanged) return
       if (result.ok) {
         showToast({
           variant: 'info',
@@ -239,7 +256,9 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         })
       }
     } finally {
+      cancelLock.current = false
       setIsCancelling(false)
+      setCancelTarget(null)
     }
   }
 
@@ -341,7 +360,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         />
       )}
 
-      {/* STATE 1: PENDING (UC35 — 15-minute countdown, NO refresh QR button per BR-4) */}
+      {/* STATE 1: PENDING (UC35 — countdown from the order's expiresAt, NO refresh QR button per BR-4) */}
       {effectiveStatus === ORDER_STATUS.Pending && (
         <motion.section
           initial={{ opacity: 0, y: 8 }}
@@ -455,22 +474,33 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                 </div>
               </div>
 
-              <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
-                Mã QR chỉ có hiệu lực 15 phút và không làm mới. Nếu quá hạn, vui lòng tạo lại đơn mới.
+              <p data-testid="qr-expiry-note" className="font-sans text-[12px] leading-[1.5] text-text-muted">
+                Mã QR có hiệu lực đến {formatDateTimeVn(new Date(order.expiresAtMs))} (theo đồng hồ đếm ngược phía trên) và
+                không làm mới. Nếu quá hạn, vui lòng tạo lại đơn mới.
               </p>
+              <p data-testid="qr-late-transfer-note" className="font-sans text-[12px] leading-[1.5] text-text-muted">
+                {LATE_OR_WRONG_TRANSFER_NOTE}
+              </p>
+              {order.orderType === ORDER_TYPE.Membership && (
+                <p className="font-sans text-[12px] leading-[1.5] text-text-muted">{MEMBERSHIP_CAP_NOTE}</p>
+              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  isLoading={isCancelling}
-                  loadingText="ĐANG HỦY ĐƠN..."
-                  onClick={() => {
-                    void handleCancelOrder()
-                  }}
-                >
-                  HỦY ĐƠN CHƯA THANH TOÁN
-                </Button>
+                {canCancelOrder ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    isLoading={isCancelling}
+                    loadingText="ĐANG HỦY ĐƠN..."
+                    onClick={() => setCancelTarget({ id: order.id, signInKey })}
+                  >
+                    HỦY ĐƠN CHƯA THANH TOÁN
+                  </Button>
+                ) : (
+                  <p data-testid="qr-class-cancel-unavailable" className="text-xs text-text-muted">
+                    Nếu không thanh toán đơn lớp, hãy để đơn tự hết hạn. Nếu đã chuyển khoản, hãy kiểm tra trạng thái đơn.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -558,7 +588,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         </section>
       )}
 
-      {/* STATE 3: EXPIRED 15 MIN */}
+      {/* STATE 3: EXPIRED */}
       {effectiveStatus === ORDER_STATUS.Expired && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
@@ -573,7 +603,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               Mã thanh toán đã hết hạn
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
-              Đơn thanh toán chỉ có hiệu lực trong 15 phút và không thể gia hạn mã QR cũ. Vui lòng
+              Đơn thanh toán chỉ có hiệu lực đến thời điểm hết hạn của đơn và không thể gia hạn mã QR cũ. Vui lòng
               không chuyển khoản vào mã này.
             </p>
           </div>
@@ -591,11 +621,10 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               </p>
               <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
                 Chỗ giữ tạm của bạn đã được giải phóng. Nhấn tạo đơn mới để nhận mã VietQR khác với
-                thời hạn 15 phút mới.
+                thời hạn mới.
               </p>
               <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
-                Nếu bạn lỡ chuyển khoản sau khi hết giờ, giao dịch sẽ tự động chuyển sang mục Cần xử
-                lý để trung tâm đối soát.
+                Nếu bạn lỡ chuyển khoản sau khi hết giờ: {LATE_OR_WRONG_TRANSFER_NOTE}
               </p>
             </div>
           </div>
@@ -777,6 +806,20 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
           </div>
         </section>
       )}
+      <ConfirmDestructiveModal
+        open={showingCancelConfirmation}
+        eyebrow="XÁC NHẬN HỦY ĐƠN"
+        title="Hủy đơn chưa thanh toán?"
+        description={`Đơn ${order.orderCode} (${order.itemName}, ${formatVnd(order.amountVnd)}) sẽ bị hủy. Mã QR của đơn không còn dùng được.`}
+        warningNote="Không hủy đơn nếu bạn đã chuyển khoản. Nếu tiền về sau khi đơn bị hủy, hãy giữ biên lai và liên hệ trung tâm để đối soát."
+        confirmLabel="HỦY ĐƠN"
+        cancelLabel="GIỮ ĐƠN"
+        busy={isCancelling}
+        onConfirm={() => {
+          void handleCancelOrder()
+        }}
+        onCancel={() => setCancelTarget(null)}
+      />
     </MemberPortalLayout>
   )
 }

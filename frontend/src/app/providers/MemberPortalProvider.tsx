@@ -864,35 +864,13 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       }
 
       if (!env.useMockApi) {
-        if (target.orderType === ORDER_TYPE.ClassEnrollment) {
-          const enrollmentId = target.enrollmentId ?? cached?.enrollmentId
-          if (!enrollmentId) {
-            return {
-              ok: false,
-              error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Đơn sẽ tự hủy sau 15 phút.',
-            }
-          }
-          try {
-            const initiator = signInKeyOf(readStoredSession())
-            await cancelEnrollmentApi(enrollmentId, 'Học viên hủy đơn chờ thanh toán')
-            if (!isStoredSignIn(initiator)) return SIGN_IN_CHANGED
-            setOrders((prev) =>
-              prev.map((o) => (o.id === orderId ? { ...o, status: ORDER_STATUS.Cancelled } : o)),
-            )
-            await refreshPortalData()
-            return { ok: true }
-          } catch (error) {
-            return {
-              ok: false,
-              error: toErrorMessage(error, 'Không thể hủy đơn đăng ký lớp chờ thanh toán.'),
-            }
-          }
+        // The enrollment cancellation API also accepts paid enrollments. A webhook could pay this order between
+        // the browser's last read and that write, so it cannot safely implement unpaid-only cancellation.
+        if (target.orderType !== ORDER_TYPE.Membership) {
+          return { ok: false, error: 'Đơn lớp chưa hỗ trợ hủy riêng khi đang chờ thanh toán. Đơn sẽ tự hết hạn nếu chưa thanh toán.' }
         }
 
         if (!env.useMockPayments) {
-          if (target.orderType !== ORDER_TYPE.Membership) {
-            return { ok: false, error: 'Chưa hỗ trợ hủy đơn chênh lệch chuyển lớp.' }
-          }
           const initiator = signInKeyOf(readStoredSession())
           try {
             await cancelMembershipOrderApi(orderId)

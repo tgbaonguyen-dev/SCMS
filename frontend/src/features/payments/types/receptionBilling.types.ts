@@ -108,6 +108,8 @@ export interface NeedsActionItemDto {
   receivedAmount: number
   reason: string
   createdAt: string
+  /** MEMBERSHIP, CLASS or CLASS_DIFFERENCE for an order item (ReviewItemDto.OrderType); absent for other sources. */
+  orderType?: string | null
   availableTargetClasses?: Array<{ id: number; name: string; seatsLeft: number }>
 }
 

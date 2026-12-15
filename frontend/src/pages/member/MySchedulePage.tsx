@@ -5,10 +5,11 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
+import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
-import { ORDER_STATUS, type PaymentOrder } from '@/features/payments/types/payment.types'
+import { ORDER_STATUS, ORDER_TYPE, type PaymentOrder } from '@/features/payments/types/payment.types'
 import { MonthCalendar } from '@/features/scheduling/components/MonthCalendar'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
 import type {
@@ -66,11 +67,11 @@ function getMondayOfIsoDate(dateIso: string): string {
 interface PendingOrderRowProps {
   order: PaymentOrder
   onPay: (orderId: string) => void
-  onCancel: (orderId: string) => void
 }
 
-function PendingOrderRow({ order, onPay, onCancel }: PendingOrderRowProps) {
+function PendingOrderRow({ order, onPay }: PendingOrderRowProps) {
   const { secondsLeft, isExpired } = useOrderCountdown(order.expiresAtMs, true)
+  const canCancel = env.useMockApi || order.orderType === ORDER_TYPE.Membership
 
   return (
     <div className="flex flex-col justify-between gap-4 rounded-lg border border-brand-orange/35 bg-[#121318]/90 p-4 sm:flex-row sm:items-center">
@@ -97,10 +98,7 @@ function PendingOrderRow({ order, onPay, onCancel }: PendingOrderRowProps) {
 
       <div className="flex shrink-0 flex-wrap items-center gap-[10px]">
         <Button type="button" variant="primary" disabled={isExpired} onClick={() => onPay(order.id)}>
-          THANH TOÁN QR
-        </Button>
-        <Button type="button" variant="secondary" onClick={() => onCancel(order.id)}>
-          HỦY ĐƠN
+          {canCancel ? 'MỞ ĐƠN VIETQR' : 'THANH TOÁN QR'}
         </Button>
       </div>
     </div>
@@ -121,7 +119,6 @@ export function MySchedulePage({
     enrollments,
     orders,
     cancelledChoices,
-    cancelPendingOrder,
     cancelPaidEnrollment,
     scheduleStatus,
     portalReadStatus,
@@ -219,23 +216,6 @@ export function MySchedulePage({
   const selectedSession: MemberClassSession | undefined = selectedSessionId
     ? sessions.find((s) => s.id === selectedSessionId)
     : undefined
-
-  const handleCancelOrder = async (orderId: string) => {
-    const res = await cancelPendingOrder(orderId)
-    if (res.ok) {
-      showToast({
-        variant: 'info',
-        title: 'Đã hủy đơn chờ thanh toán',
-        description: 'Chỗ giữ tạm đã được trả lại cho lớp học.',
-      })
-    } else if (res.error) {
-      showToast({
-        variant: 'error',
-        title: 'Không thể hủy đơn',
-        description: res.error,
-      })
-    }
-  }
 
   const handleConfirmCancelEnrollment = async () => {
     if (!enrollmentToCancel || cancelInFlight.current) return
@@ -496,7 +476,7 @@ export function MySchedulePage({
                 Đơn chờ thanh toán ({pendingOrders.length})
               </h2>
               <p className="mt-0.5 font-sans text-[13px] text-text-secondary">
-                Đơn VietQR giữ chỗ trong 15 phút. Nếu không thanh toán, đơn sẽ tự hết hạn và trả
+                Đơn VietQR giữ chỗ đến hạn ghi trên từng đơn. Nếu không thanh toán, đơn sẽ tự hết hạn và trả
                 lại chỗ.
               </p>
             </div>
@@ -522,7 +502,6 @@ export function MySchedulePage({
                   key={order.id}
                   order={order}
                   onPay={(orderId) => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId })}
-                  onCancel={handleCancelOrder}
                 />
               ))}
             </div>
