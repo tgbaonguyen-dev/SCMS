@@ -52,7 +52,7 @@ Quy ước: mọi con số gắn với khóa cấu hình trong bảng này (và 
 | Tài khoản | Thời gian chờ gửi lại OTP | 60 giây | FR-1.3 |
 | Tài khoản | Số lần sai mật khẩu trước khi tạm khóa (`auth.login_max_failed_attempts`) | 5 lần | FR-1.3 |
 | Tài khoản | Thời gian tạm khóa khi sai mật khẩu (`auth.login_lockout_minutes`) | 15 phút | FR-1.3 |
-| Gói | Trần tổng thời hạn gói còn lại khi mua | 180 ngày | BR-10 |
+| Gói | Trần tổng thời hạn gói còn lại khi mua | Mặc định 180 ngày, cho phép 30–730 ngày | BR-10 |
 | Gói | Nhắc gói sắp hết hạn trước | 7 ngày | FR-1.13 |
 | Thanh toán | Thời hạn đơn | 15 phút | BR-4 |
 | Thanh toán | Chu kỳ đối soát | 5 phút | FR-3.5 |
@@ -75,16 +75,16 @@ Quy ước: mọi con số gắn với khóa cấu hình trong bảng này (và 
 
 # Phụ lục C – Dữ liệu chính {.appendix #phu-luc-c}
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (42 bảng, 7 phân hệ, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.5-2026-12-09/scms.dbml`), mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (43 bảng, 7 phân hệ, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.6-2026-12-15/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
 | Tài khoản và phân quyền | `User`, `MemberProfile`, `CoachProfile` | Tài khoản, hồ sơ Học viên (kèm khai báo sức khỏe), hồ sơ Huấn luyện viên |
 | | `Role`, `Permission`, `RolePermission` | Vai trò, danh mục quyền (vai trò được phép, quyền lõi, quyền cha), quyền đang bật |
 | | `OtpCode`, `RefreshToken` | Mã OTP, phiên đăng nhập |
-| Danh mục | `Sport`, `Course` | Môn học, khóa học |
+| Danh mục | `Sport`, `Course`, `CoachSport` | Môn học, khóa học và danh sách môn dạy thay được gán cho từng Huấn luyện viên |
 | | `Room`, `RoomSport`, `Equipment`, `RoomEquipment` | Phòng (kèm danh sách ảnh), môn phù hợp của phòng, danh mục thiết bị, thiết bị theo phòng |
-| Lịch | `Class`, `Session` | Lớp, buổi (Huấn luyện viên phụ trách hoặc Huấn luyện viên dạy thay) |
+| Lịch | `Class`, `Session` | Lớp, buổi thường, bổ sung hoặc học bù. Buổi học bù tham chiếu buổi gốc đã hủy |
 | | `RoomClosure`, `HolidayClosure` | Chặn phòng, ngày nghỉ. Giờ mở cửa lưu trong `SystemSetting` |
 | Đăng ký | `Enrollment` | Đăng ký lớp |
 | Gói và lượt vào | `MembershipPlan`, `Membership`, `MembershipAdjustment`, `CheckIn` | Danh mục gói, gói của Học viên, cộng bù ngày, lượt vào |

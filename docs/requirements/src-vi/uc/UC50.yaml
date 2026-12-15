@@ -52,6 +52,7 @@ exc:
     actor: Khi xem lịch sử, người dùng muốn sửa hoặc xóa lần đo do người khác nhập, hoặc đã quá 24 giờ.
     system: Không hiển thị nút "Sửa" và "Xóa" cho lần đo đó. Use case kết thúc.
 rules:
+  - Quản lý được đọc lịch sử chỉ số của học viên bị khóa hoặc chưa kích hoạt theo NFR-21. Quyền ghi không thay đổi.
   - Chỉ số được lưu thành lịch sử theo ngày, không ghi đè lần đo cũ (FR-1.23).
   - Mọi chỉ số đều không bắt buộc, mỗi lần đo cần ít nhất một chỉ số (FR-1.23).
   - BMI và tỷ lệ eo/hông do hệ thống tính, không nhập tay. Thiếu dữ liệu đầu vào thì để trống.

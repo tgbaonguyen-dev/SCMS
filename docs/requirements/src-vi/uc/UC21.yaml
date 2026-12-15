@@ -78,6 +78,7 @@ exc:
     actor: Khi thêm thiết bị vào phòng, Quản lý chọn một thiết bị đã có trong phòng.
     system: Báo "Thiết bị đã có trong phòng, vui lòng sửa dòng hiện có". Không lưu. Quay lại bước 5 của luồng cơ bản.
 rules:
+  - Tải ảnh từ máy, xem và gỡ trước khi lưu. Sức chứa tính bằng số học viên mỗi buổi. Vị trí chỉ tầng hoặc khu vực. Tìm theo tên, lọc nhóm và thêm nhiều thiết bị vào phòng trong một lần lưu. Bảng tổng hợp tách số đã lắp, số hoạt động tốt (đã lắp trừ hỏng), hỏng và số phòng. Mở chi tiết để xem từng phòng.
   - Sức chứa là số nguyên từ 1 đến 500.
   - Không giảm sức chứa xuống dưới sĩ số của lớp hoặc số người đã đăng ký của bất kỳ buổi sắp tới nào trong phòng (BR-14).
   - Phòng Ngừng sử dụng không chọn được cho lớp hoặc buổi mới. Buổi đã xếp trước đó không bị ảnh hưởng (FR-2.2).
@@ -97,7 +98,7 @@ data:
   - [Ảnh, Ảnh phòng, Không, "JPG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh, tối đa 10 ảnh", ""]
   - [Môn phù hợp, Các môn được xếp lớp vào phòng, Có, Ít nhất một môn Đang sử dụng, Bơi]
   - [Tên thiết bị, Tên trong danh mục thiết bị, Có, "1–150 ký tự, duy nhất trong danh mục", Phao tập bơi]
-  - [Nhóm thiết bị, "", Có, 1–150 ký tự, Dụng cụ bơi]
+  - [Nhóm thiết bị, Chọn một nhóm, Có, "Máy tập, Tạ và thanh đòn, Dụng cụ thể thao, Dụng cụ bổ trợ, Dụng cụ dưới nước, Thiết bị điện tử, Thiết bị tiện ích, Khác", Dụng cụ dưới nước]
   - [Đơn vị, "", Có, 1–50 ký tự, cái]
   - [Số lượng tổng, Số thiết bị trong phòng, Có, "Số nguyên 1–9.999", "40"]
   - [Số đang hỏng, "", Có, "Số nguyên từ 0 đến Số lượng tổng", "3"]

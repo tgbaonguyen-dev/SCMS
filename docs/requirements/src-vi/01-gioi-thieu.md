@@ -60,7 +60,7 @@ Phạm vi theo các luồng của đề bài:
 | RBAC | Phân quyền dựa trên vai trò |
 | Gói thành viên | Quyền vào sử dụng hạ tầng để tự tập, bán theo số ngày |
 | Môn học | Danh mục môn cố định do Quản lý phụ trách (Yoga, Bơi, Boxing…) |
-| Khóa học | Mẫu do Quản lý soạn: môn, cấp độ, số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương, giá gợi ý |
+| Khóa học | Mẫu do Quản lý soạn: môn, cấp độ, số buổi chuẩn, sĩ số tối thiểu, mục tiêu đầu ra, đề cương |
 | Cấp độ | Nhãn tùy chọn của khóa học (Cơ bản, Trung cấp, Nâng cao), dùng để lọc lớp công khai (FR-2.10) và làm mặc định cho bộ lọc AI (UC49) |
 | Đề cương | Nội dung chính của khóa học theo buổi hoặc theo tuần |
 | Lớp | Một đợt mở của một khóa học, có Huấn luyện viên, lịch, phòng, sĩ số và giá |

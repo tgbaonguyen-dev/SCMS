@@ -40,6 +40,7 @@ exc:
     actor: ""
     system: Khi tìm kiếm, không có thành viên nào khớp từ khóa. Hệ thống báo "Không tìm thấy thành viên" và gợi ý "Thêm thành viên" (UC09) nếu Lễ tân có quyền `member.register`. Lễ tân nhập lại từ khóa ở bước 1 của luồng cơ bản, hoặc use case kết thúc.
 rules:
+  - Hạn sử dụng hiển thị là ngày cuối chuỗi đã thanh toán theo UC15.
   - Tra cứu theo Email, SĐT, mã thành viên hoặc họ tên (FR-1.11).
   - Lượt vào chỉ để ghi nhận và thống kê, không chặn ai, không ảnh hưởng gói, không ghi giờ ra (FR-1.17, BR-13).
   - Lễ tân không có quyền `checkin.create` thì không thấy nút "Ghi nhận lượt vào", API trả mã lỗi 403.

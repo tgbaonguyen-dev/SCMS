@@ -22,7 +22,7 @@ main:
 alt:
   - from: 2
     actor: ""
-    system: Khi tính ngày hết hạn mới, tổng thời hạn còn lại vượt 180 ngày. Hệ thống hiển thị lưu ý "Vượt trần 180 ngày, cộng bù được phép". Tiếp tục bước 3 của luồng cơ bản.
+    system: Khi tính ngày hết hạn mới, tổng thời hạn còn lại vượt trần cấu hình. Hệ thống hiển thị lưu ý "Vượt trần N ngày, cộng bù được phép". Tiếp tục bước 3 của luồng cơ bản.
 exc:
   - from: 1
     actor: ""
@@ -41,7 +41,7 @@ exc:
     system: Khi xác nhận, gói vừa chuyển Hết hạn do tác vụ hết hạn gói chạy lúc 00:05. Hệ thống báo "Thành viên không có gói còn hiệu lực để cộng bù", không cập nhật. Use case kết thúc.
 rules:
   - Số ngày cộng bù từ 1 đến 90, bắt buộc nhập lý do (FR-1.16).
-  - Cộng bù không bị giới hạn trần 180 ngày (BR-10).
+  - Cộng bù không bị giới hạn trần cấu hình (BR-10).
   - Không cộng bù cho gói đã Hết hạn.
   - Ngày được cộng vào gói cuối cùng trong chuỗi, tức gói nối tiếp cuối cùng nếu có, nếu không thì gói Đang hiệu lực.
   - Cộng bù không tạo đơn, không thu tiền.

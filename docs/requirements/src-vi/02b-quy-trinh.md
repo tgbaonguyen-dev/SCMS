@@ -16,7 +16,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 
 1. Học viên (hoặc Lễ tân) chọn gói.
 2. Hệ thống tính ngày bắt đầu: hôm nay nếu không còn gói hiệu lực, hoặc ngày sau ngày hết hạn cuối cùng nếu còn.
-3. Hệ thống kiểm tra trần 180 ngày (BR-10). Vượt trần thì từ chối và báo số ngày còn mua được.
+3. Hệ thống kiểm tra trần cấu hình (BR-10). Vượt trần thì từ chối và báo số ngày còn mua được.
 4. Hệ thống tạo đơn. Khách trả bằng QR (UC35) hoặc tiền mặt (UC36).
 5. Thanh toán thành công: gói chuyển `Đang hiệu lực` hoặc `Chờ hiệu lực`, hệ thống phát hành biên nhận.
 6. Đơn hết hạn chưa trả: đơn chuyển `Hết hạn`, gói chuyển `Đã hủy`.
@@ -27,7 +27,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 
 ### Quy trình mở lớp và sinh lịch
 
-1. Quản lý tạo khóa học với đề cương, số buổi chuẩn, giá gợi ý (UC22).
+1. Quản lý tạo khóa học với đề cương, số buổi chuẩn (UC22).
 2. Quản lý tạo lớp từ khóa: chọn Huấn luyện viên, phòng, sĩ số, giá, ngày bắt đầu, quy tắc lặp (UC23).
 3. Hệ thống sinh buổi cho đến khi đủ số buổi, bỏ qua ngày nghỉ lễ, tính ngày kết thúc.
 4. Hệ thống kiểm tra từng buổi: thời lượng 30–240 phút, nằm trong giờ mở cửa trung tâm (`FR-2.9`), trùng phòng, trùng Huấn luyện viên, phòng bị chặn, sức chứa (`BR-14`), môn phù hợp (`BR-15`). Có lỗi thì báo buổi bị trùng để Quản lý sửa.

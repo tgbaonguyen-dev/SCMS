@@ -89,19 +89,19 @@
 |---|---|---|---|
 | G01 | Tổng quan (dashboard) | Thẻ số liệu: thành viên mới, doanh thu, lấp đầy, việc cần xử lý, cảnh báo thiếu sĩ số | UC39 |
 | G02 | Thành viên ✔ | Danh sách, lọc, hồ sơ, sửa, khóa/mở khóa; xem khai báo sức khỏe và chỉ số cơ thể (chỉ xem) | UC11, UC50 |
-| G03 | Nhân sự ✔ | Danh sách, thêm, khóa, đặt lại mật khẩu | UC12 |
+| G03 | Nhân sự ✔ | Danh sách, thêm, sửa, gán môn dạy thay cho HLV, khóa và đặt lại mật khẩu | UC12 |
 | G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Đã nối danh mục thật, tìm, phân trang, thêm, sửa, ngừng/mở bán và xóa mềm gói chưa có bản ghi thành viên. Giá là số nguyên VND dương. | UC14 |
 | G06 | Môn học ✔ | Danh mục môn | UC20 |
-| G07 | Phòng ✔ | Danh sách phòng, chi tiết (ảnh, môn phù hợp, thiết bị, lịch chặn chỉ xem; BE 2 bước cho `G13` đã xong ở `#75`, FE `G13` thuộc `SCMS-40`, upload ảnh thật thuộc `SCMS-72`) | UC21, UC25 |
-| G08 | Danh mục thiết bị ✔ | Thêm, sửa thiết bị | UC21 |
-| G09 | Khóa học ✔ | Danh sách, chi tiết (đề cương, mục tiêu, số buổi, giá gợi ý); BE đã bổ sung `POST /api/courses/{id}/reopen` (`#75`), chờ FE gắn nút "Mở lại" ở `SCMS-72` | UC22 |
+| G07 | Phòng ✔ | Tạo và sửa phòng, tải ảnh, chọn môn, tìm thiết bị theo tên và nhóm, xem lịch chặn | UC21, UC25 |
+| G08 | Danh mục thiết bị ✔ | Quản lý thiết bị theo nhóm, số lượng lắp đặt và còn sử dụng được theo phòng | UC21 |
+| G09 | Khóa học ✔ | Danh sách, chi tiết mục tiêu và đề cương, thêm, sửa, ngừng và mở lại khóa | UC22 |
 | G10 | Tạo lớp | Form và bản xem trước lịch, báo xung đột | UC23 |
 | G11 | Lớp (danh sách và chi tiết) | Trạng thái, học viên, buổi; mở đăng ký, tăng sĩ số, đổi Huấn luyện viên, hủy lớp, xem đào tạo (chỉ xem kế hoạch/nhận xét/tin theo `FR-4.11`) | UC24, UC31, UC32 |
-| G12 | Lịch trung tâm | Lịch theo phòng hoặc Huấn luyện viên; đổi giờ, đổi phòng, hủy buổi, dạy thay | UC30, UC31 |
-| G13 | Chặn phòng | Danh sách, tạo/sửa/hủy chặn, hàng đợi buổi cần xử lý (BE 2 bước `UC25` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC25 |
-| G14 | Ngày nghỉ lễ | Danh sách, thêm/sửa/xóa, xử lý buổi bị ảnh hưởng gồm dời xuống cuối khóa (BE 2 bước `UC26` đã xong ở `#75`, sẵn sàng cho FE `SCMS-40`) | UC26 |
-| G15 | Báo cáo | 4 tab: Thành viên, Lớp, Doanh thu (gồm phân tách theo gói + gia hạn và theo môn), Điểm danh; lọc ngày; xuất Excel/PDF | UC39 |
+| G12 | Lịch trung tâm | Lịch theo phòng hoặc Huấn luyện viên; đổi giờ, đổi phòng, hủy buổi, thêm buổi bổ sung, học bù, dạy thay | UC30, UC31 |
+| G13 | Chặn phòng | Tạo, sửa và hủy chặn phòng. Xem lịch và xử lý hết buổi trùng trước khi lưu | UC25 |
+| G14 | Ngày nghỉ lễ | Xem trước, xử lý tất cả buổi trùng trước khi lưu kỳ nghỉ, có thể dời sau buổi cuối | UC26 |
+| G15 | Báo cáo | 4 tab: Thành viên, Lớp (gồm số buổi chuẩn, thực tế và đã học), Doanh thu (gồm phân tách theo gói + gia hạn và theo môn), Điểm danh; lọc ngày; xuất Excel/PDF | UC39 |
 | G19 | Lịch sử và chi tiết giao dịch ✔ | Lọc giao dịch theo học viên, ngày, phương thức và trạng thái mã QR của toàn trung tâm | UC35, UC36 |
 | G16 | Nhật ký thao tác | Lọc theo thời gian, người, loại (gồm AI), đối tượng | UC40 |
 | G17 | Cấu hình hệ thống | 23 cấu hình theo nhóm (gồm `ai.enabled`, `ai.daily_limit_global`, `policy.member_cancel_refund_hours`) và giờ mở cửa | UC41 |

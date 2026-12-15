@@ -44,7 +44,7 @@
 - UC14: Trạng thái gói trong danh mục là "Đang bán" và "Ngừng bán".
 - UC15: Giá đơn lấy theo giá gói tại thời điểm tạo đơn.
 - UC15: Gói vừa chuyển Ngừng bán trong lúc mua thì báo "Gói không còn được bán", không tạo đơn.
-- UC15: Mỗi Học viên chỉ có một đơn mua gói Chờ thanh toán tại một thời điểm, để hai đơn không cùng nối tiếp một ngày hết hạn rồi vượt trần 180 ngày.
+- UC15: Mỗi Học viên chỉ có một đơn mua gói Chờ thanh toán tại một thời điểm, để hai đơn không cùng nối tiếp một ngày hết hạn rồi vượt trần cấu hình.
 - UC15: Lễ tân bán hộ cho Học viên dưới 16 tuổi thiếu người liên hệ khẩn cấp thì bổ sung ở UC11 (cần quyền `member.edit`) hoặc nhờ khách tự bổ sung ở UC07.
 - UC15, UC27, UC35: Số tiền nhận không khớp đơn thì đơn chuyển Cần xử lý ngay. Đăng ký lớp kèm theo vẫn giữ chỗ tới hạn đơn ban đầu rồi chuyển Hết hạn và nhả chỗ. Gói gắn với đơn chuyển Đã hủy như khi đơn bị hủy.
 - UC16: "Gói hiện tại hoặc gói nối tiếp cuối cùng" được hiểu là cộng vào gói cuối cùng trong chuỗi, để các gói không chồng lấn.
@@ -66,7 +66,7 @@
 - UC21: Sức chứa phòng là số nguyên 1–500.
 - UC21: Diện tích không bắt buộc, là số dương có tối đa 2 chữ số thập phân và không quá 100.000 m². Vị trí và mô tả không bắt buộc.
 - UC21: Phòng có tối đa 10 ảnh.
-- UC21: Tên thiết bị là duy nhất trong danh mục. Nhóm và đơn vị là văn bản ngắn, đơn vị tối đa 50 ký tự.
+- UC21: Tên thiết bị duy nhất sau chuẩn hóa, chọn nhóm theo danh sách cố định. Đơn vị nhập tự do.
 - UC21: Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng.
 - UC21: Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng".
 - UC21: Không có thao tác xóa phòng. Thiết bị trong danh mục chỉ được xóa mềm khi không còn gán trong phòng tập nào và chưa có phiếu báo hỏng liên quan (ghi nhật ký).
@@ -77,14 +77,14 @@
 - UC23: Bản xem trước đánh dấu "Đã bỏ qua ngày nghỉ" cho các ngày bị bỏ qua.
 - UC23, UC30: Thời lượng một buổi từ 30 đến 240 phút.
 - UC24: Khi mở đăng ký, hệ thống kiểm tra lại xung đột và buổi đầu chưa bắt đầu. Không đạt thì không mở, Quản lý sửa lớp Nháp.
-- UC25: Thời điểm "Đến" của lần chặn phải sau thời điểm hiện tại.
-- UC25: Lần chặn trùng buổi đã có thì hệ thống liệt kê các buổi và yêu cầu "Xác nhận chặn". Sau xác nhận, lần chặn được lưu và danh sách "Buổi cần xử lý" được giữ cho đến khi xử lý hết.
+- UC25: Bắt đầu ngay theo giờ máy chủ hoặc chọn mốc tương lai. Kiểm tra lại khi thay đổi thời điểm chặn.
+- UC25: Chỉ xác nhận khi đã xử lý đủ các buổi trùng. Hủy thao tác trước xác nhận không làm thay đổi lịch.
 - UC25: Cho phép hai lần chặn chồng nhau trên cùng một phòng.
 - UC25: Buổi bị trùng thuộc lớp Nháp được sửa qua UC24 thay vì UC30.
 - UC26: Khoảng ngày nghỉ mới không được giao với ngày nghỉ đã có.
-- UC26: Ngày nghỉ được lưu trước, rồi danh sách "Buổi cần xử lý" hiện ra để Quản lý xử lý từng buổi như ở UC25.
-- UC26: Hủy buổi do ngày nghỉ thì lý do được điền sẵn bằng tên ngày nghỉ.
-- UC26: Hủy hoặc dời buổi do ngày nghỉ vẫn áp giờ quy định 12 giờ và cùng ngoại lệ cờ khẩn cấp như UC30 (vượt mốc 12 giờ, môn phù hợp và sức chứa tối đa của lớp nhưng vẫn đủ chứa số học viên đã đăng ký; không vượt trùng phòng, trùng Huấn luyện viên hay phòng bị chặn).
+- UC26: Ngày nghỉ mới và các phương án xử lý buổi đã có được lưu cùng giao dịch như UC25.
+- UC26: Hủy buổi phải có lý do.
+- UC26: Áp dụng quy định báo trước của UC30.
 - UC26: "Dời xuống cuối khóa" đặt buổi vào ngày lặp kế tiếp sau buổi cuối, cùng giờ, cùng phòng, bỏ qua ngày nghỉ, rồi cập nhật ngày kết thúc lớp.
 - UC26: Sửa hoặc xóa ngày nghỉ không khôi phục buổi đã hủy hoặc đã dời.
 - UC26, UC30: Dời buổi (kể cả đổi giờ buổi thông thường ở UC30) đều kiểm tra ngày nghỉ lễ và giờ mở cửa trung tâm (`FR-2.9`).
@@ -97,7 +97,7 @@
 - UC29: Lịch chỉ hiện buổi của lớp Đã đăng ký. Đơn chờ thanh toán nằm ở thẻ riêng. Đăng ký Chờ chọn có nút "Chọn phương án".
 - UC29: Mở liên kết tới buổi của lớp không đăng ký thì báo không có quyền.
 - UC30: Thời điểm mới của buổi phải sau thời điểm hiện tại.
-- UC30: Cờ khẩn cấp vượt được giới hạn 12 giờ, phòng không phù hợp môn và phòng thiếu sức chứa. Cờ không vượt được trùng phòng, trùng Huấn luyện viên và phòng bị chặn.
+- UC30: Cờ khẩn cấp chỉ vượt hạn báo trước, không vượt giới hạn sức chứa, môn, thời gian hoạt động hoặc xung đột lịch.
 - UC31: Khi đổi Huấn luyện viên cả lớp, buổi đã gán dạy thay giữ Huấn luyện viên dạy thay.
 - UC31: Buổi đã gán dạy thay có thao tác "Đổi Huấn luyện viên dạy thay" và "Trả về Huấn luyện viên phụ trách".
 - UC31: Lớp Nháp đổi Huấn luyện viên bằng cách sửa lớp (UC24).
@@ -125,7 +125,7 @@
 - UC37: Chuyển lớp từ đơn Cần xử lý áp quy tắc chênh lệch giá như BR-6. Lớp đắt hơn thì tạo đơn chênh lệch. Đơn Cần xử lý chỉ chuyển Đã xử lý khi đăng ký ở lớp mới thành Đã đăng ký. Đơn chênh lệch hết hạn thì đơn Cần xử lý giữ nguyên.
 - UC37: "Chấp nhận và hoàn tất" đơn lớp tạo một đăng ký Đã đăng ký mới, vì đăng ký cũ có thể đang Hết hạn hoặc Đã hủy. Lớp phải còn Mở đăng ký và còn chỗ.
 - UC37: Chấp nhận đơn có số tiền không khớp thì ghi số tiền thực nhận. Phần chênh do nhân viên thống nhất với khách ngoài hệ thống.
-- UC37: "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần 180 ngày, giống trường hợp tiền về trễ tự hoàn tất.
+- UC37: "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần cấu hình, giống trường hợp tiền về trễ tự hoàn tất.
 - UC37: Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi.
 - UC37: Số tiền hoàn bằng toàn bộ số tiền đủ điều kiện theo loại mục (áp dụng trần BR-6 với đăng ký đã chuyển lớp nếu có); không hoàn một phần. Ngày chuyển khoản không được ở tương lai.
 - UC37: Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số.
