@@ -20,6 +20,7 @@ import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   adjustMembershipDaysApi,
   createCheckInApi,
+  isDuplicateCheckInConflict,
   getManagedMember,
   listManagedMembers,
   listMemberCheckIns,
@@ -41,6 +42,13 @@ import {
   type MembershipChainEnd,
   remainingDaysFromToday,
 } from '@/features/membership/utils/membershipChain'
+import {
+  isAdjustableMembership,
+  projectedChainEnd,
+  sameSnapshot,
+  snapshotOf,
+  type CompensationSnapshot,
+} from '@/features/membership/utils/compensation'
 import { cancelMembershipOrderApi, createOrderQrApi } from '@/features/payments/api/paymentsApi'
 import { getReceptionOrderDetailApi, getReceptionOrdersApi } from '@/features/payments/api/receptionBillingApi'
 import { CashCollectionModal } from '@/features/payments/components/CashCollectionModal'
@@ -48,9 +56,12 @@ import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
 import type { ReceptionOrderDto } from '@/features/payments/types/receptionBilling.types'
 import { createEnrollmentApi, getPublicClassesApi } from '@/features/scheduling/api/schedulingApi'
 import { EnrollmentClassSummary, type EnrollmentClassOption } from '@/features/scheduling/components/EnrollmentClassSummary'
+import { isConfirmedRejection } from '@/features/scheduling/utils/choiceContract'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
+import { isSameSignIn, readStoredSession } from '@/lib/http/sessionStorage'
 import { formatVnd } from '@/utils/currency'
 import { addDaysIso, formatDateTimeVn, formatDateVn } from '@/utils/date'
 import { stripRuleCodes } from '@/utils/uiCopy'
@@ -100,6 +111,7 @@ async function resolveAdjustedPlanName(updated: { planId?: number; planName?: st
 }
 
 export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
+  const { session } = useAuth()
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
   const canView = hasPermission('member.view')
@@ -128,6 +140,15 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const [adjustReason, setAdjustReason] = useState('')
   const [adjusting, setAdjusting] = useState(false)
   const [adjustError, setAdjustError] = useState('')
+  // Step 2 of the compensation dialog: the values the server just returned, shown before anything is written.
+  const [adjustReview, setAdjustReview] = useState<{ days: number; reason: string; snapshot: CompensationSnapshot; stale: boolean } | null>(null)
+  const [reviewing, setReviewing] = useState(false)
+  const adjustLock = useRef(false)
+  const uncertainAdjustments = useRef(new Set<number>())
+  // A check-in the server refused as a repeat within 30 minutes; sent again with force only after the desk confirms.
+  const [duplicateCheckIn, setDuplicateCheckIn] = useState<{ memberId: number; message: string } | null>(null)
+  const checkInLock = useRef(false)
+  const uncertainCheckIns = useRef(new Set<number>())
   // Hạn hiện tại của gói cuối chuỗi (kể cả PENDING_START cuối) suy ra từ bản xem trước; chỉ để thông tin, tải lại mỗi lần mở hộp thoại.
   const [chainEnd, setChainEnd] = useState<
     { state: 'loading' } | ({ state: 'ready' } & MembershipChainEnd) | { state: 'unavailable' }
@@ -185,7 +206,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
       .then(page => { if (!controller.signal.aborted) setCheckInStats({ total: page.totalCount, last: page.items[0]?.checkedInAt }) })
       .catch(() => { if (!controller.signal.aborted) setCheckInStats(undefined) })
     return () => controller.abort()
-  }, [member, canView, lastCheckIn])
+  }, [member, canView, lastCheckIn, detailTick])
 
   useEffect(() => {
     if (!member || !canEnroll || kind !== 'class') return
@@ -263,13 +284,24 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     }
   }
 
-  async function handleOneClickCheckIn() {
-    if (!member || !canCheckIn || checkingIn || busy) return
+  async function recordCheckIn(memberId: number, force: boolean) {
+    const stored = readStoredSession()
+    if (!canCheckIn || member?.id !== memberId || checkInLock.current ||
+      !session || !stored || !isSameSignIn(session, stored)) return
+    const uncertainMessage = 'Chưa xác nhận được kết quả check-in. Hãy kiểm tra lịch sử lượt vào trước khi ghi thêm.'
+    if (uncertainCheckIns.current.has(memberId)) {
+      setError(uncertainMessage)
+      return
+    }
+    checkInLock.current = true
     setCheckingIn(true)
     setError('')
     setNotice('')
     try {
-      const result = await createCheckInApi(member.id)
+      const result = await createCheckInApi(memberId, { force })
+      if (result?.memberId !== memberId || !Number.isSafeInteger(result.checkInId) || result.checkInId <= 0 ||
+        !Number.isFinite(Date.parse(result.checkedInAt))) throw new Error('Unverified check-in response')
+      setDuplicateCheckIn(null)
       setLastCheckIn(result)
       showToast({
         variant: 'success',
@@ -277,16 +309,47 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
         description: `Ghi nhận lúc ${formatDateTimeVn(result.checkedInAt)}.`,
       })
     } catch (err) {
-      if (!reportAccessDenied(err)) setError(errorText(err))
+      // Only the repeat-within-30-minutes answer of the first, unforced request asks for confirmation. Any other failure,
+      // including every other 409, is an ordinary error, and a forced request is never repeated automatically.
+      if (!force && isDuplicateCheckInConflict(err)) {
+        setDuplicateCheckIn({ memberId, message: err.message })
+      } else {
+        setDuplicateCheckIn(null)
+        if (!isConfirmedRejection(err)) {
+          uncertainCheckIns.current.add(memberId)
+          setError(err instanceof ApiError && err.status === 409 ? `${errorText(err)} ${uncertainMessage}` : uncertainMessage)
+          setDetailTick((value) => value + 1)
+        } else if (!reportAccessDenied(err)) setError(errorText(err))
+      }
     } finally {
+      checkInLock.current = false
       setCheckingIn(false)
     }
   }
 
+  async function handleOneClickCheckIn() {
+    if (!member || !canCheckIn || checkingIn || busy) return
+    await recordCheckIn(member.id, false)
+  }
+
+  /** Reads the member and, when allowed, the chain end again. Reads only: nothing is written here. */
+  async function readCompensationState(memberId: number) {
+    const detail = await getManagedMember(memberId)
+    let chain: MembershipChainEnd | null = null
+    if (canSell) {
+      try {
+        chain = await loadMembershipChainEnd(memberId, new AbortController().signal)
+      } catch {
+        chain = null
+      }
+    }
+    return { detail, snapshot: snapshotOf(detail, chain) }
+  }
+
+  /** Step 1 -> 2: validate the form, then show the authoritative current end, the projected end, the days and the reason. */
   async function handleAdjustDaysSubmit(event: FormEvent) {
     event.preventDefault()
-    const targetMembershipId = memberDetail?.currentMembershipId
-    if (!targetMembershipId || !canAdjustMembership || adjusting) return
+    if (!member || !canAdjustMembership || adjusting || reviewing) return
     const days = Number(adjustDays.trim())
     const trimmedReason = adjustReason.trim()
     if (!Number.isInteger(days) || days < ADJUST_DAYS_MIN || days > ADJUST_DAYS_MAX) {
@@ -299,32 +362,97 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     }
     if (chainState.state === 'loading') return
     setAdjustError('')
-    setAdjusting(true)
+    setReviewing(true)
     try {
-      const updated = await adjustMembershipDaysApi(targetMembershipId, {
-        addedDays: days,
-        reason: trimmedReason,
+      const fresh = await readCompensationState(member.id)
+      setMemberDetail(fresh.detail)
+      if (!fresh.snapshot) {
+        setAdjustError('Học viên không còn gói đang hiệu lực hoặc chờ hiệu lực nên không thể cộng bù. Không có gì được lưu.')
+        return
+      }
+      setAdjustReview({ days, reason: trimmedReason, snapshot: fresh.snapshot, stale: false })
+    } catch (err) {
+      if (!reportAccessDenied(err)) setAdjustError('Chưa đọc được trạng thái gói hiện tại của học viên nên chưa thể xác nhận. Không có gì được lưu.')
+    } finally {
+      setReviewing(false)
+    }
+  }
+
+  /**
+   * Step 2 -> write. The package state is read once more first: when the membership, its status or its end changed since the
+   * confirmation was shown, nothing is written and the dialog shows the new values for another confirmation.
+   */
+  async function handleConfirmAdjust() {
+    if (!member || !adjustReview || !canAdjustMembership || adjustLock.current) return
+    const memberId = member.id
+    const uncertainMessage = 'Chưa xác nhận được kết quả cộng bù. Hãy kiểm tra nhật ký thao tác và thời hạn gói trước khi cộng thêm.'
+    if (uncertainAdjustments.current.has(memberId)) {
+      setAdjustError(uncertainMessage)
+      return
+    }
+    adjustLock.current = true
+    setAdjusting(true)
+    setAdjustError('')
+    const review = adjustReview
+    try {
+      let fresh: Awaited<ReturnType<typeof readCompensationState>>
+      try {
+        fresh = await readCompensationState(memberId)
+      } catch (err) {
+        if (!reportAccessDenied(err)) setAdjustError('Chưa đọc lại được trạng thái gói trước khi lưu. Không có gì được lưu; thử xác nhận lại.')
+        return
+      }
+      setMemberDetail(fresh.detail)
+      if (!fresh.snapshot || !isAdjustableMembership(fresh.detail)) {
+        setAdjustReview(null)
+        setAdjustError('Gói của học viên đã thay đổi và không còn cộng bù được. Không có gì được lưu.')
+        return
+      }
+      if (review.snapshot.chainEndIso && !fresh.snapshot.chainEndIso) {
+        setAdjustError('Chưa đọc lại được hạn gói cuối chuỗi. Chưa lưu cộng bù; hãy thử xác nhận lại.')
+        return
+      }
+      if (!sameSnapshot(review.snapshot, fresh.snapshot)) {
+        setAdjustReview({ ...review, snapshot: fresh.snapshot, stale: true })
+        return
+      }
+      const stored = readStoredSession()
+      if (!session || !stored || !isSameSignIn(session, stored)) return
+      const updated = await adjustMembershipDaysApi(review.snapshot.membershipId, {
+        addedDays: review.days,
+        reason: review.reason,
       })
+      if (!updated || !Number.isSafeInteger(updated.id) || !isAdjustableMembership({
+        currentMembershipId: updated.id, membershipStatus: updated.status,
+      }) || !Number.isFinite(Date.parse(updated.endDate))) throw new Error('Unverified compensation response')
       const adjustedPlanName = await resolveAdjustedPlanName(updated)
       setAdjustOpen(false)
+      setAdjustReview(null)
       setAdjustDays('7')
       setAdjustReason('')
       setDetailTick((t) => t + 1)
       // The server decides which membership receives the days (the last ACTIVE / PENDING_START one) and answers with it.
       setNotice(
-        `Đã cộng bù +${days} ngày vào ${adjustedMembershipLabel(updated, adjustedPlanName)}, hạn mới ${formatDateVn(updated.endDate)}.`,
+        `Đã cộng bù +${review.days} ngày vào ${adjustedMembershipLabel(updated, adjustedPlanName)}, hạn mới ${formatDateVn(updated.endDate)}.`,
       )
       showToast({
         variant: 'success',
-        title: `Đã cộng bù +${days} ngày gói thành viên`,
+        title: `Đã cộng bù +${review.days} ngày gói thành viên`,
       })
     } catch (err) {
-      if (!reportAccessDenied(err)) setAdjustError(errorText(err))
+      if (!isConfirmedRejection(err)) {
+        uncertainAdjustments.current.add(memberId)
+        setAdjustError(uncertainMessage)
+        setDetailTick((value) => value + 1)
+      } else if (!reportAccessDenied(err)) setAdjustError(errorText(err))
     } finally {
+      adjustLock.current = false
       setAdjusting(false)
     }
   }
 
+  // A repeat check-in prompt belongs to one member: it is not shown for any other member the desk opens.
+  const activeDuplicate = canCheckIn && duplicateCheckIn?.memberId === member?.id ? duplicateCheckIn : null
   const memberStatus = memberDetail?.status ?? member?.status ?? ''
   const memberEmail = memberDetail?.email ?? member?.email ?? ''
   const canDeskChangeEmail = canChangeEmail && (memberStatus === 'ACTIVE' || memberStatus === 'PENDING_ACTIVATION')
@@ -447,6 +575,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                     disabled={busy || adjusting}
                     onClick={() => {
                       setAdjustError('')
+                      setAdjustReview(null)
                       setChainEnd({ state: 'loading' })
                       setAdjustOpen(true)
                     }}
@@ -488,11 +617,11 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   </Button>
                 )}
                 <Button
-                  disabled={busy || checkingIn}
+                  disabled={busy || checkingIn || adjusting || reviewing}
                   variant="secondary"
                   className="whitespace-nowrap"
                   onClick={() => {
-                    setMember(undefined); setMemberDetail(undefined); setCheckInStats(undefined); setLastCheckIn(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
+                    setMember(undefined); setMemberDetail(undefined); setCheckInStats(undefined); setLastCheckIn(undefined); setDuplicateCheckIn(null); setAdjustReview(null); setAdjustOpen(false); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
                   }}
                 >
                   Chọn học viên khác
@@ -573,12 +702,100 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 onClose={() => setLockOpen(false)}
               />
             )}
+            <ConfirmDestructiveModal
+              open={activeDuplicate !== null}
+              tone="primary"
+              eyebrow="XÁC NHẬN GHI NHẬN THÊM LƯỢT VÀO"
+              title="Học viên vừa check-in"
+              description={activeDuplicate
+                ? `${activeDuplicate.message} Mỗi lượt ghi nhận thêm sẽ được tính vào thống kê lượt vào.`
+                : ''}
+              warningNote="Chỉ ghi nhận thêm khi học viên thật sự ra vào lần nữa. Nếu bấm nhầm, chọn Quay lại và không có lượt vào nào được thêm."
+              confirmLabel="GHI NHẬN THÊM"
+              cancelLabel="QUAY LẠI"
+              busy={checkingIn}
+              onConfirm={() => {
+                if (activeDuplicate) void recordCheckIn(activeDuplicate.memberId, true)
+              }}
+              onCancel={() => setDuplicateCheckIn(null)}
+            />
             {adjustOpen && memberDetail?.currentMembershipId && (
               <ManagementDialog
-                title="Cộng bù ngày gói thành viên"
-                onClose={() => { if (!adjusting) setAdjustOpen(false) }}
+                title={adjustReview ? 'Xác nhận cộng bù ngày' : 'Cộng bù ngày gói thành viên'}
+                onClose={() => { if (!adjusting && !reviewing) { setAdjustOpen(false); setAdjustReview(null) } }}
                 compact
               >
+                {adjustReview ? (
+                  <div data-testid="adjust-confirm" className="grid gap-4">
+                    <p className="text-sm text-text-secondary">
+                      Học viên: <strong className="text-text-primary">{member.fullName}</strong> (
+                      <span className="whitespace-nowrap font-mono">{member.memberCode}</span>)
+                    </p>
+                    {adjustReview.stale && (
+                      <p role="alert" data-testid="adjust-stale-warning" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                        Gói của học viên vừa thay đổi so với lúc bạn xem. Chưa có gì được lưu. Kiểm tra lại các ngày dưới đây rồi xác nhận lần nữa.
+                      </p>
+                    )}
+                    <dl className="grid gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-3 text-sm tabular-nums">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <dt className="text-text-secondary">Gói hiện tại ({adjustReview.snapshot.status === 'PENDING_START' ? 'chờ hiệu lực' : 'đang hiệu lực'}) hết hạn</dt>
+                        <dd data-testid="adjust-confirm-membership-end">
+                          {adjustReview.snapshot.currentEndIso ? formatDateVn(adjustReview.snapshot.currentEndIso) : '—'}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <dt className="text-text-secondary">Hạn hiện tại của gói cuối chuỗi</dt>
+                        <dd data-testid="adjust-confirm-current-end">
+                          {adjustReview.snapshot.chainEndIso ? formatDateVn(adjustReview.snapshot.chainEndIso) : 'Chưa xác định được'}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <dt className="text-text-secondary">Số ngày cộng bù</dt>
+                        <dd data-testid="adjust-confirm-days">+{adjustReview.days} ngày</dd>
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <dt className="text-text-secondary">Hạn dự kiến sau khi cộng</dt>
+                        <dd data-testid="adjust-confirm-projected-end" className="font-semibold text-text-primary">
+                          {projectedChainEnd(adjustReview.snapshot, adjustReview.days)
+                            ? formatDateVn(projectedChainEnd(adjustReview.snapshot, adjustReview.days))
+                            : 'Không thể tính trước'}
+                        </dd>
+                      </div>
+                      <div className="grid gap-0.5 pt-1">
+                        <dt className="text-text-secondary">Lý do</dt>
+                        <dd data-testid="adjust-confirm-reason" className="whitespace-pre-wrap break-words">{adjustReview.reason}</dd>
+                      </div>
+                    </dl>
+                    {!adjustReview.snapshot.chainEndIso && (
+                      <p role="status" data-testid="adjust-confirm-no-preview" className="text-xs text-status-warning">
+                        {canSell
+                          ? 'Hệ thống chưa cho biết hạn gói cuối chuỗi nên không tính trước được hạn mới. Hạn mới do máy chủ quyết định và hiển thị sau khi lưu.'
+                          : 'Tài khoản này không có quyền xem trước gói nên không tính trước được hạn mới. Hạn mới do máy chủ quyết định và hiển thị sau khi lưu.'}
+                      </p>
+                    )}
+                    <p className="text-xs text-text-secondary">
+                      Số ngày được cộng vào gói cuối cùng của chuỗi (đang hiệu lực hoặc chờ hiệu lực). Thao tác này được ghi nhật ký và
+                      thông báo cho học viên.
+                    </p>
+                    {adjustError && (
+                      <p role="alert" className="text-xs text-status-danger">{adjustError}</p>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button type="button" variant="secondary" disabled={adjusting} onClick={() => { setAdjustReview(null); setAdjustError('') }}>
+                        Quay lại chỉnh sửa
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        isLoading={adjusting}
+                        loadingText="Đang lưu…"
+                        onClick={() => void handleConfirmAdjust()}
+                      >
+                        Xác nhận cộng bù
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
                 <form onSubmit={(e) => void handleAdjustDaysSubmit(e)} className="grid gap-4">
                   <p className="text-sm text-text-secondary">
                     Học viên: <strong className="text-text-primary">{member.fullName}</strong> (
@@ -628,7 +845,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                       min={ADJUST_DAYS_MIN}
                       max={ADJUST_DAYS_MAX}
                       required
-                      disabled={adjusting}
+                      disabled={adjusting || reviewing}
                       value={adjustDays}
                       onChange={(e) => setAdjustDays(e.target.value)}
                       className={recessedControl}
@@ -640,7 +857,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                       rows={3}
                       maxLength={ADJUST_REASON_MAX}
                       required
-                      disabled={adjusting}
+                      disabled={adjusting || reviewing}
                       value={adjustReason}
                       onChange={(e) => setAdjustReason(e.target.value)}
                       placeholder="Ví dụ: Bù ngày trung tâm bảo trì phòng tập…"
@@ -656,7 +873,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                     <Button
                       type="button"
                       variant="secondary"
-                      disabled={adjusting}
+                      disabled={reviewing}
                       onClick={() => setAdjustOpen(false)}
                     >
                       Hủy
@@ -664,14 +881,15 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                     <Button
                       type="submit"
                       variant="primary"
-                      isLoading={adjusting}
+                      isLoading={reviewing}
                       disabled={chainState.state === 'loading'}
-                      loadingText="Đang lưu…"
+                      loadingText="Đang kiểm tra…"
                     >
-                      Xác nhận cộng bù
+                      Xem lại và xác nhận
                     </Button>
                   </div>
                 </form>
+                )}
               </ManagementDialog>
             )}
             {(canSell || canEnroll) && member.status !== 'LOCKED' && (

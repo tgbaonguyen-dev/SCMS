@@ -1,5 +1,5 @@
 import type { PagedResult } from '@/types/api.types'
-import { httpRequest } from '@/lib/http/httpClient'
+import { ApiError, httpRequest } from '@/lib/http/httpClient'
 import {
   MANAGEMENT_PAGE_SIZE,
   managementRecordPath,
@@ -185,11 +185,24 @@ export interface CheckInResultDto {
 }
 
 /** UC15 (R01) — POST /api/check-ins (checkin.create) */
-export function createCheckInApi(memberId: number) {
+export function createCheckInApi(memberId: number, options: { force?: boolean } = {}) {
   return httpRequest<CheckInResultDto>('/api/check-ins', {
     method: 'POST',
-    body: { memberId },
+    // `force` is sent only when the desk staff confirmed a repeat check-in; it is never set automatically.
+    body: options.force ? { memberId, force: true } : { memberId },
   })
+}
+
+/**
+ * The backend answers a second check-in of the same member within 30 minutes with HTTP 409 and the generic code
+ * `CONFLICT` (CheckInService throws ConflictException). The code is shared by every conflict, so the message the service
+ * writes is the only discriminator. A 409 that does not match (other code, other text) is NOT a duplicate check-in and
+ * must be shown as a normal error, never answered with force.
+ */
+const DUPLICATE_CHECK_IN_MESSAGE = /đã được ghi nhận lượt vào gần đây lúc/
+export function isDuplicateCheckInConflict(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 409 && error.code === 'CONFLICT'
+    && DUPLICATE_CHECK_IN_MESSAGE.test(error.message)
 }
 
 /** Response of the adjustment: the membership the server really adjusted (the last ACTIVE / PENDING_START of the chain). */
