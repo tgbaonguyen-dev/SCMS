@@ -1,3 +1,4 @@
+import { EQUIPMENT_GROUPS } from '@/utils/enumLabels'
 import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -43,13 +44,14 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
 }) {
   const [stored, setStored] = useState(room.equipments)
   const [lines, setLines] = useState(() => toLines(room.equipments))
-  const [choice, setChoice] = useState('')
+  const [search, setSearch] = useState('')
+  const [group, setGroup] = useState('')
   const [errors, setErrors] = useState<Record<number, EquipmentLineErrors>>({})
   const [confirmingRemoval, setConfirmingRemoval] = useState(false)
   const [stale, setStale] = useState(false)
   const { pending, error, run } = useCatalogMutation()
 
-  const available = catalog.filter((item) => !lines.some((line) => line.equipmentId === item.id))
+  const available = catalog.filter((item) => (!group || item.category === group) && item.name.toLowerCase().includes(search.trim().toLowerCase()) && !lines.some((line) => line.equipmentId === item.id))
   const removed = stored.filter((item) => !lines.some((line) => line.equipmentId === item.equipmentId))
   const changed = JSON.stringify(lines) !== JSON.stringify(toLines(stored))
 
@@ -58,11 +60,10 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
     setConfirmingRemoval(false)
   }
 
-  function add() {
+  function add(choice: string) {
     const item = available.find((entry) => String(entry.id) === choice)
     if (!item) return
     edit([...lines, { equipmentId: item.id, name: item.name, unit: item.unit, totalQty: '1', brokenQty: '0' }])
-    setChoice('')
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -123,12 +124,17 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Select aria-label="Thiết bị cần thêm" className={`${managementControl} grow basis-[220px]`} value={choice}
-          disabled={pending} onChange={(event) => setChoice(event.target.value)}>
-          <option value="">{available.length ? 'Chọn thiết bị trong danh mục…' : 'Không còn thiết bị để thêm'}</option>
-          {available.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.category}</option>)}
+        <input aria-label="Tìm thiết bị" className={managementControl} placeholder="Tìm theo tên thiết bị" value={search} onChange={event => setSearch(event.target.value)} />
+        <Select aria-label="Lọc nhóm thiết bị" className={managementControl} value={group} onChange={event => setGroup(event.target.value)}>
+          <option value="">Tất cả nhóm</option>
+          {Object.entries(EQUIPMENT_GROUPS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </Select>
-        <Button variant="secondary" disabled={!choice || pending} onClick={add}>Thêm vào phòng</Button>
+        <div className="flex max-h-48 w-full flex-col gap-1 overflow-y-auto">
+          {available.map(item => <button key={item.id} type="button" disabled={pending}
+            className="rounded border border-border-divider px-3 py-2 text-left text-sm hover:border-brand-orange"
+            onClick={() => add(String(item.id))}>+ {item.name} · {EQUIPMENT_GROUPS[item.category]}</button>)}
+          {!available.length && <p>Không còn thiết bị phù hợp để thêm.</p>}
+        </div>
       </div>
       {confirmingRemoval && (
         <InlineBanner variant="warning" title="Xác nhận bỏ thiết bị khỏi phòng"
@@ -214,7 +220,7 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
                 ))}
               </ul>
             ) : <p className="text-sm text-text-muted">Không có lịch chặn đang hiệu lực.</p>}
-            <p className="text-xs text-text-muted">Chỉ xem. Tạo và xử lý lịch chặn chưa được triển khai.</p>
+            <p className="text-xs text-text-muted">Quản lý lịch chặn tại mục Chặn phòng.</p>
           </section>
         </div>
       )}

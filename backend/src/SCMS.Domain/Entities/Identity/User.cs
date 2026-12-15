@@ -5,6 +5,8 @@ namespace SCMS.Domain.Entities;
 
 public partial class User
 {
+    public virtual ICollection<Sport> TeachingSports { get; set; } = new List<Sport>();
+
     public int Id { get; set; }
 
     public string Email { get; set; } = null!;

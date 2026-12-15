@@ -1,3 +1,6 @@
+import { Checkbox } from '@/components/ui/Checkbox'
+import { listAll, listSports } from '@/features/catalog/api/catalogApi'
+import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -18,6 +21,33 @@ import { Select } from '@/components/ui/Select'
 
 export type { StaffDirectoryEntry }
 
+function loadSports(signal: AbortSignal) {
+  return listAll(listSports, signal)
+}
+
+function TeachingSports({ ids, onChange }: { ids: number[]; onChange: (ids: number[]) => void }) {
+  const { resource, retry } = useManagementQuery(loadSports, { auxiliary: true })
+  if (resource.status === 'loading') return <p>Đang tải bộ môn…</p>
+  if (resource.status === 'error') return <InlineBanner variant="error" title="Không tải được bộ môn"
+    description={resource.message} actionLabel="Thử lại" onAction={retry} />
+  if (resource.status !== 'ready') return <p>Chưa tải được bộ môn.</p>
+  return (
+    <fieldset className="space-y-2 text-sm" data-testid="coach-sports">
+      <legend className="font-semibold">Bộ môn được dạy thay</legend>
+      <p className="text-text-muted">HLV chỉ được dạy thay ở những môn đã chọn.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {resource.data.filter(s => s.status === 'ACTIVE' || ids.includes(s.id)).map(s => (
+          <label key={s.id} className="flex min-h-11 items-center gap-2 rounded border border-border-divider px-3">
+            <Checkbox checked={ids.includes(s.id)} onChange={event => onChange(event.target.checked
+              ? [...ids, s.id] : ids.filter(id => id !== s.id))} />
+            {s.name}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 export function StaffFormDialog({
   staff,
   onClose,
@@ -31,6 +61,7 @@ export function StaffFormDialog({
   const [email, setEmail] = useState(staff?.email ?? '')
   const [phone, setPhone] = useState(staff?.phone ?? '')
   const [role, setRole] = useState<StaffRoleCode | ''>(staff?.roleCode ?? '')
+  const [sportIds, setSportIds] = useState<number[]>(staff?.sportIds ?? [])
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -54,6 +85,7 @@ export function StaffFormDialog({
         await updateManagedStaff(staff.id, {
           fullName: fullName.trim(),
           phone: normalizedPhone,
+          sportIds: role === 'COACH' ? sportIds : undefined,
         })
         onSaved()
       } else {
@@ -61,6 +93,7 @@ export function StaffFormDialog({
           fullName: fullName.trim(),
           email: email.trim().toLowerCase(),
           phone: normalizedPhone,
+          sportIds: role === 'COACH' ? sportIds : undefined,
           roleCode: role as StaffRoleCode,
         })
         onSaved({
@@ -107,6 +140,7 @@ export function StaffFormDialog({
           </Select>
           {submitted && invalidRole && <span id="scms-staff-role-error" role="alert" className="text-xs text-status-danger">Chọn vai trò nhân sự.</span>}
         </label>
+        {role === 'COACH' && <TeachingSports ids={sportIds} onChange={setSportIds} />}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" disabled={saving} onClick={onClose}>Hủy</Button>
           <Button type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu'}</Button>

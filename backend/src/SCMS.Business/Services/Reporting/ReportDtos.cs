@@ -16,6 +16,7 @@ public sealed record RevenueReportDto(
 public sealed record ClassReportItemDto(
     int ClassId, string Name, string Status, int Capacity, int EnrolledCount,
     double OccupancyRate, bool IsLowEnrollment, int UnrecordedSessions,
+    int StandardSessions, int ActualSessions, int CompletedSessions,
     double? AverageClassRating, double? AverageCoachRating,
     string? SportName = null, string? CoachName = null);
 

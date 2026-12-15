@@ -1,3 +1,6 @@
+import { planComplete } from '@/features/catalog/schemas/closurePlan'
+import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
+import type { SessionAction } from '@/features/catalog/types/closure.types'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Eye, Pencil, X } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -44,7 +47,7 @@ import type {
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateTimeVn, formatDateVn, formatTimeVn, todayIsoVn } from '@/utils/date'
+import { formatDateTimeVn, todayIsoVn } from '@/utils/date'
 import { CLOSURE_STATUS_META, CLOSURE_TYPE_META, getEnumMeta } from '@/utils/enumLabels'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
@@ -81,12 +84,14 @@ function RoomClosureFormDialog({
     closure ? String(closure.roomId) : activeRooms[0] ? String(activeRooms[0].id) : '',
   )
   const [closureType, setClosureType] = useState<ClosureType>(closure?.closureType ?? 'MAINTENANCE')
+  const [startNow,setStartNow] = useState(false)
   const [startDate, setStartDate] = useState(initialStart.date)
   const [startTime, setStartTime] = useState(initialStart.time)
   const [endDate, setEndDate] = useState(initialEnd.date)
   const [endTime, setEndTime] = useState(initialEnd.time)
   const [reason, setReason] = useState(closure?.reason ?? '')
   const [validationError, setValidationError] = useState('')
+  const [actions, setActions] = useState<SessionAction[]>([])
   const [previewSessions, setPreviewSessions] = useState<AffectedSessionDto[] | null>(null)
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
@@ -105,7 +110,13 @@ function RoomClosureFormDialog({
       setValidationError('Vui lòng chọn đầy đủ thời điểm bắt đầu và kết thúc.')
       return null
     }
-    const startsAt = vnDateTimeToIso(startDate, startTime)
+    const unchanged = closure && startDate === initialStart.date && startTime === initialStart.time
+    const startsAt = startNow ? new Date().toISOString()
+      : unchanged ? closure.startsAt : vnDateTimeToIso(startDate, startTime)
+    if (!unchanged && !startNow && Date.parse(startsAt) < Date.now()) {
+      setValidationError('Chọn thời điểm trong tương lai hoặc Bắt đầu ngay.')
+      return null
+    }
     const endsAt = vnDateTimeToIso(endDate, endTime)
     if (Date.parse(endsAt) <= Date.parse(startsAt)) {
       setValidationError('Thời điểm kết thúc phải sau thời điểm bắt đầu.')
@@ -119,15 +130,22 @@ function RoomClosureFormDialog({
     return { startsAt, endsAt }
   }
 
-  const handlePreview = async () => {
+  const handlePreview = async (after?: string) => {
     const range = validateRange()
     if (!range) return
+    if (after && Date.parse(after) >= Date.parse(range.endsAt)) {
+      setValidationError('Hãy chọn thời điểm kết thúc sau khi buổi học kết thúc.')
+      return
+    }
+    setActions([])
+    setPreviewSessions(null)
     setPreviewError('')
     setPreviewing(true)
     try {
       const result = await previewRoomClosureConflicts({
         roomId: Number(roomId),
-        startsAt: range.startsAt,
+        startNow: startNow && !after,
+        startsAt: after ?? range.startsAt,
         endsAt: range.endsAt,
       })
       setPreviewSessions(result.affectedSessions ?? [])
@@ -142,12 +160,14 @@ function RoomClosureFormDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!planComplete(previewSessions, actions, 'room')) return
     const range = validateRange()
     if (!range) return
     void run(async () => {
       const trimmedReason = reason.trim() || null
       if (closure) {
         const updated = await updateRoomClosure(closure.id, {
+          sessionActions: actions,
           closureType,
           startsAt: range.startsAt,
           endsAt: range.endsAt,
@@ -156,6 +176,8 @@ function RoomClosureFormDialog({
         onSaved(updated, true)
       } else {
         const created = await createRoomClosure({
+          startNow,
+          sessionActions: actions,
           roomId: Number(roomId),
           closureType,
           startsAt: range.startsAt,
@@ -174,14 +196,19 @@ function RoomClosureFormDialog({
     >
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <CatalogWriteError message={error || validationError} />
+        {!closure && <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={pending || previewing} checked={startNow} onChange={e => {setStartNow(e.target.checked); setPreviewSessions(null)}} />
+          Bắt đầu ngay (dùng giờ máy chủ)
+        </label>}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CatalogField label="Phòng tập" required>
             {(field) => (
               <Select
                 {...field}
+                data-testid="closure-room"
                 value={roomId}
-                disabled={Boolean(closure) || pending}
+                disabled={Boolean(closure) || pending || previewing}
                 onChange={(e) => {
                   setRoomId(e.target.value)
                   setPreviewSessions(null)
@@ -202,7 +229,7 @@ function RoomClosureFormDialog({
               <Select
                 {...field}
                 value={closureType}
-                disabled={pending}
+                disabled={pending || previewing}
                 onChange={(e) => setClosureType(e.target.value as ClosureType)}
               >
                 <option value="MAINTENANCE">Bảo trì</option>
@@ -218,8 +245,9 @@ function RoomClosureFormDialog({
             {(field) => (
               <DatePicker
                 {...field}
+                data-testid="closure-start-date"
                 value={startDate}
-                disabled={pending}
+                disabled={pending || previewing || startNow}
                 onChange={(e) => {
                   setStartDate(e.target.value)
                   if (endDate && e.target.value > endDate) setEndDate(e.target.value)
@@ -235,7 +263,7 @@ function RoomClosureFormDialog({
                 {...field}
                 type="time"
                 value={startTime}
-                disabled={pending}
+                disabled={pending || previewing || startNow}
                 onChange={(e) => {
                   setStartTime(e.target.value)
                   setPreviewSessions(null)
@@ -250,7 +278,7 @@ function RoomClosureFormDialog({
                 {...field}
                 value={endDate}
                 min={startDate || undefined}
-                disabled={pending}
+                disabled={pending || previewing}
                 onChange={(e) => {
                   setEndDate(e.target.value)
                   setPreviewSessions(null)
@@ -265,7 +293,7 @@ function RoomClosureFormDialog({
                 {...field}
                 type="time"
                 value={endTime}
-                disabled={pending}
+                disabled={pending || previewing}
                 onChange={(e) => {
                   setEndTime(e.target.value)
                   setPreviewSessions(null)
@@ -281,8 +309,9 @@ function RoomClosureFormDialog({
               {...field}
               rows={3}
               maxLength={2000}
+              data-testid="closure-note"
               value={reason}
-              disabled={pending}
+              disabled={pending || previewing}
               placeholder="Ví dụ: Bảo trì hệ thống điều hòa, tổ chức giải đấu nội bộ…"
               onChange={(e) => setReason(e.target.value)}
             />
@@ -298,9 +327,10 @@ function RoomClosureFormDialog({
             <Button
               type="button"
               variant="secondary"
+              disabled={pending}
               isLoading={previewing}
               loadingText="Đang kiểm tra…"
-              onClick={() => void handlePreview()}
+              data-testid="preview-closure" onClick={() => void handlePreview()}
             >
               Xem trước buổi trùng
             </Button>
@@ -310,32 +340,21 @@ function RoomClosureFormDialog({
               {previewError}
             </p>
           )}
-          {previewSessions !== null &&
-            (previewSessions.length === 0 ? (
-              <p className="text-xs text-status-success">
-                Không có buổi học nào trùng với khoảng thời gian chặn phòng này.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                <p className="text-xs font-medium text-status-warning">
-                  Phát hiện {previewSessions.length} buổi học bị ảnh hưởng. Sau khi lưu, hệ thống sẽ
-                  mở danh sách để bạn đổi phòng, đổi giờ hoặc hủy từng buổi.
-                </p>
-                <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-text-secondary">
-                  {previewSessions.map((s) => (
-                    <li key={s.sessionId}>
-                      • {s.className} (Buổi #{s.seqNo}) — {formatDateVn(s.startsAt)}{' '}
-                      {formatTimeVn(s.startsAt)}–{formatTimeVn(s.endsAt)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
+            blocked={{start:startNow ? 0 : Date.parse(vnDateTimeToIso(startDate,startTime)), end:Date.parse(vnDateTimeToIso(endDate,endTime)), roomId:Number(roomId)}}
+            onStartAfter={endsAt => {
+              const next = splitIsoToVnDateTime(endsAt)
+              setStartNow(false)
+              setStartDate(next.date)
+              setStartTime(next.time)
+              setPreviewSessions(null)
+              void handlePreview(endsAt)
+            }} />}
         </div>
 
         <CatalogFormActions
           pending={pending}
-          blocked={previewing}
+          blocked={previewing || !planComplete(previewSessions, actions, 'room')}
           submitLabel={closure ? 'Lưu thay đổi' : 'Lưu chặn phòng'}
           onCancel={close}
         />
@@ -411,7 +430,7 @@ export function RoomClosuresPage() {
       <ManagementHeading
         title="Chặn Phòng"
         action={
-          <Button onClick={() => setEditing({ open: true })}>Tạo lịch chặn phòng</Button>
+          <Button data-testid="new-closure" disabled={roomsQuery.resource.status !== 'ready' || !rooms.some(room => room.status === 'ACTIVE')} onClick={() => setEditing({ open: true })}>Tạo lịch chặn phòng</Button>
         }
       />
 
@@ -554,7 +573,7 @@ export function RoomClosuresPage() {
                         label={`Sửa lịch chặn ${closure.roomName}`}
                         aria-label={`Sửa lịch chặn ${closure.roomName}`}
                         icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => setEditing({ open: true, closure })}
+                        data-testid={`edit-closure-${closure.id}`} onClick={() => setEditing({ open: true, closure })}
                       />
                       <TableIconAction
                         label={`Hủy lịch chặn ${closure.roomName}`}
@@ -562,7 +581,7 @@ export function RoomClosuresPage() {
                         tone="danger"
                         disabled={write.pending}
                         icon={<X className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => setCancelling(closure)}
+                        data-testid={`remove-closure-${closure.id}`} onClick={() => setCancelling(closure)}
                       />
                     </TableActionGroup>
                   )}

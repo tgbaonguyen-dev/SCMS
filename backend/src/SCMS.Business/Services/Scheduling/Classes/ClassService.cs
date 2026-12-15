@@ -344,6 +344,7 @@ public class ClassService : IClassService
 
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             (List<Session> occupied, List<RoomClosure> roomClosures) = await LoadOccupancyAsync(
                 usedRoomIds, coach.Id, windowStart, windowEnd, innerCt);
             List<ScheduleConflictDto> conflicts = DetectConflicts(slots, coach.Id, occupied, roomClosures);
@@ -647,6 +648,17 @@ public class ClassService : IClassService
     }
 
     public async Task<ClassDetailDto> OpenAsync(int id, CancellationToken ct = default)
+    {
+        ClassDetailDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", token);
+            result = await OpenLockedAsync(id, token);
+        }, ct);
+        return result;
+    }
+
+    private async Task<ClassDetailDto> OpenLockedAsync(int id, CancellationToken ct)
     {
         Class? cls = await _classRepository.GetByIdForUpdateAsync(id, ct);
         if (cls == null)
@@ -1420,6 +1432,7 @@ public class ClassService : IClassService
 
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             await _unitOfWork.SaveChangesAsync(innerCt);
             foreach (Notification n in notifications)
             {

@@ -34,7 +34,7 @@ interface CounterPlanSaleProps {
 const errorText = (err: unknown) => err instanceof Error ? stripRuleCodes(err.message) : 'Chưa thể hoàn tất thao tác.'
 
 /**
- * R04 · Bán gói tại quầy (UC15). One click on a plan opens its preview (effective dates, 180-day ceiling);
+ * R04 · Bán gói tại quầy (UC15). One click on a plan opens its preview (effective dates, configured ceiling);
  * for cash the same dialog collects the money, so the sale is: pick plan and method, confirm.
  */
 export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onNavigateToOrder, onSold }: CounterPlanSaleProps) {

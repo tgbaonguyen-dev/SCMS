@@ -250,8 +250,8 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
                 (@g + 1, @g || '@coach.test', 'Coach', 2),
                 (@g + 2, @g || '@coach2.test', 'Coach two', 2);
             INSERT INTO sports (id, name) VALUES (@g, 'Sport ' || @g), (@g + 1, 'Other sport ' || @g);
-            INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus, suggested_price)
-            SELECT id, id, 'Course ' || id, 1, 'Learn', 'Practice', 100000
+            INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus)
+            SELECT id, id, 'Course ' || id, 1, 'Learn', 'Practice'
             FROM sports WHERE id IN (@g, @g + 1);
             INSERT INTO rooms (id, name, room_type, capacity) VALUES
                 (@g, 'Room ' || @g, 'GENERAL', 20), (@g + 1, 'Other room ' || @g, 'GENERAL', 20);

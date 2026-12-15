@@ -210,6 +210,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             plans={plans}
             maxAdditionalDays={membershipSummary.maxAdditionalDays}
             capDays={membershipSummary.capDays}
+            showPolicyNote
             ctaLabel="ĐĂNG KÝ GÓI"
             notchBgClass="bg-bg-canvas"
             onSelectPlan={(plan) =>

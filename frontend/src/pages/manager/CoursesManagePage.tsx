@@ -27,10 +27,9 @@ import { validateCourse, type CourseDraft, type FieldErrors } from '@/features/c
 import { COURSE_LEVELS, type CourseDto, type CourseLevel, type SportDto } from '@/features/catalog/types/catalog.types'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
-import { formatVnd } from '@/utils/currency'
 import { Select } from '@/components/ui/Select'
 
-const columns = ['Khóa học', 'Số buổi & học phí', 'Sĩ số & lớp', 'Mục tiêu đầu ra', 'Trạng thái', 'Thao tác']
+const columns = ['Khóa học', 'Bộ môn', 'Trình độ', 'Số buổi', 'Sĩ số tối thiểu', 'Số lớp', 'Trạng thái', 'Thao tác']
 const levelLabel = (course: CourseDto) => course.level ? COURSE_LEVELS[course.level] ?? course.level : 'Chưa phân cấp'
 
 interface CourseFormProps {
@@ -70,7 +69,6 @@ function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onCl
     minStudents: course?.minStudents == null ? '' : String(course.minStudents),
     learningOutcomes: course?.learningOutcomes ?? '',
     syllabus: course?.syllabus ?? '',
-    suggestedPrice: course ? String(course.suggestedPrice) : '',
   })
   const [errors, setErrors] = useState<FieldErrors<keyof CourseDraft>>({})
   const { pending, error, run } = useCatalogMutation()
@@ -147,17 +145,19 @@ function CourseForm({ course, onReload, sports, sportsError, onRetrySports, onCl
             error={errors.standardSessions} onChange={(event) => set({ standardSessions: event.target.value })} />
           <TextField label="Sĩ số tối thiểu" inputMode="numeric" value={draft.minStudents} error={errors.minStudents}
             onChange={(event) => set({ minStudents: event.target.value })} />
-          <TextField label="Giá gợi ý (₫)" required inputMode="numeric" value={draft.suggestedPrice}
-            error={errors.suggestedPrice} onChange={(event) => set({ suggestedPrice: event.target.value })} />
         </div>
         <CatalogField label="Mục tiêu đầu ra" required error={errors.learningOutcomes}>
           {(field) => <textarea {...field} rows={3} maxLength={2000} value={draft.learningOutcomes}
             onChange={(event) => set({ learningOutcomes: event.target.value })} />}
         </CatalogField>
-        <CatalogField label="Đề cương" required error={errors.syllabus} hint="Theo buổi hoặc theo tuần. Sĩ số tối đa được đặt khi tạo lớp.">
+        <CatalogField label="Đề cương" required error={errors.syllabus} hint="Dùng # cho tiêu đề, - cho từng mục và **chữ đậm** để nhấn mạnh.">
           {(field) => <textarea {...field} rows={7} maxLength={10000} value={draft.syllabus}
             onChange={(event) => set({ syllabus: event.target.value })} />}
         </CatalogField>
+        {draft.syllabus && <details className="text-sm">
+          <summary className="cursor-pointer text-text-secondary">Xem trước đề cương</summary>
+          <Syllabus text={draft.syllabus} />
+        </details>}
         <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
       </form>
     </ManagementDialog>
@@ -232,20 +232,13 @@ export function CoursesManagePage() {
           <tr key={course.id} className={managementRow}>
             <td className={`${managementCell} min-w-[200px] max-w-[300px]`}>
               <span className="block break-words font-semibold text-text-primary">{course.name}</span>
-              <span className="block whitespace-nowrap text-xs text-text-muted">{course.sportName} · {levelLabel(course)}</span>
             </td>
-            <td className={`${managementCell} whitespace-nowrap`}>
-              <span className="block whitespace-nowrap">{course.standardSessions} buổi</span>
-              <span className="block whitespace-nowrap tabular-nums text-xs text-text-muted">{formatVnd(course.suggestedPrice)}</span>
-            </td>
-            <td className={`${managementCell} whitespace-nowrap`}>
-              <span className="block whitespace-nowrap">Tối thiểu {course.minStudents ?? '—'}</span>
-              <span className="block whitespace-nowrap text-xs text-text-muted">{course.classCount} lớp</span>
-            </td>
-            <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
-              <span className="line-clamp-2 text-text-secondary">{course.learningOutcomes}</span>
-            </td>
-            <td className={`${managementCell} whitespace-nowrap`}>
+            <td className={managementCell}>{course.sportName}</td>
+            <td className={managementCell}>{levelLabel(course)}</td>
+            <td className={managementCell}>{course.standardSessions}</td>
+            <td className={managementCell}>{course.minStudents ?? '—'}</td>
+            <td className={managementCell}>{course.classCount}</td>
+            <td className={managementCell}>
               <StatusDot tone={course.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-nowrap text-text-secondary"
                 label={course.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng mở'} />
             </td>
@@ -317,7 +310,7 @@ export function CoursesManagePage() {
         title={syllabus?.name ?? ''}
         description={
           syllabus
-            ? `${syllabus.standardSessions} buổi chuẩn · Học phí gợi ý ${formatVnd(syllabus.suggestedPrice)}`
+            ? `${syllabus.standardSessions} buổi chuẩn · ${syllabus.classCount} lớp đã mở`
             : undefined
         }
         footer={
@@ -340,9 +333,7 @@ export function CoursesManagePage() {
               <h3 className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange">
                 Đề cương chi tiết
               </h3>
-              <p className="whitespace-pre-wrap break-words leading-[1.65] text-text-secondary">
-                {syllabus.syllabus}
-              </p>
+              <Syllabus text={syllabus.syllabus} />
             </section>
           </div>
         )}
@@ -365,4 +356,17 @@ export function CoursesManagePage() {
       ))}
     </>
   )
+}
+
+function Syllabus({ text }: { text: string }) {
+  return <div className="space-y-2 break-words py-2 text-sm leading-relaxed text-text-secondary">
+    {text.split(/\r?\n/).map((line, index) => {
+      const parts = line.replace(/^(#{1,4}|[-*])\s+/, '').split(/(\*\*.+?\*\*)/g)
+      const content = parts.map((part, i) => part.startsWith('**') && part.endsWith('**')
+        ? <strong key={i}>{part.slice(2, -2)}</strong> : part)
+      if (/^#{1,4}\s/.test(line)) return <h4 key={index} className="pt-2 text-base font-semibold text-text-primary">{content}</h4>
+      if (/^[-*]\s/.test(line)) return <ul key={index} className="list-disc pl-5"><li>{content}</li></ul>
+      return <p key={index}>{content}</p>
+    })}
+  </div>
 }

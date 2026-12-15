@@ -140,6 +140,7 @@ export function StaffManagementPage({
                   label="Sửa"
                   aria-label="Sửa"
                   icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                  data-testid={`edit-staff-${staff.id}`}
                   onClick={() => setForm({ staff })}
                 />
                 <TableIconAction

@@ -232,7 +232,7 @@ export function CoachProfilePage({ userId }: { userId: string }) {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
-        className="flex w-full max-w-[720px] flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-7"
+        className="flex w-full max-w-[720px] flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#14161b] p-5 sm:p-7"
       >
             {loadError ? (
               <InlineBanner variant="error" title="Không thể tải hồ sơ" description={loadError}

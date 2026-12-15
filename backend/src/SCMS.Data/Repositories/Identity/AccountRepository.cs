@@ -126,6 +126,16 @@ public class AccountRepository
             .ToListAsync(ct);
     }
 
+    public async Task<List<Sport>> GetTeachingSportsAsync(int[] ids, CancellationToken ct)
+    {
+        return await _db.Sports.Where(s => ids.Contains(s.Id) && s.DeletedAt == null).ToListAsync(ct);
+    }
+
+    public async Task LoadTeachingSportsAsync(User user, CancellationToken ct)
+    {
+        await _db.Entry(user).Collection(u => u.TeachingSports).LoadAsync(ct);
+    }
+
     public async Task<(List<StaffLookupRow> Items, int Total)> SearchStaffAsync(
         string? roleCode, string? status, string search, int page, int pageSize, CancellationToken ct = default)
     {
@@ -168,6 +178,7 @@ public class AccountRepository
                 user.MustChangePassword,
                 user.LockReason,
                 user.CoachProfile == null ? null : user.CoachProfile.Specialties,
+                user.TeachingSports.Select(s => s.Id).ToArray(),
                 user.Role.Code == RoleCodes.Coach ? activeClasses.Count(c => c.CoachId == user.Id) : 0,
                 user.CreatedAt))
             .ToListAsync(ct);
@@ -193,6 +204,7 @@ public class AccountRepository
                 user.MustChangePassword,
                 user.LockReason,
                 user.CoachProfile == null ? null : user.CoachProfile.Specialties,
+                user.TeachingSports.Select(s => s.Id).ToArray(),
                 user.Role.Code == RoleCodes.Coach ? activeClasses.Count(c => c.CoachId == user.Id) : 0,
                 user.CreatedAt))
             .SingleOrDefaultAsync(ct);
@@ -229,6 +241,9 @@ public class AccountRepository
                 profile.EmergencyContactName,
                 profile.EmergencyContactPhone,
                 profile.AiConsent,
+                PaidThrough = profile.User.MembershipMembers
+                    .Where(m => m.Status == MembershipStatuses.Active || m.Status == MembershipStatuses.PendingStart)
+                    .Max(m => (DateOnly?)m.EndDate),
                 Current = profile.User.MembershipMembers
                     .Where(m => m.Status == MembershipStatuses.Active || m.Status == MembershipStatuses.PendingStart ||
                         m.Status == MembershipStatuses.Expired)
@@ -266,7 +281,7 @@ public class AccountRepository
             raw.EmergencyContactPhone,
             raw.AiConsent,
             raw.Current == null ? "NONE" : raw.Current.Status,
-            raw.Current?.EndDate,
+            raw.PaidThrough ?? raw.Current?.EndDate,
             classes,
             raw.Current?.Id);
     }
@@ -319,6 +334,9 @@ public class AccountRepository
         var query = profiles.Select(profile => new
         {
             Profile = profile,
+            PaidThrough = profile.User.MembershipMembers
+                    .Where(m => m.Status == MembershipStatuses.Active || m.Status == MembershipStatuses.PendingStart)
+                    .Max(m => (DateOnly?)m.EndDate),
             Current = profile.User.MembershipMembers
                 .Where(m => m.Status == MembershipStatuses.Active || m.Status == MembershipStatuses.PendingStart ||
                     m.Status == MembershipStatuses.Expired)
@@ -339,8 +357,8 @@ public class AccountRepository
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(row => new MemberLookupRow(row.Profile.UserId, row.Profile.MemberCode, row.Profile.User.FullName,
                 row.Profile.User.Email, row.Profile.User.Phone, row.Profile.User.Status,
-                row.Current == null ? "NONE" : row.Current.Status, row.Current == null ? null : row.Current.EndDate,
-                activeEnrollments.Count(e => e.MemberId == row.Profile.UserId))).ToListAsync(ct);
+                row.Current == null ? "NONE" : row.Current.Status, row.PaidThrough ?? (row.Current == null ? null : row.Current.EndDate),
+                activeEnrollments.Count(e => e.MemberId == row.Profile.UserId), row.Profile.HealthDeclaredAt != null)).ToListAsync(ct);
         return (items, total);
     }
 

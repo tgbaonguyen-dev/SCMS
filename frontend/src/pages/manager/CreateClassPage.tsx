@@ -1,3 +1,4 @@
+import { SlotPicker } from '@/features/scheduling/components/SlotPicker'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -145,7 +146,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
       courseId: id,
       roomId: '',
       name: next?.name ?? '',
-      price: next ? formatVndInput(String(next.suggestedPrice)) : '',
+      price: '',
     })
   }
 
@@ -226,7 +227,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
           }
         : { title: 'Chưa tạo được lớp', message: describeError(failure) })
       setPreview(undefined)
-      rooms.retry()
+      if (!unknownOutcome) rooms.retry()
     } finally {
       submitting.current = false
       if (mounted.current) setCreating(false)
@@ -289,8 +290,8 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                 </Select>
               )}
             </CatalogField>
-            <CatalogField label="Học phí (₫)" required error={errors.price}>
-              {(field) => <input {...field} inputMode="numeric" value={draft.price}
+            <CatalogField label="Học phí (₫)" hint="Nhập 0 nếu lớp miễn phí." required error={errors.price}>
+              {(field) => <input {...field} data-testid="class-price" inputMode="numeric" value={draft.price}
                 onChange={(event) => change({ price: formatVndInput(event.target.value) })} />}
             </CatalogField>
             <div className="sm:col-span-2">
@@ -324,6 +325,10 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                 onChange={(endTime) => change({ endTime })} />
             </div>
           </fieldset>
+          {roomList && draft.startDate && draft.startTime && draft.endTime &&
+            <SlotPicker rooms={roomList} coachId={Number(draft.coachId)}
+              value={{date:roomWindowStart,start:draft.startTime,end:draft.endTime,roomId:Number(draft.roomId)}}
+              onChange={slot => change({startDate:slot.date,roomId:String(slot.roomId)})} />}
           {rooms.resource.status === 'error' && (
             <InlineBanner variant="error" title="Không tải được danh sách phòng" description={rooms.resource.message}
               actionLabel="Thử lại" onAction={rooms.retry} />

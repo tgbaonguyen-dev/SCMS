@@ -23,6 +23,15 @@ export const MAX_CLASS_SIZE = 500
 
 export const parseClassSize = (raw: string) => parseWhole(raw, 1, MAX_CLASS_SIZE) ?? null
 
+export function shiftedEndTime(start: string, session: { startsAt: string; endsAt: string }): string {
+  const minutes = timeToMinutes(start)
+  if (minutes === null) return ''
+  const duration = (Date.parse(session.endsAt) - Date.parse(session.startsAt)) / 60000
+  const end = minutes + duration
+  if (end >= 1440) return ''
+  return [Math.floor(end / 60), end % 60].map(value => String(value).padStart(2, '0')).join(':')
+}
+
 /** Session length allowed for a class session, in minutes. */
 export function sessionDurationError(startTime: string, endTime: string): string | undefined {
   const start = timeToMinutes(startTime)

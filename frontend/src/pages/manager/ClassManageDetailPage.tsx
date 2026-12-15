@@ -1,3 +1,4 @@
+import { AddSession } from '@/features/scheduling/components/AddSession'
 import { useCallback, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -137,6 +138,7 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
             { value: 'syllabus', label: 'Đề cương' },
             ...(trainingLinks.length ? [{ value: 'training' as const, label: 'Đào tạo' }] : []),
           ]} />
+          {tab === 'sessions' && <AddSession key={record.id} record={record} coaches={coaches.resource.status === 'ready' ? coaches.resource.data : undefined} onSaved={saved} />}
           {tab === 'sessions' && <ClassSessionsTable sessions={record.sessions} />}
           {tab === 'roster' && (
             <RosterTable record={record} onOpenProfile={profileLink

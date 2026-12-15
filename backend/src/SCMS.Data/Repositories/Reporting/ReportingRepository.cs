@@ -168,6 +168,9 @@ public sealed class ReportingRepository
                 item.Capacity,
                 item.Course.MinCapacity,
                 item.Enrollments.Count(enrollment => enrollment.Status == EnrollmentStatuses.Enrolled),
+                item.Course.StandardSessions,
+                item.Sessions.Count(session => session.Status != SessionStatuses.Cancelled),
+                item.Sessions.Count(session => session.Status == SessionStatuses.Completed),
                 item.Sessions.Count(session => session.Status == SessionStatuses.Completed &&
                     session.StartsAt >= fromUtc && session.StartsAt < toUtc &&
                     (session.Attendances.Any(a =>

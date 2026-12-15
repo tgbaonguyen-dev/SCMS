@@ -1,3 +1,4 @@
+import { HolidayNotice } from '@/features/scheduling/components/HolidayNotice'
 import { useMemo, useRef, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
@@ -488,6 +489,8 @@ export function MySchedulePage({
       </section>
 
       {/* Main Tab Area */}
+      {viewMode === 'week' && <HolidayNotice from={weekStartIso} to={weekEndIso} />}
+      {viewMode === 'month' && <HolidayNotice from={monthIso.slice(0, 7) + '-01'} to={monthIso.slice(0, 7) + '-31'} />}
       {viewMode === 'pending' ? (
         <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
           <div className="flex items-center justify-between gap-3">

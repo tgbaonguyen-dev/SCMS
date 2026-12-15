@@ -17,8 +17,12 @@ export function ClassSessionsTable({ sessions, action }: {
       {sessions.length ? sessions.map((session) => {
         const status = getEnumMeta(SESSION_STATUS_META, session.status)
         return (
-          <tr key={session.id} className={managementRow}>
-            <td className={`${managementCell} font-semibold text-text-primary`}>{session.seqNo}</td>
+          <tr key={session.id} data-testid={`class-session-${session.id}`} className={managementRow}>
+            <td className={`${managementCell} font-semibold text-text-primary`}>
+              {session.seqNo}
+              {session.sessionType === 'MAKEUP' && <span className="block text-xs font-normal">Học bù</span>}
+              {session.sessionType === 'EXTRA' && <span className="block text-xs font-normal">Bổ sung</span>}
+            </td>
             <td className={`${managementCell} whitespace-nowrap`}>{formatSessionSlot(session.startsAt, session.endsAt)}</td>
             <td className={managementCell}>{session.roomName}</td>
             <td className={managementCell}>

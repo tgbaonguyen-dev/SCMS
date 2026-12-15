@@ -100,7 +100,8 @@ public sealed class DeskMemberService
         var result = await _accounts.SearchMembersAsync(term, membershipStatus?.Trim().ToUpperInvariant(), classId,
             status?.Trim().ToUpperInvariant(), number, size, ct);
         var members = result.Items.Select(row => new DeskMemberDto(row.Id, row.MemberCode, row.FullName,
-            row.Email, row.Phone, row.Status, row.MembershipStatus, row.MembershipEndDate, row.ActiveClassCount)).ToList();
+            row.Email, row.Phone, row.Status, row.MembershipStatus, row.MembershipEndDate, row.ActiveClassCount,
+            _actor.RoleCode == RoleCodes.Manager ? row.HasDeclaration : null)).ToList();
         return new PagedResult<DeskMemberDto>(members, number, size, result.Total);
     }
 

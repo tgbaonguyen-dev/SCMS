@@ -7,6 +7,7 @@ public class CreateClassRequest
     public int CoachId { get; set; }
     public int RoomId { get; set; }
     public short MaxStudents { get; set; }
+    [System.Text.Json.Serialization.JsonRequired]
     public long Price { get; set; }
     public DateOnly StartDate { get; set; }
     public List<short> DaysOfWeek { get; set; } = [];

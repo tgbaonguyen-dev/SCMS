@@ -826,7 +826,7 @@ export function CoachMemberProfilePage({
                   onClick={() => setActiveTab('notes')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
                     effectiveTab === 'notes'
-                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >
@@ -839,7 +839,7 @@ export function CoachMemberProfilePage({
                   onClick={() => setActiveTab('measurements')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
                     effectiveTab === 'measurements'
-                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >

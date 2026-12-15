@@ -25,7 +25,7 @@ const PLAN_FAQ = [
   },
   {
     q: 'Mua thêm gói khi gói cũ còn hạn thì tính ngày thế nào?',
-    a: 'Gói mới tự động nối tiếp sau ngày hết hạn của gói hiện tại, tổng thời hạn cộng dồn tối đa 180 ngày.',
+    a: 'Gói mới tự động nối tiếp sau ngày hết hạn của gói hiện tại. Bạn có thể xem giới hạn cộng dồn trước khi thanh toán.',
   },
   {
     q: 'Gói có tự động trừ tiền gia hạn mỗi tháng không?',

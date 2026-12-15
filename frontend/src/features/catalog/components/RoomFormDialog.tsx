@@ -1,3 +1,4 @@
+import { RoomImage } from './RoomImage'
 import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -141,44 +142,49 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
         {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
-        <TextField label="Tên phòng" required value={draft.name} maxLength={150} error={errors.name}
+        <TextField label="Tên phòng" placeholder="Yoga 01" required value={draft.name} maxLength={150} error={errors.name}
           onChange={(event) => set({ name: event.target.value })} />
-        <TextField label="Loại phòng" required value={draft.roomType} maxLength={150} error={errors.roomType}
+        <TextField label="Loại phòng" placeholder="Phòng tập nhóm" required value={draft.roomType} maxLength={150} error={errors.roomType}
           onChange={(event) => set({ roomType: event.target.value })} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Sức chứa" required inputMode="numeric" value={draft.capacity} error={errors.capacity}
+          <TextField label="Sức chứa tối đa (người)" placeholder="Ví dụ 30" required inputMode="numeric" value={draft.capacity} error={errors.capacity}
             onChange={(event) => set({ capacity: event.target.value })} />
           <TextField label="Diện tích (m²)" inputMode="decimal" value={draft.areaM2} error={errors.areaM2}
             onChange={(event) => set({ areaM2: event.target.value })} />
         </div>
-        <TextField label="Vị trí" value={draft.location} maxLength={150} error={errors.location}
+        <p className="text-sm text-text-secondary">Sức chứa là số học viên tối đa trong một buổi. Sĩ số lớp không được vượt giới hạn này.</p>
+        <TextField label="Vị trí" placeholder="Tầng 2, khu A, cạnh cầu thang" value={draft.location} maxLength={150} error={errors.location}
           onChange={(event) => set({ location: event.target.value })} />
         <CatalogField label="Mô tả" error={errors.description}>
           {(field) => <textarea {...field} rows={3} maxLength={2000} value={draft.description}
             onChange={(event) => set({ description: event.target.value })} />}
         </CatalogField>
         <div className="flex flex-col gap-2">
-          <CatalogField label="Đường dẫn ảnh" error={errors.imageUrls}
-            hint="Mỗi dòng một đường dẫn hoặc tải ảnh trực tiếp (JPG/PNG/WEBP, tối đa 5 MB/ảnh, tối đa 10 ảnh).">
-            {(field) => <textarea {...field} rows={3} value={draft.imageUrls}
-              onChange={(event) => set({ imageUrls: event.target.value })} />}
-          </CatalogField>
+          <p className="text-sm">Ảnh phòng · JPG, PNG hoặc WEBP · 5 MB/ảnh · tối đa 10 ảnh</p>
+          <div className="flex flex-wrap gap-3">
+            {draft.imageUrls.split('\n').filter(Boolean).map((src, i, urls) => <div key={src}>
+              <RoomImage src={src} alt={`Ảnh phòng ${i + 1}`} className="h-20 w-28 rounded object-cover" />
+              <button type="button" className="py-1 text-sm text-text-secondary" disabled={uploadingImages}
+                onClick={() => set({ imageUrls: urls.filter(url => url !== src).join('\n') })}>Gỡ ảnh {i + 1}</button>
+            </div>)}
+          </div>
+          {errors.imageUrls && <p role="alert" className="text-status-danger">{errors.imageUrls}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <label
-              className={`inline-flex h-[36px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3 text-xs font-semibold uppercase tracking-[0.32px] text-text-primary transition-colors ${
+              className={`focus-within:ring-2 inline-flex h-[44px] items-center justify-center rounded-[4px] border border-border-strong bg-bg-elevated px-3 text-xs font-semibold uppercase tracking-[0.32px] text-text-primary transition-colors ${
                 pending || uploadingImages
                   ? 'cursor-not-allowed opacity-60'
                   : 'cursor-pointer hover:border-brand-orange'
               }`}
             >
-              {uploadingImages ? 'Đang tải ảnh…' : 'Tải ảnh phòng lên'}
+              {uploadingImages ? 'Đang tải ảnh…' : 'Chọn ảnh từ máy'}
               <input
                 type="file"
                 multiple
                 accept={IMAGE_UPLOAD_ACCEPT}
                 disabled={pending || uploadingImages}
                 onChange={(event) => void handleRoomImagesUpload(event)}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           </div>
@@ -187,7 +193,7 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
         <fieldset aria-describedby={errors.sportIds ? 'scms-room-sports-error' : undefined} className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-medium">Môn phù hợp <span aria-hidden="true" className="text-brand-orange">*</span></legend>
           {sports.resource.status === 'loading' && (
-            <div role="status" className="flex flex-wrap gap-x-5 gap-y-2">
+            <div role="status" className="grid gap-2 sm:grid-cols-2">
               <span className="sr-only">Đang tải danh sách môn…</span>
               {Array.from({ length: 4 }).map((_, index) => (
                 <Skeleton key={index} className="h-5 w-24 rounded-[4px]" />
@@ -201,9 +207,9 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
           {sports.resource.status === 'ready' && !options.length && (
             <p className="text-xs text-text-muted">Chưa có môn đang sử dụng. Hãy tạo môn học trước.</p>
           )}
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {options.map((sport) => (
-              <label key={sport.id} className="flex items-center gap-2 text-sm">
+              <label key={sport.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded border border-border-divider px-3 py-2 text-sm has-[:checked]:border-brand-orange has-[:checked]:bg-brand-orange/10">
                 <Checkbox className="size-4 accent-brand-orange" checked={draft.sportIds.includes(sport.id)}
  onChange={(event) => set({ sportIds: event.target.checked
  ? [...draft.sportIds, sport.id]

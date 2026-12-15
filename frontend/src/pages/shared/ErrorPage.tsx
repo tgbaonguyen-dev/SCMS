@@ -113,6 +113,7 @@ export function ErrorPage({ status, onNavigate, home, onRetry }: ErrorPageProps)
         {/* Core error content */}
         <div className="flex flex-col items-center px-6 py-10 text-center sm:px-10 sm:py-12">
           <p
+            data-testid={`error-status-${status}`}
             aria-hidden="true"
             className={`font-display text-[72px] font-bold leading-none tracking-[-0.02em] tabular-nums sm:text-[88px] ${message.color}`}
           >

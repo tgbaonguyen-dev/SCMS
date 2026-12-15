@@ -1149,10 +1149,10 @@ public class TrainingExtendedService : ITrainingExtendedService
                 throw new ForbiddenException("Quản lý chỉ có quyền xem chỉ số cơ thể, không được tạo hoặc chỉnh sửa.");
             }
 
-            bool memberExists = await _extendedRepository.ActiveMemberExistsAsync(memberId, ct);
+            bool memberExists = await _extendedRepository.MemberExistsAsync(memberId, ct);
             if (!memberExists)
             {
-                throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
+                throw new NotFoundException($"Không tìm thấy học viên với mã {memberId}.");
             }
 
             return;

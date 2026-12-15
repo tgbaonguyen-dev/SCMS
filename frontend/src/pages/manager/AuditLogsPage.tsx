@@ -35,6 +35,7 @@ const ACTION_OPTIONS = [
   { value: 'CANCELLED_CLASS_DECISION_BY_MANAGER', label: 'Xử lý lớp bị hủy' },
   { value: 'MEMBERSHIP_DAYS_ADJUSTED', label: 'Điều chỉnh ngày gói' },
   { value: 'SESSION_RESCHEDULED', label: 'Đổi lịch buổi học' },
+  { value: 'SESSION_ADDED', label: 'Thêm buổi học' },
   { value: 'SESSION_CANCELLED', label: 'Hủy buổi học' },
   { value: 'SESSION_PUSHED_TO_END', label: 'Dời buổi học xuống cuối lịch' },
   { value: 'SESSION_SUBSTITUTE_COACH', label: 'Gán huấn luyện viên dạy thay' },

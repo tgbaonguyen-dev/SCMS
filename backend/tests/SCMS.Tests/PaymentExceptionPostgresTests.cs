@@ -88,7 +88,7 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
             ("email", manager.Email), ("name", manager.FullName), ("hash", hash));
         await _fixture.ExecuteAsync("INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (7802, 'M007802', '2000-01-01', 'FEMALE')");
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (7804, 'Resolution Sport')");
-        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus, suggested_price) VALUES (7804, 7804, 'Resolution Course', 1, 'Learn', 'Syllabus', 100000)");
+        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus) VALUES (7804, 7804, 'Resolution Course', 1, 'Learn', 'Syllabus')");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (7804, 'Resolution Room', 'GENERAL', 20)");
         await _fixture.ExecuteAsync("INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES (7804, 7804, 'Resolution Class', 7803, 7804, 20, 100000, current_date, current_date + 30, ARRAY[1]::smallint[], '09:00', '10:00', 'OPEN', 7801)");
         await _fixture.ExecuteAsync("INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES (7804, 1, now() + interval '7 days', now() + interval '7 days 1 hour', 7804, 7803, 'SCHEDULED')");
@@ -115,7 +115,7 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
             ("email", manager.Email), ("name", manager.FullName), ("hash", hash));
         await _fixture.ExecuteAsync("INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (7812, 'M007812', '2000-01-01', 'FEMALE')");
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (7814, 'Transfer Sport')");
-        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus, suggested_price) VALUES (7814, 7814, 'Transfer Course', 1, 'Learn', 'Syllabus', 100000)");
+        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus) VALUES (7814, 7814, 'Transfer Course', 1, 'Learn', 'Syllabus')");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (7814, 'Transfer Room 1', 'GENERAL', 20), (7824, 'Transfer Room 2', 'GENERAL', 20)");
         await _fixture.ExecuteAsync("INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES (7814, 7814, 'Old Class', 7813, 7814, 20, 100000, current_date, current_date + 30, ARRAY[1]::smallint[], '09:00', '10:00', 'OPEN', 7811), (7824, 7814, 'New Class', 7813, 7824, 20, 150000, current_date, current_date + 30, ARRAY[2]::smallint[], '11:00', '12:00', 'OPEN', 7811)");
         await _fixture.ExecuteAsync("INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES (7814, 1, now() + interval '7 days', now() + interval '7 days 1 hour', 7814, 7813, 'SCHEDULED'), (7824, 1, now() + interval '8 days', now() + interval '8 days 1 hour', 7824, 7813, 'SCHEDULED')");

@@ -102,8 +102,8 @@ export const REFUND_SOURCE_META: Record<string, EnumMeta> = {
 
 export const MEMBERSHIP_STATUS_META: Record<string, EnumMeta> = {
   PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
-  PENDING_START: { label: 'Chờ hiệu lực', tone: 'info' },
-  ACTIVE: { label: 'Đang hiệu lực', tone: 'success' },
+  PENDING_START: { label: 'Đã mua nối tiếp', tone: 'info' },
+  ACTIVE: { label: 'Đang sử dụng', tone: 'success' },
   EXPIRED: { label: 'Hết hạn', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
 }
@@ -219,6 +219,7 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
     CLASS_REMINDER: 'Nhắc lịch học',
     CLASS_FINISHED: 'Hoàn thành lớp',
     SESSION_REMINDER: 'Nhắc buổi học',
+    SESSION_ADDED: 'Thêm buổi học',
     SESSION_CANCELLED: 'Buổi học bị hủy',
     SUBSTITUTE_COACH: 'Đổi HLV dạy thay',
     COACH_MESSAGE: 'Tin nhắn từ HLV',
@@ -234,4 +235,15 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
     GENERAL: 'Thông báo chung',
   }
   return map[code] ?? 'Thông báo'
+}
+
+export const EQUIPMENT_GROUPS: Record<string, string> = {
+  FITNESS_MACHINE: 'Máy tập',
+  WEIGHT: 'Tạ và thanh đòn',
+  SPORT_EQUIPMENT: 'Dụng cụ thể thao',
+  TRAINING_ACCESSORY: 'Dụng cụ bổ trợ',
+  AQUATIC_EQUIPMENT: 'Dụng cụ dưới nước',
+  ELECTRONIC: 'Thiết bị điện tử',
+  FACILITY: 'Thiết bị tiện ích',
+  OTHER: 'Khác',
 }

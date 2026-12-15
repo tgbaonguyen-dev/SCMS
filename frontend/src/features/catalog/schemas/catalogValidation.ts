@@ -173,14 +173,12 @@ export interface CourseDraft {
   minStudents: string
   learningOutcomes: string
   syllabus: string
-  suggestedPrice: string
 }
 
 export function validateCourse(draft: CourseDraft): Validated<CourseInput, keyof CourseDraft> {
   const sportId = parseWhole(draft.sportId, 1, 2_147_483_647)
   const sessions = parseWhole(draft.standardSessions, 1, 100)
   const minStudents = draft.minStudents.trim() ? parseWhole(draft.minStudents, 1, 32767) : null
-  const price = parseWhole(draft.suggestedPrice, 0, Number.MAX_SAFE_INTEGER)
   return done(
     {
       sportId: sportId ?? 0,
@@ -190,7 +188,6 @@ export function validateCourse(draft: CourseDraft): Validated<CourseInput, keyof
       minStudents: minStudents ?? null,
       learningOutcomes: draft.learningOutcomes.trim(),
       syllabus: draft.syllabus.trim(),
-      suggestedPrice: price ?? 0,
     },
     {
       sportId: sportId === undefined ? 'Chọn môn học.' : undefined,
@@ -199,7 +196,6 @@ export function validateCourse(draft: CourseDraft): Validated<CourseInput, keyof
       minStudents: minStudents === undefined ? 'Sĩ số tối thiểu phải là số nguyên từ 1.' : undefined,
       learningOutcomes: required(draft.learningOutcomes, 2000, 'Mục tiêu đầu ra'),
       syllabus: required(draft.syllabus, 10000, 'Đề cương'),
-      suggestedPrice: price === undefined ? 'Giá gợi ý là số nguyên VND không âm, không nhập dấu phân cách.' : undefined,
     },
   )
 }

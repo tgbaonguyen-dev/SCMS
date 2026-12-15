@@ -1,6 +1,6 @@
 -- =============================================================================
 -- SCMS (Kinetra) – Detailed & Realistic Development Seed Data (PostgreSQL 17)
--- Target schema: docs/db/v1.5-2026-12-09/schema.sql (42 tables, 7 modules)
+-- Target schema: docs/db/v1.6-2026-12-15/schema.sql (43 tables, 7 modules)
 --
 -- Design principles:
 --   - Course names & syllabi are structured by training stages (Giai đoạn 1-3),
@@ -199,17 +199,17 @@ WHERE NOT EXISTS (
 INSERT INTO equipment (name, group_name, unit)
 SELECT v.name, v.group_name, v.unit
 FROM (VALUES
-    ('Thảm tập Yoga TPE 6mm chống trượt', 'Dụng cụ Yoga',     'Tấm'),
-    ('Gạch hỗ trợ định tuyến Yoga EVA',   'Dụng cụ Yoga',     'Cặp'),
-    ('Phao lưng & ván tập bơi EVA',       'Dụng cụ Bơi lội',  'Bộ'),
-    ('Bóng rổ da tổng hợp chuẩn số 7',    'Bóng thi đấu',     'Quả'),
-    ('Bóng chuyền da mềm tiêu chuẩn',     'Bóng thi đấu',     'Quả'),
-    ('Vợt tập & ống cầu lông tiêu chuẩn', 'Dụng cụ Cầu lông', 'Bộ'),
-    ('Bàn & bộ lưới bóng bàn thi đấu',    'Dụng cụ Bóng bàn', 'Bộ'),
-    ('Vợt Tennis tập & giỏ bóng áp suất', 'Dụng cụ Tennis',   'Bộ'),
-    ('Dây kháng lực tập bổ trợ (Mini Band)', 'Dụng cụ bổ trợ', 'Sợi'),
-    ('Thanh đòn Olympic 20kg & bánh tạ',  'Thiết bị Gym',     'Bộ'),
-    ('Tạ đơn lục giác bọc cao su 2–30kg', 'Thiết bị Gym',     'Cặp')
+    ('Thảm tập Yoga TPE 6mm chống trượt', 'TRAINING_ACCESSORY',     'Tấm'),
+    ('Gạch hỗ trợ định tuyến Yoga EVA',   'TRAINING_ACCESSORY',     'Cặp'),
+    ('Phao lưng & ván tập bơi EVA',       'AQUATIC_EQUIPMENT',  'Bộ'),
+    ('Bóng rổ da tổng hợp chuẩn số 7',    'SPORT_EQUIPMENT',     'Quả'),
+    ('Bóng chuyền da mềm tiêu chuẩn',     'SPORT_EQUIPMENT',     'Quả'),
+    ('Vợt tập & ống cầu lông tiêu chuẩn', 'SPORT_EQUIPMENT', 'Bộ'),
+    ('Bàn & bộ lưới bóng bàn thi đấu',    'SPORT_EQUIPMENT', 'Bộ'),
+    ('Vợt Tennis tập & giỏ bóng áp suất', 'SPORT_EQUIPMENT',   'Bộ'),
+    ('Dây kháng lực tập bổ trợ (Mini Band)', 'TRAINING_ACCESSORY', 'Sợi'),
+    ('Thanh đòn Olympic 20kg & bánh tạ',  'WEIGHT',     'Bộ'),
+    ('Tạ đơn lục giác bọc cao su 2–30kg', 'WEIGHT',     'Cặp')
 ) AS v(name, group_name, unit)
 WHERE NOT EXISTS (
     SELECT 1 FROM equipment e WHERE LOWER(BTRIM(e.name)) = LOWER(BTRIM(v.name)) AND e.deleted_at IS NULL
@@ -231,6 +231,22 @@ FROM (VALUES
 WHERE NOT EXISTS (
     SELECT 1 FROM rooms r WHERE LOWER(BTRIM(r.name)) = LOWER(BTRIM(v.name))
 );
+
+INSERT INTO coach_sports (coach_id, sport_id)
+SELECT u.id, s.id
+FROM (VALUES
+    ('coach.minh@kinetra.local', 'Bơi lội'),
+    ('coach.minh@kinetra.local', 'Cầu lông'),
+    ('coach.hoa@kinetra.local', 'Yoga'),
+    ('coach.nam@kinetra.local', 'Gym & Thể hình'),
+    ('coach.nam@kinetra.local', 'Bóng rổ'),
+    ('coach.nam@kinetra.local', 'Bóng chuyền'),
+    ('coach.thao@kinetra.local', 'Tennis'),
+    ('coach.thao@kinetra.local', 'Bóng bàn')
+) AS m(email, sport_name)
+JOIN users u ON u.email = m.email
+JOIN sports s ON s.name = m.sport_name AND s.deleted_at IS NULL
+ON CONFLICT DO NOTHING;
 
 INSERT INTO room_sports (room_id, sport_id)
 SELECT r.id, s.id
@@ -270,50 +286,40 @@ ON CONFLICT (room_id, equipment_id) DO NOTHING;
 -- 5. Courses (10 detailed courses — structured by Giai đoạn 1-3, NO hardcoded
 --    session numbers in names or syllabi so standard_sessions can be edited freely!)
 -- -----------------------------------------------------------------------------
-INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price, status)
-SELECT s.id, v.course_name, v.level, v.sessions, v.min_cap, v.outcome, v.syllabus, v.price, 'ACTIVE'
+INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, status)
+SELECT s.id, v.course_name, v.level, v.sessions, v.min_cap, v.outcome, v.syllabus, 'ACTIVE'
 FROM (VALUES
     ('Yoga', 'Yoga Căn Bản', 'BASIC', 12, 5,
      'Thực hiện đúng định tuyến nhóm tư thế đứng, ngồi, thăng bằng cơ bản; làm chủ kỹ thuật hít thở bụng sâu (Pranayama) và tự tập chuỗi khởi động – giãn cơ an toàn.',
-     E'Giai đoạn 1 – Nền tảng hơi thở & mở khớp: Làm quen hơi thở bụng 3 phần, giải phóng khớp cổ – vai – cột sống – hông và nắm nguyên tắc bảo vệ khớp gối, cổ tay.\nGiai đoạn 2 – Chuỗi tư thế đứng & thăng bằng: Thực hành chuỗi Chào Mặt Trời biến thể, nhóm tư thế Chiến Binh, Tam Giác, Cái Cây giúp tăng sức mạnh thân dưới và sự tập trung.\nGiai đoạn 3 – Tư thế ngồi, giãn sâu & hoàn thiện chuỗi: Kết hợp vặn xoắn nhẹ, gập người an toàn, thư giãn sâu Savasana và ghép thành chuỗi thực hành liền mạch.',
-     1200000),
+     E'Giai đoạn 1 – Nền tảng hơi thở & mở khớp: Làm quen hơi thở bụng 3 phần, giải phóng khớp cổ – vai – cột sống – hông và nắm nguyên tắc bảo vệ khớp gối, cổ tay.\nGiai đoạn 2 – Chuỗi tư thế đứng & thăng bằng: Thực hành chuỗi Chào Mặt Trời biến thể, nhóm tư thế Chiến Binh, Tam Giác, Cái Cây giúp tăng sức mạnh thân dưới và sự tập trung.\nGiai đoạn 3 – Tư thế ngồi, giãn sâu & hoàn thiện chuỗi: Kết hợp vặn xoắn nhẹ, gập người an toàn, thư giãn sâu Savasana và ghép thành chuỗi thực hành liền mạch.'),
     ('Yoga', 'Yoga Thư Giãn & Phục Hồi Cột Sống', 'BASIC', 8, 4,
      'Giải tỏa tình trạng co cứng cổ vai gáy, giảm áp lực vùng thắt lưng do ngồi lâu và nắm vững kỹ thuật thả lỏng hệ thần kinh kết hợp dụng cụ hỗ trợ (gạch, dây).',
-     E'Giai đoạn 1 – Giải phóng vùng cổ vai gáy: Tập trung các động tác mở lồng ngực, xoay khớp vai chậm kết hợp hơi thở kéo dài thì thở ra.\nGiai đoạn 2 – Ổn định lõi & giải áp thắt lưng: Kích hoạt nhóm cơ bụng sâu, mở cơ gập hông và kéo giãn chuỗi cơ mặt sau đùi với gạch Yoga.\nGiai đoạn 3 – Phục hồi sâu (Restorative): Thực hành các tư thế giữ lâu có điểm tựa giúp điều hòa nhịp tim, cải thiện giấc ngủ và phục hồi cơ bắp.',
-     950000),
+     E'Giai đoạn 1 – Giải phóng vùng cổ vai gáy: Tập trung các động tác mở lồng ngực, xoay khớp vai chậm kết hợp hơi thở kéo dài thì thở ra.\nGiai đoạn 2 – Ổn định lõi & giải áp thắt lưng: Kích hoạt nhóm cơ bụng sâu, mở cơ gập hông và kéo giãn chuỗi cơ mặt sau đùi với gạch Yoga.\nGiai đoạn 3 – Phục hồi sâu (Restorative): Thực hành các tư thế giữ lâu có điểm tựa giúp điều hòa nhịp tim, cải thiện giấc ngủ và phục hồi cơ bắp.'),
     ('Bơi lội', 'Bơi Ếch Cơ Bản', 'BASIC', 12, 4,
      'Hết sợ nước, kiểm soát nhịp thở dưới nước tự nhiên, nổi thả lỏng cân bằng và bơi ếch liên tục tối thiểu 25m đúng kỹ thuật phối hợp tay – chân – thở.',
-     E'Giai đoạn 1 – Làm quen nước & kiểm soát hơi thở: Tập thở bong bóng bằng mũi dưới nước, nổi sấp/ngửa thả lỏng, đứng dậy an toàn và kỹ thuật đạp thành hồ lướt nước thẳng thân.\nGiai đoạn 2 – Kỹ thuật chân ếch & quạt tay độc lập: Rèn động tác co gót – bẻ bàn chân – đạp vòng cung với ván bơi; tập động tác quạt tay trái tim kết hợp nhô đầu lấy hơi.\nGiai đoạn 3 – Phối hợp toàn diện & lướt nước: Ghép chuẩn nhịp Quạt tay hít vào → Co chân → Đạp chân lướt nước 2 giây, nâng dần quãng đường bơi liên tục và kỹ năng xoay đầu hồ.',
-     1800000),
+     E'Giai đoạn 1 – Làm quen nước & kiểm soát hơi thở: Tập thở bong bóng bằng mũi dưới nước, nổi sấp/ngửa thả lỏng, đứng dậy an toàn và kỹ thuật đạp thành hồ lướt nước thẳng thân.\nGiai đoạn 2 – Kỹ thuật chân ếch & quạt tay độc lập: Rèn động tác co gót – bẻ bàn chân – đạp vòng cung với ván bơi; tập động tác quạt tay trái tim kết hợp nhô đầu lấy hơi.\nGiai đoạn 3 – Phối hợp toàn diện & lướt nước: Ghép chuẩn nhịp Quạt tay hít vào → Co chân → Đạp chân lướt nước 2 giây, nâng dần quãng đường bơi liên tục và kỹ năng xoay đầu hồ.'),
     ('Bóng rổ', 'Bóng Rổ Nền Tảng', 'BASIC', 12, 6,
      'Nắm vững tư thế phòng thủ ba đe dọa (Triple Threat), dẫn bóng kiểm soát bằng cả hai tay, chuyền ngực – chuyền đập đất chuẩn xác và lên rổ 2 bước đúng luật.',
-     E'Giai đoạn 1 – Bộ chân & cảm giác bóng: Rèn tư thế đứng chuẩn, bước trượt phòng thủ, dẫn bóng tại chỗ và di chuyển đổi hướng không nhìn bóng.\nGiai đoạn 2 – Chuyền bắt & kỹ thuật ném rổ cơ bản: Thực hành chuyền ngực, chuyền đập đất, kỹ thuật đặt tay ném bảng tầm gần và lên rổ 2 bước thuận tay.\nGiai đoạn 3 – Phối hợp nhóm & đấu tập thực chiến: Áp dụng chạy chỗ không bóng, yểm trợ đơn giản (Screen) và thi đấu nửa sân 3v3 có chỉnh sửa chiến thuật.',
-     1500000),
+     E'Giai đoạn 1 – Bộ chân & cảm giác bóng: Rèn tư thế đứng chuẩn, bước trượt phòng thủ, dẫn bóng tại chỗ và di chuyển đổi hướng không nhìn bóng.\nGiai đoạn 2 – Chuyền bắt & kỹ thuật ném rổ cơ bản: Thực hành chuyền ngực, chuyền đập đất, kỹ thuật đặt tay ném bảng tầm gần và lên rổ 2 bước thuận tay.\nGiai đoạn 3 – Phối hợp nhóm & đấu tập thực chiến: Áp dụng chạy chỗ không bóng, yểm trợ đơn giản (Screen) và thi đấu nửa sân 3v3 có chỉnh sửa chiến thuật.'),
     ('Bóng chuyền', 'Bóng Chuyền Cơ Bản', 'BASIC', 12, 6,
      'Thực hiện ổn định kỹ thuật đệm bóng bước 1, chuyền bóng cao tay đúng điểm tiếp xúc, phát bóng thấp tay qua lưới và hiểu rõ vị trí xoay vòng đội hình.',
-     E'Giai đoạn 1 – Tư thế chuẩn bị & đệm bóng: Luyện bộ chân di chuyển ngắn, khóa khớp khuỷu và đệm bóng ổn định về đúng mục tiêu chuyền hai.\nGiai đoạn 2 – Chuyền cao tay & phát bóng: Rèn hình bàn tay chuyền bóng mềm mại, phát bóng thấp tay qua lưới đều đặn và xử lý bóng sát lưới.\nGiai đoạn 3 – Phối hợp bước 1–2–3 & thi đấu tập: Ghép chuỗi đỡ bước 1 – chuyền hai – đưa bóng qua sân, nắm luật xoay vòng 6 vị trí và đấu tập nội bộ.',
-     1400000),
+     E'Giai đoạn 1 – Tư thế chuẩn bị & đệm bóng: Luyện bộ chân di chuyển ngắn, khóa khớp khuỷu và đệm bóng ổn định về đúng mục tiêu chuyền hai.\nGiai đoạn 2 – Chuyền cao tay & phát bóng: Rèn hình bàn tay chuyền bóng mềm mại, phát bóng thấp tay qua lưới đều đặn và xử lý bóng sát lưới.\nGiai đoạn 3 – Phối hợp bước 1–2–3 & thi đấu tập: Ghép chuỗi đỡ bước 1 – chuyền hai – đưa bóng qua sân, nắm luật xoay vòng 6 vị trí và đấu tập nội bộ.'),
     ('Bóng bàn', 'Bóng Bàn Nhập Môn', 'BASIC', 12, 4,
      'Cầm vợt đúng chuẩn sinh cơ học, thực hiện đôi công thuận tay – trái tay liên tục ổn định, giao bóng đúng luật và di chuyển bước ngang linh hoạt quanh bàn.',
-     E'Giai đoạn 1 – Cầm vợt & cảm giác bóng: Làm quen cách cầm vợt ngang (Shakehand), tư thế đứng hạ trọng tâm, tâng bóng kiểm soát mặt vợt và góc tiếp xúc.\nGiai đoạn 2 – Đôi công thuận tay & trái tay: Xây dựng quỹ đạo vung tay ổn định, rèn đánh đều thuận tay (Forehand Drive), đẩy trái tay (Backhand Push/Drive) và bước di chuyển ngang.\nGiai đoạn 3 – Giao bóng cơ bản & thi đấu tính điểm: Tập giao bóng xoáy xuống/xoáy ngang hợp lệ, đỡ giao bóng cơ bản và đánh set 11 điểm theo luật chuẩn.',
-     1300000),
+     E'Giai đoạn 1 – Cầm vợt & cảm giác bóng: Làm quen cách cầm vợt ngang (Shakehand), tư thế đứng hạ trọng tâm, tâng bóng kiểm soát mặt vợt và góc tiếp xúc.\nGiai đoạn 2 – Đôi công thuận tay & trái tay: Xây dựng quỹ đạo vung tay ổn định, rèn đánh đều thuận tay (Forehand Drive), đẩy trái tay (Backhand Push/Drive) và bước di chuyển ngang.\nGiai đoạn 3 – Giao bóng cơ bản & thi đấu tính điểm: Tập giao bóng xoáy xuống/xoáy ngang hợp lệ, đỡ giao bóng cơ bản và đánh set 11 điểm theo luật chuẩn.'),
     ('Tennis', 'Tennis Cơ Bản', 'BASIC', 12, 4,
      'Thực hiện đúng kỹ thuật đánh thuận tay (Forehand), trái tay (Backhand), bắt lưới (Volley), giao bóng cơ bản vào ô và duy trì loạt đánh qua lại (Rally) cuối sân.',
-     E'Giai đoạn 1 – Cầm vợt, cảm giác bóng & Forehand: Nắm cách cầm vợt Eastern/Semi-Western, tư thế sẵn sàng tách bước (Split Step) và hoàn thiện động tác vung vợt Forehand.\nGiai đoạn 2 – Backhand & di chuyển cuối sân: Rèn cú đánh trái tay hai tay chắc chắn, điều chỉnh khoảng cách đón bóng và đánh luân phiên hai biên.\nGiai đoạn 3 – Volley, giao bóng & áp dụng trận đấu: Học động tác bắt lưới gọn gàng, giao bóng cơ bản ổn định tỷ lệ vào sân và hiểu cách tính điểm game/set.',
-     2200000),
+     E'Giai đoạn 1 – Cầm vợt, cảm giác bóng & Forehand: Nắm cách cầm vợt Eastern/Semi-Western, tư thế sẵn sàng tách bước (Split Step) và hoàn thiện động tác vung vợt Forehand.\nGiai đoạn 2 – Backhand & di chuyển cuối sân: Rèn cú đánh trái tay hai tay chắc chắn, điều chỉnh khoảng cách đón bóng và đánh luân phiên hai biên.\nGiai đoạn 3 – Volley, giao bóng & áp dụng trận đấu: Học động tác bắt lưới gọn gàng, giao bóng cơ bản ổn định tỷ lệ vào sân và hiểu cách tính điểm game/set.'),
     ('Gym & Thể hình', 'Sức Mạnh Nền Tảng', 'BASIC', 12, 4,
      'Thực hiện chuẩn kỹ thuật các bài tập đa khớp cốt lõi (Squat, Hinge/Deadlift, Push, Pull), biết khởi động chuyên biệt, hít thở gồng lõi (Bracing) và tự kiểm soát mức tạ an toàn.',
-     E'Giai đoạn 1 – Khởi động khớp, gồng lõi & chuyển động cơ bản: Kiểm tra biên độ vận động, học kỹ thuật hít thở siết Core, Bodyweight Squat, Hip Hinge và kiểm soát xương bả vai.\nGiai đoạn 2 – Kỹ thuật tạ tự do với thanh đòn & tạ đơn: Hướng dẫn chi tiết Goblet/Back Squat, Dumbbell/Barbell Bench Press, Romanian Deadlift và bài kéo lưng cân bằng.\nGiai đoạn 3 – Tăng tiến tải trọng & tự lập lịch tập: Áp dụng nguyên tắc tăng tải an toàn (Progressive Overload), cách đánh giá mức gắng sức RPE và tự xây dựng lịch tập tuần cá nhân.',
-     1600000),
+     E'Giai đoạn 1 – Khởi động khớp, gồng lõi & chuyển động cơ bản: Kiểm tra biên độ vận động, học kỹ thuật hít thở siết Core, Bodyweight Squat, Hip Hinge và kiểm soát xương bả vai.\nGiai đoạn 2 – Kỹ thuật tạ tự do với thanh đòn & tạ đơn: Hướng dẫn chi tiết Goblet/Back Squat, Dumbbell/Barbell Bench Press, Romanian Deadlift và bài kéo lưng cân bằng.\nGiai đoạn 3 – Tăng tiến tải trọng & tự lập lịch tập: Áp dụng nguyên tắc tăng tải an toàn (Progressive Overload), cách đánh giá mức gắng sức RPE và tự xây dựng lịch tập tuần cá nhân.'),
     ('Cầu lông', 'Cầu Lông Cơ Bản', 'BASIC', 12, 4,
      'Cầm vợt chuẩn thuận tay – trái tay, giao cầu thấp/cao tay đúng luật, di chuyển 6 góc sân nhẹ nhàng và đánh phông cầu sâu cuối sân không mỏi cổ tay.',
-     E'Giai đoạn 1 – Cầm vợt, cảm giác cầu & bộ chân cơ bản: Tập chuyển đổi nhanh cách cầm vợt Forehand/Backhand, tâng cầu kiểm soát lực và bước di chuyển ngang – tiến – lùi.\nGiai đoạn 2 – Phông cầu, giao cầu & bỏ nhỏ: Hoàn thiện kỹ thuật xoay vai phông cầu cao sâu, giao cầu thuận/trái tay chính xác và cảm giác bỏ nhỏ sát lưới.\nGiai đoạn 3 – Đập cầu cơ bản & đánh đôi nhập môn: Học tư thế bật nhảy nhẹ đập cầu, phòng thủ đẩy cầu dài và hiểu cách đứng công – thủ cơ bản trong đánh đôi.',
-     1350000),
+     E'Giai đoạn 1 – Cầm vợt, cảm giác cầu & bộ chân cơ bản: Tập chuyển đổi nhanh cách cầm vợt Forehand/Backhand, tâng cầu kiểm soát lực và bước di chuyển ngang – tiến – lùi.\nGiai đoạn 2 – Phông cầu, giao cầu & bỏ nhỏ: Hoàn thiện kỹ thuật xoay vai phông cầu cao sâu, giao cầu thuận/trái tay chính xác và cảm giác bỏ nhỏ sát lưới.\nGiai đoạn 3 – Đập cầu cơ bản & đánh đôi nhập môn: Học tư thế bật nhảy nhẹ đập cầu, phòng thủ đẩy cầu dài và hiểu cách đứng công – thủ cơ bản trong đánh đôi.'),
     ('Cầu lông', 'Cầu Lông Nâng Cao', 'INTERMEDIATE', 12, 4,
      'Làm chủ kỹ thuật chém cầu, đập cầu có điểm rơi, phòng thủ phản tạt nhanh và vận hành nhịp nhàng chiến thuật xoay vòng công – thủ trong thi đấu đánh đôi.',
-     E'Giai đoạn 1 – Tốc độ bộ chân & phòng thủ phản tạt: Nâng tốc độ xuất phát bước tách, cải thiện phản xạ đỡ đập cầu chéo sân và điều cầu thoát thế bị động.\nGiai đoạn 2 – Tấn công đa dạng & kiểm soát lưới: Kết hợp phông – chém – đập tạo đột biến, kỹ thuật gài lưới xoáy và bắt cầu trên lưới dứt điểm.\nGiai đoạn 3 – Chiến thuật đánh đôi & đấu giải nội bộ: Thực hành xoay vòng chuyển trạng thái công – thủ, đọc hướng đánh của đối thủ và thi đấu tính điểm 21.',
-     1650000)
-) AS v(sport_name, course_name, level, sessions, min_cap, outcome, syllabus, price)
+     E'Giai đoạn 1 – Tốc độ bộ chân & phòng thủ phản tạt: Nâng tốc độ xuất phát bước tách, cải thiện phản xạ đỡ đập cầu chéo sân và điều cầu thoát thế bị động.\nGiai đoạn 2 – Tấn công đa dạng & kiểm soát lưới: Kết hợp phông – chém – đập tạo đột biến, kỹ thuật gài lưới xoáy và bắt cầu trên lưới dứt điểm.\nGiai đoạn 3 – Chiến thuật đánh đôi & đấu giải nội bộ: Thực hành xoay vòng chuyển trạng thái công – thủ, đọc hướng đánh của đối thủ và thi đấu tính điểm 21.')
+) AS v(sport_name, course_name, level, sessions, min_cap, outcome, syllabus)
 JOIN sports s ON LOWER(BTRIM(s.name)) = LOWER(BTRIM(v.sport_name)) AND s.deleted_at IS NULL
 WHERE NOT EXISTS (
     SELECT 1 FROM courses c WHERE LOWER(BTRIM(c.name)) = LOWER(BTRIM(v.course_name)) AND c.deleted_at IS NULL

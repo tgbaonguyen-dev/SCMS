@@ -88,15 +88,32 @@ public class HolidayClosureService : IHolidayClosureService
     {
         await ValidationHelper.ValidateAndThrowAsync(_previewValidator, request, ct);
 
+        await CheckHolidayStartAsync(request.StartDate, ct);
         DateTime startsAtUtc = ScheduleTimeHelper.VietnamDayStartUtc(request.StartDate);
         DateTime endsAtUtc = ScheduleTimeHelper.VietnamDayEndExclusiveUtc(request.EndDate);
 
         List<Session> affected = await _holidayRepository.GetAffectedScheduledSessionsAsync(
             startsAtUtc, endsAtUtc, ct);
 
+        var holidays = await _holidayRepository.GetFromDateAsync(request.StartDate, ct);
+        var preview = new List<AffectedSessionDto>();
+        var lastDates = new Dictionary<int, DateOnly>();
+        foreach (Session session in affected.OrderBy(s => s.StartsAt))
+        {
+            var item = AffectedSessionDto.From(session);
+            Class cls = session.Class;
+            if (cls.DaysOfWeek is { Count: > 0 })
+            {
+                DateOnly last = lastDates.GetValueOrDefault(cls.Id, cls.EndDate);
+                DateOnly next = FindNextClassDate(last.AddDays(1), cls.DaysOfWeek, request.StartDate, request.EndDate, holidays);
+                item.SuggestedStart = ScheduleTimeHelper.ToUtcFromVietnamLocal(next, cls.StartTime);
+                lastDates[cls.Id] = next;
+            }
+            preview.Add(item);
+        }
         return new ClosureConflictPreviewDto
         {
-            AffectedSessions = affected.Select(AffectedSessionDto.From).ToList()
+            AffectedSessions = preview
         };
     }
 
@@ -123,95 +140,20 @@ public class HolidayClosureService : IHolidayClosureService
         };
 
         int affectedCount = 0;
-        int pendingCount = 0;
-        var sessionActions = request.SessionActions ?? [];
-
+        const int pendingCount = 0;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
+            if (await _holidayRepository.HasOverlapAsync(request.StartDate, request.EndDate, null, innerCt))
+            {
+                throw new ConflictException("Khoảng nghỉ trùng với ngày nghỉ khác.");
+            }
             List<Session> affectedSessions = await _holidayRepository.GetAffectedScheduledSessionsAsync(
                 startsAtUtc, endsAtUtc, innerCt);
-
-            int resolvedCount = 0;
-            var notifications = new List<Notification>();
-
-            // UC26 2-step flow: when SessionActions is empty, save the holiday immediately and keep
-            // overlapping SCHEDULED sessions in GET /api/holiday-closures/{id}/affected-sessions.
-            // Inline SessionActions remain supported for callers that choose to resolve sessions immediately.
-            if (sessionActions.Count > 0)
-            {
-                Dictionary<int, SessionClosureActionInput> actionsBySession = sessionActions
-                    .GroupBy(a => a.SessionId)
-                    .ToDictionary(g => g.Key, g => g.Last());
-
-                // L01: Lock affected classes in ascending order when cancelling sessions to prevent concurrent races with UC30.
-                List<int> cancelClassIds = affectedSessions
-                    .Where(s => actionsBySession.TryGetValue(s.Id, out SessionClosureActionInput? input) &&
-                                string.Equals(input.Action.Trim(), "CANCEL", StringComparison.OrdinalIgnoreCase))
-                    .Select(s => s.ClassId)
-                    .Distinct()
-                    .OrderBy(id => id)
-                    .ToList();
-                if (cancelClassIds.Count > 0)
-                {
-                    foreach (int classId in cancelClassIds)
-                    {
-                        await _unitOfWork.AcquireAdvisoryLockAsync($"class-sessions:{classId}", innerCt);
-                    }
-                    // N01: Clear EF change tracker so the reload materializes fresh committed rows after locking.
-                    _unitOfWork.ClearTracking();
-                    affectedSessions = await _holidayRepository.GetAffectedScheduledSessionsAsync(
-                        startsAtUtc, endsAtUtc, innerCt);
-                }
-
-                int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, innerCt);
-                IReadOnlyList<HolidayClosure> existingHolidays = await _holidayRepository.GetFromDateAsync(request.StartDate, innerCt);
-                var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
-
-                foreach (Session session in affectedSessions)
-                {
-                    if (!actionsBySession.TryGetValue(session.Id, out SessionClosureActionInput? actionInput))
-                    {
-                        continue;
-                    }
-
-                    await ApplyInlineActionAsync(
-                        session,
-                        actionInput,
-                        request.Name.Trim(),
-                        request.StartDate,
-                        request.EndDate,
-                        minHours,
-                        existingHolidays,
-                        plannedMoves,
-                        notifications,
-                        now,
-                        innerCt);
-                    resolvedCount++;
-                }
-            }
-
             affectedCount = affectedSessions.Count;
-            pendingCount = Math.Max(0, affectedCount - resolvedCount);
-
+            await ResolveAsync(holiday, affectedSessions, request.SessionActions, innerCt);
             _holidayRepository.Add(holiday);
-            if (notifications.Count > 0)
-            {
-                _holidayRepository.AddNotifications(notifications);
-            }
-
             await _unitOfWork.SaveChangesAsync(innerCt);
-
-            if (_emailQueue != null)
-            {
-                foreach (Notification n in notifications)
-                {
-                    if (n.Id > 0)
-                    {
-                        await _emailQueue.EnqueueAsync(n.Id, innerCt);
-                    }
-                }
-            }
-
             _holidayRepository.AddAuditLog(new AuditLog
             {
                 ActorId = _currentUser.UserId,
@@ -239,10 +181,94 @@ public class HolidayClosureService : IHolidayClosureService
         return HolidayClosureDto.From(holiday, pendingCount);
     }
 
+    private async Task CheckHolidayStartAsync(DateOnly startDate, CancellationToken ct)
+    {
+        DateOnly today = ScheduleTimeHelper.TodayVietnam();
+        if (startDate < today)
+        {
+            throw new BusinessException("Không thể tạo ngày nghỉ trong quá khứ.");
+        }
+        if (startDate == today && await _holidayRepository.HasStartedSessionAsync(
+                ScheduleTimeHelper.VietnamDayStartUtc(today), DateTime.UtcNow, ct))
+        {
+            throw new BusinessException("Hôm nay đã có buổi học bắt đầu. Hãy chọn ngày nghỉ từ ngày mai.");
+        }
+    }
+
+    private async Task ResolveAsync(HolidayClosure holiday,
+        List<Session> affectedSessions, List<SessionClosureActionInput> actions, CancellationToken ct)
+    {
+        await CheckHolidayStartAsync(holiday.StartDate, ct);
+        if (actions == null || actions.Any(a => a == null || string.IsNullOrWhiteSpace(a.Action)) ||
+            actions.Count != affectedSessions.Count ||
+            !actions.Select(a => a.SessionId).ToHashSet().SetEquals(affectedSessions.Select(s => s.Id)))
+        {
+            throw new ConflictException("Lịch đã thay đổi hoặc còn buổi chưa xử lý. Kiểm tra lại toàn bộ danh sách.");
+        }
+        if (affectedSessions.Count == 0)
+        {
+            return;
+        }
+        var actionsBySession = actions.ToDictionary(a => a.SessionId);
+        var notifications = new List<Notification>();
+        DateTime now = DateTime.UtcNow;
+        int minHours = await _classRepository.GetSettingIntAsync("policy.modify_session_min_hours", 12, ct);
+        IReadOnlyList<HolidayClosure> existingHolidays = await _holidayRepository.GetFromDateAsync(holiday.StartDate, ct);
+        var plannedMoves = new List<(int RoomId, int CoachId, DateTime StartsAt, DateTime EndsAt)>();
+
+        foreach (Session session in affectedSessions)
+        {
+            SessionClosureActionInput actionInput = actionsBySession[session.Id];
+
+            await ApplyInlineActionAsync(
+                session,
+                actionInput,
+                holiday.Name,
+                holiday.StartDate,
+                holiday.EndDate,
+                minHours,
+                existingHolidays,
+                plannedMoves,
+                notifications,
+                now,
+                ct);
+        }
+
+        _holidayRepository.AddNotifications(notifications);
+        await _unitOfWork.SaveChangesAsync(ct);
+        foreach (Session moved in affectedSessions.Where(s => s.Status == SessionStatuses.Scheduled))
+        {
+            string? conflict = await _classRepository.FindScheduleConflictAsync(
+                moved.ClassId, moved.StartsAt, moved.EndsAt, moved.Id, ct);
+            if (conflict != null)
+            {
+                throw new ConflictException(conflict);
+            }
+        }
+        if (_emailQueue != null)
+        {
+            foreach (Notification notice in notifications)
+            {
+                await _emailQueue.EnqueueAsync(notice.Id, ct);
+            }
+        }
+    }
+
     public async Task<HolidayClosureDto> UpdateAsync(
         int id,
         UpdateHolidayClosureRequest request,
         CancellationToken ct = default)
+    {
+        HolidayClosureDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", token);
+            result = await UpdateLockedAsync(id, request, token);
+        }, ct);
+        return result;
+    }
+
+    private async Task<HolidayClosureDto> UpdateLockedAsync(int id, UpdateHolidayClosureRequest request, CancellationToken ct)
     {
         await ValidationHelper.ValidateAndThrowAsync(_updateValidator, request, ct);
 
@@ -257,6 +283,10 @@ public class HolidayClosureService : IHolidayClosureService
             throw new ConflictException("Khoảng ngày nghỉ lễ bị trùng với ngày nghỉ lễ đã khai báo.");
         }
 
+        if (holiday.EndDate < ScheduleTimeHelper.TodayVietnam())
+        {
+            throw new BusinessException("Không được sửa ngày nghỉ đã kết thúc.");
+        }
         string oldName = holiday.Name;
         DateOnly oldStart = holiday.StartDate;
         DateOnly oldEnd = holiday.EndDate;
@@ -271,6 +301,7 @@ public class HolidayClosureService : IHolidayClosureService
         List<Session> affected = await _holidayRepository.GetAffectedScheduledSessionsAsync(
             startsAtUtc, endsAtUtc, ct);
 
+        await ResolveAsync(holiday, affected, request.SessionActions, ct);
         _holidayRepository.AddAuditLog(new AuditLog
         {
             ActorId = _currentUser.UserId,
@@ -289,7 +320,7 @@ public class HolidayClosureService : IHolidayClosureService
                 name = holiday.Name,
                 startDate = holiday.StartDate,
                 endDate = holiday.EndDate,
-                pendingAffectedSessions = affected.Count
+                pendingAffectedSessions = 0
             }, ScmsJsonOptions.Default),
             CreatedAt = now
         });
@@ -298,9 +329,9 @@ public class HolidayClosureService : IHolidayClosureService
 
         _logger.LogInformation(
             "Updated holiday closure {HolidayId} ({HolidayName}) (pendingAffected={PendingCount})",
-            holiday.Id, holiday.Name, affected.Count);
+            holiday.Id, holiday.Name, 0);
 
-        return HolidayClosureDto.From(holiday, affected.Count);
+        return HolidayClosureDto.From(holiday, 0);
     }
 
     public async Task<ClosureConflictPreviewDto> GetAffectedSessionsAsync(int id, CancellationToken ct = default)
@@ -397,6 +428,7 @@ public class HolidayClosureService : IHolidayClosureService
             throw new BusinessException(openingError);
         }
 
+        await SessionRoomRules.RequireEligibleAsync(_roomRepository, session.RoomId, session.Class, ct);
         IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
             session.RoomId, newStart, newEnd, ct);
         if (roomClosures.Count > 0)
@@ -415,6 +447,11 @@ public class HolidayClosureService : IHolidayClosureService
 
         session.StartsAt = newStart;
         session.EndsAt = newEnd;
+        string? conflict = await _classRepository.FindScheduleConflictAsync(session.ClassId, newStart, newEnd, session.Id, ct);
+        if (conflict != null)
+        {
+            throw new ConflictException(conflict);
+        }
         session.IsEmergency = request.IsEmergency;
         // M07 / L05: Reset reminder marker when pushed to a different time beyond the configured reminder window.
         int reminderHours = await _classRepository.GetSettingIntAsync("class.session_reminder_hours", 2, ct);
@@ -431,7 +468,8 @@ public class HolidayClosureService : IHolidayClosureService
             session,
             "SESSION_RESCHEDULED",
             $"Buổi #{session.SeqNo} lớp {cls.Name} được dời xuống cuối khóa",
-            $"Do ngày nghỉ lễ {holiday.Name}, buổi học được dời sang ngày {nextDate:dd/MM/yyyy}.",
+            ScheduleTimeHelper.DescribeMove(oldStart, oldEnd, session.Room.Name, newStart, newEnd, session.Room.Name) +
+            $" Lý do: {holiday.Name}.",
             now);
         _holidayRepository.AddNotifications(notifications);
 
@@ -486,6 +524,10 @@ public class HolidayClosureService : IHolidayClosureService
         }
 
         DateTime now = DateTime.UtcNow;
+        if (holiday.EndDate < ScheduleTimeHelper.TodayVietnam())
+        {
+            throw new BusinessException("Không được xóa ngày nghỉ đã kết thúc.");
+        }
         holiday.DeletedAt = now;
         _holidayRepository.AddAuditLog(new AuditLog
         {
@@ -534,9 +576,10 @@ public class HolidayClosureService : IHolidayClosureService
         }
 
         string? actionReason = string.IsNullOrWhiteSpace(actionInput.Reason) ? null : actionInput.Reason.Trim();
-        if (actionInput.IsEmergency && (actionReason == null || actionReason.Length < 5 || actionReason.Length > 500))
+        bool requiresReason = actionInput.IsEmergency || actionInput.Action.Trim().Equals("CANCEL", StringComparison.OrdinalIgnoreCase);
+        if ((requiresReason && actionReason == null) || actionReason?.Length is < 5 or > 500)
         {
-            throw new BusinessException("Khi bật Khẩn cấp, vui lòng nhập lý do từ 5 đến 500 ký tự.");
+            throw new BusinessException("Lý do phải từ 5 đến 500 ký tự.");
         }
 
         string action = actionInput.Action.Trim().ToUpperInvariant();
@@ -562,7 +605,7 @@ public class HolidayClosureService : IHolidayClosureService
                 session,
                 "SESSION_CANCELLED",
                 $"Buổi #{session.SeqNo} lớp {session.Class.Name} nghỉ lễ",
-                $"Buổi học bị hủy do ngày nghỉ lễ {holidayName}.",
+                $"{ScheduleTimeHelper.DescribeSlot(session.StartsAt, session.EndsAt, session.Room.Name)}. Lý do: {cancelReason}",
                 now);
 
             _holidayRepository.AddAuditLog(new AuditLog
@@ -583,6 +626,7 @@ public class HolidayClosureService : IHolidayClosureService
         {
             DateTime oldStart = session.StartsAt;
             DateTime oldEnd = session.EndsAt;
+            string oldRoomName = session.Room.Name;
             int oldRoomId = session.RoomId;
 
             DateTime newStart = ScheduleTimeHelper.EnsureUtc(actionInput.NewStartsAt ?? session.StartsAt);
@@ -641,37 +685,7 @@ public class HolidayClosureService : IHolidayClosureService
                 throw new BusinessException($"Ngày mới của buổi #{session.SeqNo} vẫn trùng ngày nghỉ lễ.");
             }
 
-            if (newRoomId != session.RoomId)
-            {
-                Room? targetRoom = await _roomRepository.GetByIdDetailAsync(newRoomId, ct);
-                if (targetRoom == null)
-                {
-                    throw new NotFoundException($"Không tìm thấy phòng với mã {newRoomId}.");
-                }
-
-                if (targetRoom.Status != ActiveStatuses.Active)
-                {
-                    throw new BusinessException($"Phòng '{targetRoom.Name}' không còn hoạt động.");
-                }
-
-                // N03 (UC30 / FR-2.14): Emergency flag allows overriding sport (BR-15) and capacity (BR-14) checks.
-                if (!actionInput.IsEmergency)
-                {
-                    // BR-15: target room must support the class's sport.
-                    if (session.Class.Course != null &&
-                        !targetRoom.Sports.Any(s => s.Id == session.Class.Course.SportId))
-                    {
-                        throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của lớp.");
-                    }
-
-                    // BR-14: target room capacity must fit the class capacity.
-                    if (targetRoom.Capacity < session.Class.Capacity)
-                    {
-                        throw new BusinessException(
-                            $"Sức chứa phòng '{targetRoom.Name}' ({targetRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
-                    }
-                }
-            }
+            Room targetRoom = await SessionRoomRules.RequireEligibleAsync(_roomRepository, newRoomId, session.Class, ct);
 
             IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
                 newRoomId, newStart, newEnd, ct);
@@ -715,7 +729,8 @@ public class HolidayClosureService : IHolidayClosureService
                 session,
                 "SESSION_RESCHEDULED",
                 $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã đổi lịch do nghỉ lễ",
-                $"Buổi học đã được dời lịch do ngày nghỉ lễ {holidayName}.",
+                ScheduleTimeHelper.DescribeMove(oldStart, oldEnd, oldRoomName, newStart, newEnd, targetRoom.Name) +
+                $" Lý do: {holidayName}.",
                 now);
 
             _holidayRepository.AddAuditLog(new AuditLog
@@ -767,6 +782,7 @@ public class HolidayClosureService : IHolidayClosureService
                 throw new BusinessException(openingError);
             }
 
+            await SessionRoomRules.RequireEligibleAsync(_roomRepository, session.RoomId, session.Class, ct);
             IReadOnlyList<RoomClosure> roomClosures = await _roomClosureRepository.GetActiveOverlappingAsync(
                 session.RoomId, newStart, newEnd, ct);
             if (roomClosures.Count > 0)
@@ -811,7 +827,8 @@ public class HolidayClosureService : IHolidayClosureService
                 session,
                 "SESSION_RESCHEDULED",
                 $"Buổi #{session.SeqNo} lớp {cls.Name} được dời xuống cuối khóa",
-                $"Do ngày nghỉ lễ {holidayName}, buổi học được dời sang ngày {nextDate:dd/MM/yyyy}.",
+                ScheduleTimeHelper.DescribeMove(oldStart, oldEnd, session.Room.Name, newStart, newEnd, session.Room.Name) +
+                $" Lý do: {holidayName}.",
                 now);
 
             _holidayRepository.AddAuditLog(new AuditLog

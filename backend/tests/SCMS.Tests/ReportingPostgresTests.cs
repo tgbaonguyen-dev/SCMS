@@ -25,7 +25,7 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
             ("email", manager.Email), ("name", manager.FullName), ("hash", hash));
         await _fixture.ExecuteAsync("INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (8802, 'M008802', '2000-01-01', 'FEMALE')");
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (8810, 'Reporting sport')");
-        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price) VALUES (8811, 8810, 'Reporting course', 8, 3, 'Learn', 'Practice', 0)");
+        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, min_capacity, learning_outcome, syllabus) VALUES (8811, 8810, 'Reporting course', 8, 3, 'Learn', 'Practice')");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (8812, 'Reporting room', 'OTHER', 20)");
         await _fixture.ExecuteAsync("""
             INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date,

@@ -75,7 +75,7 @@ public class RoomService : IRoomService
             throw new NotFoundException($"Không tìm thấy phòng với mã {id}.");
         }
 
-        return RoomDetailDto.From(room);
+        return RoomDetailDto.From(room, _currentUser.RoleCode);
     }
 
     public async Task<RoomDetailDto> CreateAsync(CreateRoomRequest request, CancellationToken ct = default)
@@ -143,7 +143,7 @@ public class RoomService : IRoomService
 
         _logger.LogInformation("Created room {RoomId} ({RoomName})", room.Id, room.Name);
 
-        return RoomDetailDto.From(room);
+        return RoomDetailDto.From(room, _currentUser.RoleCode);
     }
 
     public async Task<RoomDetailDto> UpdateAsync(int id, UpdateRoomRequest request, CancellationToken ct = default)
@@ -251,7 +251,7 @@ public class RoomService : IRoomService
         _logger.LogInformation("Updated room {RoomId} ({RoomName})", room.Id, room.Name);
 
         Room? refreshed = await _roomRepository.GetByIdDetailAsync(id, ct);
-        return RoomDetailDto.From(refreshed ?? room);
+        return RoomDetailDto.From(refreshed ?? room, _currentUser.RoleCode);
     }
 
     public async Task<IReadOnlyList<RoomEquipmentItemDto>> SyncEquipmentAsync(

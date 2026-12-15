@@ -109,11 +109,11 @@ export function AffectedSessionsDialog({
         setActionError('Vui lòng chọn phòng tập mới.')
         return
       }
-      if (!trimmedReason) {
+      if (isEmergency && !trimmedReason) {
         setActionError('Vui lòng nhập lý do đổi lịch / đổi phòng.')
         return
       }
-      if (trimmedReason.length < 5 || trimmedReason.length > 500) {
+      if (trimmedReason && (trimmedReason.length < 5 || trimmedReason.length > 500)) {
         setActionError('Lý do phải từ 5 đến 500 ký tự.')
         return
       }
@@ -128,7 +128,7 @@ export function AffectedSessionsDialog({
       }
     } else if (mode === 'push') {
       if (isEmergency && !trimmedReason) {
-        setActionError('Thao tác khẩn cấp (dưới 12 giờ) bắt buộc nhập lý do.')
+        setActionError('Thay đổi sát giờ bắt buộc nhập lý do.')
         return
       }
       if (trimmedReason && (trimmedReason.length < 5 || trimmedReason.length > 500)) {
@@ -319,13 +319,13 @@ export function AffectedSessionsDialog({
  onChange={(e) => setIsEmergency(e.target.checked)}
  className="size-4 accent-brand-orange"
  />
-                        <span>Xử lý khẩn cấp (cho phép vượt quy định trước 12 giờ)</span>
+                        <span>Cho phép thay đổi sát giờ</span>
                       </label>
 
                       <label className="flex flex-col gap-1 text-xs text-text-secondary">
                         <span>
                           Lý do{' '}
-                          {mode !== 'push' || isEmergency ? (
+                          {mode === 'cancel' || isEmergency ? (
                             <span className="text-brand-orange">*</span>
                           ) : (
                             '(tùy chọn)'

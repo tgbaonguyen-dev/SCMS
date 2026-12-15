@@ -1,3 +1,4 @@
+import { HolidayNotice } from '@/features/scheduling/components/HolidayNotice'
 import { useCallback, useState } from 'react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -68,7 +69,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
     <CoachPortalLayout activeNav="schedule" title="Lịch Dạy"
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}
       headerAction={canViewCenter ? (
-        <Button variant="secondary" onClick={() => setCenterRequested(!showCenter)}>
+        <Button data-testid="coach-center-schedule" variant="secondary" onClick={() => setCenterRequested(!showCenter)}>
           {showCenter ? 'Về lịch của tôi' : 'Xem lịch toàn trung tâm'}
         </Button>
       ) : undefined}>
@@ -79,6 +80,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
             description="Hệ thống hiện chỉ cung cấp cho Huấn luyện viên các buổi do chính mình dạy, nên chưa hiển thị được lịch đầy đủ của trung tâm." />
         ) : (
           <>
+            <HolidayNotice from={fromDate} to={toDate} />
             <section
               aria-label="Điều hướng và chế độ xem lịch"
               className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"

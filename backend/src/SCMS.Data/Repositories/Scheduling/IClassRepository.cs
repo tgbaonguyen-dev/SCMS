@@ -20,6 +20,10 @@ public interface IClassRepository
 
     Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default);
 
+    Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct);
+
+    Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct);
+
     Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default);
 
     Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(

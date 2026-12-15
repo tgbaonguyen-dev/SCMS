@@ -38,14 +38,13 @@ import { Select } from '@/components/ui/Select'
 
 const membershipFilters = [
   { value: '', label: 'Tất cả gói' },
-  { value: 'ACTIVE', label: 'Còn gói' },
-  { value: 'PENDING_START', label: 'Chờ hiệu lực' },
-  { value: 'EXPIRED', label: 'Hết gói' },
+  { value: 'ACTIVE', label: 'Đang sử dụng' },
+  { value: 'EXPIRED', label: 'Đã hết hạn' },
   { value: 'NONE', label: 'Chưa có gói' },
 ]
 
 const initialFilters: MemberFilters = { search: '', membershipStatus: '', status: '', page: 1 }
-const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Lớp đang học', 'Sức khỏe & PAR-Q+', 'Trạng thái', 'Thao tác']
+const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Lớp đang học', 'Khai báo PAR-Q+', 'Trạng thái', 'Thao tác']
 
 async function loadDirectory(filters: MemberFilters, signal: AbortSignal) {
   const data = await listManagedMembers(filters, signal)
@@ -176,7 +175,7 @@ export function MembersManagementPage({
         footer={<ManagementPagination page={filters.page} totalCount={data?.totalCount} onPage={(page) => setFilters((previous) => ({ ...previous, page }))} />}
       >
         {data?.items.length ? data.items.map((member) => (
-          <tr key={member.id} className={managementRow}>
+          <tr key={member.id} data-testid={`member-${member.id}`} className={managementRow}>
             <td className={`${managementCell} whitespace-nowrap`}>
               <span className="block font-semibold text-text-primary">{member.fullName}</span>
               <span className="block text-xs tabular-nums text-text-muted">{member.memberCode}{member.phone && ` · ${member.phone}`}</span>
@@ -184,7 +183,7 @@ export function MembersManagementPage({
             <td className={`${managementCell} whitespace-nowrap`}>{member.email}</td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membership || '—'}</td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.classNames || '—'}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>—</td>
+            <td className={`${managementCell} whitespace-nowrap`}>{member.hasDeclaration == null ? "—" : member.hasDeclaration ? "Đã khai báo" : "Chưa khai báo"}</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={member.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>
               <TableActionGroup>

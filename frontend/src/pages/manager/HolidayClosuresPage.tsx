@@ -1,3 +1,7 @@
+import type { RoomListItemDto } from '@/features/catalog/types/catalog.types'
+import { planComplete } from '@/features/catalog/schemas/closurePlan'
+import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
+import type { SessionAction } from '@/features/catalog/types/closure.types'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -36,7 +40,7 @@ import type { AffectedSessionDto, HolidayClosureDto } from '@/features/catalog/t
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateVn, formatTimeVn, todayIsoVn } from '@/utils/date'
+import { formatDateVn, todayIsoVn } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
@@ -47,10 +51,12 @@ function currentYearVn(): number {
 }
 
 function HolidayClosureFormDialog({
+  rooms,
   holiday,
   onClose,
   onSaved,
 }: {
+  rooms: readonly RoomListItemDto[]
   holiday?: HolidayClosureDto
   onClose: () => void
   onSaved: (saved: HolidayClosureDto, isEdit: boolean) => void
@@ -59,6 +65,7 @@ function HolidayClosureFormDialog({
   const [startDate, setStartDate] = useState(holiday?.startDate ?? todayIsoVn())
   const [endDate, setEndDate] = useState(holiday?.endDate ?? todayIsoVn())
   const [validationError, setValidationError] = useState('')
+  const [actions, setActions] = useState<SessionAction[]>([])
   const [previewSessions, setPreviewSessions] = useState<AffectedSessionDto[] | null>(null)
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
@@ -83,6 +90,8 @@ function HolidayClosureFormDialog({
 
   const handlePreview = async () => {
     if (!validateDates()) return
+    setActions([])
+    setPreviewSessions(null)
     setPreviewError('')
     setPreviewing(true)
     try {
@@ -99,6 +108,7 @@ function HolidayClosureFormDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!planComplete(previewSessions, actions, 'holiday')) return
     const trimmedName = name.trim()
     if (!trimmedName) {
       setValidationError('Tên ngày nghỉ lễ không được để trống.')
@@ -113,6 +123,7 @@ function HolidayClosureFormDialog({
     void run(async () => {
       if (holiday) {
         const updated = await updateHolidayClosure(holiday.id, {
+          sessionActions: actions,
           name: trimmedName,
           startDate,
           endDate,
@@ -120,6 +131,7 @@ function HolidayClosureFormDialog({
         onSaved(updated, true)
       } else {
         const created = await createHolidayClosure({
+          sessionActions: actions,
           name: trimmedName,
           startDate,
           endDate,
@@ -138,11 +150,12 @@ function HolidayClosureFormDialog({
         <CatalogWriteError message={error || validationError} />
 
         <TextField
+          data-testid="holiday-name"
           label="Tên ngày nghỉ lễ"
           required
           maxLength={150}
           value={name}
-          disabled={pending}
+          disabled={pending || previewing}
           placeholder="Ví dụ: Nghỉ lễ Quốc khánh 2/9"
           onChange={(e) => setName(e.target.value)}
         />
@@ -152,8 +165,9 @@ function HolidayClosureFormDialog({
             {(field) => (
               <DatePicker
                 {...field}
+                data-testid="closure-start-date"
                 value={startDate}
-                disabled={pending}
+                disabled={pending || previewing}
                 onChange={(e) => {
                   setStartDate(e.target.value)
                   if (endDate && e.target.value > endDate) setEndDate(e.target.value)
@@ -169,7 +183,7 @@ function HolidayClosureFormDialog({
                 {...field}
                 value={endDate}
                 min={startDate || undefined}
-                disabled={pending}
+                disabled={pending || previewing}
                 onChange={(e) => {
                   setEndDate(e.target.value)
                   setPreviewSessions(null)
@@ -188,9 +202,10 @@ function HolidayClosureFormDialog({
             <Button
               type="button"
               variant="secondary"
+              disabled={pending}
               isLoading={previewing}
               loadingText="Đang kiểm tra…"
-              onClick={() => void handlePreview()}
+              data-testid="preview-closure" onClick={() => void handlePreview()}
             >
               Xem trước buổi trùng
             </Button>
@@ -200,32 +215,13 @@ function HolidayClosureFormDialog({
               {previewError}
             </p>
           )}
-          {previewSessions !== null &&
-            (previewSessions.length === 0 ? (
-              <p className="text-xs text-status-success">
-                Không có buổi học nào trùng trong khoảng ngày nghỉ lễ này.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                <p className="text-xs font-medium text-status-warning">
-                  Phát hiện {previewSessions.length} buổi học bị ảnh hưởng. Sau khi lưu, bạn có thể
-                  dời từng buổi xuống cuối khóa, dời sang ngày khác hoặc hủy buổi.
-                </p>
-                <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-text-secondary">
-                  {previewSessions.map((s) => (
-                    <li key={s.sessionId}>
-                      • {s.className} (Buổi #{s.seqNo}) — {formatDateVn(s.startsAt)}{' '}
-                      {formatTimeVn(s.startsAt)}–{formatTimeVn(s.endsAt)} ({s.roomName})
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
+            blocked={{start:Date.parse(startDate+'T00:00:00+07:00'),end:Date.parse(endDate+'T23:59:59+07:00')}} />}
         </div>
 
         <CatalogFormActions
           pending={pending}
-          blocked={previewing}
+          blocked={previewing || !planComplete(previewSessions, actions, 'holiday')}
           submitLabel={holiday ? 'Lưu thay đổi' : 'Lưu ngày nghỉ lễ'}
           onCancel={close}
         />
@@ -288,7 +284,7 @@ export function HolidayClosuresPage() {
       <ManagementHeading
         title="Ngày Nghỉ Lễ"
         action={
-          <Button onClick={() => setEditing({ open: true })}>Thêm ngày nghỉ lễ</Button>
+          <Button data-testid="new-closure" onClick={() => setEditing({ open: true })}>Thêm ngày nghỉ lễ</Button>
         }
       />
 
@@ -363,7 +359,7 @@ export function HolidayClosuresPage() {
                     label={`Sửa ngày lễ ${holiday.name}`}
                     aria-label={`Sửa ngày lễ ${holiday.name}`}
                     icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => setEditing({ open: true, holiday })}
+                    data-testid={`edit-closure-${holiday.id}`} onClick={() => setEditing({ open: true, holiday })}
                   />
                   <TableIconAction
                     label={`Xóa ngày lễ ${holiday.name}`}
@@ -371,7 +367,7 @@ export function HolidayClosuresPage() {
                     tone="danger"
                     disabled={write.pending}
                     icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => setDeleting(holiday)}
+                    data-testid={`remove-closure-${holiday.id}`} onClick={() => setDeleting(holiday)}
                   />
                 </TableActionGroup>
               </td>
@@ -394,7 +390,7 @@ export function HolidayClosuresPage() {
       </ManagementTable>
 
       {editing.open && (
-        <HolidayClosureFormDialog
+        <HolidayClosureFormDialog rooms={rooms}
           holiday={editing.holiday}
           onClose={() => setEditing({ open: false })}
           onSaved={handleSaved}

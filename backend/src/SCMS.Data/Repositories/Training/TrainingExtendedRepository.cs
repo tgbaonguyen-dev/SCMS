@@ -321,11 +321,11 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .FirstOrDefaultAsync(r => r.ClassId == classId && r.MemberId == memberId, ct);
     }
 
-    public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default)
+    public Task<bool> MemberExistsAsync(int memberId, CancellationToken ct = default)
     {
         return _db.Users
             .AsNoTracking()
-            .AnyAsync(u => u.Id == memberId && u.Status == ActiveStatuses.Active && u.Role.Code == RoleCodes.Member, ct);
+            .AnyAsync(u => u.Id == memberId && u.Role.Code == RoleCodes.Member, ct);
     }
 
     public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default)

@@ -29,6 +29,7 @@ import {
 import { MemberProfileForm, type MemberProfileFields } from './MemberProfileForm'
 
 export interface MemberDirectoryEntry {
+  hasDeclaration?: boolean | null
   id: number
   fullName: string
   email: string
@@ -154,7 +155,7 @@ function MemberHealth({
                 {profile.injuryNotes || 'Chưa có ghi chú chấn thương.'}
               </p>
               {profile.healthDeclaration?.length ? (
-                <dl className="divide-y divide-white/[0.06]">
+                <dl data-testid="health-declaration" className="divide-y divide-white/[0.06]">
                   {profile.healthDeclaration.map(({ question, answer }) => {
                     const isYes = answer.trim().toLowerCase() === 'có'
                     return (

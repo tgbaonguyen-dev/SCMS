@@ -102,7 +102,6 @@ public class CourseService : ICourseService
             MinCapacity = request.MinStudents,
             LearningOutcome = request.LearningOutcomes.Trim(),
             Syllabus = request.Syllabus.Trim(),
-            SuggestedPrice = request.SuggestedPrice,
             Status = CourseStatuses.Active,
             CreatedAt = now,
             UpdatedAt = now
@@ -126,7 +125,6 @@ public class CourseService : ICourseService
                     name = course.Name,
                     level = course.Level,
                     standardSessions = course.StandardSessions,
-                    suggestedPrice = course.SuggestedPrice
                 }, ScmsJsonOptions.Default),
                 CreatedAt = now
             });
@@ -181,7 +179,6 @@ public class CourseService : ICourseService
             level = course.Level,
             standardSessions = course.StandardSessions,
             minCapacity = course.MinCapacity,
-            suggestedPrice = course.SuggestedPrice
         };
 
         course.SportId = request.SportId;
@@ -191,7 +188,6 @@ public class CourseService : ICourseService
         course.MinCapacity = request.MinStudents;
         course.LearningOutcome = request.LearningOutcomes.Trim();
         course.Syllabus = request.Syllabus.Trim();
-        course.SuggestedPrice = request.SuggestedPrice;
 
         _courseRepository.AddAuditLog(new AuditLog
         {
@@ -208,7 +204,6 @@ public class CourseService : ICourseService
                 level = course.Level,
                 standardSessions = course.StandardSessions,
                 minCapacity = course.MinCapacity,
-                suggestedPrice = course.SuggestedPrice
             }, ScmsJsonOptions.Default),
             CreatedAt = DateTime.UtcNow
         });

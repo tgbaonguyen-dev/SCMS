@@ -35,6 +35,7 @@ export interface BackendMembershipRecordDto {
 
 /** Matches MemberMembershipsResponse */
 export interface BackendMyMembershipsResponse {
+  maxRemainingDays: number
   activeMembership?: BackendMembershipRecordDto | null
   queuedMemberships?: BackendMembershipRecordDto[]
   history?: BackendMembershipRecordDto[]
@@ -54,7 +55,7 @@ export interface BackendMembershipPreviewResponse {
   totalRemainingDays: number
   exceeds180DayCap: boolean
   /** Backend field `MaxRemainingDays` (configurable `membership.max_remaining_days`, default 180). */
-  maxRemainingDays?: number
+  maxRemainingDays: number
 }
 
 /** Matches PurchaseMembershipRequest */
@@ -156,6 +157,13 @@ export function mapMyMembershipsToHistory(
   return merged.map(mapMembershipRecordDtoToHistoryItem)
 }
 
+export function membershipLimit(days: number): number {
+  if (!Number.isInteger(days) || days < 30 || days > 730) {
+    throw new RangeError('Trần thời hạn gói từ máy chủ phải là số nguyên từ 30 đến 730 ngày.')
+  }
+  return days
+}
+
 export function mapMembershipPreviewDtoToUi(
   plan: MembershipPlan,
   dto: BackendMembershipPreviewResponse,
@@ -168,9 +176,9 @@ export function mapMembershipPreviewDtoToUi(
     startDateIso: dto.startDate,
     endDateIso: dto.endDate,
     totalRemainingDaysAfter: dto.totalRemainingDays,
-    capDays: 180,
+    capDays: membershipLimit(dto.maxRemainingDays),
     exceedsCap: dto.exceeds180DayCap,
-    maxAllowedDays: Math.max(0, 180 - Math.max(0, dto.totalRemainingDays - plan.durationDays)),
+    maxAllowedDays: Math.max(0, dto.maxRemainingDays - Math.max(0, dto.totalRemainingDays - plan.durationDays)),
   }
 }
 

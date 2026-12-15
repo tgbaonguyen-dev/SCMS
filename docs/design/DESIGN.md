@@ -1,6 +1,6 @@
 # Thiết kế hệ thống – SCMS (Kinetra)
 
-Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.5-2026-12-09/`.
+Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.6-2026-12-15/`.
 
 ---
 
@@ -54,7 +54,9 @@ Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng 
 
 ---
 
-## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.5-2026-12-09)
+## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.6-2026-12-15)
+
+`coach_sports` nối người dùng có vai trò HLV với bộ môn do Quản lý gán. EF Core quản lý quan hệ nhiều–nhiều qua `User.TeachingSports`. Các buổi học dùng chung bảng `sessions`. Thao tác xử lý lịch theo lô lưu trong một giao dịch với khóa tư vấn PostgreSQL `schedule`.
 
 | Hạng mục | Quy ước đã chốt | Lý do |
 |---|---|---|

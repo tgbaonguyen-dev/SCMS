@@ -540,7 +540,6 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasMaxLength(30)
                 .HasDefaultValueSql("'ACTIVE'::character varying")
                 .HasColumnName("status");
-            entity.Property(e => e.SuggestedPrice).HasColumnName("suggested_price");
             entity.Property(e => e.Syllabus).HasColumnName("syllabus");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("now()")
@@ -616,7 +615,9 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
             entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
-            entity.Property(e => e.GroupName).HasColumnName("group_name");
+            entity.Property(e => e.GroupName)
+                .HasMaxLength(30)
+                .HasColumnName("group_name");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.Unit).HasColumnName("unit");
             entity.Property(e => e.UpdatedAt)
@@ -1372,6 +1373,8 @@ public partial class AppDbContext : DbContext, IUnitOfWork
             entity.Property(e => e.IsSubstitute).HasColumnName("is_substitute");
             entity.Property(e => e.ReminderSentAt).HasColumnName("reminder_sent_at");
             entity.Property(e => e.RoomId).HasColumnName("room_id");
+            entity.Property(e => e.SessionType).HasColumnName("session_type").HasMaxLength(30);
+            entity.Property(e => e.MakeupForSessionId).HasColumnName("makeup_for_session_id");
             entity.Property(e => e.SeqNo).HasColumnName("seq_no");
             entity.Property(e => e.StartsAt).HasColumnName("starts_at");
             entity.Property(e => e.Status)
@@ -1636,6 +1639,24 @@ public partial class AppDbContext : DbContext, IUnitOfWork
 
         modelBuilder.Entity<User>(entity =>
         {
+            entity.HasMany(d => d.TeachingSports).WithMany()
+                .UsingEntity<Dictionary<string, object>>(
+                    "CoachSport",
+                    r => r.HasOne<Sport>().WithMany()
+                        .HasForeignKey("SportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("coach_sports_sport_id_fkey"),
+                    l => l.HasOne<User>().WithMany()
+                        .HasForeignKey("CoachId")
+                        .HasConstraintName("coach_sports_coach_id_fkey"),
+                    j =>
+                    {
+                        j.HasKey("CoachId", "SportId").HasName("coach_sports_pkey");
+                        j.ToTable("coach_sports");
+                        j.IndexerProperty<int>("CoachId").HasColumnName("coach_id");
+                        j.IndexerProperty<int>("SportId").HasColumnName("sport_id");
+                    });
+
             entity.HasKey(e => e.Id).HasName("users_pkey");
 
             entity.ToTable("users");

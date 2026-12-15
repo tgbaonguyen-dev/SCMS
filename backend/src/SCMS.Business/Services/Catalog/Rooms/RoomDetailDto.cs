@@ -19,7 +19,7 @@ public class RoomDetailDto
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
 
-    public static RoomDetailDto From(Room room)
+    public static RoomDetailDto From(Room room, string roleCode)
     {
         return new RoomDetailDto
         {
@@ -42,7 +42,7 @@ public class RoomDetailDto
                 .ToList(),
             Closures = room.RoomClosures
                 .OrderBy(rc => rc.StartsAt)
-                .Select(RoomClosureSummaryDto.From)
+                .Select(rc => RoomClosureSummaryDto.From(rc, roleCode))
                 .ToList(),
             CreatedAt = room.CreatedAt,
             UpdatedAt = room.UpdatedAt

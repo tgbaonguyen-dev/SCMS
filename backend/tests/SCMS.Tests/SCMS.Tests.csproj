@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <None Include="..\..\..\docs\db\v1.5-2026-12-09\schema.sql"
+    <None Include="..\..\..\docs\db\v1.6-2026-12-15\schema.sql"
           Link="Fixtures\schema.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

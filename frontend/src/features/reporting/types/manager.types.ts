@@ -107,6 +107,9 @@ export interface ClassesReportDto {
     enrolledCount: number
     isLowEnrollment: boolean
     maxStudents: number
+    standardSessions: number
+    actualSessions: number
+    completedSessions: number
     fillRatePct: number
     avgClassRating: number | null
     avgCoachRating: number | null

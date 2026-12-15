@@ -136,6 +136,9 @@ export async function getClassesReportApi(
       occupancyRate: number
       averageClassRating: number | null
       averageCoachRating: number | null
+      standardSessions: number
+      actualSessions: number
+      completedSessions: number
       unrecordedSessions: number
       sportName?: string | null
       coachName?: string | null

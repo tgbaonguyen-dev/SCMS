@@ -112,7 +112,6 @@ export interface CourseDto {
   minStudents?: number | null
   learningOutcomes: string
   syllabus: string
-  suggestedPrice: number
   status: CourseStatus
   classCount: number
   createdAt: string
@@ -127,7 +126,6 @@ export interface CourseInput {
   minStudents: number | null
   learningOutcomes: string
   syllabus: string
-  suggestedPrice: number
 }
 
 export const COURSE_LEVELS: Record<CourseLevel, string> = {

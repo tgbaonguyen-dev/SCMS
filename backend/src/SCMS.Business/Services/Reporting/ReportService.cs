@@ -120,7 +120,7 @@ public sealed class ReportService : IReportService
                 row.Capacity == 0 ? 0 : (double)row.EnrolledCount / row.Capacity,
                 (row.Status == ClassStatuses.Open || row.Status == ClassStatuses.Ongoing) &&
                     row.MinCapacity.HasValue && row.EnrolledCount < row.MinCapacity.Value,
-                row.UnrecordedSessionCount,
+                row.UnrecordedSessionCount, row.StandardSessions, row.ActualSessions, row.CompletedSessions,
                 hideRatings ? null : row.AverageClassRating,
                 hideRatings ? null : row.AverageCoachRating,
                 row.SportName, row.CoachName);
@@ -310,10 +310,12 @@ public sealed class ReportService : IReportService
                     tables =
                     [
                         new ReportTable("Lớp", ["Mã lớp", "Tên lớp", "Môn học", "HLV", "Trạng thái", "Sĩ số", "Ghi danh",
-                            "Lấp đầy", "Ít người", "Buổi thiếu kết quả", "Đánh giá lớp", "Đánh giá HLV"],
+                            "Lấp đầy", "Ít người", "Buổi chuẩn", "Buổi thực tế", "Đã học",
+                            "Buổi thiếu kết quả", "Đánh giá lớp", "Đánh giá HLV"],
                         MapRows(report.Classes, item => [item.ClassId, item.Name, item.SportName ?? string.Empty,
                             item.CoachName ?? string.Empty, item.Status, item.Capacity, item.EnrolledCount,
-                            item.OccupancyRate, item.IsLowEnrollment, item.UnrecordedSessions,
+                            item.OccupancyRate, item.IsLowEnrollment, item.StandardSessions, item.ActualSessions,
+                            item.CompletedSessions, item.UnrecordedSessions,
                             item.AverageClassRating, item.AverageCoachRating]))
                     ];
                     break;

@@ -27,7 +27,6 @@ public class CourseServiceTests
             StandardSessions = 12,
             LearningOutcomes = "Bơi ếch 25m",
             Syllabus = "Buổi 1-12",
-            SuggestedPrice = 1200000
         };
 
         await Assert.ThrowsAsync<ValidationException>(() => service.CreateAsync(request));
@@ -53,7 +52,6 @@ public class CourseServiceTests
             StandardSessions = 12,
             LearningOutcomes = "Bơi ếch 25m",
             Syllabus = "Buổi 1-12",
-            SuggestedPrice = 1200000
         };
 
         await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(request));
@@ -93,7 +91,6 @@ public class CourseServiceTests
             StandardSessions = 12,
             LearningOutcomes = "Bơi ếch 50m",
             Syllabus = "Buổi 1-12",
-            SuggestedPrice = 1500000
         };
 
         var ex = await Assert.ThrowsAsync<ConflictException>(() => service.UpdateAsync(3, request));

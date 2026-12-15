@@ -633,7 +633,7 @@ export function ReportsWorkspace({ initialTab = 'members', onNavigate, onLoggedO
 
             <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
               <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
-                Sĩ số và đánh giá từng lớp
+                Sĩ số, buổi học và đánh giá từng lớp
               </h3>
               <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
                 <div className="overflow-x-auto">
@@ -644,6 +644,9 @@ export function ReportsWorkspace({ initialTab = 'members', onNavigate, onLoggedO
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Môn / HLV</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Sĩ số</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Buổi chuẩn</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Buổi thực tế</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Đã học</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Lấp đầy</th>
                         <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm lớp / HLV</th>
                       </tr>
@@ -651,7 +654,7 @@ export function ReportsWorkspace({ initialTab = 'members', onNavigate, onLoggedO
                     <tbody className="divide-y divide-white/[0.05]">
                       {classesReport.classes.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="px-4 py-6 text-center text-text-muted">
+                          <td colSpan={9} className="px-4 py-6 text-center text-text-muted">
                             Không có lớp nào phù hợp với bộ lọc.
                           </td>
                         </tr>
@@ -672,6 +675,9 @@ export function ReportsWorkspace({ initialTab = 'members', onNavigate, onLoggedO
                           <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-primary">
                             {cls.enrolledCount}/{cls.maxStudents}
                           </td>
+                          <td className="px-4 py-3 tabular-nums">{cls.standardSessions}</td>
+                          <td className="px-4 py-3 tabular-nums">{cls.actualSessions}</td>
+                          <td className="px-4 py-3 tabular-nums">{cls.completedSessions}</td>
                           <td className="whitespace-nowrap px-4 py-3">
                             <div className="flex items-center gap-[8px]">
                               <div className="h-[6px] w-[72px] overflow-hidden rounded-full bg-bg-elevated">

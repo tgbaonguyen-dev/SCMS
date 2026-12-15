@@ -380,7 +380,7 @@ function CheckoutScreen({
                     </span>
                     <span className="text-right font-sans text-[14px] tabular-nums text-text-primary">
                       {formatMembershipDate(preview.endDateIso)}{' '}
-                      <span className={preview.exceedsCap ? 'text-status-danger' : 'text-text-secondary'}>
+                      <span data-testid="checkout-remaining-days" className={preview.exceedsCap ? 'text-status-danger' : 'text-text-secondary'}>
                         (Tổng còn lại: <AnimatedNumber value={preview.totalRemainingDaysAfter} /> /{' '}
                         {preview.capDays} ngày)
                       </span>
