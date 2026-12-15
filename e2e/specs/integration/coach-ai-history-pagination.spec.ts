@@ -66,7 +66,7 @@ function recordListCalls(page: Page): ListCall[] {
 }
 
 const cards = (page: Page) => page.getByTestId('ai-history-item')
-const loadMore = (page: Page) => page.getByRole('button', { name: /^(Tải thêm|Thử tải lại trang tiếp theo)/ })
+const loadMore = (page: Page) => page.getByRole('button', { name: /^Tải thêm/ })
 const shownIds = async (page: Page) => (await cards(page).evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-recommendation-id')))))
 const openHistory = (page: Page) => page.getByRole('button', { name: /^LỊCH SỬ GỢI Ý/ }).click()
 

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using SCMS.Api.Authentication;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Profiles;
 using SCMS.Domain.Entities;
@@ -35,16 +34,15 @@ public class ProfilesController : ControllerBase
         return Ok(await _profileService.UpdateMyMemberProfileAsync(request, ct));
     }
 
-    [HttpGet("coaches/me/profile")]
-    [Authorize(Roles = RoleCodes.Coach)]
-    public async Task<ActionResult<CoachProfileDto>> GetMyCoachProfile(CancellationToken ct)
+    [HttpGet("coaches/{id:int}/profile")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<CoachProfileDto>> GetCoachProfile(int id, CancellationToken ct)
     {
-        return Ok(await _profileService.GetMyCoachProfileAsync(ct));
+        return Ok(await _profileService.GetCoachProfileAsync(id, ct));
     }
 
     [HttpPut("coaches/{id:int}/profile")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
-    [RequirePermission("coach_profile.edit_own")]
+    [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<CoachProfileDto>> UpdateCoachProfile(
         int id,
         [FromBody] UpdateCoachProfileRequest request,

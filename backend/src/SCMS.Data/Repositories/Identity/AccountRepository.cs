@@ -50,13 +50,15 @@ public class AccountRepository
         if (roleCode == RoleCodes.Manager)
         {
             return _db.Permissions.AsNoTracking()
+                .Where(permission => permission.Code != RolePermissionRepository.RetiredCoachEdit)
                 .OrderBy(permission => permission.Code)
                 .Select(permission => permission.Code)
                 .ToArrayAsync(ct);
         }
 
         return _db.RolePermissions.AsNoTracking()
-            .Where(permission => permission.RoleId == roleId && permission.IsEnabled)
+            .Where(permission => permission.RoleId == roleId && permission.IsEnabled &&
+                permission.Permission.Code != RolePermissionRepository.RetiredCoachEdit)
             .OrderBy(permission => permission.Permission.Code)
             .Select(permission => permission.Permission.Code)
             .ToArrayAsync(ct);

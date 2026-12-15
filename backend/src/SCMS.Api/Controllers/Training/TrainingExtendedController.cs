@@ -86,6 +86,13 @@ public class TrainingExtendedController : ControllerBase
         return Ok(await _extendedService.GetReviewsAsync(classId, coachId, page, pageSize, ct));
     }
 
+    [HttpGet("coaches/{id:int}/reviews/summary")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<CoachReviewSummaryDto>> GetCoachReviewSummary(int id, CancellationToken ct)
+    {
+        return Ok(await _extendedService.GetCoachReviewSummaryAsync(id, ct));
+    }
+
     [HttpGet("coaches/me/reviews/summary")]
     [Authorize(Roles = RoleCodes.Coach)]
     [RequirePermission("review.view_own")]

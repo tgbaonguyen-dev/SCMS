@@ -341,12 +341,22 @@ public class TrainingExtendedService : ITrainingExtendedService
             totalCount);
     }
 
-    public async Task<CoachReviewSummaryDto> GetMyCoachReviewSummaryAsync(
-        int? classId,
-        CancellationToken ct = default)
+    public Task<CoachReviewSummaryDto> GetMyCoachReviewSummaryAsync(int? classId, CancellationToken ct = default)
+        => BuildCoachReviewSummaryAsync(_currentUser.UserId, classId, ct);
+
+    public Task<CoachReviewSummaryDto> GetCoachReviewSummaryAsync(int coachId, CancellationToken ct = default)
     {
-        IReadOnlyList<ClassReview> reviews = await _extendedRepository.GetCoachReviewsAsync(
-            _currentUser.UserId, classId, ct);
+        if (_currentUser.RoleCode != RoleCodes.Manager)
+        {
+            throw new ForbiddenException("Chỉ Quản lý được xem tổng hợp đánh giá của huấn luyện viên khác.");
+        }
+
+        return BuildCoachReviewSummaryAsync(coachId, null, ct);
+    }
+
+    private async Task<CoachReviewSummaryDto> BuildCoachReviewSummaryAsync(int coachId, int? classId, CancellationToken ct)
+    {
+        IReadOnlyList<ClassReview> reviews = await _extendedRepository.GetCoachReviewsAsync(coachId, classId, ct);
 
         int minReviews = await _classRepository.GetSettingIntAsync("training.coach_rating_min_reviews", 3, ct);
         if (reviews.Count == 0)

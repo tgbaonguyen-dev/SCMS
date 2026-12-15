@@ -362,6 +362,13 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
 
             var memberUpload = new LocalImageUploadService(env, new FakeUser(5, RoleCodes.Member), NullLogger<LocalImageUploadService>.Instance);
 
+            var coachUpload = new LocalImageUploadService(env, new FakeUser(6, RoleCodes.Coach), NullLogger<LocalImageUploadService>.Instance);
+            using (var photo = new MemoryStream(validPng))
+            {
+                await Assert.ThrowsAsync<ForbiddenException>(() =>
+                    coachUpload.SaveImageAsync(photo, "coach.png", validPng.Length, "coaches"));
+            }
+
             // Member can upload avatar PNG.
             using (var ms = new MemoryStream(validPng))
             {

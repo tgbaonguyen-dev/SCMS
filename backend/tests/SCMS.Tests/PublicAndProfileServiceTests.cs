@@ -170,14 +170,17 @@ public class PublicAndProfileServiceTests
         Assert.Equal(1, uow.SaveCalls);
     }
 
-    [Fact]
-    public async Task CoachCannotUpdateAnotherCoachProfile()
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task CoachCannotManageAnyCoachProfile(int targetId)
     {
         var repo = new FakeProfileRepository();
         var service = CreateProfileService(repo, new FakeUow(), new FakeUser(5, RoleCodes.Coach));
 
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetCoachProfileAsync(targetId));
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            service.UpdateCoachProfileAsync(6, new UpdateCoachProfileRequest { Bio = "Giới thiệu" }));
+            service.UpdateCoachProfileAsync(targetId, new UpdateCoachProfileRequest { Bio = "Giới thiệu" }));
         Assert.Equal(0, repo.UpdateCoachCalls);
     }
 
