@@ -43,7 +43,7 @@ export function HealthDeclarationSection({
   noteError,
   isSaving,
 }: {
-  formId: string
+  formId?: string
   gender: Gender
   value: MemberHealthDeclaration
   onChange: (value: MemberHealthDeclaration) => void
@@ -54,11 +54,14 @@ export function HealthDeclarationSection({
   isSaving: boolean
 }) {
   const declaredAtLabel = formatHealthDeclaredAt(healthDeclaredAt)
+  const showWarning = formId
+    ? hasHealthFlag
+    : visibleParQQuestions(gender).some(({ key }) => value.answers[key] === 'YES')
 
   return (
     <section
       aria-labelledby="health-declaration-title"
-      className="flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]"
+      className={formId ? "flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]" : "flex w-full flex-col gap-3"}
     >
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
         <div className="flex flex-col gap-1">
@@ -80,11 +83,11 @@ export function HealthDeclarationSection({
         ) : null}
       </div>
 
-      {hasHealthFlag ? (
+      {showWarning ? (
         <InlineBanner
           variant="warning"
           title="Khuyến nghị tham khảo ý kiến bác sĩ"
-          description="Khai báo đã lưu có ít nhất một câu trả lời 'Có'. Bạn vẫn đăng ký lớp bình thường, nhưng nên hỏi ý kiến bác sĩ trước khi tập nặng."
+          description="Khai báo có ít nhất một câu trả lời 'Có'. Bạn vẫn đăng ký lớp bình thường, nhưng nên hỏi ý kiến bác sĩ trước khi tập nặng."
         />
       ) : null}
 
@@ -155,20 +158,22 @@ export function HealthDeclarationSection({
         </div>
       </fieldset>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
-        <p className="font-sans text-[12px] text-text-muted">
-          Nút lưu bên dưới sẽ cập nhật đồng thời Thông tin hồ sơ cá nhân và Khai báo sức khỏe PAR-Q+.
-        </p>
-        <Button
-          type="submit"
-          form={formId}
-          variant="primary"
-          isLoading={isSaving}
-          loadingText="ĐANG LƯU HỒ SƠ..."
-        >
-          LƯU THAY ĐỔI HỒ SƠ &amp; KHAI BÁO
-        </Button>
-      </div>
+      {formId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
+          <p className="font-sans text-[12px] text-text-muted">
+            Nút lưu bên dưới sẽ cập nhật đồng thời Thông tin hồ sơ cá nhân và Khai báo sức khỏe PAR-Q+.
+          </p>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            isLoading={isSaving}
+            loadingText="ĐANG LƯU HỒ SƠ..."
+          >
+            LƯU THAY ĐỔI HỒ SƠ &amp; KHAI BÁO
+          </Button>
+        </div>
+      )}
     </section>
   )
 }

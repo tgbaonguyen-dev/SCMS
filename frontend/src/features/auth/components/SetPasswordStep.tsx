@@ -10,6 +10,7 @@ import type {
 import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface SetPasswordStepProps {
+  totalSteps?: 3 | 4
   email: string
   heading: string
   subtitlePrefix?: string
@@ -29,9 +30,10 @@ export interface SetPasswordStepProps {
 }
 
 /**
- * Shared Step 3/3 Password Setup UI for A02 (31:280), A03 (31:376), and A04 (31:469).
+ * Shared Password Setup UI for A02 (31:280), A03 (31:376), and A04 (31:469).
  */
 export function SetPasswordStep({
+  totalSteps = 3,
   email,
   heading,
   subtitlePrefix = 'Email',
@@ -62,7 +64,7 @@ export function SetPasswordStep({
     >
       <div className="flex flex-col items-start gap-[6px]">
         <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-          Bước 3 / 3
+          Bước {totalSteps} / {totalSteps}
         </p>
         <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
           {heading}

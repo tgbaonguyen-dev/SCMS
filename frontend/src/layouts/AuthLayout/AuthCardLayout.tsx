@@ -7,6 +7,7 @@ export interface AuthCardLayoutProps {
   topRightLabel?: string
   onTopRightClick?: () => void
   topRightStaticText?: string
+  wide?: boolean
   children: ReactNode
 }
 
@@ -18,6 +19,7 @@ export function AuthCardLayout({
   topRightLabel,
   onTopRightClick,
   topRightStaticText,
+  wide,
   children,
 }: AuthCardLayoutProps) {
   return (
@@ -29,7 +31,7 @@ export function AuthCardLayout({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28 }}
-        className="relative z-10 flex w-full max-w-[540px] flex-col items-start gap-[22px] rounded-[6px] border border-white/[0.1] bg-[rgba(14,15,19,0.84)] px-6 py-8 shadow-[0_24px_64px_-24px_rgba(0,0,0,0.85)] backdrop-blur-[12px] sm:px-[44px] sm:py-[40px]"
+        className={`relative z-10 flex w-full ${wide ? 'max-w-[960px]' : 'max-w-[540px]'} flex-col items-start gap-[22px] rounded-[6px] border border-white/[0.1] bg-[rgba(14,15,19,0.84)] px-6 py-8 shadow-[0_24px_64px_-24px_rgba(0,0,0,0.85)] backdrop-blur-[12px] sm:px-[44px] sm:py-[40px]`}
       >
         <header className="flex w-full items-center justify-between gap-4">
           <div className="flex items-center gap-[8px]">

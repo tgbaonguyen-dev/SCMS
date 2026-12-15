@@ -42,6 +42,11 @@ public static class AuthInputValidator
     {
         var validator = new InlineValidator<RegisterCompleteRequest>();
         AddProfileRules(validator, today);
+        validator.RuleFor(x => x.HealthDeclaration)
+            .Must(answers => answers is null or { Count: 9 })
+            .WithMessage("Khai báo sức khỏe PAR-Q+ phải gồm đúng 9 câu trả lời.");
+        validator.RuleFor(x => x.HealthNote).MaximumLength(2000)
+            .WithMessage("Ghi chú sức khỏe không được vượt quá 2.000 ký tự.");
         AddTokenRule(validator.RuleFor(value => value.VerificationToken));
         AddPasswordRule(validator.RuleFor(value => value.Password));
         validator.RuleFor(value => value.ConfirmPassword).Equal(value => value.Password)

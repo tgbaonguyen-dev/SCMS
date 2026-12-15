@@ -91,9 +91,9 @@ public sealed class DeskMemberService
         string? status, int? page, int? pageSize, CancellationToken ct)
     {
         string term = search?.Trim().ToLowerInvariant() ?? "";
-        if (term.Length is 1 or 2 or > 100)
+        if (term.Length > 100)
         {
-            throw new ValidationException("Từ khóa tìm kiếm phải từ 3 đến 100 ký tự.");
+            throw new ValidationException("Từ khóa tìm kiếm không được vượt quá 100 ký tự.");
         }
 
         var (number, size) = PaginationParams.Normalize(page, pageSize);

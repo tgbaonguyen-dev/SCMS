@@ -1,3 +1,6 @@
+import { HealthDeclarationSection } from '@/features/members/components/HealthDeclarationSection'
+import { toHealthAnswers } from '@/features/members/schemas/healthDeclaration'
+import type { MemberHealthDeclaration } from '@/features/members/types/memberProfile.types'
 import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
@@ -31,10 +34,12 @@ export interface RegisterPageProps {
   onNavigate: (path: string, prefillEmail?: string) => void
 }
 
-type RegisterStep = 1 | 2 | 3
+type RegisterStep = 1 | 2 | 3 | 4
+
+const emptyHealth: MemberHealthDeclaration = { answers: {}, healthNotes: '' }
 
 /**
- * Screen: A02 · Đăng ký tài khoản (3 steps) | UC01 | Figma: 31:208, 31:241, 31:280, 79:104
+ * Screen: A02 · Đăng ký tài khoản (4 steps) | UC01 | Figma: 31:208, 31:241, 31:280, 79:104
  */
 export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProps) {
   const { setSession } = useAuth()
@@ -56,17 +61,19 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
   const [otpMeta, setOtpMeta] = useState<SendOtpResponse | null>(null)
   const [verificationToken, setVerificationToken] = useState('')
 
+  const [health, setHealth] = useState(emptyHealth)
   const [passwordValues, setPasswordValues] = useState<SetPasswordValues>({
     password: '',
     confirmPassword: '',
   })
   const [passwordErrors, setPasswordErrors] = useState<SetPasswordErrors>({})
   const [aiConsent, setAiConsent] = useState(false)
-  const [step3Banner, setStep3Banner] = useState<LoginBannerState | null>(null)
+  const [step4Banner, setStep4Banner] = useState<LoginBannerState | null>(null)
   const [isCompleting, setIsCompleting] = useState(false)
 
   const handleInfoChange = useCallback(
     <K extends keyof RegisterInfoValues>(field: K, value: RegisterInfoValues[K]) => {
+      setHealth(emptyHealth)
       setInfoValues((prev) => ({ ...prev, [field]: value }))
       setInfoErrors((prev) => {
         if (!prev[field]) return prev
@@ -151,6 +158,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
   const handleOtpVerified = useCallback((token: string) => {
     setVerificationToken(token)
     setStep(3)
+    window.scrollTo(0, 0)
   }, [])
 
   const handlePasswordChange = useCallback((field: keyof SetPasswordValues, value: string) => {
@@ -161,11 +169,11 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       delete next[field]
       return next
     })
-    setStep3Banner(null)
+    setStep4Banner(null)
   }, [])
 
-  const handleStep3Submit = useCallback(async () => {
-    setStep3Banner(null)
+  const handleStep4Submit = useCallback(async () => {
+    setStep4Banner(null)
     const validation = validateSetPassword(passwordValues)
     if (!validation.isValid) {
       setPasswordErrors(validation.errors)
@@ -178,7 +186,13 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
     setIsCompleting(true)
 
     try {
+      const answers = toHealthAnswers(health, infoValues.gender as Gender)
+      const note = health.healthNotes.trim()
       const session = await completeRegisterApi({
+        ...((answers.some(answer => answer !== null) || note) && {
+          healthDeclaration: answers,
+          healthNote: note || null,
+        }),
         verificationToken,
         fullName: infoValues.fullName.trim(),
         email: normalizedEmail,
@@ -200,7 +214,20 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       })
       onNavigate(ROUTES.MEMBER.HOME)
     } catch (error) {
-      setStep3Banner({
+      if (error instanceof ApiError && error.code === 'VERIFICATION_TOKEN_INVALID') {
+        setVerificationToken('')
+        setPasswordValues({ password: '', confirmPassword: '' })
+        setAiConsent(false)
+        setStep1Banner({
+          variant: LOGIN_BANNER_VARIANT.Error,
+          title: 'Vui lòng xác minh lại email',
+          description: 'Hãy gửi lại mã OTP. Khai báo được giữ tạm nếu bạn không sửa thông tin đăng ký.',
+        })
+        setStep(1)
+        window.scrollTo(0, 0)
+        return
+      }
+      setStep4Banner({
         variant: LOGIN_BANNER_VARIANT.Error,
         title: 'Hoàn tất đăng ký không thành công',
         description:
@@ -211,6 +238,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
     }
   }, [
     aiConsent,
+    health,
     infoValues,
     normalizedEmail,
     normalizedPhone,
@@ -226,10 +254,20 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       ? { label: 'Đã có tài khoản? Đăng nhập', action: () => onNavigate(ROUTES.AUTH.LOGIN) }
       : step === 2
         ? { label: 'Đổi email', action: () => setStep(1) }
-        : { label: 'Quay lại', action: () => setStep(1) }
+        : step === 4
+          ? { label: 'Quay lại', action: () => { if (!isCompleting) setStep(3) } }
+          : { label: 'Sửa thông tin', action: () => {
+              setHealth(emptyHealth)
+              setPasswordValues({ password: '', confirmPassword: '' })
+              setAiConsent(false)
+              setVerificationToken('')
+              setPasswordErrors({})
+              setStep4Banner(null)
+              setStep(1)
+            } }
 
   return (
-    <AuthCardLayout topRightLabel={topRightConfig.label} onTopRightClick={topRightConfig.action}>
+    <AuthCardLayout wide={step === 3} topRightLabel={topRightConfig.label} onTopRightClick={topRightConfig.action}>
       {step === 1 && (
         <form
           noValidate
@@ -240,7 +278,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         >
           <div className="flex flex-col items-start gap-[6px]">
             <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-              Bước 1 / 3
+              Bước 1 / 4
             </p>
             <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
               TẠO TÀI KHOẢN MỚI
@@ -293,6 +331,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
 
       {step === 2 && otpMeta && infoValues.gender && (
         <RegistrationOtpStep
+          totalSteps={4}
           showDevHint
           email={normalizedEmail}
           otpMeta={otpMeta}
@@ -306,8 +345,40 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         />
       )}
 
-      {step === 3 && (
+      {step === 3 && infoValues.gender && (
+        <>
+          <div className="flex w-full items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-brand-orange">Bước 3 / 4</p>
+            <Button type="button" variant="secondary" onClick={() => {
+              setHealth(emptyHealth)
+              setStep(4)
+              window.scrollTo(0, 0)
+            }}>
+              Bỏ qua
+            </Button>
+          </div>
+          <HealthDeclarationSection
+            gender={infoValues.gender}
+            value={health}
+            onChange={setHealth}
+            hasHealthFlag={false}
+            isSaving={false}
+          />
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
+            <p className="text-xs text-text-muted">Bạn có thể cập nhật khai báo sau trong Hồ sơ cá nhân.</p>
+            <Button type="button" variant="primary" onClick={() => {
+              setStep(4)
+              window.scrollTo(0, 0)
+            }}>
+              Tiếp tục
+            </Button>
+          </div>
+        </>
+      )}
+
+      {step === 4 && (
         <SetPasswordStep
+          totalSteps={4}
           email={normalizedEmail}
           heading="ĐẶT MẬT KHẨU"
           subtitleSuffix="đã xác minh thành công. Thiết lập mật khẩu để hoàn tất đăng ký."
@@ -316,14 +387,14 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
           footerNote="Bằng việc đăng ký, bạn đồng ý với Điều khoản sử dụng của Kinetra."
           values={passwordValues}
           fieldErrors={passwordErrors}
-          banner={step3Banner}
+          banner={step4Banner}
           isSubmitting={isCompleting}
           showAiConsent
           aiConsent={aiConsent}
           onAiConsentChange={setAiConsent}
           onFieldChange={handlePasswordChange}
           onSubmit={() => {
-            void handleStep3Submit()
+            void handleStep4Submit()
           }}
         />
       )}

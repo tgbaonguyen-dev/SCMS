@@ -6,6 +6,7 @@ import { formatMmSs } from '@/utils/format'
 import type { LoginBannerState } from '../types/auth.types'
 
 export interface OtpVerificationStepProps {
+  totalSteps?: 3 | 4
   email: string
   otp: string
   secondsLeft: number
@@ -27,10 +28,11 @@ export interface OtpVerificationStepProps {
 }
 
 /**
- * Shared Step 2/3 OTP Verification UI for A02, A03, A04.
+ * Shared OTP Verification UI for A02, A03, A04.
  * Matches Figma 31:241 (normal state) and 79:104 (exhausted/expired error state).
  */
 export function OtpVerificationStep({
+  totalSteps = 3,
   email,
   otp,
   secondsLeft,
@@ -73,7 +75,7 @@ export function OtpVerificationStep({
     <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col items-start gap-[22px]">
       <div className="flex flex-col items-start gap-[6px]">
         <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
-          Bước 2 / 3{isLocked ? ' · Lỗi OTP' : ''}
+          Bước 2 / {totalSteps}{isLocked ? ' · Lỗi OTP' : ''}
         </p>
         <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
           {isLocked ? 'XÁC MINH MÃ OTP' : 'NHẬP MÃ XÁC MINH OTP'}

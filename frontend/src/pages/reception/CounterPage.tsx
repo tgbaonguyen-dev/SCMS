@@ -203,7 +203,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   }, [kind, member, attempt, canEnroll])
 
   async function lookup(query: string, page = 1) {
-    if (busy || !canView) return
+    if (busy || !canView || !query.trim()) return
     setBusy(true)
     setError('')
     setMatches(undefined)
@@ -347,7 +347,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     Boolean(memberDetail?.currentMembershipId) &&
     (activeMembershipStatus === 'ACTIVE' || activeMembershipStatus === 'PENDING_START')
 
-  return <ReceptionPortalLayout title="Phục Vụ Tại Quầy" activeNav="counter"
+  return <ReceptionPortalLayout title={registering && !member ? 'Đăng Ký Học Viên Mới' : 'Tra Cứu Học Viên'} activeNav="counter"
     onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
     <section className="grid min-w-0 grid-cols-1 gap-5">
       {!member && (
@@ -745,11 +745,6 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                         ))}
                       </div>
                     )}
-                    {!products.length && (
-                      <Button variant="secondary" onClick={() => { setError(''); setAttempt(value => value + 1) }}>
-                        Tải lại danh sách
-                      </Button>
-                    )}
                     {!free && (canQr || canCash) && (
                       <label className="grid gap-1 text-sm">
                         Phương thức thanh toán
@@ -808,9 +803,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   />
                   <input
                     className={`${recessedControl} w-full pl-9`}
-                    minLength={3}
+                    maxLength={100}
                     required
-                    placeholder="Nhập ít nhất 3 ký tự (VD: HV00001, Nguyễn Văn An, email, SĐT)…"
+                    placeholder="Nhập tên, mã học viên, email hoặc số điện thoại…"
                     value={search}
                     onChange={event => setSearch(event.target.value)}
                   />
@@ -820,7 +815,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 type="submit"
                 variant="primary"
                 className="min-h-[42px] shrink-0 px-6"
-                disabled={busy || search.trim().length < 3}
+                disabled={busy || !search.trim()}
               >
                 Tra cứu
               </Button>
@@ -851,7 +846,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 ))}
               </div>
             )}
-            {matches && matches.totalCount > matches.pageSize && (
+            {matches && matches.totalCount > 0 && (
               <ManagementPagination
                 page={matches.page}
                 totalCount={matches.totalCount}
