@@ -63,6 +63,12 @@ export interface BackendCoachMessageDto {
   sendEmail: boolean
   sentAt: string
   isReadByMe?: boolean | null
+  /** Recipients who have opened the message (UC47). */
+  readCount: number
+  /** Everyone the message was addressed to at send time. */
+  totalRecipients: number
+  /** Names of the recipients of a personal message; always empty for a whole-class message. */
+  recipientNames: string[]
 }
 
 export interface BackendMemberClassTrainingSummaryDto {
