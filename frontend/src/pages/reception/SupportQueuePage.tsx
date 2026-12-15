@@ -18,6 +18,10 @@ import {
   updateSupportTicketStatusApi,
   type BackendSupportTicketDto,
 } from '@/features/support/api/supportApi'
+import { CreateTicketOnBehalfDialog } from '@/features/support/components/CreateTicketOnBehalfDialog'
+import { UnresolvedTicketCreations } from '@/features/support/components/UnresolvedTicketCreations'
+import { useAuth } from '@/hooks/useAuth'
+import { useMutationLedger } from '@/hooks/useMutationLedger'
 import { TICKET_CATEGORY, TICKET_LIMITS, TICKET_STATUS } from '@/features/support/types/support.types'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
@@ -327,6 +331,13 @@ function TicketDetail({
 export function SupportQueuePage() {
   const { hasPermission } = usePortalPermissionCheck()
   const canHandle = hasPermission('ticket.handle')
+  // Creating for a member needs `ticket.handle` (backend rule) and `member.view` to find the member.
+  const canCreateOnBehalf = canHandle && hasPermission('member.view')
+  const [createOpen, setCreateOpen] = useState(false)
+  // Tickets created for a member whose outcome is not settled stay visible here, with or without the dialog.
+  const { session } = useAuth()
+  const accountId = session?.user.id ?? 'anonymous'
+  const unresolvedTickets = useMutationLedger(accountId, 'ticket')
   const [status, setStatus] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
@@ -378,11 +389,38 @@ export function SupportQueuePage() {
       <ManagementHeading
         title="Hàng Đợi Phiếu Hỗ Trợ"
         action={
-          <Button variant="secondary" onClick={refresh}>
-            Làm mới
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreateOnBehalf && (
+              <Button variant="primary" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
+                Tạo phiếu hộ học viên
+              </Button>
+            )}
+            <Button variant="secondary" onClick={refresh}>
+              Làm mới
+            </Button>
+          </div>
         }
       />
+      {canCreateOnBehalf && !createOpen && Object.keys(unresolvedTickets).length > 0 && (
+        <UnresolvedTicketCreations
+          accountId={accountId}
+          entries={Object.entries(unresolvedTickets).map(([id, entry]) => ({ id, entry }))}
+          onConfirmed={(ticket) => {
+            setSelectedId(ticket.id)
+            retry()
+          }}
+        />
+      )}
+      {createOpen && canCreateOnBehalf && (
+        <CreateTicketOnBehalfDialog
+          onClose={() => setCreateOpen(false)}
+          onCreated={(ticket) => {
+            setCreateOpen(false)
+            setSelectedId(ticket.id)
+            retry()
+          }}
+        />
+      )}
       <div className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}>
         <div className="flex flex-wrap gap-3">
           <Select
