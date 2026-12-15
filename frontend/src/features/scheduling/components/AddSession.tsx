@@ -1,3 +1,4 @@
+import { DatePicker } from '@/components/ui/DatePicker'
 import { useCallback, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
@@ -80,7 +81,7 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
       </Select>
     </label>
     <div className="grid gap-2 sm:grid-cols-3">
-      <label>Ngày học<input type="date" className="block w-full rounded border border-border-divider p-2" min={todayIsoVn()} value={slot.date} onChange={e => changeTime({date:e.target.value})} /></label>
+      <label>Ngày học<DatePicker className="w-full rounded border border-border-divider p-2" min={todayIsoVn()} value={slot.date} onChange={e => changeTime({date:e.target.value})} /></label>
       <label>Bắt đầu<input type="time" className="block w-full rounded border border-border-divider p-2" value={slot.start} onChange={e => changeTime({start:e.target.value})} /></label>
       <label>Kết thúc<input type="time" className="block w-full rounded border border-border-divider p-2" value={slot.end} onChange={e => changeTime({end:e.target.value})} /></label>
     </div>

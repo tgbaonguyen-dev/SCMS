@@ -502,7 +502,21 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         note('orders', ordersRes)
         note('receipts', invoicesRes)
         if (ordersRes.status === 'fulfilled') {
-          setOrders(ordersRes.value.items.map(mapOrderDtoToUi))
+          // The billing list omits the enrollment ID required to cancel from the schedule.
+          const pending = scheduleRes.status === 'fulfilled'
+            ? scheduleRes.value.pendingOrders
+            : dashboardSnapshot?.pendingOrders
+          const pendingById = new Map((pending ?? []).map((order) => [String(order.orderId), order]))
+          setOrders(ordersRes.value.items.map((dto) => {
+            const order = mapOrderDtoToUi(dto)
+            const detail = pendingById.get(order.id)
+            if (!detail || order.status !== ORDER_STATUS.Pending) return order
+            return {
+              ...order,
+              enrollmentId: detail.enrollmentId?.toString(),
+              itemName: detail.targetName || order.itemName,
+            }
+          }))
         }
         if (invoicesRes.status === 'fulfilled') {
           setReceipts(invoicesRes.value.items.map(mapInvoiceDtoToReceiptUi))

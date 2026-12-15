@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
-import { maskVnDateInput, vnDisplayToIsoDate } from '@/utils/date'
+import { DatePicker } from '@/components/ui/DatePicker'
 
 /** Previous / current / next period and "go to date", shared by the staff calendars. */
 export function CalendarNavigator({ unit, title, onPrevious, onNext, onCurrent, onJump }: {
@@ -12,12 +12,11 @@ export function CalendarNavigator({ unit, title, onPrevious, onNext, onCurrent, 
   onCurrent: () => void
   onJump: (dateIso: string) => void
 }) {
-  const [text, setText] = useState('')
+  const [date, setDate] = useState('')
   const [invalid, setInvalid] = useState(false)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const date = vnDisplayToIsoDate(text)
     setInvalid(!date)
     if (date) onJump(date)
   }
@@ -30,10 +29,10 @@ export function CalendarNavigator({ unit, title, onPrevious, onNext, onCurrent, 
         <Button variant="secondary" className="px-3 py-2.5" onClick={onNext}>{unit} sau</Button>
         <Button variant="ghost" className="px-3 py-2.5" onClick={onCurrent}>{unit} này</Button>
       </div>
-      <form noValidate onSubmit={submit} className="flex items-center gap-2">
-        <input aria-label="Đi tới ngày" placeholder="dd/mm/yyyy" inputMode="numeric" aria-invalid={invalid}
-          className={`${managementControl} w-[140px] ${invalid ? 'border-status-danger' : ''}`} value={text}
-          onChange={(event) => { setText(maskVnDateInput(event.target.value)); setInvalid(false) }} />
+      <form onSubmit={submit} className="flex items-center gap-2">
+        <DatePicker aria-label="Đi tới ngày" aria-invalid={invalid}
+          className={`${managementControl} w-[164px] ${invalid ? 'border-status-danger' : ''}`} value={date}
+          onChange={(event) => { setDate(event.target.value); setInvalid(false) }} />
         <Button type="submit" variant="secondary" className="px-3 py-2.5">Đi tới</Button>
       </form>
     </div>

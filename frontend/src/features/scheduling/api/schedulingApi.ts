@@ -80,6 +80,7 @@ export interface BackendMemberScheduleSessionDto {
 
 /** Matches MemberPendingOrderDto */
 export interface BackendMemberPendingOrderDto {
+  enrollmentId?: number | null
   orderId: number
   orderCode: string
   orderType: string
@@ -370,6 +371,7 @@ export function mapPendingOrderDtoToUi(dto: BackendMemberPendingOrderDto): Payme
 
   return {
     id: String(dto.orderId),
+    enrollmentId: dto.enrollmentId?.toString(),
     orderCode: dto.orderCode,
     transferContent: dto.orderCode,
     orderType,

@@ -66,7 +66,7 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
           meta: hours,
           note: `${closure.roomName} · ${type}`,
           theme: BLOCKED_THEME,
-          label: `Chặn phòng ${closure.roomName} · ${type} · ${hours}${closure.reason ? ` · ${closure.reason}` : ''}`,
+          label: `Khóa phòng ${closure.roomName} · ${type} · ${hours}${closure.reason ? ` · ${closure.reason}` : ''}`,
         }
       }))
 }

@@ -58,7 +58,7 @@ export function SessionPanel(props: SessionPanelProps) {
         const session = record?.sessions.find((item) => item.id === props.sessionId)
         return record && session ? `${record.name} · Buổi ${session.seqNo}` : 'Buổi học'
       }}>
-      {(record, { reload, setBusy }) => <SessionActions {...props} record={record} onReload={reload} setBusy={setBusy} />}
+      {(record, { setBusy }) => <SessionActions {...props} record={record} setBusy={setBusy} />}
     </RecordPanel>
   )
 }
@@ -66,13 +66,11 @@ export function SessionPanel(props: SessionPanelProps) {
 interface ActionProps extends Omit<SessionPanelProps, 'onBusy'> {
   record: ClassDetail
   session: ClassSession
-  onReload: () => void
   setBusy: (busy: boolean) => void
 }
 
-function SessionActions({ record, onReload, setBusy, ...props }: Omit<SessionPanelProps, 'onBusy'> & {
+function SessionActions({ record, setBusy, ...props }: Omit<SessionPanelProps, 'onBusy'> & {
   record: ClassDetail
-  onReload: () => void
   setBusy: (busy: boolean) => void
 }) {
   const session = record.sessions.find((item) => item.id === props.sessionId)
@@ -90,7 +88,7 @@ function SessionActions({ record, onReload, setBusy, ...props }: Omit<SessionPan
 
   const status = getEnumMeta(SESSION_STATUS_META, session.status)
   const changeable = session.status === 'SCHEDULED' && Date.parse(session.startsAt) > openedAt
-  const common: ActionProps = { ...props, record, session, onReload, setBusy: report }
+  const common: ActionProps = { ...props, record, session, setBusy: report }
 
   return (
     <div className="flex flex-col gap-4">
@@ -171,7 +169,7 @@ function EmergencyField({ checked, onChange }: { checked: boolean; onChange: (ch
 }
 
 function RescheduleForm(props: ActionProps) {
-  const { record, session, onClose, onReload } = props
+  const { record, session, onClose } = props
   const initial = {
     date: formatDateVn(session.startsAt),
     start: formatTimeVn(session.startsAt),
@@ -218,7 +216,7 @@ function RescheduleForm(props: ActionProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Dời buổi học">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       {errors.form && <p role="alert" className="text-xs text-status-danger">{errors.form}</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         <DateTextField label="Ngày mới" required value={draft.date} error={errors.date}
@@ -255,7 +253,7 @@ function RescheduleForm(props: ActionProps) {
 }
 
 function SubstituteForm(props: ActionProps) {
-  const { record, session, coaches, coachesError, onRetryCoaches, onClose, onReload } = props
+  const { record, session, coaches, coachesError, onRetryCoaches, onClose } = props
   const [coachId, setCoachId] = useState('')
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<{ coach?: string; reason?: string }>({})
@@ -275,7 +273,7 @@ function SubstituteForm(props: ActionProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Gán dạy thay">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       {coachesError && (
         <InlineBanner variant="error" title="Không tải được danh sách Huấn luyện viên" description={coachesError}
           actionLabel="Thử lại" onAction={onRetryCoaches} />
@@ -300,7 +298,7 @@ function SubstituteForm(props: ActionProps) {
 }
 
 function CancelSessionForm(props: ActionProps) {
-  const { session, onClose, onReload } = props
+  const { session, onClose } = props
   const last = props.record.sessions.every(s => s.id === session.id || s.status === 'CANCELLED' || s.status === 'COMPLETED')
   const [reason, setReason] = useState('')
   const [emergency, setEmergency] = useState(false)
@@ -318,7 +316,7 @@ function CancelSessionForm(props: ActionProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Hủy buổi học">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       {last && <InlineBanner variant="warning" title="Đây là buổi còn lại cuối cùng"
         description="Lớp có thể kết thúc sau khi hủy. Chọn Hủy và xếp lịch bù ngay nếu cần tiếp tục học." />}
       <InlineBanner variant="warning" title="Chỉ hủy buổi này, không thể hoàn tác"

@@ -911,6 +911,7 @@ public class EnrollmentService : IEnrollmentService
 
         return new MemberPendingOrderDto
         {
+            EnrollmentId = o.EnrollmentId,
             OrderId = o.Id,
             OrderCode = o.OrderCode,
             OrderType = o.OrderType,
