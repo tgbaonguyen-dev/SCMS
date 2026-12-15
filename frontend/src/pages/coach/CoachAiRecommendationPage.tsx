@@ -1121,7 +1121,7 @@ export function CoachAiRecommendationPage({
           className={[
             'cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold uppercase tracking-[0.03em] transition-colors',
             activeTab === 'workspace'
-              ? 'bg-[#ff7a00] text-[#090a0f]'
+              ? 'bg-brand-orange text-text-inverse'
               : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
           ].join(' ')}
         >
@@ -1133,7 +1133,7 @@ export function CoachAiRecommendationPage({
           className={[
             'cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold uppercase tracking-[0.03em] tabular-nums transition-colors',
             activeTab === 'history'
-              ? 'bg-[#ff7a00] text-[#090a0f]'
+              ? 'bg-brand-orange text-text-inverse'
               : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
           ].join(' ')}
         >
@@ -1238,7 +1238,7 @@ export function CoachAiRecommendationPage({
                   className={[
                     'cursor-pointer rounded-lg border px-3 py-2.5 text-left font-sans text-[13px] font-semibold transition-colors',
                     scope === AI_RECOMMENDATION_SCOPE.Class
-                      ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                      ? 'border-brand-orange bg-brand-orange text-text-inverse'
                       : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary',
                   ].join(' ')}
                 >
@@ -1247,7 +1247,7 @@ export function CoachAiRecommendationPage({
                     className={[
                       'mt-0.5 block text-[11px] font-normal tabular-nums',
                       scope === AI_RECOMMENDATION_SCOPE.Class
-                        ? 'text-[#090a0f]/80'
+                        ? 'text-text-inverse/80'
                         : 'text-text-muted',
                     ].join(' ')}
                   >
@@ -1263,7 +1263,7 @@ export function CoachAiRecommendationPage({
                   className={[
                     'cursor-pointer rounded-lg border px-3 py-2.5 text-left font-sans text-[13px] font-semibold transition-colors',
                     scope === AI_RECOMMENDATION_SCOPE.Member
-                      ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                      ? 'border-brand-orange bg-brand-orange text-text-inverse'
                       : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary',
                   ].join(' ')}
                 >
@@ -1272,7 +1272,7 @@ export function CoachAiRecommendationPage({
                     className={[
                       'mt-0.5 block text-[11px] font-normal',
                       scope === AI_RECOMMENDATION_SCOPE.Member
-                        ? 'text-[#090a0f]/80'
+                        ? 'text-text-inverse/80'
                         : 'text-text-muted',
                     ].join(' ')}
                   >
@@ -1618,7 +1618,7 @@ export function CoachAiRecommendationPage({
                           Đã cập nhật kế hoạch tập lên phiên bản v{appliedResult.versionNo}
                         </p>
                         <p className="font-sans text-[12px] text-text-secondary">
-                          {appliedResult.title} · Mở màn hình C04 để kiểm tra nội dung và lịch sử phiên bản mới.
+                          {appliedResult.title} · Xem kế hoạch tập để kiểm tra nội dung và lịch sử phiên bản mới.
                         </p>
                       </div>
                       <Button
@@ -2298,7 +2298,9 @@ export function CoachAiRecommendationPage({
                             })
                           }
                         >
-                          {item.appliedPlanVersion ? `XEM C04 (v${item.appliedPlanVersion})` : 'XEM C04'}
+                          {item.appliedPlanVersion
+                            ? `Xem kế hoạch tập (v${item.appliedPlanVersion})`
+                            : 'Xem kế hoạch tập'}
                         </Button>
                       )}
                       {item.status === AI_RECOMMENDATION_STATUS.Completed && (

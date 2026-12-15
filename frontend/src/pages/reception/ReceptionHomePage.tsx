@@ -180,31 +180,31 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
   }, [loadDashboard])
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       {/* Header Row */}
-      <div className="flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <h1 className="min-w-0 break-words font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             Xin chào, {staffName}
           </h1>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="secondary"
-              className="whitespace-nowrap"
+              className="max-w-full px-4 sm:px-6"
               onClick={() => onNavigate(`${ROUTES.RECEPTION.COUNTER}?register=1`)}
             >
-              <UserPlus aria-hidden="true" className="h-4 w-4" />
-              <span>Đăng Ký Học Viên Mới</span>
+              <UserPlus aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span className="truncate">Đăng Ký Học Viên Mới</span>
             </Button>
             <Button
               type="button"
               variant="primary"
-              className="whitespace-nowrap"
+              className="max-w-full px-4 sm:px-6"
               onClick={() => onNavigate(ROUTES.RECEPTION.COUNTER)}
             >
-              <ScanLine aria-hidden="true" className="h-4 w-4" />
-              <span>Phục Vụ Tại Quầy</span>
+              <ScanLine aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span className="truncate">Phục Vụ Tại Quầy</span>
             </Button>
           </div>
         </div>
@@ -237,7 +237,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
           {isLoading ? (
             <Skeleton className="h-8 w-20" />
           ) : (
-            <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+            <p className="break-words font-display text-[24px] font-bold leading-none tabular-nums text-text-primary lg:text-[30px]">
               {telemetry.pendingTicketsCount !== null ? (
                 <AnimatedNumber value={telemetry.pendingTicketsCount} />
               ) : (
@@ -269,7 +269,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             <Skeleton className="h-8 w-20" />
           ) : (
             <p
-              className={`font-display text-[30px] font-bold leading-none tabular-nums ${
+              className={`break-words font-display text-[24px] font-bold leading-none tabular-nums lg:text-[30px] ${
                 telemetry.needsActionCount && telemetry.needsActionCount > 0
                   ? 'text-brand-orange'
                   : 'text-text-primary'
@@ -303,9 +303,9 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             />
           </div>
           {isLoading ? (
-            <Skeleton className="h-8 w-36" />
+            <Skeleton className="h-8 w-36 max-w-full" />
           ) : (
-            <p className="font-display text-[30px] font-bold leading-none tabular-nums text-emerald-400">
+            <p className="break-words font-display text-[24px] font-bold leading-none tabular-nums text-emerald-400 lg:text-[30px]">
               {telemetry.todayCashVnd !== null ? (
                 <AnimatedVnd value={telemetry.todayCashVnd} />
               ) : (
@@ -381,7 +381,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                     <button
                       type="button"
                       onClick={() => onNavigate(ROUTES.RECEPTION.SUPPORT)}
-                      className="group flex w-full cursor-pointer items-start justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange"
+                      className="group flex w-full min-w-0 cursor-pointer flex-col items-start justify-between gap-1.5 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange sm:flex-row sm:gap-4 sm:px-5"
                     >
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

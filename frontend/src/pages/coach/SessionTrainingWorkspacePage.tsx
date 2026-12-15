@@ -707,7 +707,7 @@ export function SessionTrainingWorkspacePage({
         onClick={() => setActiveStep('attendance')}
         className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
           activeStep === 'attendance'
-            ? 'bg-[#ff7a00] text-[#090a0f]'
+            ? 'bg-brand-orange text-text-inverse'
             : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
         }`}
       >
@@ -722,7 +722,7 @@ export function SessionTrainingWorkspacePage({
             onClick={() => setActiveStep('results')}
             className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
               activeStep === 'results'
-                ? 'bg-[#ff7a00] text-[#090a0f]'
+                ? 'bg-brand-orange text-text-inverse'
                 : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
             }`}
           >
@@ -735,7 +735,7 @@ export function SessionTrainingWorkspacePage({
             onClick={() => setActiveStep('messages')}
             className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
               activeStep === 'messages'
-                ? 'bg-[#ff7a00] text-[#090a0f]'
+                ? 'bg-brand-orange text-text-inverse'
                 : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
             }`}
           >
@@ -1035,7 +1035,7 @@ export function SessionTrainingWorkspacePage({
                           })
                         }
                       >
-                        Mở C06
+                        Xem hồ sơ học viên
                       </Button>
                     </div>
 
@@ -1062,7 +1062,7 @@ export function SessionTrainingWorkspacePage({
                           }
                           className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
                             row.completionLevel === lvl
-                              ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                              ? 'border-brand-orange bg-brand-orange text-text-inverse'
                               : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
                           }`}
                         >
@@ -1370,7 +1370,7 @@ export function SessionTrainingWorkspacePage({
               onClick={() => setPickerView('calendar')}
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
                 pickerView === 'calendar'
-                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  ? 'bg-brand-orange text-text-inverse'
                   : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
               }`}
             >
@@ -1386,7 +1386,7 @@ export function SessionTrainingWorkspacePage({
               }}
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
                 pickerView === 'quick'
-                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  ? 'bg-brand-orange text-text-inverse'
                   : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
               }`}
             >

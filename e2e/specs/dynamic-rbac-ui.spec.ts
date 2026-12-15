@@ -17,12 +17,16 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     await loginViaUi(page, SEEDED_ACCOUNTS.coach)
 
-    // Remove ai.recommend, message.send, and progress.note while keeping health.view
+    // Remove ai.recommend, message.send, progress.note, and coach_profile.edit_own while keeping health.view
     await page.route('**/api/auth/me', async (route) => {
       const response = await route.fetch()
       const json = (await response.json()) as { permissions?: string[] }
       const filtered = (json.permissions ?? []).filter(
-        (code) => code !== 'ai.recommend' && code !== 'message.send' && code !== 'progress.note',
+        (code) =>
+          code !== 'ai.recommend' &&
+          code !== 'message.send' &&
+          code !== 'progress.note' &&
+          code !== 'coach_profile.edit_own',
       )
       await route.fulfill({
         response,
@@ -53,6 +57,17 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     })
     await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
     await expect(page.getByTestId('c06-readonly-notes')).toBeVisible()
+
+    // P1-15: C08 stays 200 OK and read-only (no 403 whole-page error, no edit/save button) when coach_profile.edit_own is off
+    const profileLoaded = page.waitForResponse(
+      (res) => res.url().includes('/api/coaches/me/profile') && res.request().method() === 'GET',
+    )
+    await page.goto('/coach/profile')
+    expect((await profileLoaded).status()).toBe(200)
+    await expect(page.getByRole('heading', { name: /Hồ Sơ HLV/i })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Sửa hồ sơ|Lưu hồ sơ công khai/i })).toHaveCount(0)
+    await expect(page.getByTestId('c08-readonly-notice')).toBeVisible()
 
     // Direct navigation to /coach/ai-recommendations returns X02 403
     await page.goto('/coach/ai-recommendations')
@@ -151,7 +166,7 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await expect(page.getByRole('button', { name: /\+ TẠO KẾ HOẠCH MỚI/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /CHỈNH SỬA/i })).toHaveCount(0)
 
-    // C06 read-only
+    // C06 read-only (notes + D05 body measurements)
     await page.goto('/coach/member-profile')
     await expect(page.getByRole('heading', { name: /Hồ sơ học viên/i })).toBeVisible({
       timeout: 10000,
@@ -159,6 +174,9 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
     await expect(page.getByTestId('c06-readonly-notes')).toBeVisible()
     await expect(page.getByRole('button', { name: /Gửi tin \/ BTVN riêng/i })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Chỉ số cơ thể/i }).click()
+    await expect(page.getByTestId('c06-readonly-measurements')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Lưu lần đo|Cập nhật lần đo|^Sửa$|^Xóa$/i })).toHaveCount(0)
 
     // C03 / C07: Manager has no send-message CTA
     await page.goto('/coach/sessions')

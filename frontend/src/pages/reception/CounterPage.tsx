@@ -57,8 +57,8 @@ interface CounterProps {
   onNavigate: (path: string) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
-const panel = 'grid min-w-0 gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md'
-const recessedControl = `${managementControl} border-white/[0.09] bg-[#0b0d12]`
+const panel = 'grid min-w-0 max-w-full gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md sm:p-5'
+const recessedControl = `${managementControl} w-full max-w-full border-white/[0.09] bg-[#0b0d12]`
 const errorText = (err: unknown) => err instanceof Error ? stripRuleCodes(err.message) : 'Chưa thể hoàn tất thao tác.'
 
 export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
@@ -281,9 +281,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
 
   return <ReceptionPortalLayout title="Phục Vụ Tại Quầy" activeNav="counter"
     onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
-    <section className="grid gap-5">
+    <section className="grid min-w-0 max-w-full gap-5">
       {!member && (
-        <div className="inline-flex w-fit items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0e0e12]/90 p-1 backdrop-blur-md">
+        <div className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0e0e12]/90 p-1 backdrop-blur-md">
           {canView && (
             <button
               type="button"
@@ -356,7 +356,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   )}
                 </p>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 {canCheckIn && member.status !== 'LOCKED' && (
                   <Button
                     type="button"
@@ -572,8 +572,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
               </ManagementDialog>
             )}
             {(canSell || canEnroll) && member.status !== 'LOCKED' && (
-              <div className="grid gap-4 border-t border-white/[0.07] pt-4">
-                <label className="grid gap-1 text-sm">
+              <div className="grid min-w-0 gap-4 border-t border-white/[0.07] pt-4">
+                <label className="grid min-w-0 gap-1 text-sm">
                   Loại đơn
                   <Select
                     className={recessedControl}
@@ -602,8 +602,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                     }}
                   />
                 ) : (
-                  <form onSubmit={placeOrder} className="grid gap-4">
-                    <label className="grid gap-1 text-sm">
+                  <form onSubmit={placeOrder} className="grid min-w-0 gap-4">
+                    <label className="grid min-w-0 gap-1 text-sm">
                       Lớp học
                       <Select
                         name="product"
@@ -628,14 +628,14 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                       />
                     )}
                     {pendingOrders.length > 0 && (
-                      <div role="status" className="grid gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+                      <div role="status" className="grid min-w-0 gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
                         <p className="text-sm text-text-secondary">Học viên đang có đơn đăng ký lớp chờ thanh toán.</p>
                         {pendingOrders.map(order => (
                           <Button
                             key={order.id}
                             variant="secondary"
                             disabled={busy}
-                            className="justify-start whitespace-nowrap"
+                            className="h-auto w-full min-w-0 justify-start whitespace-normal break-words text-left"
                             onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS + '?orderId=' + order.id)}
                           >
                             Mở đơn {order.orderCode} · {formatVnd(order.amount)}
@@ -649,7 +649,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                       </Button>
                     )}
                     {!free && (canQr || canCash) && (
-                      <label className="grid gap-1 text-sm">
+                      <label className="grid min-w-0 gap-1 text-sm">
                         Phương thức thanh toán
                         <Select
                           className={recessedControl}
@@ -725,23 +725,23 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
             </form>
             {busy && !matches && <ListRowsSkeleton rows={3} label="Đang tra cứu học viên…" />}
             {matches && matches.totalCount > 0 && (
-              <p className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
+              <p className="font-sans text-xs tabular-nums text-text-muted">
                 Tìm thấy <strong className="text-brand-orange"><AnimatedNumber value={matches.totalCount} /></strong> học viên khớp yêu cầu
               </p>
             )}
             {matches?.items.length === 0 && <p role="status">Không tìm thấy học viên.</p>}
             {matches && matches.items.length > 0 && (
-              <div className="grid gap-2">
+              <div className="grid min-w-0 gap-2">
                 {matches.items.map(m => (
                   <Button
                     disabled={busy}
                     variant="secondary"
                     key={m.id}
-                    className="h-auto justify-start rounded-lg border-white/[0.07] bg-white/[0.02] py-2.5 text-left hover:border-white/[0.14] hover:bg-white/[0.05]"
+                    className="h-auto w-full min-w-0 justify-start whitespace-normal rounded-lg border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-left hover:border-white/[0.14] hover:bg-white/[0.05]"
                     onClick={() => { setMember(m); setError('') }}
                   >
-                    <span className="flex flex-wrap items-center gap-x-1.5">
-                      <span className="font-semibold text-text-primary">{m.fullName}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                      <span className="break-words font-semibold text-text-primary">{m.fullName}</span>
                       <span className="whitespace-nowrap font-mono text-xs text-brand-orange">· {m.memberCode}</span>
                       <span className="break-all text-xs text-text-secondary">· {m.email}</span>
                     </span>
@@ -833,26 +833,26 @@ export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & 
               Học viên: <strong className="text-text-primary">{order.memberName}</strong>
             </p>
             <p className="text-sm text-text-primary">{order.itemName}</p>
-            <p role="status" className="whitespace-nowrap text-sm font-medium text-text-primary">
+            <p role="status" className="text-sm font-medium text-text-primary">
               {getEnumMeta(ORDER_STATUS_META, order.status === 'PENDING' && isExpired ? 'EXPIRED' : order.status).label}
             </p>
             {order.paidAt && (
-              <p className="whitespace-nowrap text-sm tabular-nums text-text-secondary">
+              <p className="text-sm tabular-nums text-text-secondary">
                 Đã thanh toán lúc {formatDateTimeVn(order.paidAt)}
               </p>
             )}
-            <p className="whitespace-nowrap text-sm tabular-nums text-text-secondary">
+            <p className="text-sm tabular-nums text-text-secondary">
               Hạn thanh toán: {formatDateTimeVn(order.expiresAt)}
             </p>
             {pending && (
-              <div className="grid gap-3 border-t border-white/[0.07] pt-4">
+              <div className="grid min-w-0 gap-3 border-t border-white/[0.07] pt-4">
                 {order.qrContent ? (
-                  <div className="grid gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
+                  <div className="grid min-w-0 gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4">
                     <VietQrFrame accountName={order.accountName} accountNumber={order.accountNumber} bankName={vietQrBankName(order.qrContent)}>
                       <QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4} />
                     </VietQrFrame>
-                    <p className="text-sm text-text-secondary">
-                      Nội dung chuyển khoản: <span className="font-mono text-text-primary">{order.transferContent}</span>
+                    <p className="break-words text-sm text-text-secondary">
+                      Nội dung chuyển khoản: <span className="break-all font-mono text-text-primary">{order.transferContent}</span>
                     </p>
                   </div>
                 ) : hasPermission('payment.qr') && (

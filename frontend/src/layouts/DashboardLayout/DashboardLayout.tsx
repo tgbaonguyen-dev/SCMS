@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Ban,
@@ -155,7 +156,13 @@ export function DashboardLayout({
     label: string | null
   } | null>(null)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const [mobileCollapsedGroups, setMobileCollapsedGroups] = useState<Record<string, boolean>>({})
   const [commandOpen, setCommandOpen] = useState(false)
+
+  const closeMobileDrawer = () => {
+    setMobileDrawerOpen(false)
+    setMobileCollapsedGroups({})
+  }
 
   const currentRouteKey = `${activeGroupLabel ?? ''}:${window.location.pathname}`
   const expandedGroupLabel =
@@ -168,6 +175,7 @@ export function DashboardLayout({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMobileDrawerOpen(false)
+        setMobileCollapsedGroups({})
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -185,7 +193,7 @@ export function DashboardLayout({
             group: group.label,
             active: item.active,
             onSelect: () => {
-              setMobileDrawerOpen(false)
+              closeMobileDrawer()
               item.onClick?.()
             },
           })
@@ -199,7 +207,7 @@ export function DashboardLayout({
         group: 'Điều hướng',
         active: item.active,
         onSelect: () => {
-          setMobileDrawerOpen(false)
+          closeMobileDrawer()
           item.onClick?.()
         },
       })
@@ -209,10 +217,20 @@ export function DashboardLayout({
 
   function isGroupExpanded(group: DashboardNavGroup): boolean {
     if (group.items.length <= 1) return true
+    if (mobileDrawerOpen) {
+      return !mobileCollapsedGroups[group.label]
+    }
     return expandedGroupLabel === group.label
   }
 
   function toggleGroup(group: DashboardNavGroup) {
+    if (mobileDrawerOpen) {
+      setMobileCollapsedGroups((prev) => ({
+        ...prev,
+        [group.label]: !prev[group.label],
+      }))
+      return
+    }
     const isCurrentlyOpen = expandedGroupLabel === group.label
     setManualGroup({
       routeKey: currentRouteKey,
@@ -227,12 +245,12 @@ export function DashboardLayout({
         key={item.id}
         type="button"
         onClick={() => {
-          setMobileDrawerOpen(false)
+          closeMobileDrawer()
           item.onClick?.()
         }}
         aria-current={item.active ? 'page' : undefined}
         className={cn(
-          'group relative flex min-h-[36px] w-full cursor-pointer items-center gap-[10px] rounded-[5px] py-[7px] pr-[12px] text-left font-sans text-[13px] font-medium leading-[1.35] transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange/60',
+          'group relative flex min-h-[34px] w-full cursor-pointer items-center gap-[10px] rounded-[5px] py-[6px] pr-[12px] text-left font-sans text-[13px] font-medium leading-[1.35] transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange/60 lg:min-h-[36px] lg:py-[7px]',
           indented ? 'pl-[28px]' : 'pl-[12px]',
           item.active
             ? 'border border-brand-orange/25 bg-brand-orange/[0.1] text-brand-orange'
@@ -274,7 +292,12 @@ export function DashboardLayout({
             type="button"
             aria-label={mobileDrawerOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileDrawerOpen}
-            onClick={() => setMobileDrawerOpen((open) => !open)}
+            onClick={() => {
+              setMobileDrawerOpen((open) => {
+                if (open) setMobileCollapsedGroups({})
+                return !open
+              })
+            }}
             className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-border-default bg-bg-elevated text-text-primary transition-colors hover:border-brand-orange hover:text-brand-orange focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/70"
           >
             <svg
@@ -318,7 +341,7 @@ export function DashboardLayout({
         <div
           aria-hidden="true"
           data-testid="sidebar-backdrop"
-          onClick={() => setMobileDrawerOpen(false)}
+          onClick={closeMobileDrawer}
           className="fixed inset-0 z-40 bg-black/70 backdrop-blur-[2px] lg:hidden"
         />
       )}
@@ -327,7 +350,7 @@ export function DashboardLayout({
       <aside
         aria-label="Thanh điều hướng cổng"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex h-screen w-[264px] shrink-0 flex-col gap-[12px] overflow-hidden border-r border-white/[0.08] bg-[#0a0a0d]/92 px-[16px] pb-[16px] pt-[18px] backdrop-blur-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-10 lg:w-[252px] lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex h-dvh max-h-screen w-[264px] max-w-[calc(100vw-48px)] shrink-0 flex-col gap-[12px] overflow-hidden border-r border-white/[0.08] bg-[#0a0a0d]/95 px-[16px] pb-[16px] pt-[18px] backdrop-blur-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-10 lg:h-screen lg:w-[252px] lg:max-w-none lg:translate-x-0',
           mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
@@ -353,7 +376,7 @@ export function DashboardLayout({
           <button
             type="button"
             aria-label="Đóng menu điều hướng"
-            onClick={() => setMobileDrawerOpen(false)}
+            onClick={closeMobileDrawer}
             className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-border-default bg-bg-elevated text-text-secondary transition-colors hover:border-brand-orange hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/70 lg:hidden"
           >
             ✕
@@ -364,7 +387,7 @@ export function DashboardLayout({
         <button
           type="button"
           onClick={() => {
-            setMobileDrawerOpen(false)
+            closeMobileDrawer()
             setCommandOpen(true)
           }}
           className="flex h-[34px] shrink-0 cursor-pointer items-center justify-between gap-2 rounded-[5px] border border-white/[0.08] bg-[#111111] px-2.5 font-sans text-[12px] text-text-muted transition-colors hover:border-brand-orange/60 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/70"
@@ -473,13 +496,13 @@ export function DashboardLayout({
           onChangePassword={
             onChangePassword
               ? () => {
-                  setMobileDrawerOpen(false)
+                  closeMobileDrawer()
                   onChangePassword()
                 }
               : undefined
           }
           onLogout={() => {
-            setMobileDrawerOpen(false)
+            closeMobileDrawer()
             onLogout()
           }}
         />

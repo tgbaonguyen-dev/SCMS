@@ -86,7 +86,8 @@ export function CoachMemberProfilePage({
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   /** FR-4.11: only the Coach writes (messages, progress notes, body measurements). Manager keeps read-only access. */
   const { hasPermission } = usePortalPermissionCheck()
-  const isCoachUser = session?.user.role === USER_ROLE.Coach
+  const isManagerUser = session?.user.role === USER_ROLE.Manager
+  const isCoachUser = session?.user.role === USER_ROLE.Coach && !isManagerUser
   const canViewInjury = hasPermission('injury.view')
   const canViewHealth = hasPermission('health.view')
   const canWriteProgressNote = isCoachUser && hasPermission('progress.note')
@@ -786,7 +787,7 @@ export function CoachMemberProfilePage({
                   onClick={() => setActiveTab('notes')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
                     activeTab === 'notes'
-                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >
@@ -797,7 +798,7 @@ export function CoachMemberProfilePage({
                   onClick={() => setActiveTab('measurements')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
                     activeTab === 'measurements'
-                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >

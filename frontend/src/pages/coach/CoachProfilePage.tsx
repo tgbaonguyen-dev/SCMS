@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { motion } from 'motion/react'
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { DetailPanelSkeleton, Skeleton } from '@/components/ui/Skeleton'
@@ -88,10 +89,12 @@ function getFieldErrors(error: ApiError): FieldErrors {
 }
 
 export function CoachProfilePage({ userId }: { userId: string }) {
+  const { permissions: portalPermissions, hasPermission } = usePortalPermissionCheck()
   const [attempt, setAttempt] = useState(0)
   const [profile, setProfile] = useState<CoachProfile>()
   const [loadError, setLoadError] = useState('')
   const [canEdit, setCanEdit] = useState(false)
+  const [permissionChecked, setPermissionChecked] = useState(false)
   const [permissionFailed, setPermissionFailed] = useState(false)
   const [draft, setDraft] = useState<Draft>()
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -125,9 +128,15 @@ export function CoachProfilePage({ userId }: { userId: string }) {
       if (!controller.signal.aborted) setReviewSummary(null)
     })
     void canEditProfile(userId, controller.signal).then((allowed) => {
-      if (!controller.signal.aborted) setCanEdit(allowed)
+      if (!controller.signal.aborted) {
+        setCanEdit(allowed)
+        setPermissionChecked(true)
+      }
     }).catch(() => {
-      if (!controller.signal.aborted) setPermissionFailed(true)
+      if (!controller.signal.aborted) {
+        setPermissionFailed(true)
+        setPermissionChecked(true)
+      }
     })
     return () => {
       controller.abort()
@@ -138,12 +147,18 @@ export function CoachProfilePage({ userId }: { userId: string }) {
   function retry() {
     setLoadError('')
     setPermissionFailed(false)
+    setPermissionChecked(false)
     setCanEdit(false)
     setAttempt((current) => current + 1)
   }
 
+  const effectiveCanEdit =
+    portalPermissions !== undefined
+      ? canEdit && hasPermission('coach_profile.edit_own')
+      : canEdit
+
   function startEditing() {
-    if (!profile || !canEdit) return
+    if (!profile || !effectiveCanEdit) return
     setSaved(false)
     setSaveError('')
     setUploadError('')
@@ -175,7 +190,7 @@ export function CoachProfilePage({ userId }: { userId: string }) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft || !profile || !canEdit || saveRequest.current) return
+    if (!draft || !profile || !effectiveCanEdit || saveRequest.current) return
     const years = draft.yearsExperience.trim()
     const body: UpdateCoachProfileRequest = {
       avatarUrl: draft.avatarUrl,
@@ -232,7 +247,7 @@ export function CoachProfilePage({ userId }: { userId: string }) {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
-        className="flex w-full max-w-[720px] flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-7"
+        className="flex w-full max-w-[720px] flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12] p-5 sm:p-7"
       >
             {loadError ? (
               <InlineBanner variant="error" title="Không thể tải hồ sơ" description={loadError}
@@ -373,7 +388,7 @@ export function CoachProfilePage({ userId }: { userId: string }) {
                         </Button>
                       </fieldset>
                       <div className="flex flex-wrap gap-3">
-                        <Button type="submit" isLoading={saving} loadingText="Đang lưu…">Lưu hồ sơ công khai</Button>
+                        <Button type="submit" disabled={!effectiveCanEdit} isLoading={saving} loadingText="Đang lưu…">Lưu hồ sơ công khai</Button>
                         <Button variant="ghost" onClick={() => { setDraft(undefined); setSaveError('') }}>Hủy</Button>
                       </div>
                     </fieldset>
@@ -407,7 +422,13 @@ export function CoachProfilePage({ userId }: { userId: string }) {
                         </dd>
                       </div>
                     </dl>
-                    {canEdit && <Button className="self-start" onClick={startEditing}>Sửa hồ sơ</Button>}
+                    {effectiveCanEdit ? (
+                      <Button className="self-start" onClick={startEditing}>Sửa hồ sơ</Button>
+                    ) : (permissionChecked || portalPermissions !== undefined) && !permissionFailed ? (
+                      <p className="font-sans text-xs text-text-muted" data-testid="c08-readonly-notice">
+                        Chế độ chỉ xem: tài khoản hiện không được cấp quyền chỉnh sửa hồ sơ công khai.
+                      </p>
+                    ) : null}
                   </motion.div>
                 )}
               </>

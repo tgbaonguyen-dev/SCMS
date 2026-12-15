@@ -92,10 +92,10 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
 
   const plan = sale?.plan
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       {loadError && <InlineBanner variant="error" title="Không tải được danh sách gói" description={loadError} actionLabel="Thử lại" onAction={() => setAttempt(value => value + 1)} />}
       {plans && !plans.length && <p role="status" className="text-sm text-text-secondary">Chưa có gói thành viên đang bán.</p>}
-      <ul className="grid gap-3 md:grid-cols-2" aria-label="Gói thành viên đang bán">
+      <ul className="grid min-w-0 gap-3 md:grid-cols-2" aria-label="Gói thành viên đang bán">
         {plans?.map(item => (
           <li key={item.id} className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 transition-colors hover:border-white/[0.14]">
             <div className="min-w-0">
@@ -104,9 +104,9 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
                 {item.durationDays} ngày · <span className="font-medium text-brand-orange">{formatVnd(item.price)}</span>
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {canCash && <Button variant="primary" onClick={() => openSale(item, 'CASH')}>Thu tiền mặt</Button>}
-              {canQr && <Button variant="secondary" onClick={() => openSale(item, 'VIETQR')}>Tạo mã VietQR</Button>}
+            <div className="flex min-w-0 flex-wrap gap-2">
+              {canCash && <Button variant="primary" className="px-4" onClick={() => openSale(item, 'CASH')}>Thu tiền mặt</Button>}
+              {canQr && <Button variant="secondary" className="px-4" onClick={() => openSale(item, 'VIETQR')}>Tạo mã VietQR</Button>}
             </div>
           </li>
         ))}
@@ -127,8 +127,8 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
       )}
       {sale && plan && (sale.method === 'VIETQR' || !preview) && (
         <ManagementDialog title={`Bán gói ${plan.name}`} onClose={close} compact>
-          <div className="grid gap-4">
-            <p className="text-sm text-text-secondary">
+          <div className="grid min-w-0 gap-4">
+            <p className="break-words text-sm text-text-secondary">
               Học viên: <strong className="text-text-primary">{member.fullName}</strong> ({member.memberCode})
             </p>
             {previewError && <InlineBanner variant="error" title="Không tính được ngày hiệu lực" description={previewError} />}

@@ -42,7 +42,7 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
       />
 
       {/* SRS UC01 Table 2-10 required fields: Date of Birth & Gender */}
-      <div className="grid w-full grid-cols-1 gap-[16px] sm:grid-cols-2">
+      <div className="grid min-w-0 w-full grid-cols-1 gap-[16px] sm:grid-cols-2">
         <TextField
           label="Ngày sinh"
           required
@@ -56,7 +56,7 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
           onChange={(event) => onChange('dateOfBirth', event.target.value)}
         />
 
-        <div className="flex w-full flex-col items-start gap-[8px]">
+        <div className="flex min-w-0 w-full flex-col items-start gap-[8px]">
           <label
             htmlFor={genderId}
             className="font-sans text-[13px] font-medium leading-[1.5] text-text-primary"

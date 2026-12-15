@@ -56,22 +56,26 @@ function toVnMinutes(dateIso: string, isoInstant?: string | null): number | null
 }
 
 function formatClassStatusLabel(status?: string | null): { label: string; className: string } {
-  const upper = (status ?? '').toUpperCase()
+  const upper = (status ?? '').trim().toUpperCase()
   switch (upper) {
-    case 'IN_PROGRESS':
-    case 'RUNNING':
+    case 'ONGOING':
       return {
         label: 'Đang diễn ra',
         className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
       }
     case 'OPEN':
       return {
-        label: 'Đang mở',
+        label: 'Đang mở đăng ký',
         className: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
       }
-    case 'COMPLETED':
+    case 'DRAFT':
       return {
-        label: 'Hoàn thành',
+        label: 'Bản nháp',
+        className: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
+      }
+    case 'FINISHED':
+      return {
+        label: 'Đã kết thúc',
         className: 'border-white/[0.1] bg-white/[0.04] text-text-secondary',
       }
     case 'CANCELLED':
@@ -81,7 +85,7 @@ function formatClassStatusLabel(status?: string | null): { label: string; classN
       }
     default:
       return {
-        label: status || 'Hoạt động',
+        label: 'Hoạt động',
         className: 'border-white/[0.1] bg-white/[0.04] text-text-secondary',
       }
   }
@@ -190,9 +194,10 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
   // Telemetry metrics computed from real assigned classes & sessions
   const telemetry = useMemo(() => {
-    const activeClasses = classes.filter(
-      (c) => (c.status ?? '').toUpperCase() !== 'CANCELLED',
-    )
+    const activeClasses = classes.filter((c) => {
+      const upper = (c.status ?? '').trim().toUpperCase()
+      return upper !== 'CANCELLED' && upper !== 'FINISHED'
+    })
     let sessionsThisWeek = 0
     let sessionsToday = 0
     const uniqueMemberIds = new Set<number>()

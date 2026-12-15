@@ -136,5 +136,17 @@ for (const timezoneId of ['Asia/Ho_Chi_Minh', 'Pacific/Auckland', 'America/Los_A
       await clearDate(optional)
       await expect(page.getByTestId('bounded')).toHaveText('')
     })
+
+    test('"Hôm nay" picks the Asia/Ho_Chi_Minh calendar date even when the browser timezone is on another day', async ({ page }) => {
+      // 18:30 UTC on 2026-12-10 is 01:30 on 2026-12-11 in Vietnam (UTC+7), while America/Los_Angeles is still 10:30 on 2026-12-10.
+      await page.clock.setFixedTime(new Date('2026-12-10T18:30:00Z'))
+      await openHarness(page)
+      const from = datePickerTrigger(page, 'Từ ngày')
+      await from.click()
+      const popup = page.locator(`[id="${await from.getAttribute('aria-controls')}"]`)
+      await popup.getByRole('button', { name: 'Hôm nay', exact: true }).click()
+      await expect(page.getByTestId('from')).toHaveText('2026-12-11')
+      await expectDateValue(from, '2026-12-11')
+    })
   })
 }

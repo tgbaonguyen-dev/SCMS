@@ -246,45 +246,27 @@ export function SendClassMessageModal({
           />
         </label>
 
-        <div className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px] sm:grid-cols-2">
+        <div className="flex flex-col gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px]">
           <label className="flex cursor-pointer items-center gap-[8px] font-sans text-[13px] text-text-primary">
             <Checkbox
- 
- checked={isHomework}
- onChange={(e) => setIsHomework(e.target.checked)}
- className="h-[16px] w-[16px] accent-brand-orange"
- />
+              checked={isHomework}
+              onChange={(e) => setIsHomework(e.target.checked)}
+              className="h-[16px] w-[16px] accent-brand-orange"
+            />
             <span>Đánh dấu là Bài tập về nhà</span>
           </label>
 
-          <div className="flex items-start gap-[8px] font-sans text-[13px] text-text-muted" data-testid="c07-email-unsupported">
-            <Checkbox
- 
- checked={false}
- disabled
- aria-label="Gửi kèm email thông báo (chưa hỗ trợ)"
- className="mt-[2px] h-[16px] w-[16px]"
- />
-            <span>
-              Gửi kèm email thông báo
-              <span className="block text-[12px]">
-                Chưa hỗ trợ ở phiên bản hiện tại. Học viên nhận thông báo trong ứng dụng.
-              </span>
-            </span>
-          </div>
-
           {isHomework && (
-            <label className="flex flex-col gap-[4px] sm:col-span-2">
+            <label className="flex flex-col gap-[4px]">
               <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
                 Hạn hoàn thành BTVN (tùy chọn)
               </span>
               <DatePicker
- 
- value={dueDate}
- min={todayIso()}
- onChange={(e) => setDueDate(e.target.value)}
- className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
- />
+                value={dueDate}
+                min={todayIso()}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+              />
             </label>
           )}
         </div>

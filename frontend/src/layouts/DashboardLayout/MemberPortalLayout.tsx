@@ -274,7 +274,7 @@ export function MemberPortalLayout({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.97 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 z-40 mt-[8px] w-[348px] origin-top-right overflow-hidden rounded-[10px] border border-white/[0.12] bg-[#121215]/95 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl"
+            className="absolute right-0 z-40 mt-[8px] w-[348px] max-w-[calc(100vw-2.5rem)] origin-top-right overflow-hidden rounded-[10px] border border-white/[0.12] bg-[#121215]/95 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl"
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] px-[14px] py-[12px]">
               <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-text-primary">

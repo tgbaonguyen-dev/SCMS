@@ -2,6 +2,7 @@ import { useMemo, useState, type AriaAttributes, type MouseEvent } from 'react'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
+import { todayIsoVn } from '@/utils/date'
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
 const MONTHS_VI = [
@@ -70,11 +71,6 @@ function formatDisplayVn(iso: string | undefined): string {
   const parsed = parseIsoDate(iso)
   if (!parsed) return ''
   return `${pad2(parsed.day)}/${pad2(parsed.month + 1)}/${parsed.year}`
-}
-
-function getTodayIso(): string {
-  const now = new Date()
-  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
 interface CalendarCell {
@@ -164,7 +160,7 @@ export function DatePicker({
   const [open, setOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'days' | 'years'>('days')
 
-  const todayIso = useMemo(() => getTodayIso(), [])
+  const todayIso = todayIsoVn()
   const parsedCurrent = useMemo(() => parseIsoDate(currentValue), [currentValue])
   const parsedToday = useMemo(() => parseIsoDate(todayIso)!, [todayIso])
 
@@ -174,7 +170,8 @@ export function DatePicker({
   const handleOpenChange = (nextOpen: boolean) => {
     if (disabled || readOnly) return
     if (nextOpen) {
-      const anchor = parseIsoDate(currentValue) ?? parseIsoDate(min) ?? parsedToday
+      const freshToday = parseIsoDate(todayIsoVn()) ?? parsedToday
+      const anchor = parseIsoDate(currentValue) ?? parseIsoDate(min) ?? freshToday
       setViewYear(anchor.year)
       setViewMonth(anchor.month)
       setViewMode('days')
@@ -246,7 +243,7 @@ export function DatePicker({
         data-testid={dataTestId}
         {...ariaProps}
         className={cn(
-          'min-h-10 min-w-0 px-3 py-2 text-sm',
+          'min-h-10 min-w-0 max-w-full px-3 py-2 text-sm',
           className,
           'group inline-flex cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-white/[0.1] bg-[#111113] text-left font-sans text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-white/[0.2] hover:bg-[#161619] focus:border-brand-orange/80 focus:outline-none focus-visible:border-brand-orange/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/20 data-[popup-open]:border-brand-orange/75 data-[popup-open]:bg-[#161619] data-[popup-open]:ring-2 data-[popup-open]:ring-brand-orange/15 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-danger',
         )}
@@ -351,7 +348,7 @@ export function DatePicker({
                       className={cn(
                         'cursor-pointer rounded-[6px] py-1.5 text-[12px] font-medium transition-colors',
                         idx === viewMonth
-                          ? 'bg-brand-orange text-black font-semibold'
+                          ? 'bg-brand-orange font-semibold text-text-inverse'
                           : 'text-text-secondary hover:bg-white/[0.08] hover:text-text-primary',
                       )}
                     >
@@ -415,7 +412,7 @@ export function DatePicker({
                           cell.inCurrentMonth && !isSelected && 'text-text-secondary hover:bg-white/[0.08] hover:text-text-primary',
                           isToday && !isSelected && 'font-semibold text-brand-orange ring-1 ring-inset ring-brand-orange/45',
                           isSelected &&
-                            'bg-brand-orange font-semibold text-black shadow-[0_0_16px_rgba(255,122,0,0.35)]',
+                            'bg-brand-orange font-semibold text-text-inverse shadow-[0_0_16px_rgba(255,122,0,0.35)]',
                           cell.disabled && 'pointer-events-none opacity-25',
                         )}
                       >
@@ -432,7 +429,11 @@ export function DatePicker({
               <button
                 type="button"
                 disabled={todayDisabled}
-                onClick={() => handleSelectDay(todayIso)}
+                onClick={() => {
+                  const vnToday = todayIsoVn()
+                  if ((min && vnToday < min) || (max && vnToday > max)) return
+                  handleSelectDay(vnToday)
+                }}
                 className="cursor-pointer rounded-[6px] px-2.5 py-1 text-[12px] font-medium text-brand-orange transition-colors hover:bg-brand-orange/[0.12] disabled:pointer-events-none disabled:opacity-35"
               >
                 Hôm nay

@@ -136,17 +136,10 @@ test.describe('C01 Coach schedule', () => {
     await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
   })
 
-  test('the center schedule is offered with the permission and states that it is not available yet', async ({ page, request }) => {
+  test('never offers a center-wide schedule toggle or unavailable banner, with or without schedule.view_all', async ({ page, request }) => {
     await openSchedule(page)
-    const requests: string[] = []
-    await page.getByRole('button', { name: 'Xem lịch toàn trung tâm' }).click()
-    page.on('request', (candidate) => {
-      if (/\/api\/(sessions|coaches\/me\/schedule)/.test(candidate.url())) requests.push(candidate.url())
-    })
-    await expect(page.getByText('Lịch toàn trung tâm chưa khả dụng')).toBeVisible()
-    await expect(page.getByRole('group', { name: 'Lịch dạy theo giờ' })).toHaveCount(0)
-    expect(requests).toEqual([])
-    await page.getByRole('button', { name: 'Về lịch của tôi' }).click()
+    await expect(page.getByRole('button', { name: 'Xem lịch toàn trung tâm' })).toHaveCount(0)
+    await expect(page.getByText('Lịch toàn trung tâm chưa khả dụng')).toHaveCount(0)
     await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
 
     await withoutCoachPermissions(request, ['schedule.view_all'], async () => {
@@ -155,6 +148,7 @@ test.describe('C01 Coach schedule', () => {
       await me
       await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Xem lịch toàn trung tâm' })).toHaveCount(0)
+      await expect(page.getByText('Lịch toàn trung tâm chưa khả dụng')).toHaveCount(0)
     })
   })
 

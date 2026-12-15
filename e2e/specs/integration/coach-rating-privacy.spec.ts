@@ -13,13 +13,16 @@ import { pickClass } from '../../helpers/integration/coach-ui.ts'
 
 const CLASS_LABEL = FX.classLabel
 
-/** Emulates the backend rule: comments are released only when reviewCount >= configured minimum. */
-function backendSummary(count: number, minReviews: number) {
+/** Emulates the backend CoachReviewSummaryDto rule: meetsMinReviews is true when reviewCount >= minReviewsRequired. */
+function backendSummary(count: number, minReviews: number, withComments = true) {
+  const meetsMinReviews = count > 0 && count >= minReviews
   return {
     reviewCount: count,
-    avgClassRating: count > 0 ? 4.5 : null,
-    avgCoachRating: count > 0 ? 4.9 : null,
-    anonymousComments: count >= minReviews && count > 0 ? ['Nhận xét ẩn danh'] : [],
+    minReviewsRequired: minReviews,
+    meetsMinReviews,
+    avgClassRating: meetsMinReviews ? 4.5 : null,
+    avgCoachRating: meetsMinReviews ? 4.9 : null,
+    anonymousComments: meetsMinReviews && withComments ? ['Nhận xét ẩn danh'] : [],
   }
 }
 
@@ -27,7 +30,21 @@ async function interceptSummary(page: Page, body: unknown) {
   await page.route('**/api/coaches/me/reviews/summary*', (route) => route.fulfill({ json: body }))
 }
 
-test.describe('M9 rating privacy — intercepted matrix (labelled: summary response is emulated, everything else is real)', () => {
+test.describe('M9 / P0-02 rating privacy — intercepted matrix (labelled: summary response is emulated, everything else is real)', () => {
+  test('shows average when meetsMinReviews is true even if reviewers wrote zero text comments', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await loginCached(page, SEEDED_ACCOUNTS.coach)
+    await interceptSummary(page, backendSummary(3, 3, false))
+
+    await page.goto('/coach/sessions')
+    await pickClass(page, CLASS_LABEL)
+    await expect(page.getByTestId('c03-coach-rating')).toHaveText('4,9★')
+    await expect(page.getByTestId('c03-class-rating')).toHaveText('4,5★')
+
+    await page.goto('/coach/profile')
+    await expect(page.getByTestId('coach-rating')).toContainText('4,9 / 5,0 (3 lượt đánh giá ẩn danh)')
+    expect(pageErrors).toEqual([])
+  })
   for (const minReviews of [3, 5]) {
     for (const count of [0, 1, 2, 3, 4, 5]) {
       const expectedVisible = count > 0 && count >= minReviews

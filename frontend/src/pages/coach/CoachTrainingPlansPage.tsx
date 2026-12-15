@@ -292,7 +292,7 @@ function TrainingPlanContentEditor({
             className={[
               'inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-[4px] px-[9px] font-sans text-[11px] transition-colors',
               mode === 'TABLE'
-                ? 'bg-[#ff7a00] font-semibold text-[#090a0f]'
+                ? 'bg-brand-orange font-semibold text-text-inverse'
                 : 'font-medium text-text-secondary hover:text-text-primary',
             ].join(' ')}
           >
@@ -306,7 +306,7 @@ function TrainingPlanContentEditor({
             className={[
               'inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-[4px] px-[9px] font-sans text-[11px] transition-colors',
               mode === 'RAW'
-                ? 'bg-[#ff7a00] font-semibold text-[#090a0f]'
+                ? 'bg-brand-orange font-semibold text-text-inverse'
                 : 'font-medium text-text-secondary hover:text-text-primary',
             ].join(' ')}
           >
@@ -1222,7 +1222,7 @@ export function CoachTrainingPlansPage({
               className={[
                 'inline-flex min-h-[34px] cursor-pointer items-center whitespace-nowrap rounded-md px-3.5 font-sans text-[12px] font-semibold tabular-nums transition-colors',
                 scopeTab === value
-                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  ? 'bg-brand-orange text-text-inverse'
                   : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
               ].join(' ')}
             >

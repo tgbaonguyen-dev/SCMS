@@ -20,6 +20,8 @@ test.describe('C08 coach profile — real API', () => {
     })
     const summary = (await summaryRes.json()) as {
       reviewCount: number
+      minReviewsRequired?: number
+      meetsMinReviews?: boolean
       avgCoachRating?: number | null
       anonymousComments?: unknown[]
     }
@@ -28,9 +30,8 @@ test.describe('C08 coach profile — real API', () => {
     await page.goto('/coach/profile')
     const rating = page.getByTestId('coach-rating')
     await expect(rating).toBeVisible()
-    // M9: the average is shown only when the backend itself released anonymous comments (its signal that the
-    // configured minimum was reached). The matrix over counts/thresholds is in coach-rating-privacy.spec.ts.
-    if ((summary.anonymousComments?.length ?? 0) > 0 && summary.avgCoachRating != null) {
+    // P0-02: the average is shown when meetsMinReviews is true from the backend summary.
+    if (summary.meetsMinReviews && summary.avgCoachRating != null) {
       await expect(rating).toContainText(`${summary.avgCoachRating.toFixed(1).replace('.', ',')} / 5,0`)
       await expect(rating).toContainText(`${summary.reviewCount} lượt đánh giá ẩn danh`)
     } else {
