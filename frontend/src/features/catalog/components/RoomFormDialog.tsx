@@ -3,6 +3,7 @@ import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { Select } from '@/components/ui/Select'
 import { TextField } from '@/components/ui/TextField'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
@@ -15,6 +16,16 @@ import type { RoomDetailDto, RoomListItemDto } from '../types/catalog.types'
 import { CatalogField, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from './CatalogControls'
 import { CatalogRecordDialog } from './CatalogRecordDialog'
 import { Checkbox } from '@/components/ui/Checkbox'
+
+const roomTypes = [
+  'Phòng tập nhóm', 'Phòng Gym', 'Phòng Yoga', 'Phòng đa năng',
+  'Hồ bơi trong nhà', 'Hồ bơi ngoài trời', 'Sân thể thao trong nhà', 'Sân thể thao ngoài trời',
+]
+const roomTypeOptions = [
+  { value: '', label: 'Chọn loại phòng', disabled: true },
+  ...roomTypes.map(label => ({ value: label, label })),
+  { value: 'OTHER', label: 'Khác' },
+]
 
 interface RoomFormProps {
   onClose: () => void
@@ -32,19 +43,23 @@ function RoomEditDialog({ roomId, ...props }: RoomFormProps & { roomId: number }
   const load = useCallback((signal: AbortSignal) => getRoom(roomId, signal), [roomId])
   return (
     <CatalogRecordDialog title="Sửa phòng" load={load} onClose={props.onClose} onOutdated={props.onOutdated}>
-      {(room, reload) => <RoomForm room={room} onReload={reload} {...props} />}
+      {(room) => <RoomForm room={room} {...props} />}
     </CatalogRecordDialog>
   )
 }
 
-function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProps & {
+function RoomForm({ room, onClose, onSaved, onOutdated }: RoomFormProps & {
   room?: RoomListItemDto
-  onReload?: () => void
 }) {
   const [stale, setStale] = useState(false)
+  const initialType = room?.roomType ?? ''
+  const [typeChoice, setTypeChoice] = useState(
+    initialType && !roomTypes.includes(initialType) ? 'OTHER' : initialType,
+  )
+  const isCustomType = typeChoice === 'OTHER'
   const [draft, setDraft] = useState<RoomDraft>({
     name: room?.name ?? '',
-    roomType: room?.roomType ?? '',
+    roomType: isCustomType ? initialType : '',
     capacity: room ? String(room.capacity) : '',
     areaM2: room?.areaM2 == null ? '' : String(room.areaM2),
     location: room?.location ?? '',
@@ -112,7 +127,9 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (uploadingImages) return
-    const result = validateRoom(draft, room?.imageUrls)
+    const result = validateRoom({
+      ...draft, roomType: isCustomType ? draft.roomType : typeChoice,
+    }, room?.imageUrls)
     setErrors(result.errors ?? {})
     if (!result.value) return
     const input = result.value
@@ -141,11 +158,22 @@ function RoomForm({ room, onReload, onClose, onSaved, onOutdated }: RoomFormProp
     <ManagementDialog title={room ? 'Sửa phòng' : 'Thêm phòng mới'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
-        {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
+        {stale && <CatalogStaleRecord />}
         <TextField label="Tên phòng" placeholder="Yoga 01" required value={draft.name} maxLength={150} error={errors.name}
           onChange={(event) => set({ name: event.target.value })} />
-        <TextField label="Loại phòng" placeholder="Phòng tập nhóm" required value={draft.roomType} maxLength={150} error={errors.roomType}
-          onChange={(event) => set({ roomType: event.target.value })} />
+        <CatalogField label="Loại phòng" required error={isCustomType ? undefined : errors.roomType}>
+          {(field) => (
+            <Select {...field} required options={roomTypeOptions} value={typeChoice}
+              onValueChange={(value) => {
+                setTypeChoice(value)
+                setErrors(previous => ({ ...previous, roomType: undefined }))
+              }} />
+          )}
+        </CatalogField>
+        {isCustomType && (
+          <TextField label="Loại phòng khác" placeholder="Nhập loại phòng" required value={draft.roomType}
+            maxLength={150} error={errors.roomType} onChange={(event) => set({ roomType: event.target.value })} />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Sức chứa tối đa (người)" placeholder="Ví dụ 30" required inputMode="numeric" value={draft.capacity} error={errors.capacity}
             onChange={(event) => set({ capacity: event.target.value })} />

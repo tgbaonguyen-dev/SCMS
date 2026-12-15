@@ -1,3 +1,5 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Eye } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -71,9 +73,9 @@ const ACTION_OPTIONS = [
   { value: 'SPORT_DELETED', label: 'Xóa môn học' },
   { value: 'ROOM_CREATED', label: 'Thêm phòng' },
   { value: 'ROOM_UPDATED', label: 'Cập nhật phòng' },
-  { value: 'ROOM_CLOSURE_CREATED', label: 'Thêm lịch chặn phòng' },
-  { value: 'ROOM_CLOSURE_UPDATED', label: 'Cập nhật lịch chặn phòng' },
-  { value: 'ROOM_CLOSURE_CANCELLED', label: 'Hủy lịch chặn phòng' },
+  { value: 'ROOM_CLOSURE_CREATED', label: 'Thêm lịch khóa phòng' },
+  { value: 'ROOM_CLOSURE_UPDATED', label: 'Cập nhật lịch khóa phòng' },
+  { value: 'ROOM_CLOSURE_CANCELLED', label: 'Hủy lịch khóa phòng' },
   { value: 'HOLIDAY_CLOSURE_CREATED', label: 'Thêm lịch nghỉ' },
   { value: 'HOLIDAY_CLOSURE_UPDATED', label: 'Cập nhật lịch nghỉ' },
   { value: 'HOLIDAY_CLOSURE_DELETED', label: 'Xóa lịch nghỉ' },
@@ -104,7 +106,7 @@ const ENTITY_OPTIONS = [
   { value: 'MEMBERSHIP', label: 'Gói đã mua' },
   { value: 'MEMBERSHIP_PLAN', label: 'Gói thành viên' },
   { value: 'ROOM', label: 'Phòng' },
-  { value: 'ROOM_CLOSURE', label: 'Lịch chặn phòng' },
+  { value: 'ROOM_CLOSURE', label: 'Lịch khóa phòng' },
   { value: 'HOLIDAY_CLOSURE', label: 'Lịch nghỉ' },
   { value: 'SPORT', label: 'Môn học' },
   { value: 'COURSE', label: 'Khóa học' },
@@ -227,7 +229,6 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   const [actionGroup, setActionGroup] = useState('')
   const [sort, setSort] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
-  const pageSize = 50
 
   const [items, setItems] = useState<AuditLogItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -253,7 +254,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
             entityType: entityType || undefined,
             entityId: entityId.trim() || undefined,
             page,
-            pageSize,
+            pageSize: MANAGEMENT_PAGE_SIZE,
             actionGroup: actionGroup || undefined,
             sort,
           },
@@ -294,7 +295,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
     return Array.from(keys)
   }, [selectedLog])
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const totalPages = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
 
   const handleResetFilters = () => {
     setFromDate('')
@@ -533,7 +534,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
           )}
 
           {/* Pagination */}
-          {totalPages > 1 && (
+          {totalCount > 0 && (
             <div className="flex items-center justify-end gap-[10px] border-t border-white/[0.06] bg-white/[0.02] px-4 py-3">
               <Button
                 type="button"
@@ -652,31 +653,35 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                                   : '7 ngày'}
                               </span>
                             </div>
-                            <ul className="divide-y divide-white/[0.06] font-sans text-[13px]">
-                              {rowsToShow.map((d) => {
-                                const beforeText = formatOpeningHourSlot(oldMap.get(d))
-                                const afterText = formatOpeningHourSlot(newMap.get(d))
-                                return (
-                                  <li
-                                    key={d}
-                                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
-                                  >
-                                    <span className="font-medium text-text-primary">
-                                      {WEEKDAY_VN_MAP[d]}
-                                    </span>
-                                    <div className="flex items-center gap-2 tabular-nums">
-                                      <span className="rounded-[4px] bg-rose-500/12 px-2 py-0.5 text-[12px] text-rose-300 line-through">
-                                        {beforeText}
-                                      </span>
-                                      <span className="text-text-muted">→</span>
-                                      <span className="rounded-[4px] bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-300">
-                                        {afterText}
-                                      </span>
-                                    </div>
-                                  </li>
-                                )
-                              })}
-                            </ul>
+                            <PaginatedRows rows={rowsToShow}>
+                              {(pageRows) => (
+                                <ul className="divide-y divide-white/[0.06] font-sans text-[13px]">
+                                  {pageRows.map((d) => {
+                                    const beforeText = formatOpeningHourSlot(oldMap.get(d))
+                                    const afterText = formatOpeningHourSlot(newMap.get(d))
+                                    return (
+                                      <li
+                                        key={d}
+                                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
+                                      >
+                                        <span className="font-medium text-text-primary">
+                                          {WEEKDAY_VN_MAP[d]}
+                                        </span>
+                                        <div className="flex items-center gap-2 tabular-nums">
+                                          <span className="rounded-[4px] bg-rose-500/12 px-2 py-0.5 text-[12px] text-rose-300 line-through">
+                                            {beforeText}
+                                          </span>
+                                          <span className="text-text-muted">→</span>
+                                          <span className="rounded-[4px] bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-300">
+                                            {afterText}
+                                          </span>
+                                        </div>
+                                      </li>
+                                    )
+                                  })}
+                                </ul>
+                              )}
+                            </PaginatedRows>
                           </div>
                         )
                       }

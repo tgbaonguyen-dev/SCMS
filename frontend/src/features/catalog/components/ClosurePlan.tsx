@@ -1,3 +1,4 @@
+import { DatePicker } from '@/components/ui/DatePicker'
 import type { RoomListItemDto } from '@/features/catalog/types/catalog.types'
 import { useState } from 'react'
 import { planErrors } from '../schemas/closurePlan'
@@ -28,7 +29,7 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
   if (started) return <div role="alert" className="space-y-2 text-sm">
     <p>{started.className} đã bắt đầu, không thể hủy hoặc đổi lịch.</p>
     {onStartAfter && <button className="rounded border border-border-divider p-2" type="button"
-      onClick={() => onStartAfter(started.endsAt)}>Chặn từ {formatDateTimeVn(started.endsAt)} và kiểm tra lại</button>}
+      onClick={() => onStartAfter(started.endsAt)}>Bắt đầu từ {formatDateTimeVn(started.endsAt)} và kiểm tra lại</button>}
   </div>
   if (!sessions.length) return <p className="text-sm text-status-success">Không có buổi trùng lịch.</p>
   const rows = sessions.map(s => actions.find(a => a.sessionId === s.sessionId) ?? initial(s))
@@ -59,11 +60,11 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
         </select>
         {row.action === 'CANCEL' && rows.filter(a => a.action === 'CANCEL' &&
           sessions.some(item => item.sessionId === a.sessionId && item.classId === s.classId)).length === s.scheduledCount &&
-          <p role="alert" className="text-status-warning">Hủy hết các buổi còn lại có thể kết thúc lớp. Nếu muốn học bù, hãy xếp lịch bù từ Lịch trung tâm trước khi chặn.</p>}
+          <p role="alert" className="text-status-warning">Hủy hết các buổi còn lại có thể kết thúc lớp. Nếu muốn học bù, hãy xếp lịch bù từ Lịch trung tâm trước khi lưu.</p>}
         {row.action === 'PUSH_TO_END' && s.suggestedStart && <p>Dự kiến khi dời cả đợt vào {formatDateTimeVn(s.suggestedStart)}. Lịch sẽ được kiểm tra khi lưu.</p>}
         {row.action === 'RESCHEDULE' && <>
           <div className="flex flex-wrap gap-2">
-            <label>Ngày mới <input type="date" min={todayIsoVn()} value={slot.date} onChange={e => move({ ...slot, roomId: 0, date: e.target.value })} /></label>
+            <label>Ngày mới <DatePicker min={todayIsoVn()} value={slot.date} onChange={e => move({ ...slot, roomId: 0, date: e.target.value })} /></label>
             <label>Từ <input type="time" value={slot.start} onChange={event => {
               const start = event.target.value
               move({ ...slot, roomId: 0, start, end: shiftedEndTime(start, s) || slot.end })

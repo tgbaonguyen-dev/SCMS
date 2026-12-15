@@ -47,13 +47,13 @@ import type {
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateTimeVn, todayIsoVn } from '@/utils/date'
+import { formatDateTimeVn, formatDateVn, formatTimeVn, todayIsoVn } from '@/utils/date'
 import { CLOSURE_STATUS_META, CLOSURE_TYPE_META, getEnumMeta } from '@/utils/enumLabels'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
 const columns = [
-  'Phòng & loại chặn',
+  'Phòng & loại khóa',
   'Khoảng thời gian',
   'Ghi chú',
   'Buổi bị ảnh hưởng',
@@ -191,7 +191,7 @@ function RoomClosureFormDialog({
 
   return (
     <ManagementDialog
-      title={closure ? 'Sửa lịch chặn phòng' : 'Tạo lịch chặn phòng'}
+      title={closure ? 'Sửa lịch khóa phòng' : 'Tạo lịch khóa phòng'}
       onClose={close}
     >
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -224,7 +224,7 @@ function RoomClosureFormDialog({
             )}
           </CatalogField>
 
-          <CatalogField label="Loại chặn phòng" required>
+          <CatalogField label="Loại khóa phòng" required>
             {(field) => (
               <Select
                 {...field}
@@ -355,7 +355,7 @@ function RoomClosureFormDialog({
         <CatalogFormActions
           pending={pending}
           blocked={previewing || !planComplete(previewSessions, actions, 'room')}
-          submitLabel={closure ? 'Lưu thay đổi' : 'Lưu chặn phòng'}
+          submitLabel={closure ? 'Lưu thay đổi' : 'Lưu lịch khóa phòng'}
           onCancel={close}
         />
       </form>
@@ -410,7 +410,7 @@ export function RoomClosuresPage() {
     write.clearError()
     showToast({
       variant: 'success',
-      title: isEdit ? 'Đã cập nhật lịch chặn phòng' : 'Đã tạo lịch chặn phòng',
+      title: isEdit ? 'Đã cập nhật lịch khóa phòng' : 'Đã tạo lịch khóa phòng',
     })
     closuresQuery.retry()
     if (saved.pendingAffectedSessionCount > 0) {
@@ -421,16 +421,16 @@ export function RoomClosuresPage() {
   const handleCancelClosure = (closure: RoomClosureDto) =>
     void write.run(async () => {
       await cancelRoomClosure(closure.id)
-      showToast({ variant: 'success', title: 'Đã hủy lịch chặn phòng' })
+      showToast({ variant: 'success', title: 'Đã hủy lịch khóa phòng' })
       closuresQuery.retry()
     })
 
   return (
     <>
       <ManagementHeading
-        title="Chặn Phòng"
+        title="Khóa Phòng"
         action={
-          <Button data-testid="new-closure" disabled={roomsQuery.resource.status !== 'ready' || !rooms.some(room => room.status === 'ACTIVE')} onClick={() => setEditing({ open: true })}>Tạo lịch chặn phòng</Button>
+          <Button data-testid="new-closure" disabled={roomsQuery.resource.status !== 'ready' || !rooms.some(room => room.status === 'ACTIVE')} onClick={() => setEditing({ open: true })}>Tạo lịch khóa phòng</Button>
         }
       />
 
@@ -502,7 +502,7 @@ export function RoomClosuresPage() {
       <CatalogWriteError message={write.error} />
 
       <ManagementTable
-        label="Danh sách lịch chặn phòng"
+        label="Danh sách lịch khóa phòng"
         headers={columns}
         busy={closuresQuery.resource.status === 'loading'}
         footer={
@@ -521,10 +521,9 @@ export function RoomClosuresPage() {
                   <span className="block text-xs text-text-muted">{typeMeta.label}</span>
                 </td>
                 <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
-                  <span className="block">{formatDateTimeVn(closure.startsAt)}</span>
-                  <span className="block text-xs text-text-muted">
-                    đến {formatDateTimeVn(closure.endsAt)}
-                  </span>
+                  {formatDateTimeVn(closure.startsAt)} - {formatDateVn(closure.startsAt) === formatDateVn(closure.endsAt)
+                    ? formatTimeVn(closure.endsAt)
+                    : formatDateTimeVn(closure.endsAt)}
                 </td>
                 <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
                   <span className="line-clamp-2 text-text-secondary">
@@ -570,14 +569,14 @@ export function RoomClosuresPage() {
                         onClick={() => setResolving(closure)}
                       />
                       <TableIconAction
-                        label={`Sửa lịch chặn ${closure.roomName}`}
-                        aria-label={`Sửa lịch chặn ${closure.roomName}`}
+                        label={`Sửa lịch khóa ${closure.roomName}`}
+                        aria-label={`Sửa lịch khóa ${closure.roomName}`}
                         icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
                         data-testid={`edit-closure-${closure.id}`} onClick={() => setEditing({ open: true, closure })}
                       />
                       <TableIconAction
-                        label={`Hủy lịch chặn ${closure.roomName}`}
-                        aria-label={`Hủy lịch chặn ${closure.roomName}`}
+                        label={`Hủy lịch khóa ${closure.roomName}`}
+                        aria-label={`Hủy lịch khóa ${closure.roomName}`}
                         tone="danger"
                         disabled={write.pending}
                         icon={<X className="h-4 w-4" aria-hidden="true" />}
@@ -593,12 +592,12 @@ export function RoomClosuresPage() {
           <ManagementTableState
             columns={columns.length}
             resource={closuresQuery.resource}
-            unavailable="Danh sách lịch chặn phòng chưa khả dụng."
+            unavailable="Danh sách lịch khóa phòng chưa khả dụng."
             onRetry={closuresQuery.retry}
             empty={
               isFiltered
-                ? 'Không có lịch chặn phòng phù hợp với bộ lọc.'
-                : 'Chưa có lịch chặn phòng nào.'
+                ? 'Không có lịch khóa phòng phù hợp với bộ lọc.'
+                : 'Chưa có lịch khóa phòng nào.'
             }
             onClear={isFiltered ? clearFilters : undefined}
           />
@@ -620,7 +619,7 @@ export function RoomClosuresPage() {
           closureId={resolving.id}
           closedRoomId={resolving.roomId}
           title={`Xử lý buổi bị ảnh hưởng · ${resolving.roomName}`}
-          subtitle={`Khoảng chặn: ${formatDateTimeVn(resolving.startsAt)} – ${formatDateTimeVn(resolving.endsAt)}. Chuyển phòng, đổi giờ hoặc hủy từng buổi trùng lịch.`}
+          subtitle={`Khoảng khóa: ${formatDateTimeVn(resolving.startsAt)} – ${formatDateTimeVn(resolving.endsAt)}. Chuyển phòng, đổi giờ hoặc hủy từng buổi trùng lịch.`}
           rooms={rooms}
           onClose={() => setResolving(null)}
           onResolved={closuresQuery.retry}
@@ -629,10 +628,10 @@ export function RoomClosuresPage() {
 
       {cancelling && (
         <CatalogConfirm
-          eyebrow="XÁC NHẬN HỦY CHẶN PHÒNG"
-          title={`Hủy lịch chặn ${cancelling.roomName}?`}
+          eyebrow="XÁC NHẬN HỦY KHÓA PHÒNG"
+          title={`Hủy lịch khóa ${cancelling.roomName}?`}
           description={`Phòng sẽ mở lại trong khoảng ${formatDateTimeVn(cancelling.startsAt)} – ${formatDateTimeVn(cancelling.endsAt)}. Các buổi học đã chuyển phòng hoặc đã hủy trước đó sẽ không tự hoàn lại.`}
-          confirmLabel="Hủy chặn phòng"
+          confirmLabel="Hủy lịch khóa phòng"
           onCancel={() => setCancelling(null)}
           onConfirm={() => {
             handleCancelClosure(cancelling)

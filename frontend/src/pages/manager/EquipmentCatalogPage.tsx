@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
 import { createEquipment, deleteEquipment, getEquipment, listAll, listEquipment, listRooms, updateEquipment } from '@/features/catalog/api/catalogApi'
 import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
-import { CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
+import { CatalogField, CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { CatalogRecordDialog } from '@/features/catalog/components/CatalogRecordDialog'
 import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
 import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
@@ -28,7 +28,63 @@ import type { EquipmentDto, EquipmentInput } from '@/features/catalog/types/cata
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 
-const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Đã lắp', 'Hoạt động tốt', 'Hư hỏng', 'Số phòng', 'Thao tác']
+const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Đã lắp', 'Hoạt động tốt', 'Hư hỏng', 'Tên phòng', 'Thao tác']
+
+const equipmentUnits = ['cái', 'chiếc', 'bộ', 'đôi', 'quả', 'tấm', 'sợi', 'cuộn', 'ống', 'hộp', 'thanh', 'đĩa', 'máy'] as const
+const equipmentPresets = {
+  FITNESS_MACHINE: { 'Máy chạy bộ': 'máy', 'Xe đạp tập': 'chiếc', 'Máy chèo thuyền': 'máy', 'Máy tập đa năng': 'máy' },
+  WEIGHT: { 'Tạ đơn': 'quả', 'Tạ ấm': 'quả', 'Bánh tạ': 'đĩa', 'Thanh đòn': 'thanh' },
+  SPORT_EQUIPMENT: {
+    'Bóng chuyền tiêu chuẩn': 'quả', 'Bóng rổ da chuẩn số 7': 'quả', 'Bàn bóng bàn': 'chiếc', 'Vợt bóng bàn': 'chiếc',
+    'Vợt & ống cầu lông': 'bộ', 'Lưới cầu lông': 'tấm', 'Vợt tennis': 'chiếc', 'Bóng tennis': 'quả',
+  },
+  TRAINING_ACCESSORY: {
+    'Thảm tập Yoga TPE 6mm': 'tấm', 'Thảm tập': 'tấm', 'Dây nhảy': 'sợi',
+    'Dây kháng lực': 'sợi', 'Bóng tập': 'quả', 'Gạch yoga': 'cái',
+  },
+  AQUATIC_EQUIPMENT: { 'Phao lưng & ván tập bơi': 'bộ', 'Phao tập bơi': 'cái', 'Ván tập bơi': 'cái', 'Phao cứu sinh': 'cái' },
+  ELECTRONIC: { 'Loa': 'chiếc', 'Micro': 'chiếc', 'Bảng điểm điện tử': 'cái', 'Đồng hồ bấm giờ': 'chiếc' },
+  FACILITY: { 'Tủ đồ': 'chiếc', 'Ghế dài': 'chiếc', 'Quạt': 'chiếc', 'Máy điều hòa': 'máy', 'Máy lọc nước': 'máy' },
+} satisfies Record<string, Record<string, typeof equipmentUnits[number]>>
+const presetsByName = new Map(Object.entries(equipmentPresets).flatMap(([category, items]) =>
+  Object.entries(items).map(([name, unit]) => [name, { name, category, unit }] as const),
+))
+
+function EquipmentChoice({ field, value, custom, error, onChange }: {
+  field: 'name' | 'unit'
+  value: string
+  custom: boolean
+  error?: string
+  onChange: (value: string, custom: boolean) => void
+}) {
+  const isName = field === 'name'
+  const label = isName ? 'Tên thiết bị' : 'Đơn vị tính'
+  const [customValue, setCustomValue] = useState(custom ? value : '')
+  const option = (text: string) => <option key={text} value={text}>{text}</option>
+
+  return (
+    <>
+      <CatalogField label={label} required error={custom ? undefined : error}>
+        {props => (
+          <Select {...props} required value={custom ? 'OTHER' : value} onValueChange={choice => {
+            if (custom) setCustomValue(value)
+            onChange(choice === 'OTHER' ? customValue : choice, choice === 'OTHER')
+          }}>
+            <option value="" disabled>Chọn {label.toLowerCase()}</option>
+            {isName ? Object.entries(equipmentPresets).map(([group, items]) => (
+              <optgroup key={group} label={EQUIPMENT_GROUPS[group]}>{Object.keys(items).map(option)}</optgroup>
+            )) : equipmentUnits.map(option)}
+            <option value="OTHER">Khác</option>
+          </Select>
+        )}
+      </CatalogField>
+      {custom && (
+        <TextField label={label + ' khác'} required value={value} maxLength={isName ? 150 : 50}
+          error={error} onChange={event => onChange(event.target.value, true)} />
+      )}
+    </>
+  )
+}
 
 interface EquipmentFormProps {
   onClose: () => void
@@ -48,14 +104,13 @@ function EquipmentEditDialog({ equipmentId, ...props }: EquipmentFormProps & { e
   const load = useCallback((signal: AbortSignal) => getEquipment(equipmentId, signal), [equipmentId])
   return (
     <CatalogRecordDialog title="Sửa thiết bị" load={load} onClose={props.onClose} onOutdated={props.onOutdated}>
-      {(equipment, reload) => <EquipmentForm equipment={equipment} onReload={reload} {...props} />}
+      {(equipment) => <EquipmentForm equipment={equipment} {...props} />}
     </CatalogRecordDialog>
   )
 }
 
-function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: EquipmentFormProps & {
+function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFormProps & {
   equipment?: EquipmentDto
-  onReload?: () => void
 }) {
   const [stale, setStale] = useState(false)
   const [draft, setDraft] = useState<EquipmentInput>({
@@ -64,9 +119,23 @@ function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: Eq
     unit: equipment?.unit ?? '',
   })
   const [errors, setErrors] = useState<FieldErrors<keyof EquipmentInput>>({})
+  const [customName, setCustomName] = useState(!!draft.name && !presetsByName.has(draft.name))
+  const [customUnit, setCustomUnit] = useState(!!draft.unit && !equipmentUnits.some(unit => unit === draft.unit))
   const { pending, error, run } = useCatalogMutation()
   const set = (patch: Partial<EquipmentInput>) => setDraft((previous) => ({ ...previous, ...patch }))
   const close = () => { if (!pending) onClose() }
+
+  function changeName(name: string, custom: boolean) {
+    setCustomName(custom)
+    const preset = custom ? undefined : presetsByName.get(name)
+    if (preset) {
+      setCustomUnit(false)
+      setDraft(preset)
+      setErrors({})
+    } else {
+      set({ name })
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,9 +169,8 @@ function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: Eq
     <ManagementDialog title={equipment ? 'Sửa thiết bị' : 'Thêm thiết bị'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
-        {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
-        <TextField label="Tên thiết bị" required value={draft.name} maxLength={150} error={errors.name}
-          onChange={(event) => set({ name: event.target.value })} />
+        {stale && <CatalogStaleRecord />}
+        <EquipmentChoice field="name" value={draft.name} custom={customName} error={errors.name} onChange={changeName} />
         <label className="grid gap-2 text-sm">Nhóm thiết bị *
           <Select data-testid="equipment-category" aria-label="Nhóm thiết bị" value={draft.category} onChange={event => set({ category: event.target.value })}>
             <option value="">Chọn nhóm thiết bị</option>
@@ -110,8 +178,8 @@ function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: Eq
           </Select>
           {errors.category && <span role="alert" className="text-status-danger">{errors.category}</span>}
         </label>
-        <TextField label="Đơn vị tính" required value={draft.unit} maxLength={50} error={errors.unit}
-          onChange={(event) => set({ unit: event.target.value })} />
+        <EquipmentChoice field="unit" value={draft.unit} custom={customUnit} error={errors.unit}
+          onChange={(unit, custom) => { setCustomUnit(custom); set({ unit }) }} />
         <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
       </form>
     </ManagementDialog>
@@ -132,7 +200,7 @@ export function EquipmentCatalogPage() {
     if (rooms.resource.status !== 'ready') return
     return rooms.resource.data.flatMap((room) => room.equipments
       .filter((line) => line.equipmentId === equipmentId)
-      .map((line) => ({ room: room.name, total: line.totalQty, good: line.totalQty - line.brokenQty })))
+      .map((line) => ({ roomId: room.id, room: room.name, total: line.totalQty, good: line.totalQty - line.brokenQty })))
   }
 
   function saved(title: string) {
@@ -184,13 +252,9 @@ export function EquipmentCatalogPage() {
               <td className={managementCell}>{good ?? '—'}</td>
               <td className={managementCell}>{total == null || good == null ? '—' : total - good}</td>
               <td className={managementCell}>
-                {lines?.length ? <details>
-                  <summary className="cursor-pointer whitespace-nowrap text-brand-orange">{lines.length} phòng</summary>
-                  <ul className="mt-2 grid min-w-52 gap-2">
-                    {lines.map(line => <li key={line.room}><strong>{line.room}</strong><br />
-                      {line.total} đã lắp · {line.good} tốt · {line.total - line.good} hỏng</li>)}
-                  </ul>
-                </details> : lines ? 'Chưa lắp' : '—'}
+                {lines?.length ? lines.map(line => (
+                  <div key={line.roomId} className="min-w-44 max-w-72 wrap-anywhere">{line.room}</div>
+                )) : lines ? 'Chưa lắp' : '—'}
               </td>
               <td className={`${managementCell} whitespace-nowrap text-right`}>
                 <TableActionGroup>

@@ -35,11 +35,10 @@ const signature = (equipments: RoomEquipmentDto[]) => JSON.stringify(equipments
   .map((item) => [item.equipmentId, item.totalQty, item.brokenQty])
   .sort((a, b) => a[0] - b[0]))
 
-function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
+function EquipmentEditor({ room, catalog, onSaved, onBusy }: {
   room: RoomDetailDto
   catalog: EquipmentDto[]
   onSaved: () => void
-  onReload: () => void
   onBusy: (busy: boolean) => void
 }) {
   const [stored, setStored] = useState(room.equipments)
@@ -94,8 +93,7 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
 
   if (stale) {
     return <InlineBanner variant="warning" title="Thiết bị của phòng vừa được thay đổi ở nơi khác"
-      description="Chưa lưu gì. Tải lại danh sách rồi nhập lại thay đổi của bạn."
-      actionLabel="Tải lại" onAction={onReload} />
+      description="Thay đổi chưa được lưu. Đóng và mở lại chi tiết phòng để xem danh sách thiết bị mới nhất." />
   }
 
   return (
@@ -204,11 +202,11 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
           )}
           <section aria-labelledby="scms-room-equipment" className="flex flex-col gap-3">
             <h3 id="scms-room-equipment" className="font-display text-lg font-bold">Thiết bị của phòng</h3>
-            <EquipmentEditor key={signature(room.equipments)} room={room} catalog={data.catalog} onReload={retry}
+            <EquipmentEditor key={signature(room.equipments)} room={room} catalog={data.catalog}
               onBusy={setSaving} onSaved={() => onChanged('Đã cập nhật thiết bị của phòng')} />
           </section>
           <section aria-labelledby="scms-room-closures" className="flex flex-col gap-2">
-            <h3 id="scms-room-closures" className="font-display text-lg font-bold">Lịch chặn phòng</h3>
+            <h3 id="scms-room-closures" className="font-display text-lg font-bold">Lịch khóa phòng</h3>
             {room.closures.length ? (
               <ul className="flex flex-col gap-2 text-sm text-text-secondary">
                 {room.closures.map((closure) => (
@@ -219,8 +217,8 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-text-muted">Không có lịch chặn đang hiệu lực.</p>}
-            <p className="text-xs text-text-muted">Quản lý lịch chặn tại mục Chặn phòng.</p>
+            ) : <p className="text-sm text-text-muted">Không có lịch khóa đang hiệu lực.</p>}
+            <p className="text-xs text-text-muted">Quản lý lịch khóa tại mục Khóa phòng.</p>
           </section>
         </div>
       )}
