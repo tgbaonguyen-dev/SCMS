@@ -608,7 +608,7 @@ export async function applyAiRecommendationApi(
         targetPlanId: payload.targetPlanId ? Number(payload.targetPlanId) : undefined,
         title: payload.title.trim(),
         effectiveDate: payload.effectiveDate,
-        effectiveTo: payload.effectiveTo || undefined,
+        effectiveTo: payload.effectiveTo,
       },
       signal,
     },

@@ -212,7 +212,7 @@ test.describe('C04 training plans — real API', () => {
       const card = page.locator('article', { hasText: title })
       await card.getByRole('button', { name: /CHỈNH SỬA/ }).click()
       const dialog = page.getByRole('dialog', { name: 'Chỉnh sửa kế hoạch tập luyện' })
-      await expectDateValue(datePickerTrigger(dialog, 'Hiệu lực đến ngày (tùy chọn)'), '2026-12-11')
+      await expectDateValue(datePickerTrigger(dialog, 'Hiệu lực đến ngày'), '2026-12-11')
       await dialog.getByLabel('Nội dung kế hoạch tập luyện *').fill('Nội dung đã sửa')
       await dialog.getByRole('button', { name: /LƯU PHIÊN BẢN v2/ }).click()
       await expect(dialog).toHaveCount(0)

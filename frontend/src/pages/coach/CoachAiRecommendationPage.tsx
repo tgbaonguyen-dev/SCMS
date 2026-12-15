@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/useToast'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
+import { normalizeIsoDate, validateEffectiveRange } from '@/features/training/utils/effectiveRange'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -909,7 +910,7 @@ export function CoachAiRecommendationPage({
     applyLockRef.current = true
     setApplyingRecId(recommendationId)
     try {
-      let datesToSend: { effectiveDate: string; effectiveTo?: string }
+      let datesToSend: { effectiveDate: string; effectiveTo: string }
       if (targetPlanId) {
         if (targetPlan.status !== 'ready' || targetPlan.plan.id !== targetPlanId) {
           setApplyError('Chưa tải xong kế hoạch đích. Hãy đợi hoặc bấm thử lại trước khi lưu.')
@@ -932,7 +933,7 @@ export function CoachAiRecommendationPage({
           return
         }
         const seen = targetPlan.plan
-        const rangeOf = (p: CoachTrainingPlan) => `${formatDateVn(p.effectiveDate)} – ${p.effectiveTo ? formatDateVn(p.effectiveTo) : 'hết lớp'}`
+        const rangeOf = (p: CoachTrainingPlan) => `${formatDateVn(p.effectiveDate)} – ${p.effectiveTo ? formatDateVn(p.effectiveTo) : 'chưa đặt'}`
         if (
           latest.versionNo !== seen.versionNo ||
           latest.effectiveDate.slice(0, 10) !== seen.effectiveDate.slice(0, 10) ||
@@ -945,37 +946,37 @@ export function CoachAiRecommendationPage({
           setConfirmReplacePlan(false)
           return
         }
-        datesToSend = {
-          effectiveDate: latest.effectiveDate.slice(0, 10),
-          effectiveTo: latest.effectiveTo ? latest.effectiveTo.slice(0, 10) : undefined,
-        }
-      } else {
-        if (!effectiveDate) {
-          setApplyError('Vui lòng chọn ngày hiệu lực.')
-          return
-        }
-        if (
-          (activeRecClass?.startDate && effectiveDate < activeRecClass.startDate) ||
-          (activeRecClass?.endDate && effectiveDate > activeRecClass.endDate)
-        ) {
+        // The dates of an existing plan are not editable here; the backend rejects a plan without a valid end date
+        // (or outside the class), so stop before calling the API instead of failing with HTTP 400.
+        const targetClass = coachClasses.find((c) => c.id === classId)
+        const targetRangeError = validateEffectiveRange({
+          effectiveFrom: latest.effectiveDate,
+          effectiveTo: latest.effectiveTo,
+          classStart: targetClass?.startDate,
+          classEnd: targetClass?.endDate,
+        })
+        if (targetRangeError) {
           setApplyError(
-            `Ngày hiệu lực phải nằm trong khoảng thời gian lớp (${formatDateVn(activeRecClass.startDate ?? '')} – ${formatDateVn(activeRecClass.endDate ?? '')}).`,
+            `${targetRangeError} Hãy cập nhật thời gian hiệu lực của kế hoạch đích ở trang Kế hoạch tập trước khi áp dụng gợi ý.`,
           )
           return
         }
-        if (effectiveTo) {
-          if (effectiveTo < effectiveDate) {
-            setApplyError('Ngày kết thúc hiệu lực phải lớn hơn hoặc bằng ngày bắt đầu.')
-            return
-          }
-          if (activeRecClass?.endDate && effectiveTo > activeRecClass.endDate) {
-            setApplyError(
-              `Ngày kết thúc hiệu lực không được sau ngày kết thúc lớp (${formatDateVn(activeRecClass.endDate)}).`,
-            )
-            return
-          }
+        datesToSend = {
+          effectiveDate: latest.effectiveDate.slice(0, 10),
+          effectiveTo: normalizeIsoDate(latest.effectiveTo),
         }
-        datesToSend = { effectiveDate, effectiveTo: effectiveTo || undefined }
+      } else {
+        const rangeError = validateEffectiveRange({
+          effectiveFrom: effectiveDate,
+          effectiveTo,
+          classStart: activeRecClass?.startDate,
+          classEnd: activeRecClass?.endDate,
+        })
+        if (rangeError) {
+          setApplyError(rangeError)
+          return
+        }
+        datesToSend = { effectiveDate, effectiveTo }
       }
 
       let result: Awaited<ReturnType<typeof applyAiRecommendationApi>>
@@ -2049,7 +2050,7 @@ export function CoachAiRecommendationPage({
                             {formatDateVn(targetPlan.plan.effectiveDate)} –{' '}
                             {targetPlan.plan.effectiveTo
                               ? formatDateVn(targetPlan.plan.effectiveTo)
-                              : 'hết lớp'}
+                              : 'chưa đặt'}
                           </p>
                         ) : null}
                       </div>
@@ -2074,10 +2075,11 @@ export function CoachAiRecommendationPage({
 
                     <label className="flex flex-col gap-1.5">
                       <span className="font-sans text-[12px] font-medium text-text-secondary">
-                        Đến ngày (tùy chọn)
+                        Đến ngày *
                       </span>
                       <DatePicker
                         value={effectiveTo}
+                        required
                         min={effectiveDate || activeRecClass?.startDate}
                         max={activeRecClass?.endDate}
                         disabled={isActiveClassClosed}
