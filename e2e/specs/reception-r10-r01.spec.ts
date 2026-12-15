@@ -129,6 +129,9 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
           /\/api\/memberships\/\d+\/adjust-days$/.test(res.url()) &&
           res.request().method() === 'POST',
       )
+      // Two steps: review the current and projected expiry, then confirm.
+      await page.getByRole('button', { name: 'Xem lại và xác nhận' }).click()
+      await expect(page.getByTestId('adjust-confirm')).toBeVisible()
       await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
       expect((await adjustPromise).status()).toBe(200)
       await expect(page.getByText(/Đã cộng bù \+1 ngày/i).first()).toBeVisible({ timeout: 10000 })

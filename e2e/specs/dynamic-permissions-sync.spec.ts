@@ -152,7 +152,7 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Thử lại' })).toBeHidden()
     expect(previews).toEqual([])
     // The compensation form itself stays usable (submit is not blocked by the missing preview).
-    await expect(page.getByRole('button', { name: 'Xác nhận cộng bù' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Xem lại và xác nhận' })).toBeEnabled()
   })
 
   test('Receptionist with the defaults plus membership.adjust: the button shows and the chain end loads', async ({ page, request }) => {

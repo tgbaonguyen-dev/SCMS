@@ -80,6 +80,13 @@ SELECT p.id, p.name FROM memberships m JOIN membership_plans p ON p.id = m.plan_
   return { id: Number(id), name: name.join('|') }
 }
 
+/** The compensation dialog has two steps: the form ("Xem lại và xác nhận") and the confirmation ("Xác nhận cộng bù"). */
+async function submitAdjustment(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Xem lại và xác nhận' }).click()
+  await expect(page.getByTestId('adjust-confirm')).toBeVisible()
+  await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
+}
+
 async function openDialogFor(page: Page): Promise<void> {
   await page.goto('/reception/counter')
   await expect(page.getByRole('heading', { name: 'Phục vụ tại quầy' })).toBeVisible({ timeout: 10_000 })
@@ -150,7 +157,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
 
     const reason = page.getByLabel(/Lý do cộng bù/)
     await expect(reason).toHaveAttribute('maxlength', '500')
-    const submit = page.getByRole('button', { name: 'Xác nhận cộng bù' })
+    const submit = page.getByRole('button', { name: 'Xem lại và xác nhận' })
     await reason.fill('abcd')
     await submit.click()
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Vui lòng nhập lý do (5–500 ký tự)')
@@ -177,7 +184,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
     await page.getByRole('spinbutton').fill('7')
     await page.getByLabel(/Lý do cộng bù/).fill(`  ${REASON}  `)
     const response = page.waitForResponse((res) => /\/api\/memberships\/\d+\/adjust-days$/.test(res.url()) && res.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
+    await submitAdjustment(page)
     const res = await response
     expect(res.status()).toBe(200)
 
@@ -230,7 +237,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
     await page.getByRole('spinbutton').fill('5')
     await page.getByLabel(/Lý do cộng bù/).fill(REASON)
     const response = page.waitForResponse((res) => /\/api\/memberships\/\d+\/adjust-days$/.test(res.url()) && res.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
+    await submitAdjustment(page)
     const dto = (await (await response).json()) as AdjustedDto
     // The unpaid membership is not part of the paid chain: the tail is still the queued PENDING_START one.
     expect(dto.id).toBe(queued.id)
@@ -258,7 +265,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
     await page.getByRole('spinbutton').fill('3')
     await page.getByLabel(/Lý do cộng bù/).fill(REASON)
     const response = page.waitForResponse((res) => /\/api\/memberships\/\d+\/adjust-days$/.test(res.url()) && res.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
+    await submitAdjustment(page)
     const res = await response
     expect(res.status()).toBe(200)
     const dto = (await res.json()) as AdjustedDto
@@ -299,7 +306,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
       await page.getByRole('spinbutton').fill('4')
       await page.getByLabel(/Lý do cộng bù/).fill(REASON)
       const response = page.waitForResponse((res) => /\/api\/memberships\/\d+\/adjust-days$/.test(res.url()) && res.request().method() === 'POST')
-      await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
+      await submitAdjustment(page)
       const dto = (await (await response).json()) as AdjustedDto
       expect(dto.id).toBe(queued.id)
       expect(dto.planId).toBe(tailPlan.id)
@@ -326,7 +333,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
     await openDialogFor(page)
     await page.getByRole('spinbutton').fill('6')
     await page.getByLabel(/Lý do cộng bù/).fill(REASON)
-    await page.getByRole('button', { name: 'Xác nhận cộng bù' }).click()
+    await submitAdjustment(page)
     const notice = page.getByText(/Đã cộng bù \+6 ngày vào/).first()
     await expect(notice).toContainText('gói Gói thử nghiệm DTO (chờ hiệu lực)')
     await expect(notice).toContainText(`hạn mới ${displayDate(addDays(queued.end, 6))}`)
@@ -375,7 +382,7 @@ test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, nev
     await expect(page.getByTestId('adjust-target-note')).toContainText('gói cuối cùng của chuỗi')
     await expect(page.getByRole('dialog').getByRole('status').first()).toContainText('Chưa xác định được hạn gói cuối chuỗi')
     await page.getByRole('spinbutton').fill('7')
-    await expect(page.getByRole('button', { name: 'Xác nhận cộng bù' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Xem lại và xác nhận' })).toBeEnabled()
   }
 
   test('a failed preview request: no chain end, retry available, and a later success shows the real end of the queued membership', async ({ page, request }) => {
