@@ -231,7 +231,7 @@ test.describe('G15 server-side filters', () => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const classRow = (name: string) => ({
       classId: 1, name, status: 'OPEN', capacity: 10, enrolledCount: 5, occupancyRate: 0.5, isLowEnrollment: false,
-      unrecordedSessions: 0, averageClassRating: null, averageCoachRating: null, sportName: 'Bơi lội', coachName: 'Nguyễn Minh',
+      standardSessions: 10, actualSessions: 11, completedSessions: 3, unrecordedSessions: 0, averageClassRating: null, averageCoachRating: null, sportName: 'Bơi lội', coachName: 'Nguyễn Minh',
     })
     await page.route('**/api/reports/classes**', async (route) => {
       const status = new URL(route.request().url()).searchParams.get('status')

@@ -223,7 +223,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     test.setTimeout(120_000)
     const free = await createClass(request, YOGA, {
-      name: `E2E Miễn phí ${RUN}`, daysFromToday: 21, startTime: '08:00', endTime: '09:00', price: 0,
+      name: `E2E Miễn phí ${RUN}`, daysFromToday: 21, startTime: '15:00', endTime: '16:00', price: 0,
     })
     const paid = await createClass(request, YOGA, {
       name: `E2E Chưa trả ${RUN}`, daysFromToday: 22, startTime: '10:00', endTime: '11:00', price: 500_000,
@@ -640,7 +640,7 @@ FROM generate_series(1, 25) AS n;
     await history.evaluate((el) => { el.setAttribute('data-probe', 'kept') })
 
     const reloaded = page.waitForResponse((res) => /\/api\/reports\/revenue/.test(res.url()))
-    await page.getByRole('button', { name: 'Áp dụng', exact: true }).click()
+    await page.getByRole('button', { name: 'Tải lại', exact: true }).click()
     expect((await reloaded).status()).toBe(200)
 
     await expect(history).toHaveAttribute('data-probe', 'kept')

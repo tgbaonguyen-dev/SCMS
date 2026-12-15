@@ -124,8 +124,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
 
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await openDialogFor(page)
-    await expect(page.getByTestId('adjust-chain-summary')).toContainText('Gói đang hiệu lực hết hạn')
-    await expect(page.getByTestId('adjust-target-end')).toHaveText(displayDate(active.end))
+    await expect(page.getByTestId('adjust-chain-summary')).not.toContainText(displayDate(active.end))
     // The end of the chain comes from the queued renewal (preview), not from the first active membership.
     await expect(page.getByTestId('adjust-chain-end')).toHaveText(displayDate(queued.end))
     // The old claims are gone: nothing says the days go to the active membership or that the last one cannot be targeted.
@@ -254,7 +253,7 @@ DELETE FROM memberships WHERE status = 'PENDING_PAYMENT' AND member_id = (SELECT
     })
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await openDialogFor(page)
-    await expect(page.getByTestId('adjust-chain-summary')).toContainText('Gói chờ hiệu lực gần nhất hết hạn')
+    await expect(page.getByTestId('adjust-chain-end')).toHaveText(displayDate(queued.end))
     await page.getByRole('spinbutton').fill('3')
     await page.getByLabel(/Lý do cộng bù/).fill(REASON)
     const response = page.waitForResponse((res) => /\/api\/memberships\/\d+\/adjust-days$/.test(res.url()) && res.request().method() === 'POST')
@@ -364,9 +363,9 @@ test.describe('SCMS-88 F07/F18: the purchase flows stay available next to the co
 test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, never replaced by the active membership end', () => {
   const PREVIEW = '**/api/memberships/preview'
 
-  async function expectHonestUnavailable(page: Page, activeEnd: string) {
-    // The current membership is still shown with its own date...
-    await expect(page.getByTestId('adjust-target-end')).toHaveText(displayDate(activeEnd))
+  async function expectHonestUnavailable(page: Page, paidThrough: string) {
+    // The profile still shows the end of the paid chain.
+    await expect(page.getByTestId('adjust-target-end')).toHaveText(displayDate(paidThrough))
     // ...but the chain end is unknown: no date, never the active end passed off as the end of the last membership.
     await expect(page.getByTestId('adjust-chain-end')).toHaveText('Chưa xác định được')
     await expect(page.getByTestId('adjust-new-end')).toHaveCount(0)
@@ -381,7 +380,7 @@ test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, nev
   test('a failed preview request: no chain end, retry available, and a later success shows the real end of the queued membership', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const pageErrors = trackPageErrors(page)
-    const [active, queued] = chain()
+    const [, queued] = chain()
     let failing = true
     const adjustPosts: string[] = []
     page.on('request', (req) => { if (req.url().includes('/adjust-days')) adjustPosts.push(req.url()) })
@@ -391,7 +390,7 @@ test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, nev
     })
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await openDialogFor(page)
-    await expectHonestUnavailable(page, active.end)
+    await expectHonestUnavailable(page, queued.end)
     failing = false
     await page.getByRole('dialog').getByRole('button', { name: 'Thử lại' }).click()
     await expect(page.getByTestId('adjust-chain-end')).toHaveText(displayDate(queued.end))
@@ -402,7 +401,7 @@ test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, nev
 
   test('a preview that shows no chain (starts today) is not read as "the chain ends today"', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
-    const [active] = chain()
+    const [, queued] = chain()
     await page.route(PREVIEW, (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -410,12 +409,12 @@ test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, nev
     }))
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await openDialogFor(page)
-    await expectHonestUnavailable(page, active.end)
+    await expectHonestUnavailable(page, queued.end)
   })
 
   test('a preview that contradicts the active membership (chain ends before it) is treated as unavailable', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
-    const [active] = chain()
+    const [active, queued] = chain()
     await page.route(PREVIEW, (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -423,7 +422,7 @@ test.describe('SCMS-88 F07/F18: an unavailable preview is reported honestly, nev
     }))
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await openDialogFor(page)
-    await expectHonestUnavailable(page, active.end)
+    await expectHonestUnavailable(page, queued.end)
   })
 
   test('the cap note follows the configured limit returned by the preview, not a fixed 180', async ({ page, request }) => {

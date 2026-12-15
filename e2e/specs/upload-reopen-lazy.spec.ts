@@ -164,7 +164,7 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
     expect(roomUploadRes.status()).toBe(201)
     const roomBody = (await roomUploadRes.json()) as { url: string }
     expect(roomBody.url).toMatch(/^\/uploads\/rooms\/.+\.png$/)
-    await expect(page.getByLabel('Đường dẫn ảnh')).toHaveValue(roomBody.url)
+    await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', new RegExp(roomBody.url + '$'))
 
     // Verify uploaded room asset is served with 200 image/png
     const assetRes = await request.get(`${E2E_API_BASE_URL}${roomBody.url}`)
@@ -204,7 +204,6 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
         minStudents: 4,
         learningOutcomes: 'Kiểm thử mở lại khóa học E2E',
         syllabus: 'Buổi 1-8 kiểm thử',
-        suggestedPrice: 500000,
       },
     })
     expect(createRes.status()).toBe(201)
@@ -263,7 +262,6 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
                 minStudents: 5,
                 learningOutcomes: 'Kiểm thử lỗi mở lại',
                 syllabus: 'Tuần 1-4',
-                suggestedPrice: 1200000,
                 status: 'DISCONTINUED',
                 classCount: 1,
                 createdAt: '2026-12-01T00:00:00Z',

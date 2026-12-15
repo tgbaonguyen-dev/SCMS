@@ -34,7 +34,7 @@ if (process.env.SCMS_AUDIT_WRITE_E2E === '1') {
     const next = original.value === '21' ? '22' : '21'
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Nhóm: AI', exact: true }) }).last()
     await section.getByRole('button', { name: 'Sửa nhóm' }).click()
-    await section.getByRole('spinbutton').fill(next)
+    await section.getByRole('spinbutton', { name: 'Giới hạn gợi ý AI/ngày', exact: true }).fill(next)
     await section.getByRole('button', { name: 'Lưu', exact: true }).click()
     const saving = page.waitForResponse((r) => r.url() === response.url() && r.request().method() === 'PUT')
     await page.getByRole('button', { name: 'Xác nhận lưu' }).click()

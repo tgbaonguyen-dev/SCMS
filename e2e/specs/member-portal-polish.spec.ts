@@ -58,7 +58,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('M07 Schedule renders Cầu lông legend, real 7-col Month Grid, and hides week nav in List tab', async ({
+  test('M07 Schedule renders registered badminton class, real 7-col Month Grid, and hides week nav in List tab', async ({
     page,
     request,
   }) => {
@@ -69,7 +69,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.goto('/member/schedule')
     await expect(page.getByRole('heading', { name: /LỊCH HỌC CỦA TÔI/i })).toBeVisible()
-    await expect(page.getByText('Cầu lông', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^Cầu Lông Cơ Bản K/).first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toBeVisible()
 
     // Switch to Month tab -> 7-column calendar grid & month switcher
@@ -207,13 +207,13 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
 
     await page.goto('/member/receipts')
-    await expect(page.getByRole('heading', { name: /BIÊN NHẬN THANH TOÁN CỦA TÔI/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Biên Nhận/i })).toBeVisible()
     await page.getByRole('button', { name: 'VietQR', exact: true }).click()
     await page.getByRole('button', { name: 'Tiền mặt', exact: true }).click()
     await page.getByRole('button', { name: 'Tất cả', exact: true }).click()
 
     await page.goto('/member/support')
-    await expect(page.getByRole('heading', { name: /PHIẾU HỖ TRỢ CỦA TÔI/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Phiếu Hỗ Trợ/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: /TẠO PHIẾU NHANH/i })).toBeVisible()
     expect(pageErrors).toEqual([])
   })
@@ -228,7 +228,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.goto('/member/health')
-    await expect(page.getByRole('heading', { name: /SỨC KHỎE & CHỈ SỐ CƠ THỂ/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Sức Khỏe & Chỉ Số/i })).toBeVisible()
 
     for (const label of ['30N', '90N', '6T', 'Tất cả']) {
       await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible()

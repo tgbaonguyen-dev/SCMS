@@ -1,3 +1,4 @@
+import { chooseOption } from '../helpers/base-ui-select.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 
@@ -5,9 +6,10 @@ const history = /\/api\/transactions\?/
 const next = (page: Page) => page.getByRole('button', { name: 'Trang sau' })
 
 async function readHistory(page: Page, open: () => Promise<unknown>) {
-  const response = page.waitForResponse(history)
+  const finished = page.waitForEvent('requestfinished', request => history.test(request.url()))
   await open()
-  const result = await response
+  const result = await (await finished).response()
+  if (!result) throw new Error('Transaction history request completed without a response')
   expect(result.status()).toBe(200)
   const query = new URL(result.url()).searchParams
   expect([...query.keys()].sort()).toEqual(['page', 'pageSize'])
@@ -46,7 +48,9 @@ test('real history matches each signed-in member and the manager can see both', 
     try {
       await loginCached(page, account)
       const path = account.homePath + '/transactions'
-      let data = await readHistory(page, () => page.getByRole('button', { name: 'Lịch sử giao dịch', exact: true }).click())
+      const group = account.homePath === '/member' ? 'Gói & Thanh Toán' : 'Tài Chính'
+      await page.getByRole('button', { name: 'Mục ' + group }).click()
+      let data = await readHistory(page, () => page.getByRole('button', { name: 'Lịch Sử Giao Dịch', exact: true }).click())
       await expect(page).toHaveURL(new RegExp(path + '$'))
       const orders = new Set(data.items.map(item => item.orderCode))
       let count = data.items.length
@@ -59,7 +63,7 @@ test('real history matches each signed-in member and the manager can see both', 
       await expect(next(page)).toBeDisabled()
       histories.push(orders)
       await page.goto(account.homePath === '/member' ? '/manager/transactions' : '/member/transactions')
-      await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
+      await expect(page.getByTestId('error-status-403')).toBeVisible()
     } finally {
       await page.close()
     }
@@ -102,7 +106,7 @@ test('mobile history recovers from an error and renders empty and unpaid states'
   const detail = page.getByRole('dialog', { name: 'Chi tiết giao dịch' })
   await expect(detail).toContainText('07/12/2026 00:20')
   await expect(detail).toContainText('07/12/2026 00:23')
-  await expect(detail).toContainText('Mã giao dịch nhà cung cấp')
+  await expect(detail).toContainText('Mã giao dịch')
   await detail.getByRole('button', { name: 'Đóng hộp thoại' }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
@@ -143,12 +147,12 @@ test('manager filters refunded transactions and views the member and provider re
   })
   await page.goto('/manager/transactions')
   await page.getByLabel('Tìm giao dịch').fill('M000009')
-  await page.getByRole('combobox', { name: 'Phương thức', exact: true }).selectOption('VIETQR')
-  await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('REFUNDED')
+  await chooseOption(page.getByRole('combobox', { name: /^Phương thức/ }), 'Chuyển khoản VietQR')
+  await chooseOption(page.getByRole('combobox', { name: /^Trạng thái/ }), 'Đã hoàn tiền')
   await page.getByRole('button', { name: 'Lọc giao dịch' }).click()
   await page.getByRole('button', { name: 'DH000007' }).click()
   const detail = page.getByRole('dialog')
-  for (const value of ['Nguyễn An · M000009', 'Đã hoàn tiền', 'PAYOS07', '07/12/2026 00:23']) {
+  for (const value of ['Nguyễn An', 'M000009', 'Đã hoàn tiền', 'PAYOS07', '07/12/2026 00:23']) {
     await expect(detail).toContainText(value)
   }
 })

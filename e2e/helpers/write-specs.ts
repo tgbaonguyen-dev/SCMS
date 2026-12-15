@@ -19,6 +19,7 @@ export const SHARED_SPECS = {
     'audit-settings-prep.spec.ts',
     'dynamic-rbac-ui.spec.ts',
     'helpers.spec.ts',
+    'manager-workflows.spec.ts',
     'member-portal-polish.spec.ts',
     'member-qr.spec.ts',
     'opening-hours-public.spec.ts',
@@ -33,6 +34,7 @@ export const SHARED_SPECS = {
   ],
   writes: [
     'closures-g13-g14.spec.ts',
+    'manager-session-write.spec.ts',
     'dynamic-permissions-sync.spec.ts',
     'identity-staff-member-email.spec.ts',
     'qa-ui-gaps.spec.ts',

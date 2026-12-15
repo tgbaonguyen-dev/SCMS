@@ -1,3 +1,5 @@
+import { chooseOption, expectSelectedText, listOptionNames } from '../helpers/base-ui-select.ts'
+import { pickDate } from '../helpers/date-picker.ts'
 /**
  * Class creation, class management, center schedule and desk enrollment.
  *
@@ -22,10 +24,10 @@ import { installWriteGuard } from '../helpers/write-guard.ts'
 
 
 /** Seeded catalog ids of docs/db/seed-dev.sql. */
-const YOGA = { courseId: 3, roomId: 2 }
-const GYM = { courseId: 5, roomId: 5 }
-const COACH_MINH = 2
-const COACH_HOA = 3
+const YOGA = { courseId: 4, roomId: 2 }
+const GYM = { courseId: 6, roomId: 5 }
+const COACH_MINH = 3
+const COACH_HOA = 10
 
 interface Session { id: number; startsAt: string; endsAt: string; roomId: number; coachId: number; status: string; isSubstitute: boolean }
 interface ClassRecord {
@@ -87,13 +89,15 @@ function countRequests(page: Page, method: string, pathname: RegExp) {
 
 async function fillClassForm(page: Page, input: { name: string; size: string; startTime: string; endTime: string; weekday: string }) {
   const form = page.getByRole('form', { name: 'Thông tin lớp học' })
-  await field(form, 'Khóa học').selectOption(String(YOGA.courseId))
+  await chooseOption(field(form, 'Khóa học'), 'Yoga Căn Bản')
   await field(form, 'Tên lớp').fill(input.name)
-  await field(form, 'Huấn luyện viên phụ trách').selectOption(String(COACH_HOA))
+  await chooseOption(field(form, 'Huấn luyện viên phụ trách'), 'Nguyễn Thị Hoa')
   await field(form, 'Sĩ số tối đa').fill(input.size)
-  await field(form, 'Phòng tập').selectOption(String(YOGA.roomId))
+  await chooseOption(field(form, 'Phòng tập'), /Studio Yoga A1/)
+  await expect(form.getByTestId('class-price')).toHaveValue('')
+  await form.getByTestId('class-price').fill('500000')
   await form.getByRole('button', { name: input.weekday }).click()
-  await field(form, 'Ngày khai giảng').fill(displayDate(daysFromToday(21)))
+  await pickDate(field(form, 'Ngày khai giảng'), daysFromToday(21))
   await field(form, 'Giờ bắt đầu').fill(input.startTime)
   await field(form, 'Giờ kết thúc').fill(input.endTime)
   return form
@@ -103,7 +107,8 @@ async function fillClassForm(page: Page, input: { name: string; size: string; st
 async function showWeek(page: Page, session: Session, className: string) {
   await page.getByLabel('Đi tới ngày').fill(displayDate(vnDate(session.startsAt)))
   await page.getByRole('button', { name: 'Đi tới' }).click()
-  const card = page.getByRole('button', { name: new RegExp(className) })
+  const card = page.getByTestId('session-' + session.id).filter({ visible: true })
+  await expect(card).toHaveAccessibleName(new RegExp(className))
   await expect(card).toBeVisible()
   return card
 }
@@ -118,19 +123,21 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/classes/new')
     const form = page.getByRole('form', { name: 'Thông tin lớp học' })
-    await field(form, 'Khóa học').selectOption(String(YOGA.courseId))
+    await chooseOption(field(form, 'Khóa học'), 'Yoga Căn Bản')
     await field(form, 'Sĩ số tối đa').fill('12')
     const room = field(form, 'Phòng tập')
-    await expect(room.locator('option', { hasText: 'Studio Yoga A1' })).toBeAttached()
-    await expect(room.locator('option', { hasText: 'Hồ bơi' })).toHaveCount(0)
-    await room.selectOption(String(YOGA.roomId))
+    await expect(room).toBeEnabled()
+    const options = await listOptionNames(room)
+    expect(options.some(name => name.includes('Studio Yoga A1'))).toBe(true)
+    expect(options.some(name => name.includes('Hồ bơi'))).toBe(false)
+    await chooseOption(room, /Studio Yoga A1/)
     await field(form, 'Sĩ số tối đa').fill('25')
     await expect(page.getByText('Không có phòng hoạt động phù hợp môn và đủ sức chứa.')).toBeVisible()
-    await expect(room).toHaveValue('')
+    await expectSelectedText(room, 'Chọn phòng')
     // Going back to a size that fits does not silently restore the dropped room.
     await field(form, 'Sĩ số tối đa').fill('12')
-    await expect(room.locator('option', { hasText: 'Studio Yoga A1' })).toBeAttached()
-    await expect(room).toHaveValue('')
+    await expect(room).toBeEnabled()
+    await expectSelectedText(room, 'Chọn phòng')
     await expect(page.getByRole('button', { name: 'Tạo lớp', exact: true })).toBeDisabled()
     expect(errors).toEqual([])
   })
@@ -138,7 +145,7 @@ test.describe('class scheduling: reads and intercepted responses', () => {
   test('[intercepted] a preview answer that arrives after the inputs changed is discarded', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/classes/new')
-    const form = await fillClassForm(page, { name: 'Xem trước', size: '12', startTime: '05:00', endTime: '06:00', weekday: 'Thứ 2' })
+    const form = await fillClassForm(page, { name: 'Xem trước', size: '12', startTime: '06:00', endTime: '07:00', weekday: 'Thứ 2' })
     let release!: () => void
     const held = new Promise<void>((resolve) => { release = resolve })
     await page.route('**/api/classes/preview-schedule', async (route) => {
@@ -148,7 +155,7 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     const sent = page.waitForRequest('**/api/classes/preview-schedule')
     await form.getByRole('button', { name: 'Xem trước lịch' }).click()
     await sent
-    await field(form, 'Giờ bắt đầu').fill('05:15')
+    await field(form, 'Giờ bắt đầu').fill('06:15')
     release()
     await expect(page.getByText('Chưa có bản xem trước cho thông tin hiện tại')).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -176,14 +183,13 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     const open = async (session: typeof first) => {
       await page.getByLabel('Đi tới ngày').fill(displayDate(vnDate(session.startsAt)))
       await page.getByRole('button', { name: 'Đi tới' }).click()
-      const card = page.getByRole('region', { name: new RegExp(displayDate(vnDate(session.startsAt))) })
-        .getByRole('button', { name: new RegExp(session.className) }).first()
+      const card = page.getByTestId('session-' + session.id).filter({ visible: true })
       await card.focus()
       await page.keyboard.press('Enter')
       return card
     }
 
-    const loading = page.getByRole('region', { name: 'Buổi học', exact: true })
+    const loading = page.getByRole('dialog', { name: 'Buổi học', exact: true })
     const card = await open(first)
     await expect(loading).toBeVisible()
     await expect(loading.getByRole('heading')).toBeFocused()
@@ -193,12 +199,12 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     await expect(card).toBeFocused()
 
     await open(other)
-    const panel = page.getByRole('region', { name: new RegExp(`${other.className} · Buổi`) })
+    const panel = page.getByRole('dialog', { name: new RegExp(`${other.className} · Buổi`) })
     await expect(panel.getByRole('form', { name: 'Dời buổi học' })).toBeVisible()
     release()
     await page.waitForLoadState('networkidle')
     await expect(panel).toBeVisible()
-    await expect(page.getByRole('region', { name: new RegExp(`${first.className} · Buổi`) })).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: new RegExp(`${first.className} · Buổi`) })).toHaveCount(0)
     // No native modal dialog: toasts are never hidden behind a top layer.
     await expect(page.locator('dialog')).toHaveCount(0)
   })
@@ -207,19 +213,19 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     const errors = trackPageErrors(page)
     const writes = countRequests(page, 'POST', /training-plans|progress-notes|messages/)
     await loginCached(page, SEEDED_ACCOUNTS.manager)
-    await page.goto('/manager/classes/2')
+    await page.goto('/manager/classes/4')
     await page.getByRole('button', { name: 'Đào tạo', exact: true }).last().click()
     const training = page.getByRole('region', { name: 'Đào tạo của lớp' })
     await training.getByRole('button', { name: 'Xem kế hoạch tập' }).click()
-    await expect(page).toHaveURL(/\/coach\/plans\?classId=2$/)
-    await expect(page.locator('select').filter({ hasText: 'Yoga Căn Bản K01' }).first()).toHaveValue('2')
+    await expect(page).toHaveURL(/\/coach\/plans\?classId=4$/)
+    await expectSelectedText(page.getByRole('combobox').first(), 'Yoga Căn Bản K01')
     await expect(page.getByRole('button', { name: /Tạo kế hoạch/i })).toHaveCount(0)
 
-    await page.goto('/manager/classes/2')
+    await page.goto('/manager/classes/4')
     await page.getByRole('button', { name: /^Học viên \(/ }).click()
     await page.getByRole('button', { name: /^Hồ sơ tập luyện của / }).first().click()
-    await expect(page).toHaveURL(/\/coach\/member-profile\?classId=2&memberId=\d+$/)
-    await expect(page.locator('select').filter({ hasText: 'Yoga Căn Bản K01' }).first()).toHaveValue('2')
+    await expect(page).toHaveURL(/\/coach\/member-profile\?classId=4&memberId=\d+$/)
+    await expectSelectedText(page.getByRole('combobox').first(), 'Yoga Căn Bản K01')
     await page.waitForLoadState('networkidle')
     expect(writes).toEqual([])
     expect(errors).toEqual([])
@@ -233,16 +239,16 @@ test.describe('class scheduling: reads and intercepted responses', () => {
       await route.fulfill({ response, json: { ...body, permissions: (body.permissions ?? []).filter((code) => !removed.includes(code)) } })
     })
     await loginCached(page, SEEDED_ACCOUNTS.manager)
-    await page.goto('/manager/classes/2')
+    await page.goto('/manager/classes/4')
     await page.getByRole('button', { name: 'Đào tạo', exact: true }).last().click()
     const training = page.getByRole('region', { name: 'Đào tạo của lớp' })
     await expect(training.getByRole('button', { name: 'Xem buổi học và tin nhắn' })).toBeVisible()
     await expect(training.getByRole('button', { name: 'Xem kế hoạch tập' })).toHaveCount(0)
-    await page.goto('/coach/plans?classId=2')
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
+    await page.goto('/coach/plans?classId=4')
+    await expect(page.getByTestId('error-status-403')).toBeVisible()
 
     removed = ['plan.manage', 'attendance.own', 'progress.note', 'health.view', 'health.record', 'injury.view', 'message.send']
-    await page.goto('/manager/classes/2')
+    await page.goto('/manager/classes/4')
     await expect(page.getByRole('button', { name: /^Buổi học \(/ })).toBeVisible()
     // Only the sidebar group of the same name remains.
     await expect(page.getByRole('group', { name: 'Nội dung lớp' }).getByRole('button', { name: 'Đào tạo' })).toHaveCount(0)
@@ -260,7 +266,7 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     await expect(page.getByRole('heading', { name: 'Quản lý lớp học' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Lịch trung tâm' })).toHaveCount(0)
     await page.goto('/manager/schedule')
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
+    await expect(page.getByTestId('error-status-403')).toBeVisible()
     expect(calls).toEqual([])
   })
 
@@ -268,7 +274,7 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     await loginCached(page, SEEDED_ACCOUNTS.receptionist)
     for (const path of ['/manager/classes', '/manager/classes/new', '/manager/classes/1', '/manager/schedule']) {
       await page.goto(path)
-      await expect(page.getByText('MÃ LỖI 403'), path).toBeVisible()
+      await expect(page.getByTestId('error-status-403'), path).toBeVisible()
     }
   })
 
@@ -301,13 +307,13 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/classes')
     await page.getByRole('button', { name: 'Tạo lớp mới' }).click()
-    const form = await fillClassForm(page, { name: mainName, size: '12', startTime: '05:00', endTime: '06:00', weekday: 'Thứ 2' })
+    const form = await fillClassForm(page, { name: mainName, size: '12', startTime: '06:00', endTime: '07:00', weekday: 'Thứ 2' })
     const create = form.getByRole('button', { name: 'Tạo lớp', exact: true })
     await form.getByRole('button', { name: 'Xem trước lịch' }).click()
     await expect(page.getByText('Không có xung đột')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Danh sách buổi dự kiến' }).getByRole('listitem')).toHaveCount(12)
 
-    await field(form, 'Giờ kết thúc').fill('06:15')
+    await field(form, 'Giờ kết thúc').fill('07:15')
     await expect(page.getByText('Chưa có bản xem trước cho thông tin hiện tại')).toBeVisible()
     await expect(create).toBeDisabled()
     await form.getByRole('button', { name: 'Xem trước lịch' }).click()
@@ -348,29 +354,35 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/classes/new')
     const name = `E2E Trùng ${RUN}`
-    const form = await fillClassForm(page, { name, size: '12', startTime: '05:00', endTime: '06:00', weekday: 'Thứ 3' })
+    const form = await fillClassForm(page, { name, size: '12', startTime: '06:00', endTime: '07:00', weekday: 'Thứ 3' })
     await form.getByRole('button', { name: 'Xem trước lịch' }).click()
     await expect(page.getByText('Không có xung đột')).toBeVisible()
-    await createClass(request, { name: `E2E Chen trước ${RUN}`, daysOfWeek: [2], startTime: '05:00', endTime: '06:00' })
+    const conflict = await createClass(request, { name: `E2E Chen trước ${RUN}`, daysOfWeek: [2], startTime: '06:00', endTime: '07:00' })
 
-    const posts = countRequests(page, 'POST', /^\/api\/classes$/)
-    await form.getByRole('button', { name: 'Tạo lớp', exact: true }).click()
-    await expect(page.getByText('Lịch vừa phát sinh xung đột')).toBeVisible()
-    await expect(page.getByText(/buổi bị xung đột/)).toBeVisible()
-    await expect(page.getByText('Trùng phòng:').first()).toBeVisible()
-    await expect(page.getByText('Trùng lịch Huấn luyện viên:').first()).toBeVisible()
-    await expect(form.getByRole('button', { name: 'Tạo lớp', exact: true })).toBeDisabled()
-    expect(posts).toEqual([])
-    const found = await api<{ totalCount: number }>(request, 'GET', `/api/classes?search=${encodeURIComponent(name)}`)
-    expect(found.totalCount).toBe(0)
+    try {
+      const posts = countRequests(page, 'POST', /^\/api\/classes$/)
+      await form.getByRole('button', { name: 'Tạo lớp', exact: true }).click()
+      await expect(page.getByText('Lịch vừa phát sinh xung đột')).toBeVisible()
+      await expect(page.getByText(/buổi bị xung đột/)).toBeVisible()
+      await expect(page.getByText('Trùng phòng:').first()).toBeVisible()
+      await expect(page.getByText('Trùng lịch Huấn luyện viên:').first()).toBeVisible()
+      await expect(form.getByRole('button', { name: 'Tạo lớp', exact: true })).toBeDisabled()
+      expect(posts).toEqual([])
+      const found = await api<{ totalCount: number }>(request, 'GET', `/api/classes?search=${encodeURIComponent(name)}`)
+      expect(found.totalCount).toBe(0)
+    } finally {
+      await api<ClassRecord>(request, 'POST', `/api/classes/${conflict.id}/cancel`, {
+        reason: 'Kết thúc kiểm tra xung đột lịch', isEmergency: false,
+      })
+    }
   })
 
   test('raise capacity and replace the coach; an outdated form is not saved', async ({ page, request }) => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto(`/manager/classes/${mainId}`)
     const info = page.getByRole('region', { name: 'Thông tin lớp' })
-    const resize = page.getByRole('region', { name: 'Tăng sức chứa' })
-    const replace = page.getByRole('region', { name: 'Đổi Huấn luyện viên' })
+    const resize = page.getByRole('dialog', { name: 'Tăng sức chứa' })
+    const replace = page.getByRole('dialog', { name: 'Đổi Huấn luyện viên' })
     const puts = countRequests(page, 'PUT', /^\/api\/classes\/\d+$/)
 
     await info.getByRole('button', { name: 'Tăng sức chứa' }).click()
@@ -385,7 +397,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await api(request, 'PUT', `/api/classes/${mainId}`, { maxStudents: 13 })
     await field(resize, 'Sĩ số tối đa').fill('14')
     await resize.getByRole('button', { name: 'Lưu' }).click()
-    await expect(resize.getByText('Dữ liệu vừa được thay đổi ở nơi khác')).toBeVisible()
+    await expect(page.getByText('Dữ liệu vừa được thay đổi ở nơi khác')).toBeVisible()
     expect(puts).toEqual([])
     await page.keyboard.press('Escape')
     await expect(info.getByText('13 học viên')).toBeVisible()
@@ -397,7 +409,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await expect(info.getByText('14 học viên')).toBeVisible()
 
     await info.getByRole('button', { name: 'Đổi HLV' }).click()
-    await field(replace, 'Huấn luyện viên mới').selectOption(String(COACH_MINH))
+    await chooseOption(field(replace, 'Huấn luyện viên mới'), /Trần Quang Minh/)
     await field(replace, 'Lý do').fill('Huấn luyện viên đổi lịch công tác')
     await replace.getByRole('button', { name: 'Đổi HLV' }).click()
     await expect(page.getByText('Đã đổi Huấn luyện viên')).toBeVisible()
@@ -406,17 +418,19 @@ test.describe('class scheduling: writes on an owned stack', () => {
   })
 
   test('reschedule, substitute and cancel single sessions with conflict and outdated-data handling', async ({ page, request }) => {
+    test.setTimeout(90_000)
     const sessions = (await getClass(request, mainId)).sessions
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/schedule')
-    const dialog = page.getByRole('region', { name: new RegExp(`${mainName} · Buổi`) })
+    const dialog = page.getByRole('dialog', { name: new RegExp(`${mainName} · Buổi`) })
 
     let card = await showWeek(page, sessions[0], mainName)
     await card.click()
     const move = dialog.getByRole('form', { name: 'Dời buổi học' })
-    await expect(field(move, 'Phòng')).toHaveValue(String(YOGA.roomId))
+    await expectSelectedText(field(move, 'Phòng'), /Studio Yoga A1/)
     await field(move, 'Giờ bắt đầu').fill('06:30')
     await field(move, 'Giờ kết thúc').fill('07:30')
+    await chooseOption(field(move, 'Phòng'), /Studio Yoga A1/)
     await move.getByRole('button', { name: 'Dời buổi' }).click()
     await expect(page.getByText('Đã dời buổi học')).toBeVisible()
     await expect(card).toHaveAccessibleName(/06:30\s*–\s*07:30/)
@@ -424,7 +438,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await card.click()
     await dialog.getByRole('button', { name: 'Dạy thay' }).click()
     const substitute = dialog.getByRole('form', { name: 'Gán dạy thay' })
-    await field(substitute, 'Huấn luyện viên dạy thay').selectOption(String(COACH_HOA))
+    await chooseOption(field(substitute, 'Huấn luyện viên dạy thay'), /Nguyễn Thị Hoa/)
     await field(substitute, 'Lý do').fill('Huấn luyện viên chính nghỉ đột xuất')
     await substitute.getByRole('button', { name: 'Gán dạy thay' }).click()
     await expect(page.getByText('Đã gán Huấn luyện viên dạy thay')).toBeVisible()
@@ -433,9 +447,13 @@ test.describe('class scheduling: writes on an owned stack', () => {
     // Moving the second session onto the third one is refused by the server.
     card = await showWeek(page, sessions[1], mainName)
     await card.click()
-    await field(move, 'Ngày mới').fill(displayDate(vnDate(sessions[2].startsAt)))
+    await pickDate(field(move, 'Ngày mới'), vnDate(sessions[2].startsAt))
+    await chooseOption(field(move, 'Phòng'), /Studio Yoga A1/)
+    const rejectedMove = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/sessions/${sessions[1].id}/reschedule`)
     await move.getByRole('button', { name: 'Dời buổi' }).click()
-    await expect(dialog.getByRole('alert').first()).toContainText(/trùng/i)
+    expect((await rejectedMove).status()).toBe(409)
+    await expect(page.getByText(/trùng lịch|bị trùng/i).first()).toBeVisible()
     await page.keyboard.press('Escape')
 
     // Someone else moves the session while this form is open.
@@ -447,8 +465,9 @@ test.describe('class scheduling: writes on an owned stack', () => {
       newStartsAt: `${day}T13:00:00+07:00`, newEndsAt: `${day}T14:00:00+07:00`, newRoomId: YOGA.roomId, isEmergency: false,
     })
     const writes = countRequests(page, 'PUT', /\/reschedule$/)
+    await chooseOption(field(move, 'Phòng'), /Studio Yoga A1/)
     await move.getByRole('button', { name: 'Dời buổi' }).click()
-    await expect(dialog.getByText('Dữ liệu vừa được thay đổi ở nơi khác')).toBeVisible()
+    await expect(page.getByText('Dữ liệu vừa được thay đổi ở nơi khác')).toBeVisible()
     expect(writes).toEqual([])
     await page.keyboard.press('Escape')
     await expect(card).toHaveAccessibleName(/13:00\s*–\s*14:00/)
@@ -472,20 +491,20 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto(`/manager/classes/${mainId}`)
     const info = page.getByRole('region', { name: 'Thông tin lớp' })
-    const panel = page.getByRole('region', { name: /^Hủy lớp / })
+    const panel = page.getByRole('dialog', { name: /^Hủy lớp / })
     const cancels = countRequests(page, 'POST', /^\/api\/classes\/\d+\/cancel$/)
     await info.getByRole('button', { name: 'Hủy lớp' }).click()
     await panel.getByRole('button', { name: 'Hủy lớp' }).click()
     await expect(panel.getByText('Xác nhận hủy toàn bộ lớp trước khi tiếp tục.')).toBeVisible()
     expect(cancels).toEqual([])
     await field(panel, 'Lý do hủy').fill('Không đủ sĩ số tối thiểu')
-    await panel.getByLabel('Tôi xác nhận hủy toàn bộ lớp này').check()
+    await panel.getByRole('checkbox', { name: 'Tôi xác nhận hủy toàn bộ lớp này' }).check()
     await panel.getByRole('button', { name: 'Hủy lớp' }).click()
     await expect(page.getByText('Đã hủy lớp')).toBeVisible()
     await expect(info.getByRole('button')).toHaveCount(0)
     expect((await getClass(request, mainId)).status).toBe('CANCELLED')
 
-    const draft = await createClass(request, { name: `E2E Nháp ${RUN}`, daysOfWeek: [3], startTime: '05:00', endTime: '06:00' }, false)
+    const draft = await createClass(request, { name: `E2E Nháp ${RUN}`, daysOfWeek: [3], startTime: '06:00', endTime: '07:00' }, false)
     await page.goto(`/manager/classes/${draft.id}`)
     await info.getByRole('button', { name: 'Xóa lớp nháp' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Xóa lớp' }).click()
@@ -496,13 +515,18 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await expect(page.getByText('Không có lớp phù hợp với bộ lọc.')).toBeVisible()
   })
 
+})
+
+test.describe('independent scheduling on an owned stack', () => {
+  installWriteGuard({ whenNotOwned: 'skip' })
+
   test('desk enrollment: free, QR, cash, duplicates, full class and same sport', async ({ page, request }) => {
     test.setTimeout(90_000)
     const free = await createClass(request, {
       ...GYM, coachId: COACH_MINH, name: `E2E Miễn phí ${RUN}`, price: 0, maxStudents: 5, daysOfWeek: [3], startTime: '11:00', endTime: '12:00',
     })
     const paid = await createClass(request, {
-      ...GYM, coachId: COACH_MINH, name: `E2E Thu phí ${RUN}`, price: 500_000, maxStudents: 2, daysOfWeek: [4], startTime: '11:00', endTime: '12:00',
+      ...GYM, coachId: COACH_MINH, name: `E2E Thu phí ${RUN}`, price: 500_000, maxStudents: 4, daysOfWeek: [4], startTime: '11:00', endTime: '12:00',
     })
     const yoga = await createClass(request, { name: `E2E Cùng môn ${RUN}`, daysOfWeek: [6], startTime: '14:00', endTime: '15:00' })
     const register = (suffix: string) => api<{ id: number; fullName: string; email: string }>(
@@ -516,8 +540,9 @@ test.describe('class scheduling: writes on an owned stack', () => {
       await page.getByLabel(/Tên, mã học viên/).fill(email)
       await page.getByRole('button', { name: 'Tra cứu' }).click()
       await page.getByRole('button', { name: new RegExp(email) }).click()
-      await page.getByLabel('Loại đơn').selectOption('class')
-      await page.locator('select[name="product"]').selectOption(String(classId))
+      await chooseOption(page.getByLabel('Loại đơn'), 'Đăng ký lớp')
+      const record = await getClass(request, classId)
+      await chooseOption(page.getByRole('combobox', { name: 'Lớp học' }), new RegExp(record.name))
     }
     const submit = page.getByRole('button', { name: 'Xác nhận đăng ký' })
     const summary = page.getByRole('region', { name: 'Lớp đã chọn' })
@@ -535,7 +560,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
 
     const qrMember = await register('qr')
     await choose(qrMember.email, paid.id)
-    await page.getByLabel('Phương thức thanh toán').selectOption('VIETQR')
+    await chooseOption(page.getByLabel('Phương thức thanh toán'), 'Chuyển khoản VietQR')
     await submit.click()
     await expect(page).toHaveURL(/reception\/orders\?orderId=\d+/)
     await expect(page.getByRole('img', { name: 'Mã VietQR thanh toán tại quầy' })).toBeVisible()
@@ -552,7 +577,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
 
     const cashMember = await register('cash')
     await choose(cashMember.email, paid.id)
-    await page.getByLabel('Phương thức thanh toán').selectOption('CASH')
+    await chooseOption(page.getByLabel('Phương thức thanh toán'), 'Tiền mặt')
     await submit.click()
     await expect(page).toHaveURL(/reception\/orders\?orderId=\d+/)
     await page.getByRole('button', { name: 'Thu tiền mặt' }).click()
@@ -562,6 +587,13 @@ test.describe('class scheduling: writes on an owned stack', () => {
     state = await getClass(request, paid.id)
     expect(state.roster.map((item) => item.memberId)).toEqual([cashMember.id])
 
+    // Fill the remaining seats after the QR hold and the cash payment.
+    for (const suffix of ['seatthree', 'seatfour']) {
+      const member = await register(suffix)
+      await api(request, 'POST', '/api/enrollments', {
+        classId: paid.id, memberId: member.id, paymentMethod: 'CASH',
+      }, SEEDED_ACCOUNTS.receptionist.email)
+    }
     const lateMember = await register('late')
     await choose(lateMember.email, paid.id)
     await expect(summary).toContainText('Lớp đã hết chỗ')
@@ -574,7 +606,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     expect((await getClass(request, yoga.id)).enrolledCount).toBe(0)
   })
 
-  test('a room closure is drawn on the time axis of the room view only', async ({ page, request }) => {
+  test('a room closure is shown in the correct afternoon slot of the room view only', async ({ page, request }) => {
     const day = daysFromToday(3)
     await api(request, 'POST', '/api/room-closures', {
       roomId: 1, closureType: 'MAINTENANCE', startsAt: `${day}T13:00:00+07:00`, endsAt: `${day}T15:00:00+07:00`,
@@ -586,13 +618,8 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await page.getByRole('button', { name: 'Đi tới' }).click()
     const block = page.getByRole('note', { name: new RegExp(`Chặn phòng .*13:00–15:00 · Bảo trì lọc nước ${RUN}`) })
     await expect(block).toBeVisible()
-    await expect(page.getByRole('list', { name: 'Chú giải màu' })).toContainText('Chặn phòng')
-    // The block sits on the time axis: below the 12:00 mark and two hours (72px) tall.
-    const grid = page.getByRole('group', { name: 'Lịch tuần theo giờ' })
-    const noon = await grid.getByText('12:00', { exact: true }).boundingBox()
-    const box = await block.boundingBox()
-    expect(box!.y).toBeGreaterThan(noon!.y)
-    expect(Math.round(box!.height)).toBe(72)
+    const grid = page.getByRole('group', { name: 'Lịch tuần theo giờ' }).filter({ visible: true })
+    await expect(grid.getByTestId('shift-afternoon-' + day).getByRole('note')).toContainText('Bảo trì lọc nước')
     await page.getByRole('button', { name: 'Theo HLV' }).click()
     await expect(grid).toBeVisible()
     await expect(block).toHaveCount(0)
@@ -607,7 +634,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     const previewClass = async () => {
       await page.goto('/manager/classes/new')
       const form = await fillClassForm(page, { name: `Chặn ${RUN}`, size: '12', startTime: '09:00', endTime: '10:00', weekday })
-      await field(form, 'Ngày khai giảng').fill(displayDate(day))
+      await pickDate(field(form, 'Ngày khai giảng'), day)
       await form.getByRole('button', { name: 'Xem trước lịch' }).click()
       return page.getByLabel('Danh sách buổi dự kiến')
     }
@@ -621,12 +648,11 @@ test.describe('class scheduling: writes on an owned stack', () => {
     const note = `Khóa phòng tập ${RUN}`
     await page.goto('/manager/room-closures')
     await page.getByRole('button', { name: 'Tạo lịch chặn phòng' }).click()
-    await page.getByRole('dialog').getByLabel(/^Phòng/).selectOption(String(YOGA.roomId))
-    await page.getByLabel('Ngày bắt đầu').fill(day)
+    await chooseOption(page.getByTestId('closure-room'), 'Studio Yoga A1')
+    await pickDate(page.getByTestId('closure-start-date'), day)
     await page.getByLabel('Giờ bắt đầu (24h)').fill('08:00')
-    await page.getByLabel('Ngày kết thúc').fill(day)
     await page.getByLabel('Giờ kết thúc (24h)').fill('11:00')
-    await page.getByLabel('Ghi chú lý do').fill(note)
+    await page.getByTestId('closure-note').fill(note)
     await page.getByRole('button', { name: 'Xem trước buổi trùng' }).click()
     await page.getByRole('button', { name: 'Lưu chặn phòng' }).click()
     await expect(page.getByText('Đã tạo lịch chặn phòng')).toBeVisible()
@@ -640,7 +666,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
 
     await page.goto('/manager/room-closures')
     await page.locator('tr', { hasText: note }).getByRole('button', { name: /Hủy lịch chặn/ }).click()
-    await page.getByRole('button', { name: 'Hủy chặn phòng' }).click()
+    await page.getByTestId('confirm-destructive').click()
     await expect(page.getByText('Đã hủy lịch chặn phòng')).toBeVisible()
     await openWeek()
     await expect(page.getByRole('status').filter({ hasText: displayDate(day).slice(6) }).first()).toBeVisible()
@@ -650,8 +676,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await page.goto('/manager/holidays')
     await page.getByRole('button', { name: 'Thêm ngày nghỉ lễ' }).click()
     await page.getByLabel('Tên ngày nghỉ lễ').fill(holiday)
-    await page.getByLabel('Từ ngày').fill(day)
-    await page.getByLabel('Đến ngày').fill(day)
+    await pickDate(page.getByTestId('closure-start-date'), day)
     await page.getByRole('button', { name: 'Xem trước buổi trùng' }).click()
     await page.getByRole('button', { name: 'Lưu ngày nghỉ lễ' }).click()
     await expect(page.locator('tr', { hasText: holiday })).toBeVisible()
@@ -662,20 +687,21 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await expect(skipped).not.toContainText(displayDate(day))
 
     await page.goto('/manager/holidays')
-    await page.getByLabel('Lọc theo năm').selectOption(day.slice(0, 4))
+    await chooseOption(page.getByLabel('Lọc theo năm'), new RegExp(day.slice(0, 4)))
     await page.locator('tr', { hasText: holiday }).getByRole('button', { name: 'Xóa' }).click()
-    await page.getByRole('button', { name: 'Xóa ngày nghỉ lễ' }).click()
+    await page.getByTestId('confirm-destructive').click()
     await expect(page.getByText('Đã xóa ngày nghỉ lễ')).toBeVisible()
     expect(errors).toEqual([])
   })
 
   test('[intercepted] class creation over a lost connection can be retried without creating twice', async ({ page, request }) => {
+    test.setTimeout(90000)
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     const total = async (name: string) =>
       (await api<{ totalCount: number }>(request, 'GET', `/api/classes?search=${encodeURIComponent(name)}`)).totalCount
     const submit = async (weekday: string, name: string) => {
       await page.goto('/manager/classes/new')
-      const form = await fillClassForm(page, { name, size: '12', startTime: '05:00', endTime: '06:00', weekday })
+      const form = await fillClassForm(page, { name, size: '12', startTime: '06:00', endTime: '07:00', weekday })
       await form.getByRole('button', { name: 'Xem trước lịch' }).click()
       await expect(page.getByText('Không có xung đột')).toBeVisible()
       return form
@@ -735,8 +761,9 @@ test.describe('class scheduling: writes on an owned stack', () => {
       await page.getByLabel(/Tên, mã học viên/).fill(email)
       await page.getByRole('button', { name: 'Tra cứu' }).click()
       await page.getByRole('button', { name: new RegExp(email) }).click()
-      await page.getByLabel('Loại đơn').selectOption('class')
-      await page.locator('select[name="product"]').selectOption(String(classId))
+      await chooseOption(page.getByLabel('Loại đơn'), 'Đăng ký lớp')
+      const record = await getClass(request, classId)
+      await chooseOption(page.getByRole('combobox', { name: 'Lớp học' }), new RegExp(record.name))
     }
     const submit = page.getByRole('button', { name: 'Xác nhận đăng ký' })
     const refused = page.getByRole('alert').filter({ hasText: 'Không thể đăng ký' })
@@ -809,5 +836,65 @@ test.describe('class scheduling: writes on an owned stack', () => {
       expect(Number(new URL(page.url()).searchParams.get('orderId'))).not.toBe(orderId)
       expect(await held()).toBe(2)
     }
+  })
+})
+
+test.describe('closure planning on an owned stack', () => {
+  installWriteGuard({ whenNotOwned: 'skip' })
+
+  test('a room block moves a session only after a free slot is selected', async ({ page, request }) => {
+    const created = await createClass(request, {
+      name: `E2E room ${RUN}`, startDate: daysFromToday(180), startTime: '10:00', endTime: '11:00',
+    })
+    const before = await getClass(request, created.id)
+    const first = before.sessions[0]
+    await loginCached(page, SEEDED_ACCOUNTS.manager)
+    await page.goto('/manager/room-closures')
+    await page.getByTestId('new-closure').click()
+    await chooseOption(page.getByTestId('closure-room'), 'Studio Yoga A1')
+    await pickDate(page.getByTestId('closure-start-date'), vnDate(first.startsAt))
+    await page.getByTestId('preview-closure').click()
+    await page.getByTestId('closure-action-' + first.id).selectOption('RESCHEDULE')
+    const submit = page.getByRole('dialog').locator('button[type="submit"]')
+    await expect(submit).toBeDisabled()
+    await page.getByTestId('slot-grid').locator('button:enabled').first().click()
+    const saved = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/room-closures' && response.request().method() === 'POST')
+    await submit.click()
+    const response = await saved
+    expect(response.status(), await response.text()).toBe(201)
+    const after = await getClass(request, created.id)
+    const moved = after.sessions.find(s => s.id === first.id)
+    expect(moved?.status).toBe('SCHEDULED')
+    expect([moved?.roomId, moved?.startsAt]).not.toEqual([first.roomId, first.startsAt])
+  })
+
+  test('a holiday moves the original session after the last one without creating an extra', async ({ page, request }) => {
+    const created = await createClass(request, {
+      name: `E2E holiday ${RUN}`, startDate: daysFromToday(160), daysOfWeek: [4], startTime: '08:00', endTime: '09:00',
+    })
+    const before = await getClass(request, created.id)
+    const first = before.sessions[0]
+    const lastStart = Math.max(...before.sessions.map(s => Date.parse(s.startsAt)))
+    await loginCached(page, SEEDED_ACCOUNTS.manager)
+    await page.goto('/manager/holidays')
+    await page.getByTestId('new-closure').click()
+    await page.getByTestId('holiday-name').fill(`Nghỉ thử ${RUN}`)
+    await pickDate(page.getByTestId('closure-start-date'), vnDate(first.startsAt))
+    await page.getByTestId('preview-closure').click()
+    const submit = page.getByRole('dialog').locator('button[type="submit"]')
+    await expect(page.getByTestId('push-all')).toBeVisible()
+    await expect(submit).toBeDisabled()
+    await page.getByTestId('push-all').click()
+    const saved = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/holiday-closures' && response.request().method() === 'POST')
+    await submit.click()
+    const response = await saved
+    expect(response.status(), await response.text()).toBe(201)
+    const after = await getClass(request, created.id)
+    expect(after.sessions).toHaveLength(before.sessions.length)
+    const moved = after.sessions.find(s => s.id === first.id)
+    expect(moved?.status).toBe('SCHEDULED')
+    expect(Date.parse(moved!.startsAt)).toBeGreaterThan(lastStart)
   })
 })

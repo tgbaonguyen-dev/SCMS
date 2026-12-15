@@ -32,8 +32,8 @@ BEGIN
   IF v_sport IS NULL THEN
     INSERT INTO sports (name, description, status) VALUES (p_sport, 'Môn học dùng cho kiểm thử E2E', 'ACTIVE') RETURNING id INTO v_sport;
   END IF;
-  INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price, status)
-  VALUES (v_sport, p_course, p_level, 4, 1, 'Mục tiêu E2E', 'Giai đoạn 1: nội dung E2E', 500000, 'ACTIVE') RETURNING id INTO v_course;
+  INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, status)
+  VALUES (v_sport, p_course, p_level, 4, 1, 'Mục tiêu E2E', 'Giai đoạn 1: nội dung E2E', 'ACTIVE') RETURNING id INTO v_course;
   RETURN v_course;
 END $f$;
 

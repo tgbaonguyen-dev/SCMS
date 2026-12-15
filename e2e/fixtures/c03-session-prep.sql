@@ -25,6 +25,13 @@
   DO $$ BEGIN RAISE EXCEPTION 'REFUSING TO RUN: %', 'fixture identities (_identity.sql) were not resolved first.'; END $$;
 \endif
 
+-- UC31: qualify the test substitute for this class only in the disposable database.
+INSERT INTO coach_sports (coach_id, sport_id)
+SELECT :fx_hoa_id, course.sport_id
+FROM classes c JOIN courses course ON course.id = c.course_id
+WHERE c.id = :fx_class_id
+ON CONFLICT DO NOTHING;
+
 INSERT INTO enrollments (class_id, member_id, status, enrolled_at, created_by)
 SELECT :fx_class_id, :fx_linh_id, 'ENROLLED', now(), (SELECT id FROM users WHERE lower(btrim(email)) = 'manager@kinetra.local')
 WHERE NOT EXISTS (

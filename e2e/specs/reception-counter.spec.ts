@@ -1,3 +1,5 @@
+import { chooseOption } from '../helpers/base-ui-select.ts'
+import { pickDate } from '../helpers/date-picker.ts'
 import { expect, test } from '@playwright/test'
 import { loginCached, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 import { installWriteGuard } from '../helpers/write-guard.ts'
@@ -24,15 +26,15 @@ test('counter uses the public registration fields and asks for an emergency cont
   for (const label of labels) await expect(page.getByLabel(label)).toBeVisible()
   const contact = page.getByLabel('Họ tên người liên hệ')
   await expect(contact).toHaveCount(0)
-  await page.getByLabel('Ngày sinh').fill('2020-05-01')
+  await pickDate(page.getByRole('button', { name: 'Ngày sinh' }), '2020-05-01')
   await expect(contact).toBeVisible()
   await contact.fill('Nguyễn Minh')
   await expect(page.getByLabel('Số điện thoại người liên hệ')).toHaveAttribute('required', '')
-  await page.getByLabel('Ngày sinh').fill('2000-05-01')
+  await pickDate(page.getByRole('button', { name: 'Ngày sinh' }), '2000-05-01')
   await expect(contact).toHaveCount(0)
   await page.getByLabel(labels[0]).fill('Nguyễn Minh An')
   await page.getByLabel(labels[1]).fill('counter-fields@example.test')
-  await page.getByLabel(labels[3]).selectOption('Other')
+  await chooseOption(page.getByLabel(labels[3]), 'Khác')
   await page.getByLabel(labels[4]).fill('0912 345 678')
   await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 409, json: { message: 'Email đã đăng ký.' } }))
   const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/register-on-behalf'))
@@ -60,7 +62,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
     await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 201, json: member }))
     await page.route('**/api/public/membership-plans', route => route.fulfill({ json: [{ ...product, durationDays: 30 }] }))
     await page.route('**/api/memberships/preview', route => route.fulfill({ json: {
-      startDate: '2027-01-01', endDate: '2027-01-31', price: product.price, totalRemainingDays: 30, exceeds180DayCap: false } }))
+      startDate: '2027-01-01', endDate: '2027-01-31', price: product.price, totalRemainingDays: 30, maxRemainingDays: 180, exceeds180DayCap: false } }))
     await page.route('**/api/public/classes?**', route => route.fulfill({ json: { items: [product], totalCount: 1 } }))
     const endpoint = kind === 'plan' ? '/api/memberships/purchase' : '/api/enrollments'
     await page.route('**' + endpoint, route => route.fulfill({ json: { orderId: method === 'FREE' ? null : order.id } }))
@@ -72,11 +74,11 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
     await page.getByRole('button', { name: 'Thêm học viên' }).click()
     await page.getByLabel('Họ và tên').fill(member.fullName)
     await page.getByLabel('Email (định danh duy nhất)').fill(member.email)
-    await page.getByLabel('Ngày sinh').fill('2000-04-11')
-    await page.getByLabel('Giới tính').selectOption('Other')
+    await pickDate(page.getByRole('button', { name: 'Ngày sinh' }), '2000-04-11')
+    await chooseOption(page.getByLabel('Giới tính'), 'Khác')
     await page.getByRole('button', { name: 'Tạo tài khoản học viên', exact: true }).click()
     await expect(page.getByText('Chưa kích hoạt', { exact: false })).toBeVisible()
-    await page.getByLabel('Loại đơn').selectOption(kind)
+    await chooseOption(page.getByLabel('Loại đơn'), kind === 'plan' ? 'Gói thành viên' : 'Đăng ký lớp')
     if (kind === 'plan') {
       const submission = page.waitForRequest(request => new URL(request.url()).pathname === endpoint)
       await page.getByRole('button', { name: 'Tạo mã VietQR', exact: true }).click()
@@ -93,7 +95,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
       await page.getByRole('button', { name: order.orderCode, exact: true }).click()
       await expect(qr).toBeVisible()
     } else {
-      await page.locator('select[name="product"]').selectOption(String(product.id))
+      await chooseOption(page.getByLabel('Lớp học'), /Sản phẩm tại quầy/)
       const submission = page.waitForRequest(request => new URL(request.url()).pathname === endpoint)
       await page.getByRole('button', { name: 'Xác nhận đăng ký' }).click()
       const body = (await submission).postDataJSON()
@@ -116,7 +118,7 @@ test('reception shows cancelled orders in red and expired orders in neutral gray
       const url = new URL(response.url())
       return url.pathname === '/api/orders' && url.searchParams.get('status') === status
     })
-    await page.getByRole('combobox', { name: /Trạng thái/ }).selectOption(status)
+    await chooseOption(page.getByRole('combobox', { name: /Trạng thái/ }), label)
     const response = await result
     expect(response.ok()).toBe(true)
     const { items } = await response.json() as { items: { orderCode: string; status: string }[] }
