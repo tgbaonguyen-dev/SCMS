@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { loginCached, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
+import { findOnTablePage } from '../helpers/table-page.ts'
 
 test.beforeEach(async ({ page }) => {
   await loginCached(page, SEEDED_ACCOUNTS.manager)
@@ -7,6 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 test('manager can review teaching eligibility and select a local room image', async ({ page }) => {
   await page.goto('/manager/staff')
+  await findOnTablePage(page, page.getByTestId('edit-staff-3'))
   await page.getByTestId('edit-staff-3').click()
   await expect(page.getByTestId('coach-sports').locator('input:checked')).toHaveCount(2)
   await page.goto('/manager/rooms')
@@ -32,6 +34,7 @@ for (const route of ['room-closures', 'holidays']) {
 for (const [id, status] of [[7, 'pending'], [17, 'locked']] as const) {
   test(`manager can read the PAR-Q+ declaration of a ${status} member`, async ({ page }) => {
     await page.goto('/manager/members')
+    await findOnTablePage(page, page.getByTestId(`member-${id}`))
     await page.getByTestId(`member-${id}`).getByRole('button', { name: 'Chi tiết' }).click()
     const dialog = page.getByRole('dialog')
     const measurements = page.waitForResponse(response =>

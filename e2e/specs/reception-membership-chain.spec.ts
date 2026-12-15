@@ -82,7 +82,7 @@ SELECT p.id, p.name FROM memberships m JOIN membership_plans p ON p.id = m.plan_
 
 async function openDialogFor(page: Page): Promise<void> {
   await page.goto('/reception/counter')
-  await expect(page.getByRole('heading', { name: 'Phục vụ tại quầy' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('heading', { name: 'Tra Cứu Học Viên' })).toBeVisible({ timeout: 10_000 })
   await page.getByLabel(/Tên, mã học viên/).fill(MAI)
   await page.getByRole('button', { name: 'Tra cứu' }).click()
   await page.getByRole('button', { name: new RegExp(MAI.replace('.', '\\.')) }).click()

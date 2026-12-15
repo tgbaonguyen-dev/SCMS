@@ -40,8 +40,8 @@ test.describe('Full-stack 4-role login smoke (requires live backend on :5012)', 
     test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
 
     const checks = [
-      { account: SEEDED_ACCOUNTS.manager, extraPaths: ['/manager/sports', '/manager/courses'] },
-      { account: SEEDED_ACCOUNTS.coach, extraPaths: ['/coach/profile'] },
+      { account: SEEDED_ACCOUNTS.manager, extraPaths: ['/manager/sports', '/manager/courses', '/manager/staff'] },
+      { account: SEEDED_ACCOUNTS.coach, extraPaths: ['/coach/sessions'] },
       { account: SEEDED_ACCOUNTS.receptionist, extraPaths: ['/reception/support'] },
       { account: SEEDED_ACCOUNTS.member, extraPaths: ['/member/profile'] },
     ] as const

@@ -47,9 +47,10 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
     const tempName = `Dây nhảy E2E ${Date.now()}`
     await page.getByRole('button', { name: 'Thêm thiết bị' }).click()
     const createDialog = page.getByRole('dialog')
-    await createDialog.getByLabel(/Tên thiết bị/i).fill(tempName)
+    await chooseOption(createDialog.getByRole('combobox', { name: /Tên thiết bị/i }), 'Khác')
+    await createDialog.getByLabel(/Tên thiết bị khác/i).fill(tempName)
     await chooseOption(createDialog.getByTestId('equipment-category'), 'Dụng cụ bổ trợ')
-    await createDialog.getByLabel(/Đơn vị tính/i).fill('sợi')
+    await chooseOption(createDialog.getByRole('combobox', { name: /Đơn vị tính/i }), 'sợi')
     const createPromise = page.waitForResponse(
       (res) => res.url().endsWith('/api/equipment') && res.request().method() === 'POST',
     )
