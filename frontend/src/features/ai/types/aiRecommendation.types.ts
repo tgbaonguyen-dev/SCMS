@@ -99,7 +99,8 @@ export interface ApplyAiRecommendationRequest {
   targetPlanId?: string
   title: string
   effectiveDate: string
-  effectiveTo?: string
+  /** Required by the backend for both a new plan and an existing target plan. */
+  effectiveTo: string
 }
 
 export interface ApplyAiRecommendationResponse {

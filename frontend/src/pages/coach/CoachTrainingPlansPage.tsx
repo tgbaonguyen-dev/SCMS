@@ -33,6 +33,7 @@ import {
   updateTrainingPlanApi,
 } from '@/features/training/api/staffTrainingApi'
 import { TrainingPlanContentView } from '@/features/training/components/TrainingPlanContentView'
+import { validateEffectiveRange } from '@/features/training/utils/effectiveRange'
 import { ApiError } from '@/lib/http/httpClient'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -807,8 +808,14 @@ export function CoachTrainingPlansPage({
       setCreateError('Nội dung kế hoạch không được vượt quá 10.000 ký tự.')
       return
     }
-    if (!createEffectiveDate) {
-      setCreateError('Vui lòng chọn ngày hiệu lực.')
+    const createRangeError = validateEffectiveRange({
+      effectiveFrom: createEffectiveDate,
+      effectiveTo: createEffectiveTo,
+      classStart: createClassObj?.startDate,
+      classEnd: createClassObj?.endDate,
+    })
+    if (createRangeError) {
+      setCreateError(createRangeError)
       return
     }
 
@@ -821,7 +828,7 @@ export function CoachTrainingPlansPage({
         title: createTitle.trim(),
         content: createContent.trim(),
         effectiveDate: createEffectiveDate,
-        effectiveTo: createEffectiveTo || undefined,
+        effectiveTo: createEffectiveTo,
       })
       showToast({
         variant: 'success',
@@ -867,8 +874,14 @@ export function CoachTrainingPlansPage({
       setEditError('Nội dung kế hoạch không được vượt quá 10.000 ký tự.')
       return
     }
-    if (!editEffectiveDate) {
-      setEditError('Vui lòng chọn ngày hiệu lực.')
+    const editRangeError = validateEffectiveRange({
+      effectiveFrom: editEffectiveDate,
+      effectiveTo: editEffectiveTo,
+      classStart: editClassObj?.startDate,
+      classEnd: editClassObj?.endDate,
+    })
+    if (editRangeError) {
+      setEditError(editRangeError)
       return
     }
 
@@ -879,7 +892,7 @@ export function CoachTrainingPlansPage({
         title: editTitle.trim(),
         content: editContent.trim(),
         effectiveDate: editEffectiveDate,
-        effectiveTo: editEffectiveTo || undefined,
+        effectiveTo: editEffectiveTo,
       })
       showToast({
         variant: 'success',
@@ -1478,10 +1491,11 @@ export function CoachTrainingPlansPage({
 
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Hiệu lực đến ngày (tùy chọn)
+                    Hiệu lực đến ngày *
                   </span>
                   <DatePicker
                     value={createEffectiveTo}
+                    required
                     min={createEffectiveDate || createClassObj?.startDate?.slice(0, 10)}
                     max={createClassObj?.endDate?.slice(0, 10)}
                     onChange={(e) => setCreateEffectiveTo(e.target.value)}
@@ -1576,10 +1590,11 @@ export function CoachTrainingPlansPage({
 
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Hiệu lực đến ngày (tùy chọn)
+                    Hiệu lực đến ngày *
                   </span>
                   <DatePicker
                     value={editEffectiveTo}
+                    required
                     min={editEffectiveDate || editClassObj?.startDate?.slice(0, 10)}
                     max={editClassObj?.endDate?.slice(0, 10)}
                     onChange={(e) => setEditEffectiveTo(e.target.value)}

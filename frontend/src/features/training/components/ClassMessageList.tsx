@@ -1,4 +1,5 @@
 import type { BackendCoachMessageDto } from '@/features/training/api/trainingApi'
+import { formatMessageAudience, formatReadProgress } from '@/features/training/utils/classMessage'
 import { formatDateTimeVn, formatDateVn } from '@/utils/date'
 
 /** Messages and homework already sent to a class, newest first. */
@@ -13,10 +14,11 @@ export function ClassMessageList({ messages, totalCount }: { messages: BackendCo
               <p className="text-xs text-text-muted">
                 {[
                   formatDateTimeVn(message.sentAt),
-                  message.isClassWide ? 'Cả lớp' : 'Học viên được chọn',
+                  formatMessageAudience(message),
                   message.isHomework
                     ? `Bài tập${message.dueDate ? ` · hạn ${formatDateVn(message.dueDate)}` : ''}`
                     : undefined,
+                  formatReadProgress(message),
                 ].filter(Boolean).join(' · ')}
               </p>
               <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">{message.content}</p>

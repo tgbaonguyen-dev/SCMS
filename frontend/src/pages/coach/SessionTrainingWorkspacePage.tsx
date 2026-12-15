@@ -28,6 +28,7 @@ import type {
   BackendSessionResultMetricDto,
 } from '@/features/training/api/trainingApi'
 import { SendClassMessageModal } from '@/features/training/components/SendClassMessageModal'
+import { formatMessageAudience, formatReadProgress } from '@/features/training/utils/classMessage'
 import {
   formatRatingVi,
   isCoachRatingAuthorized,
@@ -1362,7 +1363,8 @@ export function SessionTrainingWorkspacePage({
                     {msg.content}
                   </p>
                   <p className="font-sans text-[11px] text-text-muted">
-                    {msg.isClassWide ? 'Gửi cả lớp' : 'Gửi riêng học viên'}
+                    {msg.isClassWide ? 'Gửi cả lớp' : formatMessageAudience(msg)}
+                    {formatReadProgress(msg) ? ` · ${formatReadProgress(msg)}` : ''}
                     {msg.dueDate ? ` · Hạn nộp: ${formatDateVn(msg.dueDate)}` : ''}
                     {msg.sendEmail ? ' · Có gửi kèm email' : ''}
                   </p>

@@ -277,7 +277,11 @@ export function AppRouter() {
   }, [session])
 
   const navigate = useCallback(
-    (nextPath: string, stateOrEmail?: string | Record<string, string>) => {
+    (
+      nextPath: string,
+      stateOrEmail?: string | Record<string, string>,
+      options?: { replace?: boolean },
+    ) => {
       let resolvedPath = nextPath
       const state = typeof stateOrEmail === 'object' ? stateOrEmail : {}
       setPrefillEmail(typeof stateOrEmail === 'string' ? stateOrEmail : '')
@@ -293,7 +297,9 @@ export function AppRouter() {
       if (target.origin !== window.location.origin) return
       const url = target.pathname + target.search + target.hash
       const current = window.location.pathname + window.location.search + window.location.hash
-      if (current !== url) {
+      if (current !== url && options?.replace) {
+        window.history.replaceState({ scmsRouteState: state }, '', url)
+      } else if (current !== url) {
         window.history.pushState({ scmsRouteState: state }, '', url)
       } else {
         window.history.replaceState({ ...window.history.state, scmsRouteState: state }, '', url)
@@ -611,6 +617,7 @@ export function AppRouter() {
           initialTab={
             routeState.tab === 'pending' || routeState.tab === 'month' ? routeState.tab : 'week'
           }
+          sessionId={routeState.sessionId}
           onNavigate={navigate}
           onLoggedOut={handleLoggedOut}
         />

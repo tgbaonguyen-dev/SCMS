@@ -66,10 +66,8 @@ export function SendClassMessageModal({
     () => roster.filter((m) => (m.status ?? '').toUpperCase() === 'ENROLLED'),
     [roster],
   )
-  const recipientCount =
-    recipientScope === 'CLASS'
-      ? enrolledRoster.length
-      : selectedMemberIds.filter((id) => enrolledRoster.some((m) => m.memberId === id)).length
+  const eligibleSelectedIds = selectedMemberIds.filter((id) => enrolledRoster.some((m) => m.memberId === id))
+  const recipientCount = recipientScope === 'CLASS' ? enrolledRoster.length : eligibleSelectedIds.length
 
   // Restore focus to opener when dialog unmounts.
   useEffect(() => {
@@ -79,10 +77,9 @@ export function SendClassMessageModal({
     }
   }, [])
 
-  const toggleMember = (memberId: number) => {
-    setSelectedMemberIds((prev) =>
-      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
-    )
+  /** A personal message goes to exactly one member (the API rejects any other count with HTTP 400). */
+  const selectMember = (memberId: number) => {
+    setSelectedMemberIds([memberId])
   }
 
   const validate = (): string | null => {
@@ -93,8 +90,8 @@ export function SendClassMessageModal({
     if (!content.trim()) return 'Vui lòng nhập nội dung chi tiết.'
     if (content.trim().length > CONTENT_MAX_LENGTH)
       return `Nội dung tối đa ${CONTENT_MAX_LENGTH} ký tự.`
-    if (recipientScope === 'MEMBER' && recipientCount === 0)
-      return 'Vui lòng chọn ít nhất 1 học viên nhận tin.'
+    if (recipientScope === 'MEMBER' && eligibleSelectedIds.length !== 1)
+      return 'Vui lòng chọn đúng 1 học viên nhận tin cá nhân.'
     if (isHomework && dueDate && dueDate < todayIso())
       return 'Hạn hoàn thành bài tập không được ở quá khứ.'
     return null
@@ -124,7 +121,7 @@ export function SendClassMessageModal({
     try {
       const sent = await sendClassMessageApi(classId, {
         recipientScope,
-        memberIds: recipientScope === 'MEMBER' ? selectedMemberIds : undefined,
+        memberIds: recipientScope === 'MEMBER' ? eligibleSelectedIds : undefined,
         title: title.trim(),
         content: content.trim(),
         isHomework,
@@ -189,23 +186,28 @@ export function SendClassMessageModal({
                   : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
               }`}
             >
-              Chọn học viên ({selectedMemberIds.length})
+              Gửi riêng 1 học viên
             </button>
           </div>
 
           {recipientScope === 'MEMBER' && (
-            <div className="max-h-[140px] divide-y divide-border-default overflow-y-auto rounded-[6px] border border-border-default bg-bg-elevated p-[8px]">
+            <div
+              role="radiogroup"
+              aria-label="Học viên nhận tin"
+              className="max-h-[140px] divide-y divide-border-default overflow-y-auto rounded-[6px] border border-border-default bg-bg-elevated p-[8px]"
+            >
               {enrolledRoster.map((m) => (
                 <label
                   key={m.memberId}
                   className="flex cursor-pointer items-center gap-[10px] px-[6px] py-[6px] font-sans text-[13px] text-text-primary"
                 >
-                  <Checkbox
- 
- checked={selectedMemberIds.includes(m.memberId)}
- onChange={() => toggleMember(m.memberId)}
- className="h-[15px] w-[15px] accent-brand-orange"
- />
+                  <input
+                    type="radio"
+                    name="class-message-recipient"
+                    checked={selectedMemberIds.includes(m.memberId)}
+                    onChange={() => selectMember(m.memberId)}
+                    className="h-[15px] w-[15px] accent-brand-orange"
+                  />
                   <span>
                     {m.memberName}{' '}
                     <span className="font-mono text-[11px] text-text-muted">
@@ -299,7 +301,7 @@ export function SendClassMessageModal({
             <p className="font-sans text-[13px] text-text-primary">
               {recipientScope === 'CLASS'
                 ? `Tin nhắn sẽ được gửi tới cả lớp (${recipientCount} học viên đang theo học).`
-                : `Tin nhắn sẽ được gửi tới ${recipientCount} học viên đã chọn.`}{' '}
+                : `Tin nhắn sẽ được gửi riêng tới 1 học viên đã chọn.`}{' '}
               Sau khi gửi không thể thu hồi hay chỉnh sửa.
             </p>
           </div>

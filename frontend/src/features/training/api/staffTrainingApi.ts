@@ -101,14 +101,16 @@ export interface CreateTrainingPlanRequestDto {
   title: string
   content: string
   effectiveDate: string
-  effectiveTo?: string
+  /** Required by the backend (HTTP 400 when missing). */
+  effectiveTo: string
 }
 
 export interface UpdateTrainingPlanRequestDto {
   title: string
   content: string
   effectiveDate: string
-  effectiveTo?: string
+  /** Required by the backend (HTTP 400 when missing). */
+  effectiveTo: string
   changeNote?: string
 }
 
