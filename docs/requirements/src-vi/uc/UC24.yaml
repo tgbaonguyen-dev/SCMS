@@ -44,7 +44,7 @@ exc:
     system: Các trường này bị khóa. Báo "Lớp đã mở đăng ký, chỉ được tăng sĩ số". Thông tin lớp giữ nguyên. Use case kết thúc.
   - from: 1
     actor: Khi tăng sĩ số, Quản lý nhập sĩ số vượt sức chứa phòng của một buổi, hoặc không lớn hơn sĩ số hiện tại.
-    system: Báo "Sĩ số vượt sức chứa phòng" và liệt kê các buổi có phòng nhỏ hơn, hoặc báo "Sĩ số mới phải lớn hơn sĩ số hiện tại". Không lưu. Quản lý nhập lại sĩ số.
+    system: Báo "Sĩ số vượt sức chứa phòng" và liệt kê các buổi có phòng nhỏ hơn, hoặc báo "Sĩ số mới phải lớn hơn sĩ số hiện tại". Không lưu. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Quản lý chọn một lớp Đang diễn ra, Kết thúc hoặc Đã hủy để sửa thông tin lớp.
     system: Không hiển thị nút "Sửa". Báo "Lớp ở trạng thái này không sửa được thông tin". Use case kết thúc.

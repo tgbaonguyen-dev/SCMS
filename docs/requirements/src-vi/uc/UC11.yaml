@@ -40,7 +40,7 @@ exc:
     system: Khi lọc danh sách, không có thành viên nào phù hợp. Hệ thống báo "Không có thành viên phù hợp với bộ lọc" kèm nút "Xóa bộ lọc". Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: Khi khóa hoặc mở khóa, người dùng không nhập lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không đổi trạng thái. Người dùng nhập lại lý do.
+    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không đổi trạng thái. Quay lại bước 3 của luồng cơ bản.
   - from: 3
     actor: Khi được hỏi xác nhận khóa tài khoản, người dùng chọn "Hủy".
     system: Đóng hộp xác nhận, trạng thái tài khoản giữ nguyên. Use case kết thúc.

@@ -8,17 +8,17 @@
 | BR-2 | Một Học viên không đăng ký hai lớp có buổi **trùng giờ** |
 | BR-3 | Chỗ trong lớp được giữ từ lúc tạo đơn đến hết hạn đơn. Hết hạn mà chưa trả thì chỗ được nhả |
 | BR-4 | Đơn hết hạn sau **15 phút** (mặc định, cấu hình qua `payment.order_expiry_minutes`), không làm mới. Hết hạn thì khách phải đăng ký hoặc mua lại |
-| BR-5 | Hủy đăng ký lớp đã thanh toán trước khai giảng: nếu hủy trước mốc cấu hình (`policy.member_cancel_refund_hours`, mặc định **24 giờ**, cho phép cấu hình 0–168 giờ trước buổi đầu tiên) thì chuyển `AWAITING_REFUND` để hoàn 100% thủ công; nếu hủy sát giờ hơn mốc cấu hình thì vẫn nhả ghế nhưng **không hoàn tiền**. Vắng mặt không được bù. Ngoài ra chỉ hoàn tiền khi trung tâm hủy lớp (BR-6) hoặc khi đơn ở trạng thái "Cần xử lý" (FR-3.6) |
+| BR-5 | Hủy đăng ký lớp đã thanh toán trước khai giảng: nếu hủy trước mốc cấu hình (`policy.member_cancel_refund_hours`, mặc định **24 giờ**, cho phép cấu hình 0–168 giờ trước buổi đầu tiên) thì chuyển `AWAITING_REFUND` để hoàn 100% thủ công; nếu hủy sát giờ hơn mốc cấu hình thì vẫn nhả ghế nhưng **không hoàn tiền**. Vắng mặt không được bù. Ngoài ra chỉ hoàn tiền khi trung tâm hủy lớp (BR-6), khi đơn ở trạng thái "Cần xử lý" hoặc khi có giao dịch "Trả trùng" (FR-3.6) |
 | BR-6 | Trung tâm hủy lớp thì mỗi Học viên đã thanh toán chọn hoàn tiền hoặc chuyển lớp khác. Lớp mới giá bằng hoặc thấp hơn giá trị đã công nhận: chuyển miễn phí, không hoàn chênh. Giá cao hơn: trả thêm chênh lệch. Quá hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định **7 ngày**, cho phép cấu hình 1–30 ngày) chưa chọn thì Quản lý quyết định. Nếu đăng ký đã chuyển lớp sau đó tiếp tục bị hủy hoặc Học viên hủy trước hạn hoàn tiền (BR-5), giá trị được công nhận để tính chênh lệch chuyển tiếp hoặc hoàn tiền là giá trị nhỏ hơn giữa tổng tiền đã thực nhận trên cả chuỗi chuyển lớp và giá lớp hiện tại (lớp miễn phí 0đ có giá trị công nhận bằng 0, không hoàn) |
-| BR-7 | Chỗ trong lớp chỉ được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy, trung tâm hủy lớp, hoặc Quản lý tăng sĩ số. Chỗ đã nhả mở lại cho bất kỳ ai đăng ký trước |
+| BR-7 | Chỗ trong lớp được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy hoặc nhân viên hủy hộ, giải phóng chỗ giữ của đơn chênh lệch khác, hoặc trung tâm hủy lớp. Ngoài ra Quản lý có thể tăng sức chứa bằng cách tăng sĩ số lớp. Chỗ trống chỉ mở lại cho bất kỳ ai đăng ký trước khi lớp vẫn ở trạng thái `Mở đăng ký` và thỏa điều kiện (hủy cả lớp không mở lại đăng ký) |
 | BR-8 | Biên nhận đã phát hành không sửa, không xóa |
 | BR-9 | Mỗi Học viên chỉ có **một lớp của cùng một môn** ở trạng thái đang học hoặc sắp học. Khác môn thì học song song được |
 | BR-10 | Khi **mua** gói, tổng thời hạn gói còn lại (kể cả gói nối tiếp) không quá **180 ngày**. Cộng bù ngày (FR-1.16) không bị giới hạn này |
 | BR-11 | Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn |
 | BR-12 | Điểm danh và kết quả buổi học bị **chốt** sau 23:59 ngày diễn ra buổi. Học viên chưa được đánh dấu tính là Vắng. Sau hạn chốt chỉ Quản lý sửa |
 | BR-13 | Lượt vào chỉ để ghi nhận và thống kê, không chặn ai, không ảnh hưởng gói |
-| BR-14 | Sĩ số lớp và số người đã đăng ký của mỗi buổi **không vượt sức chứa phòng** của buổi đó |
-| BR-15 | Lớp chỉ được xếp vào phòng có **môn phù hợp** với môn của khóa |
+| BR-14 | Sĩ số lớp và số người đã đăng ký của mỗi buổi **không vượt sức chứa phòng** của buổi đó (ngoại lệ khi đổi phòng bật cờ khẩn cấp tại UC30/UC25/UC26: được vượt sức chứa tối đa của lớp nhưng vẫn phải đủ chứa số học viên đã đăng ký) |
+| BR-15 | Lớp chỉ được xếp vào phòng có **môn phù hợp** với môn của khóa (ngoại lệ khi đổi phòng bật cờ khẩn cấp tại UC30/UC25/UC26) |
 
 {{BANG:Danh sách quy tắc nghiệp vụ}}
 
@@ -32,7 +32,7 @@
 | Đổi Huấn luyện viên, gán dạy thay | Không giới hạn, vì học viên không mất buổi |
 | Đặt chặn phòng | Không giới hạn. Nếu trùng buổi đã có thì áp quy định hủy hoặc đổi buổi ở trên |
 | Lớp đã khai giảng | Không hủy cả lớp, chỉ hủy hoặc đổi từng buổi |
-| Ngoại lệ khẩn cấp | Quản lý vượt được các giới hạn trên khi bật cờ "khẩn cấp" và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên |
+| Ngoại lệ khẩn cấp | Khi bật cờ "khẩn cấp" và nhập lý do, Quản lý được vượt các giới hạn sau: (1) mốc báo trước 48 giờ khi hủy lớp **chưa khai giảng** (UC32); (2) mốc báo trước 12 giờ, điều kiện môn phù hợp (BR-15) và sức chứa tối đa của lớp (BR-14, nhưng vẫn đủ chứa số học viên đã đăng ký) khi đổi phòng/đổi giờ/hủy một buổi (UC30, UC25, UC26). Cờ khẩn cấp **không vượt** quy định cấm hủy lớp đã khai giảng, không vượt trùng phòng, trùng Huấn luyện viên và phòng đang bị chặn. Mọi thao tác đều ghi nhật ký và thông báo ngay cho học viên |
 
 {{BANG:Giờ quy định cho thao tác của Quản lý}}
 
@@ -122,8 +122,8 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Khóa học | `Hoạt động ⇄ Ngừng mở` |
 | Lớp | `Nháp → Mở đăng ký → Đang diễn ra → Kết thúc`, hoặc `Mở đăng ký → Đã hủy`. Lớp `Nháp` xóa được |
 | Buổi học | `Đã lên lịch → Hoàn thành`, hoặc `Đã lên lịch → Đã hủy` |
-| Đăng ký lớp | `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy đơn chưa trả hoặc hủy lớp đã trả sát giờ hơn mốc cấu hình `policy.member_cancel_refund_hours`, mặc định 24 giờ trước buổi đầu). Hủy lớp đã trả trước mốc cấu hình: `Đã đăng ký → Chờ hoàn tiền → Đã hoàn`. Tiền về trễ mà lớp còn chỗ: `Hết hạn → Đã đăng ký`. Khi trung tâm hủy lớp: `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá thời hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày): `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
-| Đơn thanh toán | `Chờ thanh toán → Đã thanh toán`, hoặc `→ Hết hạn`, hoặc `→ Đã hủy`. Tiền về trễ: `Hết hạn → Đã thanh toán` (gói, hoặc lớp còn chỗ) hoặc `Hết hạn → Cần xử lý → Đã xử lý` (lớp hết chỗ). Số tiền nhận không khớp đơn: `Chờ thanh toán → Cần xử lý`. Tiền về cho đơn đã hủy: `Đã hủy → Cần xử lý`. Mục cần xử lý được giải quyết: `Cần xử lý → Đã xử lý` (chấp nhận, chuyển lớp hoặc hoàn tiền). Giao dịch trả trùng không đổi trạng thái đơn, chỉ đánh dấu giao dịch "Trả trùng" |
+| Đăng ký lớp | Lớp có phí: `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy đơn chưa trả). Lớp miễn phí (0đ): tạo thẳng `Đã đăng ký` không qua đơn thanh toán. Hủy trước khai giảng: sát giờ hơn mốc cấu hình `policy.member_cancel_refund_hours` (mặc định 24 giờ) hoặc lớp miễn phí 0đ chuyển `Đã đăng ký → Đã hủy` (không hoàn tiền); trước mốc cấu hình với lớp có phí chuyển `Đã đăng ký → Chờ hoàn tiền → Đã hoàn`. Tiền về trễ cho đơn hết hạn chỉ khôi phục `Hết hạn → Đã đăng ký` khi số tiền khớp và thỏa toàn bộ điều kiện FR-3.6(a) (đăng ký `Đã hủy` không được khôi phục). Khi trung tâm hủy lớp: lớp miễn phí chuyển `Đã đăng ký → Đã hủy` (không hoàn); lớp có phí chuyển `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá thời hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày): `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
+| Đơn thanh toán | `Chờ thanh toán → Đã thanh toán`, hoặc `→ Hết hạn`, hoặc `→ Đã hủy`. Tiền về trễ: `Hết hạn → Đã thanh toán` (đơn gói thành viên, hoặc đơn lớp thỏa toàn bộ điều kiện FR-3.6(a), với đơn chênh lệch còn yêu cầu đăng ký nguồn đang `Chờ chọn`/`Chờ xử lý`) hoặc `Hết hạn → Cần xử lý → Đã xử lý` (khi không đủ điều kiện). Số tiền nhận không khớp đơn: `Chờ thanh toán → Cần xử lý`. Tiền về cho đơn đã hủy: `Đã hủy → Cần xử lý` (đăng ký đã hủy giữ nguyên `Đã hủy`). Mục cần xử lý được giải quyết: `Cần xử lý → Đã xử lý` (chấp nhận, chuyển lớp hoặc hoàn tiền). Giao dịch trả trùng không đổi trạng thái đơn, chỉ đánh dấu giao dịch "Trả trùng" |
 | Phòng | `Hoạt động ⇄ Ngừng sử dụng` |
 | Chặn phòng | `Có hiệu lực → Đã hủy` |
 | Phiếu hỗ trợ | `Mới → Đang xử lý → Đã xong` (cho phép `Mới → Đã xong` trực tiếp khi đã có ít nhất một phản hồi) |
@@ -169,7 +169,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 | Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi Email. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
 | Phân quyền, cấu hình | Đổi quyền của vai trò, khôi phục mặc định. Đổi giá trị cấu hình |
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, thiết bị, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
-| Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân thực hiện |
+| Thanh toán | Thu tiền mặt. Xử lý đơn "Cần xử lý". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân hoặc Quản lý thực hiện (ghi rõ người thao tác và học viên được hỗ trợ) |
 | Đào tạo | Sửa điểm danh hoặc kết quả sau hạn chốt |
 | AI | Tạo gợi ý AI (`AI_RECOMMENDATION_CREATED`) và áp dụng gợi ý AI vào kế hoạch (`AI_RECOMMENDATION_APPLIED`), không lưu PII |
 
@@ -186,10 +186,10 @@ Bộ lập lịch chạy các tác vụ sau. Tần suất là giá trị đề x
 | Chuyển trạng thái lớp và buổi | Mỗi phút | Đóng đăng ký khi buổi đầu bắt đầu. Lớp sang `Đang diễn ra`, `Kết thúc`. Buổi sang `Hoàn thành` khi kết thúc |
 | Chốt điểm danh | Mỗi phút (theo giờ chốt) | Khi quá `training.attendance_cutoff_time` (mặc định 23:59 ngày diễn ra buổi), học viên chưa đánh dấu được tính là Vắng, khóa sửa với Huấn luyện viên và Lễ tân |
 | Kích hoạt và hết hạn gói | Hằng ngày, 00:05 | Gói `Chờ hiệu lực` đến ngày bắt đầu chuyển `Đang hiệu lực`. Gói quá ngày hết hạn chuyển `Hết hạn` |
-| Nhắc gói sắp hết hạn | Hằng ngày, 08:00 | Gửi nhắc cho gói còn 7 ngày và chưa có gói nối tiếp |
-| Nhắc buổi học | 5 phút | Gửi nhắc cho các buổi bắt đầu sau khoảng 2 giờ |
-| Cảnh báo thiếu sĩ số | Mỗi giờ | Cảnh báo Quản lý cho lớp còn 48 giờ trước buổi đầu mà chưa đủ sĩ số tối thiểu |
-| Mời và đóng đánh giá | Hằng ngày | Mời đánh giá lớp vừa kết thúc. Đóng đánh giá sau 14 ngày |
+| Nhắc gói sắp hết hạn | Hằng ngày, 08:00 | Gửi nhắc cho gói còn trong ngưỡng cấu hình (`membership.expiry_reminder_days`, mặc định 7 ngày) và chưa có gói nối tiếp |
+| Nhắc buổi học | 5 phút | Gửi nhắc cho các buổi bắt đầu sau khoảng cấu hình (`class.session_reminder_hours`, mặc định 2 giờ) |
+| Cảnh báo thiếu sĩ số | Mỗi giờ | Cảnh báo Quản lý cho lớp còn trong ngưỡng cấu hình (`class.min_capacity_warning_hours`, mặc định 48 giờ) trước buổi đầu mà chưa đủ sĩ số tối thiểu |
+| Mời và đóng đánh giá | Hằng ngày | Mời đánh giá lớp vừa kết thúc. Đóng đánh giá sau thời hạn cấu hình (`training.review_window_days`, mặc định 14 ngày) |
 | Hạn chọn phương án khi lớp bị hủy | Hằng ngày | Đăng ký `Chờ chọn` quá thời hạn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày) chuyển `Chờ xử lý` |
 | Gửi thông báo | Liên tục | Gửi email theo hàng đợi, thử lại khi lỗi |
 

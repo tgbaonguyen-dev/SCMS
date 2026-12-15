@@ -10,7 +10,7 @@ pre:
 post:
   - "Thành công: mỗi học viên có đăng ký hợp lệ của lớp có trạng thái điểm danh cho buổi đó, kèm người ghi và thời điểm ghi. Sửa sau hạn chốt được ghi nhật ký."
   - "Thất bại: điểm danh của buổi giữ nguyên như trước."
-refs: FR-4.1, FR-4.2, FR-2.21, BR-12, NFR-16
+refs: FR-4.1, FR-4.2, FR-4.11, FR-2.21, BR-12, NFR-16
 main:
   - actor: Mở "Lịch dạy" (Huấn luyện viên) hoặc lịch toàn trung tâm (Lễ tân), chọn buổi học và chọn "Điểm danh".
     system: Kiểm tra quyền và phạm vi. Huấn luyện viên phải phụ trách lớp hoặc dạy thay buổi đó. Lễ tân phải có quyền `attendance.on_behalf`.
@@ -52,7 +52,7 @@ exc:
     system: Khi Huấn luyện viên hoặc Lễ tân mở điểm danh, buổi đã qua hạn chốt. Hiển thị điểm danh ở chế độ chỉ xem kèm "Đã quá hạn chốt, liên hệ Quản lý để sửa". Use case kết thúc.
   - from: 2
     actor: Khi sửa điểm danh sau hạn chốt, Quản lý bỏ trống lý do hoặc nhập dưới 5 ký tự.
-    system: Báo lỗi tại trường lý do, không lưu. Quản lý nhập lại lý do.
+    system: Báo lỗi tại trường lý do, không lưu. Quay lại bước 2 của luồng cơ bản.
 rules:
   - Chỉ học viên có đăng ký hợp lệ (đăng ký Đã đăng ký) có trong danh sách điểm danh (FR-4.1).
   - Ghi hoặc sửa từ lúc buổi bắt đầu đến 23:59 ngày diễn ra buổi. Sau đó chỉ Quản lý sửa và phải ghi nhật ký (BR-12).

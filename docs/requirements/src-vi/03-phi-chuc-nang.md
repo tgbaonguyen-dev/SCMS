@@ -40,7 +40,7 @@
 | Mã | Yêu cầu |
 |---|---|
 | NFR-19 | Với 50 người dùng đồng thời trong môi trường demo, 95% yêu cầu thông thường phản hồi dưới 2 giây |
-| NFR-20 | Đơn được cập nhật sang "Đã thanh toán" trong vòng 10 giây sau khi nhận webhook |
+| NFR-20 | Trong vòng 10 giây kể từ khi nhận webhook hợp lệ của giao dịch mới đủ điều kiện hoàn tất, đơn được cập nhật sang "Đã thanh toán" (webhook gửi lại cùng giao dịch không tạo thêm khoản thu; giao dịch mới trả trùng xử lý theo FR-3.6(c)) |
 
 {{BANG:Yêu cầu về hiệu năng}}
 

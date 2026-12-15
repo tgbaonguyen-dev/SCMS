@@ -49,10 +49,13 @@ alt:
   - from: 5
     actor: Ở trang chi tiết phòng, Quản lý chọn một dòng thiết bị và chọn "Bỏ khỏi phòng".
     system: Hỏi xác nhận. Sau khi xác nhận, xóa dòng thiết bị khỏi phòng và ghi nhật ký. Thiết bị vẫn còn trong danh mục. Use case kết thúc.
+  - from: 1
+    actor: Trong danh mục thiết bị, Quản lý chọn một thiết bị và chọn "Xóa thiết bị".
+    system: Hỏi xác nhận và kiểm tra thiết bị không còn gán trong phòng tập nào và chưa có phiếu hỗ trợ báo hỏng liên quan. Hợp lệ thì xóa mềm thiết bị, ghi nhật ký và ẩn khỏi danh mục; nếu còn gắn phòng hoặc có phiếu liên quan thì báo lỗi xung đột (409) và không xóa. Use case kết thúc.
 exc:
   - from: 1
     actor: Khi thêm hoặc sửa thiết bị trong danh mục, Quản lý nhập tên trùng với thiết bị đã có.
-    system: Báo "Tên thiết bị đã tồn tại", không lưu. Quản lý nhập lại tên.
+    system: Báo "Tên thiết bị đã tồn tại", không lưu. Quay lại bước 1 của luồng cơ bản.
   - from: 2
     actor: Khi được hỏi xác nhận ngừng sử dụng phòng hoặc bỏ thiết bị khỏi phòng, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận. Dữ liệu giữ nguyên. Use case kết thúc.
@@ -82,8 +85,8 @@ rules:
   - Số đang hỏng không vượt số lượng tổng của thiết bị trong phòng (FR-2.24).
   - Chỉ Quản lý sửa phòng và thiết bị. Mọi vai trò đã đăng nhập xem được thiết bị của phòng (FR-2.24).
   - Báo hỏng thiết bị đi qua phiếu hỗ trợ loại Cơ sở vật chất (UC17). Hỏng cần sửa lâu thì Quản lý chặn phòng loại Bảo trì (UC25).
-  - Phòng không bị xóa, chỉ chuyển Ngừng sử dụng, theo vòng đời Hoạt động ⇄ Ngừng sử dụng.
-  - Mọi thao tác thêm, sửa, ngừng sử dụng, sử dụng lại phòng, thêm hoặc sửa thiết bị trong danh mục, thêm, sửa hoặc bỏ thiết bị khỏi phòng đều được ghi nhật ký (mục {{REF:nhat-ky}}).
+  - Phòng không bị xóa, chỉ chuyển Ngừng sử dụng, theo vòng đời Hoạt động ⇄ Ngừng sử dụng. Thiết bị trong danh mục chỉ được xóa mềm khi không còn gán trong phòng tập nào và chưa có phiếu báo hỏng liên quan (FR-2.24).
+  - Mọi thao tác thêm, sửa, ngừng sử dụng, sử dụng lại phòng, thêm, sửa hoặc xóa mềm thiết bị trong danh mục, thêm, sửa hoặc bỏ thiết bị khỏi phòng đều được ghi nhật ký (mục {{REF:nhat-ky}}).
 data:
   - [Tên phòng, "", Có, "1–150 ký tự, duy nhất, không phân biệt hoa thường", Hồ bơi 1]
   - [Loại phòng, Phân loại để lọc và hiển thị, Có, 1–150 ký tự, Hồ bơi trong nhà]

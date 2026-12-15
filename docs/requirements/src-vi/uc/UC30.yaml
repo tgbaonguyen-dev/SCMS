@@ -56,7 +56,7 @@ exc:
     system: Báo lỗi yêu cầu dùng chức năng "Hủy cả lớp" (UC32) và không hủy buổi này. Use case kết thúc.
   - from: 1
     actor: Khi hủy buổi hoặc bật cờ khẩn cấp, Quản lý bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự". Không lưu, Quản lý nhập lại.
+    system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự", không lưu. Quay lại bước 1 của luồng cơ bản.
 rules:
   - Khi đổi phòng, Quản lý tự chọn phòng mới. Hệ thống chỉ lọc và kiểm tra, không tự chọn hay gợi ý phòng (FR-2.3).
   - Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục {{REF:gio-quy-dinh}}).

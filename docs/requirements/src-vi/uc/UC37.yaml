@@ -2,11 +2,11 @@ id: UC37
 name: Xử lý thanh toán cần xử lý và hoàn tiền
 priority: Must Have
 actors: "Lễ tân (quyền `payment.resolve`, `refund.record`), Quản lý"
-summary: Lễ tân hoặc Quản lý xử lý các mục cần xử lý (đơn Cần xử lý và giao dịch Trả trùng) bằng một trong ba cách. Chấp nhận và hoàn tất đơn, chuyển sang lớp khác (chỉ đơn lớp), hoặc hoàn tiền ngoài hệ thống. Đồng thời ghi nhận hoàn tiền cho đăng ký Chờ hoàn tiền (trung tâm hủy lớp hoặc Học viên hủy lớp đã thanh toán trước mốc 24h) và tra cứu lịch sử hoàn tiền (`GET /api/refunds`).
+summary: Lễ tân hoặc Quản lý xử lý các mục cần xử lý (đơn Cần xử lý và giao dịch Trả trùng) theo đúng phương án áp dụng cho từng loại mục. Đồng thời ghi nhận hoàn tiền cho đăng ký Chờ hoàn tiền (trung tâm hủy lớp hoặc Học viên hủy lớp đã thanh toán trước mốc cấu hình `policy.member_cancel_refund_hours`, mặc định 24 giờ) và tra cứu lịch sử hoàn tiền (`GET /api/refunds`).
 trigger: Hệ thống thông báo có đơn Cần xử lý hoặc giao dịch Trả trùng, có đăng ký Chờ hoàn tiền (từ UC28 hoặc UC33), hoặc nhân sự mở lịch sử hoàn tiền.
 pre:
-  - Người thao tác đã đăng nhập. Lễ tân có quyền `payment.resolve` để xử lý mục cần xử lý, có quyền `refund.record` để ghi nhận hoàn tiền.
-  - Có ít nhất một đơn Cần xử lý, một giao dịch Trả trùng chưa xử lý, hoặc một đăng ký Chờ hoàn tiền.
+  - Người thao tác đã đăng nhập. Lễ tân có quyền `payment.resolve` để xử lý mục cần xử lý, có quyền `refund.record` để ghi nhận hoàn tiền hoặc xem lịch sử hoàn tiền.
+  - Khi xử lý một mục cần xử lý hoặc ghi nhận hoàn tiền, phải có ít nhất một mục tồn tương ứng (riêng tra cứu lịch sử hoàn tiền không yêu cầu còn mục tồn và được phép trả danh sách rỗng).
 post:
   - "Thành công: đơn Cần xử lý chuyển Đã xử lý, giao dịch Trả trùng được đánh dấu đã xử lý, hoặc đăng ký Chờ hoàn tiền chuyển Đã hoàn. Kèm cách xử lý, số tiền, mã tham chiếu (nếu hoàn tiền) và người xử lý. Thao tác được ghi nhật ký."
   - "Thất bại: đơn, giao dịch hoặc đăng ký giữ nguyên trạng thái, không có bản ghi hoàn tiền hay đăng ký mới nào được tạo."
@@ -35,8 +35,8 @@ alt:
     actor: Khi xử lý một đơn lớp Cần xử lý, khách muốn học lớp khác. Người thao tác chọn "Chuyển lớp" và chọn một lớp còn chỗ.
     system: Kiểm tra quyền `payment.resolve`. Kiểm tra lớp đang Mở đăng ký, còn chỗ (BR-14), không trùng giờ (BR-2), không trùng môn (BR-9). Lớp mới giá bằng hoặc thấp hơn số tiền đã nhận thì giữ chỗ, tạo đăng ký Đã đăng ký ở lớp mới, không hoàn chênh. Giá cao hơn thì giữ chỗ và tạo đơn chênh lệch có hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút), khách trả qua UC35 hoặc UC36. Đơn Cần xử lý chuyển Đã xử lý kèm cách xử lý Chuyển lớp và người xử lý khi đăng ký ở lớp mới Đã đăng ký. Đăng ký cũ giữ Hết hạn hoặc Đã hủy. Quay lại bước 6 của luồng cơ bản.
   - from: 2
-    actor: Trên màn hình "Cần xử lý", người thao tác chọn một đăng ký ở thẻ "Chờ hoàn tiền" (lớp bị trung tâm hủy hoặc Học viên hủy trước mốc 24h theo BR-5).
-    system: Kiểm tra quyền `refund.record`. Hiển thị lớp, số tiền đã trả và biểu mẫu như bước 3. Quay lại bước 4 của luồng cơ bản. Khi lưu, tạo bản ghi hoàn tiền, đăng ký chuyển Đã hoàn và ghi nhật ký "Ghi nhận hoàn tiền".
+    actor: Trên màn hình "Cần xử lý", người thao tác chọn một đăng ký ở thẻ "Chờ hoàn tiền" (lớp bị trung tâm hủy hoặc Học viên hủy trước mốc cấu hình `policy.member_cancel_refund_hours`, mặc định 24 giờ theo BR-5).
+    system: Kiểm tra quyền `refund.record`. Hiển thị lớp, số tiền đủ điều kiện hoàn và biểu mẫu như bước 3. Quay lại bước 4 của luồng cơ bản. Khi lưu, tạo bản ghi hoàn tiền, đăng ký chuyển Đã hoàn và ghi nhật ký "Ghi nhận hoàn tiền".
   - from: 1
     actor: Người thao tác có quyền `refund.record` (hoặc Quản lý) mở danh sách "Lịch sử hoàn tiền" (`GET /api/refunds`) và lọc theo khoảng ngày hoặc loại nguồn (`ORDER`, `PAYMENT`, `ENROLLMENT`).
     system: Hiển thị danh sách phân trang các khoản đã hoàn gồm loại nguồn, mã đơn/tên lớp, thành viên, số tiền hoàn, ngày chuyển khoản, mã tham chiếu, ghi chú và người ghi nhận. Use case kết thúc.
@@ -70,7 +70,7 @@ exc:
     system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết hạn mà chưa trả. Đơn chênh lệch chuyển Hết hạn, nhả chỗ ở lớp mới. Đơn Cần xử lý giữ nguyên. Quay lại bước 2 của luồng cơ bản.
 rules:
   - "Mục cần xử lý gồm đơn Cần xử lý (lớp hết chỗ khi tiền về trễ, đơn đã bị hủy, số tiền không khớp) và giao dịch Trả trùng (FR-3.6)."
-  - Mỗi mục được xử lý bằng một trong ba cách. Chấp nhận và hoàn tất đơn khi gói hoặc lớp còn áp dụng được. Chuyển sang lớp khác, chỉ cho đơn lớp. Hoàn tiền ngoài hệ thống (FR-3.6).
+  - "Phạm vi phương án theo loại mục (FR-3.6): đơn gói Cần xử lý chọn Chấp nhận và hoàn tất (nếu đủ điều kiện) hoặc Hoàn tiền; đơn lớp Cần xử lý có thêm phương án Chuyển lớp; giao dịch Trả trùng chỉ chọn Hoàn tiền khoản thừa (giữ nguyên đơn gốc); đăng ký Chờ hoàn tiền chỉ ghi nhận Hoàn tiền."
   - Chấp nhận đơn lớp phải kiểm tra lại lớp còn chỗ (BR-14), BR-2 và BR-9. Chấp nhận đơn gói thì tính lại ngày theo chuỗi gói lúc xử lý, không kiểm tra lại trần 180 ngày (FR-3.6).
   - Chuyển lớp từ đơn Cần xử lý áp quy tắc chênh lệch giá như BR-6. Mỗi khoản thanh toán gắn với đúng một đơn, không có số dư (BR-11).
   - "Hoàn tiền áp dụng cho: trung tâm hủy lớp (BR-6), Học viên/nhân sự hủy đăng ký lớp đã thanh toán trước mốc `policy.member_cancel_refund_hours` (BR-5), hoặc đơn ở trạng thái Cần xử lý / giao dịch Trả trùng (FR-3.6)."

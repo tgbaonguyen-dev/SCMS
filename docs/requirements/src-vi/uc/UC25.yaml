@@ -45,7 +45,7 @@ exc:
     system: Không lưu lần chặn. Quay lại bước 3 của luồng cơ bản với dữ liệu đã nhập.
   - from: 4
     actor: Khi xử lý buổi cần xử lý, Quản lý chọn đổi hoặc hủy một buổi còn dưới 12 giờ trước khi bắt đầu.
-    system: UC30 chặn thao tác, trừ khi Quản lý bật cờ khẩn cấp và nhập lý do. Buổi vẫn nằm trong danh sách "Buổi cần xử lý".
+    system: UC30 chặn thao tác, trừ khi Quản lý bật cờ khẩn cấp và nhập lý do. Buổi vẫn nằm trong danh sách "Buổi cần xử lý". Quay lại bước 4 của luồng cơ bản.
   - from: 1
     actor: Khi được hỏi xác nhận hủy chặn, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận. Lần chặn giữ nguyên. Use case kết thúc.

@@ -39,7 +39,7 @@ exc:
     system: Khi kiểm tra Huấn luyện viên mới, Huấn luyện viên đó trùng lịch ở một số buổi chưa diễn ra của lớp. Liệt kê các buổi trùng kèm lớp đang chiếm giờ đó. Không lưu. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: ""
-    system: Khi gán hoặc đổi Huấn luyện viên dạy thay, Huấn luyện viên được chọn trùng lịch ở buổi đó. Báo buổi trùng, không lưu. Quản lý chọn Huấn luyện viên khác.
+    system: Khi gán hoặc đổi Huấn luyện viên dạy thay, Huấn luyện viên được chọn trùng lịch ở buổi đó. Báo buổi trùng, không lưu. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Quản lý mở một lớp Nháp, Kết thúc hoặc Đã hủy.
     system: Không hiển thị nút "Đổi Huấn luyện viên". Lớp Nháp đổi Huấn luyện viên bằng cách sửa lớp (UC24). Use case kết thúc.

@@ -49,7 +49,7 @@ exc:
     system: Báo "Huấn luyện viên còn buổi chưa diễn ra" kèm danh sách buổi và liên kết đổi Huấn luyện viên, gán dạy thay (UC31). Không khóa. Use case kết thúc.
   - from: 1
     actor: Khi khóa tài khoản, Quản lý không nhập lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không khóa. Quản lý nhập lại lý do.
+    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không khóa. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Khi được hỏi xác nhận khóa tài khoản hoặc đặt lại mật khẩu, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận, tài khoản giữ nguyên. Use case kết thúc.

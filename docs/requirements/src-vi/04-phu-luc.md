@@ -27,12 +27,12 @@ Mỗi dòng yêu cầu của đề bài được ánh xạ tới yêu cầu ch�
 | Học viên | Xem lịch sử điểm danh và kết quả tập luyện | FR-4.10 | UC47 |
 | Học viên | Xem kế hoạch tập luyện và nhận xét của huấn luyện viên | FR-4.5, FR-4.10 | UC47 |
 | Học viên | Hỏi AI về lịch tập, bài tập, dịch vụ (Flow 6) | Ngoài phạm vi | — |
-| Học viên | Nhận thông báo về lịch học, thay đổi lịch, thời hạn gói | FR-1.13, FR-2.17, mục {{REF:thong-bao}} | — |
+| Học viên | Nhận thông báo về lịch học, thay đổi lịch, thời hạn gói | FR-1.13 (nhắc hạn gói), FR-2.17 (nhắc buổi học), mục {{REF:thong-bao}} (thay đổi lịch) | — |
 | Lễ tân | Tìm kiếm và xem thông tin thành viên | FR-1.11 | UC10 |
 | Lễ tân | Đăng ký thành viên mới tại quầy | FR-1.2 | UC09 |
 | Lễ tân | Quản lý đăng ký, gia hạn gói thành viên | FR-1.10, FR-1.12, FR-1.16 | UC15, UC16 |
 | Lễ tân | Kiểm tra trạng thái và thời hạn gói | FR-1.11 | UC10 |
-| Lễ tân | Điểm danh thành viên khi đến trung tâm | FR-1.17, FR-4.1 | UC10, UC42 |
+| Lễ tân | Điểm danh thành viên khi đến trung tâm | FR-1.17 (ghi nhận lượt vào trung tâm), FR-4.1 (điểm danh hộ buổi học) | UC10, UC42 |
 | Lễ tân | Đăng ký lớp hoặc hỗ trợ hủy lớp cho thành viên | FR-2.11, FR-2.12 | UC27, UC28 |
 | Lễ tân | Ghi nhận thanh toán và in, xuất hóa đơn | FR-3.3, FR-3.7, FR-3.8 | UC36, UC38 |
 | Lễ tân | Tiếp nhận và ghi nhận yêu cầu hỗ trợ | FR-1.14 | UC17 |
@@ -42,6 +42,8 @@ Mỗi dòng yêu cầu của đề bài được ánh xạ tới yêu cầu ch�
 Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên nhận thanh toán", vì hệ thống không phát hành hóa đơn điện tử theo Nghị định 123/2020/NĐ-CP. Đề bài dùng chữ "trình độ". Trong tài liệu này là cấp độ của khóa học, vì hệ thống không theo dõi trình độ từng học viên.
 
 # Phụ lục B – Danh mục cấu hình {.appendix #phu-luc-b}
+
+Quy ước: mọi con số gắn với khóa cấu hình trong bảng này (và khi được nhắc lại ở các chương khác) là **giá trị mặc định**; hệ thống áp dụng giá trị đang cấu hình tại UC41 (các quy tắc cố định không gắn khóa cấu hình vẫn giữ nguyên).
 
 | Nhóm | Cấu hình | Mặc định | Yêu cầu |
 |---|---|---|---|

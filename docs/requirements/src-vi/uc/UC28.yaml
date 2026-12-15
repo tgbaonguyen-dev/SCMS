@@ -17,7 +17,7 @@ main:
   - actor: ""
     system: "Hiển thị cảnh báo rõ chính sách hoàn tiền theo mốc cấu hình `policy.member_cancel_refund_hours` (mặc định 24 giờ trước buổi đầu): hủy trước mốc giờ sẽ chuyển Chờ hoàn tiền 100%, hủy sát giờ hơn mốc cấu hình không được hoàn tiền; kèm số tiền đã trả và hai nút \"Xác nhận hủy\", \"Quay lại\"."
   - actor: Chọn "Xác nhận hủy".
-    system: Nếu đăng ký đã thanh toán và còn ít nhất `policy.member_cancel_refund_hours` trước buổi đầu thì chuyển Chờ hoàn tiền (`AWAITING_REFUND`) để nhân sự hoàn 100% ở UC37; ngược lại (hủy sát giờ hoặc lớp 0đ) chuyển Đã hủy (`CANCELLED`). Nhả chỗ ngay. Biên nhận đã phát hành giữ nguyên (BR-8).
+    system: Nếu đăng ký lớp có thu phí và còn ít nhất `policy.member_cancel_refund_hours` trước buổi đầu thì chuyển Chờ hoàn tiền (`AWAITING_REFUND`) để nhân sự hoàn 100% ở UC37; ngược lại (hủy sát giờ hơn mốc cấu hình hoặc lớp miễn phí 0đ) chuyển Đã hủy (`CANCELLED`) và không tạo yêu cầu hoàn tiền. Nhả chỗ ngay. Biên nhận đã phát hành (nếu có) giữ nguyên (BR-8).
   - actor: ""
     system: Chỗ vừa nhả mở lại cho bất kỳ ai đăng ký trước (BR-7). Nếu Lễ tân hoặc Quản lý làm hộ thì ghi nhật ký. Báo "Đã hủy đăng ký".
 alt:
@@ -45,12 +45,12 @@ exc:
     system: Không thay đổi gì. Use case kết thúc.
 rules:
   - Hủy đơn chưa thanh toán làm được bất cứ lúc nào (FR-2.12).
-  - Hủy đăng ký đã thanh toán chỉ làm được trước khi buổi đầu bắt đầu (FR-2.12, BR-5). Hủy trước `policy.member_cancel_refund_hours` (mặc định 24 giờ) chuyển `AWAITING_REFUND` để hoàn 100%; hủy trong vòng dưới mốc giờ này hoặc lớp 0đ chuyển `CANCELLED` và không hoàn tiền.
+  - Hủy đăng ký ở trạng thái Đã đăng ký (bao gồm cả lớp có phí lẫn lớp miễn phí 0đ) chỉ làm được trước khi buổi đầu bắt đầu (FR-2.12, BR-5). Với lớp có phí, hủy trước `policy.member_cancel_refund_hours` (mặc định 24 giờ) chuyển `AWAITING_REFUND` để hoàn 100%; hủy trong vòng dưới mốc giờ này hoặc lớp miễn phí 0đ chuyển `CANCELLED` và không tạo yêu cầu hoàn tiền.
   - Hủy đăng ký đã thanh toán là thao tác không hoàn tác được, phải có bước xác nhận kèm cảnh báo (NFR-11).
   - Học viên tự hủy làm nhả chỗ. Chỗ nhả mở lại cho bất kỳ ai đăng ký trước (BR-7).
   - Biên nhận đã phát hành không sửa, không xóa khi hủy đăng ký (BR-8).
   - Tiền về sau khi đơn chưa trả đã bị hủy thì đơn chuyển Cần xử lý, đăng ký không được khôi phục (FR-3.6, UC37).
-  - Lễ tân cần quyền `enrollment.cancel`. Hủy hộ do Lễ tân thực hiện được ghi nhật ký.
+  - Lễ tân cần quyền `enrollment.cancel`; Quản lý có sẵn quyền hủy hộ. Hủy hộ do Lễ tân hoặc Quản lý thực hiện đều được ghi nhật ký (ghi rõ người thao tác và học viên được hỗ trợ).
 data:
   - [Đăng ký, Đối tượng cần hủy, Có, "Đăng ký Chờ thanh toán hoặc Đã đăng ký", Bơi cơ bản – T12/2026]
   - [Xác nhận, Nút "Xác nhận hủy", Có, Người dùng chọn xác nhận ở hộp thoại cảnh báo, ""]

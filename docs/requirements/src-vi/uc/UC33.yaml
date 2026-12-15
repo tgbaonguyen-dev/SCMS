@@ -30,10 +30,10 @@ alt:
     system: Chuyển đăng ký sang Chờ hoàn tiền. Báo "Trung tâm sẽ liên hệ để hoàn tiền". Lễ tân hoặc Quản lý chuyển khoản ngoài hệ thống và ghi nhận ở UC37. Nếu Lễ tân làm hộ thì ghi nhật ký. Use case kết thúc.
   - from: 5
     actor: Người dùng xác nhận chuyển sang một lớp đích có giá cao hơn giá trị đã công nhận.
-    system: Trong một giao dịch, giữ chỗ ở lớp đích, tạo đăng ký Chờ thanh toán và đơn cho phần chênh lệch, hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút). Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Chuyển sang UC35 để trả bằng QR.
+    system: Trong một giao dịch, giữ chỗ ở lớp đích, tạo đăng ký Chờ thanh toán và đơn cho phần chênh lệch, hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút). Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý), không tạo song song hai đơn đang chờ. Chuyển sang UC35 để trả bằng QR; sau khi thanh toán thành công thì quay lại bước 6 của luồng cơ bản (nếu không thanh toán thì use case kết thúc khi đơn hết hạn).
   - from: 5
     actor: Khi chuyển sang lớp đắt hơn tại quầy, Lễ tân làm hộ và khách muốn trả phần chênh lệch bằng tiền mặt.
-    system: Chuyển sang UC36 thay cho UC35.
+    system: Chuyển sang UC36 thay cho UC35; khi thu tiền mặt thành công thì quay lại bước 6 của luồng cơ bản.
   - from: 5
     actor: ""
     system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch được thanh toán. Đăng ký mới chuyển Đã đăng ký, đăng ký cũ chuyển Đã chuyển lớp, phát hành biên nhận, thông báo thanh toán thành công qua email và ứng dụng. Quay lại bước 6 của luồng cơ bản.
@@ -42,7 +42,7 @@ alt:
     system: Thực hiện như luồng cơ bản hoặc nhánh "Hoàn tiền". Thao tác của Lễ tân được ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: ""
-    system: Khi đăng ký Chờ chọn quá thời hạn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày) mà Học viên chưa chọn, Bộ lập lịch chuyển đăng ký sang Chờ xử lý (BR-6). Học viên không còn tự chọn được. Use case tiếp tục ở nhánh Quản lý xử lý đăng ký Chờ xử lý.
+    system: Khi đăng ký Chờ chọn quá thời hạn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày) mà Học viên chưa chọn, Bộ lập lịch chuyển đăng ký sang Chờ xử lý (BR-6). Học viên không còn tự chọn được (để Quản lý xử lý ở nhánh kế tiếp). Use case kết thúc.
   - from: 1
     actor: Khi đăng ký đã Chờ xử lý, Quản lý liên hệ khách ngoài hệ thống, mở đăng ký đó trên hồ sơ thành viên và chọn "Chọn phương án".
     system: Hiển thị như bước 1 kèm nhãn "Chờ xử lý". Quản lý chọn "Hoàn tiền" thì đăng ký chuyển từ Chờ xử lý sang Chờ hoàn tiền, ghi nhận hoàn tiền ở UC37. Quản lý chọn "Chuyển lớp" thì làm như bước 2 đến bước 6 (lớp đắt hơn thì có đơn chênh lệch như nhánh trả chênh lệch), khi hoàn tất đăng ký chuyển từ Chờ xử lý sang Đã chuyển lớp. Ghi nhật ký. Quay lại bước 2 của luồng cơ bản.
@@ -67,7 +67,7 @@ exc:
     system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết thời hạn cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút) mà chưa trả. Đơn và đăng ký mới chuyển Hết hạn, nhả chỗ ở lớp đích. Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Quay lại bước 1 của luồng cơ bản nếu còn hạn chọn.
   - from: 5
     actor: ""
-    system: Sau khi đơn chênh lệch đã chuyển Hết hạn, tiền chuyển khoản mới về. Xử lý như tiền về trễ ở UC35 (FR-3.6). Số tiền khớp, lớp đích còn chỗ và đăng ký cũ còn Chờ chọn hoặc Chờ xử lý thì hoàn tất chuyển lớp như khi đơn chênh lệch được thanh toán. Ngược lại đơn chuyển Cần xử lý (UC37), đăng ký mới giữ Hết hạn, không giữ chỗ. Use case kết thúc.
+    system: Sau khi đơn chênh lệch đã chuyển Hết hạn, tiền chuyển khoản mới về. Xử lý như tiền về trễ ở UC35 (FR-3.6). Chỉ tự hoàn tất chuyển lớp nếu số tiền khớp, lớp đích thỏa toàn bộ điều kiện FR-3.6(a) và đăng ký cũ còn Chờ chọn hoặc Chờ xử lý (nếu khách đã tạo đơn chênh lệch khác đang chờ thì tự hủy đơn chờ đó và nhả ghế tương ứng). Ngược lại đơn chuyển Cần xử lý (UC37), đăng ký mới giữ Hết hạn, không giữ chỗ. Use case kết thúc.
   - from: 5
     actor: Ở màn hình tóm tắt chuyển lớp, người dùng chọn "Quay lại" thay vì "Xác nhận chuyển".
     system: Không giữ chỗ, không thay đổi gì. Quay lại bước 2 của luồng cơ bản.

@@ -34,7 +34,7 @@ exc:
     system: API trả lỗi 403, báo "Bạn không có quyền xem biên nhận này". Use case kết thúc.
   - from: 2
     actor: Khi hủy hoặc điều chỉnh biên nhận, người thao tác bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo lỗi tại trường lý do, không tạo bản ghi. Người thao tác nhập lại lý do.
+    system: Báo lỗi tại trường lý do, không tạo bản ghi. Quay lại bước 2 của luồng cơ bản.
   - from: 2
     actor: Người thao tác chọn hủy một biên nhận đã có bản hủy.
     system: Báo "Biên nhận đã được hủy trước đó", không tạo bản ghi mới. Use case kết thúc.

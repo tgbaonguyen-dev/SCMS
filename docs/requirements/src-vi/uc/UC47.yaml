@@ -36,7 +36,7 @@ alt:
     system: Khi Học viên mở một mục Điểm danh, Kế hoạch, Kết quả, Nhận xét hoặc Tin của Huấn luyện viên, mục đó chưa có dữ liệu. Hiển thị "Chưa có dữ liệu" cho mục đó. Học viên chọn mục khác như các bước 4 đến 7 của luồng cơ bản.
 exc:
   - from: 2
-    actor: Học viên mở lớp mà mình không có đăng ký có đăng ký hợp lệ (ví dụ qua đường dẫn).
+    actor: Học viên mở lớp mà mình không có đăng ký hợp lệ (ví dụ qua đường dẫn).
     system: API trả lỗi 403, báo "Bạn không có quyền xem lớp này". Use case kết thúc.
   - from: 1
     actor: ""

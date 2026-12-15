@@ -47,7 +47,7 @@ rules:
   - Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc (FR-4.12).
   - Đánh giá mở trong 14 ngày sau khi lớp kết thúc. Bộ lập lịch đóng đánh giá khi hết hạn.
   - Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh (quyền `review.view_own`) khi đạt tối thiểu `training.coach_rating_min_reviews` lượt đánh giá (mặc định 3); dưới ngưỡng này hệ thống ẩn cả điểm trung bình lẫn nhận xét để bảo vệ ẩn danh học viên. Quản lý xem chi tiết.
-  - Điểm Huấn luyện viên hiện trên hồ sơ công khai khi có ít nhất 3 lượt đánh giá (FR-1.19).
+  - Điểm Huấn luyện viên hiện trên hồ sơ công khai khi có ít nhất ngưỡng đánh giá tối thiểu theo cấu hình (`training.coach_rating_min_reviews`, mặc định 3 lượt) (FR-1.19).
 data:
   - [Sao cho lớp, "", Có, Số nguyên 1–5, "5"]
   - [Sao cho Huấn luyện viên, "", Có, Số nguyên 1–5, "4"]

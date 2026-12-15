@@ -2,7 +2,7 @@ id: UC34
 name: Xem lịch dạy
 priority: Must Have
 actors: Huấn luyện viên
-summary: Huấn luyện viên xem các buổi mình dạy theo tuần hoặc tháng, gồm cả buổi dạy thay, và danh sách học viên đã thanh toán của từng lớp. Huấn luyện viên luôn chỉ xem lịch dạy của chính mình để bảo vệ thông tin lớp và học viên khác.
+summary: Huấn luyện viên xem các buổi mình dạy theo tuần hoặc tháng, gồm cả buổi dạy thay, và danh sách học viên có đăng ký ở trạng thái Đã đăng ký (kể cả lớp miễn phí 0đ) của từng lớp. Huấn luyện viên luôn chỉ xem lịch dạy của chính mình để bảo vệ thông tin lớp và học viên khác.
 trigger: Huấn luyện viên mở "Lịch dạy", hoặc chạm vào thông báo đổi buổi, đổi Huấn luyện viên, dạy thay.
 pre:
   - Huấn luyện viên đã đăng nhập.
@@ -35,7 +35,7 @@ exc:
     system: Báo "Bạn không có quyền xem lớp này" (lỗi 403). Quay lại bước 1 của luồng cơ bản.
 rules:
   - Huấn luyện viên luôn xem được lịch dạy của mình, gồm buổi dạy thay, và danh sách học viên lớp mình (FR-2.23).
-  - Danh sách chỉ gồm học viên đã thanh toán. Đăng ký Chờ thanh toán không hiển thị.
+  - Danh sách chỉ gồm học viên có đăng ký ở trạng thái Đã đăng ký (kể cả lớp miễn phí 0đ). Đăng ký Chờ thanh toán không hiển thị.
   - Huấn luyện viên dạy thay chỉ thao tác trên buổi được gán (FR-2.21).
   - Huấn luyện viên chỉ xem được các buổi mình phụ trách hoặc dạy thay (không xem lịch hay danh sách học viên của lớp do Huấn luyện viên khác dạy). Quyền `schedule.view_all` chỉ áp dụng cho Lễ tân/Quản lý.
   - Ghi chú chấn thương chỉ hiện với quyền `injury.view`, cho Huấn luyện viên phụ trách, và cho Huấn luyện viên dạy thay trong ngày dạy (FR-4.8, NFR-21).
