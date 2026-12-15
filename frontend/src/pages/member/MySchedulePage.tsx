@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -31,7 +31,9 @@ import { formatCoachLabel, formatMmSs } from '@/utils/format'
 
 export interface MySchedulePageProps {
   initialTab?: 'week' | 'month' | 'list' | 'pending'
-  onNavigate: (path: string, state?: Record<string, string>) => void
+  /** `?sessionId=` of the session-reminder link: opens that session's detail once the schedule has loaded. */
+  sessionId?: string
+  onNavigate: (path: string, state?: Record<string, string>, options?: { replace?: boolean }) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
 
@@ -113,6 +115,7 @@ function PendingOrderRow({ order, onPay, onCancel }: PendingOrderRowProps) {
  */
 export function MySchedulePage({
   initialTab = 'week',
+  sessionId: linkedSessionId,
   onNavigate,
   onLoggedOut,
 }: MySchedulePageProps) {
@@ -142,6 +145,32 @@ export function MySchedulePage({
   >([])
   const cancelInFlight = useRef(false)
   const [cancelBusy, setCancelBusy] = useState(false)
+  const notFoundLinkRef = useRef<string | null>(null)
+
+  // Wait for a successful read of the member's schedule before resolving the reminder.
+  const linkedSession = linkedSessionId && scheduleStatus === 'ready'
+    ? sessions.find((item) => item.id === linkedSessionId)
+    : undefined
+
+  useEffect(() => {
+    if (!linkedSessionId) {
+      notFoundLinkRef.current = null
+      return
+    }
+    if (scheduleStatus !== 'ready' || linkedSession || notFoundLinkRef.current === linkedSessionId) return
+    notFoundLinkRef.current = linkedSessionId
+    showToast({
+      variant: 'error',
+      title: 'Không mở được buổi học',
+      description: 'Không tìm thấy buổi học này trong lịch của bạn hoặc bạn không có quyền xem.',
+    })
+    onNavigate(ROUTES.MEMBER.SCHEDULE, {}, { replace: true })
+  }, [linkedSessionId, linkedSession, scheduleStatus, showToast, onNavigate])
+
+  const closeSessionDetail = () => {
+    setSelectedSessionId(null)
+    if (linkedSessionId) onNavigate(ROUTES.MEMBER.SCHEDULE, {}, { replace: true })
+  }
 
   const todayVnIso = useMemo(() => getTodayVietnamIso(), [])
   const currentMondayIso = useMemo(() => getMondayOfIsoDate(todayVnIso), [todayVnIso])
@@ -216,9 +245,9 @@ export function MySchedulePage({
     [sessions],
   )
 
-  const selectedSession: MemberClassSession | undefined = selectedSessionId
-    ? sessions.find((s) => s.id === selectedSessionId)
-    : undefined
+  const selectedSession: MemberClassSession | undefined = linkedSessionId
+    ? linkedSession
+    : sessions.find((s) => s.id === selectedSessionId)
 
   const handleCancelOrder = async (orderId: string) => {
     const res = await cancelPendingOrder(orderId)
@@ -721,7 +750,7 @@ export function MySchedulePage({
         <ManagementDialog
           compact
           title={selectedSession.className}
-          onClose={() => setSelectedSessionId(null)}
+          onClose={closeSessionDetail}
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -804,7 +833,7 @@ export function MySchedulePage({
                 variant="secondary"
                 onClick={() => {
                   const classId = selectedSession.classId
-                  setSelectedSessionId(null)
+                  closeSessionDetail()
                   onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId })
                 }}
               >
@@ -815,7 +844,7 @@ export function MySchedulePage({
                 variant="primary"
                 onClick={() => {
                   const classId = selectedSession.classId
-                  setSelectedSessionId(null)
+                  closeSessionDetail()
                   onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId })
                 }}
               >
