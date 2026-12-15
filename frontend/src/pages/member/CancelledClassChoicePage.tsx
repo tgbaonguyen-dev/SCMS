@@ -233,7 +233,7 @@ export function CancelledClassChoicePage({
         showToast({
           variant: 'info',
           title: `Đã tạo đơn chênh lệch ${result.data.order.orderCode}`,
-          description: `Thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trong 15 phút để hoàn tất chuyển lớp.`,
+          description: `Thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trước khi đơn chênh lệch hết hạn để hoàn tất chuyển lớp.`,
         })
         onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.order.id })
         return
@@ -621,7 +621,7 @@ export function CancelledClassChoicePage({
                           <span className="whitespace-nowrap font-semibold tabular-nums text-brand-orange">
                             +{formatVnd(priceDifference)}
                           </span>
-                          . Đơn chênh lệch có hiệu lực 15 phút.
+                          . Đơn chênh lệch có thời hạn riêng, hiển thị trên đơn sau khi tạo.
                         </>
                       ) : (
                         <>
@@ -641,7 +641,7 @@ export function CancelledClassChoicePage({
                       <p className="font-sans text-[13px] font-medium text-text-primary">
                         Xác nhận chuyển sang lớp <strong>{selectedTarget.name}</strong>
                         {priceDifference > 0
-                          ? ` và thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trong 15 phút`
+                          ? ` và thanh toán thêm ${formatVnd(priceDifference)} qua VietQR trước khi đơn chênh lệch hết hạn`
                           : ' (miễn phí, không hoàn phần chênh lệch nếu thấp hơn)'}
                         ? Lựa chọn này không thể hoàn tác.
                       </p>

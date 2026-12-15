@@ -22,6 +22,8 @@ import {
   mapPublicClassDtoToUi,
 } from '@/features/scheduling/api/schedulingApi'
 import type { OpenClassItem } from '@/features/scheduling/types/scheduling.types'
+import { cancelRefundPolicyLines, cancelRefundSummary } from '@/features/policy/centerPolicy'
+import { useRefundCutoffHours } from '@/features/policy/hooks/useRefundCutoffHours'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
@@ -74,6 +76,8 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   const { session, isAuthenticated } = useAuth()
   const { openClasses, enrollments, bookClass } = useMemberPortal()
   const { showToast } = useToast()
+  // Only a signed-in Manager can read the live refund cutoff; for everyone else it stays undefined (neutral wording).
+  const refundCutoffHours = useRefundCutoffHours()
 
   const isMember = isAuthenticated && session?.user.role === USER_ROLE.Member
   const isStaff = isAuthenticated && session?.user.role !== USER_ROLE.Member
@@ -276,7 +280,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         showToast({
           variant: 'info',
           title: `Đã tạo đơn ${result.data.order.orderCode}`,
-          description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
+          description: 'Hoàn tất thanh toán VietQR trước thời điểm hết hạn hiển thị trên đơn để giữ chỗ chính thức.',
         })
         onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.order.id })
       }
@@ -874,8 +878,16 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                 Không cần mua gói thành viên.{' '}
                 {cls.priceVnd === 0
                   ? 'Lớp 0 ₫ được xác nhận ghi danh ngay.'
-                  : 'Giữ chỗ 15 phút khi thanh toán. Không hoàn tiền nếu tự hủy.'}
+                  : 'Chỗ được giữ đến khi đơn hết hạn (đồng hồ đếm ngược hiển thị trên đơn thanh toán).'}
               </p>
+              <div data-testid="class-refund-policy" className="font-sans text-[12px] leading-[1.55] text-text-muted">
+                <p className="font-semibold text-text-secondary">Chính sách hủy và hoàn tiền</p>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {cancelRefundPolicyLines(refundCutoffHours).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </SpotlightCard>
         </aside>
@@ -914,7 +926,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
               {cls.priceVnd === 0
                 ? 'Bạn sẽ được ghi danh chính thức ngay sau khi xác nhận.'
-                : 'Hệ thống sẽ tạo đơn thanh toán giữ chỗ trong 15 phút. Lưu ý: không hoàn tiền khi học viên tự hủy sau khi đã thanh toán.'}
+                : `Hệ thống sẽ tạo đơn thanh toán giữ chỗ; thời hạn hiển thị trên đơn. ${cancelRefundSummary(refundCutoffHours)}`}
             </p>
 
             <div className="flex items-center justify-end gap-[10px] border-t border-border-divider pt-[12px]">

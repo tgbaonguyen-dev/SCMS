@@ -205,8 +205,8 @@ export function MembershipPlanCards({
 
       {showPolicyNote && (
         <p className="font-sans text-[13px] text-text-muted">
-          Mọi gói đều cho phép mua nối tiếp cộng dồn tối đa {capDays} ngày, không tự động gia hạn và
-          xuất biên nhận ngay khi thanh toán.
+          Mọi gói đều cho phép mua nối tiếp cộng dồn trong mức trần trung tâm cấu hình (mặc định {capDays} ngày),
+          không tự động gia hạn và xuất biên nhận ngay khi thanh toán.
         </p>
       )}
     </div>

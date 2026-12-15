@@ -27,6 +27,7 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
+import { LATE_OR_WRONG_TRANSFER_NOTE, MEMBERSHIP_NO_REFUND_NOTE } from '@/features/policy/centerPolicy'
 import { formatVnd } from '@/utils/currency'
 
 export interface BuyMembershipConfirmPageProps {
@@ -196,7 +197,7 @@ function CheckoutScreen({
       showToast({
         variant: 'info',
         title: `Đã tạo đơn ${result.data.orderCode}`,
-        description: 'Vui lòng quét mã VietQR trong vòng 15 phút để kích hoạt gói.',
+        description: 'Vui lòng quét mã VietQR trước khi đơn hết hạn (đồng hồ đếm ngược hiển thị trên đơn) để kích hoạt gói.',
       })
       onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
     } finally {
@@ -427,8 +428,9 @@ function CheckoutScreen({
                         VietQR (NAPAS 24/7)
                       </p>
                       <p className="mt-1 font-sans text-[13px] leading-[1.55] text-text-secondary">
-                        Quét mã bằng ứng dụng ngân hàng. Đơn giữ hiệu lực 15 phút và tự động kích
-                        hoạt khi nhận giao dịch.
+                        Quét mã bằng ứng dụng ngân hàng. Đơn có thời hạn riêng, hiển thị bằng đồng hồ đếm ngược
+                        sau khi tạo, và tự động kích hoạt khi nhận giao dịch đúng số tiền.
+                        {` ${LATE_OR_WRONG_TRANSFER_NOTE}`}
                       </p>
                     </div>
                   ) : (
@@ -439,7 +441,11 @@ function CheckoutScreen({
                     />
                   )}
                   <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
-                    Gói thành viên không hoàn tiền sau khi thanh toán và không tự động gia hạn.
+                    {MEMBERSHIP_NO_REFUND_NOTE}
+                  </p>
+                  <p data-testid="membership-cap-note" className="font-sans text-[12px] leading-[1.5] text-text-muted">
+                    {`Khi mua, tổng thời hạn còn lại (kể cả gói nối tiếp) tối đa ${preview.capDays} ngày theo cấu hình hiện hành. `}
+                    Cộng bù ngày do trung tâm thực hiện không bị giới hạn này.
                   </p>
                 </div>
 

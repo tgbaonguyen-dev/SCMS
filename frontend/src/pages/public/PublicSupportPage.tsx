@@ -5,6 +5,11 @@ import { AthleticPageHero } from '@/components/ui/motion/ScrollCraft'
 import { SpotlightCard } from '@/components/ui/motion/SpotlightCard'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
+import {
+  cancelRefundPolicyLines,
+  LATE_OR_WRONG_TRANSFER_NOTE,
+} from '@/features/policy/centerPolicy'
+import { useRefundCutoffHours } from '@/features/policy/hooks/useRefundCutoffHours'
 import { useAuth } from '@/hooks/useAuth'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
 
@@ -12,28 +17,30 @@ export interface PublicSupportPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
 }
 
-const SUPPORT_TOPICS = [
-  {
-    tag: 'THANH TOÁN VIETQR',
-    title: 'Chuyển khoản quá hạn 15 phút hoặc sai nội dung',
-    body: 'Hệ thống tự động đối soát. Nếu lớp còn chỗ, đơn vẫn được hoàn tất; nếu hết chỗ hoặc lệch số tiền, đơn chuyển sang trạng thái "Cần xử lý" để Lễ tân liên hệ hoàn tiền 100% hoặc chuyển lớp.',
-  },
-  {
-    tag: 'LỚP HỌC & LỊCH TẬP',
-    title: 'Chính sách hủy đăng ký lớp & lớp bị trung tâm hủy',
-    body: 'Học viên tự hủy trước ngày khai giảng sẽ nhả chỗ ngay và không hoàn tiền. Khi trung tâm hủy lớp, học viên được chọn Hoàn tiền 100% hoặc Chuyển sang lớp khác trong 7 ngày.',
-  },
-  {
-    tag: 'TÀI KHOẢN & EMAIL OTP',
-    title: 'Kích hoạt tài khoản đăng ký tại quầy hoặc đổi Email',
-    body: 'Nếu bạn đăng ký trực tiếp tại quầy lễ tân, chọn "Kích hoạt tài khoản" để nhận mã OTP 6 chữ số qua Email và đặt mật khẩu cá nhân.',
-  },
-  {
-    tag: 'CƠ SỞ VẬT CHẤT',
-    title: 'Báo hỏng thiết bị phòng tập',
-    body: 'Học viên có thể gửi phiếu hỗ trợ loại "Cơ sở vật chất" kèm tên phòng và thiết bị trong Cổng Học viên để bộ phận kỹ thuật kiểm tra và sửa chữa.',
-  },
-] as const
+function supportTopics(cutoffHours?: number) {
+  return [
+    {
+      tag: 'THANH TOÁN VIETQR',
+      title: 'Chuyển khoản trễ, sai số tiền hoặc sai nội dung',
+      body: LATE_OR_WRONG_TRANSFER_NOTE,
+    },
+    {
+      tag: 'LỚP HỌC & LỊCH TẬP',
+      title: 'Chính sách hủy đăng ký lớp & lớp bị trung tâm hủy',
+      body: `${cancelRefundPolicyLines(cutoffHours).join(' ')} Khi trung tâm hủy lớp, học viên đã thanh toán được chọn hoàn tiền 100% hoặc chuyển sang lớp khác trong thời hạn do trung tâm cấu hình (mặc định 7 ngày).`,
+    },
+    {
+      tag: 'TÀI KHOẢN & EMAIL OTP',
+      title: 'Kích hoạt tài khoản đăng ký tại quầy hoặc đổi Email',
+      body: 'Nếu bạn đăng ký trực tiếp tại quầy lễ tân, chọn "Kích hoạt tài khoản" để nhận mã OTP 6 chữ số qua Email và đặt mật khẩu cá nhân.',
+    },
+    {
+      tag: 'CƠ SỞ VẬT CHẤT',
+      title: 'Báo hỏng thiết bị phòng tập',
+      body: 'Học viên có thể gửi phiếu hỗ trợ loại "Cơ sở vật chất" kèm tên phòng và thiết bị trong Cổng Học viên để bộ phận kỹ thuật kiểm tra và sửa chữa.',
+    },
+  ] as const
+}
 
 /**
  * Screen: Hỗ trợ công khai | Figma: 03 · Website Screens (25:123)
@@ -44,6 +51,8 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
   const isSupportQueueStaff =
     role === USER_ROLE.Receptionist || role === USER_ROLE.Manager
   const isCoach = role === USER_ROLE.Coach
+  // Only a signed-in Manager can read the live cutoff; everyone else sees the neutral wording.
+  const topics = supportTopics(useRefundCutoffHours())
 
   return (
     <PublicLayout activeNav="support" onNavigate={onNavigate}>
@@ -58,7 +67,7 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
       <section className="px-6 py-[64px] lg:px-[80px]">
         <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-stretch gap-[24px] lg:grid-cols-[1fr_380px]">
           <div className="grid auto-rows-fr grid-cols-1 gap-[18px] sm:grid-cols-2">
-            {SUPPORT_TOPICS.map((topic, idx) => (
+            {topics.map((topic, idx) => (
               <motion.div
                 key={topic.title}
                 initial={{ opacity: 0, y: 10 }}

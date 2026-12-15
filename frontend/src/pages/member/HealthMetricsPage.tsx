@@ -16,6 +16,8 @@ import {
   type BackendMeasurementMethod,
   type SaveBodyMeasurementRequestDto,
 } from '@/features/training/api/trainingApi'
+import { CenterPolicyModal } from '@/features/policy/components/CenterPolicyModal'
+import { HEALTH_PRIVACY_SCOPE, MEDICAL_DISCLAIMER } from '@/features/policy/centerPolicy'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -288,6 +290,7 @@ function mapDtoToRecord(
 export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPageProps) {
   const { session } = useAuth()
   const { showToast } = useToast()
+  const [policyOpen, setPolicyOpen] = useState(false)
 
   const [records, setRecords] = useState<BodyMeasurementRecord[]>(() =>
     env.useMockApi ? INITIAL_MEASUREMENTS : [],
@@ -726,6 +729,30 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
+      <aside
+        data-testid="health-disclaimer"
+        aria-label="Miễn trừ y tế và quyền riêng tư"
+        className="mb-4 flex flex-col gap-1.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 font-sans text-[12.5px] leading-[1.6] text-text-secondary"
+      >
+        <p>
+          <strong className="text-text-primary">Miễn trừ y tế. </strong>
+          {MEDICAL_DISCLAIMER}
+        </p>
+        <p>
+          <strong className="text-text-primary">Quyền riêng tư. </strong>
+          {HEALTH_PRIVACY_SCOPE}{' '}
+          <button
+            type="button"
+            onClick={() => setPolicyOpen(true)}
+            aria-haspopup="dialog"
+            className="cursor-pointer text-brand-orange underline underline-offset-2"
+          >
+            Xem quy định và chính sách
+          </button>
+        </p>
+      </aside>
+      <CenterPolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
+
       {/* Unified Hairline Telemetry Strip */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}

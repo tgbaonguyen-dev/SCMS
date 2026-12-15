@@ -73,7 +73,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
         id: key,
         tag: `ĐƠN CHỜ THANH TOÁN · ${order.orderCode}`,
         title: `${order.itemName} (${formatVnd(order.amountVnd)})`,
-        description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
+        description: 'Hoàn tất thanh toán VietQR trước khi đơn hết hạn để giữ chỗ chính thức.',
         ctaLabel: 'THANH TOÁN QR',
         ctaVariant: 'primary',
         onAction: () => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: order.id }),
