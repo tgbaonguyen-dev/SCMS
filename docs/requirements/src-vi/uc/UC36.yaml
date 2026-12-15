@@ -36,7 +36,7 @@ alt:
     system: Khi đơn đã được thu tiền mặt, tiền QR khách chuyển trước đó cho cùng đơn mới về. Đơn giữ nguyên Đã thanh toán bằng tiền mặt, không phát hành thêm biên nhận. Giao dịch QR được đánh dấu Trả trùng và vào danh sách cần xử lý (UC35, FR-3.6). Thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
 exc:
   - from: 1
-    actor: Lễ tân hoặc Quản lý mở một đơn đã Hết hạn, Đã hủy, Cần xử lý hoặc Đã thanh toán để thu tiền mặt.
+    actor: Lễ tân hoặc Quản lý mở một đơn đã Hết hạn, Đã hủy, Chờ đối soát hoặc Đã thanh toán để thu tiền mặt.
     system: Báo "Đơn không còn chờ thanh toán" kèm trạng thái hiện tại. Use case kết thúc.
   - from: 2
     actor: Khi thu tiền mặt, Lễ tân nhập số tiền khách đưa nhỏ hơn số phải thu hoặc sai định dạng.

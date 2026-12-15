@@ -10,7 +10,7 @@ pre:
   - Danh mục có ít nhất một gói Đang bán.
 post:
   - "Thành công: đơn Đã thanh toán. Gói Đang hiệu lực hoặc Chờ hiệu lực, biên nhận được phát hành, Học viên nhận thông báo qua email và ứng dụng."
-  - "Thất bại: không có gói mới nào có hiệu lực. Đơn (nếu đã tạo) ở trạng thái Hết hạn, Đã hủy hoặc Cần xử lý. Gói gắn với đơn chuyển Đã hủy."
+  - "Thất bại: không có gói mới nào có hiệu lực. Đơn (nếu đã tạo) ở trạng thái Hết hạn, Đã hủy hoặc Chờ đối soát. Gói gắn với đơn chuyển Đã hủy."
 refs: FR-1.5, FR-1.10, FR-1.12, FR-3.1, FR-3.3, FR-3.6, FR-3.7, BR-1, BR-4, BR-10, BR-11
 main:
   - actor: Chọn "Mua gói" hoặc "Bán gói".
@@ -53,10 +53,10 @@ exc:
     system: Đơn chuyển Đã hủy, QR bị hủy, gói gắn với đơn chuyển Đã hủy. Use case kết thúc.
   - from: 6
     actor: ""
-    system: Khi đơn đã bị hủy, tiền chuyển khoản của đơn đó mới về. Hệ thống không kích hoạt gói, gói giữ Đã hủy. Đơn chuyển từ Đã hủy sang Cần xử lý, thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
+    system: Khi đơn đã bị hủy, tiền chuyển khoản của đơn đó mới về. Hệ thống không kích hoạt gói, gói giữ Đã hủy. Đơn chuyển từ Đã hủy sang Chờ đối soát, thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
   - from: 6
     actor: ""
-    system: Khi chờ thanh toán hoặc sau khi đơn hết hạn, số tiền nhận không khớp số tiền của đơn. Hệ thống không kích hoạt gói. Đơn chuyển Cần xử lý, gói gắn với đơn chuyển Đã hủy. Thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
+    system: Khi chờ thanh toán hoặc sau khi đơn hết hạn, số tiền nhận không khớp số tiền của đơn. Hệ thống không kích hoạt gói. Đơn chuyển Chờ đối soát, gói gắn với đơn chuyển Đã hủy. Thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
   - from: 6
     actor: ""
     system: Khi đơn đã thanh toán (ví dụ Lễ tân đã thu tiền mặt), tiền QR của cùng đơn vẫn về. Đơn và gói giữ nguyên. Giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý, thông báo cho Quản lý và Lễ tân qua ứng dụng. Xử lý tiếp ở UC37. Use case kết thúc.
@@ -67,7 +67,7 @@ rules:
   - Tổng thời gian từ hôm nay đến ngày hết hạn cuối cùng không vượt trần cấu hình (mặc định 180 ngày) khi mua (BR-10).
   - Đơn có hạn 15 phút, không làm mới (BR-4). Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).
   - Mỗi Học viên chỉ có một đơn mua gói Chờ thanh toán tại một thời điểm, để hai đơn không cùng nối tiếp một ngày hết hạn rồi vượt trần cấu hình.
-  - Đơn hết hạn hoặc bị hủy thì gói gắn với đơn chuyển Đã hủy (vòng đời gói). Tiền về trễ đúng số tiền sau khi đơn hết hạn thì tự hoàn tất, gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần cấu hình. Tiền về khi đơn đã bị hủy, hoặc số tiền không khớp, thì đơn chuyển Cần xử lý. Đơn đã thanh toán mà nhận thêm giao dịch thì giao dịch là Trả trùng (FR-3.6, UC37).
+  - Đơn hết hạn hoặc bị hủy thì gói gắn với đơn chuyển Đã hủy (vòng đời gói). Tiền về trễ đúng số tiền sau khi đơn hết hạn thì tự hoàn tất, gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần cấu hình. Tiền về khi đơn đã bị hủy, hoặc số tiền không khớp, thì đơn chuyển Chờ đối soát. Đơn đã thanh toán mà nhận thêm giao dịch thì giao dịch là Trả trùng (FR-3.6, UC37).
   - Chỉ Lễ tân thu được tiền mặt. Học viên chỉ trả bằng QR (FR-1.10, FR-3.3).
   - Giá của đơn lấy theo giá gói tại thời điểm tạo đơn.
   - Thanh toán thành công thì phát hành biên nhận (FR-3.7) và thông báo Học viên qua email và ứng dụng.

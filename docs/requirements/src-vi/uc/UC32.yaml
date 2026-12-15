@@ -58,7 +58,7 @@ exc:
     system: Khi hủy lớp, webhook thanh toán hoặc thao tác thu tiền mặt của một đơn được ghi nhận trước khi giao dịch hủy khóa đơn đó. Đăng ký đó được tính là đã trả và chuyển Chờ chọn ở bước 5. Quay lại bước 5 của luồng cơ bản.
   - from: 4
     actor: ""
-    system: Sau khi lớp bị hủy, tiền chuyển khoản của một đơn đã bị hủy theo lớp mới về (FR-3.6). Đơn chuyển từ Đã hủy sang Cần xử lý. Đăng ký giữ Đã hủy, không chuyển Chờ chọn. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+    system: Sau khi lớp bị hủy, tiền chuyển khoản của một đơn đã bị hủy theo lớp mới về (FR-3.6). Đơn chuyển từ Đã hủy sang Chờ đối soát. Đăng ký giữ Đã hủy, không chuyển Chờ chọn. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
 rules:
   - Chỉ hủy cả lớp khi lớp chưa khai giảng và còn ít nhất thời hạn báo trước theo cấu hình (mặc định 48 giờ trước buổi đầu, mục {{REF:gio-quy-dinh}}).
   - Quản lý vượt giới hạn thời hạn báo trước khi bật cờ khẩn cấp và nhập lý do (vẫn chỉ áp dụng khi lớp chưa khai giảng). Ghi nhật ký và thông báo ngay cho học viên.
@@ -68,7 +68,7 @@ rules:
   - Hủy lớp là thao tác không hoàn tác được, phải có bước xác nhận (NFR-11). Lý do bắt buộc, 5–500 ký tự.
   - Thông báo hủy lớp gửi học viên và Huấn luyện viên qua email và ứng dụng.
   - Hủy lớp được ghi nhật ký kèm cờ khẩn cấp và lý do.
-  - Tiền về cho đơn đã bị hủy theo lớp thì đơn chuyển Cần xử lý, đăng ký giữ Đã hủy (FR-3.6, UC37).
+  - Tiền về cho đơn đã bị hủy theo lớp thì đơn chuyển Chờ đối soát, đăng ký giữ Đã hủy (FR-3.6, UC37).
 data:
   - [Lý do, Lý do hủy lớp, Có, 5–500 ký tự, Không đủ sĩ số tối thiểu]
   - [Cờ khẩn cấp, Vượt giới hạn 48 giờ, Không, Bật hoặc tắt, Tắt]

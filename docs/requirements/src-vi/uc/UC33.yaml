@@ -67,7 +67,7 @@ exc:
     system: Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết thời hạn cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút) mà chưa trả. Đơn và đăng ký mới chuyển Hết hạn, nhả chỗ ở lớp đích. Đăng ký cũ vẫn Chờ chọn (hoặc Chờ xử lý). Quay lại bước 1 của luồng cơ bản nếu còn hạn chọn.
   - from: 5
     actor: ""
-    system: Sau khi đơn chênh lệch đã chuyển Hết hạn, tiền chuyển khoản mới về. Xử lý như tiền về trễ ở UC35 (FR-3.6). Chỉ tự hoàn tất chuyển lớp nếu số tiền khớp, lớp đích thỏa toàn bộ điều kiện FR-3.6(a) và đăng ký cũ còn Chờ chọn hoặc Chờ xử lý (nếu khách đã tạo đơn chênh lệch khác đang chờ thì tự hủy đơn chờ đó và nhả ghế tương ứng). Ngược lại đơn chuyển Cần xử lý (UC37), đăng ký mới giữ Hết hạn, không giữ chỗ. Use case kết thúc.
+    system: Sau khi đơn chênh lệch đã chuyển Hết hạn, tiền chuyển khoản mới về. Xử lý như tiền về trễ ở UC35 (FR-3.6). Chỉ tự hoàn tất chuyển lớp nếu số tiền khớp, lớp đích thỏa toàn bộ điều kiện FR-3.6(a) và đăng ký cũ còn Chờ chọn hoặc Chờ xử lý (nếu khách đã tạo đơn chênh lệch khác đang chờ thì tự hủy đơn chờ đó và nhả ghế tương ứng). Ngược lại đơn chuyển Chờ đối soát (UC37), đăng ký mới giữ Hết hạn, không giữ chỗ. Use case kết thúc.
   - from: 5
     actor: Ở màn hình tóm tắt chuyển lớp, người dùng chọn "Quay lại" thay vì "Xác nhận chuyển".
     system: Không giữ chỗ, không thay đổi gì. Quay lại bước 2 của luồng cơ bản.

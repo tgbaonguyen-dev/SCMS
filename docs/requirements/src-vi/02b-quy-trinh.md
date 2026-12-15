@@ -60,7 +60,7 @@ Mỗi quy trình dưới đây gồm các bước chính dạng chữ và một 
 2. Khách quét QR và chuyển khoản.
 3. Dịch vụ thanh toán gọi webhook. Hệ thống kiểm tra chữ ký, kiểm tra giao dịch chưa được ghi nhận (idempotent); nếu là giao dịch mới đủ điều kiện hoàn tất thì chuyển đơn sang `Đã thanh toán`.
 4. Đơn quá hạn mà chưa nhận webhook: tác vụ đối soát hỏi lại dịch vụ thanh toán.
-5. Tiền về sau khi đơn hết hạn: gói thành viên tự hoàn tất; với đơn lớp chỉ khôi phục và tự hoàn tất nếu số tiền khớp và thỏa toàn bộ điều kiện FR-3.6(a) (đơn chênh lệch còn yêu cầu đăng ký nguồn đang `Chờ chọn` hoặc `Chờ xử lý`). Nếu không đủ điều kiện, đơn đã bị hủy, hoặc số tiền không khớp thì đơn chuyển `Cần xử lý` và không giữ chỗ. Đơn đã thanh toán mà nhận thêm giao dịch khác thì giao dịch đó được đánh dấu "Trả trùng". Nhân viên xử lý các mục này ở UC37.
+5. Tiền về sau khi đơn hết hạn: gói thành viên tự hoàn tất; với đơn lớp chỉ khôi phục và tự hoàn tất nếu số tiền khớp và thỏa toàn bộ điều kiện FR-3.6(a) (đơn chênh lệch còn yêu cầu đăng ký nguồn đang `Chờ chọn` hoặc `Chờ xử lý`). Nếu không đủ điều kiện, đơn đã bị hủy, hoặc số tiền không khớp thì đơn chuyển `Chờ đối soát` và không giữ chỗ. Đơn đã thanh toán mà nhận thêm giao dịch khác thì giao dịch đó được đánh dấu "Trả trùng". Nhân viên xử lý các mục này ở UC37.
 
 > **[Chỗ chèn hình]** Biểu đồ tuần tự hoặc hoạt động: Khách, Hệ thống, Dịch vụ thanh toán, Bộ lập lịch.
 

@@ -35,7 +35,7 @@ alt:
     actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự và chọn "Đặt lại mật khẩu".
     system: Hỏi xác nhận. Sinh mật khẩu tạm mới như bước 4 và 5, thu hồi mọi phiên của nhân sự đó, ghi nhật ký. Use case kết thúc.
   - from: 1
-    actor: Khi xem danh sách nhân sự, Quản lý chọn một Huấn luyện viên và chọn "Hồ sơ Huấn luyện viên".
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một Huấn luyện viên và chọn "Hồ sơ HLV".
     system: Chuyển sang UC18 để Quản lý sửa hồ sơ công khai của Huấn luyện viên. Use case kết thúc.
 exc:
   - from: 1
@@ -66,7 +66,7 @@ rules:
   - Không ai tự khóa được tài khoản của mình. Hệ thống luôn còn ít nhất một Quản lý hoạt động (FR-1.7).
   - Không khóa được Huấn luyện viên còn buổi chưa diễn ra, kể cả buổi dạy thay. Quản lý phải đổi Huấn luyện viên hoặc gán dạy thay trước (FR-1.7, FR-2.20, FR-2.21).
   - Khóa tài khoản và đặt lại mật khẩu thu hồi mọi phiên của người đó (NFR-14). Khóa có bước xác nhận (NFR-11).
-  - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Huấn luyện viên tự điền (FR-1.19).
+  - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Quản lý cập nhật (FR-1.19).
   - Mỗi tài khoản có đúng một vai trò. Vai trò và Email đăng nhập không sửa ở luồng "Sửa".
 data:
   - [Bộ môn được dạy thay, Chỉ dành cho Huấn luyện viên, Không, "Chọn các môn hoạt động, không trùng", Bơi lội]

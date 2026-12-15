@@ -4,6 +4,28 @@ Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên 
 
 ## Bàn giao nhánh `feat/manager-workflows` · 15/12/2026
 
+**Hồ sơ HLV (G03, UC18) · 16/12/2026** Chỉ Quản lý mở hồ sơ từ dòng HLV trong Quản lý nhân sự. API nội bộ dùng `GET/PUT /api/coaches/{id}/profile` và `GET /api/coaches/{id}/reviews/summary`. Ngừng trang C08 và quyền tự sửa cũ. Hồ sơ công khai UC19 và đánh giá lớp của HLV vẫn giữ nguyên.
+
+**Quản lý hội viên (G02)** hiển thị trạng thái gói và ngày hết hạn ở hai cột riêng. Khai báo PAR-Q+ chỉ hiển thị trong hồ sơ chi tiết.
+
+**Cập nhật dữ liệu** đã bỏ các nút Làm mới và Tải lại trên các cổng. Giữ thao tác Thử lại khi có lỗi đọc dữ liệu. Khi cấu hình có xung đột, chọn Hủy để bỏ bản nháp và nhận dữ liệu mới nhất.
+
+**Tổng quan Quản lý (G01)** đã bỏ thẻ Cần xử lý. Mục Sĩ số từng lớp chiếm trọn hàng và mở danh sách sĩ số từ `classOccupancy` của dashboard, phân trang 5 lớp và liên kết đến chi tiết lớp. Mục Sĩ số từng lớp lấy cùng dữ liệu hiện tại, không lọc theo 7/14/30 ngày. Xem tất cả mở cùng danh sách với thẻ sĩ số. Thẻ điểm danh mở báo cáo 30 ngày gần nhất, thẻ doanh thu và hai biểu đồ dùng cùng doanh thu thuần trong 7/14/30 ngày. Thẻ hiển thị thêm doanh thu hôm nay và mở báo cáo đúng kỳ. API doanh thu trả thêm netByOrderType và netByMethod, giữ nguyên các nhóm thu gộp cho báo cáo chi tiết.
+
+Thẻ gói đang hoạt động dùng số đơn gói đã ghi nhận thanh toán trong tháng, gồm cả gói chờ hiệu lực. Chọn thẻ để mở danh sách gói đang hiệu lực, 5 dòng mỗi trang qua `GET /api/reports/active-memberships?page=1`. Số màu cam mở danh sách gói mua trong tháng qua `GET /api/reports/purchased-memberships?page=1`. Cả hai danh sách chỉ dành cho Quản lý.
+
+**Đăng ký (A02)** có bước PAR-Q+ tùy chọn sau OTP. API `POST /api/auth/register/complete` nhận thêm `healthDeclaration` và `healthNote`, lưu cùng tài khoản và dùng chung quy tắc UC07. Cần chạy backend mới để lưu khai báo. Không cần migration.
+
+**Sức khỏe & Chỉ số (M13)** hiển thị chiều cao trên thẻ riêng cạnh cân nặng. Năm thẻ chỉ hiện tên và giá trị. Trong lịch sử, chọn ngày đo để mở hoặc thu gọn danh sách chỉ số theo chiều dọc.
+
+**Nhập ngày** dùng `DatePicker` chung cho các trường chỉ có ngày. Người dùng có thể gõ 8 chữ số hoặc chọn trên lịch. Cả hai cách đều kiểm tra giới hạn ngày và trả về `YYYY-MM-DD`. Ô tìm kiếm Biên nhận co giãn theo chiều rộng còn lại của thanh lọc.
+
+**Phân trang bảng dữ liệu** áp dụng tối đa 5 dòng mỗi trang trên tất cả các cổng, gồm các bảng dạng lưới như Lịch sử gói (M04). Hiện số trang ngay cả khi chỉ có một trang dữ liệu. Dùng `MANAGEMENT_PAGE_SIZE` cho API phân trang và `PaginatedRows` cho bảng nhận đủ dữ liệu.
+
+**Lịch học của tôi (M07)** có các thẻ Tuần, Tháng, Danh sách và Đơn chờ thanh toán. Đã bỏ khối “Lớp học đã đăng ký” dưới lịch. Để hủy đăng ký trước khai giảng, chọn một buổi học của lớp rồi chọn “Hủy đăng ký lớp” (UC28).
+
+**Trang chủ Học viên (M01)** hiển thị gói thành viên, buổi học sắp tới và lịch tuần. Đã bỏ “Việc cần làm” và “Đơn chờ thanh toán” trên M01.
+
 **Đọc phần này trước khi nhận việc.** BE, FE, DB và [SRS 0.9](requirements/SRS-SCMS-VI.md) cùng nằm trên nhánh này. Các mục theo ngày bên dưới mô tả từng đợt triển khai. Đối với Q01–Q36, dùng bảng dưới đây để xác định phần đã làm và mục cần kiểm tra lại. Xem [toàn bộ thay đổi so với mốc dev lúc tách nhánh](https://github.com/tgbaonguyen-dev/SCMS/compare/fbff364...9b9c4c3).
 
 ### Chuẩn bị máy của thành viên tiếp nhận

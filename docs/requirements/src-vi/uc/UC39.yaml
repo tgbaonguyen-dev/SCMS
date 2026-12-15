@@ -14,10 +14,10 @@ main:
   - actor: Mở "Báo cáo".
     system:
       - Hiển thị màn hình tổng quan dạng thẻ số liệu, chỉ gồm các thẻ thuộc nhóm người dùng có quyền.
-      - "Thẻ Thành viên: số Học viên mới trong tháng, số gói Đang hiệu lực, số gói hết hạn trong 7 ngày tới, lượt vào hôm nay."
-      - "Thẻ Lớp: số lớp Mở đăng ký và Đang diễn ra, tỷ lệ lấp đầy trung bình."
-      - "Thẻ Doanh thu: doanh thu hôm nay, doanh thu tháng này, số đơn Cần xử lý."
-      - "Thẻ Điểm danh: tỷ lệ có mặt trung bình 30 ngày gần nhất."
+      - "Thẻ Gói đang hoạt động: số gói đang hiệu lực và số gói đã mua từ đầu tháng đến hôm nay, gồm cả gói chờ hiệu lực. Chọn số màu cam để xem danh sách gói đã mua trong tháng theo ngày thanh toán, mới nhất trước. Chọn phần còn lại của thẻ để xem gói đang hiệu lực. Mỗi danh sách hiển thị 5 dòng mỗi trang."
+      - "Thẻ Lớp: số lớp Mở đăng ký và Đang diễn ra, tỷ lệ lấp đầy trung bình. Chọn thẻ để xem sĩ số, sức chứa, tỷ lệ lấp đầy và trạng thái từng lớp. Chọn tên lớp để mở chi tiết."
+      - "Thẻ Doanh thu, biểu đồ theo ngày và nguồn doanh thu cùng hiển thị doanh thu thuần theo 7, 14 hoặc 30 ngày gần nhất, tính cả hôm nay. Khoản hoàn được trừ theo nguồn và phương thức thu gốc. Thẻ hiển thị thêm doanh thu thuần hôm nay và mở báo cáo doanh thu đúng kỳ đang chọn."
+      - "Thẻ Điểm danh: tỷ lệ có mặt trung bình 30 ngày gần nhất. Chọn thẻ để xem báo cáo điểm danh cùng kỳ."
   - actor: Chọn một nhóm báo cáo.
     system:
       - Hiển thị bộ lọc chung Từ ngày, Đến ngày. Mặc định từ ngày 1 của tháng hiện tại đến hôm nay.
