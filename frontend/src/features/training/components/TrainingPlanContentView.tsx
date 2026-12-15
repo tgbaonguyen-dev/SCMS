@@ -27,16 +27,38 @@ const CITATION_KEYWORD_RE =
 const TRAILING_DOSAGE_RE =
   /\s+(\d+(?:\s*[x×]\s*\d+(?:\s*(?:m|km|lần|giây|phút|hiệp|vòng|rep|reps))?|\s*(?:hiệp|set|sets|lần|rep|reps|giây|phút|vòng|lượt|m|km)(?:\s*[x×]\s*\d+(?:\s*(?:lần|giây|phút|m|rep|reps))?)?))\s*$/i
 
-function extractTrailingCitation(text: string): { body: string; citation?: string } {
+function extractTrailingCitation(
+  text: string,
+  options: { keywordOnly?: boolean } = {},
+): { body: string; citation?: string } {
   const match = text.match(/^(.*\S)\s+\(([^()]{12,})\)\s*\.?\s*$/)
   if (!match) return { body: text }
   const candidate = match[2].trim()
   if (DOSAGE_PAREN_RE.test(candidate)) return { body: text }
   const looksLikeCitation =
     CITATION_KEYWORD_RE.test(candidate) ||
-    (candidate.length >= 26 && /^[A-ZÀ-Ỹ]/.test(candidate) && /\s[-–—,:]\s/.test(candidate))
+    (!options.keywordOnly &&
+      candidate.length >= 26 &&
+      /^[A-ZÀ-Ỹ]/.test(candidate) &&
+      /\s[-–—,:]\s/.test(candidate))
   if (!looksLikeCitation) return { body: text }
   return { body: match[1].trim(), citation: candidate }
+}
+
+const DOSAGE_UNIT = 'hiệp|set|sets|lần|rep|reps|giây|sec|secs|s|phút|min|mins|giờ|m|km|vòng|lượt|buổi|tuần'
+/** A whole token that is nothing but a dosage: "30 phút", "3 x 12", "4x25m", "3 hiệp x 12 lần", "Nhẹ". */
+const PURE_DOSAGE_TOKEN_RE = new RegExp(
+  `^(?:\\d+(?:[.,]\\d+)?\\s*(?:${DOSAGE_UNIT})?(?:\\s*[x×]\\s*\\d+(?:[.,]\\d+)?\\s*(?:${DOSAGE_UNIT})?)*|nhẹ|trung bình|cao)$`,
+  'i',
+)
+
+/** Stricter than isMetadataTokenList: every token is only a dosage, so text such as "kỹ thuật (4x25m)" never qualifies. */
+function isPureDosageList(text: string): boolean {
+  const parts = text
+    .split(/\s*[·•|]\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  return parts.length > 0 && parts.length <= 4 && parts.every((p) => PURE_DOSAGE_TOKEN_RE.test(p))
 }
 
 function isMetadataTokenList(text: string): boolean {
@@ -55,21 +77,80 @@ function isMetadataTokenList(text: string): boolean {
   )
 }
 
-function parseSingleDisplayStep(rawLine: string, fallbackIndex: number): ParsedDisplayStep {
-  const { body: withoutCitation, citation } = extractTrailingCitation(rawLine.trim())
+type SeparatorKind = 'dash' | 'colon' | 'hyphen'
 
-  // Split header and instruction body on em-dash, en-dash, spaced hyphen, or colon.
-  let headerPart = withoutCitation
+/** First separator of `kind` that sits outside every pair of parentheses (or anywhere, when `ignoreParens`). */
+function findSeparator(
+  text: string,
+  kind: SeparatorKind,
+  ignoreParens: boolean,
+): { header: string; body: string } | null {
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (!ignoreParens) {
+      if (ch === '(') depth++
+      else if (ch === ')') depth = Math.max(0, depth - 1)
+      if (depth > 0) continue
+    }
+    const spaced = i > 0 && i < text.length - 1 && /\s/.test(text[i - 1]) && /\s/.test(text[i + 1])
+    const hit =
+      (kind === 'dash' && (ch === '—' || ch === '–') && spaced) ||
+      (kind === 'hyphen' && ch === '-' && spaced) ||
+      (kind === 'colon' && ch === ':' && i >= 2 && i <= 120 && i < text.length - 1 && /\s/.test(text[i + 1]))
+    if (!hit) continue
+    const header = text.slice(0, i).trim()
+    const body = text.slice(i + 1).trim()
+    if (!header || !body) continue
+    if (kind === 'hyphen') {
+      const trailingParenthetical = header.match(/\(([^()]*)\)$/)?.[1]
+      const hasDosageBeforeHyphen = trailingParenthetical &&
+        DOSAGE_PAREN_RE.test(trailingParenthetical) && isPureDosageList(trailingParenthetical)
+      if (!hasDosageBeforeHyphen && !isPureDosageList(body)) continue
+    }
+    return { header, body }
+  }
+  return null
+}
+
+/**
+ * Splits "name — description". The app writes an em dash (the coach editor and the AI apply format both do:
+ * "1. Name (3 x 12) — notes"), so a dash or colon outside parentheses wins. A plain spaced hyphen is also part of
+ * names ("Chống đẩy - Push-up"). A hyphen next to explicit dosage can also separate a legacy exercise description.
+ */
+function splitHeaderAndBody(text: string): { header: string; body: string } | null {
+  const hasUnbalancedParens = (text.match(/\(/g)?.length ?? 0) !== (text.match(/\)/g)?.length ?? 0)
+  for (const ignoreParens of hasUnbalancedParens ? [false, true] : [false]) {
+    const byDash = findSeparator(text, 'dash', ignoreParens) ?? findSeparator(text, 'colon', ignoreParens)
+    if (byDash) return byDash
+    const byHyphen = findSeparator(text, 'hyphen', ignoreParens)
+    if (byHyphen) return byHyphen
+  }
+  return null
+}
+
+function parseSingleDisplayStep(rawLine: string, fallbackIndex: number): ParsedDisplayStep {
+  // A trailing dash is what the AI apply format leaves behind when an exercise has no notes.
+  const line = rawLine.trim().replace(/\s+[—–]\s*$/, '')
+
+  let headerPart = line
   let descriptionPart: string | undefined
+  let citation: string | undefined
   const dosageChips: string[] = []
 
-  const sepMatch =
-    withoutCitation.match(/^(.*?)\s+[—–-]\s+(.+)$/) ??
-    withoutCitation.match(/^([^:]{2,120}?):\s+(.+)$/)
+  const sepMatch = splitHeaderAndBody(line)
+  if (!sepMatch) {
+    // No description: only an explicit source ("Guide", "Manual", ...) is a citation, never a part of the name.
+    const extracted = extractTrailingCitation(line, { keywordOnly: true })
+    headerPart = extracted.body
+    citation = extracted.citation
+  }
 
   if (sepMatch) {
-    headerPart = sepMatch[1].trim()
-    const rhs = sepMatch[2].trim()
+    headerPart = sepMatch.header
+    const extracted = extractTrailingCitation(sepMatch.body)
+    citation = extracted.citation
+    const rhs = extracted.body.trim()
     if (isMetadataTokenList(rhs)) {
       const tokens = rhs
         .split(/\s*[·•|]\s*/)
@@ -106,7 +187,8 @@ function parseSingleDisplayStep(rawLine: string, fallbackIndex: number): ParsedD
     }
   }
 
-  cleanedTitle = cleanedTitle.replace(/\s{2,}/g, ' ').trim()
+  // "Name () — notes" (AI apply format with empty sets/reps) leaves an empty pair of parentheses.
+  cleanedTitle = cleanedTitle.replace(/\s*\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim()
 
   // Extract unparenthesized trailing dosage (e.g. "Khởi động trên cạn 10 phút", "Đập chân 4x25m").
   if (dosageChips.length === 0) {
@@ -122,7 +204,7 @@ function parseSingleDisplayStep(rawLine: string, fallbackIndex: number): ParsedD
 
   return {
     index: fallbackIndex,
-    title: cleanedTitle || withoutCitation,
+    title: cleanedTitle || line,
     subtitle,
     dosageChips,
     description: descriptionPart,
@@ -248,7 +330,7 @@ export function TrainingPlanContentView({
                     {step.title}
                   </span>
                   {step.subtitle && (
-                    <span className="font-sans text-[12px] text-text-muted">{step.subtitle}</span>
+                    <span className="font-sans text-[12px] text-text-muted">({step.subtitle})</span>
                   )}
                   {step.dosageChips.map((chip, chipIdx) => (
                     <span
