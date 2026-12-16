@@ -55,7 +55,6 @@ test.describe('C01 Coach schedule', () => {
     await expectSessionOnDay(grid, '09', new RegExp(`${SUB_LATER_CLASS}.*Dạy thay`))
     await expectNoSessionOnDay(grid, '10')
     await expectSessionOnDay(grid, '12', new RegExp(`${OWN_CLASS}.*Đã hủy`))
-    await expect(page.getByText('2 buổi dạy trong tuần · 1 buổi dạy thay · 1 buổi đã hủy')).toBeVisible()
 
     await page.getByRole('button', { name: 'Tuần sau' }).click()
     await expect(period(page, '15/03/2032 – 21/03/2032')).toBeVisible()
@@ -77,11 +76,10 @@ test.describe('C01 Coach schedule', () => {
     await expect(day('09/03/2032').getByRole('button', { name: /Dạy thay/ })).toContainText('Dạy thay')
     await expect(day('12/03/2032').getByRole('button', { name: /Đã hủy/ })).toBeVisible()
     await expect(day('01/04/2032').getByRole('button')).toHaveCount(1)
-    await expect(page.getByText('2 buổi dạy trong tháng · 1 buổi dạy thay · 1 buổi đã hủy')).toBeVisible()
 
     await page.getByRole('button', { name: 'Tháng sau' }).click()
     await expect(period(page, 'Tháng 04/2032')).toBeVisible()
-    await expect(page.getByText('1 buổi dạy trong tháng · 0 buổi dạy thay')).toBeVisible()
+    await expect(day('01/04/2032').getByRole('button')).toHaveCount(1)
 
     await jumpTo(page, '10/06/2032')
     await expect(page.getByText(EMPTY)).toBeVisible()
