@@ -7,11 +7,29 @@ namespace SCMS.Business.Services.Payments;
 
 internal static class PayOsWebhook
 {
+    /// <summary>
+    /// Detects payOS's documented confirm-webhook connectivity probe so the endpoint returns 200 OK
+    /// as a strict no-op without weakening HMAC validation for real payment webhooks.
+    /// </summary>
+    internal static bool IsVerificationProbe(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("orderCode", out JsonElement orderCode) || orderCode.ValueKind != JsonValueKind.Number ||
+            !orderCode.TryGetInt64(out long code) || code != 123 ||
+            !data.TryGetProperty("description", out JsonElement description) || description.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        return string.Equals(description.GetString(), "VQRIO123", StringComparison.Ordinal);
+    }
+
     internal static bool TryRead(JsonElement payload, string checksumKey, out IncomingPayment? payment)
     {
         payment = null;
         if (string.IsNullOrEmpty(checksumKey) || payload.ValueKind != JsonValueKind.Object ||
-            !payload.TryGetProperty("success", out JsonElement success) || success.ValueKind != JsonValueKind.True ||
+            !IsSuccessfulEnvelope(payload) ||
             !payload.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object ||
             !payload.TryGetProperty("signature", out JsonElement signature) || signature.ValueKind != JsonValueKind.String ||
             !data.TryGetProperty("orderCode", out JsonElement orderCode) || orderCode.ValueKind != JsonValueKind.Number ||
@@ -90,9 +108,21 @@ internal static class PayOsWebhook
         return Convert.ToHexStringLower(digest);
     }
 
+    private static bool IsSuccessfulEnvelope(JsonElement payload)
+    {
+        if (payload.TryGetProperty("success", out JsonElement success))
+        {
+            return success.ValueKind == JsonValueKind.True;
+        }
+
+        return payload.TryGetProperty("code", out JsonElement code) &&
+            code.ValueKind == JsonValueKind.String &&
+            string.Equals(code.GetString(), "00", StringComparison.Ordinal);
+    }
+
     private static string SignatureValue(JsonElement value) => value.ValueKind switch
     {
-        JsonValueKind.String => value.GetString() ?? string.Empty,
+        JsonValueKind.String => value.GetString() is null or "null" or "undefined" ? string.Empty : value.GetString()!,
         JsonValueKind.Null => string.Empty,
         _ => value.GetRawText()
     };
