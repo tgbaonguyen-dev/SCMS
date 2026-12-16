@@ -1,4 +1,3 @@
-import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BarChart3,
@@ -7,10 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  MapPin,
   RefreshCw,
   Sparkles,
-  Users,
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -57,77 +54,6 @@ function toVnMinutes(dateIso: string, isoInstant?: string | null): number | null
   const dayStartMs = Date.parse(`${dateIso}T00:00:00+07:00`)
   if (Number.isNaN(ms) || Number.isNaN(dayStartMs)) return null
   return Math.min(1440, Math.max(0, (ms - dayStartMs) / 60_000))
-}
-
-function formatClassStatusLabel(status?: string | null): { label: string; className: string } {
-  const upper = (status ?? '').toUpperCase()
-  switch (upper) {
-    case 'IN_PROGRESS':
-    case 'RUNNING':
-      return {
-        label: 'Đang diễn ra',
-        className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
-      }
-    case 'OPEN':
-      return {
-        label: 'Đang mở',
-        className: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
-      }
-    case 'COMPLETED':
-      return {
-        label: 'Hoàn thành',
-        className: 'border-white/[0.1] bg-white/[0.04] text-text-secondary',
-      }
-    case 'CANCELLED':
-      return {
-        label: 'Đã hủy',
-        className: 'border-rose-500/25 bg-rose-500/10 text-rose-300',
-      }
-    default:
-      return {
-        label: status || 'Hoạt động',
-        className: 'border-white/[0.1] bg-white/[0.04] text-text-secondary',
-      }
-  }
-}
-
-function summarizeClassSchedule(cls: StaffClassDetailDto, todayIso: string): {
-  roomSummary: string
-  nextSessionLabel: string | null
-  activeSessionCount: number
-} {
-  const activeSessions = cls.sessions.filter(
-    (s) => (s.status ?? '').toUpperCase() !== 'CANCELLED',
-  )
-  const rooms = Array.from(
-    new Set(activeSessions.map((s) => s.roomName).filter((r): r is string => Boolean(r))),
-  )
-  const roomSummary =
-    rooms.length === 0
-      ? 'Chưa xếp phòng'
-      : rooms.length === 1
-        ? rooms[0]
-        : `${rooms[0]} (+${rooms.length - 1})`
-
-  const sortedUpcoming = activeSessions
-    .filter((s) => {
-      const d = toVnDateIso(s.startsAt)
-      return d !== null && d >= todayIso
-    })
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
-
-  const next = sortedUpcoming[0]
-  const nextDateIso = next ? toVnDateIso(next.startsAt) : null
-  const nextSessionLabel =
-    next && nextDateIso
-      ? `${nextDateIso === todayIso ? 'Hôm nay' : formatDateVn(nextDateIso).slice(0, 5)} · ${formatTimeVn(next.startsAt)}–${formatTimeVn(next.endsAt)}`
-      : null
-
-  return {
-    roomSummary,
-    nextSessionLabel,
-    activeSessionCount: activeSessions.length,
-  }
 }
 
 export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
@@ -475,151 +401,6 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               entries={calendarEntries}
               label="Lịch dạy tuần này"
             />
-          </section>
-
-          {/* Assigned Classes List */}
-          <section
-            aria-labelledby="coach-assigned-classes-heading"
-            className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <h2
-                  id="coach-assigned-classes-heading"
-                  className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary"
-                >
-                  Danh sách lớp đang phụ trách
-                </h2>
-                <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-text-secondary">
-                  {classes.length}
-                </span>
-              </div>
-
-            </div>
-
-            {classes.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                <p className="font-display text-[15px] font-semibold text-text-primary">
-                  Chưa có lớp học nào được phân công
-                </p>
-                <p className="font-sans text-[13px] text-text-muted">
-                  Các lớp bạn phụ trách hoặc dạy thay sẽ hiển thị ngay tại đây.
-                </p>
-              </div>
-            ) : (
-              <PaginatedRows rows={classes}>
-                {(pageRows) => (
-                  <ul className="divide-y divide-white/[0.06]">
-                    {pageRows.map((cls) => {
-                      const theme = getSportTheme(cls.sportName ?? '')
-                      const statusInfo = formatClassStatusLabel(cls.status)
-                      const enrolledCount = cls.roster.filter(
-                        (r) => (r.status ?? '').toUpperCase() !== 'CANCELLED',
-                      ).length
-                      const { roomSummary, nextSessionLabel, activeSessionCount } =
-                        summarizeClassSchedule(cls, todayIso)
-                      const classIdStr = String(cls.id)
-
-                      return (
-                        <li
-                          key={cls.id}
-                          className="group relative flex flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-white/[0.025] lg:flex-row lg:items-center"
-                        >
-                          {/* Sport accent bar */}
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'absolute bottom-3 left-2 top-3 w-[3px] rounded-full',
-                              theme.bar,
-                            )}
-                          />
-
-                          <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="font-display text-[15px] font-bold text-text-primary">
-                                {cls.name}
-                              </h3>
-                              {cls.sportName && (
-                                <span
-                                  className={cn(
-                                    'font-sans text-[12px] font-medium',
-                                    theme.metaText,
-                                  )}
-                                >
-                                  {cls.sportName}
-                                </span>
-                              )}
-                              <span
-                                className={cn(
-                                  'rounded border px-1.5 py-0.5 font-sans text-[11px] font-medium',
-                                  statusInfo.className,
-                                )}
-                              >
-                                {statusInfo.label}
-                              </span>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[12px] text-text-muted">
-                              <span className="inline-flex items-center gap-1.5">
-                                <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
-                                <span>{roomSummary}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                                <Users aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
-                                <span>{enrolledCount} học viên</span>
-                              </span>
-                              <span className="tabular-nums">
-                                {activeSessionCount} buổi
-                                {cls.startDate && cls.endDate
-                                  ? ` · ${formatDateVn(cls.startDate).slice(0, 5)}–${formatDateVn(cls.endDate).slice(0, 5)}`
-                                  : ''}
-                              </span>
-                              {nextSessionLabel && (
-                                <span className="tabular-nums text-text-secondary">
-                                  Buổi kế: {nextSessionLabel}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 pl-3 lg:shrink-0 lg:pl-0">
-                            <Button
-                              type="button"
-                              variant="primary"
-                              onClick={() =>
-                                onNavigate(ROUTES.COACH.SESSIONS, { classId: classIdStr })
-                              }
-                            >
-                              Điểm danh
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              onClick={() =>
-                                onNavigate(ROUTES.COACH.PLANS, { classId: classIdStr })
-                              }
-                            >
-                              Kế hoạch
-                            </Button>
-                            {routeAllowed(ROUTES.COACH.MEMBER_PROFILE) && (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() =>
-                                  onNavigate(ROUTES.COACH.MEMBER_PROFILE, { classId: classIdStr })
-                                }
-                              >
-                                Hồ sơ HV
-                              </Button>
-                            )}
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </PaginatedRows>
-            )}
           </section>
         </motion.div>
       )}

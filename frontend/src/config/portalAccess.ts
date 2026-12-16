@@ -22,6 +22,8 @@ export interface InternalRoute extends PortalAccess {
   path: string
   label: string
   group: string
+  /** Keep the route accessible via deep link/navigation without showing a separate sidebar menu item. */
+  hideInSidebar?: boolean
 }
 
 // Only routes implemented on this branch appear in the menu. Add a route and its
@@ -52,7 +54,7 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: '/coach/schedule', role: USER_ROLE.Coach, label: 'Lịch Dạy', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.CLASSES, role: USER_ROLE.Coach, label: 'Lớp Phụ Trách', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.SESSIONS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
-    permission: 'attendance.own', label: 'Điểm Danh & Kết Quả', group: 'Huấn Luyện' },
+    permission: 'attendance.own', label: 'Điểm Danh & Kết Quả', group: 'Huấn Luyện', hideInSidebar: true },
   { path: ROUTES.COACH.PLANS, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],
     permission: 'plan.manage', label: 'Kế Hoạch Tập', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.MEMBER_PROFILE, role: USER_ROLE.Coach, directAccess: [USER_ROLE.Manager],

@@ -193,11 +193,9 @@ export function SessionTrainingWorkspacePage({
   const [selectedSessionId, setSelectedSessionId] = useState<string>('')
   const [activeStep, setActiveStep] = useState<SessionStepTab>('attendance')
 
-  // Weekly calendar picker state (defaults to calendar unless navigated with a specific class or in reception mode)
+  // Default to class-first quick picker so /coach/sessions doesn't duplicate the weekly calendar on /coach/schedule.
   const todayIso = useMemo(() => todayIsoVn(), [])
-  const [pickerView, setPickerView] = useState<PickerViewMode>(
-    initialClassId || mode === 'reception' ? 'quick' : 'calendar',
-  )
+  const [pickerView, setPickerView] = useState<PickerViewMode>('quick')
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
   const [weekStart, setWeekStart] = useState<string>(() => startOfWeekIso(todayIsoVn()))
   const [calendarClassFilter, setCalendarClassFilter] = useState<string>(initialClassId ?? '')
@@ -1702,6 +1700,7 @@ export function SessionTrainingWorkspacePage({
         <SendClassMessageModal
           classId={selectedClass.id}
           className={selectedClass.name}
+          classStatus={selectedClass.status}
           roster={selectedClassRoster}
           onClose={() => setIsMessageModalOpen(false)}
           onSent={(sent) => setMessages((prev) => [sent, ...prev])}
@@ -1713,20 +1712,29 @@ export function SessionTrainingWorkspacePage({
   if (role === USER_ROLE.Coach && !isReceptionOnly) {
     return (
       <CoachPortalLayout
-        activeNav="sessions"
+        activeNav="schedule"
         title="Điểm Danh & Kết Quả"
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
-          canSendMessage && selectedClass ? (
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
-              variant="primary"
-              onClick={() => openMessageModal()}
+              variant="secondary"
+              onClick={() => onNavigate('/coach/schedule')}
             >
-              + GỬI BTVN / TIN NHẮN
+              ← Lịch dạy
             </Button>
-          ) : undefined
+            {canSendMessage && selectedClass && (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => openMessageModal()}
+              >
+                + GỬI BTVN / TIN NHẮN
+              </Button>
+            )}
+          </div>
         }
       >
         {workspaceContent}

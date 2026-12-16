@@ -94,11 +94,6 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
                 <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
                   options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
-                {sessions && inPeriod && entries.length > 0 && (
-                  <p className="font-sans text-xs font-medium tabular-nums text-text-muted">
-                    {summarize(inPeriod, view)}
-                  </p>
-                )}
               </div>
             </section>
             {resource.status === 'loading' && (
@@ -132,14 +127,4 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
       </div>
     </CoachPortalLayout>
   )
-}
-
-function summarize(sessions: CalendarSession[], view: View): string {
-  const taught = sessions.filter((session) => session.status !== 'CANCELLED')
-  const cancelled = sessions.length - taught.length
-  return [
-    `${taught.length} buổi dạy trong ${view === 'week' ? 'tuần' : 'tháng'}`,
-    `${taught.filter((session) => session.isSubstitute).length} buổi dạy thay`,
-    cancelled ? `${cancelled} buổi đã hủy` : undefined,
-  ].filter(Boolean).join(' · ')
 }

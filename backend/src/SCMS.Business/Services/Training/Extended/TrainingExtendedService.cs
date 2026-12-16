@@ -120,9 +120,14 @@ public class TrainingExtendedService : ITrainingExtendedService
         // D16 (UC46): Class messages & homework are delivered via in-app notifications only (no email fan-out).
         bool sendEmail = false;
 
-        if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft)
+        if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft || cls.Status == ClassStatuses.Finished)
         {
-            throw new BusinessException("Không thể gửi tin nhắn cho lớp ở trạng thái Nháp hoặc Đã hủy.");
+            throw new BusinessException("Không thể gửi tin nhắn cho lớp ở trạng thái Nháp, Đã kết thúc hoặc Đã hủy.");
+        }
+
+        if (cls.Status == ClassStatuses.Open && request.IsHomework)
+        {
+            throw new BusinessException("Chỉ có thể giao bài tập về nhà khi lớp đang diễn ra.");
         }
 
         // UC46 exception 3: the class must have at least one paid (ENROLLED) member.

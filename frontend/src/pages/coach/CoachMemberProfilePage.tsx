@@ -1208,6 +1208,7 @@ export function CoachMemberProfilePage({
           <SendClassMessageModal
             classId={selectedClass.id}
             className={selectedClass.name}
+            classStatus={selectedClass.status}
             roster={selectedClass.roster}
             defaultMemberId={Number(selectedMemberId)}
             onClose={() => setIsMessageModalOpen(false)}
