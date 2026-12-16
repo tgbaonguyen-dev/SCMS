@@ -11,7 +11,7 @@ import { TableActionGroup, TableIconAction } from '@/components/management/Manag
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { TableCardSkeleton } from '@/components/ui/Skeleton'
-import type { LogoutReason } from '@/features/auth/types/auth.types'
+import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
   getReceptionInvoiceDetailApi,
@@ -25,6 +25,7 @@ import type {
   ReceptionInvoiceDto,
   ReceptionOrderDto,
 } from '@/features/payments/types/receptionBilling.types'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
@@ -63,8 +64,10 @@ export function ReceptionOrdersReceiptsPage({
   onNavigate,
   onLoggedOut,
 }: ReceptionOrdersReceiptsPageProps) {
+  const { session } = useAuth()
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
+  const showInvoiceStatusColumn = session?.user.role !== USER_ROLE.Receptionist
   const canCollectCash = hasPermission('payment.cash')
   const canPrintReceipt = hasPermission('receipt.print')
   const canVoidReceipt = hasPermission('receipt.void')
@@ -246,7 +249,7 @@ export function ReceptionOrdersReceiptsPage({
       setVoidedOriginalIds(previous => new Set(previous).add(voidTarget.id))
       showToast({
         variant: 'success',
-        title: `Đã phát hành biên nhận hủy ${voided.invoiceCode}`,
+        title: `Đã tạo biên nhận hủy ${voided.invoiceCode}`,
         description: `Trỏ về biên nhận gốc ${voidTarget.invoiceCode} (chỉ ghi mới, không xóa bản cũ).`,
       })
       setVoidTarget(null)
@@ -483,7 +486,11 @@ export function ReceptionOrdersReceiptsPage({
         {/* TAB 2: INVOICES */}
         {activeTab === 'invoices' && (
           isLoadingInvoices ? (
-            <TableCardSkeleton columns={6} rows={5} label="Đang tải danh sách biên nhận..." />
+            <TableCardSkeleton
+              columns={showInvoiceStatusColumn ? 6 : 5}
+              rows={5}
+              label="Đang tải danh sách biên nhận..."
+            />
           ) : (
             <motion.section
               key="invoices-table"
@@ -505,7 +512,9 @@ export function ReceptionOrdersReceiptsPage({
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung / Đơn</th>
                         <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền / PT</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                        {showInvoiceStatusColumn && (
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                        )}
                         <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
                       </tr>
                     </thead>
@@ -543,18 +552,20 @@ export function ReceptionOrdersReceiptsPage({
                                 {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
                               </p>
                             </td>
-                            <td className="px-4 py-3">
-                              <StatusDot
-                                tone={statusMeta.tone}
-                                label={statusMeta.label}
-                                className="whitespace-nowrap"
-                              />
-                              {inv.voidReason && (
-                                <p className="mt-[2px] max-w-[220px] text-[11px] text-rose-300">
-                                  Lý do: {inv.voidReason}
-                                </p>
-                              )}
-                            </td>
+                            {showInvoiceStatusColumn && (
+                              <td className="px-4 py-3">
+                                <StatusDot
+                                  tone={statusMeta.tone}
+                                  label={statusMeta.label}
+                                  className="whitespace-nowrap"
+                                />
+                                {inv.voidReason && (
+                                  <p className="mt-[2px] max-w-[220px] text-[11px] text-rose-300">
+                                    Lý do: {inv.voidReason}
+                                  </p>
+                                )}
+                              </td>
+                            )}
                             <td className="whitespace-nowrap px-4 py-3 text-right">
                               <TableActionGroup>
                                 <TableIconAction

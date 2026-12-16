@@ -58,7 +58,7 @@ export function AdjustInvoiceModal({ invoice, onClose, onAdjusted }: AdjustInvoi
       })
       showToast({
         variant: 'success',
-        title: `Đã phát hành biên nhận điều chỉnh ${created.invoiceCode}`,
+        title: `Đã tạo biên nhận điều chỉnh ${created.invoiceCode}`,
         description: `Gắn với biên nhận gốc ${invoice.invoiceCode}.`,
       })
       onAdjusted(created)
