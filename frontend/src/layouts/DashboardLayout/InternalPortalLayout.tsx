@@ -40,11 +40,12 @@ export function InternalPortalLayout({ role, user, permissions, path, onNavigate
   const brand = portalBrand[role]
   const groups = new Map<string, DashboardNavGroup>()
   for (const route of internalRoutes) {
-    if (route.role !== role || !canAccessPortalRoute(route, user.role, permissions)) continue
+    if (route.role !== role || route.hideInSidebar || !canAccessPortalRoute(route, user.role, permissions)) continue
     const group = groups.get(route.group) ?? { label: route.group, items: [] }
     const counter = route.path === ROUTES.RECEPTION.COUNTER
     const register = counter && hasPermissionCode(permissions, 'member.register')
-    group.items.push({ id: route.path, label: counter && !register ? 'Tìm Học Viên' : route.label, active: path === route.path,
+    const isActive = path === route.path || (route.path === '/coach/schedule' && path === ROUTES.COACH.SESSIONS)
+    group.items.push({ id: route.path, label: counter && !register ? 'Tìm Học Viên' : route.label, active: isActive,
       onClick: () => onNavigate(register ? `${route.path}?register=1` : route.path) })
     groups.set(route.group, group)
   }

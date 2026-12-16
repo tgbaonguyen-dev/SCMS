@@ -1712,20 +1712,29 @@ export function SessionTrainingWorkspacePage({
   if (role === USER_ROLE.Coach && !isReceptionOnly) {
     return (
       <CoachPortalLayout
-        activeNav="sessions"
+        activeNav="schedule"
         title="Điểm Danh & Kết Quả"
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
-          canSendMessage && selectedClass ? (
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
-              variant="primary"
-              onClick={() => openMessageModal()}
+              variant="secondary"
+              onClick={() => onNavigate('/coach/schedule')}
             >
-              + GỬI BTVN / TIN NHẮN
+              ← Lịch dạy
             </Button>
-          ) : undefined
+            {canSendMessage && selectedClass && (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => openMessageModal()}
+              >
+                + GỬI BTVN / TIN NHẮN
+              </Button>
+            )}
+          </div>
         }
       >
         {workspaceContent}

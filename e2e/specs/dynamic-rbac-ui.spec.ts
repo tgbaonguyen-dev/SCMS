@@ -40,9 +40,10 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     })
     await classesLoaded
     // Wait until a class option is populated in the selector so selectedClass is truthy
-    await expect(page.getByRole('combobox', { name: 'Lọc lớp trên lịch tuần' })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('combobox', { name: 'Lớp học' })).toBeVisible({ timeout: 10000 })
 
-    // Sidebar hides Gợi ý bài tập AI when ai.recommend is disabled
+    // Sidebar merges Điểm Danh & Kết Quả into Lịch Dạy and hides Gợi ý bài tập AI when ai.recommend is disabled
+    await expect(page.getByRole('button', { name: 'Điểm Danh & Kết Quả' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Gợi ý bài tập AI' })).toHaveCount(0)
     // C03 header button MUST stay hidden even after classes finish loading
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
