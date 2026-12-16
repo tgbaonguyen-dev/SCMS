@@ -12,7 +12,7 @@ import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import { formatDateVn } from '@/utils/date'
 import { CLASS_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
 
-const columns = ['Lớp & khóa học', 'Vai trò của bạn', 'Lịch học', 'Phòng', 'Trạng thái', 'Thao tác']
+const columns = ['Lớp & khóa học', 'Lịch học', 'Phòng', 'Trạng thái', 'Thao tác']
 
 /** Screen: C02 · Lớp của tôi (danh sách) | UC34 */
 export function CoachClassesPage({ coachId, onNavigate, onLoggedOut }: {
@@ -45,15 +45,15 @@ export function CoachClassesPage({ coachId, onNavigate, onLoggedOut }: {
             return (
               <tr key={item.id} className={managementRow}>
                 <td className={managementCell}>
-                  <span className="block max-w-[240px] break-words font-semibold text-text-primary">{item.name}</span>
-                  <span className="block max-w-[240px] break-words text-xs text-text-muted">{item.sportName} · {item.courseName}</span>
-                </td>
-                <td className={`${managementCell} whitespace-nowrap`}>
-                  <span className={isPrimary
-                    ? 'inline-flex items-center rounded-md border border-brand-orange/25 bg-brand-orange/10 px-2.5 py-0.5 text-xs font-medium text-brand-orange'
-                    : 'inline-flex items-center rounded-md border border-white/[0.10] bg-white/[0.04] px-2.5 py-0.5 text-xs font-medium text-text-secondary'}>
-                    {isPrimary ? 'Phụ trách' : 'Dạy thay'}
-                  </span>
+                  <div className="flex max-w-[260px] flex-wrap items-center gap-1.5">
+                    <span className="break-words font-semibold text-text-primary">{item.name}</span>
+                    {!isPrimary && (
+                      <span className="inline-flex items-center rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+                        Dạy thay
+                      </span>
+                    )}
+                  </div>
+                  <span className="block max-w-[260px] break-words text-xs text-text-muted">{item.sportName} · {item.courseName}</span>
                 </td>
                 <td className={managementCell}>
                   <span className="block whitespace-nowrap tabular-nums">{formatWeekdays(item.daysOfWeek)} · {shortTime(item.startTime)}–{shortTime(item.endTime)}</span>

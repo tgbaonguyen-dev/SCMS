@@ -24,6 +24,7 @@ const EMAIL_DELIVERY_SUPPORTED = false
 export interface SendClassMessageModalProps {
   classId: number
   className: string
+  classStatus?: string
   roster: StaffClassRosterItemDto[]
   defaultMemberId?: number
   defaultIsHomework?: boolean
@@ -38,6 +39,7 @@ export interface SendClassMessageModalProps {
 export function SendClassMessageModal({
   classId,
   className,
+  classStatus,
   roster,
   defaultMemberId,
   defaultIsHomework = true,
@@ -45,6 +47,7 @@ export function SendClassMessageModal({
   onSent,
 }: SendClassMessageModalProps) {
   const { showToast } = useToast()
+  const homeworkAllowed = (classStatus ?? '').toUpperCase() !== 'OPEN'
   const [recipientScope, setRecipientScope] = useState<'CLASS' | 'MEMBER'>(
     defaultMemberId ? 'MEMBER' : 'CLASS',
   )
@@ -53,7 +56,7 @@ export function SendClassMessageModal({
   )
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [isHomework, setIsHomework] = useState(defaultIsHomework)
+  const [isHomework, setIsHomework] = useState(homeworkAllowed ? defaultIsHomework : false)
   const [dueDate, setDueDate] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -247,14 +250,21 @@ export function SendClassMessageModal({
         </label>
 
         <div className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px] sm:grid-cols-2">
-          <label className="flex cursor-pointer items-center gap-[8px] font-sans text-[13px] text-text-primary">
+          <label className={`flex items-start gap-[8px] font-sans text-[13px] ${homeworkAllowed ? 'cursor-pointer text-text-primary' : 'cursor-not-allowed text-text-muted'}`}>
             <Checkbox
- 
- checked={isHomework}
- onChange={(e) => setIsHomework(e.target.checked)}
- className="h-[16px] w-[16px] accent-brand-orange"
- />
-            <span>Đánh dấu là Bài tập về nhà</span>
+              checked={homeworkAllowed && isHomework}
+              disabled={!homeworkAllowed}
+              onChange={(e) => setIsHomework(e.target.checked)}
+              className="mt-[2px] h-[16px] w-[16px] accent-brand-orange"
+            />
+            <span>
+              Đánh dấu là Bài tập về nhà
+              {!homeworkAllowed && (
+                <span className="block text-[12px] text-text-muted">
+                  Chỉ giao bài tập về nhà khi lớp đang diễn ra.
+                </span>
+              )}
+            </span>
           </label>
 
           <div className="flex items-start gap-[8px] font-sans text-[13px] text-text-muted" data-testid="c07-email-unsupported">

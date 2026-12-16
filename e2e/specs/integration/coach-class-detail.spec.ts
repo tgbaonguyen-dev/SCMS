@@ -41,13 +41,15 @@ test.describe('C02 My classes', () => {
     await (await navEntry(page, 'Huấn Luyện', 'Lớp Phụ Trách')).click()
     await expect(page).toHaveURL('/coach/classes')
     const table = page.getByRole('region', { name: 'Danh sách lớp của tôi' })
-    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).toContainText('Phụ trách')
+    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).toBeVisible()
+    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).not.toContainText('Dạy thay')
     await expect(table.getByText('Yoga Căn Bản K01')).toHaveCount(0)
 
     await page.getByLabel('Tìm lớp').fill('E2E84')
     await page.getByLabel('Tìm lớp').press('Enter')
     await expect(table.getByRole('row')).toHaveCount(4)
-    await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).toContainText('Phụ trách')
+    await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).toBeVisible()
+    await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).not.toContainText('Dạy thay')
     await expect(table.getByRole('row').filter({ hasText: SUB_LATER_CLASS })).toContainText('Dạy thay')
 
     await page.getByRole('button', { name: `Chi tiết lớp ${OWN_CLASS}` }).click()

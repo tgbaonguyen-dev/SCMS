@@ -62,7 +62,7 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
   // A substitute sees member details on teaching days only; the server decides and sends them or not.
   const released = record?.roster.some((item) => item.aiConsent != null) ?? false
   const canCompose = record !== undefined && isOwner && canMessage && record.roster.length > 0
-    && record.status !== 'DRAFT' && record.status !== 'CANCELLED'
+    && record.status !== 'DRAFT' && record.status !== 'CANCELLED' && record.status !== 'FINISHED'
   const status = record ? getEnumMeta(CLASS_STATUS_META, record.status) : undefined
 
   const sessionAction = (session: ClassSession) =>
@@ -175,7 +175,7 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
         )}
       </div>
       {record && composing && canCompose && (
-        <SendClassMessageModal classId={record.id} className={record.name} roster={record.roster}
+        <SendClassMessageModal classId={record.id} className={record.name} classStatus={record.status} roster={record.roster}
           onClose={() => setComposing(false)}
           onSent={() => { setComposing(false); messages.retry() }} />
       )}

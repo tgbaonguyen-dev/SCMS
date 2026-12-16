@@ -105,7 +105,7 @@ for (const role of ['coach', 'receptionist'] as const) {
     await loginViaUi(page, account)
     const refresh = page.getByRole('button', { name: /làm mới|tải lại/i })
     if (role === 'coach') {
-      await expect(page.getByText('Danh sách lớp đang phụ trách')).toBeVisible()
+      await expect(page.getByText('Lịch dạy tuần này')).toBeVisible()
       await expect(refresh).toHaveCount(0)
       await expect(page.getByText(/Hồ sơ HLV/i)).toHaveCount(0)
       await page.goto('/coach/profile')
