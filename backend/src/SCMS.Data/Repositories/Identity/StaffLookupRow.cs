@@ -10,6 +10,7 @@ public sealed record StaffLookupRow(
     bool MustChangePassword,
     string? LockReason,
     string? Specialty,
+    int[] SportIds,
     int ActiveClassCount,
     DateTime CreatedAt);
 

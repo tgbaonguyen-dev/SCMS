@@ -1,3 +1,6 @@
+import { listAll } from '@/features/catalog/api/catalogApi'
+import { ManagementPagination } from '@/components/management/ManagementTable'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -77,15 +80,17 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   const [apiReceipts, setApiReceipts] = useState<ReceiptRecord[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [page, setPage] = useState(1)
-  const pageSize = 20
 
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [methodFilter, setMethodFilter] = useState<'all' | 'VietQR' | 'Cash'>('all')
 
+  // The invoice API filters by date only. Search and method must cover every matching page.
+  const localFilter = searchQuery.trim() !== '' || methodFilter !== 'all'
+  const apiPage = localFilter ? 1 : page
   const receipts = useMockPayments ? mockReceipts : apiReceipts
-  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(
+  const [requestedReceiptId, setSelectedReceiptId] = useState<string | null>(
     () => (useMockPayments ? mockReceipts[0]?.id ?? null : null),
   )
   const [selectedDetail, setSelectedDetail] = useState<ReceiptRecord | null>(null)
@@ -104,27 +109,13 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       setIsLoading(true)
       setErrorMsg(null)
       try {
-        const res = await getMyInvoicesApi(
-          {
-            fromDate: fromDate || undefined,
-            toDate: toDate || undefined,
-            page,
-            pageSize,
-          },
-          signal,
-        )
+        const dates = { fromDate: fromDate || undefined, toDate: toDate || undefined }
+        const res = localFilter
+          ? { items: await listAll((paging, inner) => getMyInvoicesApi({ ...dates, ...paging }, inner), signal) }
+          : await getMyInvoicesApi({ ...dates, page: apiPage, pageSize: MANAGEMENT_PAGE_SIZE }, signal)
         if (!signal?.aborted) {
-          const mapped = (res.items ?? []).map(mapInvoiceDtoToReceiptUi)
-          setApiReceipts(mapped)
-          setTotalCount(res.totalCount ?? mapped.length)
-          if (mapped.length > 0) {
-            setSelectedReceiptId((prev) =>
-              prev && mapped.some((r) => r.id === prev) ? prev : mapped[0].id,
-            )
-          } else {
-            setSelectedReceiptId(null)
-            setSelectedDetail(null)
-          }
+          setApiReceipts(res.items.map(mapInvoiceDtoToReceiptUi))
+          setTotalCount('totalCount' in res ? res.totalCount : res.items.length)
         }
       } catch (err) {
         if (!signal?.aborted) {
@@ -135,7 +126,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [fromDate, toDate, page, useMockPayments],
+    [fromDate, toDate, apiPage, localFilter, useMockPayments],
   )
 
   useEffect(() => {
@@ -149,6 +140,33 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       controller.abort()
     }
   }, [loadInvoices, useMockPayments])
+
+  const filteredReceipts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return receipts.filter((r) => {
+      if (fromDate && r.issuedAtIso.slice(0, 10) < fromDate) return false
+      if (toDate && r.issuedAtIso.slice(0, 10) > toDate) return false
+      if (methodFilter !== 'all' && r.paymentMethod !== methodFilter) return false
+      if (
+        q &&
+        !r.receiptCode.toLowerCase().includes(q) &&
+        !r.orderCode.toLowerCase().includes(q) &&
+        !r.itemDescription.toLowerCase().includes(q)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [fromDate, methodFilter, receipts, searchQuery, toDate])
+
+  const localPaging = useMockPayments || localFilter
+  const visibleReceipts = localPaging
+    ? filteredReceipts.slice((page - 1) * MANAGEMENT_PAGE_SIZE, page * MANAGEMENT_PAGE_SIZE)
+    : filteredReceipts
+  const activeRow = visibleReceipts.find((row) => row.id === requestedReceiptId) ?? visibleReceipts[0]
+  const selectedReceiptId = activeRow?.id
+  const selectedReceipt = selectedDetail?.id === selectedReceiptId ? selectedDetail : activeRow
+  const resultCount = localPaging ? filteredReceipts.length : totalCount
 
   // Fetch full detail via GET /api/invoices/{id} whenever selection changes (real API mode)
   useEffect(() => {
@@ -177,33 +195,6 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       controller.abort()
     }
   }, [apiReceipts, selectedReceiptId, useMockPayments])
-
-  const filteredReceipts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return receipts.filter((r) => {
-      if (fromDate && r.issuedAtIso.slice(0, 10) < fromDate) return false
-      if (toDate && r.issuedAtIso.slice(0, 10) > toDate) return false
-      if (methodFilter !== 'all' && r.paymentMethod !== methodFilter) return false
-      if (
-        q &&
-        !r.receiptCode.toLowerCase().includes(q) &&
-        !r.orderCode.toLowerCase().includes(q) &&
-        !r.itemDescription.toLowerCase().includes(q)
-      ) {
-        return false
-      }
-      return true
-    })
-  }, [fromDate, methodFilter, receipts, searchQuery, toDate])
-
-  const selectedReceipt = useMockPayments
-    ? (filteredReceipts.find((r) => r.id === selectedReceiptId) ?? filteredReceipts[0] ?? null)
-    : (selectedDetail ??
-      filteredReceipts.find((r) => r.id === selectedReceiptId) ??
-      filteredReceipts[0] ??
-      null)
-
-  const totalPages = useMockPayments ? 1 : Math.max(1, Math.ceil(totalCount / pageSize))
 
   const handleDownloadPdf = async (receipt: ReceiptRecord) => {
     if (useMockPayments) {
@@ -276,11 +267,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               setPage(1)
             }}
             placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
-            className="h-[40px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none sm:max-w-[340px]"
+            className="h-[40px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none min-w-0 sm:flex-[1_1_360px]"
           />
 
-          <div className="flex flex-wrap items-end gap-2.5">
-            <label className="flex flex-col gap-1 font-sans text-[11px] text-text-muted">
+          <div className="flex w-full flex-wrap items-end gap-2.5 sm:w-auto">
+            <label className="flex min-w-0 flex-[1_1_144px] flex-col gap-1 font-sans text-[11px] text-text-muted sm:flex-none">
               <span>Từ ngày</span>
               <DatePicker
                 value={fromDate}
@@ -288,10 +279,10 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                   setFromDate(e.target.value)
                   setPage(1)
                 }}
-                className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[38px] w-full rounded-lg sm:w-[158px] border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
             </label>
-            <label className="flex flex-col gap-1 font-sans text-[11px] text-text-muted">
+            <label className="flex min-w-0 flex-[1_1_144px] flex-col gap-1 font-sans text-[11px] text-text-muted sm:flex-none">
               <span>Đến ngày</span>
               <DatePicker
                 value={toDate}
@@ -299,7 +290,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                   setToDate(e.target.value)
                   setPage(1)
                 }}
-                className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[38px] w-full rounded-lg sm:w-[158px] border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -351,7 +342,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
             </p>
           ) : (
             <div className="flex flex-col divide-y divide-white/[0.07]">
-              {filteredReceipts.map((receipt) => {
+              {visibleReceipts.map((receipt) => {
                 const statusMeta = getReceiptStatusMeta(receipt.status)
                 const isSelected = selectedReceipt?.id === receipt.id
                 return (
@@ -427,28 +418,8 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="mt-3 flex items-center justify-end gap-2.5 border-t border-white/[0.07] pt-3">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trang trước
-              </Button>
-              <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-secondary">
-                Trang {page} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Trang sau
-              </Button>
-            </div>
+          {resultCount > 0 && (
+            <ManagementPagination page={page} totalCount={resultCount} onPage={setPage} />
           )}
         </motion.section>
 

@@ -11,7 +11,6 @@ import {
   SUB_LATER_CLASS,
   SUB_TODAY_CLASS,
   type CoachScheduleIds,
-  withoutCoachPermissions,
 } from '../../helpers/integration/coach-schedule-data.ts'
 
 let ids: CoachScheduleIds
@@ -136,26 +135,19 @@ test.describe('C01 Coach schedule', () => {
     await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
   })
 
-  test('the center schedule is offered with the permission and states that it is not available yet', async ({ page, request }) => {
+  test('the coach sees personal sessions and public holidays without a center schedule', async ({ page }) => {
+    const centerRequests: string[] = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/sessions') centerRequests.push(request.url())
+    })
+    const schedule = page.waitForResponse(SCHEDULE_API)
+    const holidays = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/holiday-closures')
     await openSchedule(page)
-    const requests: string[] = []
-    await page.getByRole('button', { name: 'Xem lịch toàn trung tâm' }).click()
-    page.on('request', (candidate) => {
-      if (/\/api\/(sessions|coaches\/me\/schedule)/.test(candidate.url())) requests.push(candidate.url())
-    })
-    await expect(page.getByText('Lịch toàn trung tâm chưa khả dụng')).toBeVisible()
-    await expect(page.getByRole('group', { name: 'Lịch dạy theo giờ' })).toHaveCount(0)
-    expect(requests).toEqual([])
-    await page.getByRole('button', { name: 'Về lịch của tôi' }).click()
-    await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
-
-    await withoutCoachPermissions(request, ['schedule.view_all'], async () => {
-      const me = page.waitForResponse((response) => response.url().includes('/api/auth/me'))
-      await page.goto('/coach/schedule')
-      await me
-      await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Xem lịch toàn trung tâm' })).toHaveCount(0)
-    })
+    expect((await schedule).status()).toBe(200)
+    expect((await holidays).status()).toBe(200)
+    await expect(page.getByTestId('coach-center-schedule')).toHaveCount(0)
+    expect(centerRequests).toEqual([])
   })
 
   test('on a phone the week and the month are lists without sideways scrolling', async ({ page }) => {

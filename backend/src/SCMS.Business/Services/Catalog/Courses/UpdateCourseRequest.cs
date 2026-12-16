@@ -9,5 +9,4 @@ public class UpdateCourseRequest
     public short? MinStudents { get; set; }
     public string LearningOutcomes { get; set; } = string.Empty;
     public string Syllabus { get; set; } = string.Empty;
-    public long SuggestedPrice { get; set; }
 }

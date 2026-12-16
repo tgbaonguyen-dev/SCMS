@@ -1,5 +1,7 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRightLeft, Banknote, Check } from 'lucide-react'
+import { Banknote } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -14,7 +16,6 @@ import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   getNeedsActionQueueApi,
   recordRefundApi,
-  resolveNeedsActionApi,
 } from '@/features/payments/api/receptionBillingApi'
 import type {
   NeedsActionItemDto,
@@ -23,10 +24,10 @@ import type {
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
-import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface ReceptionNeedsActionPageProps {
+  showRefundHistory: boolean
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -58,7 +59,7 @@ const NEEDS_ACTION_REASON_LABELS: Record<string, string> = {
   CANCELLED_ORDER: 'Tiền chuyển khoản về sau khi đơn hàng đã bị hủy.',
   DUPLICATE_PAYMENT: 'Phát hiện giao dịch thanh toán trùng lặp cho cùng một đơn hàng.',
   // The queue tells the two refund causes apart: the center cancelled the class, or the member cancelled in time.
-  CLASS_CANCELLED: 'Trung tâm hủy lớp — chờ hoàn tiền 100% hoặc chuyển lớp cho học viên.',
+  CLASS_CANCELLED: 'Trung tâm hủy lớp, đang chờ hoàn tiền cho học viên.',
   // Neutral on purpose: the backend returns this code both when the member cancels and when staff cancel on the member's behalf.
   MEMBER_CANCELLED: 'Đăng ký lớp đã được hủy và đang chờ hoàn tiền.',
   AWAITING_REFUND: 'Học viên yêu cầu hoàn tiền cho lớp đã hủy.',
@@ -74,18 +75,20 @@ function refundNoteFor(reason: string): string {
 }
 
 /**
- * Screen: R08 · Hàng đợi Cần xử lý (UC37, FR-3.6)
- * Supports ACCEPT, TRANSFER_CLASS, and Record Refund (POST /api/refunds with referenceCode).
+ * Screen: R08 · Đối soát (UC37, FR-3.6)
+ * Staff record an external refund with its bank reference.
  * AC: Resolved items disappear immediately from the queue.
  */
 export function ReceptionNeedsActionPage({
+  showRefundHistory,
   onNavigate,
   onLoggedOut,
 }: ReceptionNeedsActionPageProps) {
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
-  const canResolvePayment = hasPermission('payment.resolve')
   const canRecordRefund = hasPermission('refund.record')
+  const [page, setPage] = useState(1)
+  const [queueRevision, setQueueRevision] = useState(0)
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -95,11 +98,6 @@ export function ReceptionNeedsActionPage({
   const [processingId, setProcessingId] = useState<number | null>(null)
   // Bumped after a refund is recorded so the refund history reloads from the server.
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
-
-  // Transfer Class Modal state
-  const [transferTarget, setTransferTarget] = useState<NeedsActionItemDto | null>(null)
-  const [selectedTargetClassId, setSelectedTargetClassId] = useState('')
-  const [transferNote, setTransferNote] = useState('')
 
   // Record Refund Modal state
   const [refundTarget, setRefundTarget] = useState<NeedsActionItemDto | null>(null)
@@ -114,7 +112,7 @@ export function ReceptionNeedsActionPage({
       setErrorMsg(null)
       try {
         const res = await getNeedsActionQueueApi(
-          { type: typeFilter || undefined, page: 1, pageSize: 50 },
+          { type: typeFilter || undefined, page, pageSize: MANAGEMENT_PAGE_SIZE },
           signal,
         )
         if (!signal?.aborted) {
@@ -123,13 +121,13 @@ export function ReceptionNeedsActionPage({
         }
       } catch (err) {
         if (!signal?.aborted) {
-          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải hàng đợi cần xử lý.')
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể tải hàng đợi đối soát.')
         }
       } finally {
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [typeFilter],
+    [typeFilter, page],
   )
 
   useEffect(() => {
@@ -141,60 +139,13 @@ export function ReceptionNeedsActionPage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadQueue])
+  }, [loadQueue, queueRevision])
 
   const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
     setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
     setTotalCount((c) => Math.max(0, c - 1))
-  }
-
-  const handleAccept = async (item: NeedsActionItemDto) => {
-    setProcessingId(item.id)
-    setErrorMsg(null)
-    try {
-      await resolveNeedsActionApi(item.id, { action: 'ACCEPT' })
-      removeFromQueueLocally(item)
-      showToast({
-        variant: 'success',
-        title: `Đã chấp nhận đơn ${item.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
-      })
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể chấp nhận mục này.')
-    } finally {
-      setProcessingId(null)
-    }
-  }
-
-  const handleConfirmTransfer = async () => {
-    if (!transferTarget) return
-    const targetClassNum = Number(selectedTargetClassId)
-    if (!targetClassNum) {
-      setErrorMsg('Vui lòng chọn lớp đích còn chỗ để chuyển.')
-      return
-    }
-    setProcessingId(transferTarget.id)
-    setErrorMsg(null)
-    try {
-      await resolveNeedsActionApi(transferTarget.id, {
-        action: 'TRANSFER_CLASS',
-        targetClassId: targetClassNum,
-        note: transferNote.trim() || undefined,
-      })
-      removeFromQueueLocally(transferTarget)
-      showToast({
-        variant: 'success',
-        title: `Đã chuyển lớp cho ${transferTarget.referenceCode}`,
-        description: 'Mục ngoại lệ đã được xử lý và gỡ khỏi hàng đợi cần xử lý.',
-      })
-      setTransferTarget(null)
-      setSelectedTargetClassId('')
-      setTransferNote('')
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể chuyển lớp lúc này.')
-    } finally {
-      setProcessingId(null)
-    }
+    if (items.length === 1 && page > 1) setPage(page - 1)
+    else if (totalCount > page * MANAGEMENT_PAGE_SIZE) setQueueRevision(value => value + 1)
   }
 
   const handleConfirmRefund = async () => {
@@ -207,10 +158,6 @@ export function ReceptionNeedsActionPage({
     }
     if (!refundReferenceCode.trim()) {
       setErrorMsg('Vui lòng nhập mã tham chiếu giao dịch hoàn tiền (bắt buộc).')
-      return
-    }
-    if (!refundReason.trim()) {
-      setErrorMsg('Vui lòng nhập lý do hoàn tiền.')
       return
     }
     setProcessingId(refundTarget.id)
@@ -231,7 +178,7 @@ export function ReceptionNeedsActionPage({
       showToast({
         variant: 'success',
         title: `Đã ghi nhận hoàn tiền ${formatVnd(amountNum)}`,
-        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi cần xử lý.`,
+        description: `Mã tham chiếu ${refundReferenceCode.trim()} đã lưu vào nhật ký và gỡ khỏi hàng đợi đối soát.`,
       })
       setRefundTarget(null)
       setRefundAmount('')
@@ -247,7 +194,7 @@ export function ReceptionNeedsActionPage({
   return (
     <ReceptionPortalLayout
       activeNav="needs-action"
-      title="Cần Xử Lý"
+      title="Đối Soát"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -267,7 +214,7 @@ export function ReceptionNeedsActionPage({
                   <button
                     key={chip.id || 'all'}
                     type="button"
-                    onClick={() => setTypeFilter(chip.id)}
+                    onClick={() => { setTypeFilter(chip.id); setPage(1) }}
                     className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                       active
                         ? 'border-brand-orange bg-brand-orange text-[#09090b]'
@@ -280,7 +227,7 @@ export function ReceptionNeedsActionPage({
               })}
             </div>
             <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">
-              Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ xử lý
+              Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ đối soát
             </span>
           </section>
         </motion.div>
@@ -289,7 +236,7 @@ export function ReceptionNeedsActionPage({
 
         {/* Queue List */}
         {isLoading ? (
-          <ListRowsSkeleton rows={4} label="Đang tải hàng đợi cần xử lý..." />
+          <ListRowsSkeleton rows={4} label="Đang tải hàng đợi đối soát..." />
         ) : items.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -298,7 +245,7 @@ export function ReceptionNeedsActionPage({
             className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-8 text-center backdrop-blur-md"
           >
             <p className="font-display text-[19px] font-bold text-emerald-400">
-              Không còn mục nào chờ xử lý
+              Không còn mục nào chờ đối soát
             </p>
             <p className="mt-[6px] font-sans text-[13px] text-text-muted">
               Tất cả trường hợp ngoại lệ thanh toán và hoàn tiền trong bộ lọc đã được giải quyết.
@@ -317,7 +264,7 @@ export function ReceptionNeedsActionPage({
                   transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.2) }}
                   className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
                 >
-                  <article className="flex flex-col gap-[14px]">
+                  <article data-testid={`review-${item.sourceType}-${item.referenceCode}`} className="flex flex-col gap-[14px]">
                     <div className="flex flex-wrap items-start justify-between gap-[12px]">
                       <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
                         <div className="flex flex-wrap items-center gap-[10px]">
@@ -336,19 +283,24 @@ export function ReceptionNeedsActionPage({
                             <span className="font-mono">{item.memberCode}</span>)
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span className="whitespace-nowrap">
-                            Phải thu:{' '}
-                            <strong className="tabular-nums text-text-primary">
-                              {item.expectedAmount === null ? '—' : formatVnd(item.expectedAmount)}
-                            </strong>
-                          </span>
-                          <span aria-hidden="true">·</span>
+                          {item.expectedAmount != null && (
+                            <>
+                              <span className="whitespace-nowrap">
+                                Phải thu:{' '}
+                                <strong className="tabular-nums text-text-primary">{formatVnd(item.expectedAmount)}</strong>
+                              </span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
                           <span className="whitespace-nowrap">
                             Đã nhận:{' '}
                             <strong className="tabular-nums text-emerald-400">
                               {formatVnd(item.receivedAmount)}
                             </strong>
                           </span>
+                          {item.type === 'NEEDS_ACTION' && item.expectedAmount != null && item.expectedAmount !== item.receivedAmount && (
+                            <strong className="text-amber-300">{item.expectedAmount > item.receivedAmount ? 'Thiếu' : 'Thừa'} {formatVnd(Math.abs(item.expectedAmount - item.receivedAmount))}</strong>
+                          )}
                         </p>
                         <p className="break-words font-sans text-[13px] text-amber-300">
                           {formatNeedsActionReason(item.reason)}
@@ -357,33 +309,6 @@ export function ReceptionNeedsActionPage({
 
                       <div className="shrink-0">
                         <TableActionGroup>
-                          {item.type === 'NEEDS_ACTION' && canResolvePayment && (
-                            <>
-                              <TableIconAction
-                                label="Chấp nhận đơn"
-                                aria-label="Chấp nhận đơn"
-                                disabled={isBusy}
-                                icon={<Check className="h-4 w-4" aria-hidden="true" />}
-                                onClick={() => {
-                                  void handleAccept(item)
-                                }}
-                              />
-                              <TableIconAction
-                                label="Chuyển lớp"
-                                aria-label="Chuyển lớp"
-                                disabled={isBusy}
-                                icon={<ArrowRightLeft className="h-4 w-4" aria-hidden="true" />}
-                                onClick={() => {
-                                  setTransferTarget(item)
-                                  setSelectedTargetClassId(
-                                    String(item.availableTargetClasses?.[0]?.id ?? ''),
-                                  )
-                                  setTransferNote('')
-                                  setErrorMsg(null)
-                                }}
-                              />
-                            </>
-                          )}
                           {canRecordRefund && (
                             <TableIconAction
                               label="Ghi nhận đã hoàn tiền"
@@ -410,87 +335,18 @@ export function ReceptionNeedsActionPage({
           </div>
         )}
 
+        {!isLoading && totalCount > 0 && (
+          <nav aria-label="Phân trang hàng đợi đối soát">
+            <ManagementPagination page={page} totalCount={totalCount} onPage={setPage} />
+          </nav>
+        )}
+
         {/* Recorded refunds: separate from the queue above, which only holds refunds still waiting to be recorded. */}
-        {canRecordRefund && (
+        {showRefundHistory && canRecordRefund && (
           <RefundHistoryPanel
             refreshKey={historyRefreshKey}
             description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."
           />
-        )}
-
-        {/* Transfer Class Modal */}
-        {transferTarget && (
-          <ManagementDialog
-            title={`Chuyển lớp · ${transferTarget.referenceCode}`}
-            compact
-            onClose={() => {
-              if (processingId !== transferTarget.id) setTransferTarget(null)
-            }}
-          >
-            <div className="flex flex-col gap-[16px]">
-              <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Lớp đích *
-                </span>
-                {transferTarget.availableTargetClasses &&
-                transferTarget.availableTargetClasses.length > 0 ? (
-                  <Select
-                    value={selectedTargetClassId}
-                    onChange={(e) => setSelectedTargetClassId(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  >
-                    {transferTarget.availableTargetClasses.map((cls) => (
-                      <option key={cls.id} value={String(cls.id)}>
-                        {cls.name} (còn {cls.seatsLeft} chỗ)
-                      </option>
-                    ))}
-                  </Select>
-                ) : (
-                  <input
-                    type="number"
-                    placeholder="Nhập mã lớp đích (classId)..."
-                    value={selectedTargetClassId}
-                    onChange={(e) => setSelectedTargetClassId(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  />
-                )}
-              </label>
-
-              <label className="flex flex-col gap-[6px]">
-                <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Ghi chú xử lý (tùy chọn)
-                </span>
-                <input
-                  type="text"
-                  value={transferNote}
-                  onChange={(e) => setTransferNote(e.target.value)}
-                  placeholder="Khách đồng ý chuyển sang lớp khác..."
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </label>
-
-              <div className="flex justify-end gap-[10px]">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setTransferTarget(null)}
-                >
-                  Hủy
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  isLoading={processingId === transferTarget.id}
-                  loadingText="Đang chuyển lớp..."
-                  onClick={() => {
-                    void handleConfirmTransfer()
-                  }}
-                >
-                  Xác nhận chuyển lớp
-                </Button>
-              </div>
-            </div>
-          </ManagementDialog>
         )}
 
         {/* Record Refund Modal (POST /api/refunds) */}
@@ -539,6 +395,8 @@ export function ReceptionNeedsActionPage({
                 </span>
                 <input
                   type="text"
+                  data-testid="refund-reference"
+                  maxLength={50}
                   value={refundReferenceCode}
                   onChange={(e) => setRefundReferenceCode(e.target.value)}
                   placeholder="VD: FT263370918273 hoặc PHIEUCHI012"
@@ -548,10 +406,11 @@ export function ReceptionNeedsActionPage({
 
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Lý do hoàn tiền *
+                  Lý do hoàn tiền (tùy chọn)
                 </span>
                 <textarea
                   rows={2}
+                  maxLength={2000}
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
                   className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
@@ -570,6 +429,7 @@ export function ReceptionNeedsActionPage({
                 <Button
                   type="button"
                   variant="primary"
+                  data-testid="refund-confirm"
                   isLoading={processingId === refundTarget.id}
                   loadingText="Đang ghi nhận..."
                   onClick={() => {

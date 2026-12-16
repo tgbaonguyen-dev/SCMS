@@ -24,6 +24,38 @@ public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>, IDisposable
     }
 
     [PostgresFact]
+    public async Task RegistrationSavesOptionalHealthAnswersWithTheAccount()
+    {
+        string proof = await StartRegistrationAsync("parq@example.test");
+        var registration = new
+        {
+            verificationToken = proof,
+            fullName = "Nguyen Van An",
+            dateOfBirth = "2001-03-15",
+            gender = "MALE",
+            password = _password,
+            confirmPassword = _password,
+            healthDeclaration = new bool?[] { false, null, null, null, null, true, null, true, null },
+            healthNote = "  Test note  "
+        };
+
+        using var invalid = await PostAsync("register/complete", registration with { healthDeclaration = new bool?[8] });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var created = await PostAsync("register/complete", registration);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/members/me/profile");
+        request.Headers.Authorization = Bearer(await ReadAsync(created));
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var profile = await ReadAsync(response);
+        Assert.True(profile.GetProperty("hasHealthFlag").GetBoolean());
+        Assert.Equal("Test note", profile.GetProperty("healthNote").GetString());
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("healthDeclaration")[7].ValueKind);
+        Assert.True(profile.GetProperty("healthDeclaration")[5].GetBoolean());
+        Assert.False(profile.GetProperty("healthDeclaration")[0].GetBoolean());
+    }
+
+    [PostgresFact]
     public async Task RegistrationVerifiesEmailAndConsumesProofOnlyOnce()
     {
         const string email = "register@example.test";
@@ -308,6 +340,29 @@ public class AuthPostgresTests : IClassFixture<AuthPostgresFixture>, IDisposable
         var activeMember = (await ReadAsync(activated)).GetProperty("user");
         Assert.Equal(memberId, activeMember.GetProperty("id").GetInt32());
         Assert.Equal(memberCode, activeMember.GetProperty("memberCode").GetString());
+    }
+
+    [PostgresFact]
+    public async Task DeskLookupAcceptsShortKeywordsAndKeepsUpperLimit()
+    {
+        var receptionist = await CreateDeskActorAsync("lookup-staff@example.test", "RECEPTIONIST");
+        using var created = await RegisterAtDeskAsync(receptionist, "qx-lookup@example.test");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        int memberId = (await ReadAsync(created)).GetProperty("id").GetInt32();
+        foreach (string term in new[] { "q", "QX" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/members?search={term}");
+            request.Headers.Authorization = Bearer(receptionist);
+            using var response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var items = (await ReadAsync(response)).GetProperty("items");
+            Assert.Contains(items.EnumerateArray(), item => item.GetProperty("id").GetInt32() == memberId);
+        }
+
+        using var tooLong = new HttpRequestMessage(HttpMethod.Get, "/api/members?search=" + new string('a', 101));
+        tooLong.Headers.Authorization = Bearer(receptionist);
+        using var rejected = await _client.SendAsync(tooLong);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
     }
 
     [PostgresFact]

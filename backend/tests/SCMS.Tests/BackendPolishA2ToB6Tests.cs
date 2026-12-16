@@ -448,7 +448,7 @@ public class BackendPolishA2ToB6Tests
         public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int? coachId, int? classId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<AiRecommendation>, int)>(([], 0));
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult(RecommendationForUpdate);
         public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult(RecommendationForUpdate);
-        public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> MemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
         public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
         public Task<TrainingPlan?> GetTrainingPlanByIdAsync(int planId, CancellationToken ct = default) => Task.FromResult<TrainingPlan?>(null);
         public void AddMessage(CoachMessage message) { }
@@ -509,6 +509,10 @@ public class BackendPolishA2ToB6Tests
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult<User?>(null);
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);

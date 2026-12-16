@@ -95,7 +95,7 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     // Manager has both checkin.create and membership.adjust permissions
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/reception/counter')
-    await expect(page.getByRole('heading', { name: 'Phục vụ tại quầy' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Tra Cứu Học Viên' })).toBeVisible({
       timeout: 10000,
     })
 

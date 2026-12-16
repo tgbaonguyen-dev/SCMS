@@ -80,7 +80,7 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
     }
 
     [PostgresFact]
-    public async Task AcceptingLateClassPaymentCreatesOneNewEnrollmentAndReceipt()
+    public async Task LateClassPaymentCannotBeAcceptedOrCreateAnEnrollment()
     {
         var manager = new User { Email = "payment-resolution-manager@example.test", FullName = "Resolution Manager" };
         string hash = new PasswordHasher<User>().HashPassword(manager, "Passphrase12");
@@ -88,7 +88,7 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
             ("email", manager.Email), ("name", manager.FullName), ("hash", hash));
         await _fixture.ExecuteAsync("INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (7802, 'M007802', '2000-01-01', 'FEMALE')");
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (7804, 'Resolution Sport')");
-        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus, suggested_price) VALUES (7804, 7804, 'Resolution Course', 1, 'Learn', 'Syllabus', 100000)");
+        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus) VALUES (7804, 7804, 'Resolution Course', 1, 'Learn', 'Syllabus')");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (7804, 'Resolution Room', 'GENERAL', 20)");
         await _fixture.ExecuteAsync("INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES (7804, 7804, 'Resolution Class', 7803, 7804, 20, 100000, current_date, current_date + 30, ARRAY[1]::smallint[], '09:00', '10:00', 'OPEN', 7801)");
         await _fixture.ExecuteAsync("INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES (7804, 1, now() + interval '7 days', now() + interval '7 days 1 hour', 7804, 7803, 'SCHEDULED')");
@@ -99,15 +99,14 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
 
         using var accepted = await PostAsync("/api/billing/needs-action/7806/resolve", token,
             new { action = "ACCEPT" });
-        Assert.True(accepted.StatusCode == HttpStatusCode.OK,
-            await accepted.Content.ReadAsStringAsync());
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7804 AND member_id = 7802 AND status = 'ENROLLED'"));
+        Assert.Equal(HttpStatusCode.NotFound, accepted.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7804 AND member_id = 7802 AND status = 'ENROLLED'"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE id = 7805 AND status = 'EXPIRED'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id = 7806 AND kind = 'ORIGINAL'"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id = 7806 AND kind = 'ORIGINAL'"));
     }
 
     [PostgresFact]
-    public async Task TransferringToHigherPricedClassResolvesSourceAfterDifferencePayment()
+    public async Task ReviewCannotTransferToHigherPricedClass()
     {
         var manager = new User { Email = "payment-transfer-manager@example.test", FullName = "Transfer Manager" };
         string hash = new PasswordHasher<User>().HashPassword(manager, "Passphrase12");
@@ -115,7 +114,7 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
             ("email", manager.Email), ("name", manager.FullName), ("hash", hash));
         await _fixture.ExecuteAsync("INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (7812, 'M007812', '2000-01-01', 'FEMALE')");
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (7814, 'Transfer Sport')");
-        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus, suggested_price) VALUES (7814, 7814, 'Transfer Course', 1, 'Learn', 'Syllabus', 100000)");
+        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus) VALUES (7814, 7814, 'Transfer Course', 1, 'Learn', 'Syllabus')");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (7814, 'Transfer Room 1', 'GENERAL', 20), (7824, 'Transfer Room 2', 'GENERAL', 20)");
         await _fixture.ExecuteAsync("INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date, days_of_week, start_time, end_time, status, created_by) VALUES (7814, 7814, 'Old Class', 7813, 7814, 20, 100000, current_date, current_date + 30, ARRAY[1]::smallint[], '09:00', '10:00', 'OPEN', 7811), (7824, 7814, 'New Class', 7813, 7824, 20, 150000, current_date, current_date + 30, ARRAY[2]::smallint[], '11:00', '12:00', 'OPEN', 7811)");
         await _fixture.ExecuteAsync("INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status) VALUES (7814, 1, now() + interval '7 days', now() + interval '7 days 1 hour', 7814, 7813, 'SCHEDULED'), (7824, 1, now() + interval '8 days', now() + interval '8 days 1 hour', 7824, 7813, 'SCHEDULED')");
@@ -126,35 +125,9 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
 
         using var transfer = await PostAsync("/api/billing/needs-action/7816/resolve", token,
             new { action = "TRANSFER_CLASS", targetClassId = 7824 });
-        Assert.True(transfer.StatusCode == HttpStatusCode.OK,
-            await transfer.Content.ReadAsStringAsync());
-        var transferBody = await transfer.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        int differenceId = transferBody.GetProperty("differenceOrder").GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.NotFound, transfer.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE source_order_id = 7816"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 7816 AND status = 'NEEDS_REVIEW'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7824 AND member_id = 7812 AND status = 'PENDING_PAYMENT'"));
-
-        using var paid = await PostAsync($"/api/orders/{differenceId}/cash", token,
-            new { amountReceived = 50000 });
-        Assert.True(paid.StatusCode == HttpStatusCode.OK,
-            await paid.Content.ReadAsStringAsync());
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 7816 AND status = 'RESOLVED' AND resolution = 'TRANSFERRED'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7824 AND member_id = 7812 AND status = 'ENROLLED'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE id = 7815 AND status = 'EXPIRED'"));
-        Assert.Equal(2, await _fixture.CountAsync($"SELECT count(*) FROM invoices WHERE order_id IN (7816, {differenceId}) AND kind = 'ORIGINAL'"));
-        int enrollmentId = await _fixture.CountAsync("select enrollment_id from orders where id=7816");
-        await _fixture.ExecuteAsync("update enrollments set status='AWAITING_REFUND' where id=@id", ("id", enrollmentId));
-        using var refund = await PostAsync("/api/refunds", token, new
-        {
-            sourceType = "ENROLLMENT",
-            sourceId = enrollmentId,
-            amount = 150000,
-            transferDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            referenceCode = "RF7816"
-        });
-        Assert.Equal(HttpStatusCode.Created, refund.StatusCode);
-        using var history = await GetAsync("/api/transactions?memberId=7812&status=REFUNDED", token);
-        var refunded = await history.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        Assert.Equal(2, refunded.GetProperty("totalCount").GetInt32());
     }
 
     private async Task<string> LoginAsync(string email = "payment-exception-manager@example.test")

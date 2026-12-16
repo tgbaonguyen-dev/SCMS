@@ -60,12 +60,18 @@ function Test-WebhookRelay([string]$origin) {
     # Unsigned empty JSON must be rejected. The relay must hide all other routes.
     $body = [System.Net.Http.StringContent]::new('{}', [Text.Encoding]::UTF8, 'application/json')
     $bad = $other = $null
+    $stage = 'POST webhook'
     try {
         $bad = $http.PostAsync("$origin$route", $body).GetAwaiter().GetResult()
+        $stage = 'GET health'
         $other = $http.GetAsync("$origin/health/ready").GetAwaiter().GetResult()
+        $script:probeResult = "POST HTTP $([int]$bad.StatusCode), GET HTTP $([int]$other.StatusCode)"
         return ([int]$bad.StatusCode -eq 400 -and [int]$other.StatusCode -eq 404 -and
             ($bad.Content.ReadAsStringAsync().Result | ConvertFrom-Json).success -eq $false)
-    } catch { return $false }
+    } catch {
+        $script:probeResult = "$stage failed: $($_.Exception.GetBaseException().Message)"
+        return $false
+    }
     finally {
         if ($bad) { $bad.Dispose() }
         if ($other) { $other.Dispose() }
@@ -125,7 +131,9 @@ try {
         $tunnel = Start-Process -FilePath $cloudflared -WindowStyle Hidden -PassThru -RedirectStandardError $log -ArgumentList @(
             'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', $origin
         )
-        $until = [DateTime]::UtcNow.AddSeconds(90)
+        $until = [DateTime]::UtcNow.AddSeconds(150)
+        $probeResult = 'Waiting for tunnel connection'
+        $lastFailure = $null
         do {
             $messages = [string](Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue)
             if ($tunnel.HasExited) {
@@ -138,7 +146,7 @@ try {
                 $tunnel = $null
                 $public = $null
                 if ($attempt -ge $retryDelays.Count) {
-                    throw 'Cloudflare still returns 429 after four attempts. Use -PublicOrigin with your existing HTTPS tunnel to 127.0.0.1:15432, or run again later. payOS registration was skipped.'
+                    throw 'Cloudflare returned 429 on the last attempt. Use -PublicOrigin with your existing HTTPS tunnel to 127.0.0.1:15432, or run again later. payOS registration was skipped.'
                 }
                 $delay = $retryDelays[$attempt]
                 if ($messages -match '(?im)Retry-After:\s*(\d+)\b') { $delay = [Math]::Max($delay, [int]$Matches[1]) }
@@ -147,10 +155,40 @@ try {
                 $public = Get-ExistingTunnelOrigin
                 break
             }
-            $public = [regex]::Match($messages, 'https://[a-z0-9-]+\.trycloudflare\.com\b').Value
-            if ($public -and $messages.Contains('Registered tunnel connection') -and (Test-WebhookRelay $public)) { break }
-            if ([DateTime]::UtcNow -gt $until) { throw "Public webhook did not become reachable. See $log" }
-            Wait-WebhookInterval 1
+            $candidate = [regex]::Match($messages, 'https://[a-z0-9-]+\.trycloudflare\.com\b').Value
+            $waitingForDns = $false
+            if ($candidate -and $messages.Contains('Registered tunnel connection')) {
+                # The connector can be online before the public hostname exists.
+                try {
+                    $null = [System.Net.Dns]::GetHostAddresses(([uri]$candidate).Host)
+                } catch [System.Net.Sockets.SocketException] {
+                    $waitingForDns = $true
+                    $probeResult = 'Waiting for public DNS'
+                }
+                if (!$waitingForDns -and (Test-WebhookRelay $candidate)) {
+                    $public = $candidate
+                    break
+                }
+            }
+            if ($candidate -and $probeResult -ne $lastFailure) {
+                Write-Output "Public webhook probe: $probeResult"
+                $lastFailure = $probeResult
+            }
+            if ([DateTime]::UtcNow -gt $until) {
+                if (!$waitingForDns -or $attempt -ge $retryDelays.Count) {
+                    throw "Public webhook did not become reachable ($probeResult). See $log"
+                }
+                if (!$tunnel.HasExited) { $tunnel.Kill() }
+                $tunnel.WaitForExit()
+                $tunnel.Dispose()
+                $tunnel = $null
+                $delay = $retryDelays[$attempt]
+                Write-Warning "Tunnel DNS still unavailable. Retrying with a new tunnel in $delay seconds."
+                Wait-WebhookInterval $delay
+                $public = Get-ExistingTunnelOrigin
+                break
+            }
+            Wait-WebhookInterval 5
         } while ($true)
     }
     if (!$tunnel) {

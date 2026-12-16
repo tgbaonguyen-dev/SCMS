@@ -25,15 +25,16 @@ export function PageLoadingSkeleton({ label = 'Đang tải trang…' }: { label?
 }
 
 /**
- * KPI strip skeleton (3 or 4 cards).
+ * KPI strip skeleton (2–4 cards).
  */
-export function KpiGridSkeleton({ count = 4 }: { count?: 3 | 4 }) {
+export function KpiGridSkeleton({ count = 4 }: { count?: 2 | 3 | 4 }) {
   return (
     <div
       role="status"
       className={cn(
         'grid grid-cols-1 gap-4 md:grid-cols-2',
-        count === 4 ? 'xl:grid-cols-4' : 'sm:grid-cols-3',
+        count === 4 && 'xl:grid-cols-4',
+        count === 3 && 'sm:grid-cols-3',
       )}
     >
       <span className="sr-only">Đang tải chỉ số...</span>

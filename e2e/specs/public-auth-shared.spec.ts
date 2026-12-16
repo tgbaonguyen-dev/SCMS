@@ -1,3 +1,4 @@
+import { chooseOption } from '../helpers/base-ui-select.ts'
 import { expect, test } from '@playwright/test'
 import {
   isBackendReady,
@@ -13,7 +14,7 @@ test.describe('Auth A01-A05 & UC04 polish', () => {
     const pageErrors = trackPageErrors(page)
 
     await page.goto('/login')
-    await expect(page.getByRole('heading', { name: 'ĐĂNG NHẬP TÀI KHOẢN' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible()
 
     // Password show/hide toggle
     const pwdInput = page.locator('input[autocomplete="current-password"]')
@@ -29,7 +30,7 @@ test.describe('Auth A01-A05 & UC04 polish', () => {
 
     // /change-password without login shows Login form (auth guard)
     await page.goto('/change-password')
-    await expect(page.getByRole('heading', { name: 'ĐĂNG NHẬP TÀI KHOẢN' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible()
 
     expect(pageErrors).toEqual([])
   })
@@ -86,7 +87,7 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
       (req) => req.url().includes('/api/public/classes') && req.url().includes('level=BASIC'),
       { timeout: 5_000 },
     )
-    await page.getByLabel('Lọc theo cấp độ').selectOption({ label: 'Cơ bản' })
+    await chooseOption(page.getByLabel('Lọc theo cấp độ'), 'Cơ bản')
     const basicReq = await basicRequestPromise
     expect(basicReq.url()).toContain('level=BASIC')
     expect(basicReq.url()).not.toContain('level=BEGINNER')
@@ -143,7 +144,7 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
 
     // Staff visiting /classes renders PublicLayout without 403 or MemberPortalLayout
     await page.goto('/classes')
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('error-status-403')).toHaveCount(0)
     await expect(page.getByText('Cổng Học viên')).toHaveCount(0)
 
     // Staff visiting /support sees Staff support queue CTA (not Member /member/support 403)
@@ -153,15 +154,16 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
     // Staff internal portal has Thông báo button to open /notifications
     await page.goto('/manager/sports')
     await page.getByRole('button', { name: 'Thông báo' }).click()
+    await page.getByText('Xem tất cả thông báo', { exact: true }).click()
     await expect(page).toHaveURL(/\/notifications(\/|$)/)
 
     // Staff visiting /member/enrollments/1/resolve gets 403 (RBAC guard)
     await page.goto('/member/enrollments/1/resolve')
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible()
+    await expect(page.getByTestId('error-status-403')).toBeVisible()
 
     // X02 404 returns Manager to /manager
     await page.goto('/route-khong-ton-tai-e2e')
-    await expect(page.getByText('MÃ LỖI 404')).toBeVisible()
+    await expect(page.getByTestId('error-status-404')).toBeVisible()
     await page.getByRole('button', { name: 'QUAY VỀ CỔNG CỦA BẠN' }).click()
     await expect(page).toHaveURL(/\/manager(\/|$)/)
 
@@ -195,8 +197,8 @@ test.describe('Public P01-P06 & Responsive Header polish', () => {
 
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.goto('/member/enrollments/1/resolve')
-    await expect(page.getByText('MÃ LỖI 404')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: /CHỌN PHƯƠNG ÁN LỚP BỊ HỦY/i })).toBeVisible()
+    await expect(page.getByTestId('error-status-404')).toHaveCount(0)
+    await expect(page.getByText(/Thông báo hủy lớp này không còn chờ xử lý/)).toBeVisible()
 
     expect(pageErrors).toEqual([])
     await context.close()

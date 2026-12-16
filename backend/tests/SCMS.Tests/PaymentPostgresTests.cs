@@ -444,7 +444,7 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Contains(rows.EnumerateArray(), row => row.GetProperty("id").GetInt32() == 9783);
         using var resolve = await SendAsync(HttpMethod.Post, "/api/billing/needs-action/9783/resolve", colleague,
             new { action = "ACCEPT" });
-        Assert.Equal(HttpStatusCode.OK, resolve.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, resolve.StatusCode);
         using var cash = await SendAsync(HttpMethod.Post, "/api/orders/9784/cash", colleague, new { amountReceived = 100000 });
         Assert.Equal(HttpStatusCode.OK, cash.StatusCode);
         await SeedQuotaOrderAsync(9785, 9782);

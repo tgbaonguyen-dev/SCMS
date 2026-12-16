@@ -1,6 +1,6 @@
 # Thiết kế hệ thống – SCMS (Kinetra)
 
-Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.5-2026-12-09/`.
+Tài liệu tổng hợp các quyết định thiết kế kiến trúc, cơ sở dữ liệu và quy ước kỹ thuật đã chốt của dự án. Chi tiết yêu cầu xem tại `docs/requirements/SRS-SCMS-VI.md`; chi tiết lược đồ DB hiện hành xem tại `docs/db/v1.6-2026-12-15/`.
 
 ---
 
@@ -24,8 +24,8 @@ Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng 
 
 ### Lưu trữ ảnh nội bộ (`POST /api/uploads/images`)
 
-- Ảnh đại diện Học viên (`M02`), ảnh Huấn luyện viên (`C08`), ảnh môn học (`G06`) và ảnh phòng (`G07`) đi qua endpoint dùng chung `POST /api/uploads/images` (`multipart/form-data`, `IImageUploadService` / `LocalImageUploadService` trong `SCMS.Api/Uploads/`).
-- Kiểm tra tệp ở phía máy chủ: giới hạn tối đa **5 MB**, chỉ chấp nhận `JPG`/`PNG`/`WEBP` xác thực bằng **magic bytes** (không tin `Content-Type` hay đuôi tệp từ client), đổi tên tệp sang GUID ngẫu nhiên và phân quyền theo `category` (`avatars` cho mọi tài khoản đăng nhập; `coaches` cho `COACH`/`MANAGER`; `sports`, `rooms`, `general` chỉ cho `MANAGER`).
+- Ảnh đại diện Học viên (`M02`), ảnh Huấn luyện viên (`G03`), ảnh môn học (`G06`) và ảnh phòng (`G07`) đi qua endpoint dùng chung `POST /api/uploads/images` (`multipart/form-data`, `IImageUploadService` / `LocalImageUploadService` trong `SCMS.Api/Uploads/`).
+- Kiểm tra tệp ở phía máy chủ: giới hạn tối đa **5 MB**, chỉ chấp nhận `JPG`/`PNG`/`WEBP` xác thực bằng **magic bytes** (không tin `Content-Type` hay đuôi tệp từ client), đổi tên tệp sang GUID ngẫu nhiên và phân quyền theo `category` (`avatars` cho mọi tài khoản đăng nhập; `coaches` chỉ cho `MANAGER`; `sports`, `rooms`, `general` chỉ cho `MANAGER`).
 - Ảnh được lưu dưới `wwwroot/uploads/{category}/{file}` và phục vụ tĩnh qua `app.UseStaticFiles()` tại đường dẫn tương đối `/uploads/{category}/{file}` để gán thẳng vào các trường `avatarUrl` / `imageUrl` / `imageUrls`.
 
 ### Quy tắc đồng bộ triển khai nghiệp vụ đã chốt (06/12/2026)
@@ -47,6 +47,7 @@ Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng 
 
 - `POST /api/orders/{id}/qr` tạo hoặc trả lại QR cùng hạn gốc của đơn; payOS dùng mã số ngẫu nhiên riêng ở `orderCode`, lưu trong `orders.qr_content` khi phát hành và nội dung chuyển khoản `DH` + ID dạng base36 (tối đa 8 ký tự). Mã đơn chính thức `DH` + 8 chữ số vẫn dùng để tra cứu và ghi biên nhận. `orders.qr_content` giữ dữ liệu QR và tài khoản nhận để trả lại đúng QR cũ. Webhook phải khớp cả mã số và `paymentLinkId` đã lưu ở `provider_ref`. QR cũ dùng ID nội bộ làm mã số. Hủy và đối soát qua `paymentLinkId`.
 - Chỉ bật `PayOs:AutoRegisterLocalWebhook` khi dùng kênh payOS riêng để phát triển trên Windows. Mỗi kênh chỉ có một URL webhook. Đăng ký từ máy cá nhân trên kênh dùng chung sẽ chuyển thông báo của cả nhóm sang máy đó. Backend chạy HTTP tại localhost:5012 và gọi `scripts/payos-webhook/start-webhook.ps1`. Cần Node.js và cloudflared trong PATH hoặc cloudflared.exe trong .local/payos-webhook. Log và dữ liệu tạm nằm trong .local/payos-webhook.
+- Với Quick Tunnel, script chờ tối đa 150 giây mỗi lần để DNS và relay công khai sẵn sàng. Nếu Cloudflare trả HTTP 429 hoặc tên miền vẫn chưa phân giải được, script thử lại sau 30, 60 rồi 120 giây (tối đa 4 lần tạo, tôn trọng `Retry-After`). Chỉ đăng ký URL sau khi relay vượt qua kiểm tra. Kiểm tra `last-confirmed.json` theo mã `00`, thời điểm và PID của backend hiện tại để tránh nhầm với lần chạy cũ.
 - `IPaymentGateway` có bản payOS (HTTP, HMAC SHA-256 cho yêu cầu tạo QR và webhook) và bản giả lập chỉ dùng khi phát triển. Môi trường không phải Development bắt buộc `PayOs:Mode=PayOs` cùng khóa và URL cấu hình ngoài Git. Webhook công khai có giới hạn tần suất, chống ghi trùng bằng `payments.provider_txn_id`; `xmin` chặn cập nhật đồng thời trên đơn. Khi lấy lại chỗ, cập nhật `classes.updated_at` để kiểm tra `xmin` của lớp.
 - Giao dịch, trạng thái đơn, gói/ghi danh, biên nhận gốc, thông báo và nhật ký được lưu cùng một lần `SaveChangesAsync`. Email biên nhận A5 được gửi sau khi lưu: Hangfire retry cho SMTP, Pickup khi phát triển. Job Hangfire hết hạn đơn chạy mỗi phút, job đối soát kiểm tra mỗi phút và chỉ thực hiện tại các mốc UTC theo `payment.reconcile_interval_minutes` (mặc định 5, cho phép 1–60 phút); `PaymentJobs:Enabled` mặc định bật ngoài Development và có thể bật trong Development để thử nghiệm.
 - Báo cáo dùng ngày nghiệp vụ UTC+7, xuất Excel bằng ClosedXML và PDF A4 ngang bằng QuestPDF. Doanh thu lấy khoản đã công nhận (đơn `PAID` hoặc `RESOLVED` theo `ACCEPTED`/`TRANSFERRED`), bỏ giao dịch trùng và khoản chưa công nhận rồi hoàn; chỉ khoản hoàn đảo doanh thu đã công nhận được trừ vào doanh thu thuần. Lấp đầy tính ghi danh `ENROLLED` kể cả lớp miễn phí, chuyên cần chỉ tính buổi đã chốt điểm danh.
@@ -54,7 +55,9 @@ Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng 
 
 ---
 
-## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.5-2026-12-09)
+## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.6-2026-12-15)
+
+`coach_sports` nối người dùng có vai trò HLV với bộ môn do Quản lý gán. EF Core quản lý quan hệ nhiều–nhiều qua `User.TeachingSports`. Các buổi học dùng chung bảng `sessions`. Thao tác xử lý lịch theo lô lưu trong một giao dịch với khóa tư vấn PostgreSQL `schedule`.
 
 | Hạng mục | Quy ước đã chốt | Lý do |
 |---|---|---|

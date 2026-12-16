@@ -6,17 +6,17 @@ import { useManagementQuery } from '@/features/management/useManagementQuery'
 
 /**
  * Reads the latest record before an edit form exists, so the form never starts from a list row.
- * `load` must be stable. `reload` discards the form and reads the record again.
+ * `load` must be stable.
  */
 export function CatalogRecordDialog<T>({ title, load, onClose, onOutdated, children }: {
   title: string
   load: (signal: AbortSignal) => Promise<T>
   onClose: () => void
   onOutdated: () => void
-  children: (record: T, reload: () => void) => ReactNode
+  children: (record: T) => ReactNode
 }) {
   const { resource, retry } = useManagementQuery(load, { auxiliary: true })
-  if (resource.status === 'ready') return children(resource.data, retry)
+  if (resource.status === 'ready') return children(resource.data)
 
   return (
     <ManagementDialog title={title} onClose={() => {

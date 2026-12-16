@@ -1,0 +1,106 @@
+import { DatePicker } from '@/components/ui/DatePicker'
+import { useCallback, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Select'
+import { httpRequest } from '@/lib/http/httpClient'
+import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
+import { CatalogWriteError } from '@/features/catalog/components/CatalogControls'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { vnDateTimeToIso } from '@/features/catalog/api/closureApi'
+import { addDaysIso, formatDateVn, todayIsoVn } from '@/utils/date'
+import { getEligibleRooms, type CoachOption } from '../api/classManagementApi'
+import type { ClassDetail, ClassSession } from '../types/classManagement.types'
+import { SlotPicker } from './SlotPicker'
+
+interface Props {
+  record: ClassDetail
+  coaches?: CoachOption[]
+  original?: ClassSession
+  onSaved: (message: string) => void
+  onBusy?: (value: boolean) => void
+}
+
+export function AddSession({ record, coaches, original, onSaved, onBusy }: Props) {
+  const [open, setOpen] = useState(!!original)
+  const [sourceId, setSourceId] = useState(original?.id)
+  const [reason, setReason] = useState('')
+  const [emergency, setEmergency] = useState(false)
+  const [selectedCoach, setCoachId] = useState(record.coachId)
+  const qualified = coaches?.filter(c => c.sportIds.includes(record.sportId))
+  const coachId = qualified?.some(c => c.id === selectedCoach) ? selectedCoach : 0
+  const [slot, setSlot] = useState({
+    roomId: 0, date: addDaysIso(record.endDate, 1),
+    start: record.startTime.slice(0, 5), end: record.endTime.slice(0, 5),
+  })
+  function changeTime(patch: Partial<typeof slot>) {
+    setSlot({ ...slot, ...patch, roomId: 0 })
+  }
+
+  const { run, error, pending } = useCatalogMutation()
+  const load = useCallback((signal: AbortSignal) => getEligibleRooms(record.courseId, record.maxStudents, signal),
+    [record.courseId, record.maxStudents])
+  const rooms = useManagementQuery(open ? load : undefined, { auxiliary: true })
+  const eligible = rooms.resource.status === 'ready' ? rooms.resource.data : []
+  const cancelled = record.sessions.filter(item => item.status === 'CANCELLED' &&
+    !record.sessions.some(other => other.makeupForSessionId === item.id && other.status !== 'CANCELLED'))
+  if (record.status !== 'OPEN' && record.status !== 'ONGOING') return null
+  if (!open) return <Button data-testid="add-session" variant="secondary" onClick={() => setOpen(true)}>Thêm buổi học</Button>
+
+  function save() {
+    if (!coachId) return
+    void run(async () => {
+      onBusy?.(true)
+      try {
+        await httpRequest<ClassSession>('/api/sessions', { method: 'POST', body: {
+          classId: record.id, roomId: slot.roomId, coachId,
+          startsAt: vnDateTimeToIso(slot.date, slot.start), endsAt: vnDateTimeToIso(slot.date, slot.end),
+          sessionType: sourceId ? 'MAKEUP' : 'EXTRA', makeupForSessionId: sourceId,
+          cancelOriginal: !!original, reason: reason.trim(), isEmergency: emergency,
+        } })
+        setOpen(false)
+        onSaved(sourceId ? 'Đã xếp buổi học bù' : 'Đã thêm buổi học')
+      } finally {
+        onBusy?.(false)
+      }
+    })
+  }
+
+  return <fieldset disabled={pending} className="grid min-w-0 gap-4 rounded-lg border border-border-divider p-4 text-sm">
+    <legend className="px-2 font-semibold">{original ? 'Hủy và xếp lịch bù' : 'Thêm buổi học'}</legend>
+    <CatalogWriteError message={error} />
+    {!original && <Select aria-label="Mục đích buổi học" value={sourceId ? String(sourceId) : ''}
+      onChange={event => setSourceId(Number(event.target.value) || undefined)}>
+      <option value="">Buổi bổ sung</option>
+      {cancelled.map(s => <option key={s.id} value={s.id}>Học bù buổi {s.seqNo} · {formatDateVn(s.startsAt)}</option>)}
+    </Select>}
+    <label>Huấn luyện viên
+      <Select aria-label="Huấn luyện viên dạy buổi mới" value={coachId ? String(coachId) : ''} onChange={event => {
+        setCoachId(Number(event.target.value))
+        setSlot({ ...slot, roomId: 0 })
+      }}>
+        <option value="" disabled>{coaches ? 'Chọn HLV được gán môn' : 'Đang tải HLV…'}</option>
+        {qualified?.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+      </Select>
+    </label>
+    <div className="grid gap-2 sm:grid-cols-3">
+      <label>Ngày học<DatePicker className="w-full rounded border border-border-divider p-2" min={todayIsoVn()} value={slot.date} onChange={e => changeTime({date:e.target.value})} /></label>
+      <label>Bắt đầu<input type="time" className="block w-full rounded border border-border-divider p-2" value={slot.start} onChange={e => changeTime({start:e.target.value})} /></label>
+      <label>Kết thúc<input type="time" className="block w-full rounded border border-border-divider p-2" value={slot.end} onChange={e => changeTime({end:e.target.value})} /></label>
+    </div>
+    {rooms.resource.status === 'error' ? <button type="button" onClick={rooms.retry}>Không tải được phòng. Thử lại</button>
+      : <SlotPicker classId={record.id} rooms={eligible} coachId={coachId} value={slot} onChange={setSlot} excludeId={original?.id} />}
+    <p>{eligible.find(r => r.id === slot.roomId)?.name ?? 'Chọn một ô trống trên lịch'} · Không thu thêm học phí
+      {slot.date > record.endDate && ' · Kết thúc lớp ngày ' + formatDateVn(slot.date)}</p>
+    <label className="flex items-center gap-2"><Checkbox checked={emergency} onChange={e => setEmergency(e.target.checked)} />Cho phép thay đổi sát giờ</label>
+    <label>{original || emergency ? 'Lý do bắt buộc (5–500 ký tự)' : 'Ghi chú (tùy chọn, 5–500 ký tự)'}
+      <textarea className="mt-1 block w-full rounded border border-border-divider p-2" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
+    </label>
+    <div className="flex flex-wrap gap-3">
+      {!original && <Button variant="secondary" onClick={() => setOpen(false)}>Đóng</Button>}
+      <Button data-testid="save-session" disabled={pending || !coachId || !slot.date || !slot.start || !slot.end || slot.start >= slot.end ||
+        !eligible.some(r => r.id === slot.roomId) || ((!!original || emergency || !!reason.trim()) && reason.trim().length < 5)}
+        onClick={save}>{original ? 'Xác nhận hủy và xếp bù' : 'Lưu buổi học'}</Button>
+    </div>
+  </fieldset>
+}

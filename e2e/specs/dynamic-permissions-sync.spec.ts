@@ -42,7 +42,7 @@ async function permissionsOf(request: APIRequestContext, email: string): Promise
 
 async function openMember(page: Page) {
   await page.goto('/reception/counter')
-  await expect(page.getByRole('heading', { name: 'Phục vụ tại quầy' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('heading', { name: 'Tra Cứu Học Viên' })).toBeVisible({ timeout: 10_000 })
   await page.getByLabel(/Tên, mã học viên/).fill(MAI)
   await page.getByRole('button', { name: 'Tra cứu' }).click()
   await page.getByRole('button', { name: new RegExp(MAI.replace('.', '\\.')) }).click()
@@ -121,7 +121,7 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     // Permissions that stay on keep their shortcuts.
     await expect(page.getByRole('button', { name: 'Tra cứu, Check-in & Bán gói tại quầy' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Đơn hàng & Biên nhận' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Đơn cần xử lý \/ hoàn tiền/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đối soát', exact: true })).toBeVisible()
     // And the home page does not call the endpoints behind the hidden blocks.
     expect(requested.filter((path) => path === '/api/support-tickets' || path === '/api/reports/cash-summary/me')).toEqual([])
 

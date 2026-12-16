@@ -8,4 +8,6 @@ public sealed record RegisterCompleteRequest(
     string? Phone,
     string? Password,
     string? ConfirmPassword,
-    bool AiConsent) : MemberProfileRequest(FullName, DateOfBirth, Gender, Phone);
+    bool AiConsent,
+    List<bool?>? HealthDeclaration = null,
+    string? HealthNote = null) : MemberProfileRequest(FullName, DateOfBirth, Gender, Phone);

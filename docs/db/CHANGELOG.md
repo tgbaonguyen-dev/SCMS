@@ -4,6 +4,10 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
+## `v1.6-2026-12-15` (43 bảng, 7 module)
+
+UC12 và UC31 dùng bảng liên kết `coach_sports` cho phân công dạy thay. Sau khi chạy [migration 006](migrations/006_v1.5_to_v1.6_manager_workflows.sql), Quản lý cần gán môn trong Nhân sự. Không tự suy ra môn từ hồ sơ tự nhập. UC30 bổ sung loại buổi và liên kết đến buổi gốc với chỉ mục duy nhất cho buổi bù chưa hủy. UC21 chuẩn hóa mã nhóm thiết bị. Script dừng và báo nhóm cũ cần ánh xạ nếu chưa nhận diện được. UC22 bỏ cột `courses.suggested_price`. Học phí hiện có ở lớp được giữ nguyên. Sao lưu DB trước khi nâng cấp.
+
 ## `v1.5-2026-12-09` (42 bảng, 7 module)
 
 UC42 lưu dòng Vắng do hệ thống chốt với `attendances.recorded_by = NULL`. Ràng buộc `ck_attendances_automatic_absence` bắt buộc có người ghi cho các trạng thái khác. Đơn hết hạn có QR lưu cờ `orders.qr_cancel_pending` cùng giao dịch nhả chỗ. Hangfire dùng chỉ mục riêng để tìm và thử lại các lần hủy QR đang chờ. Máy đang dùng v1.4 chạy migration 004 trước khi bật job.

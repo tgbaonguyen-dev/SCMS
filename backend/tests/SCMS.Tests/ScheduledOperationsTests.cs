@@ -33,8 +33,8 @@ public sealed class ScheduledOperationsTests : IClassFixture<AuthPostgresFixture
                 (753,'member753@example.test','Pending',3);
             INSERT INTO sports (id,name) VALUES (751,'Test sport');
             INSERT INTO rooms (id,name,room_type,capacity) VALUES (751,'Test room','Studio',10);
-            INSERT INTO courses (id,sport_id,name,standard_sessions,min_capacity,learning_outcome,syllabus,suggested_price)
-            VALUES (751,751,'Test course',1,2,'Learn','Practice',100);
+            INSERT INTO courses (id,sport_id,name,standard_sessions,min_capacity,learning_outcome,syllabus)
+            VALUES (751,751,'Test course',1,2,'Learn','Practice');
             INSERT INTO classes (id,course_id,name,coach_id,room_id,capacity,price,start_date,end_date,days_of_week,start_time,end_time,status,created_by)
             VALUES (751,751,'Test class',751,751,10,100,current_date,current_date,ARRAY[1]::smallint[],'09:00','10:00','OPEN',1);
             INSERT INTO sessions (id,class_id,seq_no,starts_at,ends_at,room_id,coach_id,status)

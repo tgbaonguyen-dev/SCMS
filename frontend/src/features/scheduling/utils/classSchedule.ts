@@ -28,14 +28,14 @@ export const formatSessionSlot = (startsAt: string, endsAt: string) =>
   `${formatWeekdayVn(startsAt)} · ${formatDateVn(startsAt)} · ${formatTimeRange(startsAt, endsAt)}`
 
 const CONFLICT_LABELS: Record<ScheduleConflictType, string> = {
-  ROOM_CLOSURE: 'Phòng bị chặn',
+  ROOM_CLOSURE: 'Phòng bị khóa',
   ROOM_CONFLICT: 'Trùng phòng',
   COACH_CONFLICT: 'Trùng lịch Huấn luyện viên',
 }
 
 /** Server conflict messages embed the stored closure type, e.g. "(MAINTENANCE)". */
 export const translateClosureTypes = (message: string) =>
-  message.replace(/\((MAINTENANCE|EVENT|OTHER)\)/g, (_, code: string) => `(${getEnumMeta(CLOSURE_TYPE_META, code).label})`)
+  message.replaceAll('lịch chặn phòng', 'lịch khóa phòng').replace(/\((MAINTENANCE|EVENT|OTHER)\)/g, (_, code: string) => `(${getEnumMeta(CLOSURE_TYPE_META, code).label})`)
 
 export function describeConflict(conflict: ScheduleConflict): { label: string; detail: string } {
   return {

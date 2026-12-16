@@ -25,7 +25,7 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
             ("email", manager.Email), ("name", manager.FullName), ("hash", hash));
         await _fixture.ExecuteAsync("INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender) VALUES (8802, 'M008802', '2000-01-01', 'FEMALE')");
         await _fixture.ExecuteAsync("INSERT INTO sports (id, name) VALUES (8810, 'Reporting sport')");
-        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price) VALUES (8811, 8810, 'Reporting course', 8, 3, 'Learn', 'Practice', 0)");
+        await _fixture.ExecuteAsync("INSERT INTO courses (id, sport_id, name, standard_sessions, min_capacity, learning_outcome, syllabus) VALUES (8811, 8810, 'Reporting course', 8, 3, 'Learn', 'Practice')");
         await _fixture.ExecuteAsync("INSERT INTO rooms (id, name, room_type, capacity) VALUES (8812, 'Reporting room', 'OTHER', 20)");
         await _fixture.ExecuteAsync("""
             INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date,
@@ -61,6 +61,12 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(300000, revenueBody.GetProperty("grossAmount").GetInt64());
         Assert.Equal(25000, revenueBody.GetProperty("refundedAmount").GetInt64());
         Assert.Equal(275000, revenueBody.GetProperty("netAmount").GetInt64());
+        var sources = revenueBody.GetProperty("netByOrderType").EnumerateArray()
+            .ToDictionary(row => row.GetProperty("key").GetString()!, row => row.GetProperty("amount").GetInt64());
+        Assert.Equal(75000, sources["MEMBERSHIP"]);
+        Assert.Equal(200000, sources["CLASS"]);
+        Assert.Equal(275000, revenueBody.GetProperty("netByMethod").EnumerateArray()
+            .Sum(row => row.GetProperty("amount").GetInt64()));
         using var cashRevenue = await GetAsync("/api/reports/revenue?method=CASH", token);
         var cashBody = await cashRevenue.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         Assert.Equal(100000, cashBody.GetProperty("grossAmount").GetInt64());
@@ -85,10 +91,37 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(0, attendanceBody.GetProperty("absent").GetInt32());
         Assert.Equal(1.0, attendanceBody.GetProperty("attendanceRate").GetDouble());
 
+        await _fixture.ExecuteAsync("""
+            INSERT INTO memberships (id, member_id, plan_id, duration_days, start_date, end_date, price, status)
+            VALUES (8910, 8802, 8817, 30, current_date + 30, current_date + 59, 100000, 'PENDING_START');
+            INSERT INTO orders (id, order_code, member_id, order_type, membership_id, amount, status, expires_at, paid_at)
+            VALUES (8911, 'DH00008911', 8802, 'MEMBERSHIP', 8910, 100000, 'PAID', now() + interval '1 hour', now());
+            INSERT INTO payments (order_id, method, amount, received_at) VALUES (8911, 'VIETQR', 100000, now());
+            """);
         using var dashboard = await GetAsync("/api/reports/dashboard", token);
         Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
         var dashboardBody = await dashboard.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(2, dashboardBody.GetProperty("membershipsPurchasedThisMonth").GetInt32());
+        Assert.Equal(1, dashboardBody.GetProperty("activeMemberships").GetInt32());
+        using var purchased = await GetAsync("/api/reports/purchased-memberships", token);
+        purchased.EnsureSuccessStatusCode();
+        var purchases = await purchased.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(2, purchases.GetProperty("totalCount").GetInt32());
+        Assert.Equal(5, purchases.GetProperty("pageSize").GetInt32());
+        Assert.Contains(purchases.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("status").GetString() == "PENDING_START");
+        using var active = await GetAsync("/api/reports/active-memberships", token);
+        Assert.Equal(HttpStatusCode.OK, active.StatusCode);
+        var activeListBody = await active.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(dashboardBody.GetProperty("activeMemberships").GetInt32(), activeListBody.GetProperty("totalCount").GetInt32());
+        Assert.Equal(5, activeListBody.GetProperty("pageSize").GetInt32());
+        Assert.Equal("Report plan", activeListBody.GetProperty("items")[0].GetProperty("planName").GetString());
         Assert.Equal(2, dashboardBody.GetProperty("activeClasses").GetInt32());
+        var occupancy = dashboardBody.GetProperty("classOccupancy").EnumerateArray().ToArray();
+        Assert.Equal(2, occupancy.Length);
+        Assert.All(occupancy, row => Assert.Equal(1, row.GetProperty("enrolledCount").GetInt32()));
+        Assert.Equal(2, occupancy.Single(row => row.GetProperty("status").GetString() == "OPEN").GetProperty("capacity").GetInt32());
+        Assert.Equal(10, occupancy.Single(row => row.GetProperty("status").GetString() == "ONGOING").GetProperty("capacity").GetInt32());
         Assert.Equal(0.3, dashboardBody.GetProperty("averageOccupancyRate").GetDouble(), 6);
         using var members = await GetAsync("/api/reports/members", token);
         Assert.Equal(HttpStatusCode.OK, members.StatusCode);
@@ -150,6 +183,10 @@ public sealed class ReportingPostgresTests : IClassFixture<AuthPostgresFixture>
 
         using var anonymous = await _fixture.Client.GetAsync("/api/reports/revenue");
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var purchasedDenied = await GetAsync("/api/reports/purchased-memberships", memberToken);
+        Assert.Equal(HttpStatusCode.Forbidden, purchasedDenied.StatusCode);
+        using var activeDenied = await GetAsync("/api/reports/active-memberships", memberToken);
+        Assert.Equal(HttpStatusCode.Forbidden, activeDenied.StatusCode);
         using var forbidden = await GetAsync("/api/reports/revenue", memberToken);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var reversedDates = await GetAsync(

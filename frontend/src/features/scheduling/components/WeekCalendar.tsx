@@ -126,6 +126,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
     return (
       <button
         type="button"
+        data-testid={entry.key}
         aria-label={entry.label}
         aria-pressed={entry.selected}
         onClick={entry.onSelect}
@@ -140,7 +141,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
   }
 
   return (
-    <div aria-label={entry.label} className={cardClass}>
+    <div role="note" aria-label={entry.label} className={cardClass}>
       {inner}
     </div>
   )
@@ -260,6 +261,7 @@ export function WeekCalendar({
                 return (
                   <div
                     key={`${shift.id}-${day.iso}`}
+                    data-testid={`shift-${shift.id}-${day.iso}`}
                     className={cn(
                       'flex flex-col gap-2 border-r border-white/[0.05] p-2 last:border-r-0',
                       day.isToday && 'bg-brand-orange/[0.025]',

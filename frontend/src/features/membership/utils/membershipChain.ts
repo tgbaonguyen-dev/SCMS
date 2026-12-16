@@ -1,6 +1,7 @@
 import { addDaysIso, todayIsoVn } from '@/utils/date'
 import {
   getPublicMembershipPlansApi,
+  membershipLimit,
   previewMembershipCheckoutApi,
   type BackendMembershipPreviewResponse,
 } from '../api/membershipApi'
@@ -10,8 +11,6 @@ export const ADJUST_REASON_MIN = 5
 export const ADJUST_REASON_MAX = 500
 export const ADJUST_DAYS_MIN = 1
 export const ADJUST_DAYS_MAX = 90
-/** Trần mặc định khi preview không trả `maxRemainingDays`. */
-export const MEMBERSHIP_CAP_DAYS = 180
 
 export interface MembershipChainEnd {
   /** Ngày hết hạn của gói cuối cùng trong chuỗi (ACTIVE hoặc PENDING_START cuối). */
@@ -28,12 +27,12 @@ export interface MembershipChainEnd {
  * Trả `null` khi bản xem trước cho thấy không có chuỗi (không suy ra gì).
  */
 export function chainEndFromPreview(
-  preview: Pick<BackendMembershipPreviewResponse, 'startDate'> & { maxRemainingDays?: number },
+  preview: Pick<BackendMembershipPreviewResponse, 'startDate' | 'maxRemainingDays'>,
   today: string = todayIsoVn(),
 ): MembershipChainEnd | null {
   const start = preview.startDate.slice(0, 10)
   if (start <= today) return null
-  return { endDate: addDaysIso(start, -1), maxRemainingDays: preview.maxRemainingDays ?? MEMBERSHIP_CAP_DAYS }
+  return { endDate: addDaysIso(start, -1), maxRemainingDays: membershipLimit(preview.maxRemainingDays) }
 }
 
 /** Chỉ đọc: dùng bất kỳ gói công khai nào làm đầu vào cho bản xem trước. Ném lỗi khi không xác định được chuỗi. */

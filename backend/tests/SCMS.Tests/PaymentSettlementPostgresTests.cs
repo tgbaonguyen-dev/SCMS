@@ -60,7 +60,7 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
     }
 
     [PostgresFact]
-    public async Task TransferLinksTheReplacementAndRefundsOnlyTheRecognizedPayment()
+    public async Task ReviewRejectsTransferAndRefundsOnlyTheNonDuplicatePayment()
     {
         await SeedClassesAsync(8200);
         string token = await ManagerTokenAsync(8200);
@@ -77,21 +77,13 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
             """);
         using var transfer = await StaffRequestAsync(token, "/api/billing/needs-action/8211/resolve",
             new { action = "TRANSFER_CLASS", targetClassId = 8202, note = "Member chose another class" });
-        Assert.Equal(HttpStatusCode.OK, transfer.StatusCode);
-        int replacement = await _fixture.CountAsync("SELECT enrollment_id FROM orders WHERE id = 8211 AND source_enrollment_id = 8211");
-        Assert.NotEqual(8211, replacement);
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM audit_logs WHERE action = 'PAYMENT_RESOLVE' AND reason = 'Member chose another class' AND new_values->>'resolution' = 'TRANSFERRED'"));
-        await _fixture.ExecuteAsync("UPDATE enrollments SET status = 'AWAITING_REFUND' WHERE id = @id", ("id", replacement));
-        using var reviews = await StaffRequestAsync(token, "/api/billing/needs-action?type=ENROLLMENT");
-        Assert.Equal(HttpStatusCode.OK, reviews.StatusCode);
-        JsonElement list = await reviews.Content.ReadFromJsonAsync<JsonElement>();
-        JsonElement item = list.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetInt32() == replacement);
-        Assert.Equal(70000, item.GetProperty("receivedAmount").GetInt64());
+        Assert.Equal(HttpStatusCode.NotFound, transfer.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE member_id = 8211 AND class_id = 8202"));
         using var refund = await StaffRequestAsync(token, "/api/refunds", new
         {
-            sourceType = "ENROLLMENT",
-            sourceId = replacement,
-            amount = 70000,
+            sourceType = "ORDER",
+            sourceId = 8211,
+            amount = 90000,
             transferDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)),
             referenceCode = "FT8211",
             note = "Cancelled target class"
@@ -158,39 +150,23 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
     }
 
     [PostgresFact]
-    public async Task AcceptDifferenceTransfersSourceEnrollmentToPersistedReplacement()
+    public async Task ReviewCannotAcceptDifferenceForSourceEnrollment()
     {
         string token = await SeedDifferenceForReviewAsync(8400, sourceOrder: false);
         using var response = await StaffRequestAsync(token, "/api/billing/needs-action/8412/resolve", new { action = "ACCEPT" });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1, await _fixture.CountAsync("""
-            SELECT count(*) FROM orders o
-            JOIN enrollments old ON old.id = o.source_enrollment_id
-            JOIN enrollments chosen ON chosen.id = o.enrollment_id
-            WHERE o.id = 8412 AND o.status = 'RESOLVED' AND o.resolution = 'ACCEPTED'
-              AND old.id = 8411 AND old.status = 'TRANSFERRED' AND old.transferred_to_id = chosen.id
-              AND chosen.id <> 8412 AND chosen.class_id = 8402 AND chosen.status = 'ENROLLED'
-            """));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 8412 AND status = 'NEEDS_REVIEW'"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id = 8412"));
     }
 
     [PostgresFact]
-    public async Task AcceptDifferenceSettlesSourceOrderAndEmailsBothReceipts()
+    public async Task ReviewCannotAcceptDifferenceForSourceOrder()
     {
         string token = await SeedDifferenceForReviewAsync(8500, sourceOrder: true);
         using var response = await StaffRequestAsync(token, "/api/billing/needs-action/8512/resolve", new { action = "ACCEPT" });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1, await _fixture.CountAsync("""
-            SELECT count(*) FROM orders src JOIN orders diff ON diff.source_order_id = src.id
-            JOIN enrollments chosen ON chosen.id = diff.enrollment_id
-            WHERE diff.id = 8512 AND src.enrollment_id = chosen.id AND chosen.status = 'ENROLLED'
-              AND src.status = 'RESOLVED' AND src.resolution = 'TRANSFERRED' AND src.paid_at IS NOT NULL
-              AND diff.status = 'RESOLVED' AND diff.resolution = 'ACCEPTED'
-            """));
-        Assert.Equal(2, await _fixture.CountAsync("""
-            SELECT count(*) FROM invoices i JOIN payments p ON i.payment_id = p.id
-            WHERE i.kind = 'ORIGINAL' AND i.order_id IN (8511,8512) AND i.order_id = p.order_id AND i.amount = p.amount
-            """));
-        Assert.Equal(2, _fixture.CountReceiptEmails("8500@difference.test"));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 8512 AND status = 'NEEDS_REVIEW'"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id = 8512"));
     }
 
     [PostgresFact]
@@ -199,12 +175,12 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
         string token = await SeedDifferenceForReviewAsync(8600, sourceOrder: false);
         await _fixture.ExecuteAsync("UPDATE enrollments SET status = 'AWAITING_REFUND' WHERE id = 8611");
         using var enrollmentResponse = await StaffRequestAsync(token, "/api/billing/needs-action/8612/resolve", new { action = "ACCEPT" });
-        Assert.Equal(HttpStatusCode.Conflict, enrollmentResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, enrollmentResponse.StatusCode);
 
         token = await SeedDifferenceForReviewAsync(8700, sourceOrder: true);
         await _fixture.ExecuteAsync("UPDATE orders SET status = 'RESOLVED', resolution = 'REFUNDED' WHERE id = 8711");
         using var orderResponse = await StaffRequestAsync(token, "/api/billing/needs-action/8712/resolve", new { action = "ACCEPT" });
-        Assert.Equal(HttpStatusCode.Conflict, orderResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, orderResponse.StatusCode);
         Assert.Equal(2, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id IN (8612,8712) AND status = 'NEEDS_REVIEW'"));
         Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id IN (8612,8712)"));
         Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE member_id IN (8610,8710) AND status = 'ENROLLED'"));
@@ -216,7 +192,7 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
         string token = await SeedDifferenceForReviewAsync(8800, sourceOrder: true);
         using var response = await StaffRequestAsync(token, "/api/billing/needs-action/8812/resolve",
             new { action = "TRANSFER_CLASS", targetClassId = 8803 });
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(2, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE member_id = 8810 AND status = 'NEEDS_REVIEW'"));
         Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE source_order_id = 8812"));
         Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE member_id = 8810 AND class_id = 8803"));
@@ -250,8 +226,8 @@ public sealed class PaymentSettlementPostgresTests : IClassFixture<AuthPostgresF
                 (@g + 1, @g || '@coach.test', 'Coach', 2),
                 (@g + 2, @g || '@coach2.test', 'Coach two', 2);
             INSERT INTO sports (id, name) VALUES (@g, 'Sport ' || @g), (@g + 1, 'Other sport ' || @g);
-            INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus, suggested_price)
-            SELECT id, id, 'Course ' || id, 1, 'Learn', 'Practice', 100000
+            INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus)
+            SELECT id, id, 'Course ' || id, 1, 'Learn', 'Practice'
             FROM sports WHERE id IN (@g, @g + 1);
             INSERT INTO rooms (id, name, room_type, capacity) VALUES
                 (@g, 'Room ' || @g, 'GENERAL', 20), (@g + 1, 'Other room ' || @g, 'GENERAL', 20);

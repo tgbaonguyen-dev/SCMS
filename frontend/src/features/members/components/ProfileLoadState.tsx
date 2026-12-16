@@ -23,8 +23,6 @@ export function ProfileLoadState({
       variant="info"
       title="Chưa có hồ sơ học viên"
       description="Tài khoản này chưa có dữ liệu hồ sơ. Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quầy lễ tân."
-      actionLabel="Tải lại"
-      onAction={onRetry}
     />
   ) : (
     <InlineBanner

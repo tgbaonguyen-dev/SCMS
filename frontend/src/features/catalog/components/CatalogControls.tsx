@@ -71,10 +71,9 @@ export function CatalogWriteError({ message }: { message?: string }) {
     : null
 }
 
-export function CatalogStaleRecord({ onReload }: { onReload: () => void }) {
+export function CatalogStaleRecord() {
   return <InlineBanner variant="warning" title="Dữ liệu vừa được thay đổi ở nơi khác"
-    description="Chưa lưu gì. Tải lại sẽ thay nội dung trong biểu mẫu bằng dữ liệu mới nhất, hãy ghi lại phần cần giữ."
-    actionLabel="Tải lại" onAction={onReload} />
+    description="Thay đổi chưa được lưu. Hãy ghi lại phần cần giữ rồi đóng và mở lại biểu mẫu để xem dữ liệu mới nhất." />
 }
 
 export function CatalogFormActions({ pending, blocked = false, submitLabel, onCancel }: {

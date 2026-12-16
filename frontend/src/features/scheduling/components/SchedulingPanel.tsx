@@ -15,7 +15,7 @@ export function RecordPanel<T>({ title, load, onClose, onBusy, onOutdated, child
   /** A write is running: the page must not replace this panel. */
   onBusy: (busy: boolean) => void
   onOutdated: () => void
-  children: (record: T, controls: { reload: () => void; setBusy: (busy: boolean) => void }) => ReactNode
+  children: (record: T, controls: { setBusy: (busy: boolean) => void }) => ReactNode
 }) {
   const { resource, retry } = useManagementQuery(load, { auxiliary: true })
   const [busy, setBusy] = useState(false)
@@ -40,7 +40,7 @@ export function RecordPanel<T>({ title, load, onClose, onBusy, onOutdated, child
       {resource.status === 'loading' && (
         <DetailPanelSkeleton sections={1} label="Đang tải dữ liệu mới nhất..." />
       )}
-      {record !== undefined && children(record, { reload: retry, setBusy })}
+      {record !== undefined && children(record, { setBusy })}
     </ManagementDialog>
   )
 }

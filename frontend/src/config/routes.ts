@@ -54,7 +54,6 @@ export const ROUTES = {
     SESSIONS: '/coach/sessions',
     PLANS: '/coach/plans',
     MEMBER_PROFILE: '/coach/member-profile',
-    PROFILE: '/coach/profile',
     AI_RECOMMENDATIONS: '/coach/ai-recommendations',
     REPORTS: '/coach/reports',
   },

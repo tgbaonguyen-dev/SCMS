@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using SCMS.Business.Services.Profiles;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Identity;
 using SCMS.Domain.Entities;
@@ -58,6 +59,11 @@ public sealed class AuthService
             }
         };
         DateTime now = _clock.GetUtcNow().UtcDateTime;
+        if (request.HealthDeclaration is { } answers)
+        {
+            HealthDeclaration.Apply(user.MemberProfile, answers, request.HealthNote, now);
+        }
+
         if (request.AiConsent)
         {
             user.MemberProfile.AiConsentAt = now;

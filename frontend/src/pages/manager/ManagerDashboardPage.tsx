@@ -1,36 +1,41 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, BarChart3, RefreshCw } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { AnimatedNumber, AnimatedVnd } from '@/components/ui/AnimatedNumber'
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
+import { formatSignedVnd } from '@/utils/currency'
 import { Button } from '@/components/ui/Button'
 import { KpiGridSkeleton, TableCardSkeleton } from '@/components/ui/Skeleton'
+import { PaginatedRows } from '@/components/management/PaginatedRows'
+import { formatClassStatusVn, getEnumMeta, MEMBERSHIP_STATUS_META } from '@/utils/enumLabels'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
-  getClassesReportApi,
+  getDashboardMembershipsApi,
+  type MembershipView,
   getManagerDashboardApi,
   getMembersReportApi,
   getRevenueReportApi,
 } from '@/features/reporting/api/managerApi'
 import {
-  ClassOccupancyChart,
   RevenueActivityChart,
   RevenueMixDonut,
 } from '@/features/reporting/components/ManagerAnalyticsCharts'
 import type {
-  ClassesReportDto,
   ManagerDashboardDto,
-  ManagerPendingActionItem,
   MembersReportDto,
   RevenueReportDto,
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
-import { formatVnd } from '@/utils/currency'
-import { addDaysIso, todayIsoVn } from '@/utils/date'
+import { ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
+import { managementCell, managementRow } from '@/components/management/managementPresentation'
+import { useManagementQuery } from '@/features/management/useManagementQuery'
+import { addDaysIso, formatDateVn, todayIsoVn } from '@/utils/date'
 
 export interface ManagerDashboardPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
+  showOccupancy?: boolean
+  membershipView?: MembershipView
   onLoggedOut: (reason: LogoutReason) => void
 }
 
@@ -40,25 +45,70 @@ function getVnIsoDateOffset(offsetDays: number): string {
   return addDaysIso(todayIsoVn(), offsetDays)
 }
 
-function getActionTab(action: ManagerPendingActionItem): Record<string, string> {
-  switch (action.type) {
-    case 'PAYMENT_EXCEPTION':
-      return { tab: 'revenue' }
-    case 'LOW_ENROLLMENT':
-    case 'MISSING_RESULT':
-      return { tab: 'classes' }
-    default:
-      return { tab: 'members' }
-  }
+export function ManagerDashboardPage(props: ManagerDashboardPageProps) {
+  return props.membershipView
+    ? <MembershipList key={props.membershipView} {...props} view={props.membershipView} />
+    : <Dashboard {...props} />
 }
 
-export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboardPageProps) {
+function MembershipList({ onNavigate, onLoggedOut, view }: ManagerDashboardPageProps & { view: MembershipView }) {
+  const purchased = view === 'purchased-memberships'
+  const title = purchased ? 'Gói đã mua trong tháng' : 'Gói đang hoạt động'
+  const [page, setPage] = useState(1)
+  const load = useCallback((signal: AbortSignal) => getDashboardMembershipsApi(view, page, signal), [view, page])
+  const { resource, retry } = useManagementQuery(load)
+  const data = resource.status === 'ready' ? resource.data : undefined
+  const headers = ['Mã thành viên', 'Học viên', 'Gói thành viên', 'Ngày bắt đầu', 'Ngày hết hạn']
+  if (purchased) headers.push('Ngày mua', 'Trạng thái')
+
+  return (
+    <ManagerPortalLayout
+      activeNav="home"
+      title={title}
+      onNavigate={onNavigate}
+      onLoggedOut={onLoggedOut}
+      headerAction={<Button variant="secondary" onClick={() => onNavigate(ROUTES.MANAGER.HOME)}>Về tổng quan</Button>}
+    >
+      <ManagementTable
+        label={`Danh sách ${title.toLowerCase()}`}
+        headers={headers}
+        busy={resource.status === 'loading'}
+        footer={<ManagementPagination page={data?.page ?? page} totalCount={data?.totalCount} onPage={setPage} />}
+      >
+        {data?.items.length ? data.items.map(item => (
+          <tr key={item.id} className={managementRow}>
+            <td className={managementCell}>{item.memberCode ?? '—'}</td>
+            <td className={managementCell}>{item.memberName}</td>
+            <td className={managementCell}>{item.planName}</td>
+            <td className={managementCell}>{formatDateVn(item.startDate)}</td>
+            <td className={managementCell}>{formatDateVn(item.endDate)}</td>
+            {purchased && (
+              <>
+                <td className={managementCell}>{item.purchasedOn ? formatDateVn(item.purchasedOn) : '—'}</td>
+                <td className={managementCell}>{getEnumMeta(MEMBERSHIP_STATUS_META, item.status, '—').label}</td>
+              </>
+            )}
+          </tr>
+        )) : (
+          <ManagementTableState
+            columns={headers.length}
+            resource={resource}
+            unavailable="Không tải được danh sách gói."
+            empty={purchased ? 'Chưa có gói nào được mua trong tháng này.' : 'Chưa có gói đang hoạt động.'}
+            onRetry={retry}
+          />
+        )}
+      </ManagementTable>
+    </ManagerPortalLayout>
+  )
+}
+
+function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardPageProps) {
   const [rangeDays, setRangeDays] = useState<RangeDays>(30)
   const [chartMode, setChartMode] = useState<'revenue' | 'activity'>('revenue')
   const [dashboard, setDashboard] = useState<ManagerDashboardDto | null>(null)
   const [revenueReport, setRevenueReport] = useState<RevenueReportDto | null>(null)
   const [membersReport, setMembersReport] = useState<MembersReportDto | null>(null)
-  const [classesReport, setClassesReport] = useState<ClassesReportDto | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -75,11 +125,10 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
       setIsLoading(true)
       setErrorMsg(null)
       try {
-        const [dashRes, revRes, memRes, clsRes] = await Promise.allSettled([
+        const [dashRes, revRes, memRes] = await Promise.allSettled([
           getManagerDashboardApi(signal),
           getRevenueReportApi({ fromDate, toDate, groupBy: 'day' }, signal),
           getMembersReportApi({ fromDate, toDate }, signal),
-          getClassesReportApi({ fromDate, toDate }, signal),
         ])
 
         if (signal?.aborted) return
@@ -94,9 +143,8 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
           )
         }
 
-        if (revRes.status === 'fulfilled') setRevenueReport(revRes.value)
+        setRevenueReport(revRes.status === 'fulfilled' ? revRes.value : null)
         if (memRes.status === 'fulfilled') setMembersReport(memRes.value)
-        if (clsRes.status === 'fulfilled') setClassesReport(clsRes.value)
       } finally {
         if (!signal?.aborted) {
           setIsLoading(false)
@@ -117,8 +165,51 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
     }
   }, [loadAll])
 
-  const lowEnrollmentCount = classesReport?.lowEnrollmentCount ?? 0
-  const expiringMembers = membersReport?.expiringMemberships.slice(0, 4) ?? []
+  if (showOccupancy) {
+    const rows = dashboard?.classOccupancy ?? []
+    return (
+      <ManagerPortalLayout
+        activeNav="home"
+        title="Sĩ số các lớp đang mở"
+        onNavigate={onNavigate}
+        onLoggedOut={onLoggedOut}
+        headerAction={<Button variant="secondary" onClick={() => onNavigate(ROUTES.MANAGER.HOME)}>Về tổng quan</Button>}
+      >
+        {isLoading ? (
+          <TableCardSkeleton columns={4} rows={5} label="Đang tải sĩ số..." />
+        ) : errorMsg ? (
+          <InlineBanner variant="error" title="Không tải được sĩ số" description={errorMsg}
+            actionLabel="Thử lại" onAction={() => void loadAll()} />
+        ) : rows.length ? (
+          <PaginatedRows rows={rows}>
+            {visible => (
+              <ManagementTable label="Sĩ số các lớp đang mở" headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa', 'Tỷ lệ lấp đầy']}>
+                {visible.map(item => (
+                  <tr key={item.id} className={managementRow}>
+                    <td className={managementCell}>
+                      <button type="button" className="cursor-pointer text-left font-semibold text-brand-orange hover:underline"
+                        onClick={() => onNavigate(ROUTES.MANAGER.CLASS_DETAIL.replace(':classId', String(item.id)))}>
+                        {item.name}
+                      </button>
+                    </td>
+                    <td className={managementCell}>{formatClassStatusVn(item.status)}</td>
+                    <td className={managementCell}>{item.enrolledCount} / {item.capacity}</td>
+                    <td className={managementCell}>
+                      {(item.enrolledCount / item.capacity).toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 1 })}
+                    </td>
+                  </tr>
+                ))}
+              </ManagementTable>
+            )}
+          </PaginatedRows>
+        ) : (
+          <p className="text-sm text-text-muted">Chưa có lớp mở đăng ký hoặc đang diễn ra.</p>
+        )}
+      </ManagerPortalLayout>
+    )
+  }
+
+  const openOccupancy = () => onNavigate(`${ROUTES.MANAGER.HOME}?view=class-occupancy`)
 
   return (
     <ManagerPortalLayout
@@ -137,7 +228,14 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
               <button
                 key={days}
                 type="button"
-                onClick={() => setRangeDays(days)}
+                aria-pressed={rangeDays === days}
+                onClick={() => {
+                  if (days !== rangeDays) {
+                    setRevenueReport(null)
+                    setMembersReport(null)
+                    setRangeDays(days)
+                  }
+                }}
                 className={`cursor-pointer rounded-[3px] px-2.5 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
                   rangeDays === days
                     ? 'bg-brand-orange text-[#09090b]'
@@ -149,18 +247,6 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
             ))}
           </div>
 
-          <Button
-            type="button"
-            variant="secondary"
-            isLoading={isLoading}
-            loadingText="Đang tải..."
-            onClick={() => {
-              void loadAll()
-            }}
-          >
-            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Làm mới</span>
-          </Button>
           <Button
             type="button"
             variant="primary"
@@ -177,6 +263,9 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
           <InlineBanner variant="error" title="Không thể tải dashboard" description={errorMsg} />
         )}
 
+        {!isLoading && !revenueReport && (
+          <InlineBanner variant="error" title="Không thể tải doanh thu" description="Chưa có số liệu cho kỳ đã chọn. Vui lòng thử lại sau." />
+        )}
         {isLoading && !dashboard ? (
           <div className="flex flex-col gap-[20px]">
             <KpiGridSkeleton count={4} />
@@ -191,91 +280,80 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
           >
             {/* Unified Telemetry Strip — clean hairline cells, zero AI-slop rainbow cards */}
             <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
-              <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
+              <button
+                type="button"
+                onClick={() => onNavigate(`${ROUTES.MANAGER.REPORTS}?tab=revenue&range=${rangeDays}d`)}
+                className="cursor-pointer text-left hover:bg-brand-orange/5 focus-visible:outline-2 focus-visible:outline-brand-orange flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]"
+              >
                 <span className="font-sans text-[12px] font-medium text-text-muted">
-                  Doanh thu tháng này
+                  Doanh thu thuần ({rangeDays} ngày)
                 </span>
-                <p className="font-display text-[28px] font-bold leading-tight tabular-nums text-text-primary">
-                  {dashboard ? <AnimatedVnd value={dashboard.monthRevenueVnd} /> : '—'}
-                </p>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-sans text-[12px] text-text-muted">
-                  <span>
-                    Hôm nay:{' '}
-                    <strong className="tabular-nums text-text-secondary">
-                      {dashboard ? formatVnd(dashboard.todayRevenueVnd) : '—'}
-                    </strong>
-                  </span>
-                  {dashboard && dashboard.anomalyOrdersCount > 0 && (
-                    <span className="font-semibold tabular-nums text-rose-400">
-                      {dashboard.anomalyOrdersCount} đơn ngoại lệ
-                    </span>
-                  )}
-                </div>
-              </div>
+                <span className="font-display text-[28px] font-bold leading-tight tabular-nums text-text-primary">
+                  {revenueReport ? formatSignedVnd(revenueReport.netRevenueVnd) : '—'}
+                </span>
+                <span className="pt-1 font-sans text-xs text-text-muted">
+                  Doanh thu hôm nay:{' '}
+                  <strong className="tabular-nums text-text-secondary">
+                    {dashboard ? formatSignedVnd(dashboard.todayRevenueVnd) : '—'}
+                  </strong>
+                </span>
+              </button>
 
-              <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px] md:border-l md:border-white/[0.07] xl:border-l-0">
-                <span className="font-sans text-[12px] font-medium text-text-muted">
+              <div className="relative flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px] hover:bg-brand-orange/5 md:border-l md:border-white/[0.07] xl:border-l-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate(`${ROUTES.MANAGER.HOME}?view=active-memberships`)}
+                  className="cursor-pointer text-left font-sans text-[12px] font-medium text-text-muted after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-brand-orange"
+                >
                   Gói đang hoạt động
-                </span>
-                <div className="flex items-baseline gap-2.5">
-                  <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                </button>
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <span className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
                     {dashboard ? <AnimatedNumber value={dashboard.activeMemberships} /> : '—'}
-                  </p>
-                  {dashboard && dashboard.newMembersThisMonth > 0 && (
-                    <span className="font-sans text-[12px] font-semibold tabular-nums text-brand-orange">
-                      +{dashboard.newMembersThisMonth} mới tháng này
-                    </span>
+                  </span>
+                  {dashboard && dashboard.membershipsPurchasedThisMonth > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(`${ROUTES.MANAGER.HOME}?view=purchased-memberships`)}
+                      className="relative z-10 cursor-pointer font-sans text-[12px] font-semibold tabular-nums text-brand-orange underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand-orange"
+                    >
+                      +{dashboard.membershipsPurchasedThisMonth} gói mới tháng này
+                    </button>
                   )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-sans text-[12px] text-text-muted">
-                  <span>
-                    Lượt vào hôm nay:{' '}
-                    <strong className="tabular-nums text-text-secondary">
-                      {dashboard ? dashboard.todayCheckIns : '—'}
-                    </strong>
-                  </span>
-                  <span>
-                    Sắp hết hạn:{' '}
-                    <strong className="tabular-nums text-text-secondary">
-                      {dashboard ? dashboard.expiringMemberships7Days : '—'}
-                    </strong>
-                  </span>
                 </div>
               </div>
 
-              <div className="flex min-w-0 flex-col justify-between gap-2 border-t border-white/[0.07] px-[22px] py-[18px] xl:border-t-0">
+              <button
+                type="button"
+                onClick={openOccupancy}
+                className="cursor-pointer text-left hover:bg-brand-orange/5 focus-visible:outline-2 focus-visible:outline-brand-orange flex min-w-0 flex-col justify-between gap-2 border-t border-white/[0.07] px-[22px] py-[18px] xl:border-t-0"
+              >
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Sĩ số các lớp
                 </span>
-                <div className="flex items-baseline gap-2.5">
-                  <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                <span className="flex items-baseline gap-2.5">
+                  <span className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
                     {dashboard ? (
                       <AnimatedNumber value={dashboard.avgClassFillRatePct} decimals={1} suffix="%" />
                     ) : (
                       '—'
                     )}
-                  </p>
+                  </span>
                   <span className="font-sans text-[12px] tabular-nums text-text-muted">
                     {dashboard ? dashboard.openOrRunningClasses : '—'} lớp đang mở
                   </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-1 font-sans text-[12px] text-text-muted">
-                  <span>
-                    Lớp ít học viên:{' '}
-                    <strong
-                      className={`tabular-nums ${lowEnrollmentCount > 0 ? 'text-rose-400' : 'text-text-secondary'}`}
-                    >
-                      {lowEnrollmentCount} lớp
-                    </strong>
-                  </span>
-                </div>
-              </div>
+                </span>
+              </button>
 
-              <div className="flex min-w-0 flex-col justify-between gap-2 border-t border-white/[0.07] px-[22px] py-[18px] md:border-l md:border-white/[0.07] xl:border-l-0 xl:border-t-0">
+              <button
+                type="button"
+                onClick={() => onNavigate(`${ROUTES.MANAGER.REPORTS}?tab=attendance&range=30d`)}
+                className="cursor-pointer text-left hover:bg-brand-orange/5 focus-visible:outline-2 focus-visible:outline-brand-orange flex min-w-0 flex-col justify-between gap-2 border-t border-white/[0.07] px-[22px] py-[18px] md:border-l md:border-white/[0.07] xl:border-l-0 xl:border-t-0"
+              >
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Điểm danh (30 ngày)
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                <span className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
                   {dashboard ? (
                     <AnimatedNumber
                       value={dashboard.avgAttendanceRate30DaysPct}
@@ -285,19 +363,8 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
                   ) : (
                     '—'
                   )}
-                </p>
-                <div className="flex items-center justify-between gap-2 pt-1 font-sans text-[12px] text-text-muted">
-                  <span>
-                    Chờ xử lý:{' '}
-                    <strong className="tabular-nums text-text-secondary">
-                      {dashboard
-                        ? dashboard.pendingActions.reduce((acc, item) => acc + item.count, 0)
-                        : '—'}{' '}
-                      mục
-                    </strong>
-                  </span>
-                </div>
-              </div>
+                </span>
+              </button>
             </section>
 
             {/* Primary Analytics Grid: 8 cols Time-Series + 4 cols Revenue Mix Donut */}
@@ -317,102 +384,52 @@ export function ManagerDashboardPage({ onNavigate, onLoggedOut }: ManagerDashboa
               </div>
             </div>
 
-            {/* Operations Row: 7 cols Class Occupancy Chart + 5 cols Action Queue */}
-            <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-12">
-              <div className="min-w-0 xl:col-span-7">
-                <ClassOccupancyChart
-                  classesReport={classesReport}
-                  onOpenReports={() => onNavigate(ROUTES.MANAGER.REPORTS, { tab: 'classes' })}
-                  onOpenClass={(classId) =>
-                    onNavigate(ROUTES.MANAGER.CLASS_DETAIL.replace(':classId', String(classId)))
-                  }
-                />
+            <section
+              aria-labelledby="occupancy-heading"
+              className="min-w-0 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-[14px]">
+                <h2 id="occupancy-heading" className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                  Sĩ số từng lớp
+                </h2>
+                <button type="button" onClick={openOccupancy} className="cursor-pointer text-xs font-semibold text-brand-orange hover:underline">
+                  Xem tất cả
+                </button>
               </div>
-
-              <section className="flex min-w-0 flex-col justify-between rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md xl:col-span-5">
-                <div>
-                  <div className="flex items-center justify-between border-b border-white/[0.07] pb-[14px]">
-                    <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
-                      Cần xử lý
-                    </h2>
-                    <span className="font-sans text-[12px] tabular-nums text-text-muted">
-                      {(dashboard?.pendingActions.length ?? 0) + expiringMembers.length} mục
-                    </span>
-                  </div>
-
-                  {(!dashboard || dashboard.pendingActions.length === 0) &&
-                  expiringMembers.length === 0 ? (
-                    <p className="py-10 text-center font-sans text-[13px] text-text-muted">
-                      Không có mục nào cần xử lý.
-                    </p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-white/[0.06]">
-                      {dashboard?.pendingActions.map((item) => (
-                        <li
-                          key={item.id}
-                          className="flex items-center justify-between gap-3 py-3 first:pt-1"
+              {dashboard?.classOccupancy?.length ? (
+                <ul className="mt-2 max-h-80 overflow-y-auto">
+                  {dashboard.classOccupancy.map(item => {
+                    const ratio = item.enrolledCount / item.capacity
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(ROUTES.MANAGER.CLASS_DETAIL.replace(':classId', String(item.id)))}
+                          className="group flex w-full cursor-pointer flex-col gap-2 rounded-md px-1 py-3 text-left hover:bg-white/[0.03] focus-visible:outline-offset-[-2px]"
                         >
-                          <div className="min-w-0">
-                            <p className="truncate font-sans text-[13px] font-medium text-text-primary">
-                              {item.title}
-                            </p>
-                            <p className="mt-0.5 font-sans text-[12px] tabular-nums text-rose-400">
-                              {item.count} mục cần xử lý
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onNavigate(item.targetRoute, getActionTab(item))}
-                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-sans text-[12px] font-semibold text-brand-orange transition-colors hover:text-[#ff9433]"
-                          >
-                            <span>Mở</span>
-                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </li>
-                      ))}
-
-                      {expiringMembers.map((member) => (
-                        <li
-                          key={member.membershipId}
-                          className="flex items-center justify-between gap-3 py-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-sans text-[13px] font-medium text-text-primary">
-                              {member.memberName}
-                            </p>
-                            <p className="mt-0.5 font-sans text-[12px] tabular-nums text-text-muted">
-                              Gói hết hạn ngày {member.endDate}
-                            </p>
-                          </div>
-                          <span className="shrink-0 font-sans text-[12px] font-semibold tabular-nums text-amber-400">
-                            Còn {Math.max(0, Math.ceil(member.daysLeft))} ngày
+                          <span className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                            <span className="min-w-0 break-words font-semibold group-hover:text-brand-orange">{item.name}</span>
+                            <span className="whitespace-nowrap tabular-nums text-text-secondary">
+                              {item.enrolledCount} / {item.capacity}
+                              <span className="ml-3 inline-block min-w-14 text-right text-brand-orange">
+                                {ratio.toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 1 })}
+                              </span>
+                            </span>
                           </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <div className="mt-5 grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-[14px]">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(ROUTES.MANAGER.TRANSACTIONS)}
-                    className="flex cursor-pointer items-center justify-between rounded-[4px] border border-white/[0.08] bg-white/[0.02] px-3 py-2 font-sans text-[12px] font-medium text-text-secondary transition-colors hover:border-white/[0.18] hover:text-text-primary"
-                  >
-                    <span>Lịch sử giao dịch</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(ROUTES.MANAGER.AUDIT_LOGS)}
-                    className="flex cursor-pointer items-center justify-between rounded-[4px] border border-white/[0.08] bg-white/[0.02] px-3 py-2 font-sans text-[12px] font-medium text-text-secondary transition-colors hover:border-white/[0.18] hover:text-text-primary"
-                  >
-                    <span>Nhật ký thao tác</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
-                  </button>
-                </div>
-              </section>
-            </div>
+                          <span aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                            <span className="block h-full rounded-full bg-brand-orange" style={{ width: `${ratio * 100}%` }} />
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="py-12 text-center text-sm text-text-muted">
+                  {dashboard ? 'Chưa có lớp mở đăng ký hoặc đang diễn ra.' : 'Không tải được sĩ số.'}
+                </p>
+              )}
+            </section>
           </motion.div>
         )}
       </div>

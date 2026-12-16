@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Pencil, Search, Trash2, UserRound, Users, X } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -826,7 +827,7 @@ export function CoachMemberProfilePage({
                   onClick={() => setActiveTab('notes')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
                     effectiveTab === 'notes'
-                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >
@@ -839,7 +840,7 @@ export function CoachMemberProfilePage({
                   onClick={() => setActiveTab('measurements')}
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
                     effectiveTab === 'measurements'
-                      ? 'bg-[#ff7a00] text-[#090a0f]'
+                      ? 'bg-brand-orange text-text-inverse'
                       : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
                   }`}
                 >
@@ -1092,79 +1093,83 @@ export function CoachMemberProfilePage({
               </p>
             ) : (
               <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
-                    <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
-                      <tr>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày đo</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Cân nặng</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">BMI</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Mỡ %</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Eo/Hông</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Chỉ số khác</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác (24h)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {measurements.map((m) => (
-                        <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
-                          <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums text-text-primary">
-                            {formatDateVn(m.measuredOn)}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
-                            {m.weightKg ? `${m.weightKg} kg` : '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-[#ff7a00]">
-                            {m.bmi ?? '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
-                            {m.bodyFatPct ? `${m.bodyFatPct}%` : '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
-                            {m.waistHipRatio ?? '—'}
-                          </td>
-                          <td className="min-w-[180px] px-4 py-3 text-[12px] text-text-secondary">
-                            {MEASUREMENT_FIELDS.filter(
-                              (f) =>
-                                !['weightKg', 'bodyFatPct'].includes(f.key) &&
-                                m[f.key] !== null &&
-                                m[f.key] !== undefined,
-                            )
-                              .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
-                              .join(' · ') || '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            {!canRecordHealth ? (
-                              <span className="text-[11px] text-text-muted">Chỉ xem</span>
-                            ) : m.canEdit ? (
-                              <TableActionGroup>
-                                <TableIconAction
-                                  label="Sửa"
-                                  aria-label="Sửa"
-                                  icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-                                  onClick={() => {
-                                    setEditingMeasureId(m.id)
-                                    setMeasureForm(measurementFormFrom(m))
-                                    setMeasureErrors({})
-                                  }}
-                                />
-                                <TableIconAction
-                                  label="Xóa"
-                                  aria-label="Xóa"
-                                  tone="danger"
-                                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                                  onClick={() => setDeletingMeasureId(m.id)}
-                                />
-                              </TableActionGroup>
-                            ) : (
-                              <span className="text-[11px] text-text-muted">Đã khóa (&gt;24h)</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedRows key={selectedMemberId} rows={measurements}>
+                  {(pageRows) => (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-sans text-[13px]">
+                        <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
+                          <tr>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày đo</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Cân nặng</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">BMI</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Mỡ %</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Eo/Hông</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Chỉ số khác</th>
+                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác (24h)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {pageRows.map((m) => (
+                            <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
+                              <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums text-text-primary">
+                                {formatDateVn(m.measuredOn)}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                                {m.weightKg ? `${m.weightKg} kg` : '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-[#ff7a00]">
+                                {m.bmi ?? '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                                {m.bodyFatPct ? `${m.bodyFatPct}%` : '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                                {m.waistHipRatio ?? '—'}
+                              </td>
+                              <td className="min-w-[180px] px-4 py-3 text-[12px] text-text-secondary">
+                                {MEASUREMENT_FIELDS.filter(
+                                  (f) =>
+                                    !['weightKg', 'bodyFatPct'].includes(f.key) &&
+                                    m[f.key] !== null &&
+                                    m[f.key] !== undefined,
+                                )
+                                  .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
+                                  .join(' · ') || '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right">
+                                {!canRecordHealth ? (
+                                  <span className="text-[11px] text-text-muted">Chỉ xem</span>
+                                ) : m.canEdit ? (
+                                  <TableActionGroup>
+                                    <TableIconAction
+                                      label="Sửa"
+                                      aria-label="Sửa"
+                                      icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => {
+                                        setEditingMeasureId(m.id)
+                                        setMeasureForm(measurementFormFrom(m))
+                                        setMeasureErrors({})
+                                      }}
+                                    />
+                                    <TableIconAction
+                                      label="Xóa"
+                                      aria-label="Xóa"
+                                      tone="danger"
+                                      icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => setDeletingMeasureId(m.id)}
+                                    />
+                                  </TableActionGroup>
+                                ) : (
+                                  <span className="text-[11px] text-text-muted">Đã khóa (&gt;24h)</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedRows>
               </div>
             )}
           </motion.section>

@@ -25,7 +25,6 @@ public interface IPaymentService
     Task<byte[]> GetInvoicePdfAsync(int id, CancellationToken ct = default);
     Task<PagedResult<ReviewItemDto>> GetReviewItemsAsync(string? type, int? page,
         int? pageSize, CancellationToken ct = default);
-    Task<ResolveOrderDto> ResolveOrderAsync(int id, ResolveOrderRequest request, CancellationToken ct = default);
     Task<RefundDto> RecordRefundAsync(RefundRequest request, CancellationToken ct = default);
     Task<PagedResult<RefundHistoryItemDto>> GetRefundsAsync(
         DateOnly? fromDate, DateOnly? toDate, string? sourceType,

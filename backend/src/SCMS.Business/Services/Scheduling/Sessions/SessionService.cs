@@ -17,7 +17,7 @@ using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Services.Scheduling.Sessions;
 
-public class SessionService : ISessionService
+public partial class SessionService : ISessionService
 {
     // UC30: a rescheduled session must last 30-240 minutes.
     public const int MinSessionMinutes = 30;
@@ -97,7 +97,18 @@ public class SessionService : ISessionService
         return sessions.Select(SessionCalendarItemDto.From).ToList();
     }
 
-    public async Task<SessionCalendarItemDto> RescheduleAsync(
+    public async Task<SessionCalendarItemDto> RescheduleAsync(int id, RescheduleSessionRequest request, CancellationToken ct = default)
+    {
+        SessionCalendarItemDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", token);
+            result = await MoveAsync(id, request, token);
+        }, ct);
+        return result;
+    }
+
+    private async Task<SessionCalendarItemDto> MoveAsync(
         int id,
         RescheduleSessionRequest request,
         CancellationToken ct = default)
@@ -124,90 +135,9 @@ public class SessionService : ISessionService
         DateTime newStart = ScheduleTimeHelper.EnsureUtc(request.NewStartsAt);
         DateTime newEnd = ScheduleTimeHelper.EnsureUtc(request.NewEndsAt);
 
-        // UC30 exception: end must be after start, duration 30-240 minutes, new time not in the past.
-        if (newEnd <= newStart)
-        {
-            throw new BusinessException("Giờ kết thúc mới phải sau giờ bắt đầu.");
-        }
+        Room newRoom = await ValidateSlotAsync(session, request.NewRoomId, newStart, newEnd, ct);
 
-        double durationMinutes = (newEnd - newStart).TotalMinutes;
-        if (durationMinutes < MinSessionMinutes || durationMinutes > MaxSessionMinutes)
-        {
-            throw new BusinessException(
-                $"Thời lượng buổi học phải từ {MinSessionMinutes} đến {MaxSessionMinutes} phút.");
-        }
-
-        if (newStart <= now)
-        {
-            throw new BusinessException("Thời điểm bắt đầu mới không được ở quá khứ.");
-        }
-
-        // FR-2.8 & FR-2.9: session must stay within a single Vietnam calendar day and not fall on a holiday.
-        DateOnly newStartDate = ScheduleTimeHelper.ToVietnamDate(newStart);
-        DateOnly newEndDate = ScheduleTimeHelper.ToVietnamDate(newEnd);
-        if (newStartDate != newEndDate)
-        {
-            throw new BusinessException("Buổi học phải bắt đầu và kết thúc trong cùng một ngày theo giờ Việt Nam.");
-        }
-
-        bool fallsOnHoliday = await _holidayRepository.HasOverlapAsync(newStartDate, newEndDate, excludeId: null, ct);
-        if (fallsOnHoliday)
-        {
-            throw new BusinessException("Ngày mới trùng ngày nghỉ lễ của trung tâm, vui lòng chọn ngày khác.");
-        }
-
-        // Enforce center opening hours for the new session slot.
-        DateTime newStartVn = newStart + ScheduleTimeHelper.VietnamOffset;
-        DateTime newEndVn = newEnd + ScheduleTimeHelper.VietnamOffset;
-        string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
-        string? openingError = OpeningHoursHelper.ValidateSlot(
-            openingHoursJson,
-            ScheduleTimeHelper.ToIsoDayOfWeek(newStartDate),
-            TimeOnly.FromDateTime(newStartVn),
-            TimeOnly.FromDateTime(newEndVn));
-        if (openingError != null)
-        {
-            throw new BusinessException(openingError);
-        }
-
-        Room? newRoom = await _roomRepository.GetByIdDetailAsync(request.NewRoomId, ct);
-        if (newRoom == null)
-        {
-            throw new NotFoundException($"Không tìm thấy phòng với mã {request.NewRoomId}.");
-        }
-
-        if (newRoom.Status != ActiveStatuses.Active)
-        {
-            throw new BusinessException("Không thể chuyển buổi học sang phòng đã ngừng sử dụng.");
-        }
-
-        // FR-2.14: BR-15 (sport) and BR-14 (capacity) block the change unless the emergency flag is on.
-        if (!newRoom.Sports.Any(s => s.Id == session.Class.Course.SportId) && !request.IsEmergency)
-        {
-            throw new BusinessException($"Phòng '{newRoom.Name}' không phù hợp với môn học của lớp.");
-        }
-
-        if (newRoom.Capacity < session.Class.Capacity && !request.IsEmergency)
-        {
-            throw new BusinessException(
-                $"Sức chứa phòng '{newRoom.Name}' ({newRoom.Capacity}) nhỏ hơn sĩ số lớp ({session.Class.Capacity}).");
-        }
-
-        // FR-2.5: room/coach overlaps and room closures are never bypassed, even in an emergency.
-        IReadOnlyList<RoomClosure> closures = await _roomClosureRepository.GetActiveOverlappingAsync(
-            request.NewRoomId, newStart, newEnd, ct);
-        if (closures.Count > 0)
-        {
-            throw new ConflictException($"Phòng '{newRoom.Name}' đang bị chặn trong khung giờ này.");
-        }
-
-        bool hasConflict = await _roomClosureRepository.HasSessionConflictAsync(
-            request.NewRoomId, session.CoachId, newStart, newEnd, excludeSessionId: session.Id, ct);
-        if (hasConflict)
-        {
-            throw new ConflictException("Khung giờ hoặc phòng mới bị trùng lịch phòng hoặc huấn luyện viên.");
-        }
-
+        string oldRoomName = session.Room.Name;
         int oldRoomId = session.RoomId;
         DateTime oldStart = session.StartsAt;
         DateTime oldEnd = session.EndsAt;
@@ -226,8 +156,7 @@ public class SessionService : ISessionService
         // K01: Keep Class.StartDate / EndDate in sync with its non-cancelled sessions.
         SyncClassDateBounds(session.Class);
 
-        DateTime newStartLocal = newStart + ScheduleTimeHelper.VietnamOffset;
-        string content = $"Buổi học chuyển sang {newStartLocal:HH:mm dd/MM/yyyy} tại phòng {newRoom.Name}.";
+        string content = ScheduleTimeHelper.DescribeMove(oldStart, oldEnd, oldRoomName, newStart, newEnd, newRoom.Name);
         if (!string.IsNullOrWhiteSpace(request.Reason))
         {
             content = content + $" Lý do: {request.Reason.Trim()}";
@@ -272,6 +201,7 @@ public class SessionService : ISessionService
         Session? cancelled = null;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             Session? preview = await _sessionRepository.GetByIdDetailAsync(id, innerCt);
             if (preview == null)
             {
@@ -316,7 +246,7 @@ public class SessionService : ISessionService
                 session,
                 "SESSION_CANCELLED",
                 $"Buổi #{session.SeqNo} lớp {session.Class.Name} đã bị hủy",
-                $"Lý do: {session.CancelReason}",
+                $"{ScheduleTimeHelper.DescribeSlot(session.StartsAt, session.EndsAt, session.Room.Name)}. Lý do: {session.CancelReason}",
                 now);
 
             _sessionRepository.AddAuditLog(new AuditLog
@@ -357,6 +287,18 @@ public class SessionService : ISessionService
         SubstituteCoachRequest request,
         CancellationToken ct = default)
     {
+        SessionCalendarItemDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", token);
+            result = await SubstituteLockedAsync(id, request, token);
+        }, ct);
+        return result;
+    }
+
+    private async Task<SessionCalendarItemDto> SubstituteLockedAsync(
+        int id, SubstituteCoachRequest request, CancellationToken ct)
+    {
         await ValidationHelper.ValidateAndThrowAsync(_substituteValidator, request, ct);
 
         Session? session = await _sessionRepository.GetByIdForUpdateAsync(id, ct);
@@ -382,6 +324,7 @@ public class SessionService : ISessionService
             throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {request.SubstituteCoachId}.");
         }
 
+        CoachQualification.EnsureAssigned(subCoach, session.Class.Course.SportId);
         IReadOnlyList<Session> coachBusy = await _classRepository.GetOccupiedSessionsInRangeAsync(
             roomId: null, coachId: subCoach.Id, session.StartsAt, session.EndsAt, excludeClassId: null, ct);
         if (coachBusy.Any(s => s.Id != session.Id))
@@ -442,6 +385,7 @@ public class SessionService : ISessionService
         int? extraRecipientId = null)
     {
         HashSet<int> memberIds = session.Class.Enrollments
+            .Where(e => e.Status == EnrollmentStatuses.Enrolled)
             .Select(e => e.MemberId)
             .ToHashSet();
 

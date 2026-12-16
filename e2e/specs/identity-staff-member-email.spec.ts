@@ -73,9 +73,9 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
   test('Manager views & updates member profile and locks/unlocks member with reason', async ({ page }) => {
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/members')
-    await expect(page.getByRole('heading', { name: 'Quản lý thành viên' })).toBeVisible()
+    await expect(page.getByRole('searchbox', { name: 'Tìm thành viên' })).toBeVisible()
 
-    const memberRow = page.locator('tr', { hasText: 'member.an@kinetra.local' })
+    const memberRow = page.getByTestId('member-9')
     await expect(memberRow).toBeVisible()
 
     // Open detail dialog and save profile update
@@ -84,7 +84,7 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
     await expect(detailDialog.getByLabel(/Họ tên/)).toBeVisible()
     await detailDialog.getByLabel(/Mục tiêu tập luyện/).fill('Giữ dáng và tăng sức bền E2E')
     await detailDialog.getByRole('button', { name: 'Lưu hồ sơ' }).click()
-    await expect(detailDialog.getByText('Đã cập nhật hồ sơ thành viên.')).toBeVisible()
+    await expect(page.getByText('Đã cập nhật hồ sơ thành viên.')).toBeVisible()
     await detailDialog.getByRole('button', { name: 'Đóng' }).click()
 
     // Lock and unlock member (reason required for both per UC11)
@@ -92,13 +92,13 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
     const lockDialog = page.getByRole('dialog')
     await lockDialog.getByLabel(/Lý do khóa/).fill('Tạm khóa học viên kiểm thử E2E')
     await lockDialog.getByRole('button', { name: 'Xác nhận' }).click()
-    await expect(memberRow.getByText('Đã khóa')).toBeVisible()
+    await expect(memberRow.getByRole('button', { name: 'Mở khóa', exact: true })).toBeVisible()
 
     await memberRow.getByRole('button', { name: 'Mở khóa' }).click()
     const unlockDialog = page.getByRole('dialog')
     await unlockDialog.getByLabel(/Lý do mở khóa/).fill('Mở khóa lại sau kiểm thử E2E')
     await unlockDialog.getByRole('button', { name: 'Xác nhận' }).click()
-    await expect(memberRow.getByText('Hoạt động')).toBeVisible()
+    await expect(memberRow.getByRole('button', { name: 'Khóa', exact: true })).toBeVisible()
   })
 
   test('Member changes login email via M03 modal using Pickup OTP and logs in with new email', async ({ page, request }) => {

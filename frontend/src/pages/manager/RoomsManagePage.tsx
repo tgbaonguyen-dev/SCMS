@@ -140,7 +140,7 @@ export function RoomsManagePage() {
   return (
     <>
       <ManagementHeading title="Phòng Tập"
-        action={<Button onClick={() => form.open({})}>Thêm phòng mới</Button>} />
+        action={<Button data-testid="create-room" onClick={() => form.open({})}>Thêm phòng mới</Button>} />
       <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
         <CatalogFilterBar label="Tìm phòng" placeholder="Tìm theo tên, loại hoặc vị trí…" searchText={list.searchText}
           onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>

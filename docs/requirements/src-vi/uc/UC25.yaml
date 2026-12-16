@@ -8,49 +8,49 @@ pre:
   - Quản lý đã đăng nhập.
   - Phòng tồn tại (UC21).
 post:
-  - "Thành công: lần chặn ở trạng thái Có hiệu lực (hoặc Đã hủy nếu Quản lý hủy chặn). Không lớp hay buổi mới nào được xếp vào phòng trong khoảng chặn. Buổi bị trùng nằm trong danh sách Buổi cần xử lý. Thao tác được ghi nhật ký."
+  - "Thành công: lưu lịch chặn cùng tất cả đổi hoặc hủy buổi đã chọn. Không còn buổi trùng chưa xử lý. Ghi nhật ký và gửi thông báo."
   - "Thất bại: không có lần chặn nào được lưu. Lịch phòng giữ nguyên."
 refs: "FR-2.6, FR-2.7, FR-2.5, mục {{REF:gio-quy-dinh}}"
 main:
-  - actor: Mở "Danh mục > Phòng", chọn một phòng và mở thẻ "Lịch chặn".
-    system: Hiển thị các lần chặn của phòng gồm thời gian từ, đến, loại, ghi chú, trạng thái, cùng nút "Thêm lần chặn".
-  - actor: Chọn "Thêm lần chặn".
-    system: Hiển thị biểu mẫu Từ, Đến, Loại, Ghi chú.
-  - actor: Nhập thông tin và chọn "Lưu".
+  - actor: Mở "Chặn phòng tập".
+    system: Hiển thị các lần chặn của phòng gồm thời gian từ, đến, loại, ghi chú, trạng thái, cùng nút "Tạo lịch chặn phòng".
+  - actor: Chọn "Tạo lịch chặn phòng".
+    system: Hiển thị lựa chọn Bắt đầu ngay hoặc mốc tương lai, giờ kết thúc, loại và ghi chú.
+  - actor: Nhập thông tin và chọn "Xem trước buổi trùng".
     system: Kiểm tra dữ liệu, rồi tìm các buổi Đã lên lịch của phòng có thời gian giao với khoảng chặn.
-  - actor: ""
-    system: Không có buổi bị trùng. Lưu lần chặn ở trạng thái Có hiệu lực, ghi nhật ký và báo "Đã chặn phòng".
+  - actor: Chọn phương án cho từng buổi bị ảnh hưởng nếu có và xác nhận lưu.
+    system: Kiểm tra lại tất cả phương án rồi lưu đồng thời thay đổi lịch và lần chặn ở trạng thái Có hiệu lực, ghi nhật ký và báo "Đã chặn phòng".
 alt:
   - from: 1
-    actor: Ở thẻ "Lịch chặn", Quản lý chọn một lần chặn Có hiệu lực, chọn "Sửa", đổi thời gian, loại hoặc ghi chú rồi chọn "Lưu".
+    actor: Ở danh sách chặn phòng, Quản lý chọn một lần chặn Có hiệu lực, chọn "Sửa", đổi thời gian, loại hoặc ghi chú rồi chọn "Lưu".
     system: Kiểm tra và tìm buổi trùng như bước 3. Buổi mới bị trùng được liệt kê và xử lý như khi thêm lần chặn. Lưu thay đổi và ghi nhật ký giá trị cũ và mới. Buổi đã hủy do lần chặn cũ không tự khôi phục. Use case kết thúc.
   - from: 1
-    actor: Ở thẻ "Lịch chặn", Quản lý chọn một lần chặn Có hiệu lực và chọn "Hủy chặn".
+    actor: Ở danh sách chặn phòng, Quản lý chọn một lần chặn Có hiệu lực và chọn "Hủy chặn".
     system: Hỏi xác nhận. Sau khi xác nhận, lần chặn chuyển Đã hủy, ghi nhật ký. Phòng xếp lại được trong khoảng đó. Buổi đã hủy do lần chặn này không tự khôi phục, hệ thống báo "Các buổi đã hủy không được khôi phục". Use case kết thúc.
   - from: 4
     actor: ""
-    system: Khi kiểm tra, có buổi Đã lên lịch của phòng trùng khoảng chặn. Hệ thống hiển thị danh sách buổi gồm lớp, ngày giờ, Huấn luyện viên, số học viên đã đăng ký, cùng nút "Xác nhận chặn" và "Quay lại". Quản lý chọn "Xác nhận chặn" thì hệ thống lưu lần chặn Có hiệu lực, ghi nhật ký và giữ danh sách "Buổi cần xử lý" trên trang lần chặn cho đến khi mọi buổi trùng được đổi hoặc hủy. Use case kết thúc.
+    system: Khi có buổi trùng, hiển thị lớp, phòng, ngày giờ, Huấn luyện viên và số học viên. Nếu có buổi đang học, đề xuất bắt đầu chặn khi buổi kết thúc và kiểm tra lại cả các buổi nối tiếp. Quay lại bước 4 của luồng cơ bản.
   - from: 4
     actor: Với từng buổi trong danh sách "Buổi cần xử lý", Quản lý chọn "Đổi phòng", "Đổi giờ" hoặc "Hủy buổi".
-    system: Chuyển sang UC30 với buổi đã chọn, áp giờ quy định 12 giờ và cờ khẩn cấp. Học viên và Huấn luyện viên được thông báo theo UC30. Buổi của lớp Nháp được sửa qua UC24. Xong thì quay lại danh sách. Use case kết thúc khi danh sách trống.
+    system: Áp dụng kiểm tra UC30. Khi tất cả phương án hợp lệ và được xác nhận, lưu đồng thời, ghi nhật ký, thông báo học viên và Huấn luyện viên. Nếu có lỗi, không ghi thay đổi nào. Use case kết thúc.
 exc:
   - from: 3
     actor: Khi nhập thông tin chặn, Quản lý bỏ trống trường bắt buộc hoặc nhập thời điểm Đến không sau thời điểm Từ.
     system: Báo lỗi ngay tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.
   - from: 3
-    actor: Khi nhập thông tin chặn, Quản lý nhập thời điểm Đến đã qua.
-    system: Báo "Khoảng chặn phải kết thúc sau thời điểm hiện tại", không lưu. Quay lại bước 3 của luồng cơ bản.
+    actor: Khi nhập lịch chặn, Quản lý chọn thời điểm bắt đầu đã qua hoặc kết thúc không hợp lệ.
+    system: Yêu cầu chọn Bắt đầu ngay hoặc mốc tương lai, kết thúc sau bắt đầu. Quay lại bước 3 của luồng cơ bản.
   - from: 4
     actor: Khi xem danh sách buổi bị trùng, Quản lý chọn "Quay lại" thay vì "Xác nhận chặn".
     system: Không lưu lần chặn. Quay lại bước 3 của luồng cơ bản với dữ liệu đã nhập.
   - from: 4
     actor: Khi xử lý buổi cần xử lý, Quản lý chọn đổi hoặc hủy một buổi còn dưới 12 giờ trước khi bắt đầu.
-    system: UC30 chặn thao tác, trừ khi Quản lý bật cờ khẩn cấp và nhập lý do. Buổi vẫn nằm trong danh sách "Buổi cần xử lý".
+    system: Yêu cầu xác nhận thay đổi sát giờ và nhập lý do. Không vượt quy tắc phòng và trùng lịch. Quay lại bước 4 của luồng cơ bản.
   - from: 1
     actor: Khi được hỏi xác nhận hủy chặn, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận. Lần chặn giữ nguyên. Use case kết thúc.
 rules:
-  - Loại chặn là Bảo trì, Sự kiện hoặc Khác. Đặt trước bao lâu cũng được (FR-2.6).
+  - Không cho phép hai lịch chặn có hiệu lực trùng nhau tại cùng phòng. Chỉ Quản lý xem ghi chú bảo trì. Học viên và Huấn luyện viên xem thay đổi liên quan đến lịch của mình. Khoảng chặn tính từ lúc bắt đầu đến trước thời điểm kết thúc, không tính buổi vừa kết thúc đúng giờ bắt đầu chặn (FR-2.6).
   - Trong khoảng chặn, không xếp được lớp hay buổi mới vào phòng (FR-2.5).
   - Chặn trùng buổi đã có thì hệ thống liệt kê các buổi, Quản lý đổi phòng, đổi giờ hoặc hủy từng buổi theo UC30 (FR-2.7).
   - Bản thân việc đặt chặn không bị giới hạn giờ. Việc xử lý từng buổi bị trùng áp giờ quy định của UC30 (mục {{REF:gio-quy-dinh}}).
@@ -58,7 +58,7 @@ rules:
   - Vòng đời lần chặn là Có hiệu lực → Đã hủy.
   - Đặt, sửa và hủy chặn phòng được ghi nhật ký.
 data:
-  - [Từ, Thời điểm bắt đầu chặn, Có, "dd/mm/yyyy hh:mm", "05/12/2026 06:00"]
+  - [Từ, Thời điểm bắt đầu chặn, Có, "Bắt đầu ngay hoặc ngày giờ tương lai", "07/12/2026 06:00"]
   - [Đến, Thời điểm kết thúc chặn, Có, "dd/mm/yyyy hh:mm, sau Từ và sau thời điểm hiện tại", "07/12/2026 22:00"]
   - [Loại, "", Có, "Bảo trì, Sự kiện hoặc Khác", Bảo trì]
   - [Ghi chú, Lý do hoặc nội dung chặn, Không, Tối đa 2.000 ký tự, Thay hệ thống lọc nước]

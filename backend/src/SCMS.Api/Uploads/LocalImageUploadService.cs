@@ -140,11 +140,9 @@ public class LocalImageUploadService : IImageUploadService
             throw new ForbiddenException("Chỉ Quản lý mới có quyền tải ảnh cho môn học hoặc phòng.");
         }
 
-        if (category == "coaches" &&
-            _currentUser.RoleCode != RoleCodes.Coach &&
-            _currentUser.RoleCode != RoleCodes.Manager)
+        if (category == "coaches" && _currentUser.RoleCode != RoleCodes.Manager)
         {
-            throw new ForbiddenException("Chỉ Huấn luyện viên hoặc Quản lý mới có quyền tải ảnh hồ sơ HLV.");
+            throw new ForbiddenException("Chỉ Quản lý mới có quyền tải ảnh hồ sơ HLV.");
         }
     }
 

@@ -56,7 +56,7 @@ public class PublicClassDetailDto
             StartTime = c.StartTime,
             EndTime = c.EndTime,
             Status = c.Status,
-            Sessions = c.Sessions.OrderBy(s => s.SeqNo).Select(ClassSessionItemDto.From).ToList()
+            Sessions = c.Sessions.OrderBy(s => s.StartsAt).ThenBy(s => s.SeqNo).Select(ClassSessionItemDto.From).ToList()
         };
     }
 }

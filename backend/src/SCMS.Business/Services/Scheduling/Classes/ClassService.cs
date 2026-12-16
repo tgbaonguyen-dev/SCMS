@@ -164,6 +164,28 @@ public class ClassService : IClassService
         return rooms.Select(EligibleRoomDto.From).ToList();
     }
 
+    private static void ValidateSessionCapacity(IEnumerable<Session> sessions, short newMax)
+    {
+        // BR-14: also verify rooms of any rescheduled non-cancelled sessions can hold newMax students.
+        Session? tightSession = sessions
+            .Where(s => s.Status != SessionStatuses.Cancelled && s.Room != null && newMax > s.Room.Capacity)
+            .OrderBy(s => s.SeqNo)
+            .FirstOrDefault();
+        if (tightSession != null)
+        {
+            throw new BusinessException(
+                $"Sĩ số tối đa ({newMax}) vượt sức chứa phòng '{tightSession.Room.Name}' ({tightSession.Room.Capacity}) của buổi #{tightSession.SeqNo}.");
+        }
+    }
+
+    private async Task<User> RequireCoachAsync(int coachId, int sportId, CancellationToken ct)
+    {
+        User coach = await _classRepository.GetActiveCoachAsync(coachId, ct)
+            ?? throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {coachId}.");
+        CoachQualification.EnsureAssigned(coach, sportId);
+        return coach;
+    }
+
     public async Task<PreviewScheduleResponse> PreviewScheduleAsync(
         PreviewScheduleRequest request,
         CancellationToken ct = default)
@@ -176,6 +198,12 @@ public class ClassService : IClassService
             throw new NotFoundException($"Không tìm thấy khóa học với mã {request.CourseId}.");
         }
 
+        if (course.Status != CourseStatuses.Active)
+        {
+            throw new BusinessException("Không thể tạo lớp từ khóa học đã ngừng mở.");
+        }
+
+        await RequireCoachAsync(request.CoachId, course.SportId, ct);
         Room? room = await _roomRepository.GetByIdDetailAsync(request.RoomId, ct);
         if (room == null)
         {
@@ -254,11 +282,7 @@ public class ClassService : IClassService
             throw new BusinessException("Không thể tạo lớp từ khóa học đã ngừng mở.");
         }
 
-        User? coach = await _classRepository.GetActiveCoachAsync(request.CoachId, ct);
-        if (coach == null)
-        {
-            throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {request.CoachId}.");
-        }
+        User coach = await RequireCoachAsync(request.CoachId, course.SportId, ct);
 
         Room? room = await _roomRepository.GetByIdDetailAsync(request.RoomId, ct);
         if (room == null)
@@ -344,6 +368,7 @@ public class ClassService : IClassService
 
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             (List<Session> occupied, List<RoomClosure> roomClosures) = await LoadOccupancyAsync(
                 usedRoomIds, coach.Id, windowStart, windowEnd, innerCt);
             List<ScheduleConflictDto> conflicts = DetectConflicts(slots, coach.Id, occupied, roomClosures);
@@ -446,6 +471,11 @@ public class ClassService : IClassService
 
         if (cls.Status == ClassStatuses.Draft && hasScheduleChange)
         {
+            if (cls.Course == null || cls.Course.DeletedAt != null || cls.Course.Status != CourseStatuses.Active)
+            {
+                throw new BusinessException("Khóa học của lớp này không còn hoạt động.");
+            }
+
             Room? targetRoom = await _roomRepository.GetByIdDetailAsync(targetRoomId, ct);
             if (targetRoom == null)
             {
@@ -457,7 +487,7 @@ public class ClassService : IClassService
                 throw new BusinessException("Không thể xếp lớp vào phòng đã ngừng sử dụng.");
             }
 
-            if (cls.Course != null && !targetRoom.Sports.Any(s => s.Id == cls.Course.SportId))
+            if (!targetRoom.Sports.Any(s => s.Id == cls.Course.SportId))
             {
                 throw new BusinessException($"Phòng '{targetRoom.Name}' không phù hợp với môn học của khóa '{cls.Course.Name}'.");
             }
@@ -468,11 +498,7 @@ public class ClassService : IClassService
                     $"Sĩ số tối đa ({targetCapacity}) không được vượt sức chứa của phòng '{targetRoom.Name}' ({targetRoom.Capacity}).");
             }
 
-            User? targetCoach = await _classRepository.GetActiveCoachAsync(targetCoachId, ct);
-            if (targetCoach == null)
-            {
-                throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {targetCoachId}.");
-            }
+            User targetCoach = await RequireCoachAsync(targetCoachId, cls.Course.SportId, ct);
 
             // C04: If only CoachId changed on a DRAFT class (no schedule/room/override change), preserve existing per-session overrides.
             List<Session> existingDraftSessions = cls.Sessions
@@ -490,6 +516,7 @@ public class ClassService : IClassService
 
             if (onlyCoachChanged)
             {
+                ValidateSessionCapacity(existingDraftSessions, targetCapacity);
                 List<ScheduleSlotDto> existingSlots = existingDraftSessions
                     .Select(s => new ScheduleSlotDto
                     {
@@ -543,23 +570,12 @@ public class ClassService : IClassService
                     throw new BusinessException(openingError);
                 }
 
-                short standardSessions = cls.Course?.StandardSessions ?? (short)cls.Sessions.Count;
+                short standardSessions = cls.Course.StandardSessions;
                 IReadOnlyList<HolidayClosure> holidays = await _holidayRepository.GetFromDateAsync(newStartDate, ct);
                 List<ScheduleSlotDto> newSlots = GenerateSlots(
                     newStartDate, newDays, newStartTime, newEndTime, standardSessions, holidays);
-                Course? courseForOverride = cls.Course ?? await _courseRepository.GetByIdAsync(cls.CourseId, ct);
-                HashSet<int> usedRoomIds = courseForOverride != null
-                    ? await ApplySessionOverridesAsync(
-                        newSlots, targetRoom, courseForOverride, targetCapacity, openingHoursJson, request.SessionOverrides, ct)
-                    : new HashSet<int> { targetRoom.Id };
-                if (courseForOverride == null)
-                {
-                    foreach (ScheduleSlotDto slot in newSlots)
-                    {
-                        slot.RoomId = targetRoom.Id;
-                        slot.RoomName = targetRoom.Name;
-                    }
-                }
+                HashSet<int> usedRoomIds = await ApplySessionOverridesAsync(
+                    newSlots, targetRoom, cls.Course, targetCapacity, openingHoursJson, request.SessionOverrides, ct);
 
                 DateTime updateWindowStart = newSlots.Min(s => s.StartsAt);
                 DateTime updateWindowEnd = newSlots.Max(s => s.EndsAt);
@@ -606,16 +622,7 @@ public class ClassService : IClassService
                     $"Sĩ số tối đa ({newMax}) không được vượt sức chứa của phòng ({cls.Room.Capacity}).");
             }
 
-            // BR-14: also verify rooms of any rescheduled non-cancelled sessions can hold newMax students.
-            Session? tightSession = cls.Sessions
-                .Where(s => s.Status != SessionStatuses.Cancelled && s.Room != null && newMax > s.Room.Capacity)
-                .OrderBy(s => s.SeqNo)
-                .FirstOrDefault();
-            if (tightSession != null)
-            {
-                throw new BusinessException(
-                    $"Sĩ số tối đa ({newMax}) vượt sức chứa phòng '{tightSession.Room.Name}' ({tightSession.Room.Capacity}) của buổi #{tightSession.SeqNo}.");
-            }
+            ValidateSessionCapacity(cls.Sessions, newMax);
 
             if (cls.Status != ClassStatuses.Draft && newMax < cls.Capacity)
             {
@@ -648,6 +655,17 @@ public class ClassService : IClassService
 
     public async Task<ClassDetailDto> OpenAsync(int id, CancellationToken ct = default)
     {
+        ClassDetailDto result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", token);
+            result = await OpenLockedAsync(id, token);
+        }, ct);
+        return result;
+    }
+
+    private async Task<ClassDetailDto> OpenLockedAsync(int id, CancellationToken ct)
+    {
         Class? cls = await _classRepository.GetByIdForUpdateAsync(id, ct);
         if (cls == null)
         {
@@ -669,13 +687,13 @@ public class ClassService : IClassService
             throw new BusinessException("Lớp không có buổi học nào để mở đăng ký.");
         }
 
-        if (cls.Course != null && (cls.Course.DeletedAt != null || cls.Course.Status != CourseStatuses.Active))
+        if (cls.Course == null || cls.Course.DeletedAt != null || cls.Course.Status != CourseStatuses.Active)
         {
             throw new BusinessException("Khóa học của lớp này không còn ở trạng thái hoạt động.");
         }
 
         // C02: Re-verify draft session count matches the course's current StandardSessions before opening.
-        if (cls.Course != null && draftSessions.Count != cls.Course.StandardSessions)
+        if (draftSessions.Count != cls.Course.StandardSessions)
         {
             throw new BusinessException(
                 $"Lớp hiện có {draftSessions.Count} buổi, không khớp số buổi chuẩn ({cls.Course.StandardSessions}) của khóa '{cls.Course.Name}'. Vui lòng cập nhật lại lịch trước khi mở lớp.");
@@ -688,7 +706,7 @@ public class ClassService : IClassService
         }
 
         // BR-15: re-verify room still supports the course's sport before opening.
-        if (cls.Course != null && !currentRoom.Sports.Any(s => s.Id == cls.Course.SportId))
+        if (!currentRoom.Sports.Any(s => s.Id == cls.Course.SportId))
         {
             throw new BusinessException($"Phòng '{currentRoom.Name}' không còn phù hợp với môn học của khóa '{cls.Course.Name}'.");
         }
@@ -699,10 +717,7 @@ public class ClassService : IClassService
             throw new BusinessException($"Sĩ số lớp ({cls.Capacity}) vượt quá sức chứa hiện tại của phòng '{currentRoom.Name}' ({currentRoom.Capacity}).");
         }
 
-        if (cls.Coach != null && cls.Coach.Status != ActiveStatuses.Active)
-        {
-            throw new BusinessException("Huấn luyện viên của lớp này không còn ở trạng thái hoạt động.");
-        }
+        await RequireCoachAsync(cls.CoachId, cls.Course.SportId, ct);
 
         string? openingHoursJson = await _classRepository.GetSettingStringAsync("center.opening_hours", ct);
         string? openingError = OpeningHoursHelper.ValidateDays(openingHoursJson, cls.DaysOfWeek, cls.StartTime, cls.EndTime);
@@ -846,11 +861,7 @@ public class ClassService : IClassService
             throw new BusinessException("HLV mới trùng với HLV đang phụ trách lớp này.");
         }
 
-        User? newCoach = await _classRepository.GetActiveCoachAsync(request.NewCoachId, ct);
-        if (newCoach == null)
-        {
-            throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {request.NewCoachId}.");
-        }
+        User newCoach = await RequireCoachAsync(request.NewCoachId, cls.Course.SportId, ct);
 
         DateTime now = DateTime.UtcNow;
         List<Session> futureSessions = cls.Sessions
@@ -1420,6 +1431,7 @@ public class ClassService : IClassService
 
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             await _unitOfWork.SaveChangesAsync(innerCt);
             foreach (Notification n in notifications)
             {

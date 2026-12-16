@@ -1,14 +1,14 @@
 id: UC30
-name: Đổi giờ, đổi phòng hoặc hủy buổi
+name: Quản lý lịch từng buổi và học bù
 priority: Must Have
 actors: Quản lý
-summary: Quản lý đổi ngày giờ, đổi phòng hoặc hủy một buổi cụ thể của lớp, theo giờ quy định 12 giờ hoặc với cờ khẩn cấp. Học viên và Huấn luyện viên được thông báo.
-trigger: Quản lý chọn một buổi trên lịch và chọn thao tác, hoặc xử lý buổi bị ảnh hưởng từ chặn phòng (UC25) hay ngày nghỉ (UC26).
+summary: Quản lý đổi lịch, hủy buổi, thêm buổi bổ sung, xếp bù hoặc hủy kèm xếp bù. Hệ thống thông báo các bên liên quan.
+trigger: Quản lý mở lịch, chọn Thêm buổi trong chi tiết lớp hoặc xử lý ảnh hưởng từ UC25 và UC26.
 pre:
   - Quản lý đã đăng nhập.
-  - Buổi ở trạng thái Đã lên lịch và chưa bắt đầu.
+  - Đổi hoặc hủy chỉ áp dụng với buổi đã lên lịch chưa bắt đầu. Thêm mới áp dụng cho lớp Mở đăng ký hoặc Đang diễn ra.
 post:
-  - "Thành công: buổi được cập nhật ngày giờ hoặc phòng, hoặc chuyển Đã hủy. Học viên đã đăng ký và Huấn luyện viên được thông báo. Thao tác được ghi nhật ký."
+  - "Thành công: lưu thay đổi, tính lại ngày lớp, lịch các bên, nhắc lịch và báo cáo. Gửi thông báo trong ứng dụng và email, ghi nhật ký."
   - "Thất bại: buổi giữ nguyên."
 refs: "FR-2.14, FR-2.5, FR-2.7, FR-2.8, BR-14, BR-15, mục {{REF:gio-quy-dinh}}"
 main:
@@ -29,12 +29,15 @@ alt:
   - from: 1
     actor: Buổi còn dưới 12 giờ trước khi bắt đầu, Quản lý bật cờ "Khẩn cấp" và nhập lý do.
     system: Cho phép đổi giờ, đổi phòng hoặc hủy buổi. Nhật ký ghi cờ khẩn cấp và lý do, thông báo được gửi ngay cho học viên. Quay lại bước 2 của luồng cơ bản, hoặc hủy buổi như nhánh "Hủy buổi".
-  - from: 2
-    actor: Khi kiểm tra, phòng mới không phù hợp môn hoặc nhỏ hơn sĩ số tối đa của lớp, Quản lý bật cờ "Khẩn cấp" và nhập lý do.
-    system: Cho phép lưu dù vi phạm BR-14 hoặc BR-15. Nhật ký ghi cờ khẩn cấp và lý do. Quay lại bước 3 của luồng cơ bản.
+  - from: 1
+    actor: Khi cần bổ sung lịch, Quản lý chọn Thêm buổi, chọn Học bù hoặc Bổ sung, chọn ngày giờ, phòng và Huấn luyện viên trên lịch tuần.
+    system: Kiểm tra điều kiện lịch, buổi gốc khi học bù và quyền dạy thay theo UC31. Lưu buổi mới, cập nhật lịch, nhật ký và thông báo. Use case kết thúc.
   - from: 1
     actor: Quản lý mở buổi từ danh sách "Buổi cần xử lý" của chặn phòng (UC25) hoặc ngày nghỉ (UC26).
-    system: Thực hiện đổi giờ, đổi phòng như luồng cơ bản hoặc hủy buổi như nhánh "Hủy buổi". Xong thì bỏ buổi khỏi danh sách và quay lại danh sách đó. Use case kết thúc.
+    system: Kiểm tra phương án trước khi xác nhận chung theo UC25 hoặc UC26. Use case kết thúc.
+  - from: 1
+    actor: Khi cần thay buổi đã lên lịch, Quản lý chọn Hủy và xếp lịch bù, nhập lý do và chọn lịch mới.
+    system: Hủy buổi gốc và tạo một buổi bù cùng giao dịch. Không kết thúc lớp giữa hai bước. Nếu thất bại thì giữ nguyên buổi gốc. Use case kết thúc.
 exc:
   - from: 1
     actor: ""
@@ -50,25 +53,31 @@ exc:
     system: Khi kiểm tra thời điểm hoặc phòng mới, hệ thống phát hiện trùng phòng, trùng Huấn luyện viên hoặc phòng bị chặn. Báo lý do cụ thể. Cờ khẩn cấp không vượt được lỗi này. Quay lại bước 2 của luồng cơ bản.
   - from: 2
     actor: ""
-    system: Khi kiểm tra phòng mới, phòng không phù hợp môn hoặc nhỏ hơn sĩ số tối đa của lớp mà chưa bật cờ khẩn cấp. Báo lý do, không cho lưu. Quay lại bước 2 của luồng cơ bản.
+    system: Khi phòng sai môn hoặc thiếu sức chứa, báo lỗi kể cả khi thay đổi sát giờ. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: Khi hủy buổi, buổi đang chọn là buổi hoạt động (chưa hủy) cuối cùng còn lại của lớp.
     system: Báo lỗi yêu cầu dùng chức năng "Hủy cả lớp" (UC32) và không hủy buổi này. Use case kết thúc.
   - from: 1
     actor: Khi hủy buổi hoặc bật cờ khẩn cấp, Quản lý bỏ trống lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự". Không lưu, Quản lý nhập lại.
+    system: Báo "Vui lòng nhập lý do từ 5 đến 500 ký tự", không lưu. Quay lại bước 1 của luồng cơ bản.
 rules:
   - Khi đổi phòng, Quản lý tự chọn phòng mới. Hệ thống chỉ lọc và kiểm tra, không tự chọn hay gợi ý phòng (FR-2.3).
   - Đổi giờ, đổi phòng hoặc hủy một buổi phải còn ít nhất 12 giờ trước khi buổi bắt đầu (mục {{REF:gio-quy-dinh}}).
   - Quản lý vượt giới hạn trên khi bật cờ khẩn cấp và nhập lý do. Ghi nhật ký và thông báo ngay cho học viên.
-  - Phòng mới phải phù hợp môn (BR-15) và chứa đủ sĩ số tối đa của lớp (BR-14). Không đạt thì chặn, trừ khi bật cờ khẩn cấp (FR-2.14).
+  - Phòng hoạt động, đúng bộ môn và đủ sức chứa theo sĩ số tối đa (BR-14, BR-15). Kiểm tra BR-2 với cả chỗ giữ còn hạn. Quy tắc áp dụng khi thêm, dời, xếp bù và lưu theo đợt.
   - Không cho trùng phòng, trùng Huấn luyện viên, không đặt vào phòng đang bị chặn, kể cả khi bật cờ khẩn cấp (FR-2.5). Đổi giờ buổi học cũng kiểm tra giờ mở cửa trung tâm (FR-2.9), ngày nghỉ lễ (FR-2.8). Đổi giờ hoặc hủy buổi tự cập nhật lại ngày bắt đầu/kết thúc lớp theo các buổi chưa hủy còn lại.
-  - Hủy buổi không tự sinh buổi bù và không phát sinh hoàn tiền (BR-5). Không cho hủy buổi hoạt động cuối cùng của lớp qua UC30 (phải dùng UC32).
+  - Hủy độc lập không tự bù, không hoàn (BR-5). Không hủy đơn lẻ nếu không còn buổi nào khác chưa hủy (UC32). Nếu các buổi khác đều đã hoàn thành, cảnh báo lớp sẽ kết thúc, cho chọn hủy và kết thúc hoặc hủy kèm xếp bù.
+  - Có thể vượt số buổi chuẩn hoặc chèn giữa lịch mà không đánh lại số cũ. Xếp theo thời gian, giữ nguyên giá và đăng ký. Buổi bổ sung và học bù dùng chung quy tắc điểm danh, chuyên cần, dạy thay, kế hoạch, AI và ghi kết quả.
+  - Một buổi đã hủy cùng lớp có tối đa một buổi bù chưa hủy. Nếu hủy buổi bù, có thể xếp lại. Dời buổi xuống cuối khóa giữ nguyên buổi và không tạo bản ghi bù.
+  - Thêm buổi xét hạn báo trước theo giờ mới. Đổi và hủy xét theo giờ gốc. Dùng cấu hình mặc định 12 giờ. Chỉ được vượt hạn báo trước khi nhập lý do và đánh dấu sát giờ.
   - Thông báo đổi hoặc hủy buổi gửi học viên đã đăng ký và Huấn luyện viên liên quan qua email và ứng dụng.
   - Hủy buổi, đổi giờ, đổi phòng được ghi nhật ký kèm cờ khẩn cấp và lý do.
 data:
   - [Ngày mới, "", Có nếu đổi giờ, "dd/mm/yyyy, không ở quá khứ", 10/12/2026]
   - [Giờ bắt đầu và giờ kết thúc mới, "", Có nếu đổi giờ, "Kết thúc sau bắt đầu, thời lượng 30–240 phút", "19:00–20:00"]
   - [Phòng mới, "", Có nếu đổi phòng, Phòng Hoạt động, Hồ bơi 2]
-  - [Cờ khẩn cấp, Vượt giờ quy định hoặc ràng buộc phòng, Không, Bật hoặc tắt, Tắt]
+  - [Cờ khẩn cấp, Chỉ vượt mốc báo trước, Không, Bật hoặc tắt, Tắt]
   - [Lý do, "", Có nếu hủy buổi hoặc bật cờ khẩn cấp, 5–500 ký tự, Huấn luyện viên ốm đột xuất]
+  - [Loại buổi, "", Có khi thêm, "Học bù hoặc bổ sung", Bổ sung]
+  - [Buổi gốc, "", Có khi học bù, "Cùng lớp và đã hủy hoặc hủy cùng giao dịch", Buổi 4]
+  - [Huấn luyện viên, "", Có khi thêm, "HLV chính hoặc dạy thay hợp lệ theo UC31", Nguyễn Văn An]

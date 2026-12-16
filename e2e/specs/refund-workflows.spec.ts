@@ -79,14 +79,38 @@ async function enrol(request: APIRequestContext, email: string, classId: number,
   return result
 }
 
-const enrollmentCard = (page: Page, className: string) =>
-  page.locator('section').filter({ hasText: 'Lớp học đã đăng ký' }).locator('div.rounded-lg').filter({ hasText: className })
+async function openSessionList(page: Page) {
+  await page.goto('/member/schedule')
+  await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
+}
+
+const classSessions = (page: Page, className: string) =>
+  page.getByTestId('member-session-list').getByTestId(/^member-session-/).filter({ hasText: className })
+
+async function findClassSession(page: Page, className: string) {
+  const list = page.getByTestId('member-session-list')
+  const next = list.getByTestId('pagination-next')
+  const target = classSessions(page, className).first()
+  await expect(next).toBeVisible()
+  while (!(await target.isVisible()) && await next.isEnabled()) {
+    const current = list.locator('[aria-current="page"]')
+    const before = await current.innerText()
+    await next.click()
+    await expect(current).not.toHaveText(before)
+  }
+  await expect(target).toBeVisible()
+  return target
+}
+
+async function startCancellation(page: Page, className: string) {
+  await (await findClassSession(page, className)).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy đăng ký lớp' }).click()
+}
 
 /** Clicks Cancel on M07, confirms the dialog and returns the status that POST /api/enrollments/{id}/cancel answered. */
 async function cancelOnSchedule(page: Page, className: string) {
-  await page.goto('/member/schedule')
-  await expect(page.getByRole('heading', { name: /Lớp học đã đăng ký/ })).toBeVisible()
-  await enrollmentCard(page, className).getByRole('button', { name: 'HỦY ĐĂNG KÝ' }).click()
+  await openSessionList(page)
+  await startCancellation(page, className)
   const dialog = page.getByRole('dialog')
   // The policy is conditional: 24 hours is only the default of a setting the member cannot read.
   await expect(dialog).toContainText('mặc định 24 giờ')
@@ -117,7 +141,7 @@ async function asAccount(
 
 async function openRefundQueue(page: Page) {
   await page.goto('/reception/needs-action')
-  await expect(page.getByRole('heading', { name: 'Cần Xử Lý' }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Đối Soát' }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Chờ hoàn tiền', exact: true }).click()
 }
 
@@ -154,20 +178,19 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await expect(outcome).toContainText(hungClass.name)
     await expect(outcome).toContainText('Chờ hoàn tiền')
     await expect(outcome).not.toContainText('AWAITING_REFUND')
-    // The schedule was reloaded: the cancelled class is gone from the enrolled list and from the calendar data.
-    await expect(enrollmentCard(page, hungClass.name)).toHaveCount(0)
+    // The schedule was reloaded: the cancelled class is gone from the session list.
+    await expect(classSessions(page, hungClass.name)).toHaveCount(0)
     expect(pageErrors).toEqual([])
   })
 
   test('M07: a started class cannot be cancelled', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     await loginViaUi(page, { ...HUNG })
-    await page.goto('/member/schedule')
-    await expect(page.getByRole('heading', { name: /Lớp học đã đăng ký/ })).toBeVisible()
-    const tennis = enrollmentCard(page, 'Tennis')
-    await expect(tennis).toHaveCount(1)
-    await expect(tennis.getByRole('button', { name: 'HỦY ĐĂNG KÝ' })).toHaveCount(0)
-    await expect(tennis).toContainText('Đang học')
+    await openSessionList(page)
+    await (await findClassSession(page, 'Tennis')).click()
+    const tennis = page.getByRole('dialog')
+    await expect(tennis).toContainText('Tennis')
+    await expect(tennis.getByRole('button', { name: 'Hủy đăng ký lớp' })).toHaveCount(0)
 
     const schedule = await api<{ sessions: { className: string; enrollmentId: number | null }[] }>(
       request, 'GET', '/api/members/me/schedule', undefined, HUNG.email)
@@ -223,7 +246,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     test.setTimeout(120_000)
     const free = await createClass(request, YOGA, {
-      name: `E2E Miễn phí ${RUN}`, daysFromToday: 21, startTime: '08:00', endTime: '09:00', price: 0,
+      name: `E2E Miễn phí ${RUN}`, daysFromToday: 21, startTime: '15:00', endTime: '16:00', price: 0,
     })
     const paid = await createClass(request, YOGA, {
       name: `E2E Chưa trả ${RUN}`, daysFromToday: 22, startTime: '10:00', endTime: '11:00', price: 500_000,
@@ -255,8 +278,8 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await enrol(request, KHOA.email, cls.id, 500_000)
 
     await asAccount(browser, KHOA, async (page) => {
-      await page.goto('/member/schedule')
-      await expect(enrollmentCard(page, cls.name)).toBeVisible()
+      await openSessionList(page)
+      await findClassSession(page, cls.name)
 
       // From now on every read of the schedule fails; the cancellation itself is untouched.
       let scheduleDown = true
@@ -266,7 +289,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       let cancelPosts = 0
       page.on('request', (req) => { if (req.method() === 'POST' && /\/api\/enrollments\/\d+\/cancel$/.test(req.url())) cancelPosts += 1 })
 
-      await enrollmentCard(page, cls.name).getByRole('button', { name: 'HỦY ĐĂNG KÝ' }).click()
+      await startCancellation(page, cls.name)
       const dialog = page.getByRole('dialog')
       const answer = page.waitForResponse((res) => /\/api\/enrollments\/\d+\/cancel$/.test(res.url()) && res.request().method() === 'POST')
       // Two quick clicks on the confirm button must produce one request.
@@ -275,11 +298,14 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       expect(response.status()).toBe(200)
       expect(((await response.json()) as EnrollmentResult).status).toBe('AWAITING_REFUND')
 
-      // The real result is kept, the obsolete card and its cancel button are gone, and the failed reload is reported on its own.
+      // The real result is kept, stale sessions cannot be cancelled again, and the failed reload is reported on its own.
       const outcome = page.getByRole('list', { name: 'Kết quả hủy đăng ký' })
       await expect(outcome).toContainText(cls.name)
       await expect(outcome).toContainText('Chờ hoàn tiền')
-      await expect(enrollmentCard(page, cls.name)).toHaveCount(0)
+      await classSessions(page, cls.name).first().click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Hủy đăng ký lớp' })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       const alert = page.getByRole('alert').filter({ hasText: 'Chưa làm mới được lịch học' })
       await expect(alert).toBeVisible()
       await expect(alert).toContainText('không cần hủy lại')
@@ -289,11 +315,11 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       // Retrying the refresh reloads the schedule and never submits the cancellation again.
       scheduleDown = false
       const refreshed = page.waitForResponse((res) => /\/api\/members\/me\/schedule/.test(res.url()))
-      await alert.getByRole('button', { name: 'LÀM MỚI LỊCH' }).click()
+      await alert.getByRole('button', { name: 'Thử lại' }).click()
       expect((await refreshed).status()).toBe(200)
       await expect(page.getByRole('alert').filter({ hasText: 'Chưa làm mới được lịch học' })).toHaveCount(0)
       await expect(outcome).toContainText('Chờ hoàn tiền')
-      await expect(enrollmentCard(page, cls.name)).toHaveCount(0)
+      await expect(classSessions(page, cls.name)).toHaveCount(0)
       expect(cancelPosts).toBe(1)
     })
   })
@@ -313,8 +339,8 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       const tab1 = await context.newPage()
       const tab2 = await context.newPage()
       await loginViaUi(tab1, KHOA)
-      await tab1.goto('/member/schedule')
-      await expect(enrollmentCard(tab1, cls.name)).toBeVisible()
+      await openSessionList(tab1)
+      await findClassSession(tab1, cls.name)
       await tab1.evaluate(() => { (window as unknown as { __sameApp: string }).__sameApp = 'alive' })
 
       let heldCancel: Route | undefined
@@ -327,7 +353,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       })
 
       // 1. Member A confirms the cancellation; the request leaves the browser and its answer is held back.
-      await enrollmentCard(tab1, cls.name).getByRole('button', { name: 'HỦY ĐĂNG KÝ' }).click()
+      await startCancellation(tab1, cls.name)
       const answered = tab1.waitForResponse((res) => /\/api\/enrollments\/\d+\/cancel$/.test(res.url()) && res.request().method() === 'POST')
       await tab1.getByRole('dialog').getByRole('button', { name: 'XÁC NHẬN HỦY ĐĂNG KÝ' }).click()
       await expect.poll(() => heldCancel !== undefined).toBe(true)
@@ -354,7 +380,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       // B sees B's own schedule in the app that was already running (no reload), and nothing of A's cancellation.
       expect(await tab1.evaluate(() => (window as unknown as { __sameApp?: string }).__sameApp)).toBe('alive')
       await expect(tab1).toHaveURL(/\/member\/schedule/)
-      await expect(tab1.getByRole('heading', { name: /Lớp học đã đăng ký/ })).not.toContainText('(0)')
+      await expect(tab1.getByRole('heading', { name: /Danh sách các buổi học/ })).toBeVisible()
       await expect(tab1.getByText('Bơi Ếch Cơ Bản K01').first()).toBeVisible()
       await expect(tab1.getByText(cls.name)).toHaveCount(0)
       await expect(tab1.getByRole('list', { name: 'Kết quả hủy đăng ký' })).toHaveCount(0)
@@ -543,9 +569,8 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     // The range upper bound cannot be before the lower bound.
     await expect(history.getByRole('button', { name: 'Lọc lịch sử' })).toBeEnabled()
 
-    // G15 renders the same component inside the revenue tab.
-    await page.goto('/manager/reports')
-    await page.getByRole('tablist', { name: 'Nhóm báo cáo' }).getByRole('tab', { name: 'Doanh thu' }).click()
+    // Manager transaction history renders the same refund history component without duplicating it in Reports -> Revenue.
+    await page.goto('/manager/transactions')
     const reportHistory = section(page)
     await expect(reportHistory.getByRole('heading', { name: 'Lịch sử hoàn tiền' })).toBeVisible()
     await expect(reportHistory).toContainText('FT26120988412')
@@ -557,8 +582,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       if (failing) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Lỗi máy chủ thử nghiệm' }) })
       return route.continue()
     })
-    await page.goto('/manager/reports')
-    await page.getByRole('tablist', { name: 'Nhóm báo cáo' }).getByRole('tab', { name: 'Doanh thu' }).click()
+    await page.goto('/manager/transactions')
     const broken = section(page)
     await expect(broken.getByRole('alert')).toBeVisible()
     failing = false
@@ -594,10 +618,10 @@ FROM generate_series(1, 25) AS n;
     await history.getByRole('button', { name: 'Lọc lịch sử' }).click()
     const firstQuery = new URL((await first).url()).searchParams
     expect(firstQuery.get('page')).toBe('1')
-    expect(firstQuery.get('pageSize')).toBe('20')
+    expect(firstQuery.get('pageSize')).toBe('5')
 
-    await expect(history).toContainText('Hiển thị 1–20 / 25')
-    await expect(history.getByRole('row').filter({ hasText: prefix })).toHaveCount(20)
+    await expect(history).toContainText('Hiển thị 1–5 / 25')
+    await expect(history.getByRole('row').filter({ hasText: prefix })).toHaveCount(5)
     await expect(history).toContainText(`${prefix}024`)
     await expect(history).not.toContainText(`${prefix}025`)
     await expect(history.getByRole('button', { name: 'Trang trước' })).toBeDisabled()
@@ -609,9 +633,14 @@ FROM generate_series(1, 25) AS n;
 
     const second = page.waitForResponse((res) => /\/api\/refunds\?/.test(res.url()) && new URL(res.url()).searchParams.get('page') === '2')
     await history.getByRole('button', { name: 'Trang sau' }).click()
-    expect(new URL((await second).url()).searchParams.get('pageSize')).toBe('20')
-    await expect(history).toContainText('Hiển thị 21–25 / 25')
+    expect(new URL((await second).url()).searchParams.get('pageSize')).toBe('5')
+    await expect(history).toContainText('Hiển thị 6–10 / 25')
     await expect(history.getByRole('row').filter({ hasText: prefix })).toHaveCount(5)
+    for (const start of [11, 16, 21]) {
+      await history.getByRole('button', { name: 'Trang sau' }).click()
+      await expect(history).toContainText(`Hiển thị ${start}–${start + 4} / 25`)
+      await expect(history.getByRole('row').filter({ hasText: prefix })).toHaveCount(5)
+    }
     await expect(history).toContainText(`${prefix}025`)
     await expect(history).toContainText(`${prefix}001`)
     await expect(history.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
@@ -633,21 +662,21 @@ FROM generate_series(1, 25) AS n;
     await pickDate(datePickerTrigger(history, 'Từ ngày'), '2020-06-01')
     await pickDate(datePickerTrigger(history, 'Đến ngày'), '2020-06-30')
     await history.getByRole('button', { name: 'Lọc lịch sử' }).click()
-    await expect(history).toContainText('Hiển thị 1–20 / 25')
+    await expect(history).toContainText('Hiển thị 1–5 / 25')
     await history.getByRole('button', { name: 'Trang sau' }).click()
-    await expect(history).toContainText('Hiển thị 21–25 / 25')
+    await expect(history).toContainText('Hiển thị 6–10 / 25')
     // A marker on the DOM node proves the panel is not remounted by the reload.
     await history.evaluate((el) => { el.setAttribute('data-probe', 'kept') })
 
     const reloaded = page.waitForResponse((res) => /\/api\/reports\/revenue/.test(res.url()))
-    await page.getByRole('button', { name: 'Áp dụng', exact: true }).click()
+    await chooseOption(page.getByTestId('filter-group-by'), 'Theo tháng')
     expect((await reloaded).status()).toBe(200)
 
     await expect(history).toHaveAttribute('data-probe', 'kept')
-    await expect(history).toContainText('Hiển thị 21–25 / 25')
+    await expect(history).toContainText('Hiển thị 6–10 / 25')
     await expect(history.getByRole('row').filter({ hasText: prefix })).toHaveCount(5)
-    await expect(datePickerTrigger(history, 'Từ ngày')).toContainText('01/06/2020')
-    await expect(datePickerTrigger(history, 'Đến ngày')).toContainText('30/06/2020')
+    await expect(datePickerTrigger(history, 'Từ ngày')).toHaveValue('01/06/2020')
+    await expect(datePickerTrigger(history, 'Đến ngày')).toHaveValue('30/06/2020')
 
     // The refund history does not depend on the revenue report: it is still there when that report cannot load.
     await page.route(/\/api\/reports\/revenue/, (route) =>
@@ -663,7 +692,7 @@ FROM generate_series(1, 25) AS n;
     const pageErrors = trackPageErrors(page)
     await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
     await page.goto('/reception/needs-action')
-    await expect(page.getByRole('heading', { name: 'Cần Xử Lý' }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Đối Soát' }).first()).toBeVisible()
     await expect(section(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Ghi nhận đã hoàn tiền' })).toHaveCount(0)
 

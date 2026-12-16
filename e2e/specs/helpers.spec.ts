@@ -12,7 +12,8 @@ import { trackPageErrors } from '../helpers/auth.ts'
  */
 
 // The harness lives in e2e/, outside the frontend project: Vite serves it through /@fs/ and only because e2e/vite.config.mjs allows exactly this directory.
-const HARNESS_ENTRY = `/@fs${fileURLToPath(new URL('../helpers/harness/helper-harness.tsx', import.meta.url))}`
+const harnessPath = fileURLToPath(new URL('../helpers/harness/helper-harness.tsx', import.meta.url)).replaceAll('\\', '/')
+const HARNESS_ENTRY = `/@fs/${harnessPath.replace(/^\//, '')}`
 
 async function openHarness(page: Page) {
   // The document of "/" is the app's own index.html; only its entry module is swapped for the harness page.
@@ -80,6 +81,28 @@ test.describe('Select helper (Base UI)', () => {
     await expect(chooseOption(sport, 'Yoga')).rejects.toThrow(/ambiguous \(2 matches\)/)
     await expect(page.getByTestId('sport')).toHaveText('badminton')
   })
+})
+
+test('DatePicker accepts typed dates, checks limits and keeps the calendar in sync', async ({ page }) => {
+  await openHarness(page)
+  const field = datePickerTrigger(page, 'Từ ngày')
+  await field.pressSequentially('15122026')
+  await expect(field).toHaveValue('15/12/2026')
+  await expect(page.getByTestId('from')).toHaveText('2026-12-15')
+  await field.fill('31/02/2027')
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await field.fill('09/12/2026')
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await field.fill('16/03/2027')
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByTestId('from')).toHaveText('2026-12-15')
+  await field.press('Escape')
+  await expect(field).toHaveValue('15/12/2026')
+  await pickDate(field, '2026-12-20')
+  await field.fill('01/02/2027')
+  await expect(page.getByTestId('from')).toHaveText('2027-02-01')
+  await clearDate(field)
+  await expect(page.getByTestId('from')).toHaveText('')
 })
 
 // The date picker shows calendar dates only; running the same checks in time zones far from Vietnam proves that the helper

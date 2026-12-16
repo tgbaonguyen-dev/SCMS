@@ -71,6 +71,7 @@ public class MembershipService : IMembershipService
 
         return new MemberMembershipsResponse
         {
+            MaxRemainingDays = await GetMaxRemainingDaysAsync(ct),
             ActiveMembership = active,
             QueuedMemberships = queued,
             History = history
@@ -128,8 +129,10 @@ public class MembershipService : IMembershipService
 
             if (preview.Exceeds180DayCap)
             {
+                int remainingDays = preview.TotalRemainingDays - plan.DurationDays;
+                int allowedDays = Math.Max(0, preview.MaxRemainingDays - remainingDays);
                 throw new BusinessException(
-                    $"Tổng số ngày còn lại ({preview.TotalRemainingDays} ngày) vượt quá trần {preview.MaxRemainingDays} ngày (BR-10).");
+                    $"Tổng thời hạn gói tối đa là {preview.MaxRemainingDays} ngày. Bạn chỉ có thể mua thêm tối đa {allowedDays} ngày.");
             }
 
             DateTime now = DateTime.UtcNow;
@@ -330,7 +333,7 @@ public class MembershipService : IMembershipService
         MembershipPlan plan,
         CancellationToken ct)
     {
-        int maxDays = await _classRepository.GetSettingIntAsync("membership.max_remaining_days", 180, ct);
+        int maxDays = await GetMaxRemainingDaysAsync(ct);
         DateOnly today = ScheduleTimeHelper.TodayVietnam();
 
         IReadOnlyList<SCMS.Domain.Entities.Membership> existing = await _membershipRepository.GetByMemberAsync(memberId, ct);
@@ -355,6 +358,9 @@ public class MembershipService : IMembershipService
             Exceeds180DayCap = totalRemainingDays > maxDays
         };
     }
+
+    private Task<int> GetMaxRemainingDaysAsync(CancellationToken ct) =>
+        _classRepository.GetSettingIntAsync("membership.max_remaining_days", 180, ct);
 
     private async Task<string> GenerateUniqueOrderCodeAsync(CancellationToken ct)
     {

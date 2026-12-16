@@ -138,6 +138,7 @@ export interface SendCoachMessageRequestDto {
 }
 
 export interface CoachReviewSummaryDto {
+  meetsMinReviews?: boolean
   reviewCount: number
   avgClassRating?: number | null
   avgCoachRating?: number | null

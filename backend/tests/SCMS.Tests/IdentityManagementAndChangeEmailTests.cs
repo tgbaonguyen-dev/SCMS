@@ -132,8 +132,8 @@ public class IdentityManagementAndChangeEmailTests : IClassFixture<AuthPostgresF
             """
             INSERT INTO sports (name, description, status) VALUES ('TestSportLock', 'desc', 'ACTIVE') ON CONFLICT DO NOTHING;
             INSERT INTO rooms (name, room_type, capacity, status) VALUES ('TestRoomLock', 'Studio', 10, 'ACTIVE') ON CONFLICT DO NOTHING;
-            INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price, status)
-            SELECT s.id, 'TestCourseLock', 'BASIC', 1, 1, 'Hoàn thành buổi tập mẫu', 'Buổi 1: Tập mẫu', 100000, 'ACTIVE' FROM sports s WHERE s.name = 'TestSportLock' LIMIT 1;
+            INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, status)
+            SELECT s.id, 'TestCourseLock', 'BASIC', 1, 1, 'Hoàn thành buổi tập mẫu', 'Buổi 1: Tập mẫu', 'ACTIVE' FROM sports s WHERE s.name = 'TestSportLock' LIMIT 1;
             INSERT INTO classes (course_id, coach_id, room_id, name, price, capacity, start_date, end_date, days_of_week, start_time, end_time, status, created_by)
             SELECT c.id, @coach, r.id, 'Lớp Sắp Dạy', 100000, 10, CURRENT_DATE + 1, CURRENT_DATE + 14, ARRAY[1]::smallint[], TIME '09:00', TIME '10:00', 'OPEN', @mgr
             FROM courses c, rooms r WHERE c.name = 'TestCourseLock' AND r.name = 'TestRoomLock' LIMIT 1;

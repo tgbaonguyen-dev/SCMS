@@ -166,7 +166,7 @@ test.describe('UC39 staff reporting access', () => {
     const desk = (await (await request.get(`${E2E_API_BASE_URL}/api/reports/classes?${RANGE}`,
       { headers: await bearer(request, RECEPTIONIST.email) })).json()) as { classes: unknown[] }
     expect(desk.classes.length, 'a receptionist sees the same center-wide class set').toBe(manager.classes.length)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(desk.classes.length)
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, desk.classes.length))
     expect(await status(request, RECEPTIONIST.email, `/api/reports/revenue?${RANGE}`)).toBe(403)
     expect(await status(request, RECEPTIONIST.email, `/api/reports/revenue/export?format=pdf&${RANGE}`)).toBe(403)
   })

@@ -1,3 +1,4 @@
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -22,7 +23,6 @@ export function ManagerReviewsPage() {
   const [classIdFilter, setClassIdFilter] = useState('')
   const [coachIdFilter, setCoachIdFilter] = useState('')
   const [page, setPage] = useState(1)
-  const pageSize = 20
 
   const [reviews, setReviews] = useState<BackendClassReviewDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -64,7 +64,7 @@ export function ManagerReviewsPage() {
             classId: classIdFilter || undefined,
             coachId: coachIdFilter || undefined,
             page,
-            pageSize,
+            pageSize: MANAGEMENT_PAGE_SIZE,
           },
           signal,
         )
@@ -102,7 +102,7 @@ export function ManagerReviewsPage() {
     reviews.length > 0
       ? (reviews.reduce((sum, r) => sum + r.coachRating, 0) / reviews.length).toFixed(1)
       : '—'
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const totalPages = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
 
   return (
     <>
@@ -126,7 +126,7 @@ export function ManagerReviewsPage() {
           </div>
           <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
             <span className="font-sans text-[12px] font-medium text-text-muted">
-              Điểm TB lớp (trang hiện tại)
+              Điểm TB lớp
             </span>
             <p className="font-display text-[30px] font-bold leading-none tabular-nums text-brand-orange">
               {avgClass}★
@@ -134,7 +134,7 @@ export function ManagerReviewsPage() {
           </div>
           <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
             <span className="font-sans text-[12px] font-medium text-text-muted">
-              Điểm TB HLV (trang hiện tại)
+              Điểm TB HLV
             </span>
             <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
               {avgCoach}★
@@ -209,30 +209,30 @@ export function ManagerReviewsPage() {
               <table className="w-full border-collapse text-left font-sans text-[13px]">
                 <thead className="border-b border-white/[0.08] bg-white/[0.03] text-[12px] font-medium text-text-muted">
                   <tr>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thời gian</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên đánh giá</th>
                     <th className="whitespace-nowrap px-4 py-3 font-medium">Lớp / HLV</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
                     <th className="whitespace-nowrap px-4 py-3 font-medium">Sao lớp / HLV</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thời gian</th>
                     <th className="whitespace-nowrap px-4 py-3 font-medium">Nhận xét</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
                   {reviews.map((r) => (
                     <tr key={r.id} className="transition-colors hover:bg-white/[0.03]">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
-                        {formatDateTimeVn(r.createdAt)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">
-                        {r.memberName}
-                      </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <p className="font-medium text-text-primary">{r.className}</p>
                         <p className="text-[11px] text-text-muted">HLV {r.coachName}</p>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">
+                        {r.memberName}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-display text-[14px] font-bold tabular-nums">
                         <span className="text-brand-orange">{r.classRating}★</span>{' '}
                         <span className="font-sans text-[12px] font-normal text-text-muted">/</span>{' '}
                         <span className="text-text-primary">{r.coachRating}★</span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
+                        {formatDateTimeVn(r.createdAt)}
                       </td>
                       <td className="min-w-[200px] max-w-[360px] break-words px-4 py-3 leading-[1.5] text-text-secondary">
                         {r.comment || '(Không có nhận xét)'}
@@ -244,7 +244,7 @@ export function ManagerReviewsPage() {
             </div>
           )}
 
-          {totalPages > 1 && (
+          {totalCount > 0 && (
             <div className="flex justify-end gap-[10px] border-t border-white/[0.07] bg-white/[0.02] px-4 py-3">
               <Button
                 type="button"

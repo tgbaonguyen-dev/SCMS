@@ -1,7 +1,8 @@
 import type { PagedResult } from '@/types/api.types'
 import { accountStatuses, managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useState, type FormEvent } from 'react'
-import { KeyRound, Lock, Pencil, Unlock } from 'lucide-react'
+import { CoachProfileDialog } from './CoachProfileDialog'
+import { ContactRound, KeyRound, Lock, Pencil, Unlock } from 'lucide-react'
 import { AccountActionDialog, type AccountAction } from '@/components/management/AccountActionDialog'
 import { AccountStatus } from '@/components/management/AccountStatus'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -38,7 +39,7 @@ const roleFilters: { value: StaffFilters['roleCode']; label: string }[] = [
   { value: 'MANAGER', label: STAFF_ROLES.MANAGER },
 ]
 const initialFilters: StaffFilters = { roleCode: '', status: '', search: '', page: 1 }
-const columns = ['Họ và tên', 'Email', 'Vai trò', 'Chuyên môn / Ca làm', 'Phụ trách', 'Trạng thái', 'Thao tác']
+const columns = ['Họ và tên', 'Email', 'Vai trò', 'Trạng thái', 'Thao tác']
 
 export function StaffManagementPage({
   loadStaff = listManagedStaff,
@@ -46,6 +47,7 @@ export function StaffManagementPage({
   const { session } = useAuth()
   const [filters, setFilters] = useState(initialFilters)
   const [search, setSearch] = useState('')
+  const [coachId, setCoachId] = useState<number>()
   const [form, setForm] = useState<{ staff?: StaffDirectoryEntry }>()
   const [accountAction, setAccountAction] = useState<{ staff: StaffDirectoryEntry; action: AccountAction }>()
   const [tempPasswordInfo, setTempPasswordInfo] = useState<{ staffName: string; email: string; password: string }>()
@@ -131,15 +133,22 @@ export function StaffManagementPage({
             </td>
             <td className={`${managementCell} whitespace-nowrap`}>{staff.email}</td>
             <td className={`${managementCell} whitespace-nowrap`}>{STAFF_ROLES[staff.roleCode]}</td>
-            <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>{staff.specialty || '—'}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>{staff.assignment || '—'}</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={staff.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>
               <TableActionGroup>
+                {staff.roleCode === 'COACH' && (
+                  <TableIconAction
+                    label="Hồ sơ HLV"
+                    aria-label={`Hồ sơ HLV ${staff.fullName}`}
+                    icon={<ContactRound className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setCoachId(staff.id)}
+                  />
+                )}
                 <TableIconAction
                   label="Sửa"
                   aria-label="Sửa"
                   icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                  data-testid={`edit-staff-${staff.id}`}
                   onClick={() => setForm({ staff })}
                 />
                 <TableIconAction
@@ -175,6 +184,9 @@ export function StaffManagementPage({
             empty="Không có nhân sự phù hợp với bộ lọc." onRetry={retry} onClear={clearFilters} />
         )}
       </ManagementTable>
+      {coachId !== undefined && (
+        <CoachProfileDialog key={coachId} userId={coachId} onClose={() => setCoachId(undefined)} />
+      )}
       {form && (
         <StaffFormDialog
           staff={form.staff}

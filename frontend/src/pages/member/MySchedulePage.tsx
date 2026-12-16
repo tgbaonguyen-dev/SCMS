@@ -1,3 +1,5 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
+import { HolidayNotice } from '@/features/scheduling/components/HolidayNotice'
 import { useMemo, useRef, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
@@ -108,7 +110,7 @@ function PendingOrderRow({ order, onPay, onCancel }: PendingOrderRowProps) {
 }
 
 /**
- * Screen: M07 · Lịch học của tôi (Tuần / Tháng / Đơn chờ thanh toán & Hủy đăng ký)
+ * Screen: M07 · Lịch học của tôi (Tuần / Tháng / Danh sách / Đơn chờ thanh toán & Hủy đăng ký)
  * UC28, UC29 | Figma: 04 · Role — Member (150:30)
  */
 export function MySchedulePage({
@@ -149,11 +151,6 @@ export function MySchedulePage({
   const pendingOrders = useMemo(
     () => orders.filter((item) => item.status === ORDER_STATUS.Pending),
     [orders],
-  )
-  // An enrolment cancelled in this visit never shows its cancel button again, even if a reload fails or returns it stale.
-  const visibleEnrollments = useMemo(
-    () => enrollments.filter((item) => !cancelOutcomes.some((outcome) => outcome.enrollmentId === item.id)),
-    [enrollments, cancelOutcomes],
   )
   const pendingCancelledChoice = cancelledChoices.find((item) => item.status === 'PendingChoice')
 
@@ -220,13 +217,24 @@ export function MySchedulePage({
     ? sessions.find((s) => s.id === selectedSessionId)
     : undefined
 
+  // A stale schedule after a failed refresh must never offer a second cancellation.
+  const cancellableEnrollment = selectedSession
+    ? enrollments.find(
+        (item) =>
+          item.id === selectedSession.enrollmentId &&
+          item.status === 'Enrolled' &&
+          !item.hasStarted &&
+          !cancelOutcomes.some((outcome) => outcome.enrollmentId === item.id),
+      )
+    : undefined
+
   const handleCancelOrder = async (orderId: string) => {
     const res = await cancelPendingOrder(orderId)
     if (res.ok) {
       showToast({
         variant: 'info',
         title: 'Đã hủy đơn chờ thanh toán',
-        description: 'Chỗ giữ tạm đã được trả lại cho lớp học.',
+        description: 'Đơn đã được hủy thành công.',
       })
     } else if (res.error) {
       showToast({
@@ -264,7 +272,7 @@ export function MySchedulePage({
         variant: outcome.status === 'AWAITING_REFUND' ? 'success' : 'info',
         title: outcome.title,
         description: res.data?.scheduleRefreshed === false
-          ? `${outcome.description} Chưa làm mới được lịch học, hãy dùng nút "Làm mới lịch".`
+          ? `${outcome.description} Chưa làm mới được lịch học, hãy chọn "Thử lại" khi có lỗi tải dữ liệu.`
           : outcome.description,
       })
     } finally {
@@ -281,14 +289,17 @@ export function MySchedulePage({
     portalReadStatus.dashboard === 'error' ? 'thông báo lớp bị hủy' : null,
   ].filter((item): item is string => item !== null)
   const hasScheduleData = sessions.length > 0 || enrollments.length > 0 || orders.length > 0
+  const staleAfterCancel = scheduleStatus === 'error' && cancelOutcomes.length > 0
   const readErrorPanel =
     failedReads.length > 0 ? (
       <LoadErrorState
-        title={`Chưa tải được ${failedReads.join(', ')}`}
+        title={staleAfterCancel ? 'Chưa làm mới được lịch học' : `Chưa tải được ${failedReads.join(', ')}`}
         message={
-          hasScheduleData
-            ? 'Dữ liệu bên dưới có thể chưa phải bản mới nhất. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
-            : 'Không tải được dữ liệu từ máy chủ nên chưa thể hiển thị. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
+          staleAfterCancel
+            ? 'Yêu cầu hủy đăng ký đã được máy chủ ghi nhận, bạn không cần hủy lại. Lịch bên dưới có thể chưa phản ánh đầy đủ.'
+            : hasScheduleData
+              ? 'Dữ liệu bên dưới có thể chưa phải bản mới nhất. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
+              : 'Không tải được dữ liệu từ máy chủ nên chưa thể hiển thị. Thử lại chỉ tải lại dữ liệu, không thực hiện thao tác nào.'
         }
         isRetrying={isLoadingPortalData}
         onRetry={() => void refreshPortalData()}
@@ -344,29 +355,7 @@ export function MySchedulePage({
         />
       ) : null}
 
-      {scheduleStatus === 'error' && cancelOutcomes.length > 0 ? (
-        <section
-          role="alert"
-          className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center"
-        >
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="font-sans text-[14px] font-semibold text-amber-200">Chưa làm mới được lịch học</p>
-            <p className="font-sans text-[13px] text-amber-100/80">
-              Yêu cầu hủy đăng ký đã được máy chủ ghi nhận, bạn không cần hủy lại. Lịch bên dưới có thể chưa phản ánh đầy đủ.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={isLoadingPortalData}
-            onClick={() => void refreshPortalData()}
-          >
-            {isLoadingPortalData ? 'ĐANG TẢI...' : 'LÀM MỚI LỊCH'}
-          </Button>
-        </section>
-      ) : (
-        readErrorPanel
-      )}
+      {readErrorPanel}
 
       {/* Top Control Bar (Figma 150:66) */}
       <section className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md lg:flex-row lg:items-center">
@@ -488,16 +477,17 @@ export function MySchedulePage({
       </section>
 
       {/* Main Tab Area */}
+      {viewMode === 'week' && <HolidayNotice from={weekStartIso} to={weekEndIso} />}
+      {viewMode === 'month' && <HolidayNotice from={monthIso.slice(0, 7) + '-01'} to={monthIso.slice(0, 7) + '-31'} />}
       {viewMode === 'pending' ? (
         <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
                 Đơn chờ thanh toán ({pendingOrders.length})
               </h2>
               <p className="mt-0.5 font-sans text-[13px] text-text-secondary">
-                Đơn VietQR giữ chỗ trong 15 phút. Nếu không thanh toán, đơn sẽ tự hết hạn và trả
-                lại chỗ.
+                Vui lòng thanh toán trước khi hết thời gian đếm ngược.
               </p>
             </div>
             <Button
@@ -516,16 +506,20 @@ export function MySchedulePage({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
-              {pendingOrders.map((order) => (
-                <PendingOrderRow
-                  key={order.id}
-                  order={order}
-                  onPay={(orderId) => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId })}
-                  onCancel={handleCancelOrder}
-                />
-              ))}
-            </div>
+            <PaginatedRows rows={pendingOrders}>
+              {(pageRows) => (
+                <div className="flex flex-col gap-3">
+                  {pageRows.map((order) => (
+                    <PendingOrderRow
+                      key={order.id}
+                      order={order}
+                      onPay={(orderId) => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId })}
+                      onCancel={handleCancelOrder}
+                    />
+                  ))}
+                </div>
+              )}
+            </PaginatedRows>
           )}
         </section>
       ) : viewMode === 'month' ? (
@@ -552,7 +546,7 @@ export function MySchedulePage({
           />
         </section>
       ) : viewMode === 'list' ? (
-        <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
+        <section data-testid="member-session-list" className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
           <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
             Danh sách các buổi học ({allSortedSessions.length} buổi)
           </h2>
@@ -562,58 +556,63 @@ export function MySchedulePage({
               Chưa có buổi học nào trong lịch. Hãy khám phá danh sách lớp đang mở để đăng ký.
             </p>
           ) : (
-            <div className="flex flex-col divide-y divide-white/[0.06]">
-              {allSortedSessions.map((session) => {
-                const theme = getSportTheme(session.sportName)
-                const isSelected = selectedSession?.id === session.id
-                const isCancelled = session.status === 'Cancelled'
-                return (
-                  <button
-                    key={session.id}
-                    type="button"
-                    onClick={() => setSelectedSessionId(session.id)}
-                    className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg px-3 py-3.5 text-left transition-colors sm:flex-row sm:items-center ${
-                      isSelected ? 'bg-brand-orange/[0.08]' : 'hover:bg-white/[0.03]'
-                    } ${isCancelled ? 'opacity-70' : ''}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="h-[34px] w-[4px] shrink-0 rounded-full"
-                        style={{ backgroundColor: isCancelled ? '#ef4444' : theme.dotColor }}
-                      />
-                      <div>
-                        <p
-                          className={`font-sans text-[14px] font-semibold ${
-                            isCancelled ? 'text-text-muted line-through' : 'text-text-primary'
-                          }`}
-                        >
-                          {session.className} · Buổi {session.sessionNumber}/{session.totalSessions}
-                        </p>
-                        <p className="font-sans text-[12px] tabular-nums text-text-secondary">
-                          {formatDateVn(session.dateIso)} · {session.startTime}–{session.endTime} ·{' '}
-                          {session.roomName} · {formatCoachLabel(session.coachName)}
-                        </p>
-                      </div>
-                    </div>
+            <PaginatedRows rows={allSortedSessions}>
+              {(pageRows) => (
+                <div className="flex flex-col divide-y divide-white/[0.06]">
+                  {pageRows.map((session) => {
+                    const theme = getSportTheme(session.sportName)
+                    const isSelected = selectedSession?.id === session.id
+                    const isCancelled = session.status === 'Cancelled'
+                    return (
+                      <button
+                        key={session.id}
+                        type="button"
+                        data-testid={`member-session-${session.id}`}
+                        onClick={() => setSelectedSessionId(session.id)}
+                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg px-3 py-3.5 text-left transition-colors sm:flex-row sm:items-center ${
+                          isSelected ? 'bg-brand-orange/[0.08]' : 'hover:bg-white/[0.03]'
+                        } ${isCancelled ? 'opacity-70' : ''}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="h-[34px] w-[4px] shrink-0 rounded-full"
+                            style={{ backgroundColor: isCancelled ? '#ef4444' : theme.dotColor }}
+                          />
+                          <div>
+                            <p
+                              className={`font-sans text-[14px] font-semibold ${
+                                isCancelled ? 'text-text-muted line-through' : 'text-text-primary'
+                              }`}
+                            >
+                              {session.className} · Buổi {session.sessionNumber}/{session.totalSessions}
+                            </p>
+                            <p className="font-sans text-[12px] tabular-nums text-text-secondary">
+                              {formatDateVn(session.dateIso)} · {session.startTime}–{session.endTime} ·{' '}
+                              {session.roomName} · {formatCoachLabel(session.coachName)}
+                            </p>
+                          </div>
+                        </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {isCancelled ? (
-                        <span className="whitespace-nowrap rounded-md border border-status-danger/40 bg-status-danger/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-status-danger">
-                          Đã hủy
-                        </span>
-                      ) : session.isSubstituteCoach ? (
-                        <span className="whitespace-nowrap rounded-md border border-brand-orange/40 bg-brand-orange/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-brand-orange">
-                          HLV dạy thay
-                        </span>
-                      ) : null}
-                      <span className="whitespace-nowrap font-sans text-[12px] font-medium text-text-muted">
-                        {session.sportName}
-                      </span>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {isCancelled ? (
+                            <span className="whitespace-nowrap rounded-md border border-status-danger/40 bg-status-danger/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-status-danger">
+                              Đã hủy
+                            </span>
+                          ) : session.isSubstituteCoach ? (
+                            <span className="whitespace-nowrap rounded-md border border-brand-orange/40 bg-brand-orange/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-brand-orange">
+                              HLV dạy thay
+                            </span>
+                          ) : null}
+                          <span className="whitespace-nowrap font-sans text-[12px] font-medium text-text-muted">
+                            {session.sportName}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </PaginatedRows>
           )}
         </section>
       ) : (
@@ -626,96 +625,26 @@ export function MySchedulePage({
         />
       )}
 
-      {/* Enrolled Classes List with Cancel Option (UC28, BR-5) */}
-      <section className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[16px] font-semibold tracking-[-0.01em] text-text-primary">
-            Lớp học đã đăng ký ({visibleEnrollments.filter((e) => e.status === 'Enrolled').length})
-          </h2>
-          <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-            Chỉ hủy được trước khai giảng
-          </span>
-        </div>
-
-        <details className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5">
-          <summary className="cursor-pointer font-sans text-[13px] font-medium text-text-primary">
-            Chính sách hoàn tiền khi hủy đăng ký
-          </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 font-sans text-[12.5px] leading-[1.6] text-text-secondary">
-            {CANCEL_REFUND_POLICY_LINES.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </details>
-
-        {cancelOutcomes.length > 0 && (
-          <ul aria-label="Kết quả hủy đăng ký" className="flex flex-col gap-2">
-            {cancelOutcomes.map((item) => (
-              <li
-                key={item.enrollmentId}
-                className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <p className="font-sans text-[14px] font-semibold text-text-primary">{item.className}</p>
-                  <p className="font-sans text-[12px] text-text-secondary">{item.description}</p>
-                </div>
-                <StatusDot
-                  tone={item.tone === 'neutral' ? 'muted' : item.tone}
-                  label={item.label}
-                  className="shrink-0 whitespace-nowrap"
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="flex flex-col gap-2.5">
-          {visibleEnrollments.map((enrollment) => (
-            <div
-              key={enrollment.id}
-              className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center"
+      {cancelOutcomes.length > 0 && (
+        <ul aria-label="Kết quả hủy đăng ký" className="flex flex-col gap-2">
+          {cancelOutcomes.map((item) => (
+            <li
+              key={item.enrollmentId}
+              className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5 sm:flex-row sm:items-center"
             >
               <div className="flex min-w-0 flex-col gap-0.5">
-                <p className="font-sans text-[14px] font-semibold text-text-primary">
-                  {enrollment.className}
-                </p>
-                <p className="font-sans text-[12px] text-text-secondary">
-                  {enrollment.scheduleRuleLabel} · {enrollment.roomName} · Khai giảng{' '}
-                  <span className="whitespace-nowrap tabular-nums">
-                    {formatDateVn(enrollment.startDateIso)}
-                  </span>
-                </p>
+                <p className="font-sans text-[14px] font-semibold text-text-primary">{item.className}</p>
+                <p className="font-sans text-[12px] text-text-secondary">{item.description}</p>
               </div>
-
-              {enrollment.status === 'Cancelled' ? (
-                <StatusDot
-                  tone="danger"
-                  label="Đã hủy"
-                  className="shrink-0 whitespace-nowrap"
-                  textClassName="text-status-danger"
-                />
-              ) : enrollment.hasStarted ? (
-                <StatusDot
-                  tone="success"
-                  label="Đang học"
-                  className="shrink-0 whitespace-nowrap"
-                  textClassName="text-status-success"
-                />
-              ) : (
-                <div className="shrink-0">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setEnrollmentToCancel(enrollment)}
-                  >
-                    HỦY ĐĂNG KÝ
-                  </Button>
-                </div>
-              )}
-            </div>
+              <StatusDot
+                tone={item.tone === 'neutral' ? 'muted' : item.tone}
+                label={item.label}
+                className="shrink-0 whitespace-nowrap"
+              />
+            </li>
           ))}
-        </div>
-      </section>
+        </ul>
+      )}
 
       {selectedSession ? (
         <ManagementDialog
@@ -799,6 +728,18 @@ export function MySchedulePage({
             </dl>
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              {cancellableEnrollment && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setSelectedSessionId(null)
+                    setEnrollmentToCancel(cancellableEnrollment)
+                  }}
+                >
+                  Hủy đăng ký lớp
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="secondary"
@@ -830,7 +771,7 @@ export function MySchedulePage({
         open={Boolean(enrollmentToCancel)}
         title={`Hủy đăng ký lớp ${enrollmentToCancel?.className ?? ''}?`}
         description="Khi xác nhận hủy, chỗ học của bạn sẽ được mở lại cho học viên khác và toàn bộ các buổi học sắp tới của lớp này sẽ bị xóa khỏi lịch cá nhân."
-        warningNote="Chính sách hoàn tiền: nếu bạn đã thanh toán và hủy đủ sớm trước buổi học đầu tiên (theo thời hạn trung tâm cấu hình, mặc định 24 giờ), đăng ký chuyển sang Chờ hoàn tiền và được hoàn 100%. Hủy sát giờ hơn hoặc lớp miễn phí thì không được hoàn tiền."
+        warningNote={CANCEL_REFUND_POLICY_LINES.join(' ')}
         confirmLabel={cancelBusy ? 'ĐANG HỦY...' : 'XÁC NHẬN HỦY ĐĂNG KÝ'}
         busy={cancelBusy}
         onConfirm={handleConfirmCancelEnrollment}

@@ -1,5 +1,6 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect, useState } from 'react'
-import { Calendar, ChevronDown, Clock, Dumbbell, MapPin, Star, Users } from 'lucide-react'
+import { Calendar, Clock, Dumbbell, MapPin, Star, Users } from 'lucide-react'
 import { motion } from 'motion/react'
 import boltIcon from '@/assets/icons/kinetra-bolt.svg'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -93,7 +94,6 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   const [reloadKey, setReloadKey] = useState(0)
   const [confirmEnrollOpen, setConfirmEnrollOpen] = useState(false)
   const [isBooking, setIsBooking] = useState(false)
-  const [showAllSessions, setShowAllSessions] = useState(false)
   const [preCheck, setPreCheck] = useState<{ classId: string; reasons: string[] } | null>(null)
 
   // The class comes from the route only; no other class is ever opened in its place.
@@ -287,7 +287,6 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
 
   const coachDisplayName = normalizeCoachName(cls.coachName)
   const syllabusModules = expandSyllabusModules(cls.syllabus)
-  const visibleSessions = showAllSessions ? cls.previewSessions : cls.previewSessions.slice(0, 6)
 
   const body = isFull ? (
     /* FULL CAPACITY STATE — Figma 80:4 (P03 · Chi tiết lớp — Đã đầy chỗ) */
@@ -621,45 +620,32 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               </p>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {visibleSessions.map((ses) => (
-                    <div
-                      key={ses.index}
-                      className="flex items-center justify-between gap-3 rounded-[3px] border border-border-divider bg-[#0c0c0e] px-4 py-3 font-sans text-[13px]"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-display text-[14px] font-bold tabular-nums text-brand-orange">
-                          {String(ses.index).padStart(2, '0')}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-text-primary">{ses.dayLabel}</p>
-                          <p className="truncate text-[12px] text-text-muted">{ses.roomName}</p>
+                <PaginatedRows rows={cls.previewSessions}>
+                  {(pageRows) => (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {pageRows.map((ses) => (
+                        <div
+                          key={ses.index}
+                          className="flex items-center justify-between gap-3 rounded-[3px] border border-border-divider bg-[#0c0c0e] px-4 py-3 font-sans text-[13px]"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="font-display text-[14px] font-bold tabular-nums text-brand-orange">
+                              {String(ses.index).padStart(2, '0')}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-text-primary">{ses.dayLabel}</p>
+                              <p className="truncate text-[12px] text-text-muted">{ses.roomName}</p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-medium tabular-nums text-text-secondary">
+                            {ses.timeRange}
+                          </span>
                         </div>
-                      </div>
-                      <span className="shrink-0 font-medium tabular-nums text-text-secondary">
-                        {ses.timeRange}
-                      </span>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )}
+                </PaginatedRows>
 
-                {cls.previewSessions.length > 6 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllSessions((prev) => !prev)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 self-start font-sans text-[13px] font-medium text-brand-orange transition-opacity hover:opacity-80"
-                  >
-                    <span>
-                      {showAllSessions
-                        ? 'Thu gọn lịch buổi học'
-                        : `Xem toàn bộ ${cls.previewSessions.length} buổi`}
-                    </span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`h-4 w-4 transition-transform ${showAllSessions ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                )}
               </>
             )}
           </section>

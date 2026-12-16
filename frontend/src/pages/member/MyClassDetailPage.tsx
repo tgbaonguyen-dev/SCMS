@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -891,30 +892,34 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
               </span>
             </div>
 
-            <div className="flex flex-col divide-y divide-white/[0.06]">
-              {currentClass.attendances.map((row) => {
-                const badge = getAttendanceBadge(row.status)
-                return (
-                  <div
-                    key={row.sessionNumber}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 font-sans text-[13px]"
-                  >
-                    <div className="flex items-center gap-4">
-                      <span className="w-[74px] font-semibold tabular-nums text-brand-orange">
-                        Buổi {String(row.sessionNumber).padStart(2, '0')}
-                      </span>
-                      <span className="tabular-nums text-text-primary">
-                        {getVnWeekdayLabel(row.dateIso)
-                          ? `${getVnWeekdayLabel(row.dateIso)}, ${formatDateVn(row.dateIso)}`
-                          : formatDateVn(row.dateIso)}
-                      </span>
-                      <span className="tabular-nums text-text-muted">{row.timeRange}</span>
-                    </div>
-                    <StatusDot tone={badge.tone} label={badge.label} />
-                  </div>
-                )
-              })}
-            </div>
+            <PaginatedRows key={currentClass.id} rows={currentClass.attendances}>
+              {(pageRows) => (
+                <div className="flex flex-col divide-y divide-white/[0.06]">
+                  {pageRows.map((row) => {
+                    const badge = getAttendanceBadge(row.status)
+                    return (
+                      <div
+                        key={row.sessionNumber}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 font-sans text-[13px]"
+                      >
+                        <div className="flex items-center gap-4">
+                          <span className="w-[74px] font-semibold tabular-nums text-brand-orange">
+                            Buổi {String(row.sessionNumber).padStart(2, '0')}
+                          </span>
+                          <span className="tabular-nums text-text-primary">
+                            {getVnWeekdayLabel(row.dateIso)
+                              ? `${getVnWeekdayLabel(row.dateIso)}, ${formatDateVn(row.dateIso)}`
+                              : formatDateVn(row.dateIso)}
+                          </span>
+                          <span className="tabular-nums text-text-muted">{row.timeRange}</span>
+                        </div>
+                        <StatusDot tone={badge.tone} label={badge.label} />
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </PaginatedRows>
           </div>
         )}
 
@@ -976,31 +981,35 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             {currentClass.results.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có dữ liệu kết quả buổi.</p>
             ) : (
-              currentClass.results.map((res) => (
-                <article
-                  key={res.sessionNumber}
-                  className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
-                      Buổi {String(res.sessionNumber).padStart(2, '0')}
-                      {res.dateIso ? ` · ${formatDateVn(res.dateIso)}` : ''}
-                    </span>
-                    <StatusDot tone="success" label={res.completionLevel} />
-                  </div>
-                  <p className="font-sans text-[14px] text-text-secondary">{res.note}</p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {res.metrics.map((m) => (
-                      <span
-                        key={m.name}
-                        className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-3 py-1 font-sans text-[12px] tabular-nums text-text-primary"
-                      >
-                        {m.name}: <strong className="text-brand-orange">{m.value}</strong> {m.unit}
-                      </span>
-                    ))}
-                  </div>
-                </article>
-              ))
+              <PaginatedRows key={currentClass.id} rows={currentClass.results}>
+                {(pageRows) =>
+                  pageRows.map((res) => (
+                    <article
+                      key={res.sessionNumber}
+                      className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
+                          Buổi {String(res.sessionNumber).padStart(2, '0')}
+                          {res.dateIso ? ` · ${formatDateVn(res.dateIso)}` : ''}
+                        </span>
+                        <StatusDot tone="success" label={res.completionLevel} />
+                      </div>
+                      <p className="font-sans text-[14px] text-text-secondary">{res.note}</p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {res.metrics.map((m) => (
+                          <span
+                            key={m.name}
+                            className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-3 py-1 font-sans text-[12px] tabular-nums text-text-primary"
+                          >
+                            {m.name}: <strong className="text-brand-orange">{m.value}</strong> {m.unit}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))
+                }
+              </PaginatedRows>
             )}
           </div>
         )}
@@ -1011,20 +1020,24 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             {currentClass.progressNotes.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có nhận xét tiến độ.</p>
             ) : (
-              currentClass.progressNotes.map((note) => (
-                <article
-                  key={note.id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4"
-                >
-                  <div className="flex items-center justify-between font-sans text-[12px]">
-                    <span className="font-semibold text-brand-orange">{formatCoachLabel(note.coachName)}</span>
-                    <span className="tabular-nums text-text-muted">{formatDateVn(note.dateIso)}</span>
-                  </div>
-                  <p className="font-sans text-[14px] leading-[1.6] text-text-primary">
-                    {note.content}
-                  </p>
-                </article>
-              ))
+              <PaginatedRows key={currentClass.id} rows={currentClass.progressNotes}>
+                {(pageRows) =>
+                  pageRows.map((note) => (
+                    <article
+                      key={note.id}
+                      className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4"
+                    >
+                      <div className="flex items-center justify-between font-sans text-[12px]">
+                        <span className="font-semibold text-brand-orange">{formatCoachLabel(note.coachName)}</span>
+                        <span className="tabular-nums text-text-muted">{formatDateVn(note.dateIso)}</span>
+                      </div>
+                      <p className="font-sans text-[14px] leading-[1.6] text-text-primary">
+                        {note.content}
+                      </p>
+                    </article>
+                  ))
+                }
+              </PaginatedRows>
             )}
           </div>
         )}

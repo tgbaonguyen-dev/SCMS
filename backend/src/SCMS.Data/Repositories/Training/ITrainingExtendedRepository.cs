@@ -79,7 +79,7 @@ public interface ITrainingExtendedRepository
 
     Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default);
 
-    Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default);
+    Task<bool> MemberExistsAsync(int memberId, CancellationToken ct = default);
 
     Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default);
 

@@ -64,6 +64,7 @@ export interface DeskChangeEmailSendOtpResponse {
 }
 
 export interface MemberDirectoryItem {
+  hasDeclaration?: boolean | null
   id: number
   fullName: string
   email: string

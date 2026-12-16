@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, ListFilter, MapPin } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -843,82 +844,86 @@ export function SessionTrainingWorkspacePage({
                 </Button>
               </div>
               <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
-                    <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
-                      <tr>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái điểm danh</th>
-                        {!isReceptionOnly && (
-                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Hồ sơ</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {attendanceRows.map((row, idx) => (
-                        <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
-                          <td className="px-4 py-3">
-                            <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
-                            <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
-                                {(
-                                  [
-                                    { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
-                                    { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
-                                    { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
-                                  ] as const
-                                ).map((opt) => (
-                                  <button
-                                    key={opt.id}
+                <PaginatedRows key={selectedSessionId} rows={attendanceRows}>
+                  {(pageRows) => (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-sans text-[13px]">
+                        <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
+                          <tr>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái điểm danh</th>
+                            {!isReceptionOnly && (
+                              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Hồ sơ</th>
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {pageRows.map((row) => (
+                            <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
+                              <td className="px-4 py-3">
+                                <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
+                                <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
+                                    {(
+                                      [
+                                        { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
+                                        { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
+                                        { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
+                                      ] as const
+                                    ).map((opt) => (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        disabled={!canSaveAttendance}
+                                        aria-pressed={row.status === opt.id}
+                                        onClick={() => {
+                                          setAttendanceRows((prev) =>
+                                            prev.map((r) => (r.memberId === row.memberId ? { ...r, status: opt.id } : r)),
+                                          )
+                                        }}
+                                        className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                                          row.status === opt.id
+                                            ? opt.activeCls
+                                            : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {row.status === null && (
+                                    <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                                      Chưa điểm danh
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              {!isReceptionOnly && (
+                                <td className="whitespace-nowrap px-4 py-3 text-right">
+                                  <Button
                                     type="button"
-                                    disabled={!canSaveAttendance}
-                                    aria-pressed={row.status === opt.id}
-                                    onClick={() => {
-                                      setAttendanceRows((prev) =>
-                                        prev.map((r, i) => (i === idx ? { ...r, status: opt.id } : r)),
-                                      )
-                                    }}
-                                    className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
-                                      row.status === opt.id
-                                        ? opt.activeCls
-                                        : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
-                                    }`}
+                                    variant="secondary"
+                                    onClick={() =>
+                                      onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
+                                        classId: selectedClassId,
+                                        memberId: String(row.memberId),
+                                      })
+                                    }
                                   >
-                                    {opt.label}
-                                  </button>
-                                ))}
-                              </div>
-                              {row.status === null && (
-                                <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-                                  Chưa điểm danh
-                                </span>
+                                    Hồ sơ HV
+                                  </Button>
+                                </td>
                               )}
-                            </div>
-                          </td>
-                          {!isReceptionOnly && (
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() =>
-                                  onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
-                                    classId: selectedClassId,
-                                    memberId: String(row.memberId),
-                                  })
-                                }
-                              >
-                                Hồ sơ HV
-                              </Button>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedRows>
               </div>
             </div>
           )}
@@ -1038,207 +1043,211 @@ export function SessionTrainingWorkspacePage({
               Chưa có học viên có mặt hoặc đi trễ trong buổi này. Hãy lưu điểm danh ở Bước 1 trước.
             </p>
           ) : (
-            <div className="flex flex-col gap-3.5">
-              {resultRows.map((row, rowIdx) => (
-                <div
-                  key={row.memberId}
-                  className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-[#121318]/90 p-4 transition-colors hover:border-white/[0.12]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <strong className="font-sans text-[15px] text-text-primary">
-                        {row.memberName}
-                      </strong>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() =>
-                          onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
-                            classId: selectedClassId,
-                            memberId: String(row.memberId),
-                          })
-                        }
-                      >
-                        Mở C06
-                      </Button>
-                    </div>
+            <PaginatedRows key={selectedSessionId} rows={resultRows}>
+              {(pageRows) => (
+                <div className="flex flex-col gap-3.5">
+                  {pageRows.map((row) => (
+                    <div
+                      key={row.memberId}
+                      className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-[#121318]/90 p-4 transition-colors hover:border-white/[0.12]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <strong className="font-sans text-[15px] text-text-primary">
+                            {row.memberName}
+                          </strong>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() =>
+                              onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
+                                classId: selectedClassId,
+                                memberId: String(row.memberId),
+                              })
+                            }
+                          >
+                            Mở C06
+                          </Button>
+                        </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-                        Mức hoàn thành:
-                      </span>
-                      {Array.from(
-                        { length: COMPLETION_LEVEL_MAX - COMPLETION_LEVEL_MIN + 1 },
-                        (_, i) => COMPLETION_LEVEL_MIN + i,
-                      ).map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          aria-pressed={row.completionLevel === lvl}
-                          aria-label={`Mức hoàn thành ${lvl} cho ${row.memberName}`}
-                          disabled={!canSaveResults}
-                          onClick={() =>
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx ? { ...r, completionLevel: lvl } : r,
-                              ),
-                            )
-                          }
-                          className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
-                            row.completionLevel === lvl
-                              ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
-                              : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
-                          }`}
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <input
-                    type="text"
-                    value={row.notes}
-                    disabled={!canSaveResults}
-                    placeholder="Nhận xét nhanh về buổi tập của học viên..."
-                    maxLength={RESULT_NOTES_MAX}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setResultRows((prev) =>
-                        prev.map((r, i) => (i === rowIdx ? { ...r, notes: val } : r)),
-                      )
-                    }}
-                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
-                  />
-
-                  {/* Dynamic metrics */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-text-muted">
-                        Chỉ số buổi tập ({row.metrics.length})
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!canSaveResults || row.metrics.length >= METRICS_PER_MEMBER_MAX}
-                        onClick={() =>
-                          setResultRows((prev) =>
-                            prev.map((r, i) =>
-                              i === rowIdx
-                                ? {
-                                    ...r,
-                                    metrics: [...r.metrics, { name: '', value: '', unit: '' }],
-                                  }
-                                : r,
-                            ),
-                          )
-                        }
-                        className="cursor-pointer font-sans text-[12px] font-semibold text-[#ff7a00] hover:underline disabled:opacity-50"
-                      >
-                        + Thêm chỉ số
-                      </button>
-                    </div>
-
-                    {row.metrics.map((metric, mIdx) => (
-                      <div key={mIdx} className="grid grid-cols-12 gap-2">
-                        <input
-                          type="text"
-                          placeholder="Tên chỉ số (VD: Plank)"
-                          maxLength={METRIC_NAME_MAX}
-                          aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
-                          value={metric.name}
-                          disabled={!canSaveResults}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? {
-                                      ...r,
-                                      metrics: r.metrics.map((m, j) =>
-                                        j === mIdx ? { ...m, name: val } : m,
-                                      ),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }}
-                          className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Giá trị (VD: 90)"
-                          inputMode="decimal"
-                          aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
-                          value={metric.value}
-                          disabled={!canSaveResults}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? {
-                                      ...r,
-                                      metrics: r.metrics.map((m, j) =>
-                                        j === mIdx ? { ...m, value: val } : m,
-                                      ),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }}
-                          className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-mono text-[12px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Đơn vị (VD: giây)"
-                          maxLength={METRIC_UNIT_MAX}
-                          aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
-                          value={metric.unit ?? ''}
-                          disabled={!canSaveResults}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? {
-                                      ...r,
-                                      metrics: r.metrics.map((m, j) =>
-                                        j === mIdx ? { ...m, unit: val } : m,
-                                      ),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }}
-                          className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          disabled={!canSaveResults}
-                          onClick={() =>
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? { ...r, metrics: r.metrics.filter((_, j) => j !== mIdx) }
-                                  : r,
-                              ),
-                            )
-                          }
-                          className="col-span-1 cursor-pointer rounded-md border border-rose-500/30 bg-[#0b0d12] text-[12px] text-rose-400 transition-colors hover:bg-rose-500/10"
-                        >
-                          ×
-                        </button>
-                        {metricErrors[row.memberId]?.[mIdx] && (
-                          <p role="alert" className="col-span-12 font-sans text-[12px] text-status-danger">
-                            {metricErrors[row.memberId][mIdx]}
-                          </p>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                            Mức hoàn thành:
+                          </span>
+                          {Array.from(
+                            { length: COMPLETION_LEVEL_MAX - COMPLETION_LEVEL_MIN + 1 },
+                            (_, i) => COMPLETION_LEVEL_MIN + i,
+                          ).map((lvl) => (
+                            <button
+                              key={lvl}
+                              type="button"
+                              aria-pressed={row.completionLevel === lvl}
+                              aria-label={`Mức hoàn thành ${lvl} cho ${row.memberName}`}
+                              disabled={!canSaveResults}
+                              onClick={() =>
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId ? { ...r, completionLevel: lvl } : r,
+                                  ),
+                                )
+                              }
+                              className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
+                                row.completionLevel === lvl
+                                  ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                                  : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
+                              }`}
+                            >
+                              {lvl}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    ))}
-                  </div>
+
+                      <input
+                        type="text"
+                        value={row.notes}
+                        disabled={!canSaveResults}
+                        placeholder="Nhận xét nhanh về buổi tập của học viên..."
+                        maxLength={RESULT_NOTES_MAX}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setResultRows((prev) =>
+                            prev.map((r) => (r.memberId === row.memberId ? { ...r, notes: val } : r)),
+                          )
+                        }}
+                        className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
+                      />
+
+                      {/* Dynamic metrics */}
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-text-muted">
+                            Chỉ số buổi tập ({row.metrics.length})
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!canSaveResults || row.metrics.length >= METRICS_PER_MEMBER_MAX}
+                            onClick={() =>
+                              setResultRows((prev) =>
+                                prev.map((r) =>
+                                  r.memberId === row.memberId
+                                    ? {
+                                        ...r,
+                                        metrics: [...r.metrics, { name: '', value: '', unit: '' }],
+                                      }
+                                    : r,
+                                ),
+                              )
+                            }
+                            className="cursor-pointer font-sans text-[12px] font-semibold text-[#ff7a00] hover:underline disabled:opacity-50"
+                          >
+                            + Thêm chỉ số
+                          </button>
+                        </div>
+
+                        {row.metrics.map((metric, mIdx) => (
+                          <div key={mIdx} className="grid grid-cols-12 gap-2">
+                            <input
+                              type="text"
+                              placeholder="Tên chỉ số (VD: Plank)"
+                              maxLength={METRIC_NAME_MAX}
+                              aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
+                              value={metric.name}
+                              disabled={!canSaveResults}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? {
+                                          ...r,
+                                          metrics: r.metrics.map((m, j) =>
+                                            j === mIdx ? { ...m, name: val } : m,
+                                          ),
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }}
+                              className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Giá trị (VD: 90)"
+                              inputMode="decimal"
+                              aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
+                              value={metric.value}
+                              disabled={!canSaveResults}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? {
+                                          ...r,
+                                          metrics: r.metrics.map((m, j) =>
+                                            j === mIdx ? { ...m, value: val } : m,
+                                          ),
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }}
+                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-mono text-[12px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Đơn vị (VD: giây)"
+                              maxLength={METRIC_UNIT_MAX}
+                              aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
+                              value={metric.unit ?? ''}
+                              disabled={!canSaveResults}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? {
+                                          ...r,
+                                          metrics: r.metrics.map((m, j) =>
+                                            j === mIdx ? { ...m, unit: val } : m,
+                                          ),
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }}
+                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={!canSaveResults}
+                              onClick={() =>
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? { ...r, metrics: r.metrics.filter((_, j) => j !== mIdx) }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="col-span-1 cursor-pointer rounded-md border border-rose-500/30 bg-[#0b0d12] text-[12px] text-rose-400 transition-colors hover:bg-rose-500/10"
+                            >
+                              ×
+                            </button>
+                            {metricErrors[row.memberId]?.[mIdx] && (
+                              <p role="alert" className="col-span-12 font-sans text-[12px] text-status-danger">
+                                {metricErrors[row.memberId][mIdx]}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </PaginatedRows>
           )}
 
           {unsavedDraftNames.length > 0 && (

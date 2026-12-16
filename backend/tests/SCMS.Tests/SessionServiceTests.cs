@@ -43,6 +43,7 @@ public class SessionServiceTests
             Id = 10,
             ClassId = 1,
             SeqNo = 1,
+            Room = BuildRoom(7, 20),
             CoachId = 5,
             StartsAt = DateTime.UtcNow.AddHours(2),
             EndsAt = DateTime.UtcNow.AddHours(3),
@@ -220,7 +221,7 @@ public class SessionServiceTests
     }
 
     [Fact]
-    public async Task RescheduleAsyncAllowsRoomOfOtherSportOnlyWithEmergency()
+    public async Task RescheduleAsyncRejectsOtherSportEvenWithEmergency()
     {
         DateTime newStart = DateTime.UtcNow.AddDays(3);
         var request = new RescheduleSessionRequest
@@ -239,10 +240,9 @@ public class SessionServiceTests
         var uow = new FakeUow();
         var emergencyService = CreateService(new FakeSessionRepo { Session = emergency }, new FakeRoomRepo { Room = BuildRoom(99, 20) }, new FakeHolidayRepo(), uow);
         request.IsEmergency = true;
-        await emergencyService.RescheduleAsync(10, request);
-
-        Assert.True(emergency.IsEmergency);
-        Assert.Equal(1, uow.SaveCalls);
+        await Assert.ThrowsAsync<BusinessException>(() => emergencyService.RescheduleAsync(10, request));
+        Assert.False(emergency.IsEmergency);
+        Assert.Equal(0, uow.SaveCalls);
     }
 
     private static Session BuildSession(DateTime startsAt)
@@ -254,6 +254,7 @@ public class SessionServiceTests
             SeqNo = 1,
             CoachId = 5,
             RoomId = 2,
+            Room = BuildRoom(2, 20),
             StartsAt = startsAt,
             EndsAt = startsAt.AddHours(1),
             Status = SessionStatuses.Scheduled,
@@ -335,6 +336,10 @@ public class SessionServiceTests
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult(ActiveCoach);
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Session>>([]);
@@ -347,6 +352,8 @@ public class SessionServiceTests
     private sealed class FakeHolidayRepo : IHolidayClosureRepository
     {
         public bool HasOverlap { get; set; }
+        public Task<bool> HasStartedSessionAsync(DateTime dayStart, DateTime now, CancellationToken ct) => Task.FromResult(false);
+
         public Task<IReadOnlyList<HolidayClosure>> GetByYearAsync(int? year, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<HolidayClosure>>([]);
         public Task<IReadOnlyList<HolidayClosure>> GetFromDateAsync(DateOnly fromDate, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<HolidayClosure>>([]);
         public Task<HolidayClosure?> GetByIdAsync(int id, CancellationToken ct = default) => Task.FromResult<HolidayClosure?>(null);

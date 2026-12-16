@@ -9,7 +9,7 @@ pre:
   - Lớp ở trạng thái Mở đăng ký và buổi đầu chưa bắt đầu.
 post:
   - "Thành công: lớp miễn phí thì đăng ký ở trạng thái Đã đăng ký. Lớp có giá thì đăng ký Đã đăng ký sau khi đơn được thanh toán, kèm biên nhận."
-  - "Thất bại: không có đăng ký nào được tạo. Nếu đơn hết hạn chưa trả thì đơn và đăng ký chuyển Hết hạn, chỗ được nhả. Nếu tiền về trễ khi lớp đã hết chỗ, hoặc số tiền không khớp, thì đơn chuyển Cần xử lý (UC37), đăng ký vẫn hết hạn và nhả chỗ như bình thường."
+  - "Thất bại: không có đăng ký nào được tạo. Nếu đơn hết hạn chưa trả thì đơn và đăng ký chuyển Hết hạn, chỗ được nhả. Nếu tiền về trễ khi lớp đã hết chỗ, hoặc số tiền không khớp, thì đơn chuyển Chờ đối soát (UC37), đăng ký vẫn hết hạn và nhả chỗ như bình thường."
 refs: FR-2.11, FR-3.1, FR-3.6, FR-3.7, FR-3.9, BR-1, BR-2, BR-3, BR-4, BR-5, BR-9
 main:
   - actor: "Học viên: mở trang lớp và chọn \"Đăng ký\". Lễ tân: trên hồ sơ thành viên chọn \"Đăng ký lớp\" rồi chọn lớp."
@@ -63,10 +63,10 @@ exc:
     system: Chuyển sang UC28 để hủy đơn chưa trả. Use case kết thúc.
   - from: 6
     actor: ""
-    system: Khi đơn đã chuyển Hết hạn, tiền chuyển khoản mới về nhưng lớp đã hết chỗ (FR-3.6). Đơn chuyển Cần xử lý, đăng ký giữ Hết hạn, không giữ chỗ. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+    system: Khi đơn đã chuyển Hết hạn, tiền chuyển khoản mới về nhưng lớp đã hết chỗ (FR-3.6). Đơn chuyển Chờ đối soát, đăng ký giữ Hết hạn, không giữ chỗ. Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
   - from: 6
     actor: ""
-    system: Khi chờ thanh toán hoặc sau khi đơn hết hạn, số tiền nhận không khớp số tiền của đơn (FR-3.6). Đơn chuyển Cần xử lý, không kích hoạt đăng ký. Đăng ký vẫn chuyển Hết hạn khi tới hạn đơn, nhả chỗ như bình thường (BR-7). Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
+    system: Khi chờ thanh toán hoặc sau khi đơn hết hạn, số tiền nhận không khớp số tiền của đơn (FR-3.6). Đơn chuyển Chờ đối soát, không kích hoạt đăng ký. Đăng ký vẫn chuyển Hết hạn khi tới hạn đơn, nhả chỗ như bình thường (BR-7). Thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.
   - from: 6
     actor: ""
     system: Khi Lễ tân đã thu tiền mặt cho đơn, tiền QR của cùng đơn vẫn về (FR-3.6). Đơn và đăng ký giữ nguyên. Giao dịch được đánh dấu Trả trùng và vào danh sách cần xử lý, thông báo Quản lý và Lễ tân qua ứng dụng, xử lý tiếp ở UC37. Use case kết thúc.

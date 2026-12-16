@@ -69,7 +69,7 @@ public class ClassDetailDto
             EndTime = c.EndTime,
             Status = c.Status,
             CancelReason = c.CancelReason,
-            Sessions = c.Sessions.OrderBy(s => s.SeqNo).Select(ClassSessionItemDto.From).ToList(),
+            Sessions = c.Sessions.OrderBy(s => s.StartsAt).Select(ClassSessionItemDto.From).ToList(),
             Roster = c.Enrollments
                 .Where(e => e.Status == EnrollmentStatuses.Enrolled)
                 .OrderBy(e => e.Member?.FullName)

@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Printer } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -118,18 +119,6 @@ export function ReceptionCashSummaryPage({
               className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
             />
           </label>
-          <Button
-            type="button"
-            variant="secondary"
-            className="whitespace-nowrap"
-            isLoading={isLoading}
-            loadingText="Đang tải..."
-            onClick={() => {
-              void loadSummary()
-            }}
-          >
-            Làm mới
-          </Button>
           <Button type="button" variant="primary" className="whitespace-nowrap" onClick={() => window.print()}>
             In bảng kê chốt quỹ
           </Button>
@@ -212,91 +201,95 @@ export function ReceptionCashSummaryPage({
                       Chưa ghi nhận giao dịch tiền mặt nào trong ngày {formatDateVn(date)}.
                     </p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ thu</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn / Biên nhận</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền mặt</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Biên nhận</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.05]">
-                          {summary.transactions.map((tx) => (
-                            <tr
-                              key={tx.paymentId}
-                              data-testid="cash-summary-row"
-                              className="transition-colors hover:bg-white/[0.03]"
-                            >
-                              <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
-                                {formatTimeVn(tx.paidAt)}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3">
-                                <p className="font-mono font-semibold text-brand-orange">{tx.orderCode}</p>
-                                {tx.invoiceCode && (
-                                  <p className="font-mono text-[11px] text-text-muted" data-testid="cash-invoice-code">
-                                    {tx.invoiceCode}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="px-4 py-3">
-                                <p className="whitespace-nowrap font-medium text-text-primary">
-                                  {tx.memberName ?? '—'}
-                                </p>
-                                {tx.memberCode && (
-                                  <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
-                                    {tx.memberCode}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="min-w-[200px] px-4 py-3 text-text-secondary">
-                                <p>{tx.itemDescription ?? '—'}</p>
-                                {tx.paymentNote && (
-                                  <p className="mt-0.5 text-[11px] text-text-muted">
-                                    Ghi chú: {tx.paymentNote}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-emerald-400">
-                                {formatVnd(tx.amountVnd)}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right">
-                                {tx.invoiceId === null ? (
-                                  <span className="text-[12px] text-text-muted" data-testid="cash-no-invoice">
-                                    Chưa có biên nhận
-                                  </span>
-                                ) : !canPrintReceipt ? (
-                                  <span className="text-[12px] text-text-muted" data-testid="cash-print-denied">
-                                    Không có quyền in
-                                  </span>
-                                ) : (
-                                  <TableActionGroup>
-                                    <TableIconAction
-                                      label="In PDF"
-                                      aria-label={`In PDF biên nhận ${tx.invoiceCode ?? tx.orderCode}`}
-                                      disabled={downloadingId !== null}
-                                      icon={
-                                        downloadingId === tx.paymentId ? (
-                                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                                        ) : (
-                                          <Printer className="h-4 w-4" aria-hidden="true" />
-                                        )
-                                      }
-                                      onClick={() => {
-                                        void handleDownloadInvoice(tx)
-                                      }}
-                                    />
-                                  </TableActionGroup>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <PaginatedRows rows={summary.transactions}>
+                      {(pageRows) => (
+                        <div className="overflow-x-auto">
+                          <table className="w-full border-collapse text-left font-sans text-[13px]">
+                            <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
+                              <tr>
+                                <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ thu</th>
+                                <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn / Biên nhận</th>
+                                <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                                <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
+                                <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền mặt</th>
+                                <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Biên nhận</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/[0.05]">
+                              {pageRows.map((tx) => (
+                                <tr
+                                  key={tx.paymentId}
+                                  data-testid="cash-summary-row"
+                                  className="transition-colors hover:bg-white/[0.03]"
+                                >
+                                  <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
+                                    {formatTimeVn(tx.paidAt)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-4 py-3">
+                                    <p className="font-mono font-semibold text-brand-orange">{tx.orderCode}</p>
+                                    {tx.invoiceCode && (
+                                      <p className="font-mono text-[11px] text-text-muted" data-testid="cash-invoice-code">
+                                        {tx.invoiceCode}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <p className="whitespace-nowrap font-medium text-text-primary">
+                                      {tx.memberName ?? '—'}
+                                    </p>
+                                    {tx.memberCode && (
+                                      <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                        {tx.memberCode}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="min-w-[200px] px-4 py-3 text-text-secondary">
+                                    <p>{tx.itemDescription ?? '—'}</p>
+                                    {tx.paymentNote && (
+                                      <p className="mt-0.5 text-[11px] text-text-muted">
+                                        Ghi chú: {tx.paymentNote}
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-emerald-400">
+                                    {formatVnd(tx.amountVnd)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                                    {tx.invoiceId === null ? (
+                                      <span className="text-[12px] text-text-muted" data-testid="cash-no-invoice">
+                                        Chưa có biên nhận
+                                      </span>
+                                    ) : !canPrintReceipt ? (
+                                      <span className="text-[12px] text-text-muted" data-testid="cash-print-denied">
+                                        Không có quyền in
+                                      </span>
+                                    ) : (
+                                      <TableActionGroup>
+                                        <TableIconAction
+                                          label="In PDF"
+                                          aria-label={`In PDF biên nhận ${tx.invoiceCode ?? tx.orderCode}`}
+                                          disabled={downloadingId !== null}
+                                          icon={
+                                            downloadingId === tx.paymentId ? (
+                                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                            ) : (
+                                              <Printer className="h-4 w-4" aria-hidden="true" />
+                                            )
+                                          }
+                                          onClick={() => {
+                                            void handleDownloadInvoice(tx)
+                                          }}
+                                        />
+                                      </TableActionGroup>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </PaginatedRows>
                   )}
                 </div>
               )}

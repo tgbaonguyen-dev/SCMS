@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useState, type FormEvent } from 'react'
@@ -35,6 +36,7 @@ export interface MemberDirectoryEntry {
   memberCode: string
   phone?: string
   membership?: string
+  membershipExpiry?: string
   classNames?: string
   status: string
 }
@@ -154,7 +156,7 @@ function MemberHealth({
                 {profile.injuryNotes || 'Chưa có ghi chú chấn thương.'}
               </p>
               {profile.healthDeclaration?.length ? (
-                <dl className="divide-y divide-white/[0.06]">
+                <dl data-testid="health-declaration" className="divide-y divide-white/[0.06]">
                   {profile.healthDeclaration.map(({ question, answer }) => {
                     const isYes = answer.trim().toLowerCase() === 'có'
                     return (
@@ -210,49 +212,53 @@ function MemberHealth({
           </p>
         )}
         {data && data.length > 0 && (
-          <div className="flex flex-col gap-3">
-            {data.map((item) => (
-              <article
-                key={item.id}
-                className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#161822]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[12px]">
-                  <span className="font-display font-bold tabular-nums text-text-primary">
-                    {dateFormat.format(new Date(item.measuredOn))}
-                  </span>
-                  {item.method && (
-                    <span className="text-text-muted">
-                      {measurementMethods[item.method] ?? item.method}
-                    </span>
-                  )}
-                </div>
-                <div className="p-4">
-                  <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {metricFields.map((field) => {
-                      const value = item[field]
-                      if (value == null) return null
-                      return (
-                        <div
-                          key={field}
-                          className="rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2"
-                        >
-                          <dt className="text-[11px] text-text-muted">{metricLabels[field]}</dt>
-                          <dd className="mt-0.5 font-display text-[16px] font-bold tabular-nums text-text-primary">
-                            {metricFormat.format(value)}
-                          </dd>
-                        </div>
-                      )
-                    })}
-                  </dl>
-                  {item.note && (
-                    <p className="mt-3 rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2 text-[12px] whitespace-pre-wrap text-text-secondary">
-                      {item.note}
-                    </p>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
+          <PaginatedRows rows={data}>
+            {(pageRows) => (
+              <div className="flex flex-col gap-3">
+                {pageRows.map((item) => (
+                  <article
+                    key={item.id}
+                    className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#161822]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[12px]">
+                      <span className="font-display font-bold tabular-nums text-text-primary">
+                        {dateFormat.format(new Date(item.measuredOn))}
+                      </span>
+                      {item.method && (
+                        <span className="text-text-muted">
+                          {measurementMethods[item.method] ?? item.method}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        {metricFields.map((field) => {
+                          const value = item[field]
+                          if (value == null) return null
+                          return (
+                            <div
+                              key={field}
+                              className="rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2"
+                            >
+                              <dt className="text-[11px] text-text-muted">{metricLabels[field]}</dt>
+                              <dd className="mt-0.5 font-display text-[16px] font-bold tabular-nums text-text-primary">
+                                {metricFormat.format(value)}
+                              </dd>
+                            </div>
+                          )
+                        })}
+                      </dl>
+                      {item.note && (
+                        <p className="mt-3 rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2 text-[12px] whitespace-pre-wrap text-text-secondary">
+                          {item.note}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </PaginatedRows>
         )}
       </section>
     </div>
@@ -434,7 +440,9 @@ export function MemberProfileDialog({
             {member.membership && (
               <div className="min-w-0 px-4 py-3">
                 <dt className="text-[11px] font-medium text-text-muted">Gói thành viên</dt>
-                <dd className="mt-1 break-words font-medium text-text-primary">{member.membership}</dd>
+                <dd className="mt-1 break-words font-medium text-text-primary">
+                  {member.membership}{member.membershipExpiry && ` · ${member.membershipExpiry}`}
+                </dd>
               </div>
             )}
             {member.classNames && (

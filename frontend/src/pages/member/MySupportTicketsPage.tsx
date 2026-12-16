@@ -1,3 +1,4 @@
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -47,7 +48,7 @@ const FACILITY_ROOMS = [
   'Khu tủ đồ & Phòng thay đồ',
 ] as const
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = MANAGEMENT_PAGE_SIZE
 
 const FACILITY_REQUIRED = 'Vui lòng chọn phòng và thiết bị.'
 const EMPTY_REPLY = 'Vui lòng nhập nội dung phản hồi.'
@@ -282,17 +283,6 @@ function TicketCard({
                 <p className="font-sans text-[12px] italic text-text-muted">
                   Chưa có phản hồi từ lễ tân.
                 </p>
-              )}
-
-              {!env.useMockApi && (
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  disabled={thread.isLoading}
-                  className="cursor-pointer self-start font-sans text-[12px] font-semibold text-brand-orange hover:underline disabled:opacity-60"
-                >
-                  Làm mới phản hồi
-                </button>
               )}
             </>
           )}
@@ -586,7 +576,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     showToast({
       variant: 'success',
       title: `Đã gửi phiếu hỗ trợ #${result.data.ticketCode}`,
-      description: 'Phiếu đã được ghi nhận. Bấm Làm mới để xem phản hồi mới nhất.',
+      description: 'Phiếu đã được ghi nhận. Bạn có thể xem phản hồi trong chi tiết phiếu.',
     })
   }
 
@@ -695,15 +685,6 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                 </option>
               ))}
             </Select>
-            {!env.useMockApi && (
-              <button
-                type="button"
-                onClick={() => refresh()}
-                className="ml-auto cursor-pointer whitespace-nowrap font-sans text-[12px] font-semibold text-brand-orange hover:underline"
-              >
-                Làm mới danh sách
-              </button>
-            )}
           </div>
 
           {list.resource.status === 'loading' && listData && (
@@ -768,7 +749,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             </div>
           )}
 
-          {totalPages !== null && (totalPages > 1 || page > 1) && (
+          {totalPages !== null && ((totalCount ?? 0) > 0 || page > 1) && (
             <nav aria-label="Phân trang phiếu hỗ trợ" className="flex items-center gap-3">
               <Button
                 type="button"

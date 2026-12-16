@@ -91,16 +91,17 @@ public sealed class DeskMemberService
         string? status, int? page, int? pageSize, CancellationToken ct)
     {
         string term = search?.Trim().ToLowerInvariant() ?? "";
-        if (term.Length is 1 or 2 or > 100)
+        if (term.Length > 100)
         {
-            throw new ValidationException("Từ khóa tìm kiếm phải từ 3 đến 100 ký tự.");
+            throw new ValidationException("Từ khóa tìm kiếm không được vượt quá 100 ký tự.");
         }
 
         var (number, size) = PaginationParams.Normalize(page, pageSize);
         var result = await _accounts.SearchMembersAsync(term, membershipStatus?.Trim().ToUpperInvariant(), classId,
             status?.Trim().ToUpperInvariant(), number, size, ct);
         var members = result.Items.Select(row => new DeskMemberDto(row.Id, row.MemberCode, row.FullName,
-            row.Email, row.Phone, row.Status, row.MembershipStatus, row.MembershipEndDate, row.ActiveClassCount)).ToList();
+            row.Email, row.Phone, row.Status, row.MembershipStatus, row.MembershipEndDate, row.ActiveClassCount,
+            _actor.RoleCode == RoleCodes.Manager ? row.HasDeclaration : null)).ToList();
         return new PagedResult<DeskMemberDto>(members, number, size, result.Total);
     }
 

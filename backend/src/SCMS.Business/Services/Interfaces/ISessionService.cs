@@ -12,6 +12,10 @@ public interface ISessionService
         int? classId,
         CancellationToken ct = default);
 
+    Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct);
+
+    Task<SessionCalendarItemDto> CreateAsync(CreateSessionRequest request, CancellationToken ct);
+
     Task<SessionCalendarItemDto> RescheduleAsync(
         int id,
         RescheduleSessionRequest request,

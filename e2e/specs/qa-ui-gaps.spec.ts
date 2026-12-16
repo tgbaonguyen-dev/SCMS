@@ -1,3 +1,4 @@
+import { chooseOption } from '../helpers/base-ui-select.ts'
 import { expect, test } from '@playwright/test'
 import {
   isBackendReady,
@@ -47,8 +48,8 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
     await page.getByRole('button', { name: 'Thêm thiết bị' }).click()
     const createDialog = page.getByRole('dialog')
     await createDialog.getByLabel(/Tên thiết bị/i).fill(tempName)
-    await createDialog.getByLabel(/Nhóm thiết bị/i).fill('Phụ kiện')
-    await createDialog.getByLabel(/Đơn vị tính/i).fill('sợi')
+    await chooseOption(createDialog.getByTestId('equipment-category'), 'Dụng cụ bổ trợ')
+    await chooseOption(createDialog.getByRole('combobox', { name: /Đơn vị tính/i }), 'sợi')
     const createPromise = page.waitForResponse(
       (res) => res.url().endsWith('/api/equipment') && res.request().method() === 'POST',
     )
@@ -56,7 +57,7 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
     expect((await createPromise).status()).toBe(201)
 
     // Filter to find newly created equipment and delete it
-    await page.getByPlaceholder('Tìm theo tên hoặc nhóm…').fill(tempName)
+    await page.getByRole('searchbox', { name: 'Tìm thiết bị' }).fill(tempName)
     await page.getByRole('button', { name: 'Tìm', exact: true }).click()
     const tempRow = page.locator('tbody tr').filter({ hasText: tempName }).first()
     await expect(tempRow).toBeVisible({ timeout: 10000 })
@@ -161,16 +162,13 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
     expect(landingImgStats.broken).toBe(0)
     expect(landingImgStats.uniqueCount).toBeGreaterThanOrEqual(8)
 
-    // 2. Classes page (/classes) - 2 open classes (Cầu Lông & Bóng Bàn) must have distinct banners
+    // Other specs can open more classes, including multiple classes of the same sport.
     await page.goto('/classes')
-    await expect(page.getByText('Cầu Lông Nâng Cao K02')).toBeVisible({ timeout: 10000 })
-    await expect(page.getByText('Bóng Bàn Nhập Môn K01')).toBeVisible({ timeout: 10000 })
-    await expect(page.locator('article img')).toHaveCount(2, { timeout: 10000 })
-    const classBannerSrcs = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('article img')).map((i) => (i as HTMLImageElement).src),
-    )
-    expect(classBannerSrcs.length).toBeGreaterThanOrEqual(2)
-    expect(new Set(classBannerSrcs).size).toBe(classBannerSrcs.length)
+    const banners = page.getByRole('img', { name: /^(Cầu Lông Nâng Cao K02|Bóng Bàn Nhập Môn K01)$/ })
+    await expect(banners).toHaveCount(2)
+    const sources = await banners.evaluateAll(images => images.map(image => image.getAttribute('src')))
+    expect(sources.every(Boolean)).toBe(true)
+    expect(new Set(sources).size).toBe(2)
 
     // 3. Coaches page (/coaches) - all 4 coaches must have distinct portraits
     await page.goto('/coaches')

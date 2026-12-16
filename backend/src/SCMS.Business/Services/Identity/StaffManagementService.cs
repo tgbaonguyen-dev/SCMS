@@ -109,6 +109,7 @@ public sealed class StaffManagementService
                 };
             }
 
+            user.TeachingSports = await ResolveSportsAsync(roleCode, request.SportIds, [], ct);
             _accounts.Add(user);
             await _unitOfWork.SaveChangesAsync(ct);
 
@@ -118,7 +119,7 @@ public sealed class StaffManagementService
                 Action = "STAFF_CREATED",
                 EntityType = "User",
                 EntityId = user.Id.ToString(),
-                NewValues = JsonSerializer.Serialize(new { email, fullName, phone, roleCode }),
+                NewValues = JsonSerializer.Serialize(new { email, fullName, phone, roleCode, request.SportIds }),
                 CreatedAt = now
             });
             await _unitOfWork.SaveChangesAsync(ct);
@@ -140,7 +141,18 @@ public sealed class StaffManagementService
         await using (var transaction = await _accounts.BeginTransactionAsync(ct))
         {
             User user = await RequireStaffForUpdateAsync(id, ct);
-            string oldValues = JsonSerializer.Serialize(new { fullName = user.FullName, phone = user.Phone });
+            await _accounts.LoadTeachingSportsAsync(user, ct);
+            int[] previous = user.TeachingSports.Select(s => s.Id).ToArray();
+            string oldValues = JsonSerializer.Serialize(new { fullName = user.FullName, phone = user.Phone, sportIds = previous });
+            if (request.SportIds != null)
+            {
+                int[] removed = previous.Except(request.SportIds).ToArray();
+                if (removed.Length > 0 && await _accounts.HasTeachingAssignmentAsync(id, removed, now, ct))
+                {
+                    throw new ConflictException("HLV vẫn có lớp hoặc buổi dạy thuộc môn này. Hãy đổi phân công trước khi gỡ môn.");
+                }
+                user.TeachingSports = await ResolveSportsAsync(user.Role.Code, request.SportIds, previous, ct);
+            }
 
             user.FullName = fullName;
             user.Phone = phone;
@@ -153,7 +165,7 @@ public sealed class StaffManagementService
                 EntityType = "User",
                 EntityId = user.Id.ToString(),
                 OldValues = oldValues,
-                NewValues = JsonSerializer.Serialize(new { fullName, phone }),
+                NewValues = JsonSerializer.Serialize(new { fullName, phone, sportIds = request.SportIds ?? previous }),
                 CreatedAt = now
             });
             await _unitOfWork.SaveChangesAsync(ct);
@@ -304,6 +316,24 @@ public sealed class StaffManagementService
         return new StaffTemporaryPasswordResponse(ToDto(row), temporaryPassword);
     }
 
+    private async Task<List<Sport>> ResolveSportsAsync(string role, int[]? ids, int[] previous, CancellationToken ct)
+    {
+        if (ids == null || ids.Length == 0)
+        {
+            return [];
+        }
+        if (role != RoleCodes.Coach)
+        {
+            throw new ValidationException("Chỉ gán bộ môn cho huấn luyện viên.");
+        }
+        List<Sport> sports = await _accounts.GetTeachingSportsAsync(ids, ct);
+        if (sports.Count != ids.Length || sports.Any(s => s.Status != "ACTIVE" && !previous.Contains(s.Id)))
+        {
+            throw new ValidationException("Bộ môn bị trùng, không tồn tại hoặc đã ngừng hoạt động.");
+        }
+        return sports;
+    }
+
     private async Task<User> RequireStaffForUpdateAsync(int id, CancellationToken ct)
     {
         User? user = await _accounts.GetByIdWithDetailsForUpdateAsync(id, ct);
@@ -330,6 +360,7 @@ public sealed class StaffManagementService
             row.MustChangePassword,
             row.LockReason,
             row.Specialty,
+            row.SportIds,
             assignment,
             row.CreatedAt);
     }

@@ -63,7 +63,7 @@ const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
     icon: ReceiptText,
   },
   {
-    label: 'Cần xử lý / Hoàn tiền',
+    label: 'Đối soát',
     path: ROUTES.RECEPTION.NEEDS_ACTION,
     icon: AlertCircle,
   },
@@ -220,30 +220,17 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
           <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             Xin chào, {staffName}
           </h1>
-          <div className="flex flex-wrap items-center gap-2.5">
-            {canRegister && (
-              <Button
-                type="button"
-                variant="secondary"
-                className="whitespace-nowrap"
-                onClick={() => onNavigate(`${ROUTES.RECEPTION.COUNTER}?register=1`)}
-              >
-                <UserPlus aria-hidden="true" className="h-4 w-4" />
-                <span>Đăng Ký Học Viên Mới</span>
-              </Button>
-            )}
-            {canCounter && (
-              <Button
-                type="button"
-                variant="primary"
-                className="whitespace-nowrap"
-                onClick={() => onNavigate(ROUTES.RECEPTION.COUNTER)}
-              >
-                <ScanLine aria-hidden="true" className="h-4 w-4" />
-                <span>Phục Vụ Tại Quầy</span>
-              </Button>
-            )}
-          </div>
+          {canRegister && (
+            <Button
+              type="button"
+              variant="primary"
+              className="whitespace-nowrap"
+              onClick={() => onNavigate(`${ROUTES.RECEPTION.COUNTER}?register=1`)}
+            >
+              <UserPlus aria-hidden="true" className="h-4 w-4" />
+              <span>Đăng Ký Học Viên Mới</span>
+            </Button>
+          )}
         </div>
         <PremiumDivider />
       </div>
@@ -299,7 +286,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-sans text-[12px] font-medium text-text-muted">
-                Đơn cần xử lý / hoàn tiền
+                Đối soát
               </span>
               <ArrowUpRight
                 aria-hidden="true"

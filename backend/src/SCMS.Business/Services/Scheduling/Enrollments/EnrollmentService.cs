@@ -201,6 +201,7 @@ public class EnrollmentService : IEnrollmentService
         EnrollmentResultDto result = null!;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             // Lock class first, then member (fixed order prevents deadlocks and avoids false Class.xmin 409 conflicts).
             await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:class:{request.ClassId}", innerCt);
             await _unitOfWork.AcquireAdvisoryLockAsync($"enrollment:member:{memberId}", innerCt);
@@ -454,6 +455,7 @@ public class EnrollmentService : IEnrollmentService
         EnrollmentResultDto result = null!;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
+            await _unitOfWork.AcquireAdvisoryLockAsync("schedule", innerCt);
             Enrollment? enrollment = await _enrollmentRepository.GetByIdForUpdateAsync(id, innerCt);
             if (enrollment == null)
             {
@@ -909,6 +911,7 @@ public class EnrollmentService : IEnrollmentService
 
         return new MemberPendingOrderDto
         {
+            EnrollmentId = o.EnrollmentId,
             OrderId = o.Id,
             OrderCode = o.OrderCode,
             OrderType = o.OrderType,

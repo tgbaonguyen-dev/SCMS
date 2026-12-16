@@ -13,7 +13,6 @@ public class CourseDto
     public short? MinStudents { get; init; }
     public string LearningOutcomes { get; init; } = string.Empty;
     public string Syllabus { get; init; } = string.Empty;
-    public long SuggestedPrice { get; init; }
     public string Status { get; init; } = string.Empty;
     public int ClassCount { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -32,7 +31,6 @@ public class CourseDto
             MinStudents = course.MinCapacity,
             LearningOutcomes = course.LearningOutcome,
             Syllabus = course.Syllabus,
-            SuggestedPrice = course.SuggestedPrice,
             Status = course.Status,
             ClassCount = classCount,
             CreatedAt = course.CreatedAt,

@@ -14,6 +14,7 @@ Thư mục lưu các script SQL nâng cấp **từ phiên bản DB cũ lên phi�
 | `003_v1.3_to_v1.4_payment_qr.sql` | `v1.3` → `v1.4` | Lưu lượt cấp QR và ràng buộc duy nhất cho liên kết payOS |
 | `004_v1.4_to_v1.5_automatic_absence.sql` | `v1.4` → `v1.5` | Cho phép hệ thống ghi Vắng khi chốt buổi, giữ các dòng điểm danh hiện có và lưu yêu cầu hủy QR chờ xử lý |
 | `005_v1.5_sync_settings_and_coach_schedule_perm.sql` | `v1.5` (sync) | Thu hồi quyền mặc định `schedule.view_all` khỏi vai trò `COACH` và bổ sung 3 khóa cấu hình (`ai.enabled`, `ai.daily_limit_global`, `policy.member_cancel_refund_hours`) cho DB đã khởi tạo trước đó |
+| [`006_v1.5_to_v1.6_manager_workflows.sql`](006_v1.5_to_v1.6_manager_workflows.sql) | `v1.5` → `v1.6` | Sao lưu trước khi chạy vì cột giá gợi ý sẽ bị xóa. Xem [hướng dẫn ánh xạ thiết bị và gán môn](../CHANGELOG.md) |
 
 ## Cách chạy
 

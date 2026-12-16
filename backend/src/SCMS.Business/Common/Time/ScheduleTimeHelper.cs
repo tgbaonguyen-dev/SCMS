@@ -13,6 +13,17 @@ public static class ScheduleTimeHelper
     public static readonly DateOnly MinSupportedDate = new DateOnly(1900, 1, 1);
     public static readonly DateOnly MaxSupportedDate = new DateOnly(9998, 12, 31);
 
+    public static string DescribeSlot(DateTime start, DateTime end, string roomName)
+    {
+        return $"{start + VietnamOffset:dd/MM/yyyy HH:mm}–{end + VietnamOffset:HH:mm} tại {roomName}";
+    }
+
+    public static string DescribeMove(DateTime oldStart, DateTime oldEnd, string oldRoom,
+        DateTime newStart, DateTime newEnd, string newRoom)
+    {
+        return $"Lịch cũ: {DescribeSlot(oldStart, oldEnd, oldRoom)}. Lịch mới: {DescribeSlot(newStart, newEnd, newRoom)}.";
+    }
+
     public static short ToIsoDayOfWeek(DateOnly date)
     {
         return date.DayOfWeek == DayOfWeek.Sunday ? (short)7 : (short)date.DayOfWeek;

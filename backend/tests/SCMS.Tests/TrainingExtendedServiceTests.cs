@@ -699,7 +699,7 @@ public class TrainingExtendedServiceTests
 
         public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
 
-        public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> MemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
 
         public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
 
@@ -777,6 +777,10 @@ public class TrainingExtendedServiceTests
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public List<Notification> Notifications { get; } = [];

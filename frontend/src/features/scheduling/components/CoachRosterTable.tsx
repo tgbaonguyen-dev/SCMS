@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { ManagementTable } from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
@@ -33,52 +34,56 @@ export function CoachRosterTable({ roster, permissionsKnown, canViewInjury, canV
 
   return (
     <div className="flex flex-col gap-2">
-      <ManagementTable label="Học viên đã thanh toán" headers={headers}>
-        {roster.length ? roster.map((item) => {
-          // The server sends the AI consent flag only when it releases this member's sensitive fields.
-          const released = item.aiConsent != null
-          const flagged = canViewHealth && item.hasHealthFlag === true
-          return (
-            <tr key={item.enrollmentId} className={managementRow}>
-              <td className={managementCell}>
-                <span className="flex items-center gap-1.5 font-semibold text-text-primary">
-                  {item.memberName}
-                  {flagged && <WarningIcon label={`Cảnh báo khai báo sức khỏe của ${item.memberName}`} />}
-                </span>
-                <span className="block text-xs text-text-muted">{item.memberCode}</span>
-              </td>
-              <td className={`${managementCell} whitespace-nowrap`}>
-                {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
-              </td>
-              <td className={managementCell}>
-                <Value value={released ? item.trainingGoal : undefined} missing={released ? 'Chưa ghi mục tiêu' : WITHHELD} />
-              </td>
-              {canViewInjury && (
-                <td className={managementCell}>
-                  <Value value={released ? item.injuryNote : undefined} missing={released ? 'Chưa có ghi chú' : WITHHELD} />
-                </td>
-              )}
-              {canViewHealth && (
-                <td className={`${managementCell} whitespace-nowrap`}>
-                  {item.hasHealthFlag === true
-                    ? <span className="font-medium text-status-warning">Có cảnh báo PAR-Q+</span>
-                    : <span className="text-text-muted">{item.hasHealthFlag === false ? 'Không có cờ cảnh báo' : WITHHELD}</span>}
-                </td>
-              )}
-              {onOpenProfile && (
-                <td className={managementCell}>
-                  <Button variant="secondary" className="whitespace-nowrap px-3 py-2"
-                    aria-label={`Hồ sơ tập luyện của ${item.memberName}`} onClick={() => onOpenProfile(item.memberId)}>
-                    Hồ sơ
-                  </Button>
-                </td>
-              )}
-            </tr>
-          )
-        }) : (
-          <tr className={managementRow}><td colSpan={headers.length} className="px-4 py-8">Chưa có học viên đã thanh toán.</td></tr>
+      <PaginatedRows rows={roster}>
+        {(pageRows) => (
+          <ManagementTable label="Học viên đã thanh toán" headers={headers}>
+            {roster.length ? pageRows.map((item) => {
+              // The server sends the AI consent flag only when it releases this member's sensitive fields.
+              const released = item.aiConsent != null
+              const flagged = canViewHealth && item.hasHealthFlag === true
+              return (
+                <tr key={item.enrollmentId} className={managementRow}>
+                  <td className={managementCell}>
+                    <span className="flex items-center gap-1.5 font-semibold text-text-primary">
+                      {item.memberName}
+                      {flagged && <WarningIcon label={`Cảnh báo khai báo sức khỏe của ${item.memberName}`} />}
+                    </span>
+                    <span className="block text-xs text-text-muted">{item.memberCode}</span>
+                  </td>
+                  <td className={`${managementCell} whitespace-nowrap`}>
+                    {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
+                  </td>
+                  <td className={managementCell}>
+                    <Value value={released ? item.trainingGoal : undefined} missing={released ? 'Chưa ghi mục tiêu' : WITHHELD} />
+                  </td>
+                  {canViewInjury && (
+                    <td className={managementCell}>
+                      <Value value={released ? item.injuryNote : undefined} missing={released ? 'Chưa có ghi chú' : WITHHELD} />
+                    </td>
+                  )}
+                  {canViewHealth && (
+                    <td className={`${managementCell} whitespace-nowrap`}>
+                      {item.hasHealthFlag === true
+                        ? <span className="font-medium text-status-warning">Có cảnh báo PAR-Q+</span>
+                        : <span className="text-text-muted">{item.hasHealthFlag === false ? 'Không có cờ cảnh báo' : WITHHELD}</span>}
+                    </td>
+                  )}
+                  {onOpenProfile && (
+                    <td className={managementCell}>
+                      <Button variant="secondary" className="whitespace-nowrap px-3 py-2"
+                        aria-label={`Hồ sơ tập luyện của ${item.memberName}`} onClick={() => onOpenProfile(item.memberId)}>
+                        Hồ sơ
+                      </Button>
+                    </td>
+                  )}
+                </tr>
+              )
+            }) : (
+              <tr className={managementRow}><td colSpan={headers.length} className="px-4 py-8">Chưa có học viên đã thanh toán.</td></tr>
+            )}
+          </ManagementTable>
         )}
-      </ManagementTable>
+      </PaginatedRows>
       {roster.length > 0 && notes.map((note) => <p key={note} className="text-xs text-text-muted">{note}</p>)}
     </div>
   )

@@ -10,7 +10,7 @@ pre:
 post:
   - "Thành công: kế hoạch được lưu thành một phiên bản mới, phiên bản cũ được giữ lại. Học viên được phép xem nhận thông báo trong ứng dụng."
   - "Thất bại: không có phiên bản mới nào được tạo. Kế hoạch giữ nguyên."
-refs: FR-4.3, FR-4.4, FR-4.5, FR-4.8, FR-5.4, NFR-21
+refs: FR-4.3, FR-4.4, FR-4.5, FR-4.8, FR-4.11, FR-5.4, NFR-21
 main:
   - actor: Mở lớp và chọn "Kế hoạch tập".
     system: Hiển thị các kế hoạch của lớp gồm tiêu đề, phạm vi, phiên bản hiện hành, ngày hiệu lực, thời điểm cập nhật. Có nút "Tạo kế hoạch".

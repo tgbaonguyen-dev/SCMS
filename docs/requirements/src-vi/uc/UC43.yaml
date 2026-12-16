@@ -10,7 +10,7 @@ pre:
 post:
   - "Thành công: kết quả được lưu kèm người ghi và thời điểm. Học viên xem được trong lịch sử tập luyện (UC47). Sửa sau hạn chốt được ghi nhật ký."
   - "Thất bại: kết quả của buổi giữ nguyên như trước."
-refs: FR-4.6, FR-2.21, BR-12
+refs: FR-4.6, FR-4.11, FR-2.21, BR-12
 main:
   - actor: Mở buổi học và chọn "Ghi kết quả".
     system: Kiểm tra phạm vi của Huấn luyện viên, buổi đã điểm danh và chưa qua hạn chốt.
@@ -50,7 +50,7 @@ exc:
     system: Báo lỗi tại từng trường, không lưu. Quay lại bước 3 của luồng cơ bản.
   - from: 1
     actor: Khi sửa kết quả sau hạn chốt, Quản lý bỏ trống lý do hoặc nhập dưới 5 ký tự.
-    system: Báo lỗi tại trường lý do, không lưu. Quản lý nhập lại lý do.
+    system: Báo lỗi tại trường lý do, không lưu. Quay lại bước 1 của luồng cơ bản.
 rules:
   - Chỉ ghi kết quả cho học viên Có mặt hoặc Đi trễ (FR-4.6).
   - Kết quả cùng hạn chốt với điểm danh. Sau hạn chốt chỉ Quản lý sửa và phải ghi nhật ký (BR-12).

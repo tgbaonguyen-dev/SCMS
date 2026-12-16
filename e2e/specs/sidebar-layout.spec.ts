@@ -89,7 +89,8 @@ test.describe('DashboardLayout Sidebar & Mobile Drawer (PR #78)', () => {
 
     // Open and click a nav item -> navigates & closes drawer
     await menuBtn.click()
-    await page.getByRole('button', { name: 'Hồ sơ cá nhân' }).click()
+    await page.getByRole('button', { name: 'Mục Cá Nhân' }).click()
+    await page.getByRole('button', { name: 'Hồ Sơ Cá Nhân' }).click()
     await expect(page).toHaveURL(/\/member\/profile/)
     await expect(page.getByTestId('sidebar-backdrop')).toHaveCount(0)
 

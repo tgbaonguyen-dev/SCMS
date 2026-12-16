@@ -7,7 +7,7 @@ import {
 } from '../helpers/auth.ts'
 
 test.describe('Member Portal Polish (M01-M13)', () => {
-  test('M01 Home has no fake DH00000851 order and renders real Todo section', async ({
+  test('M01 shows membership and schedule without tasks or pending orders', async ({
     page,
     request,
   }) => {
@@ -16,8 +16,21 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     const pageErrors = trackPageErrors(page)
 
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
-    await expect(page.getByText('DH00000851')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: /VIỆC CẦN LÀM/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Lịch học tuần này/i })).toBeVisible()
+    const membership = page.getByRole('button', { name: /^Gói thành viên/i })
+    const upcoming = page.getByRole('button', { name: /^Buổi học sắp tới/i })
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(membership).toBeVisible()
+      await expect(upcoming).toBeVisible()
+      await expect(page.getByText(/Việc cần làm|Đơn chờ thanh toán|DH00000851/i)).toHaveCount(0)
+      const first = await membership.boundingBox()
+      const second = await upcoming.boundingBox()
+      if (!first || !second) throw new Error('Missing member overview cards')
+      expect(Math.abs(first.width - second.width)).toBeLessThan(2)
+      if (width === 390) expect(second.y).toBeGreaterThan(first.y)
+      else expect(second.x).toBeGreaterThan(first.x)
+    }
     expect(pageErrors).toEqual([])
   })
 
@@ -58,7 +71,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('M07 Schedule renders Cầu lông legend, real 7-col Month Grid, and hides week nav in List tab', async ({
+  test('M07 Schedule renders registered badminton class, real 7-col Month Grid, and hides week nav in List tab', async ({
     page,
     request,
   }) => {
@@ -69,8 +82,12 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.goto('/member/schedule')
     await expect(page.getByRole('heading', { name: /LỊCH HỌC CỦA TÔI/i })).toBeVisible()
-    await expect(page.getByText('Cầu lông', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Lớp học đã đăng ký|Chính sách hoàn tiền khi hủy đăng ký/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toBeVisible()
+
+    await page.getByRole('button', { name: /^Đơn chờ thanh toán/ }).click()
+    await expect(page.getByRole('heading', { name: /^Đơn chờ thanh toán/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Tuần trước' })).toHaveCount(0)
 
     // Switch to Month tab -> 7-column calendar grid & month switcher
     await page.getByRole('button', { name: /^Tháng$/ }).click()
@@ -83,7 +100,65 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await page.getByRole('button', { name: /^Danh sách$/ }).click()
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Tháng trước' })).toHaveCount(0)
+    await expect(page.getByText(/Lớp học đã đăng ký/)).toHaveCount(0)
+    const session = page.getByRole('button', { name: /Cầu Lông Cơ Bản K/ }).first()
+    await session.click()
+    await expect(page.getByRole('dialog')).toContainText('Cầu Lông Cơ Bản')
     expect(pageErrors).toEqual([])
+  })
+
+  test('M07 opens QR and cancels a pending registration after reload', async ({ page, request }) => {
+    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
+    await loginViaUi(page, SEEDED_ACCOUNTS.member)
+    const order = {
+      id: 990001, orderCode: 'TEST990001', orderType: 'CLASS_ENROLLMENT', status: 'PENDING',
+      amount: 150000, createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600000).toISOString(),
+    }
+    let cancelled = false
+    await page.route('**/api/members/me/schedule*', async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      data.pendingOrders = cancelled ? [] : [{
+        ...order, orderId: order.id, enrollmentId: 990002, targetName: 'Lớp thử nghiệm',
+      }]
+      await route.fulfill({ response, json: data })
+    })
+    await page.route(/\/api\/orders(\?|$)/, (route) =>
+      route.fulfill({ json: { items: cancelled ? [] : [order], totalCount: cancelled ? 0 : 1 } }))
+    await page.route('**/api/orders/990001**', (route) =>
+      route.fulfill({ json: { ...order, qrContent: 'TEST' } }))
+    await page.route('**/api/enrollments/*/cancel', (route) => {
+      cancelled = route.request().url().endsWith('/990002/cancel')
+      return route.fulfill({ json: { status: 'CANCELLED' } })
+    })
+    await page.goto('/member/schedule?tab=pending')
+    await expect(page.getByText('Lớp thử nghiệm')).toBeVisible()
+    const detail = page.waitForRequest('**/api/orders/990001')
+    await page.getByRole('button', { name: 'THANH TOÁN QR', exact: true }).click()
+    await detail
+    await page.goto('/member/schedule?tab=pending')
+    await page.getByRole('button', { name: 'HỦY ĐƠN', exact: true }).click()
+    await expect(page.getByText('Bạn không có đơn nào đang chờ thanh toán.')).toBeVisible()
+    expect(cancelled).toBe(true)
+  })
+
+  test('M07 offers cancellation in session details before the class starts', async ({ page, request }) => {
+    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
+    await loginViaUi(page, SEEDED_ACCOUNTS.member)
+    await page.route('**/api/members/me/schedule*', async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      for (const session of data.sessions) session.canCancel = true
+      await route.fulfill({ response, json: data })
+    })
+    await page.goto('/member/schedule')
+    await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
+    await page.getByRole('button', { name: /Cầu Lông Cơ Bản K/ }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Hủy đăng ký lớp' }).click()
+    await expect(dialog).toContainText('Chờ hoàn tiền')
+    await expect(dialog.getByRole('button', { name: /Xác nhận hủy đăng ký/i })).toBeVisible()
   })
 
   test('M08-M09 TrainingPlanContent renders structured exercises and summary.myReview persists across F5 reload', async ({
@@ -207,15 +282,55 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
 
     await page.goto('/member/receipts')
-    await expect(page.getByRole('heading', { name: /BIÊN NHẬN THANH TOÁN CỦA TÔI/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Biên Nhận/i })).toBeVisible()
     await page.getByRole('button', { name: 'VietQR', exact: true }).click()
     await page.getByRole('button', { name: 'Tiền mặt', exact: true }).click()
     await page.getByRole('button', { name: 'Tất cả', exact: true }).click()
 
     await page.goto('/member/support')
-    await expect(page.getByRole('heading', { name: /PHIẾU HỖ TRỢ CỦA TÔI/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Phiếu Hỗ Trợ/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: /TẠO PHIẾU NHANH/i })).toBeVisible()
     expect(pageErrors).toEqual([])
+  })
+
+  test('M13 shows height separately and only labels and values in the summary', async ({ page }) => {
+    await loginViaUi(page, SEEDED_ACCOUNTS.member)
+    await page.route('**/api/members/*/body-measurements', route => route.fulfill({ json: [{
+      id: 1, measuredOn: '2026-12-15', method: 'BODY_COMPOSITION', weightKg: 71.2,
+      heightCm: 172, bmi: 24.1, bodyFatPct: 19.3, waistHipRatio: 0.85,
+      note: '[DEMO-20261215] Dữ liệu mẫu, không phải số đo thực tế.',
+    }, {
+      id: 2, measuredOn: '2026-12-10', method: 'SCALE', weightKg: 71.6, note: 'Đo trước bữa sáng',
+    }] }))
+    await page.goto('/member/health')
+    const summary = page.getByRole('region', { name: 'Chỉ số lần đo gần nhất' })
+    const cards = summary.locator(':scope > div')
+    await expect(cards).toHaveCount(5)
+    await expect(cards.nth(1)).toContainText('Chiều cao')
+    await expect(cards.nth(1).locator('p')).not.toHaveText('—')
+    await expect(page.getByText('InBody', { exact: true })).toHaveCount(0)
+    const first = page.locator('details').filter({ has: page.locator('summary', { hasText: '15/12/2026' }) })
+    const date = first.locator('summary')
+    await expect(first.locator('dl')).toBeHidden()
+    await date.click()
+    await expect(first.locator('dt')).toHaveText(['Cân nặng', 'Chiều cao', 'BMI', '% Mỡ', 'WHR'])
+    await expect(first.locator('dd').first()).toHaveText('71.2 kg')
+    await expect(page.getByText('Đo trước bữa sáng')).toBeHidden()
+    await expect(page.getByText('[DEMO-20261215]')).toHaveCount(0)
+    await expect(summary.locator(':scope > div > span')).toHaveCount(5)
+    for (const width of [1600, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => cards.evaluateAll(items => new Set(items.map(el => (el as HTMLElement).offsetTop)).size))
+        .toBe(width === 1600 ? 1 : 5)
+      expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const tops = await first.locator('dt').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
+      expect(tops.every((top, i) => i === 0 || top > tops[i - 1])).toBe(true)
+      expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    await date.press('Enter')
+    await expect(first.locator('dl')).toBeHidden()
+    await page.locator('summary', { hasText: '10/12/2026' }).click()
+    await expect(page.getByText('Đo trước bữa sáng')).toBeVisible()
   })
 
   test('M13 Health Metrics has date filters, live BMI/WHR preview, and backend-aligned UC50 bounds', async ({
@@ -228,7 +343,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.goto('/member/health')
-    await expect(page.getByRole('heading', { name: /SỨC KHỎE & CHỈ SỐ CƠ THỂ/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Sức Khỏe & Chỉ Số/i })).toBeVisible()
 
     for (const label of ['30N', '90N', '6T', 'Tất cả']) {
       await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible()

@@ -21,7 +21,6 @@ public partial class Course
 
     public string Syllabus { get; set; } = null!;
 
-    public long SuggestedPrice { get; set; }
 
     public string Status { get; set; } = null!;
 

@@ -25,7 +25,11 @@ public sealed class CenterJobs
     }
 
     public Task AdvanceClassesAsync(CancellationToken ct = default) =>
-        _work.ExecuteInTransactionAsync(token => _repository.AdvanceClassesAsync(_clock.GetUtcNow().UtcDateTime, token), ct);
+        _work.ExecuteInTransactionAsync(async token =>
+        {
+            await _work.AcquireAdvisoryLockAsync("schedule", token);
+            await _repository.AdvanceClassesAsync(_clock.GetUtcNow().UtcDateTime, token);
+        }, ct);
 
     public Task AdvanceMembershipsAsync(CancellationToken ct = default)
     {

@@ -11,7 +11,7 @@ public class RoomClosureSummaryDto
     public string? Note { get; init; }
     public string Status { get; init; } = string.Empty;
 
-    public static RoomClosureSummaryDto From(RoomClosure closure)
+    public static RoomClosureSummaryDto From(RoomClosure closure, string roleCode)
     {
         return new RoomClosureSummaryDto
         {
@@ -19,7 +19,7 @@ public class RoomClosureSummaryDto
             ClosureType = closure.ClosureType,
             StartsAt = closure.StartsAt,
             EndsAt = closure.EndsAt,
-            Note = closure.Note,
+            Note = roleCode == RoleCodes.Manager ? closure.Note : null,
             Status = closure.Status
         };
     }

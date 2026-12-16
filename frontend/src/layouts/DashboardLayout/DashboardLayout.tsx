@@ -20,6 +20,7 @@ import {
   Star,
   Ticket,
   UserCog,
+  UserPlus,
   Users,
   Wallet,
   Wrench,
@@ -28,6 +29,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import kinetraBoltIcon from '@/assets/icons/kinetra-bolt.svg'
 import { CommandPalette, type CommandPaletteItem } from '@/components/ui/CommandPalette'
 import { PortalBackdrop, type PortalBackdropVariant } from '@/components/ui/PortalBackdrop'
+import { ROUTES } from '@/config/routes'
 import { SidebarAccountFooter } from '@/features/auth/components/SidebarAccountFooter'
 import { cn } from '@/utils/cn'
 
@@ -59,6 +61,7 @@ function getItemIcon(label: string): ReactNode {
   if (key.includes('tổng quan') || key.includes('trang chủ')) {
     return <LayoutDashboard className={cls} aria-hidden="true" />
   }
+  if (key === 'đăng ký học viên mới') return <UserPlus className={cls} aria-hidden="true" />
   if (key.includes('thành viên') && !key.includes('gói')) return <Users className={cls} aria-hidden="true" />
   if (key.includes('nhân sự') || key.includes('hồ sơ')) return <UserCog className={cls} aria-hidden="true" />
   if (key.includes('phân quyền') || key.includes('điểm danh')) {
@@ -73,14 +76,14 @@ function getItemIcon(label: string): ReactNode {
   if (key.includes('khóa học') || key.includes('khám phá')) {
     return <BookOpen className={cls} aria-hidden="true" />
   }
-  if (key.includes('chặn phòng') || key.includes('cần xử lý')) return <Ban className={cls} aria-hidden="true" />
+  if (key.includes('khóa phòng')) return <Ban className={cls} aria-hidden="true" />
   if (key.includes('nghỉ lễ')) return <CalendarOff className={cls} aria-hidden="true" />
   if (key.includes('lớp')) return <GraduationCap className={cls} aria-hidden="true" />
   if (key.includes('lịch')) return <CalendarDays className={cls} aria-hidden="true" />
   if (key.includes('đánh giá') || key.includes('gợi ý')) return <Star className={cls} aria-hidden="true" />
   if (key.includes('báo cáo')) return <BarChart3 className={cls} aria-hidden="true" />
   if (key.includes('chốt quỹ')) return <Wallet className={cls} aria-hidden="true" />
-  if (key.includes('giao dịch') || key.includes('biên nhận') || key.includes('đơn')) {
+  if (key.includes('đối soát') || key.includes('giao dịch') || key.includes('biên nhận') || key.includes('đơn')) {
     return <Receipt className={cls} aria-hidden="true" />
   }
   if (key.includes('nhật ký') || key.includes('kế hoạch') || key.includes('thông báo')) {
@@ -257,7 +260,7 @@ export function DashboardLayout({
             {icon}
           </span>
         )}
-        <span className="truncate">{item.label}</span>
+        <span className={item.id === ROUTES.MANAGER.TRANSACTIONS ? 'text-balance' : 'truncate'}>{item.label}</span>
       </button>
     )
   }

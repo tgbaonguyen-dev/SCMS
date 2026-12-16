@@ -40,7 +40,6 @@ export const toCourseInput = (course: CourseDto): CourseInput => ({
   minStudents: course.minStudents ?? null,
   learningOutcomes: course.learningOutcomes,
   syllabus: course.syllabus,
-  suggestedPrice: course.suggestedPrice,
 })
 
 export const toEquipmentInput = (equipment: EquipmentDto): EquipmentInput => ({

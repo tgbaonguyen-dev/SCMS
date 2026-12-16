@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
+import { ManagementPagination } from '@/components/management/ManagementTable'
+import { useCallback, useEffect, useState } from 'react'
 import { Ban, Banknote, Download, Eye, FilePenLine, Printer } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -84,6 +86,7 @@ export function ReceptionOrdersReceiptsPage({
   // Invoices state
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [invoicePage, setInvoicePage] = useState(1)
   const [invoices, setInvoices] = useState<ReceptionInvoiceDto[]>([])
   const [invoicesTotal, setInvoicesTotal] = useState(0)
   const [isLoadingInvoices, setIsLoadingInvoices] = useState(false)
@@ -95,15 +98,8 @@ export function ReceptionOrdersReceiptsPage({
   const [isVoiding, setIsVoiding] = useState(false)
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<number | null>(null)
 
-  const voidedOriginalIds = useMemo(
-    () =>
-      new Set(
-        invoices
-          .filter((item) => item.status === 'VOID' && item.originalId != null)
-          .map((item) => Number(item.originalId)),
-      ),
-    [invoices],
-  )
+  // A void receipt can be on an earlier page than the original it references.
+  const [voidedOriginalIds, setVoidedOriginalIds] = useState(() => new Set<number>())
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -117,7 +113,7 @@ export function ReceptionOrdersReceiptsPage({
             date: orderDate || undefined,
             status: orderStatus || undefined,
             page: orderPage,
-            pageSize: 50,
+            pageSize: MANAGEMENT_PAGE_SIZE,
           },
           signal,
         )
@@ -155,12 +151,20 @@ export function ReceptionOrdersReceiptsPage({
           {
             fromDate: fromDate || undefined,
             toDate: toDate || undefined,
-            page: 1,
-            pageSize: 50,
+            page: invoicePage,
+            pageSize: MANAGEMENT_PAGE_SIZE,
           },
           signal,
         )
         if (!signal?.aborted) {
+          const voids = res.items.filter(item => item.status === 'VOID' && item.originalId != null)
+          if (voids.length) {
+            setVoidedOriginalIds(previous => {
+              const ids = new Set(previous)
+              for (const item of voids) ids.add(Number(item.originalId))
+              return ids
+            })
+          }
           setInvoices(res.items ?? [])
           setInvoicesTotal(res.totalCount ?? 0)
         }
@@ -172,7 +176,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [canPrintReceipt, fromDate, toDate],
+    [canPrintReceipt, fromDate, toDate, invoicePage],
   )
 
   useEffect(() => {
@@ -239,6 +243,7 @@ export function ReceptionOrdersReceiptsPage({
     setErrorMsg(null)
     try {
       const voided = await voidReceptionInvoiceApi(voidTarget.id, { reason })
+      setVoidedOriginalIds(previous => new Set(previous).add(voidTarget.id))
       showToast({
         variant: 'success',
         title: `Đã phát hành biên nhận hủy ${voided.invoiceCode}`,
@@ -321,7 +326,7 @@ export function ReceptionOrdersReceiptsPage({
                     <option value="">Tất cả trạng thái</option>
                     <option value="PENDING">Chờ thanh toán</option>
                     <option value="PAID">Đã thanh toán</option>
-                    <option value="NEEDS_REVIEW">Cần xử lý</option>
+                    <option value="NEEDS_REVIEW">{ORDER_STATUS_META.NEEDS_REVIEW.label}</option>
                     <option value="EXPIRED">Hết hạn</option>
                     <option value="CANCELLED">Đã hủy</option>
                     <option value="RESOLVED">Đã xử lý</option>
@@ -346,7 +351,7 @@ export function ReceptionOrdersReceiptsPage({
                   <span className="whitespace-nowrap">Từ ngày</span>
                   <DatePicker
                     value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
+                    onChange={(e) => { setFromDate(e.target.value); setInvoicePage(1) }}
                     className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
@@ -354,7 +359,7 @@ export function ReceptionOrdersReceiptsPage({
                   <span className="whitespace-nowrap">Đến ngày</span>
                   <DatePicker
                     value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
+                    onChange={(e) => { setToDate(e.target.value); setInvoicePage(1) }}
                     className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
@@ -470,11 +475,11 @@ export function ReceptionOrdersReceiptsPage({
           )
         )}
 
-        {activeTab === 'orders' && (ordersTotal > 50 || orderPage > 1) && <nav aria-label="Phân trang đơn hàng" className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" className="whitespace-nowrap" disabled={isLoadingOrders || orderPage === 1} onClick={() => setOrderPage(orderPage - 1)}>Trang trước</Button>
-          <span className="whitespace-nowrap tabular-nums">Trang {orderPage}</span>
-          <Button variant="secondary" className="whitespace-nowrap" disabled={isLoadingOrders || orderPage * 50 >= ordersTotal} onClick={() => setOrderPage(orderPage + 1)}>Trang sau</Button>
-        </nav>}
+        {activeTab === 'orders' && !isLoadingOrders && (ordersTotal > 0 || orderPage > 1) && (
+          <nav aria-label="Phân trang đơn hàng">
+            <ManagementPagination page={orderPage} totalCount={ordersTotal} onPage={setOrderPage} />
+          </nav>
+        )}
         {/* TAB 2: INVOICES */}
         {activeTab === 'invoices' && (
           isLoadingInvoices ? (
@@ -607,6 +612,12 @@ export function ReceptionOrdersReceiptsPage({
               )}
             </motion.section>
           )
+        )}
+
+        {activeTab === 'invoices' && !isLoadingInvoices && (invoicesTotal > 0 || invoicePage > 1) && (
+          <nav aria-label="Phân trang biên nhận">
+            <ManagementPagination page={invoicePage} totalCount={invoicesTotal} onPage={setInvoicePage} />
+          </nav>
         )}
 
         {/* R06 Cash Collection Modal */}

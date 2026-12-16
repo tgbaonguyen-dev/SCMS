@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useState } from 'react'
 import { Lock, RotateCcw } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -254,56 +255,60 @@ export function RbacPermissionsPage({
         })}
       </div>
 
-      <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
-        {visibleRows.length ? (
-          visibleRows.map((row) => {
-            const parentName = row.parentId != null ? savedById.get(row.parentId)?.name : undefined
-            return (
-              <tr key={row.id} className={managementRow}>
-                <th scope="row" className={`${managementCell} font-medium text-text-primary`}>
-                  <div className="flex flex-col gap-0.5">
-                    <span>{row.name}</span>
-                    {parentName && (
-                      <span className="text-[11px] font-normal text-text-muted">
-                        Yêu cầu: {parentName}
-                      </span>
-                    )}
-                  </div>
-                </th>
-                {roles.map((role) => {
-                  const cell = row.roles[role]
-                  const savedCell = savedById.get(row.id)?.roles[role]
-                  const isDirty = Boolean(cell && savedCell && cell.enabled !== savedCell.enabled)
-                  return (
-                    <td key={role} className={`${managementCell} w-[180px]`}>
-                      {cell && matrix && rows ? (
-                        <PermissionToggleCell
-                          cell={cell}
-                          changed={isDirty}
-                          label={`${row.name} · ${STAFF_ROLES[role]}`}
-                          onChange={(enabled) =>
-                            setDraft({ base: matrix, rows: togglePermission(rows, role, row, enabled) })
-                          }
-                        />
-                      ) : (
-                        <span className="text-text-muted/50">—</span>
-                      )}
-                    </td>
-                  )
-                })}
-              </tr>
-            )
-          })
-        ) : (
-          <ManagementTableState
-            columns={headers.length}
-            resource={resource}
-            unavailable="Chưa tải được ma trận quyền."
-            empty="Chưa có quyền nào trong phân hệ này."
-            onRetry={retry}
-          />
+      <PaginatedRows key={activeGroup} rows={visibleRows}>
+        {(pageRows) => (
+          <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
+            {visibleRows.length ? (
+              pageRows.map((row) => {
+                const parentName = row.parentId != null ? savedById.get(row.parentId)?.name : undefined
+                return (
+                  <tr key={row.id} className={managementRow}>
+                    <th scope="row" className={`${managementCell} font-medium text-text-primary`}>
+                      <div className="flex flex-col gap-0.5">
+                        <span>{row.name}</span>
+                        {parentName && (
+                          <span className="text-[11px] font-normal text-text-muted">
+                            Yêu cầu: {parentName}
+                          </span>
+                        )}
+                      </div>
+                    </th>
+                    {roles.map((role) => {
+                      const cell = row.roles[role]
+                      const savedCell = savedById.get(row.id)?.roles[role]
+                      const isDirty = Boolean(cell && savedCell && cell.enabled !== savedCell.enabled)
+                      return (
+                        <td key={role} className={`${managementCell} w-[180px]`}>
+                          {cell && matrix && rows ? (
+                            <PermissionToggleCell
+                              cell={cell}
+                              changed={isDirty}
+                              label={`${row.name} · ${STAFF_ROLES[role]}`}
+                              onChange={(enabled) =>
+                                setDraft({ base: matrix, rows: togglePermission(rows, role, row, enabled) })
+                              }
+                            />
+                          ) : (
+                            <span className="text-text-muted/50">—</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                )
+              })
+            ) : (
+              <ManagementTableState
+                columns={headers.length}
+                resource={resource}
+                unavailable="Chưa tải được ma trận quyền."
+                empty="Chưa có quyền nào trong phân hệ này."
+                onRetry={retry}
+              />
+            )}
+          </ManagementTable>
         )}
-      </ManagementTable>
+      </PaginatedRows>
 
       {/* Action footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md">
@@ -348,16 +353,20 @@ export function RbacPermissionsPage({
         >
           <div className="flex flex-col gap-4">
             {previewChanges.length ? (
-              <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
-                {previewChanges.map(({ code, name, role, enabled }) => (
-                  <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
-                    <span className="text-text-primary">
-                      <span className="text-text-muted">{STAFF_ROLES[role]}</span> · {name}
-                    </span>
-                    <StatusDot label={enabled ? 'Bật' : 'Tắt'} tone={enabled ? 'success' : 'muted'} />
-                  </li>
-                ))}
-              </ul>
+              <PaginatedRows rows={previewChanges}>
+                {(pageRows) => (
+                  <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
+                    {pageRows.map(({ code, name, role, enabled }) => (
+                      <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
+                        <span className="text-text-primary">
+                          <span className="text-text-muted">{STAFF_ROLES[role]}</span> · {name}
+                        </span>
+                        <StatusDot label={enabled ? 'Bật' : 'Tắt'} tone={enabled ? 'success' : 'muted'} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PaginatedRows>
             ) : (
               <p className="text-sm text-text-secondary">Không có thay đổi để lưu.</p>
             )}

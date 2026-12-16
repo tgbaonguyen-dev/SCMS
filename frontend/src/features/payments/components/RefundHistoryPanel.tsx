@@ -51,7 +51,7 @@ export interface RefundHistoryPanelProps {
 }
 
 /**
- * Refund transaction history shared by the Receptionist "Cần Xử Lý" screen and the Manager report screen.
+ * Recorded refunds for reception reconciliation, manager transactions and revenue reports.
  * Reads the recorded refunds from the server with date and source filters and server-side pagination.
  * It never shows the queue of refunds that are still waiting to be recorded.
  */

@@ -36,7 +36,6 @@ import {
   ADJUST_DAYS_MIN,
   ADJUST_REASON_MAX,
   ADJUST_REASON_MIN,
-  MEMBERSHIP_CAP_DAYS,
   loadMembershipChainEnd,
   type MembershipChainEnd,
   remainingDaysFromToday,
@@ -204,7 +203,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   }, [kind, member, attempt, canEnroll])
 
   async function lookup(query: string, page = 1) {
-    if (busy || !canView) return
+    if (busy || !canView || !query.trim()) return
     setBusy(true)
     setError('')
     setMatches(undefined)
@@ -348,9 +347,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     Boolean(memberDetail?.currentMembershipId) &&
     (activeMembershipStatus === 'ACTIVE' || activeMembershipStatus === 'PENDING_START')
 
-  return <ReceptionPortalLayout title="Phục Vụ Tại Quầy" activeNav="counter"
+  return <ReceptionPortalLayout title={registering && !member ? 'Đăng Ký Học Viên Mới' : 'Tra Cứu Học Viên'} activeNav="counter"
     onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
-    <section className="grid gap-5">
+    <section className="grid min-w-0 grid-cols-1 gap-5">
       {!member && (
         <div className="inline-flex w-fit items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0e0e12]/90 p-1 backdrop-blur-md">
           {canView && (
@@ -395,9 +394,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           transition={{ duration: 0.24 }}
           className={panel}
         >
-          <div className="grid min-w-0 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 space-y-1">
+              <div className="min-w-0 grow basis-60 space-y-1">
                 <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-xl font-bold tracking-[-0.01em] text-text-primary">
                   <span>{member.fullName}</span>
                   <span className="whitespace-nowrap font-mono text-base font-semibold text-brand-orange">
@@ -425,7 +424,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   )}
                 </p>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 {canCheckIn && member.status !== 'LOCKED' && (
                   <Button
                     type="button"
@@ -586,13 +585,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   </p>
                   <dl data-testid="adjust-chain-summary" className="grid gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-3 text-sm tabular-nums">
                     <div className="flex flex-wrap justify-between gap-2">
-                      <dt className="text-text-secondary">
-                        {activeMembershipStatus === 'PENDING_START' ? 'Gói chờ hiệu lực gần nhất hết hạn' : 'Gói đang hiệu lực hết hạn'}
-                      </dt>
-                      <dd data-testid="adjust-target-end">{activeMembershipEndDate ? formatDateVn(activeMembershipEndDate) : '—'}</dd>
-                    </div>
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <dt className="text-text-secondary">Gói cuối chuỗi hiện hết hạn</dt>
+                      <dt className="text-text-secondary">Hạn sử dụng đã thanh toán</dt>
                       <dd data-testid="adjust-chain-end">
                         {chainState.state === 'loading'
                           ? 'Đang tải…'
@@ -601,6 +594,12 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                             : formatDateVn(chainEndIso)}
                       </dd>
                     </div>
+                    {chainUnavailable && activeMembershipEndDate && (
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <dt className="text-text-secondary">Hạn ghi nhận trong hồ sơ</dt>
+                        <dd data-testid="adjust-target-end">{formatDateVn(activeMembershipEndDate)}</dd>
+                      </div>
+                    )}
                   </dl>
                   <p data-testid="adjust-target-note" className="text-xs text-text-secondary">
                     Số ngày được cộng vào gói cuối cùng của chuỗi (đang hiệu lực hoặc chờ hiệu lực); hệ thống tự xác định gói này.
@@ -618,7 +617,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   )}
                   {adjustExceedsCap && (
                     <p role="status" data-testid="adjust-cap-note" className="text-xs text-text-secondary">
-                      Vượt trần {previewEnd?.maxRemainingDays ?? MEMBERSHIP_CAP_DAYS} ngày, cộng bù được phép.
+                      Vượt trần {previewEnd?.maxRemainingDays} ngày, cộng bù được phép.
                     </p>
                   )}
                   <label className="grid gap-1 text-sm">
@@ -746,11 +745,6 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                         ))}
                       </div>
                     )}
-                    {!products.length && (
-                      <Button variant="secondary" onClick={() => { setError(''); setAttempt(value => value + 1) }}>
-                        Tải lại danh sách
-                      </Button>
-                    )}
                     {!free && (canQr || canCash) && (
                       <label className="grid gap-1 text-sm">
                         Phương thức thanh toán
@@ -795,7 +789,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           transition={{ duration: 0.24 }}
           className={panel}
         >
-          <div className="grid min-w-0 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4">
             <form
               className="flex flex-col gap-3 sm:flex-row sm:items-end"
               onSubmit={event => { event.preventDefault(); void lookup(search.trim()) }}
@@ -809,9 +803,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   />
                   <input
                     className={`${recessedControl} w-full pl-9`}
-                    minLength={3}
+                    maxLength={100}
                     required
-                    placeholder="Nhập ít nhất 3 ký tự (VD: HV00001, Nguyễn Văn An, email, SĐT)…"
+                    placeholder="Nhập tên, mã học viên, email hoặc số điện thoại…"
                     value={search}
                     onChange={event => setSearch(event.target.value)}
                   />
@@ -821,7 +815,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 type="submit"
                 variant="primary"
                 className="min-h-[42px] shrink-0 px-6"
-                disabled={busy || search.trim().length < 3}
+                disabled={busy || !search.trim()}
               >
                 Tra cứu
               </Button>
@@ -852,7 +846,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 ))}
               </div>
             )}
-            {matches && matches.totalCount > matches.pageSize && (
+            {matches && matches.totalCount > 0 && (
               <ManagementPagination
                 page={matches.page}
                 totalCount={matches.totalCount}

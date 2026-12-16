@@ -28,6 +28,8 @@ export interface ClassListItem {
 }
 
 export interface ClassSession {
+  sessionType: 'REGULAR' | 'MAKEUP' | 'EXTRA'
+  makeupForSessionId?: number | null
   id: number
   seqNo: number
   startsAt: string

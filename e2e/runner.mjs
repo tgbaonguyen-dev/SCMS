@@ -282,8 +282,9 @@ async function provisionDatabase(name, dbName, id, labelId) {
     run('docker', ['exec', '-i', name, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', ...extra, '-U', pgUser, '-d', dbName], {
       input: readFileSync(file, 'utf8'),
     })
-  psql(join(ROOT, 'docs', 'db', 'v1.5-2026-12-09', 'schema.sql'))
+  psql(join(ROOT, 'docs', 'db', 'v1.6-2026-12-15', 'schema.sql'))
   psql(join(ROOT, 'docs', 'db', 'seed-dev.sql'))
+  psql(join(E2E_DIR, 'fixtures', 'class-teaching-sports.sql'))
   run('docker', [
     'exec', '-i', name, 'psql', '-q', '-v', 'ON_ERROR_STOP=1', '-U', pgUser, '-d', dbName, '-c',
     `CREATE TABLE _scms_e2e_owner (run_id text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now()); INSERT INTO _scms_e2e_owner (run_id) VALUES ('${id}');`,

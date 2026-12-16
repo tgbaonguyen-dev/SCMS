@@ -2,7 +2,7 @@ id: UC29
 name: Xem lịch học cá nhân
 priority: Must Have
 actors: "Học viên (chính); Bộ lập lịch (phụ)"
-summary: Học viên xem các buổi của lớp đã đăng ký theo tuần hoặc tháng, thông tin Huấn luyện viên và đơn đang chờ thanh toán. Hệ thống nhắc trước mỗi buổi 2 giờ.
+summary: Học viên xem các buổi của lớp đã đăng ký theo tuần, tháng hoặc danh sách và xem thông tin Huấn luyện viên cùng các đơn chờ thanh toán. Hệ thống nhắc trước mỗi buổi 2 giờ.
 trigger: Học viên mở "Lịch học của tôi", hoặc chạm vào thông báo nhắc buổi học.
 pre:
   - Học viên đã đăng nhập.
@@ -13,8 +13,8 @@ refs: FR-2.13, FR-2.17, FR-1.19
 main:
   - actor: Mở "Lịch học của tôi".
     system: Hiển thị lịch tuần hiện tại gồm các buổi của lớp có đăng ký Đã đăng ký. Mỗi buổi có ngày, giờ, lớp, phòng, Huấn luyện viên, trạng thái buổi.
-  - actor: Chọn chế độ "Tuần" hoặc "Tháng", hoặc chuyển sang tuần, tháng khác.
-    system: Hiển thị các buổi trong khoảng đã chọn.
+  - actor: Chọn chế độ "Tuần", "Tháng" hoặc "Danh sách", hoặc chuyển sang tuần, tháng khác.
+    system: Hiển thị các buổi trong khoảng đã chọn hoặc tất cả các buổi ở chế độ "Danh sách".
   - actor: Chọn một buổi.
     system: Hiển thị chi tiết buổi gồm lớp, khóa học, phòng, giờ, trạng thái và Huấn luyện viên dạy buổi đó.
   - actor: Chọn tên Huấn luyện viên.
@@ -49,5 +49,5 @@ rules:
   - Nhắc buổi học gửi qua ứng dụng, trước 2 giờ (FR-2.17). Mốc 2 giờ cấu hình được (Phụ lục B).
   - Ngày hiển thị dạng dd/mm/yyyy, giờ theo giờ Việt Nam (NFR-8).
 data:
-  - [Chế độ xem, "", Có, Tuần hoặc Tháng, Tuần]
+  - [Chế độ xem, "", Có, "Tuần, Tháng hoặc Danh sách", Tuần]
   - [Khoảng thời gian, Tuần hoặc tháng đang xem, Có, "Mặc định là tuần hoặc tháng hiện tại", 30/11/2026–06/12/2026]

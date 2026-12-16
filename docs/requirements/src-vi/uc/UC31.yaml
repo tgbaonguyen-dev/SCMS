@@ -14,9 +14,9 @@ post:
 refs: FR-2.20, FR-2.21, FR-2.5, FR-1.7, FR-4.8, FR-4.12
 main:
   - actor: Mở một lớp Mở đăng ký hoặc Đang diễn ra và chọn "Đổi Huấn luyện viên".
-    system: Hiển thị Huấn luyện viên phụ trách hiện tại, số buổi chưa diễn ra và danh sách Huấn luyện viên Hoạt động.
+    system: Hiển thị Huấn luyện viên phụ trách hiện tại, số buổi chưa diễn ra và danh sách Huấn luyện viên Hoạt động đã được gán môn của lớp.
   - actor: Chọn Huấn luyện viên mới và chọn "Kiểm tra".
-    system: Kiểm tra Huấn luyện viên mới không trùng lịch với bất kỳ buổi chưa diễn ra nào của lớp (FR-2.5).
+    system: Kiểm tra Huấn luyện viên mới đã được gán môn của lớp tại UC12 và không trùng lịch với bất kỳ buổi chưa diễn ra nào của lớp (FR-2.5).
   - actor: ""
     system: Không trùng lịch. Hiển thị tóm tắt gồm Huấn luyện viên cũ, Huấn luyện viên mới, số buổi được chuyển, cùng nút "Xác nhận".
   - actor: Chọn "Xác nhận".
@@ -26,7 +26,7 @@ main:
 alt:
   - from: 1
     actor: Trên lớp đang mở, Quản lý chọn một buổi chưa diễn ra, chọn "Gán dạy thay", chọn một Huấn luyện viên Hoạt động khác Huấn luyện viên phụ trách rồi chọn "Xác nhận".
-    system: Kiểm tra Huấn luyện viên dạy thay không trùng lịch ở buổi đó. Lưu Huấn luyện viên dạy thay cho buổi, ghi nhật ký. Thông báo học viên đã đăng ký, Huấn luyện viên phụ trách và Huấn luyện viên dạy thay qua email và ứng dụng. Use case kết thúc.
+    system: Kiểm tra Huấn luyện viên dạy thay đã được gán môn của lớp tại UC12 và không trùng lịch ở buổi đó. Lưu Huấn luyện viên dạy thay cho buổi, ghi nhật ký. Thông báo học viên đã đăng ký, Huấn luyện viên phụ trách và Huấn luyện viên dạy thay qua email và ứng dụng. Use case kết thúc.
   - from: 1
     actor: Trên một buổi đã gán dạy thay, Quản lý chọn "Đổi Huấn luyện viên dạy thay" hoặc "Trả về Huấn luyện viên phụ trách".
     system: Kiểm tra trùng lịch của Huấn luyện viên được gán, lưu, ghi nhật ký và thông báo học viên cùng các Huấn luyện viên liên quan qua email và ứng dụng. Use case kết thúc.
@@ -39,7 +39,7 @@ exc:
     system: Khi kiểm tra Huấn luyện viên mới, Huấn luyện viên đó trùng lịch ở một số buổi chưa diễn ra của lớp. Liệt kê các buổi trùng kèm lớp đang chiếm giờ đó. Không lưu. Quay lại bước 2 của luồng cơ bản.
   - from: 1
     actor: ""
-    system: Khi gán hoặc đổi Huấn luyện viên dạy thay, Huấn luyện viên được chọn trùng lịch ở buổi đó. Báo buổi trùng, không lưu. Quản lý chọn Huấn luyện viên khác.
+    system: Khi gán hoặc đổi Huấn luyện viên dạy thay, Huấn luyện viên được chọn chưa được gán bộ môn hoặc trùng lịch ở buổi đó. Báo nguyên nhân, không lưu. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Quản lý mở một lớp Nháp, Kết thúc hoặc Đã hủy.
     system: Không hiển thị nút "Đổi Huấn luyện viên". Lớp Nháp đổi Huấn luyện viên bằng cách sửa lớp (UC24). Use case kết thúc.

@@ -64,6 +64,13 @@ public class HolidayClosureRepository : IHolidayClosureRepository
         return query.AnyAsync(ct);
     }
 
+    public Task<bool> HasStartedSessionAsync(DateTime dayStart, DateTime now, CancellationToken ct)
+    {
+        return _db.Sessions.AnyAsync(s => s.Class.DeletedAt == null &&
+            (s.Status == SessionStatuses.Scheduled || s.Status == SessionStatuses.Completed) &&
+            s.EndsAt > dayStart && s.StartsAt <= now, ct);
+    }
+
     public Task<List<Session>> GetAffectedScheduledSessionsAsync(
         DateTime startsAtUtc,
         DateTime endsAtUtc,

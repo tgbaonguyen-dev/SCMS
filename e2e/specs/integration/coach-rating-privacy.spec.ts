@@ -1,3 +1,4 @@
+import { openManagedCoachProfile } from '../../helpers/coach-profile.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { getSystemSetting, setSystemSetting } from '../../helpers/integration/db.ts'
 import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageErrors } from '../../helpers/auth.ts'
@@ -24,14 +25,14 @@ function backendSummary(count: number, minReviews: number) {
 }
 
 async function interceptSummary(page: Page, body: unknown) {
-  await page.route('**/api/coaches/me/reviews/summary*', (route) => route.fulfill({ json: body }))
+  await page.route('**/api/coaches/*/reviews/summary*', (route) => route.fulfill({ json: body }))
 }
 
 test.describe('M9 rating privacy — intercepted matrix (labelled: summary response is emulated, everything else is real)', () => {
   for (const minReviews of [3, 5]) {
     for (const count of [0, 1, 2, 3, 4, 5]) {
       const expectedVisible = count > 0 && count >= minReviews
-      test(`threshold ${minReviews}, ${count} review(s): C03 and C08 ${expectedVisible ? 'show' : 'hide'} the average`, async ({ page }) => {
+      test(`threshold ${minReviews}, ${count} review(s): C03 and G03 ${expectedVisible ? 'show' : 'hide'} the average`, async ({ page }) => {
         const pageErrors = trackPageErrors(page)
         await loginCached(page, SEEDED_ACCOUNTS.coach)
         await interceptSummary(page, backendSummary(count, minReviews))
@@ -49,8 +50,11 @@ test.describe('M9 rating privacy — intercepted matrix (labelled: summary respo
           await expect(page.locator('body')).not.toContainText('4,9')
         }
 
-        await page.goto('/coach/profile')
-        const rating = page.getByTestId('coach-rating')
+        const manager = await page.context().browser()!.newPage()
+        await loginCached(manager, SEEDED_ACCOUNTS.manager)
+        await interceptSummary(manager, backendSummary(count, minReviews))
+        await openManagedCoachProfile(manager)
+        const rating = manager.getByTestId('coach-rating')
         await expect(rating).toBeVisible()
         if (expectedVisible) {
           await expect(rating).toContainText(`4,9 / 5,0 (${count} lượt đánh giá ẩn danh)`)
@@ -58,6 +62,7 @@ test.describe('M9 rating privacy — intercepted matrix (labelled: summary respo
           await expect(rating).not.toContainText('/ 5,0')
           await expect(rating).not.toContainText(/\d/)
         }
+        await manager.close()
         expect(pageErrors).toEqual([])
       })
     }
@@ -78,8 +83,8 @@ test.describe('M9 rating privacy — real backend and real configuration', () =>
       const summary = await read()
       expect(summary.anonymousComments, 'backend must withhold comments below the configured minimum').toHaveLength(0)
 
-      await loginCached(page, SEEDED_ACCOUNTS.coach)
-      await page.goto('/coach/profile')
+      await loginCached(page, SEEDED_ACCOUNTS.manager)
+      await openManagedCoachProfile(page)
       const rating = page.getByTestId('coach-rating')
       await expect(rating).toContainText('Hiện chưa có xác nhận đó')
       await expect(rating).not.toContainText('/ 5,0')

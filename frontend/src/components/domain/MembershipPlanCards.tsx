@@ -30,7 +30,7 @@ export function MembershipPlanCards({
   staffNotice = 'Chế độ nhân sự · Chỉ xem bảng giá',
   ctaLabel = 'ĐĂNG KÝ GÓI',
   maxAdditionalDays,
-  capDays = 180,
+  capDays,
   notchBgClass = 'bg-bg-canvas',
   showPolicyNote = false,
   className,
@@ -188,6 +188,7 @@ export function MembershipPlanCards({
                           type="button"
                           variant={isFeatured ? 'primary' : 'secondary'}
                           fullWidth
+                          data-testid={`buy-plan-${plan.id}`}
                           disabled={exceedsCap}
                           onClick={() => onSelectPlan(plan)}
                         >
@@ -205,8 +206,8 @@ export function MembershipPlanCards({
 
       {showPolicyNote && (
         <p className="font-sans text-[13px] text-text-muted">
-          Mọi gói đều cho phép mua nối tiếp cộng dồn tối đa {capDays} ngày, không tự động gia hạn và
-          xuất biên nhận ngay khi thanh toán.
+          Gói mới nối tiếp ngay sau gói hiện tại. {capDays && `Tổng thời hạn còn lại tối đa ${capDays} ngày. `}
+          Hệ thống không tự gia hạn. Bạn nhận biên nhận sau khi thanh toán.
         </p>
       )}
     </div>
