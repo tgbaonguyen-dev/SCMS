@@ -219,4 +219,81 @@ public sealed class PaymentGatewayTests
             Encoding.UTF8.GetBytes(_testKey), Encoding.UTF8.GetBytes(signed)));
         return new { success = true, data, signature };
     }
+
+    [Fact]
+    public async Task WebhookAcceptsPayOsVerificationProbeWithoutValidSignature()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var configured = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureLogging(logging => logging.ClearProviders());
+            builder.UseSetting("PayOs:Mode", "PayOs");
+            builder.UseSetting("PayOs:ClientId", "test-client");
+            builder.UseSetting("PayOs:ApiKey", "test-api-key");
+            builder.UseSetting("PayOs:ChecksumKey", _testKey);
+            builder.UseSetting("PayOs:ReturnUrl", "https://example.test/return");
+            builder.UseSetting("PayOs:CancelUrl", "https://example.test/cancel");
+            builder.UseSetting("Email:Mode", "Pickup");
+            builder.UseSetting("PaymentJobs:Enabled", "false");
+        });
+        using HttpClient client = configured.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        var probe = new
+        {
+            code = "00",
+            desc = "success",
+            success = true,
+            data = new
+            {
+                orderCode = 123,
+                amount = 3000,
+                description = "VQRIO123",
+                accountNumber = "12345678",
+                reference = "TF230204212323",
+                transactionDateTime = "2023-02-04 18:25:00",
+                currency = "VND",
+                paymentLinkId = "124c33293c43417ab7879e14c8d9eb18",
+                code = "00",
+                desc = "Thành công"
+            },
+            signature = "8d8640d802576397a1ce45ebda7f835055768ac7ad2e0bfb77f9b8f12cca4c7f"
+        };
+
+        using var response = await client.PostAsJsonAsync("/api/webhooks/vietqr", probe);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void PayOsWebhookNormalizesNullLiteralAndAllowsCode00WithoutSuccessField()
+    {
+        var data = new SortedDictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["amount"] = 10000,
+            ["counterAccountBankId"] = "null",
+            ["orderCode"] = 99999,
+            ["paymentLinkId"] = "link-abc",
+            ["reference"] = "FT-12345",
+            ["transactionDateTime"] = "2026-12-16 08:30:00"
+        };
+        string signed = string.Join("&", data.Select(item =>
+        {
+            string val = item.Value is string s ? (s is "null" or "undefined" ? string.Empty : s) : JsonSerializer.Serialize(item.Value);
+            return $"{item.Key}={val}";
+        }));
+        string signature = Convert.ToHexStringLower(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(_testKey), Encoding.UTF8.GetBytes(signed)));
+
+        using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(new { code = "00", desc = "success", data, signature }));
+        var gateway = new PayOsGateway(
+            new HttpClient(),
+            Options.Create(new PayOsOptions { Mode = "PayOs", ClientId = "c", ApiKey = "k", ChecksumKey = _testKey }));
+
+        Assert.True(gateway.TryReadWebhook(doc.RootElement, out IncomingPayment? payment));
+        Assert.NotNull(payment);
+        Assert.Equal("link-abc", payment!.ProviderRef);
+        Assert.Equal(10000, payment.Amount);
+    }
 }

@@ -356,9 +356,18 @@ public class PaymentService : IPaymentService
 
     public async Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default)
     {
+        if (PayOsWebhook.IsVerificationProbe(payload))
+        {
+            _logger.LogInformation("Accepted payOS webhook verification probe");
+            return true;
+        }
+
         if (!_gateway.TryReadWebhook(payload, out IncomingPayment? incoming) || incoming == null)
         {
-            _logger.LogWarning("Rejected payment webhook with invalid signature or payload");
+            string shape = payload.ValueKind == JsonValueKind.Object
+                ? $"code={GetSummaryProp(payload, "code")},success={GetSummaryProp(payload, "success")},hasData={payload.TryGetProperty("data", out _)},hasSig={payload.TryGetProperty("signature", out _)}"
+                : $"kind={payload.ValueKind}";
+            _logger.LogWarning("Rejected payment webhook with invalid signature or payload ({Shape})", shape);
             return false;
         }
 
@@ -1330,5 +1339,22 @@ public class PaymentService : IPaymentService
         return order.OrderType == OrderTypes.ClassDifference
             ? $"Chênh lệch học phí lớp {order.Enrollment?.Class.Name}"
             : $"Học phí lớp {order.Enrollment?.Class.Name}";
+    }
+
+    private static string GetSummaryProp(JsonElement payload, string name)
+    {
+        if (!payload.TryGetProperty(name, out JsonElement value))
+        {
+            return "missing";
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? string.Empty,
+            JsonValueKind.True => "true",
+            JsonValueKind.False => "false",
+            JsonValueKind.Null => "null",
+            _ => value.ValueKind.ToString()
+        };
     }
 }
