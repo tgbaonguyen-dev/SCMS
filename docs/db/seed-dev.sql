@@ -237,6 +237,7 @@ SELECT u.id, s.id
 FROM (VALUES
     ('coach.minh@kinetra.local', 'Bơi lội'),
     ('coach.minh@kinetra.local', 'Cầu lông'),
+    ('coach.minh@kinetra.local', 'Bóng chuyền'),
     ('coach.hoa@kinetra.local', 'Yoga'),
     ('coach.nam@kinetra.local', 'Gym & Thể hình'),
     ('coach.nam@kinetra.local', 'Bóng rổ'),

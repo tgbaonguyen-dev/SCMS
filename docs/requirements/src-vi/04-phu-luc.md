@@ -82,7 +82,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (43 bảng, 7 ph
 | Tài khoản và phân quyền | `User`, `MemberProfile`, `CoachProfile` | Tài khoản, hồ sơ Học viên (kèm khai báo sức khỏe), hồ sơ Huấn luyện viên |
 | | `Role`, `Permission`, `RolePermission` | Vai trò, danh mục quyền (vai trò được phép, quyền lõi, quyền cha), quyền đang bật |
 | | `OtpCode`, `RefreshToken` | Mã OTP, phiên đăng nhập |
-| Danh mục | `Sport`, `Course`, `CoachSport` | Môn học, khóa học và danh sách môn dạy thay được gán cho từng Huấn luyện viên |
+| Danh mục | `Sport`, `Course`, `CoachSport` | Môn học, khóa học và danh sách môn dạy chính và dạy thay được gán cho từng Huấn luyện viên |
 | | `Room`, `RoomSport`, `Equipment`, `RoomEquipment` | Phòng (kèm danh sách ảnh), môn phù hợp của phòng, danh mục thiết bị, thiết bị theo phòng |
 | Lịch | `Class`, `Session` | Lớp, buổi thường, bổ sung hoặc học bù. Buổi học bù tham chiếu buổi gốc đã hủy |
 | | `RoomClosure`, `HolidayClosure` | Chặn phòng, ngày nghỉ. Giờ mở cửa lưu trong `SystemSetting` |

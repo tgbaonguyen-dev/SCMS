@@ -14,7 +14,7 @@ post:
 refs: FR-2.3, FR-2.4, FR-2.5, FR-2.8, FR-2.9, BR-14, BR-15
 main:
   - actor: Mở một khóa học Hoạt động và chọn "Tạo lớp".
-    system: Hiển thị biểu mẫu, điền sẵn tên lớp mặc định, để trống học phí. Danh sách Huấn luyện viên chỉ gồm Huấn luyện viên Hoạt động. Danh sách phòng chỉ gồm phòng Hoạt động phù hợp môn của khóa (BR-15), kèm sức chứa và lịch bận 7 ngày tới của phòng đang chọn.
+    system: Hiển thị biểu mẫu, điền sẵn tên lớp mặc định, để trống học phí. Danh sách Huấn luyện viên chỉ gồm Huấn luyện viên Hoạt động đã được gán môn của khóa tại UC12. Kiểm tra lại khi xem trước và lưu. Danh sách phòng chỉ gồm phòng Hoạt động phù hợp môn của khóa (BR-15), kèm sức chứa và lịch bận 7 ngày tới của phòng đang chọn.
   - actor: Nhập các trường theo bảng dữ liệu đầu vào và chọn "Xem trước lịch".
     system: Kiểm tra dữ liệu, kiểm tra sĩ số không vượt sức chứa phòng (BR-14) và giờ học nằm trong giờ mở cửa trung tâm của từng thứ đã chọn (FR-2.9).
   - actor: ""

@@ -292,14 +292,14 @@ public class PaymentRepository : IPaymentRepository
             .Select(order => new ReviewItemRow("ORDER", order.Id, order.Id, order.MemberId,
                 order.Member.FullName, order.Member.Email, order.Member.Phone, order.OrderCode,
                 order.Payments.Where(payment => !payment.IsDuplicate).Sum(payment => payment.Amount),
-                order.ReviewReason ?? string.Empty, order.CreatedAt, order.OrderType))
+                order.ReviewReason ?? string.Empty, order.CreatedAt, order.OrderType, order.Amount))
             .ToListAsync(ct);
         List<ReviewItemRow> duplicates = await accessibleOrders.SelectMany(order => order.Payments)
             .Where(payment => payment.IsDuplicate && payment.DuplicateResolvedAt == null)
             .Select(payment => new ReviewItemRow("PAYMENT", payment.Id, payment.OrderId,
                 payment.Order.MemberId, payment.Order.Member.FullName, payment.Order.Member.Email,
                 payment.Order.Member.Phone, payment.Order.OrderCode, payment.Amount,
-                "DUPLICATE", payment.ReceivedAt, payment.Order.OrderType))
+                "DUPLICATE", payment.ReceivedAt, payment.Order.OrderType, payment.Order.Amount))
             .ToListAsync(ct);
         List<ReviewItemRow> rawRefunds = await _db.Enrollments.AsNoTracking()
             .Where(enrollment => enrollment.Status == EnrollmentStatuses.AwaitingRefund)
@@ -307,7 +307,7 @@ public class PaymentRepository : IPaymentRepository
                 enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
                 enrollment.Member.Phone, null, 0L,
                 enrollment.CancelledAt.HasValue ? "MEMBER_CANCELLED" : "CLASS_CANCELLED",
-                enrollment.CancelledAt ?? enrollment.CreatedAt, OrderTypes.Class))
+                enrollment.CancelledAt ?? enrollment.CreatedAt, OrderTypes.Class, null))
             .ToListAsync(ct);
         List<ReviewItemRow> refunds = new(rawRefunds.Count);
         foreach (ReviewItemRow item in rawRefunds)

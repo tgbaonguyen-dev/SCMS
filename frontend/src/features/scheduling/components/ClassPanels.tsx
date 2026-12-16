@@ -186,7 +186,7 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onClos
         {(field) => (
           <Select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
             <option value="">{coaches ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
-            {coaches?.filter((coach) => coach.id !== record.coachId)
+            {coaches?.filter((coach) => coach.id !== record.coachId && coach.sportIds.includes(record.sportId))
               .map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
           </Select>
         )}

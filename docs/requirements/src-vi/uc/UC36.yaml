@@ -3,7 +3,7 @@ name: Thu tiền mặt
 priority: Must Have
 actors: "Lễ tân (quyền `payment.cash`), Quản lý"
 summary: Lễ tân nhận tiền mặt tại quầy và ghi nhận thanh toán cho một đơn đang chờ. Hệ thống kích hoạt gói hoặc đăng ký và phát hành biên nhận.
-trigger: Khách muốn trả tiền mặt tại quầy cho đơn Chờ thanh toán tạo ở UC15, UC27, UC33 hoặc UC37.
+trigger: Khách muốn trả tiền mặt tại quầy cho đơn Chờ thanh toán tạo ở UC15, UC27 hoặc UC33.
 pre:
   - Lễ tân đã đăng nhập và có quyền `payment.cash`, hoặc Quản lý đã đăng nhập.
   - Đơn ở trạng thái Chờ thanh toán và còn hạn.

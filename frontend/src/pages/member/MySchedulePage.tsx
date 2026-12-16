@@ -546,7 +546,7 @@ export function MySchedulePage({
           />
         </section>
       ) : viewMode === 'list' ? (
-        <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
+        <section data-testid="member-session-list" className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
           <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
             Danh sách các buổi học ({allSortedSessions.length} buổi)
           </h2>
@@ -567,6 +567,7 @@ export function MySchedulePage({
                       <button
                         key={session.id}
                         type="button"
+                        data-testid={`member-session-${session.id}`}
                         onClick={() => setSelectedSessionId(session.id)}
                         className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg px-3 py-3.5 text-left transition-colors sm:flex-row sm:items-center ${
                           isSelected ? 'bg-brand-orange/[0.08]' : 'hover:bg-white/[0.03]'

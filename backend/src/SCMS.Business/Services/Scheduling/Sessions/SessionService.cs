@@ -324,7 +324,7 @@ public partial class SessionService : ISessionService
             throw new NotFoundException($"Không tìm thấy huấn luyện viên đang hoạt động với mã {request.SubstituteCoachId}.");
         }
 
-        EnsureQualifiedSubstitute(session.Class, subCoach);
+        CoachQualification.EnsureAssigned(subCoach, session.Class.Course.SportId);
         IReadOnlyList<Session> coachBusy = await _classRepository.GetOccupiedSessionsInRangeAsync(
             roomId: null, coachId: subCoach.Id, session.StartsAt, session.EndsAt, excludeClassId: null, ct);
         if (coachBusy.Any(s => s.Id != session.Id))

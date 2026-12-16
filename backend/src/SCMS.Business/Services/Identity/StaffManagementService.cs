@@ -146,6 +146,11 @@ public sealed class StaffManagementService
             string oldValues = JsonSerializer.Serialize(new { fullName = user.FullName, phone = user.Phone, sportIds = previous });
             if (request.SportIds != null)
             {
+                int[] removed = previous.Except(request.SportIds).ToArray();
+                if (removed.Length > 0 && await _accounts.HasTeachingAssignmentAsync(id, removed, now, ct))
+                {
+                    throw new ConflictException("HLV vẫn có lớp hoặc buổi dạy thuộc môn này. Hãy đổi phân công trước khi gỡ môn.");
+                }
                 user.TeachingSports = await ResolveSportsAsync(user.Role.Code, request.SportIds, previous, ct);
             }
 

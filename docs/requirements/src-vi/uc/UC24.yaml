@@ -15,7 +15,7 @@ main:
   - actor: Mở "Lớp học" và chọn một lớp Nháp.
     system: Hiển thị chi tiết lớp gồm thông tin, danh sách buổi và các nút "Sửa", "Xóa", "Mở đăng ký".
   - actor: Chọn "Mở đăng ký".
-    system: Kiểm tra lớp có đủ số buổi chuẩn, các buổi không xung đột và buổi đầu chưa bắt đầu.
+    system: Kiểm tra Huấn luyện viên đang hoạt động và đã được gán môn của khóa khi sửa phân công và khi mở đăng ký. Kiểm tra lớp có đủ số buổi chuẩn, các buổi không xung đột và buổi đầu chưa bắt đầu.
   - actor: ""
     system: Hỏi xác nhận kèm lưu ý "Sau khi mở đăng ký, lớp không sửa được giá và không giảm được sĩ số".
   - actor: Chọn "Xác nhận".

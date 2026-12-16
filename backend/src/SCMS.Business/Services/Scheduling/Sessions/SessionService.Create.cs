@@ -12,14 +12,6 @@ public partial class SessionService
     public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) =>
         _classRepository.GetSharedClassIdsAsync(classId, ct);
 
-    private static void EnsureQualifiedSubstitute(Class cls, User coach)
-    {
-        if (coach.Id != cls.CoachId && !coach.TeachingSports.Any(s => s.Id == cls.Course.SportId && s.DeletedAt == null))
-        {
-            throw new BusinessException("HLV dạy thay chưa được gán bộ môn của lớp. Vào Nhân sự để gán môn trước.");
-        }
-    }
-
     private async Task<Room> ValidateSlotAsync(Session session, int roomId, DateTime newStart, DateTime newEnd, CancellationToken ct)
     {
         DateTime now = DateTime.UtcNow;
@@ -136,7 +128,7 @@ public partial class SessionService
             {
                 throw new BusinessException("Huấn luyện viên không hoạt động.");
             }
-            EnsureQualifiedSubstitute(cls, coach);
+            CoachQualification.EnsureAssigned(coach, cls.Course.SportId);
             List<Notification> notices = new();
             if (request.MakeupForSessionId.HasValue)
             {

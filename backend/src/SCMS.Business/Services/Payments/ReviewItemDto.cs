@@ -4,9 +4,9 @@ namespace SCMS.Business.Services.Payments;
 
 public sealed record ReviewItemDto(string Type, int Id, int? OrderId, int MemberId,
     string MemberName, string Email, string? Phone, string? OrderCode,
-    long ReceivedAmount, string Reason, DateTime CreatedAt, string? OrderType = null)
+    long ReceivedAmount, string Reason, DateTime CreatedAt, string? OrderType, long? ExpectedAmount)
 {
     public static ReviewItemDto From(ReviewItemRow row) => new(row.Type, row.Id, row.OrderId,
         row.MemberId, row.MemberName, row.Email, row.Phone, row.OrderCode,
-        row.ReceivedAmount, row.Reason, row.CreatedAt, row.OrderType);
+        row.ReceivedAmount, row.Reason, row.CreatedAt, row.OrderType, row.ExpectedAmount);
 }

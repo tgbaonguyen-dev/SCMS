@@ -26,7 +26,9 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
   const [sourceId, setSourceId] = useState(original?.id)
   const [reason, setReason] = useState('')
   const [emergency, setEmergency] = useState(false)
-  const [coachId, setCoachId] = useState(record.coachId)
+  const [selectedCoach, setCoachId] = useState(record.coachId)
+  const qualified = coaches?.filter(c => c.sportIds.includes(record.sportId))
+  const coachId = qualified?.some(c => c.id === selectedCoach) ? selectedCoach : 0
   const [slot, setSlot] = useState({
     roomId: 0, date: addDaysIso(record.endDate, 1),
     start: record.startTime.slice(0, 5), end: record.endTime.slice(0, 5),
@@ -46,6 +48,7 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
   if (!open) return <Button data-testid="add-session" variant="secondary" onClick={() => setOpen(true)}>Thêm buổi học</Button>
 
   function save() {
+    if (!coachId) return
     void run(async () => {
       onBusy?.(true)
       try {
@@ -72,12 +75,12 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
       {cancelled.map(s => <option key={s.id} value={s.id}>Học bù buổi {s.seqNo} · {formatDateVn(s.startsAt)}</option>)}
     </Select>}
     <label>Huấn luyện viên
-      <Select aria-label="Huấn luyện viên dạy buổi mới" value={String(coachId)} onChange={event => {
+      <Select aria-label="Huấn luyện viên dạy buổi mới" value={coachId ? String(coachId) : ''} onChange={event => {
         setCoachId(Number(event.target.value))
         setSlot({ ...slot, roomId: 0 })
       }}>
-        <option value={record.coachId}>{record.coachName}</option>
-        {coaches?.filter(c => c.id !== record.coachId && c.sportIds.includes(record.sportId)).map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+        <option value="" disabled>{coaches ? 'Chọn HLV được gán môn' : 'Đang tải HLV…'}</option>
+        {qualified?.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
       </Select>
     </label>
     <div className="grid gap-2 sm:grid-cols-3">
@@ -95,7 +98,7 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
     </label>
     <div className="flex flex-wrap gap-3">
       {!original && <Button variant="secondary" onClick={() => setOpen(false)}>Đóng</Button>}
-      <Button data-testid="save-session" disabled={pending || !slot.date || !slot.start || !slot.end || slot.start >= slot.end ||
+      <Button data-testid="save-session" disabled={pending || !coachId || !slot.date || !slot.start || !slot.end || slot.start >= slot.end ||
         !eligible.some(r => r.id === slot.roomId) || ((!!original || emergency || !!reason.trim()) && reason.trim().length < 5)}
         onClick={save}>{original ? 'Xác nhận hủy và xếp bù' : 'Lưu buổi học'}</Button>
     </div>

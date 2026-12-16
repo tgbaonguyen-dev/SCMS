@@ -60,7 +60,7 @@ exc:
     actor: Khi thêm nhân sự, Quản lý nhập Email đã thuộc một tài khoản.
     system: Báo "Email đã được đăng ký", không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.
 rules:
-  - Quản lý gán một hoặc nhiều bộ môn đang hoạt động khi tạo hoặc sửa Huấn luyện viên. Có thể để trống nếu chưa phân công dạy thay. Chỉ danh sách này xác định điều kiện chuyên môn dạy thay tại UC31. Nội dung chuyên môn do Huấn luyện viên tự giới thiệu không thay đổi danh sách.
+  - Quản lý gán một hoặc nhiều bộ môn đang hoạt động khi tạo hoặc sửa Huấn luyện viên. Có thể để trống nếu chưa phân công giảng dạy. Chỉ danh sách này xác định điều kiện dạy chính và dạy thay tại UC23, UC24 và UC31. Không bỏ môn khi còn phụ trách lớp Nháp, Mở đăng ký, Đang học hoặc còn buổi được phân công chưa kết thúc. Nội dung chuyên môn do Huấn luyện viên tự giới thiệu không thay đổi danh sách.
   - Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu (FR-1.7). Mật khẩu tạm chỉ hiển thị một lần.
   - Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo (FR-1.7).
   - Không ai tự khóa được tài khoản của mình. Hệ thống luôn còn ít nhất một Quản lý hoạt động (FR-1.7).
@@ -69,7 +69,7 @@ rules:
   - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Quản lý cập nhật (FR-1.19).
   - Mỗi tài khoản có đúng một vai trò. Vai trò và Email đăng nhập không sửa ở luồng "Sửa".
 data:
-  - [Bộ môn được dạy thay, Chỉ dành cho Huấn luyện viên, Không, "Chọn các môn hoạt động, không trùng", Bơi lội]
+  - [Bộ môn giảng dạy, Chỉ dành cho Huấn luyện viên, Không, "Chọn các môn hoạt động, không trùng", Bơi lội]
   - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Lê Minh Tuấn]
   - [Email, Định danh đăng nhập, Có, "Đúng định dạng email, tối đa 254 ký tự, chưa được dùng", coach.an@kinetra.vn]
   - [Số điện thoại, Thông tin liên hệ tùy chọn, Không, "10 chữ số, bắt đầu bằng 0", "0903456789"]

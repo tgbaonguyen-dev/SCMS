@@ -130,28 +130,21 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
 
         using var accept = await StaffRequestAsync(token, $"/api/billing/needs-action/{g + 31}/resolve",
             new { action = "ACCEPT", note = "Chấp nhận đơn trả thừa" });
-        Assert.Equal(HttpStatusCode.OK, accept.StatusCode);
-        int activeEnrollmentId = await _fixture.CountAsync(
-            $"SELECT id FROM enrollments WHERE class_id = {g + 1} AND member_id = {g + 10} AND status = 'ENROLLED'");
+        Assert.Equal(HttpStatusCode.NotFound, accept.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync($"SELECT count(*) FROM enrollments WHERE class_id = {g + 1} AND status = 'ENROLLED'"));
 
-        using var cancel = await StaffRequestAsync(token, $"/api/enrollments/{activeEnrollmentId}/cancel",
-            new { reason = "Học viên hủy trước 7 ngày" });
-        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
-        JsonElement cancelJson = await cancel.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("AWAITING_REFUND", cancelJson.GetProperty("status").GetString());
-
-        using var queue = await StaffRequestAsync(token, "/api/billing/needs-action?type=ENROLLMENT");
+        using var queue = await StaffRequestAsync(token, "/api/billing/needs-action?type=ORDER");
         Assert.Equal(HttpStatusCode.OK, queue.StatusCode);
         JsonElement queueJson = await queue.Content.ReadFromJsonAsync<JsonElement>();
-        JsonElement row = queueJson.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == activeEnrollmentId);
+        JsonElement row = queueJson.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == g + 31);
+        Assert.Equal(100000, row.GetProperty("expectedAmount").GetInt64());
         Assert.Equal(120000, row.GetProperty("receivedAmount").GetInt64());
-        Assert.Equal("MEMBER_CANCELLED", row.GetProperty("reason").GetString());
-        Assert.Equal("CLASS", row.GetProperty("orderType").GetString());
+        Assert.Equal("AMOUNT_MISMATCH", row.GetProperty("reason").GetString());
 
         using var refund = await StaffRequestAsync(token, "/api/refunds", new
         {
-            sourceType = "ENROLLMENT",
-            sourceId = activeEnrollmentId,
+            sourceType = "ORDER",
+            sourceId = g + 31,
             amount = 120000,
             transferDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)),
             referenceCode = "FT9231",
@@ -326,7 +319,8 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
 
         await _fixture.ExecuteAsync("""
             INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 2, @g || '@audit.coach2', 'Coach Two', 2);
-            INSERT INTO rooms (id, name, room_type, capacity) VALUES (@g + 2, 'Override Room C04', 'GENERAL', 20);
+            INSERT INTO coach_sports (coach_id, sport_id) VALUES (@g + 2, @g);
+            INSERT INTO rooms (id, name, room_type, capacity) VALUES (@g + 2, 'Override Room C04', 'GENERAL', 15);
             INSERT INTO room_sports (room_id, sport_id) VALUES (@g + 2, @g);
             """, ("g", g));
 
@@ -347,6 +341,15 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         int classId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        using var tooLarge = new HttpRequestMessage(HttpMethod.Put, $"/api/classes/{classId}")
+        {
+            Content = JsonContent.Create(new { coachId = g + 2, maxStudents = 16 })
+        };
+        tooLarge.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var rejected = await _fixture.Client.SendAsync(tooLarge);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Contains("Override Room C04", await rejected.Content.ReadAsStringAsync());
 
         // C04: Updating ONLY coachId preserves the custom room (g + 2) and time (10:00-11:00).
         using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/classes/{classId}")
@@ -625,7 +628,7 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         // I02: UC37 ACCEPT rejects class whose first session already started.
         using var acceptResp = await StaffRequestAsync(token, $"/api/billing/needs-action/{g + 32}/resolve",
             new { action = "ACCEPT", note = "Thử chấp nhận vào lớp đã khai giảng" });
-        Assert.Equal(HttpStatusCode.Conflict, acceptResp.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, acceptResp.StatusCode);
 
         // I03: Cancelling the only remaining active session of a class via UC30 is rejected (400).
         using var cancelLastResp = await StaffRequestAsync(token, $"/api/sessions/{g + 3}/cancel",
@@ -1200,6 +1203,29 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
             VALUES (@g, @g, @g + 3, 'ENROLLED'), (@g + 1, @g + 1, @g + 3, 'ENROLLED');
             """, ("g", g), ("start", start), ("day", DateOnly.FromDateTime(start)));
 
+        var wrongSport = new
+        {
+            courseId = g,
+            name = "Unqualified coach",
+            coachId = g + 2,
+            roomId = g,
+            maxStudents = 10,
+            price = 0,
+            startDate = DateOnly.FromDateTime(start),
+            daysOfWeek = new[] { 1 },
+            startTime = "08:00:00",
+            endTime = "09:00:00"
+        };
+        foreach (string endpoint in new[] { "/api/classes/preview-schedule", "/api/classes" })
+        {
+            using var invalid = await StaffRequestAsync(token, endpoint, wrongSport);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            JsonElement error = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Contains("chưa được gán bộ môn", error.GetProperty("message").GetString());
+        }
+
+        using var mainRejected = await StaffRequestAsync(token, $"/api/classes/{g}/change-coach", new { newCoachId = g + 2, reason = "Coach away" });
+        Assert.Equal(HttpStatusCode.BadRequest, mainRejected.StatusCode);
         string route = $"/api/sessions/{g}/substitute-coach";
         var sub = new { substituteCoachId = g + 2, reason = "Coach away" };
         using var rejected = await StaffRequestAsync(token, route, sub);
@@ -1211,6 +1237,14 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         update.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var assigned = await _fixture.Client.SendAsync(update);
         Assert.True(assigned.IsSuccessStatusCode, await assigned.Content.ReadAsStringAsync());
+        using var removal = new HttpRequestMessage(HttpMethod.Put, $"/api/staff/{g + 2}")
+        {
+            Content = JsonContent.Create(new { fullName = "Coach Test", sportIds = Array.Empty<int>() })
+        };
+        removal.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var refused = await _fixture.Client.SendAsync(removal);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+
         using var accepted = await StaffRequestAsync(token, route, sub);
         Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
 
@@ -1274,6 +1308,31 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(HttpStatusCode.Conflict, overlap.StatusCode);
     }
 
+    [PostgresFact]
+    public async Task RoomCreationChecksPhotoCategoryCapacityAndDuplicateName()
+    {
+        const int g = 19201;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+        var room = new
+        {
+            name = "Studio 19201",
+            roomType = "Studio",
+            capacity = 20,
+            sportIds = new[] { g },
+            imageUrls = new[] { "/uploads/rooms/0123456789abcdef0123456789abcdef.jpg" }
+        };
+        using var wrongPhoto = await StaffRequestAsync(token, "/api/rooms",
+            room with { imageUrls = new[] { "/uploads/avatars/0123456789abcdef0123456789abcdef.jpg" } });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongPhoto.StatusCode);
+        using var tooLarge = await StaffRequestAsync(token, "/api/rooms", room with { capacity = 501 });
+        Assert.Equal(HttpStatusCode.BadRequest, tooLarge.StatusCode);
+        using var valid = await StaffRequestAsync(token, "/api/rooms", room);
+        Assert.Equal(HttpStatusCode.Created, valid.StatusCode);
+        using var duplicate = await StaffRequestAsync(token, "/api/rooms", room with { name = " studio 19201 " });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+    }
+
     private async Task SeedBaseAsync(int g)
     {
         await _fixture.ExecuteAsync("""
@@ -1281,6 +1340,7 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
                 (@g, @g || '@audit.mgr', 'Manager', 1),
                 (@g + 1, @g || '@audit.coach', 'Coach', 2);
             INSERT INTO sports (id, name) VALUES (@g, 'Audit Sport ' || @g);
+            INSERT INTO coach_sports (coach_id, sport_id) VALUES (@g + 1, @g);
             INSERT INTO courses (id, sport_id, name, standard_sessions, learning_outcome, syllabus)
             VALUES (@g, @g, 'Audit Course ' || @g, 1, 'Learn', 'Practice');
             INSERT INTO rooms (id, name, room_type, capacity) VALUES (@g, 'Audit Room ' || @g, 'GENERAL', 20);

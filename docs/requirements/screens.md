@@ -68,7 +68,7 @@ Mỗi bảng dữ liệu trên giao diện hiển thị tối đa 5 dòng mỗi 
 | R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng giờ/môn, chọn QR hoặc tiền mặt | UC27 |
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
 | R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; mở chi tiết và QR qua mã đơn. Nhân viên có quyền tương ứng được tiếp nhận đơn khi giao ca. In, xuất, hủy/điều chỉnh biên nhận | UC38 |
-| R08 | Đối soát | Đơn chờ đối soát, giao dịch trả trùng, đăng ký chờ hoàn tiền; chấp nhận, chuyển lớp, ghi nhận hoàn và lịch sử hoàn tiền (`GET /api/refunds`) | UC37 |
+| R08 | Đối soát | Đơn chờ đối soát, giao dịch trả trùng, đăng ký chờ hoàn tiền; chỉ ghi nhận hoàn và xem lịch sử hoàn tiền (`GET /api/refunds`) | UC37 |
 | R09 | Điểm danh hộ | Chọn buổi, danh sách học viên, trạng thái | UC42 |
 | R10 | Phiếu hỗ trợ | Chỉ đọc. Hàng đợi có phân trang, lọc theo loại/trạng thái, xem chi tiết và lịch sử phản hồi. Xử lý phiếu và tạo hộ còn ngoài phạm vi triển khai hiện tại. | UC17 |
 | R11 | Chốt quỹ trong ngày | Tiền mặt mình thu hôm nay | UC39 |
@@ -92,7 +92,7 @@ Mỗi bảng dữ liệu trên giao diện hiển thị tối đa 5 dòng mỗi 
 |---|---|---|---|
 | G01 | Tổng quan (dashboard) | Doanh thu thuần theo kỳ 7/14/30 ngày và hôm nay, gói đang hoạt động (mở danh sách) và gói mua trong tháng (chọn số màu cam để mở danh sách), sĩ số các lớp, điểm danh 30 ngày. Mục Sĩ số từng lớp hiển thị các lớp mở đăng ký và đang diễn ra, độc lập với khoảng ngày báo cáo. Nút Xem tất cả và thẻ sĩ số mở cùng danh sách. Thẻ doanh thu và điểm danh mở báo cáo G15 theo kỳ tương ứng. Biểu đồ và sĩ số từng lớp nằm dưới các thẻ | UC39 |
 | G02 | Thành viên ✔ | Danh sách có cột gói thành viên và ngày hết hạn riêng, lọc, sửa, khóa/mở khóa. Xem khai báo sức khỏe và chỉ số cơ thể trong hồ sơ (chỉ đọc) | UC11, UC50 |
-| G03 | Nhân sự ✔ | Danh sách, thêm, sửa, gán môn dạy thay cho HLV, xem và sửa hồ sơ HLV, khóa và đặt lại mật khẩu | UC12, UC18 |
+| G03 | Nhân sự ✔ | Danh sách, thêm, sửa, gán môn giảng dạy cho HLV, xem và sửa hồ sơ HLV, khóa và đặt lại mật khẩu | UC12, UC18 |
 | G04 | Phân quyền ✔ | Bảng quyền theo nhóm, cột Huấn luyện viên và Lễ tân, khôi phục mặc định | UC13 |
 | G05 | Gói thành viên | Đã nối danh mục thật, tìm, phân trang, thêm, sửa, ngừng/mở bán và xóa mềm gói chưa có bản ghi thành viên. Giá là số nguyên VND dương. | UC14 |
 | G06 | Môn học ✔ | Danh mục môn | UC20 |

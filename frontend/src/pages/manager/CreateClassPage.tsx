@@ -1,6 +1,5 @@
 import { PaginatedRows } from '@/components/management/PaginatedRows'
-import { SlotPicker } from '@/features/scheduling/components/SlotPicker'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementHeading } from '@/components/management/ManagementTable'
@@ -26,11 +25,19 @@ import {
   type ClassDraftErrors,
 } from '@/features/scheduling/schemas/classValidation'
 import type { CreateClassInput, PreviewScheduleInput, SchedulePreview } from '@/features/scheduling/types/classManagement.types'
-import { describeConflict, formatSessionSlot, shortTime, WEEKDAYS } from '@/features/scheduling/utils/classSchedule'
+import { formatSessionSlot, shortTime, WEEKDAYS } from '@/features/scheduling/utils/classSchedule'
+import {
+  DURATION_PRESETS,
+  groupBusySlotsByPattern,
+  mergeSessionConflicts,
+  minutesToTime,
+  summarizePreviewConflicts,
+  WEEKDAY_PRESETS,
+} from '@/features/scheduling/utils/scheduleInsights'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVndInput } from '@/utils/currency'
-import { formatDateVn, todayIsoVn } from '@/utils/date'
+import { addDaysIso, formatDateVn, timeToMinutes, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 
 const panel =
@@ -63,6 +70,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
   const [roomDropped, setRoomDropped] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<{ title: string; message: string; existingId?: number }>()
+  const [sessionFilter, setSessionFilter] = useState<'all' | 'conflict' | 'valid'>('all')
   const previewRequest = useRef<AbortController | null>(null)
   const submitting = useRef(false)
   const mounted = useRef(true)
@@ -85,6 +93,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
   const coachList = coaches.resource.status === 'ready' ? coaches.resource.data : undefined
   const course = courseList?.find((item) => String(item.id) === draft.courseId)
 
+  const eligibleCoaches = coachList?.filter(c => course && c.sportIds.includes(course.sportId))
   const courseId = Number(draft.courseId) || 0
   const classSize = parseClassSize(draft.maxStudents)
   // A new loader for every course or size, so an older room list can never be shown for the new one.
@@ -94,22 +103,24 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
   const roomList = rooms.resource.status === 'ready' ? rooms.resource.data : undefined
   const room = roomList?.find((item) => String(item.id) === draft.roomId)
 
-  // Show upcoming busy slots of the selected room so the manager can pick a free time slot immediately.
-  const roomWindowStart = /^\d{4}-\d{2}-\d{2}$/.test(draft.startDate) ? draft.startDate : todayIsoVn()
-  const roomWindowEnd = (() => {
-    const base = new Date(`${roomWindowStart}T00:00:00Z`)
-    base.setUTCDate(base.getUTCDate() + 6)
-    return base.toISOString().slice(0, 10)
-  })()
+  // Show upcoming busy slots of the selected room starting from the chosen start date (or tomorrow).
+  const tomorrowIso = addDaysIso(todayIsoVn(), 1)
+  const startDateIso = vnDisplayToIsoDate(draft.startDate)
+  const roomWindowStart = startDateIso ?? tomorrowIso
+  const roomWindowEnd = addDaysIso(roomWindowStart, 6)
   const loadRoomBusy = useCallback(
     (signal: AbortSignal) =>
       listSessions({ roomId: room!.id, fromDate: roomWindowStart, toDate: roomWindowEnd }, signal),
     [room, roomWindowStart, roomWindowEnd],
   )
   const roomBusy = useManagementQuery(room ? loadRoomBusy : undefined, { auxiliary: true })
-  const roomBusySlots = roomBusy.resource.status === 'ready'
-    ? roomBusy.resource.data.filter((s) => s.status !== 'CANCELLED')
-    : []
+  const roomBusySlots = useMemo(
+    () => (roomBusy.resource.status === 'ready'
+      ? roomBusy.resource.data.filter((s) => s.status !== 'CANCELLED')
+      : []),
+    [roomBusy.resource],
+  )
+  const groupedBusySlots = useMemo(() => groupBusySlotsByPattern(roomBusySlots), [roomBusySlots])
 
   // Adjusted during render: a room that no longer fits the course or class size is cleared.
   if (roomList && draft.roomId && !room) {
@@ -118,11 +129,26 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
     setPreview(undefined)
   }
 
+  const startMins = timeToMinutes(draft.startTime)
+  const endMins = timeToMinutes(draft.endTime)
+  const durationMinutes = startMins !== null && endMins !== null && endMins > startMins ? endMins - startMins : null
   const key = scheduleKey(draft)
   const current = preview?.key === key ? preview : undefined
   const result = current?.status === 'ready' ? current.data : undefined
   const checking = current?.status === 'loading'
   const conflictCount = result ? new Set(result.conflicts.map((item) => item.seqNo)).size : 0
+  const conflictGroups = useMemo(
+    () => (result ? summarizePreviewConflicts(result.sessions, result.conflicts) : []),
+    [result],
+  )
+  const filteredSessions = useMemo(() => {
+    if (!result) return []
+    if (sessionFilter === 'all') return result.sessions
+    const conflictSeqs = new Set(result.conflicts.map((c) => c.seqNo))
+    return result.sessions.filter((s) =>
+      sessionFilter === 'conflict' ? conflictSeqs.has(s.seqNo) : !conflictSeqs.has(s.seqNo),
+    )
+  }, [result, sessionFilter])
   const canCreate = Boolean(result) && conflictCount === 0 && !creating
 
   function change(patch: Partial<ClassDraft>) {
@@ -130,6 +156,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
     if (scheduleKey(next) !== key) {
       previewRequest.current?.abort()
       setPreview(undefined)
+      setSessionFilter('all')
     }
     setDraft(next)
     setCreateError(undefined)
@@ -145,6 +172,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
     setRoomDropped(false)
     change({
       courseId: id,
+      coachId: '',
       roomId: '',
       name: next?.name ?? '',
       price: '',
@@ -267,9 +295,9 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
             </CatalogField>
             <CatalogField label="Huấn luyện viên phụ trách" required error={errors.coachId}>
               {(field) => (
-                <Select {...field} value={draft.coachId} onChange={(event) => change({ coachId: event.target.value })}>
-                  <option value="">{coachList ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
-                  {coachList?.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}
+                <Select {...field} disabled={!course || !eligibleCoaches?.length} value={draft.coachId} onChange={(event) => change({ coachId: event.target.value })}>
+                  <option value="">{!course ? 'Chọn khóa học trước' : !eligibleCoaches ? 'Đang tải…' : eligibleCoaches.length ? 'Chọn Huấn luyện viên' : 'Chưa có HLV được gán môn này'}</option>
+                  {eligibleCoaches?.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}
                 </Select>
               )}
             </CatalogField>
@@ -295,41 +323,106 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
               {(field) => <input {...field} data-testid="class-price" inputMode="numeric" value={draft.price}
                 onChange={(event) => change({ price: formatVndInput(event.target.value) })} />}
             </CatalogField>
-            <div className="sm:col-span-2">
-              <fieldset aria-describedby={errors.days ? 'class-days-error' : undefined}>
-                <legend className="mb-2 text-[13px] font-medium text-text-primary">
-                  Ngày học trong tuần<span aria-hidden="true" className="text-brand-orange"> *</span>
-                </legend>
-                <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-                  {WEEKDAYS.map((day) => {
-                    const selected = draft.days.includes(day.value)
-                    return (
-                      <Button key={day.value} variant={selected ? 'primary' : 'secondary'} aria-pressed={selected}
-                        aria-label={day.label} className="px-0! py-2.5"
-                        onClick={() => change({
-                          days: selected ? draft.days.filter((value) => value !== day.value) : [...draft.days, day.value],
-                        })}>
-                        {day.short}
-                      </Button>
-                    )
-                  })}
+            <div className="sm:col-span-2 space-y-4 border-t border-white/[0.07] pt-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-sans text-[13px] font-semibold text-text-primary">Lịch học định kỳ</span>
+                {durationMinutes !== null && (
+                  <span className="font-mono text-xs tabular-nums text-text-muted">
+                    {durationMinutes} phút / buổi
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <fieldset aria-describedby={errors.days ? 'class-days-error' : undefined}>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <legend className="text-[13px] font-medium text-text-secondary">
+                      Ngày học trong tuần<span aria-hidden="true" className="text-brand-orange"> *</span>
+                    </legend>
+                    <div className="flex items-center gap-1">
+                      {WEEKDAY_PRESETS.map((preset) => {
+                        const active =
+                          draft.days.length === preset.days.length &&
+                          preset.days.every((d) => draft.days.includes(d))
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => change({ days: [...preset.days] })}
+                            className={`cursor-pointer rounded px-2 py-0.5 font-mono text-xs transition-colors ${
+                              active
+                                ? 'bg-brand-orange/15 font-semibold text-brand-orange'
+                                : 'text-text-muted hover:bg-white/[0.05] hover:text-text-primary'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1">
+                    {WEEKDAYS.map((day) => {
+                      const selected = draft.days.includes(day.value)
+                      return (
+                        <button
+                          key={day.value}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={day.label}
+                          onClick={() => change({
+                            days: selected ? draft.days.filter((value) => value !== day.value) : [...draft.days, day.value],
+                          })}
+                          className={`h-9 cursor-pointer rounded-md font-sans text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-orange ${
+                            selected
+                              ? 'bg-brand-orange font-semibold text-[#09090b]'
+                              : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+                          }`}
+                        >
+                          {day.short}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+                {errors.days && <p id="class-days-error" role="alert" className="mt-2 text-xs text-status-danger">{errors.days}</p>}
+              </div>
+              <div className="space-y-2">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <DateTextField label="Ngày khai giảng" required min={tomorrowIso} value={draft.startDate} error={errors.startDate}
+                    onChange={(startDate) => change({ startDate })} />
+                  <TimeTextField label="Giờ bắt đầu" required value={draft.startTime} error={errors.startTime}
+                    onChange={(startTime) => change({ startTime })} />
+                  <TimeTextField label="Giờ kết thúc" required value={draft.endTime} error={errors.endTime}
+                    onChange={(endTime) => change({ endTime })} />
                 </div>
-              </fieldset>
-              {errors.days && <p id="class-days-error" role="alert" className="mt-2 text-xs text-status-danger">{errors.days}</p>}
-            </div>
-            <div className="sm:col-span-2 grid gap-4 sm:grid-cols-3">
-              <DateTextField label="Ngày khai giảng" required value={draft.startDate} error={errors.startDate}
-                onChange={(startDate) => change({ startDate })} />
-              <TimeTextField label="Giờ bắt đầu" required value={draft.startTime} error={errors.startTime}
-                onChange={(startTime) => change({ startTime })} />
-              <TimeTextField label="Giờ kết thúc" required value={draft.endTime} error={errors.endTime}
-                onChange={(endTime) => change({ endTime })} />
+                {startMins !== null && (
+                  <div className="flex items-center justify-end gap-1.5">
+                    <span className="text-xs text-text-muted">Thời lượng nhanh:</span>
+                    {DURATION_PRESETS.map((mins) => {
+                      const targetEnd = startMins + mins
+                      if (targetEnd > 21 * 60) return null
+                      const active = durationMinutes === mins
+                      return (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => change({ endTime: minutesToTime(targetEnd) })}
+                          className={`cursor-pointer rounded px-2 py-0.5 font-mono text-xs tabular-nums transition-colors ${
+                            active
+                              ? 'bg-brand-orange/15 font-semibold text-brand-orange'
+                              : 'text-text-muted hover:bg-white/[0.05] hover:text-text-primary'
+                          }`}
+                        >
+                          {mins}p
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </fieldset>
-          {roomList && draft.startDate && draft.startTime && draft.endTime &&
-            <SlotPicker rooms={roomList} coachId={Number(draft.coachId)}
-              value={{date:roomWindowStart,start:draft.startTime,end:draft.endTime,roomId:Number(draft.roomId)}}
-              onChange={slot => change({startDate:slot.date,roomId:String(slot.roomId)})} />}
           {rooms.resource.status === 'error' && (
             <InlineBanner variant="error" title="Không tải được danh sách phòng" description={rooms.resource.message}
               actionLabel="Thử lại" onAction={rooms.retry} />
@@ -346,7 +439,13 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
               <Button type="submit" variant="secondary" disabled={creating} isLoading={checking} loadingText="Đang kiểm tra…">
                 Xem trước lịch
               </Button>
-              <Button disabled={!canCreate} isLoading={creating} loadingText="Đang tạo lớp…" onClick={() => void create()}>
+              <Button
+                disabled={!canCreate}
+                isLoading={creating}
+                loadingText="Đang tạo lớp…"
+                className="disabled:opacity-40"
+                onClick={() => void create()}
+              >
                 Tạo lớp
               </Button>
             </div>
@@ -358,37 +457,33 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
           {room && (
             <div className="rounded-lg border border-white/[0.08] bg-[#0b0d12] p-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-sans text-[12px] font-semibold text-text-primary">
-                  Lịch đang bận của {room.name}
+                <p className="truncate font-sans text-xs font-semibold text-text-primary">
+                  Lịch đang bận · {room.name}
                 </p>
-                <span className="font-sans text-[11px] tabular-nums text-text-muted">
-                  {formatDateVn(roomWindowStart)} – {formatDateVn(roomWindowEnd)}
+                <span className="shrink-0 whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
+                  {formatDateVn(roomWindowStart).slice(0, 5)} – {formatDateVn(roomWindowEnd).slice(0, 5)}
                 </span>
               </div>
               {roomBusy.resource.status === 'loading' ? (
-                <p className="mt-1.5 font-sans text-[12px] text-text-muted">Đang tải lịch phòng…</p>
-              ) : roomBusySlots.length === 0 ? (
-                <p className="mt-1.5 font-sans text-[12px] text-emerald-400">
+                <p className="mt-1.5 font-sans text-xs text-text-muted">Đang tải lịch phòng…</p>
+              ) : groupedBusySlots.length === 0 ? (
+                <p className="mt-1.5 font-sans text-xs text-emerald-400">
                   Phòng hoàn toàn trống trong 7 ngày này.
                 </p>
               ) : (
-                <PaginatedRows rows={roomBusySlots}>
-                  {(pageRows) => (
-                    <ul className="mt-2 flex max-h-[160px] flex-col gap-1.5 overflow-y-auto pr-1">
-                      {pageRows.map((slot) => (
-                        <li
-                          key={slot.id}
-                          className="flex items-center justify-between gap-2 rounded border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[12px]"
-                        >
-                          <span className="truncate font-medium text-text-primary">{slot.className}</span>
-                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-amber-400">
-                            {formatSessionSlot(slot.startsAt, slot.endsAt)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </PaginatedRows>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {groupedBusySlots.map((slot) => (
+                    <li
+                      key={slot.key}
+                      className="flex items-center justify-between gap-2 rounded border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-medium text-text-primary">{slot.className}</span>
+                      <span className="shrink-0 font-mono text-xs tabular-nums text-amber-300/90">
+                        {slot.weekdaysText} · {slot.timeRange}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}
@@ -410,37 +505,90 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                 description={conflictCount
                   ? 'Đổi giờ, phòng hoặc Huấn luyện viên rồi xem trước lại.'
                   : `${result.sessions.length} buổi, kết thúc ngày ${formatDateVn(result.endDate)}.`} />
-              <p className="text-xs tabular-nums text-text-muted">
-                {conflictCount ? `${result.sessions.length} buổi, kết thúc ngày ${formatDateVn(result.endDate)}. ` : ''}
-                Kết quả chỉ đúng tại thời điểm kiểm tra, chưa giữ phòng hay lịch Huấn luyện viên.
-              </p>
-              <PaginatedRows rows={result.sessions}>
+              <div
+                className={`space-y-2 rounded-lg border px-3.5 py-3 text-xs ${
+                  conflictCount
+                    ? 'border-white/[0.09] bg-[#0b0d12]'
+                    : 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={`font-semibold ${conflictCount ? 'text-rose-300' : 'text-emerald-300'}`}>
+                    {conflictCount
+                      ? `Có ${conflictCount}/${result.sessions.length} buổi xung đột`
+                      : `Đủ ${result.sessions.length} buổi hợp lệ — sẵn sàng tạo lớp`}
+                  </span>
+                  <span className="tabular-nums text-text-muted">
+                    Kết thúc {formatDateVn(result.endDate)}
+                  </span>
+                </div>
+                {conflictGroups.length > 0 && (
+                  <ul className="space-y-1.5 border-t border-white/[0.06] pt-2">
+                    {conflictGroups.map((group) => (
+                      <li key={group.key} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                        <span className="text-text-primary">
+                          <span className="font-medium text-rose-300">{group.label}</span>
+                          <span className="text-text-muted"> — </span>
+                          <span>{group.target}</span>
+                        </span>
+                        <span className="font-mono text-xs tabular-nums text-text-muted">
+                          {group.count} buổi · {group.weekdaysText}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {conflictCount > 0 && conflictCount < result.sessions.length && (
+                <div className="inline-flex self-start rounded-md border border-white/[0.08] bg-[#0b0d12] p-0.5 text-xs">
+                  {([
+                    ['all', `Tất cả (${result.sessions.length})`],
+                    ['conflict', `Xung đột (${conflictCount})`],
+                    ['valid', `Hợp lệ (${result.sessions.length - conflictCount})`],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setSessionFilter(value)}
+                      className={`cursor-pointer rounded px-2.5 py-1 transition-colors ${
+                        sessionFilter === value
+                          ? 'bg-white/[0.1] font-medium text-text-primary'
+                          : 'text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <PaginatedRows key={sessionFilter} rows={filteredSessions} hideSinglePage>
                 {(pageRows) => (
                   <ol aria-label="Danh sách buổi dự kiến" tabIndex={0}
-                    className="flex max-h-[520px] flex-col gap-2 overflow-y-auto pr-0.5">
+                    className="max-h-[460px] divide-y divide-white/[0.06] overflow-y-auto rounded-lg border border-white/[0.07] bg-[#0b0d12]">
                     {pageRows.map((session) => {
-                      const conflicts = result.conflicts.filter((item) => item.seqNo === session.seqNo)
+                      const mergedConflicts = mergeSessionConflicts(
+                        result.conflicts.filter((item) => item.seqNo === session.seqNo),
+                      )
+                      const hasConflict = mergedConflicts.length > 0
                       return (
                         <li key={session.seqNo}
-                          className={`flex flex-col gap-1 rounded-[6px] border p-3 text-xs ${conflicts.length ? 'border-rose-500/40 bg-rose-500/[0.08]' : 'border-white/[0.07] bg-white/[0.02]'}`}>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-display text-[13px] font-semibold tabular-nums text-text-primary">
-                              Buổi {String(session.seqNo).padStart(2, '0')}
+                          className={`flex flex-col gap-1 px-3 py-2.5 text-xs ${
+                            hasConflict ? 'border-l-2 border-l-rose-400' : ''
+                          }`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate tabular-nums text-text-primary">
+                              <strong className="font-semibold">Buổi {String(session.seqNo).padStart(2, '0')}</strong>
+                              <span className="text-text-muted"> · </span>
+                              <span className="text-text-secondary">{formatSessionSlot(session.startsAt, session.endsAt)}</span>
                             </span>
-                            <StatusDot tone={conflicts.length ? 'danger' : 'success'} textClassName="text-text-secondary"
-                              label={conflicts.length ? 'Xung đột' : 'Hợp lệ'} />
+                            <StatusDot tone={hasConflict ? 'danger' : 'success'} textClassName="shrink-0 text-text-secondary"
+                              label={hasConflict ? 'Xung đột' : 'Hợp lệ'} />
                           </div>
-                          <span className="tabular-nums text-text-secondary">
-                            {formatSessionSlot(session.startsAt, session.endsAt)}
-                          </span>
-                          {conflicts.map((conflict, index) => {
-                            const { label, detail } = describeConflict(conflict)
-                            return (
-                              <span key={index} className="text-text-primary">
-                                <strong className="text-status-danger">{label}:</strong> {detail}
-                              </span>
-                            )
-                          })}
+                          {mergedConflicts.map((conflict, index) => (
+                            <span key={index} className="text-text-secondary">
+                              <span className="font-medium text-rose-300">{conflict.label}</span> — {conflict.target}
+                            </span>
+                          ))}
                         </li>
                       )
                     })}

@@ -17,7 +17,6 @@ import { DatePicker } from '@/components/ui/DatePicker'
 import { Select } from '@/components/ui/Select'
 import { KpiGridSkeleton, TableCardSkeleton } from '@/components/ui/Skeleton'
 import { ROUTES } from '@/config/routes'
-import { RefundHistoryPanel } from '@/features/payments/components/RefundHistoryPanel'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { exportReportFileApi } from '@/features/reporting/api/managerApi'
@@ -1184,10 +1183,6 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
           </motion.div>
         )}
 
-        {/* Outside the report blocks above: they unmount on every report reload, which would reset the filters and the page. */}
-        {activeTab === 'revenue' && (
-          <RefundHistoryPanel description="Các khoản hoàn tiền đã được ghi nhận. Bộ lọc ngày ở đây tính theo ngày chuyển tiền hoàn và độc lập với kỳ báo cáo phía trên." />
-        )}
       </div>
     </Layout>
   )

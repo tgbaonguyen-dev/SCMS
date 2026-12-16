@@ -128,6 +128,14 @@ public class AccountRepository
             .ToListAsync(ct);
     }
 
+    public Task<bool> HasTeachingAssignmentAsync(int coachId, int[] sportIds, DateTime now, CancellationToken ct)
+    {
+        return _db.Classes.AnyAsync(c => c.DeletedAt == null && sportIds.Contains(c.Course.SportId)
+            && (c.Status == ClassStatuses.Draft || c.Status == ClassStatuses.Open || c.Status == ClassStatuses.Ongoing)
+            && (c.CoachId == coachId || c.Sessions.Any(s => s.CoachId == coachId
+                && s.Status != SessionStatuses.Cancelled && s.EndsAt > now)), ct);
+    }
+
     public async Task<List<Sport>> GetTeachingSportsAsync(int[] ids, CancellationToken ct)
     {
         return await _db.Sports.Where(s => ids.Contains(s.Id) && s.DeletedAt == null).ToListAsync(ct);

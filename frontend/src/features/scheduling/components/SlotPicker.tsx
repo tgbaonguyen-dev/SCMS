@@ -1,5 +1,6 @@
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { listSessions, listSharedClasses } from '../api/classManagementApi'
 import { listAll } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures, listHolidayClosures, vnDateTimeToIso } from '@/features/catalog/api/closureApi'
@@ -20,19 +21,65 @@ interface Props {
   coachId: number
   classId?: number
   excludeId?: number
+  /** Earliest selectable date (ISO YYYY-MM-DD). Earlier days are shown disabled. */
+  minDate?: string
+  /** ISO weekdays (1=Mon..7=Sun) currently selected in the parent form, highlighted in day headers. */
+  weekdays?: readonly number[]
+  title?: string
+  hint?: string
   onChange: (slot: Slot) => void
   blocked?: { start: number; end: number; roomId?: number }
 }
 
-export function SlotPicker({ rooms, value, coachId, classId, excludeId, onChange, blocked }: Props) {
+const SHORT_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
+
+function isoWeekday(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  return day === 0 ? 7 : day
+}
+
+type CellState =
+  | { kind: 'available' }
+  | { kind: 'conflict'; label: string }
+  | { kind: 'muted'; label: string }
+
+export function SlotPicker({
+  rooms,
+  value,
+  coachId,
+  classId,
+  excludeId,
+  minDate,
+  weekdays,
+  title,
+  hint,
+  onChange,
+  blocked,
+}: Props) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
-  const fromDate = value.date || todayIsoVn()
+
+  const floorDate = minDate || todayIsoVn()
+  const [windowStart, setWindowStart] = useState(() =>
+    value.date && value.date >= floorDate ? value.date : floorDate,
+  )
+  const [trackedValueDate, setTrackedValueDate] = useState(value.date)
+
+  // Only shift the visible 7-day window when the external date moves outside the current window.
+  if (value.date !== trackedValueDate) {
+    setTrackedValueDate(value.date)
+    if (value.date && (value.date < windowStart || value.date > addDaysIso(windowStart, 6))) {
+      setWindowStart(value.date < floorDate ? floorDate : value.date)
+    }
+  }
+
+  const fromDate = windowStart
+  const toDate = addDaysIso(fromDate, 6)
   const load = useCallback(async (signal: AbortSignal) => {
-    const toDate = addDaysIso(fromDate, 6)
     const [sessions, closures, holidays, shared] = await Promise.all([
       listSessions({ fromDate, toDate }, signal),
       listAll((paging, inner) => listRoomClosures({ ...paging, fromDate, toDate }, inner), signal),
@@ -40,65 +87,228 @@ export function SlotPicker({ rooms, value, coachId, classId, excludeId, onChange
       classId ? listSharedClasses(classId, signal) : Array<number>(),
     ])
     return { sessions, closures, holidays, shared }
-  }, [fromDate, classId])
+  }, [fromDate, toDate, classId])
   const { resource, retry } = useManagementQuery(load)
-  if (resource.status === 'error') return <button type="button" onClick={retry}>Không tải được lịch. Thử lại</button>
-  if (resource.status !== 'ready') return <p role="status">Đang kiểm tra lịch phòng…</p>
+
+  if (resource.status === 'error') {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b0d12] px-3.5 py-2.5 text-xs text-rose-300">
+        <span>Không tải được lịch trống của phòng.</span>
+        <button
+          type="button"
+          onClick={retry}
+          className="cursor-pointer rounded border border-white/[0.14] px-2.5 py-1 font-medium text-text-primary transition-colors hover:border-white/[0.28]"
+        >
+          Thử lại
+        </button>
+      </div>
+    )
+  }
+  if (resource.status !== 'ready') {
+    return (
+      <p role="status" className="rounded-lg border border-white/[0.08] bg-[#0b0d12] px-3.5 py-3 text-xs text-text-muted">
+        Đang kiểm tra lịch phòng…
+      </p>
+    )
+  }
   if (!value.date || timeToMinutes(value.start) === null || timeToMinutes(value.end) === null) {
-    return <p>Chọn ngày, giờ bắt đầu và giờ kết thúc để xem lịch phòng.</p>
+    return (
+      <p className="rounded-lg border border-white/[0.08] bg-[#0b0d12] px-3.5 py-3 text-xs text-text-muted">
+        Chọn ngày, giờ bắt đầu và giờ kết thúc để xem lịch phòng.
+      </p>
+    )
   }
   const durationError = sessionDurationError(value.start, value.end)
-  if (durationError) return <p role="alert">{durationError}</p>
-  const { sessions, closures, holidays, shared } = resource.data
-  const days = Array.from({ length: 7 }, (_, i) => addDaysIso(fromDate, i))
-
-  function unavailable(date: string, roomId: number) {
-    const start = Date.parse(vnDateTimeToIso(date, value.start))
-    const end = Date.parse(vnDateTimeToIso(date, value.end))
-    if (start <= now) return 'Đã qua'
-    if (holidays.some(h => h.startDate <= date && h.endDate >= date)) return 'Ngày nghỉ'
-    if (blocked && (!blocked.roomId || blocked.roomId === roomId) && blocked.start < end && blocked.end > start)
-      return 'Không khả dụng'
-    if (closures.some(c => c.roomId === roomId && c.status === 'ACTIVE' && Date.parse(c.startsAt) < end && Date.parse(c.endsAt) > start))
-      return 'Khóa phòng'
-    const busy = sessions.filter(s => s.id !== excludeId && s.status !== 'CANCELLED' && Date.parse(s.startsAt) < end && Date.parse(s.endsAt) > start)
-    if (busy.some(s => s.classId === classId)) return 'Trùng lịch lớp'
-    const conflict = busy.find(s => shared.includes(s.classId))
-    if (conflict) return 'Trùng học viên · ' + conflict.className
-    if (busy.some(s => s.coachId === coachId)) return 'HLV bận'
-    if (busy.some(s => s.roomId === roomId)) return 'Có lớp'
-    return ''
+  if (durationError) {
+    return (
+      <p role="alert" className="rounded-lg border border-rose-500/25 bg-[#0b0d12] px-3.5 py-2.5 text-xs text-rose-300">
+        {durationError}
+      </p>
+    )
   }
 
-  return <section className="min-w-0 space-y-2 text-sm">
-    <p className="font-semibold">Chọn phòng và ngày · {value.start} – {value.end}</p>
-    <PaginatedRows rows={rooms}>
-      {(pageRows) => (
-        <div data-testid="slot-grid" className="max-h-64 overflow-auto rounded-lg border border-border-divider">
-          <table className="w-full whitespace-nowrap text-left text-xs tabular-nums">
-            <thead className="sticky top-0 bg-bg-elevated"><tr><th className="p-2">Phòng</th>
-              {days.map(day => <th key={day} className="p-2 text-center">{formatDateVn(day).slice(0, 5)}</th>)}
-            </tr></thead>
-            <tbody>{pageRows.map(room => <tr key={room.id} className="border-t border-border-divider">
-              <th className="sticky left-0 bg-bg-elevated px-2">{room.name}<span className="block font-normal">{room.capacity} chỗ</span></th>
-              {days.map(day => {
-                const reason = unavailable(day, room.id)
-                const selected = value.roomId === room.id && value.date === day
-                return <td key={day} className="p-1"><button type="button" disabled={!!reason}
-                  aria-pressed={selected && !reason} aria-label={[room.name, formatDateVn(day), reason || 'Chọn'].join(' ')}
-                  className="min-h-11 w-full rounded border border-border-divider px-2 focus-visible:outline-2 focus-visible:outline-brand-orange aria-pressed:bg-brand-orange/10 text-status-success enabled:hover:border-brand-orange disabled:text-text-muted aria-pressed:border-brand-orange aria-pressed:text-brand-orange"
-                  onClick={() => onChange({ ...value, date: day, roomId: room.id })}>
-                  {reason || (selected ? 'Đã chọn' : 'Trống')}
-                </button></td>
-              })}
-            </tr>)}</tbody>
-          </table>
+  const { sessions, closures, holidays, shared } = resource.data
+  const days = Array.from({ length: 7 }, (_, i) => addDaysIso(fromDate, i))
+  const canStepBack = fromDate > floorDate
+
+  function cellState(date: string, roomId: number): CellState {
+    if (minDate && date < minDate) return { kind: 'muted', label: 'Từ mai' }
+    const start = Date.parse(vnDateTimeToIso(date, value.start))
+    const end = Date.parse(vnDateTimeToIso(date, value.end))
+    if (start <= now) return { kind: 'muted', label: 'Đã qua' }
+    if (holidays.some((h) => h.startDate <= date && h.endDate >= date)) {
+      return { kind: 'muted', label: 'Ngày nghỉ' }
+    }
+    if (blocked && (!blocked.roomId || blocked.roomId === roomId) && blocked.start < end && blocked.end > start) {
+      return { kind: 'muted', label: 'Khóa lịch' }
+    }
+    if (
+      closures.some(
+        (c) =>
+          c.roomId === roomId &&
+          c.status === 'ACTIVE' &&
+          Date.parse(c.startsAt) < end &&
+          Date.parse(c.endsAt) > start,
+      )
+    ) {
+      return { kind: 'conflict', label: 'Khóa phòng' }
+    }
+    const busy = sessions.filter(
+      (s) =>
+        s.id !== excludeId &&
+        s.status !== 'CANCELLED' &&
+        Date.parse(s.startsAt) < end &&
+        Date.parse(s.endsAt) > start,
+    )
+    if (busy.some((s) => s.classId === classId)) return { kind: 'conflict', label: 'Trùng lớp' }
+    const conflict = busy.find((s) => shared.includes(s.classId))
+    if (conflict) return { kind: 'conflict', label: `Trùng HV · ${conflict.className}` }
+    if (coachId > 0 && busy.some((s) => s.coachId === coachId)) return { kind: 'conflict', label: 'HLV bận' }
+    if (busy.some((s) => s.roomId === roomId)) return { kind: 'conflict', label: 'Có lớp' }
+    return { kind: 'available' }
+  }
+
+  function stepWindow(deltaDays: number) {
+    const target = addDaysIso(fromDate, deltaDays)
+    setWindowStart(target < floorDate ? floorDate : target)
+  }
+
+  const hasAvailableSlot = rooms.some((room) =>
+    days.some((day) => cellState(day, room.id).kind === 'available'),
+  )
+  const helperText =
+    hint ?? (classId ? 'Hệ thống kiểm tra lại lịch học viên khi lưu.' : undefined)
+
+  return (
+    <section className="min-w-0 overflow-hidden rounded-lg border border-white/[0.08] bg-[#0b0d12] text-sm">
+      {/* Quiet single-line header */}
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-3.5 py-2.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-sans text-[13px] font-medium text-text-primary">
+            {title ?? 'Lịch trống theo phòng'}
+          </span>
+          <span className="font-mono text-xs tabular-nums text-text-muted">
+            {value.start}–{value.end}
+          </span>
         </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="font-mono text-xs tabular-nums text-text-muted">
+            {formatDateVn(fromDate).slice(0, 5)} – {formatDateVn(toDate).slice(0, 5)}
+          </span>
+          <button
+            type="button"
+            disabled={!canStepBack}
+            onClick={() => stepWindow(-7)}
+            aria-label="Xem 7 ngày trước"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] text-text-secondary transition-colors hover:border-white/[0.18] hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => stepWindow(7)}
+            aria-label="Xem 7 ngày sau"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] text-text-secondary transition-colors hover:border-white/[0.18] hover:text-text-primary"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <PaginatedRows rows={rooms} hideSinglePage>
+        {(pageRows) => (
+          <div data-testid="slot-grid" className="max-h-72 overflow-x-auto">
+            <div className="min-w-[500px] select-none divide-y divide-white/[0.06]">
+              {/* Day header strip */}
+              <div className="grid grid-cols-7 gap-1 bg-white/[0.02] px-3 py-2 text-center">
+                {days.map((day) => {
+                  const wd = isoWeekday(day)
+                  const matchesWeekday = Boolean(weekdays?.length && weekdays.includes(wd))
+                  return (
+                    <div key={day} className="flex flex-col items-center">
+                      <span
+                        className={`text-xs leading-tight ${
+                          matchesWeekday ? 'font-semibold text-brand-orange' : 'font-medium text-text-muted'
+                        }`}
+                      >
+                        {SHORT_WEEKDAYS[wd - 1]}
+                      </span>
+                      <span
+                        className={`mt-0.5 text-xs tabular-nums leading-tight ${
+                          matchesWeekday ? 'font-medium text-text-primary' : 'text-text-muted'
+                        }`}
+                      >
+                        {formatDateVn(day).slice(0, 5)}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Flat room rows — quiet neutral tiles, single orange accent for selection */}
+              {pageRows.map((room) => (
+                <div key={room.id} className="space-y-2 px-3 py-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate font-sans text-xs font-medium text-text-primary">
+                      {room.name}
+                    </span>
+                    <span className="shrink-0 font-sans text-xs tabular-nums text-text-muted">
+                      {room.capacity} chỗ
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1">
+                    {days.map((day) => {
+                      const state = cellState(day, room.id)
+                      const disabled = state.kind !== 'available'
+                      const selected = value.roomId === room.id && value.date === day && !disabled
+                      const label = state.kind === 'available' ? (selected ? 'Đã chọn' : 'Trống') : state.label
+                      const cellClasses = selected
+                        ? 'border-brand-orange bg-brand-orange/15 font-semibold text-brand-orange cursor-pointer'
+                        : state.kind === 'available'
+                          ? 'border-white/[0.08] bg-white/[0.025] font-medium text-text-primary hover:border-white/[0.24] hover:bg-white/[0.06] cursor-pointer'
+                          : state.kind === 'conflict'
+                            ? 'border-transparent bg-white/[0.015] text-rose-300/75 cursor-not-allowed'
+                            : 'border-transparent bg-transparent text-text-muted/50 cursor-not-allowed'
+
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          disabled={disabled}
+                          aria-pressed={selected}
+                          aria-label={[room.name, formatDateVn(day), state.kind === 'available' ? 'Chọn' : state.label].join(' ')}
+                          title={state.kind === 'available' ? `Chọn ${room.name} ngày ${formatDateVn(day)}` : state.label}
+                          className={`flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md border px-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-orange ${cellClasses}`}
+                          onClick={() => onChange({ ...value, date: day, roomId: room.id })}
+                        >
+                          {state.kind === 'available' && !selected && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
+                          )}
+                          <span className="truncate">{label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </PaginatedRows>
+
+      {!rooms.length && (
+        <p className="border-t border-white/[0.06] px-3.5 py-2.5 text-xs text-text-muted">
+          Không có phòng phù hợp với khóa học và sĩ số này.
+        </p>
       )}
-    </PaginatedRows>
-    {!rooms.length && <p>Không có phòng phù hợp.</p>}
-    {!!rooms.length && !rooms.some(room => days.some(day => !unavailable(day, room.id))) &&
-      <p role="status">Không còn phòng trống trong khung giờ này. Hãy đổi giờ hoặc ngày.</p>}
-    <p className="text-xs leading-relaxed text-text-secondary">Đổi ngày hoặc giờ để xem khung khác. Hệ thống kiểm tra lại lịch học viên khi lưu.</p>
-  </section>
+      {!!rooms.length && !hasAvailableSlot && (
+        <p role="status" className="border-t border-white/[0.06] px-3.5 py-2.5 text-xs text-amber-300">
+          Không còn phòng trống trong 7 ngày này ở khung giờ {value.start}–{value.end}.
+        </p>
+      )}
+      {helperText && (
+        <p className="border-t border-white/[0.06] px-3.5 py-2 text-xs text-text-muted">{helperText}</p>
+      )}
+    </section>
+  )
 }

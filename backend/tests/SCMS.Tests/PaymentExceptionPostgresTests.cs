@@ -80,7 +80,7 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
     }
 
     [PostgresFact]
-    public async Task AcceptingLateClassPaymentCreatesOneNewEnrollmentAndReceipt()
+    public async Task LateClassPaymentCannotBeAcceptedOrCreateAnEnrollment()
     {
         var manager = new User { Email = "payment-resolution-manager@example.test", FullName = "Resolution Manager" };
         string hash = new PasswordHasher<User>().HashPassword(manager, "Passphrase12");
@@ -99,15 +99,14 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
 
         using var accepted = await PostAsync("/api/billing/needs-action/7806/resolve", token,
             new { action = "ACCEPT" });
-        Assert.True(accepted.StatusCode == HttpStatusCode.OK,
-            await accepted.Content.ReadAsStringAsync());
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7804 AND member_id = 7802 AND status = 'ENROLLED'"));
+        Assert.Equal(HttpStatusCode.NotFound, accepted.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7804 AND member_id = 7802 AND status = 'ENROLLED'"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE id = 7805 AND status = 'EXPIRED'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id = 7806 AND kind = 'ORIGINAL'"));
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM invoices WHERE order_id = 7806 AND kind = 'ORIGINAL'"));
     }
 
     [PostgresFact]
-    public async Task TransferringToHigherPricedClassResolvesSourceAfterDifferencePayment()
+    public async Task ReviewCannotTransferToHigherPricedClass()
     {
         var manager = new User { Email = "payment-transfer-manager@example.test", FullName = "Transfer Manager" };
         string hash = new PasswordHasher<User>().HashPassword(manager, "Passphrase12");
@@ -126,35 +125,9 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
 
         using var transfer = await PostAsync("/api/billing/needs-action/7816/resolve", token,
             new { action = "TRANSFER_CLASS", targetClassId = 7824 });
-        Assert.True(transfer.StatusCode == HttpStatusCode.OK,
-            await transfer.Content.ReadAsStringAsync());
-        var transferBody = await transfer.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        int differenceId = transferBody.GetProperty("differenceOrder").GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.NotFound, transfer.StatusCode);
+        Assert.Equal(0, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE source_order_id = 7816"));
         Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 7816 AND status = 'NEEDS_REVIEW'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7824 AND member_id = 7812 AND status = 'PENDING_PAYMENT'"));
-
-        using var paid = await PostAsync($"/api/orders/{differenceId}/cash", token,
-            new { amountReceived = 50000 });
-        Assert.True(paid.StatusCode == HttpStatusCode.OK,
-            await paid.Content.ReadAsStringAsync());
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM orders WHERE id = 7816 AND status = 'RESOLVED' AND resolution = 'TRANSFERRED'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE class_id = 7824 AND member_id = 7812 AND status = 'ENROLLED'"));
-        Assert.Equal(1, await _fixture.CountAsync("SELECT count(*) FROM enrollments WHERE id = 7815 AND status = 'EXPIRED'"));
-        Assert.Equal(2, await _fixture.CountAsync($"SELECT count(*) FROM invoices WHERE order_id IN (7816, {differenceId}) AND kind = 'ORIGINAL'"));
-        int enrollmentId = await _fixture.CountAsync("select enrollment_id from orders where id=7816");
-        await _fixture.ExecuteAsync("update enrollments set status='AWAITING_REFUND' where id=@id", ("id", enrollmentId));
-        using var refund = await PostAsync("/api/refunds", token, new
-        {
-            sourceType = "ENROLLMENT",
-            sourceId = enrollmentId,
-            amount = 150000,
-            transferDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            referenceCode = "RF7816"
-        });
-        Assert.Equal(HttpStatusCode.Created, refund.StatusCode);
-        using var history = await GetAsync("/api/transactions?memberId=7812&status=REFUNDED", token);
-        var refunded = await history.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        Assert.Equal(2, refunded.GetProperty("totalCount").GetInt32());
     }
 
     private async Task<string> LoginAsync(string email = "payment-exception-manager@example.test")

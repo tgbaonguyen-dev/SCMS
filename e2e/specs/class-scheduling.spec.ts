@@ -142,6 +142,21 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     expect(errors).toEqual([])
   })
 
+  test('quick weekday and duration presets fill the schedule cleanly', async ({ page }) => {
+    const errors = trackPageErrors(page)
+    await loginCached(page, SEEDED_ACCOUNTS.manager)
+    await page.goto('/manager/classes/new')
+    const form = page.getByRole('form', { name: 'Thông tin lớp học' })
+    await form.getByRole('button', { name: '2-4-6' }).click()
+    await expect(form.getByRole('button', { name: 'Thứ 2' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(form.getByRole('button', { name: 'Thứ 4' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(form.getByRole('button', { name: 'Thứ 6' })).toHaveAttribute('aria-pressed', 'true')
+    await field(form, 'Giờ bắt đầu').fill('08:00')
+    await form.getByRole('button', { name: '120p' }).click()
+    await expect(field(form, 'Giờ kết thúc')).toHaveValue('10:00')
+    expect(errors).toEqual([])
+  })
+
   test('[intercepted] a preview answer that arrives after the inputs changed is discarded', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/classes/new')
@@ -309,9 +324,12 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await page.getByRole('button', { name: 'Tạo lớp mới' }).click()
     const form = await fillClassForm(page, { name: mainName, size: '12', startTime: '06:00', endTime: '07:00', weekday: 'Thứ 2' })
     const create = form.getByRole('button', { name: 'Tạo lớp', exact: true })
+    const previewResponse = page.waitForResponse('**/api/classes/preview-schedule')
     await form.getByRole('button', { name: 'Xem trước lịch' }).click()
     await expect(page.getByText('Không có xung đột')).toBeVisible()
-    await expect(page.getByRole('list', { name: 'Danh sách buổi dự kiến' }).getByRole('listitem')).toHaveCount(12)
+    const preview = await (await previewResponse).json() as { sessions: { seqNo: number }[] }
+    expect(preview.sessions).toHaveLength(12)
+    await expect(page.getByRole('list', { name: 'Danh sách buổi dự kiến' }).getByRole('listitem')).toHaveCount(5)
 
     await field(form, 'Giờ kết thúc').fill('07:15')
     await expect(page.getByText('Chưa có bản xem trước cho thông tin hiện tại')).toBeVisible()

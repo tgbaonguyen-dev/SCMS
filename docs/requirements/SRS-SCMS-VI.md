@@ -124,7 +124,7 @@ TP. Hồ Chí Minh, tháng 12 năm 2026
         - [2.6.35 UC34 – Xem lịch dạy](#sec-2-6-35)
         - [2.6.36 UC35 – Thanh toán bằng QR](#sec-2-6-36)
         - [2.6.37 UC36 – Thu tiền mặt](#sec-2-6-37)
-        - [2.6.38 UC37 – Xử lý thanh toán cần xử lý và hoàn tiền](#sec-2-6-38)
+        - [2.6.38 UC37 – Đối soát và ghi nhận hoàn tiền](#sec-2-6-38)
         - [2.6.39 UC38 – Xem và xuất biên nhận](#sec-2-6-39)
         - [2.6.40 UC39 – Xem báo cáo](#sec-2-6-40)
         - [2.6.41 UC40 – Xem nhật ký thao tác](#sec-2-6-41)
@@ -264,8 +264,8 @@ TP. Hồ Chí Minh, tháng 12 năm 2026
 - [Bảng 2-77: Dữ liệu đầu vào UC35 Thanh toán bằng QR](#table-2-77)
 - [Bảng 2-78: Đặc tả use case UC36 Thu tiền mặt](#table-2-78)
 - [Bảng 2-79: Dữ liệu đầu vào UC36 Thu tiền mặt](#table-2-79)
-- [Bảng 2-80: Đặc tả use case UC37 Xử lý thanh toán cần xử lý và hoàn tiền](#table-2-80)
-- [Bảng 2-81: Dữ liệu đầu vào UC37 Xử lý thanh toán cần xử lý và hoàn tiền](#table-2-81)
+- [Bảng 2-80: Đặc tả use case UC37 Đối soát và ghi nhận hoàn tiền](#table-2-80)
+- [Bảng 2-81: Dữ liệu đầu vào UC37 Đối soát và ghi nhận hoàn tiền](#table-2-81)
 - [Bảng 2-82: Đặc tả use case UC38 Xem và xuất biên nhận](#table-2-82)
 - [Bảng 2-83: Dữ liệu đầu vào UC38 Xem và xuất biên nhận](#table-2-83)
 - [Bảng 2-84: Đặc tả use case UC39 Xem báo cáo](#table-2-84)
@@ -537,7 +537,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 |---|---|
 | FR-2.1 | Quản lý tạo và cập nhật **môn học** (danh mục cố định) |
 | FR-2.2 | Quản lý tạo và cập nhật **phòng**: tên, loại, **sức chứa**, diện tích (m²), vị trí, mô tả, ảnh, **danh sách môn phù hợp**, trạng thái `Hoạt động` hoặc `Ngừng sử dụng`. Phòng ngừng sử dụng không chọn được cho lớp hoặc buổi mới |
-| FR-2.3 | Quản lý tạo **lớp** từ một khóa học: Huấn luyện viên, sĩ số, học phí bắt buộc nhập (0 nếu miễn phí), ngày bắt đầu (sau ngày hiện tại), quy tắc lặp (thời lượng mỗi buổi từ **30–240 phút**, nằm trong giờ mở cửa trung tâm), phòng. **Quản lý chọn phòng** kèm xem lịch phòng bận 7 ngày tới. Hệ thống chỉ hiện các phòng Hoạt động và phù hợp môn (BR-15), kiểm tra sức chứa (BR-14), giờ mở cửa và xung đột lịch, không tự chọn hay xếp hạng phòng. Chỉ Quản lý đặt giá |
+| FR-2.3 | Quản lý tạo **lớp** từ một khóa học: Huấn luyện viên đã được gán môn của khóa, sĩ số, học phí bắt buộc nhập (0 nếu miễn phí), ngày bắt đầu (sau ngày hiện tại), quy tắc lặp (thời lượng mỗi buổi từ **30–240 phút**, nằm trong giờ mở cửa trung tâm), phòng. **Quản lý chọn phòng** kèm xem lịch phòng bận 7 ngày tới. Hệ thống chỉ hiện các phòng Hoạt động và phù hợp môn (BR-15), kiểm tra sức chứa (BR-14), giờ mở cửa và xung đột lịch, không tự chọn hay xếp hạng phòng. Chỉ Quản lý đặt giá |
 | FR-2.4 | Hệ thống sinh các **buổi** từ ngày bắt đầu theo quy tắc lặp **cho đến khi đủ số buổi chuẩn** của khóa, bỏ qua ngày nghỉ lễ, rồi tự tính ngày kết thúc. Không sinh lịch cả năm |
 | FR-2.5 | Không cho trùng phòng hoặc trùng Huấn luyện viên theo từng buổi, không cho đặt phòng đang bị chặn |
 | FR-2.6 | Quản lý chặn phòng để bảo trì, tổ chức sự kiện hoặc vì lý do khác. Chọn bắt đầu ngay theo giờ máy chủ hoặc thời điểm tương lai. Không đổi hoặc hủy buổi đang diễn ra |
@@ -554,7 +554,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-2.17 | **Nhắc buổi học sắp tới** qua thông báo trong ứng dụng, trước `class.session_reminder_hours` (mặc định **2 giờ**). Nếu buổi đã nhắc được dời sang thời điểm khác còn cách quá ngưỡng nhắc này (qua UC25, UC26 hoặc UC30), hệ thống đặt lại để nhắc lại trước giờ mới |
 | FR-2.18 | Quản lý tạo và cập nhật **khóa học**: môn, cấp độ (tùy chọn), số buổi chuẩn, sĩ số tối thiểu (tùy chọn), mục tiêu đầu ra, đề cương |
 | FR-2.19 | Không sửa được khóa học khi đang có lớp của khóa ở trạng thái `Mở đăng ký` hoặc `Đang diễn ra`. Khóa đã từng có lớp thì không xóa được, chỉ chuyển sang `Ngừng mở` |
-| FR-2.20 | **Đổi Huấn luyện viên của cả lớp:** Quản lý gán Huấn luyện viên khác cho mọi buổi chưa diễn ra. Kiểm tra trùng lịch Huấn luyện viên, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
+| FR-2.20 | **Đổi Huấn luyện viên của cả lớp:** Quản lý gán Huấn luyện viên khác đã được gán môn của lớp cho mọi buổi chưa diễn ra. Kiểm tra trùng lịch Huấn luyện viên, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
 | FR-2.21 | **Dạy thay một buổi:** Quản lý chỉ gán dạy thay cho Huấn luyện viên Hoạt động đã được gán bộ môn của lớp tại UC12, kể cả khi thêm buổi học bù hoặc bổ sung. Huấn luyện viên dạy thay điểm danh và ghi kết quả cho buổi đó. Kiểm tra trùng lịch, thông báo học viên, ghi nhật ký. Không bị giới hạn giờ quy định |
 | FR-2.22 | **Cảnh báo thiếu sĩ số:** nếu khóa có sĩ số tối thiểu và trước buổi đầu theo cấu hình (`class.min_capacity_warning_hours`, mặc định 48 giờ) lớp chưa đủ học viên có đăng ký ở trạng thái `Đã đăng ký` (kể cả lớp miễn phí 0đ), hệ thống cảnh báo Quản lý. Quản lý tự quyết định hủy hoặc vẫn mở |
 | FR-2.23 | Huấn luyện viên luôn chỉ xem **lịch dạy** của chính mình (gồm buổi dạy thay) và danh sách học viên có đăng ký ở trạng thái `Đã đăng ký` (kể cả lớp miễn phí 0đ) của từng lớp mình phụ trách (không xem lịch hay danh sách học viên lớp do Huấn luyện viên khác dạy) |
@@ -575,7 +575,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-3.3 | Lễ tân tạo QR cho khách quét hoặc ghi nhận thanh toán **tiền mặt** tại quầy |
 | FR-3.4 | Webhook phải kiểm tra chữ ký và xử lý idempotent (một giao dịch chỉ được ghi nhận một lần) |
 | FR-3.5 | **Đối soát:** tác vụ định kỳ (5 phút) hỏi lại dịch vụ thanh toán cho các đơn đã quá hạn mà chưa nhận webhook. Dịch vụ báo đã trả thì xử lý như webhook. Nhà cung cấp không có API tra cứu thì chỉ đánh dấu hết hạn |
-| FR-3.6 | **Khoản tiền bất thường.** (a) Tiền về sau khi đơn hết hạn: gói thành viên tự hoàn tất (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần cấu hình); đơn lớp tự hoàn tất nếu lớp vẫn đang `Mở đăng ký` (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9). (b) Lớp đã hết chỗ, đã khai giảng (`Đang diễn ra`), đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền nhận không khớp đơn: đơn chuyển **"Chờ đối soát"**. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường. (c) Đơn đã thanh toán mà nhận thêm một giao dịch khác (trả trùng): đơn giữ nguyên, giao dịch được đánh dấu **"Trả trùng"** và vào danh sách cần xử lý. Lễ tân hoặc Quản lý xử lý đơn Chờ đối soát bằng chấp nhận và hoàn tất đơn (khi gói hoặc lớp còn áp dụng được), chuyển sang lớp khác (chỉ cho đơn lớp), hoặc hoàn tiền ngoài hệ thống; riêng giao dịch Trả trùng chỉ xử lý bằng hoàn tiền ngoài hệ thống. Ghi kết quả, mã tham chiếu và ghi nhật ký |
+| FR-3.6 | **Khoản tiền bất thường.** (a) Tiền về sau khi đơn hết hạn: gói thành viên tự hoàn tất (tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần cấu hình); đơn lớp tự hoàn tất nếu lớp vẫn đang `Mở đăng ký` (chưa khai giảng, còn buổi hoạt động), còn chỗ và không trùng giờ/môn (BR-2, BR-9). (b) Lớp đã hết chỗ, đã khai giảng (`Đang diễn ra`), đơn đã bị hủy (Học viên hủy hay lớp bị hủy), hoặc số tiền nhận không khớp đơn: đơn chuyển **"Chờ đối soát"**. Đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường. (c) Đơn đã thanh toán mà nhận thêm một giao dịch khác (trả trùng): đơn giữ nguyên, giao dịch được đánh dấu **"Trả trùng"** và vào danh sách cần xử lý. Đơn Chờ đối soát và giao dịch Trả trùng chỉ được hoàn toàn bộ số tiền thực nhận hợp lệ ngoài hệ thống. Ghi kết quả, mã tham chiếu và ghi nhật ký |
 | FR-3.7 | Thanh toán thành công thì hệ thống phát hành **biên nhận thanh toán**. Lễ tân in hoặc xuất PDF, Học viên xem của mình |
 | FR-3.8 | Biên nhận đã phát hành không sửa, không xóa. Chỉ hủy hoặc điều chỉnh kèm lý do và ghi nhật ký |
 | FR-3.9 | Lớp có giá bằng 0 thì đăng ký thành công ngay, không tạo đơn |
@@ -673,7 +673,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục <a href="#dac-
 | UC34 | Xem lịch dạy | Huấn luyện viên | FR-2.23 | Must Have |
 | UC35 | Thanh toán bằng QR | Học viên, Lễ tân | FR-3.1 đến FR-3.6 | Must Have |
 | UC36 | Thu tiền mặt | Lễ tân, Quản lý | FR-3.3 | Must Have |
-| UC37 | Xử lý thanh toán cần xử lý và hoàn tiền | Lễ tân, Quản lý | FR-3.6, FR-3.10 | Must Have |
+| UC37 | Đối soát và ghi nhận hoàn tiền | Lễ tân, Quản lý | FR-3.6, FR-3.10 | Must Have |
 | UC38 | Xem và xuất biên nhận | Học viên, Lễ tân | FR-3.7, FR-3.8 | Must Have |
 | UC39 | Xem báo cáo | Quản lý | FR-3.11 | Must Have |
 | UC40 | Xem nhật ký thao tác | Quản lý | FR-3.12 | Must Have |
@@ -1637,7 +1637,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi thêm hoặc sửa nhân sự, Quản lý bỏ trống trường bắt buộc hoặc nhập sai định dạng.</td><td>Báo lỗi tại trường đó, không lưu. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi thêm nhân sự, Quản lý nhập Email đã thuộc một tài khoản.</td><td>Báo &quot;Email đã được đăng ký&quot;, không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Quản lý gán một hoặc nhiều bộ môn đang hoạt động khi tạo hoặc sửa Huấn luyện viên. Có thể để trống nếu chưa phân công dạy thay. Chỉ danh sách này xác định điều kiện chuyên môn dạy thay tại UC31. Nội dung chuyên môn do Huấn luyện viên tự giới thiệu không thay đổi danh sách.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Quản lý gán một hoặc nhiều bộ môn đang hoạt động khi tạo hoặc sửa Huấn luyện viên. Có thể để trống nếu chưa phân công giảng dạy. Chỉ danh sách này xác định điều kiện dạy chính và dạy thay tại UC23, UC24 và UC31. Không bỏ môn khi còn phụ trách lớp Nháp, Mở đăng ký, Đang học hoặc còn buổi được phân công chưa kết thúc. Nội dung chuyên môn do Huấn luyện viên tự giới thiệu không thay đổi danh sách.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu (FR-1.7). Mật khẩu tạm chỉ hiển thị một lần.</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo (FR-1.7).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Không ai tự khóa được tài khoản của mình. Hệ thống luôn còn ít nhất một Quản lý hoạt động (FR-1.7).</td></tr>
@@ -1653,7 +1653,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Bộ môn được dạy thay | Chỉ dành cho Huấn luyện viên | Không | Chọn các môn hoạt động, không trùng | Bơi lội |
+| 1 | Bộ môn giảng dạy | Chỉ dành cho Huấn luyện viên | Không | Chọn các môn hoạt động, không trùng | Bơi lội |
 | 2 | Họ tên |  | Có | 2–100 ký tự, chữ cái có dấu và khoảng trắng | Lê Minh Tuấn |
 | 3 | Email | Định danh đăng nhập | Có | Đúng định dạng email, tối đa 254 ký tự, chưa được dùng | coach.an@kinetra.vn |
 | 4 | Số điện thoại | Thông tin liên hệ tùy chọn | Không | 10 chữ số, bắt đầu bằng 0 | 0903456789 |
@@ -2185,7 +2185,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi thêm hoặc sửa thiết bị của phòng, Quản lý nhập Số đang hỏng lớn hơn Số lượng tổng, hoặc nhập số âm.</td><td>Báo &quot;Số đang hỏng không được vượt số lượng tổng&quot;, không lưu. Quay lại bước 5 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>8</b></td><td colspan="2">Khi thêm thiết bị vào phòng, Quản lý chọn một thiết bị đã có trong phòng.</td><td>Báo &quot;Thiết bị đã có trong phòng, vui lòng sửa dòng hiện có&quot;. Không lưu. Quay lại bước 5 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
-<tr><td style="text-align:center">R1</td><td colspan="3">Tải ảnh từ máy, xem và gỡ trước khi lưu. Sức chứa tính bằng số học viên mỗi buổi. Vị trí chỉ tầng hoặc khu vực. Tìm theo tên, lọc nhóm và thêm nhiều thiết bị vào phòng trong một lần lưu. Bảng tổng hợp tách số đã lắp, số hoạt động tốt (đã lắp trừ hỏng), hỏng và số phòng. Mở chi tiết để xem từng phòng.</td></tr>
+<tr><td style="text-align:center">R1</td><td colspan="3">Tải ảnh từ máy, xem và gỡ trước khi lưu. Ảnh mới dùng đường dẫn do chức năng tải ảnh phòng trả về trong thư mục <code>/uploads/rooms/</code>. Sức chứa tính bằng số học viên mỗi buổi. Vị trí chỉ tầng hoặc khu vực. Tìm theo tên, lọc nhóm và thêm nhiều thiết bị vào phòng trong một lần lưu. Bảng tổng hợp tách số đã lắp, số hoạt động tốt (đã lắp trừ hỏng), hỏng và số phòng. Mở chi tiết để xem từng phòng.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Sức chứa là số nguyên từ 1 đến 500.</td></tr>
 <tr><td style="text-align:center">R3</td><td colspan="3">Không giảm sức chứa xuống dưới sĩ số của lớp hoặc số người đã đăng ký của bất kỳ buổi sắp tới nào trong phòng (BR-14).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Phòng Ngừng sử dụng không chọn được cho lớp hoặc buổi mới. Buổi đã xếp trước đó không bị ảnh hưởng (FR-2.2).</td></tr>
@@ -2306,7 +2306,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-2.3, FR-2.4, FR-2.5, FR-2.8, FR-2.9, BR-14, BR-15</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở một khóa học Hoạt động và chọn &quot;Tạo lớp&quot;.</td><td>Hiển thị biểu mẫu, điền sẵn tên lớp mặc định, để trống học phí. Danh sách Huấn luyện viên chỉ gồm Huấn luyện viên Hoạt động. Danh sách phòng chỉ gồm phòng Hoạt động phù hợp môn của khóa (BR-15), kèm sức chứa và lịch bận 7 ngày tới của phòng đang chọn.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở một khóa học Hoạt động và chọn &quot;Tạo lớp&quot;.</td><td>Hiển thị biểu mẫu, điền sẵn tên lớp mặc định, để trống học phí. Danh sách Huấn luyện viên chỉ gồm Huấn luyện viên Hoạt động đã được gán môn của khóa tại UC12. Kiểm tra lại khi xem trước và lưu. Danh sách phòng chỉ gồm phòng Hoạt động phù hợp môn của khóa (BR-15), kèm sức chứa và lịch bận 7 ngày tới của phòng đang chọn.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Nhập các trường theo bảng dữ liệu đầu vào và chọn &quot;Xem trước lịch&quot;.</td><td>Kiểm tra dữ liệu, kiểm tra sĩ số không vượt sức chứa phòng (BR-14) và giờ học nằm trong giờ mở cửa trung tâm của từng thứ đã chọn (FR-2.9).</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Sinh các buổi từ ngày bắt đầu theo các ngày trong tuần đã chọn, bỏ qua ngày nghỉ lễ, cho đến khi đủ số buổi chuẩn. Tính ngày kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Kiểm tra từng buổi về trùng phòng, trùng Huấn luyện viên và phòng bị chặn (FR-2.5).</td></tr>
@@ -2378,7 +2378,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Lớp học&quot; và chọn một lớp Nháp.</td><td>Hiển thị chi tiết lớp gồm thông tin, danh sách buổi và các nút &quot;Sửa&quot;, &quot;Xóa&quot;, &quot;Mở đăng ký&quot;.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn &quot;Mở đăng ký&quot;.</td><td>Kiểm tra lớp có đủ số buổi chuẩn, các buổi không xung đột và buổi đầu chưa bắt đầu.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn &quot;Mở đăng ký&quot;.</td><td>Kiểm tra Huấn luyện viên đang hoạt động và đã được gán môn của khóa khi sửa phân công và khi mở đăng ký. Kiểm tra lớp có đủ số buổi chuẩn, các buổi không xung đột và buổi đầu chưa bắt đầu.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Hỏi xác nhận kèm lưu ý &quot;Sau khi mở đăng ký, lớp không sửa được giá và không giảm được sĩ số&quot;.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chọn &quot;Xác nhận&quot;.</td><td>Chuyển lớp sang Mở đăng ký, ghi nhật ký và báo &quot;Lớp đã mở đăng ký&quot;.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Lớp xuất hiện trong danh sách lớp đang mở (UC19) với số chỗ còn lại. Học viên đăng ký được theo UC27.</td></tr>
@@ -2832,8 +2832,8 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-2.20, FR-2.21, FR-2.5, FR-1.7, FR-4.8, FR-4.12</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở một lớp Mở đăng ký hoặc Đang diễn ra và chọn &quot;Đổi Huấn luyện viên&quot;.</td><td>Hiển thị Huấn luyện viên phụ trách hiện tại, số buổi chưa diễn ra và danh sách Huấn luyện viên Hoạt động.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn Huấn luyện viên mới và chọn &quot;Kiểm tra&quot;.</td><td>Kiểm tra Huấn luyện viên mới không trùng lịch với bất kỳ buổi chưa diễn ra nào của lớp (FR-2.5).</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở một lớp Mở đăng ký hoặc Đang diễn ra và chọn &quot;Đổi Huấn luyện viên&quot;.</td><td>Hiển thị Huấn luyện viên phụ trách hiện tại, số buổi chưa diễn ra và danh sách Huấn luyện viên Hoạt động đã được gán môn của lớp.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn Huấn luyện viên mới và chọn &quot;Kiểm tra&quot;.</td><td>Kiểm tra Huấn luyện viên mới đã được gán môn của lớp tại UC12 và không trùng lịch với bất kỳ buổi chưa diễn ra nào của lớp (FR-2.5).</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Không trùng lịch. Hiển thị tóm tắt gồm Huấn luyện viên cũ, Huấn luyện viên mới, số buổi được chuyển, cùng nút &quot;Xác nhận&quot;.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chọn &quot;Xác nhận&quot;.</td><td>Gán Huấn luyện viên mới làm Huấn luyện viên phụ trách của lớp và của mọi buổi chưa diễn ra. Buổi đã diễn ra giữ Huấn luyện viên cũ. Ghi nhật ký.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Gửi thông báo đổi Huấn luyện viên cho học viên đã đăng ký, Huấn luyện viên cũ và Huấn luyện viên mới qua email và ứng dụng. Báo &quot;Đã đổi Huấn luyện viên&quot;.</td></tr>
@@ -3077,7 +3077,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Học viên, Lễ tân (quyền <code>payment.qr</code>) (chính); Dịch vụ thanh toán VietQR, Bộ lập lịch (phụ)</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Khách trả đơn bằng cách quét mã VietQR. Hệ thống tự cập nhật đơn khi nhận webhook hoặc khi đối soát, không cần Lễ tân xác nhận.</td></tr>
-<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Hệ thống vừa tạo đơn ở UC15, UC27, UC33 hoặc UC37 (chênh lệch khi chuyển lớp), và khách chọn trả bằng QR trên ứng dụng hoặc tại quầy.</td></tr>
+<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Hệ thống vừa tạo đơn ở UC15, UC27 hoặc UC33 (chênh lệch khi chuyển lớp), và khách chọn trả bằng QR trên ứng dụng hoặc tại quầy.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Đơn ở trạng thái Chờ thanh toán và còn hạn.<br>2. Người thao tác đã đăng nhập. Lễ tân có quyền <code>payment.qr</code>.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: đơn Đã thanh toán, gói hoặc đăng ký lớp được kích hoạt, biên nhận được phát hành, Học viên nhận thông báo qua email và ứng dụng.<br>2. Thất bại: đơn chuyển Hết hạn, QR bị hủy ở phía dịch vụ thanh toán, chỗ trong lớp được nhả. Hoặc đơn chuyển Chờ đối soát (số tiền không khớp, tiền về trễ khi lớp hết chỗ, tiền về khi đơn đã bị hủy) để xử lý ở UC37, đăng ký kèm theo vẫn hết hạn và nhả chỗ như bình thường.<br>3. Trả trùng: đơn đã thanh toán giữ nguyên, giao dịch nhận thêm được đánh dấu Trả trùng để xử lý ở UC37.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-3.1, FR-3.2, FR-3.3, FR-3.4, FR-3.5, FR-3.6, FR-3.7, BR-3, BR-4, BR-11, NFR-2, NFR-12, NFR-15, NFR-20</td></tr>
@@ -3157,7 +3157,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Lễ tân (quyền <code>payment.cash</code>), Quản lý</td></tr>
 <tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân nhận tiền mặt tại quầy và ghi nhận thanh toán cho một đơn đang chờ. Hệ thống kích hoạt gói hoặc đăng ký và phát hành biên nhận.</td></tr>
-<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách muốn trả tiền mặt tại quầy cho đơn Chờ thanh toán tạo ở UC15, UC27, UC33 hoặc UC37.</td></tr>
+<tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Khách muốn trả tiền mặt tại quầy cho đơn Chờ thanh toán tạo ở UC15, UC27 hoặc UC33.</td></tr>
 <tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Lễ tân đã đăng nhập và có quyền <code>payment.cash</code>, hoặc Quản lý đã đăng nhập.<br>2. Đơn ở trạng thái Chờ thanh toán và còn hạn.</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: đơn Đã thanh toán, phương thức Tiền mặt, người thu là người thao tác. Gói hoặc đăng ký được kích hoạt, biên nhận được phát hành. Thao tác được ghi nhật ký.<br>2. Thất bại: đơn giữ nguyên trạng thái, không có khoản thu nào được ghi nhận.</td></tr>
 <tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-3.3, FR-3.6, FR-3.7, FR-3.11, BR-11, NFR-2</td></tr>
@@ -3207,76 +3207,65 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 
 <a id="sec-2-6-38"></a>
 
-### 2.6.38 UC37 – Xử lý thanh toán cần xử lý và hoàn tiền
+### 2.6.38 UC37 – Đối soát và ghi nhận hoàn tiền
 
 <table style="width:100%;border-collapse:collapse">
 <colgroup><col style="width:20%"><col style="width:12%"><col style="width:34%"><col style="width:34%"></colgroup>
 <tr><th colspan="4" style="text-align:center">ĐẶC TẢ USE CASE</th></tr>
 <tr><th style="text-align:left">Mã use case</th><td colspan="3">UC37</td></tr>
-<tr><th style="text-align:left">Tên use case</th><td colspan="3">Xử lý thanh toán cần xử lý và hoàn tiền</td></tr>
+<tr><th style="text-align:left">Tên use case</th><td colspan="3">Đối soát và ghi nhận hoàn tiền</td></tr>
 <tr><th style="text-align:left">Người viết</th><td colspan="3">……………</td></tr>
 <tr><th style="text-align:left">Ngày viết</th><td>30/11/2026</td><th style="text-align:right">Độ ưu tiên</th><td>Must Have</td></tr>
 <tr><th style="text-align:left">Tác nhân</th><td colspan="3">Lễ tân (quyền <code>payment.resolve</code>, <code>refund.record</code>), Quản lý</td></tr>
-<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân hoặc Quản lý xử lý các mục cần xử lý (đơn Chờ đối soát và giao dịch Trả trùng) theo đúng phương án áp dụng cho từng loại mục. Đồng thời ghi nhận hoàn tiền cho đăng ký Chờ hoàn tiền (trung tâm hủy lớp hoặc Học viên hủy lớp đã thanh toán trước mốc cấu hình <code>policy.member_cancel_refund_hours</code>, mặc định 24 giờ) và tra cứu lịch sử hoàn tiền (<code>GET /api/refunds</code>).</td></tr>
+<tr><th style="text-align:left">Tóm tắt</th><td colspan="3">Lễ tân hoặc Quản lý kiểm tra khoản tiền bất thường và ghi nhận số tiền thực tế đã hoàn cho khách ngoài hệ thống.</td></tr>
 <tr><th style="text-align:left">Sự kiện kích hoạt</th><td colspan="3">Hệ thống thông báo có đơn Chờ đối soát hoặc giao dịch Trả trùng, có đăng ký Chờ hoàn tiền (từ UC28 hoặc UC33), hoặc nhân sự mở lịch sử hoàn tiền.</td></tr>
-<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người thao tác đã đăng nhập. Lễ tân có quyền <code>payment.resolve</code> để xử lý mục cần xử lý, có quyền <code>refund.record</code> để ghi nhận hoàn tiền hoặc xem lịch sử hoàn tiền.<br>2. Khi xử lý một mục cần xử lý hoặc ghi nhận hoàn tiền, phải có ít nhất một mục tồn tương ứng (riêng tra cứu lịch sử hoàn tiền không yêu cầu còn mục tồn và được phép trả danh sách rỗng).</td></tr>
+<tr><th style="text-align:left">Tiền điều kiện</th><td colspan="3">1. Người thao tác đã đăng nhập. Lễ tân cần <code>payment.resolve</code> hoặc <code>refund.record</code> để xem danh sách. Chỉ <code>refund.record</code> cho phép Lễ tân ghi nhận và tra cứu lịch sử hoàn tiền.<br>2. Khi xử lý một mục cần xử lý hoặc ghi nhận hoàn tiền, phải có ít nhất một mục tồn tương ứng (riêng tra cứu lịch sử hoàn tiền không yêu cầu còn mục tồn và được phép trả danh sách rỗng).</td></tr>
 <tr><th style="text-align:left">Hậu điều kiện</th><td colspan="3">1. Thành công: đơn Chờ đối soát chuyển Đã xử lý, giao dịch Trả trùng được đánh dấu đã xử lý, hoặc đăng ký Chờ hoàn tiền chuyển Đã hoàn. Kèm cách xử lý, số tiền, mã tham chiếu (nếu hoàn tiền) và người xử lý. Thao tác được ghi nhật ký.<br>2. Thất bại: đơn, giao dịch hoặc đăng ký giữ nguyên trạng thái, không có bản ghi hoàn tiền hay đăng ký mới nào được tạo.</td></tr>
-<tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-3.6, FR-3.7, FR-3.10, BR-2, BR-5, BR-6, BR-9, BR-10, BR-11, BR-14</td></tr>
+<tr><th style="text-align:left">Yêu cầu liên quan</th><td colspan="3">FR-3.6, FR-3.10, BR-5, BR-6</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thanh toán &gt; Đối soát&quot;.</td><td>Hiển thị hai thẻ &quot;Chờ đối soát&quot; và &quot;Chờ hoàn tiền&quot;. Thẻ &quot;Chờ đối soát&quot; gồm đơn Chờ đối soát và giao dịch Trả trùng. Mỗi dòng gồm mã đơn, thành viên, Email/SĐT, loại đơn (gói hoặc lớp), số tiền đã nhận, lý do (lớp hết chỗ, đơn đã hủy, số tiền không khớp, trả trùng), thời điểm. Cũ nhất xếp trước.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một mục ở thẻ &quot;Chờ đối soát&quot;.</td><td>Hiển thị thông tin khách, đơn, giao dịch (mã giao dịch, số tiền, thời điểm) và lý do. Hiển thị các cách xử lý áp dụng được cho mục đó. &quot;Chấp nhận và hoàn tất&quot; chỉ có cho đơn Chờ đối soát. &quot;Chuyển lớp&quot; chỉ có cho đơn lớp Chờ đối soát. &quot;Hoàn tiền&quot; có cho mọi mục.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Liên hệ khách ngoài hệ thống, thống nhất phương án hoàn tiền và chọn &quot;Hoàn tiền&quot;.</td><td>Kiểm tra người thao tác có quyền <code>refund.record</code>. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đủ điều kiện hoàn của mục — bằng khoản thực nhận hợp lệ, áp trần giá lớp đích nếu đã chuyển lớp theo BR-6), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn &quot;Lưu&quot;.</td><td>Kiểm tra số tiền hoàn bằng toàn bộ số tiền đủ điều kiện hoàn của mục, các dữ liệu khác theo bảng dữ liệu đầu vào và mục vẫn chưa được xử lý.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thanh toán &gt; Đối soát&quot;.</td><td>Hiển thị danh sách đơn Chờ đối soát, giao dịch Trả trùng và đăng ký Chờ hoàn tiền, kèm mã tham chiếu, thành viên, số tiền và lý do.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một đơn Chờ đối soát hoặc giao dịch Trả trùng.</td><td>Hiển thị số phải thu theo đơn, số đã nhận và phần chênh lệch nếu đơn lệch tiền. Thao tác duy nhất là ghi nhận đã hoàn tiền.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Liên hệ khách và chọn &quot;Ghi nhận đã hoàn tiền&quot;.</td><td>Kiểm tra người thao tác có quyền <code>refund.record</code>. Hiển thị biểu mẫu Số tiền hoàn (mặc định bằng số tiền đủ điều kiện hoàn của mục — bằng khoản thực nhận hợp lệ, áp trần giá lớp đích nếu đã chuyển lớp theo BR-6), Ngày chuyển khoản, Mã tham chiếu, Ghi chú.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Sau khi chuyển khoản cho khách bằng tài khoản của trung tâm, nhập thông tin và chọn &quot;Xác nhận đã hoàn tiền&quot;.</td><td>Kiểm tra số tiền hoàn bằng toàn bộ số tiền đủ điều kiện hoàn của mục, các dữ liệu khác theo bảng dữ liệu đầu vào và mục vẫn chưa được xử lý.</td></tr>
 <tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Tạo bản ghi hoàn tiền. Đơn Chờ đối soát chuyển Đã xử lý, hoặc giao dịch Trả trùng được đánh dấu đã xử lý, kèm cách xử lý Hoàn tiền, số tiền, mã tham chiếu, người xử lý.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Ghi nhật ký &quot;Xử lý đơn Chờ đối soát&quot; và &quot;Ghi nhận hoàn tiền&quot;. Cập nhật danh sách và báo &quot;Đã xử lý&quot;.</td></tr>
+<tr><td style="text-align:center"><b>6</b></td><td colspan="2"></td><td>Ghi nhật ký hoàn tiền kèm mã tham chiếu và cập nhật danh sách.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Người thao tác có quyền <code>refund.record</code> (hoặc Quản lý) mở danh sách &quot;Lịch sử hoàn tiền&quot; (<code>GET /api/refunds</code>) và lọc theo khoảng ngày hoặc loại nguồn (<code>ORDER</code>, <code>PAYMENT</code>, <code>ENROLLMENT</code>).</td><td>Hiển thị danh sách phân trang các khoản đã hoàn gồm loại nguồn, mã đơn/tên lớp, thành viên, số tiền hoàn, ngày chuyển khoản, mã tham chiếu, ghi chú và người ghi nhận. Use case kết thúc.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2">Quản lý mở &quot;Tài chính &gt; Đối soát&quot;.</td><td>Không kiểm tra quyền <code>payment.resolve</code> và <code>refund.record</code>. Quay lại bước 2 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Trên màn hình &quot;Đối soát&quot;, người thao tác chọn một đăng ký ở thẻ &quot;Chờ hoàn tiền&quot; (lớp bị trung tâm hủy hoặc Học viên hủy trước mốc cấu hình <code>policy.member_cancel_refund_hours</code>, mặc định 24 giờ theo BR-5).</td><td>Kiểm tra quyền <code>refund.record</code>. Hiển thị lớp, số tiền đủ điều kiện hoàn và biểu mẫu như bước 3. Quay lại bước 4 của luồng cơ bản. Khi lưu, tạo bản ghi hoàn tiền, đăng ký chuyển Đã hoàn và ghi nhật ký &quot;Ghi nhận hoàn tiền&quot;.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi xử lý một đơn lớp Chờ đối soát, khách vẫn muốn học lớp của đơn. Người thao tác chọn &quot;Chấp nhận và hoàn tất&quot;.</td><td>Kiểm tra quyền <code>payment.resolve</code>. Kiểm tra lại lớp vẫn Mở đăng ký và còn chỗ (BR-14), không trùng giờ (BR-2), không trùng môn (BR-9) với các lớp khác của khách. Trong một giao dịch, giữ một chỗ và tạo đăng ký Đã đăng ký ở lớp đó. Đơn chuyển Đã xử lý kèm cách xử lý Chấp nhận, số tiền thực nhận và người xử lý. Phát hành biên nhận (UC38), gửi thông báo thanh toán thành công cho Học viên qua email và ứng dụng. Quay lại bước 6 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2">Khi xử lý một đơn mua gói Chờ đối soát, khách vẫn muốn dùng gói. Người thao tác chọn &quot;Chấp nhận và hoàn tất&quot;.</td><td>Kiểm tra quyền <code>payment.resolve</code>. Tính lại ngày bắt đầu và ngày hết hạn theo chuỗi gói của Học viên lúc xử lý, không kiểm tra lại trần cấu hình (FR-3.6). Gói chuyển từ Đã hủy sang Đang hiệu lực hoặc Chờ hiệu lực. Đơn chuyển Đã xử lý kèm cách xử lý Chấp nhận, số tiền thực nhận và người xử lý. Phát hành biên nhận (UC38), gửi thông báo thanh toán thành công cho Học viên qua email và ứng dụng. Quay lại bước 6 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi xử lý một đơn lớp Chờ đối soát, khách muốn học lớp khác. Người thao tác chọn &quot;Chuyển lớp&quot; và chọn một lớp còn chỗ.</td><td>Kiểm tra quyền <code>payment.resolve</code>. Kiểm tra lớp đang Mở đăng ký, còn chỗ (BR-14), không trùng giờ (BR-2), không trùng môn (BR-9). Lớp mới giá bằng hoặc thấp hơn số tiền đã nhận thì giữ chỗ, tạo đăng ký Đã đăng ký ở lớp mới, không hoàn chênh. Giá cao hơn thì giữ chỗ và tạo đơn chênh lệch có hạn theo cấu hình (<code>payment.order_expiry_minutes</code>, mặc định 15 phút), khách trả qua UC35 hoặc UC36. Đơn Chờ đối soát chuyển Đã xử lý kèm cách xử lý Chuyển lớp và người xử lý khi đăng ký ở lớp mới Đã đăng ký. Đăng ký cũ giữ Hết hạn hoặc Đã hủy. Quay lại bước 6 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
-<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Lễ tân không có quyền <code>payment.resolve</code> mở một mục ở thẻ &quot;Chờ đối soát&quot;.</td><td>Nút &quot;Chấp nhận và hoàn tất&quot; và &quot;Chuyển lớp&quot; bị ẩn, gọi trực tiếp API thì nhận lỗi 403. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Lễ tân không có quyền <code>refund.record</code> mở một mục cần xử lý hoặc một đăng ký Chờ hoàn tiền.</td><td>Nút &quot;Hoàn tiền&quot; bị ẩn, gọi trực tiếp API thì nhận lỗi 403. Lễ tân chọn cách khác (nếu có <code>payment.resolve</code>) hoặc chuyển cho Quản lý xử lý. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi chấp nhận và hoàn tất một đơn lớp, lớp không còn Mở đăng ký, đã hết chỗ, hoặc trùng giờ hay trùng môn với lớp khác của khách. Báo lý do cụ thể, không tạo đăng ký, đơn giữ Chờ đối soát. Người thao tác chọn &quot;Chuyển lớp&quot; hoặc &quot;Hoàn tiền&quot;. Quay lại bước 3 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2">Khi chọn &quot;Chuyển lớp&quot;, người thao tác chọn lớp hết chỗ, trùng giờ hoặc trùng môn với lớp khác của khách.</td><td>Báo lý do cụ thể và không chuyển. Người thao tác chọn lớp khác hoặc chọn &quot;Hoàn tiền&quot;. Quay lại bước 3 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>5</b></td><td colspan="2"></td><td>Khi chuyển sang lớp đắt hơn, đơn chênh lệch hết hạn mà chưa trả. Đơn chênh lệch chuyển Hết hạn, nhả chỗ ở lớp mới. Đơn Chờ đối soát giữ nguyên. Quay lại bước 2 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>6</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác bỏ trống mã tham chiếu.</td><td>Báo &quot;Vui lòng nhập mã tham chiếu chuyển khoản&quot; tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>7</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác nhập số tiền hoàn khác toàn bộ số tiền đã nhận, hoặc ngày chuyển khoản ở tương lai.</td><td>Báo lỗi tại trường đó nếu số tiền hoàn không bằng toàn bộ số tiền thực nhận hoặc ngày chuyển khoản ở tương lai; không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
-<tr><td style="text-align:center"><b>8</b></td><td colspan="2"></td><td>Khi lưu, mục đã được người khác xử lý trong lúc đang nhập. Báo &quot;Mục này đã được xử lý&quot; kèm người xử lý, không tạo bản ghi hoàn tiền. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>1</b></td><td colspan="2">Lễ tân không có quyền <code>refund.record</code> mở một mục cần xử lý hoặc một đăng ký Chờ hoàn tiền.</td><td>Ẩn nút ghi nhận hoàn tiền. API ghi nhận hoàn tiền trả về lỗi 403 nếu gọi trực tiếp. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác bỏ trống mã tham chiếu.</td><td>Báo &quot;Vui lòng nhập mã tham chiếu chuyển khoản&quot; tại trường đó, không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Khi ghi nhận hoàn tiền, người thao tác nhập số tiền hoàn khác toàn bộ số tiền đã nhận, hoặc ngày chuyển khoản ở tương lai.</td><td>Báo lỗi tại trường đó nếu số tiền hoàn không bằng toàn bộ số tiền thực nhận hoặc ngày chuyển khoản ở tương lai; không lưu. Quay lại bước 4 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi lưu, mục đã được người khác xử lý trong lúc đang nhập. Báo &quot;Mục này đã được xử lý&quot; kèm người xử lý, không tạo bản ghi hoàn tiền. Use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Mục cần xử lý gồm đơn Chờ đối soát (lớp hết chỗ khi tiền về trễ, đơn đã bị hủy, số tiền không khớp) và giao dịch Trả trùng (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R2</td><td colspan="3">Phạm vi phương án theo loại mục (FR-3.6): đơn gói Chờ đối soát chọn Chấp nhận và hoàn tất (nếu đủ điều kiện) hoặc Hoàn tiền; đơn lớp Chờ đối soát có thêm phương án Chuyển lớp; giao dịch Trả trùng chỉ chọn Hoàn tiền khoản thừa (giữ nguyên đơn gốc); đăng ký Chờ hoàn tiền chỉ ghi nhận Hoàn tiền.</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Chấp nhận đơn lớp phải kiểm tra lại lớp còn chỗ (BR-14), BR-2 và BR-9. Chấp nhận đơn gói thì tính lại ngày theo chuỗi gói lúc xử lý, không kiểm tra lại trần cấu hình (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R4</td><td colspan="3">Chuyển lớp từ đơn Chờ đối soát áp quy tắc chênh lệch giá như BR-6. Mỗi khoản thanh toán gắn với đúng một đơn, không có số dư (BR-11).</td></tr>
-<tr><td style="text-align:center">R5</td><td colspan="3">Hoàn tiền áp dụng cho: trung tâm hủy lớp (BR-6), Học viên/nhân sự hủy đăng ký lớp đã thanh toán trước mốc <code>policy.member_cancel_refund_hours</code> (BR-5), hoặc đơn ở trạng thái Chờ đối soát / giao dịch Trả trùng (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R6</td><td colspan="3">Hoàn tiền thực hiện ngoài hệ thống bằng chuyển khoản. Hệ thống chỉ ghi nhận, không tự chuyển tiền (FR-3.10). Mã tham chiếu chuyển khoản bắt buộc khi ghi nhận hoàn tiền.</td></tr>
-<tr><td style="text-align:center">R7</td><td colspan="3">Mỗi mục chỉ được kết thúc bằng một phương án. Khi chọn hoàn tiền, ghi nhận toàn bộ số tiền đủ điều kiện hoàn của mục (bằng khoản thực nhận hợp lệ; riêng đăng ký đã chuyển lớp áp trần theo giá lớp đích BR-6, không hoàn cho lớp miễn phí 0đ); không ghi nhận hoàn một phần.</td></tr>
-<tr><td style="text-align:center">R8</td><td colspan="3">Xử lý mục cần xử lý và ghi nhận hoàn tiền luôn được ghi nhật ký kèm kết quả và mã tham chiếu (FR-3.6).</td></tr>
-<tr><td style="text-align:center">R9</td><td colspan="3">Lễ tân cần <code>payment.resolve</code> để xử lý mục cần xử lý và <code>refund.record</code> để ghi nhận hoàn tiền. Thiếu quyền thì nút bị ẩn và API trả lỗi 403. Quản lý không cần hai quyền này.</td></tr>
-<tr><td style="text-align:center">R10</td><td colspan="3">Đăng ký Chờ xử lý (quá thời hạn chọn cấu hình <code>class.cancel_choice_deadline_days</code>, mặc định 7 ngày, chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.</td></tr>
+<tr><td style="text-align:center">R2</td><td colspan="3">Đơn Chờ đối soát và giao dịch Trả trùng chỉ được hoàn tiền (FR-3.6). Không kích hoạt gói, tạo đăng ký, chuyển lớp hay tạo đơn chênh lệch từ màn hình này.</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Hoàn tiền áp dụng cho: trung tâm hủy lớp (BR-6), Học viên/nhân sự hủy đăng ký lớp đã thanh toán trước mốc <code>policy.member_cancel_refund_hours</code> (BR-5), hoặc đơn ở trạng thái Chờ đối soát / giao dịch Trả trùng (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R4</td><td colspan="3">Hoàn tiền thực hiện ngoài hệ thống bằng chuyển khoản. Hệ thống chỉ ghi nhận, không tự chuyển tiền (FR-3.10). Mã tham chiếu chuyển khoản bắt buộc khi ghi nhận hoàn tiền.</td></tr>
+<tr><td style="text-align:center">R5</td><td colspan="3">Mỗi mục chỉ được kết thúc bằng một phương án. Khi chọn hoàn tiền, ghi nhận toàn bộ số tiền đủ điều kiện hoàn của mục (bằng khoản thực nhận hợp lệ; riêng đăng ký đã chuyển lớp áp trần theo giá lớp đích BR-6, không hoàn cho lớp miễn phí 0đ); không ghi nhận hoàn một phần.</td></tr>
+<tr><td style="text-align:center">R6</td><td colspan="3">Xử lý mục cần xử lý và ghi nhận hoàn tiền luôn được ghi nhật ký kèm kết quả và mã tham chiếu (FR-3.6).</td></tr>
+<tr><td style="text-align:center">R7</td><td colspan="3">Lễ tân chỉ có quyền <code>payment.resolve</code> được xem danh sách nhưng không được ghi nhận hoàn tiền.</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Đăng ký Chờ xử lý (quá thời hạn chọn cấu hình <code>class.cancel_choice_deadline_days</code>, mặc định 7 ngày, chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.</td></tr>
 </table>
 
 <a id="table-2-80"></a>
 
-*Bảng 2-80: Đặc tả use case UC37 Xử lý thanh toán cần xử lý và hoàn tiền*
+*Bảng 2-80: Đặc tả use case UC37 Đối soát và ghi nhận hoàn tiền*
 
 | STT | Trường dữ liệu | Mô tả | Bắt buộc | Điều kiện hợp lệ | Ví dụ |
 |:-:|---|---|:-:|---|---|
-| 1 | Cách xử lý |  | Có | Chấp nhận và hoàn tất (chỉ đơn Chờ đối soát), Chuyển lớp (chỉ đơn lớp Chờ đối soát), hoặc Hoàn tiền | Hoàn tiền |
-| 2 | Lớp chuyển đến |  | Có nếu chọn Chuyển lớp | Lớp Mở đăng ký, còn chỗ, không trùng giờ, không trùng môn | Bơi cơ bản 12 buổi – lớp tối 3-5-7 |
-| 3 | Số tiền hoàn |  | Có nếu chọn Hoàn tiền | Theo quy tắc Tiền, bằng toàn bộ số tiền đủ điều kiện hoàn của mục (áp trần giá lớp đích nếu là đăng ký chuyển lớp theo BR-6) | 1.200.000 ₫ |
-| 4 | Ngày chuyển khoản |  | Có nếu chọn Hoàn tiền | dd/mm/yyyy, không ở tương lai | 30/11/2026 |
-| 5 | Mã tham chiếu | Mã giao dịch chuyển khoản hoàn tiền | Có nếu chọn Hoàn tiền | 1–50 ký tự, chữ và số | FT26334XYZ789 |
-| 6 | Ghi chú |  | Không | Tối đa 2.000 ký tự | Đã gọi điện xác nhận với khách |
+| 1 | Số tiền hoàn | Chỉ đọc | Có | Toàn bộ số tiền đủ điều kiện hoàn theo loại mục, áp trần BR-6 đối với đăng ký đã chuyển lớp | 450.000 ₫ |
+| 2 | Ngày chuyển khoản |  | Có | dd/mm/yyyy, không ở tương lai | 30/11/2026 |
+| 3 | Mã tham chiếu | Mã giao dịch chuyển khoản hoàn tiền | Có | 1–50 ký tự, chữ và số | FT26334XYZ789 |
+| 4 | Ghi chú |  | Không | Tối đa 2.000 ký tự | Đã gọi điện xác nhận với khách |
 
 <a id="table-2-81"></a>
 
-*Bảng 2-81: Dữ liệu đầu vào UC37 Xử lý thanh toán cần xử lý và hoàn tiền*
+*Bảng 2-81: Dữ liệu đầu vào UC37 Đối soát và ghi nhận hoàn tiền*
 
 
 <a id="sec-2-6-39"></a>
@@ -4218,7 +4207,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | | `payment.qr` | Tạo QR tại quầy | L | Bật |
 | | `receipt.print` | In hoặc xuất biên nhận | L | Bật |
 | | `receipt.void` | Hủy hoặc điều chỉnh biên nhận (cần `receipt.print`) | L | Tắt |
-| | `payment.resolve` | Xử lý đơn "Chờ đối soát" | L | Bật |
+| | `payment.resolve` | Xem danh sách đối soát | L | Bật |
 | | `refund.record` | Ghi nhận hoàn tiền | L | Tắt |
 | Đào tạo | `attendance.own` | Điểm danh, ghi kết quả lớp mình | C | Lõi |
 | | `attendance.on_behalf` | Điểm danh hộ | L | Bật |
@@ -4253,7 +4242,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Lớp | `Nháp → Mở đăng ký → Đang diễn ra → Kết thúc`, hoặc `Mở đăng ký → Đã hủy`. Lớp `Nháp` xóa được |
 | Buổi học | Đã lên lịch → Hoàn thành hoặc Đã hủy. Loại buổi độc lập với trạng thái. Dời giữ nguyên buổi. Hủy và xếp bù giữ lịch sử buổi đã hủy, tạo buổi mới liên kết và tính lại ngày lớp trong cùng giao dịch |
 | Đăng ký lớp | Lớp có phí: `Chờ thanh toán → Đã đăng ký`, hoặc `Chờ thanh toán → Hết hạn`, hoặc `→ Đã hủy` (Học viên hủy đơn chưa trả). Lớp miễn phí (0đ): tạo thẳng `Đã đăng ký` không qua đơn thanh toán. Hủy trước khai giảng: sát giờ hơn mốc cấu hình `policy.member_cancel_refund_hours` (mặc định 24 giờ) hoặc lớp miễn phí 0đ chuyển `Đã đăng ký → Đã hủy` (không hoàn tiền); trước mốc cấu hình với lớp có phí chuyển `Đã đăng ký → Chờ hoàn tiền → Đã hoàn`. Tiền về trễ cho đơn hết hạn chỉ khôi phục `Hết hạn → Đã đăng ký` khi số tiền khớp và thỏa toàn bộ điều kiện FR-3.6(a) (đăng ký `Đã hủy` không được khôi phục). Khi trung tâm hủy lớp: lớp miễn phí chuyển `Đã đăng ký → Đã hủy` (không hoàn); lớp có phí chuyển `Đã đăng ký → Chờ chọn → Đã chuyển lớp` hoặc `Chờ chọn → Chờ hoàn tiền → Đã hoàn`. Quá thời hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định 7 ngày): `Chờ chọn → Chờ xử lý`, sau đó Quản lý quyết định: `Chờ xử lý → Chờ hoàn tiền` hoặc `Chờ xử lý → Đã chuyển lớp` |
-| Đơn thanh toán | `Chờ thanh toán → Đã thanh toán`, hoặc `→ Hết hạn`, hoặc `→ Đã hủy`. Tiền về trễ: `Hết hạn → Đã thanh toán` (đơn gói thành viên, hoặc đơn lớp thỏa toàn bộ điều kiện FR-3.6(a), với đơn chênh lệch còn yêu cầu đăng ký nguồn đang `Chờ chọn`/`Chờ xử lý`) hoặc `Hết hạn → Chờ đối soát → Đã xử lý` (khi không đủ điều kiện). Số tiền nhận không khớp đơn: `Chờ thanh toán → Chờ đối soát`. Tiền về cho đơn đã hủy: `Đã hủy → Chờ đối soát` (đăng ký đã hủy giữ nguyên `Đã hủy`). Mục cần xử lý được giải quyết: `Chờ đối soát → Đã xử lý` (chấp nhận, chuyển lớp hoặc hoàn tiền). Giao dịch trả trùng không đổi trạng thái đơn, chỉ đánh dấu giao dịch "Trả trùng" |
+| Đơn thanh toán | `Chờ thanh toán → Đã thanh toán`, hoặc `→ Hết hạn`, hoặc `→ Đã hủy`. Tiền về trễ: `Hết hạn → Đã thanh toán` (đơn gói thành viên, hoặc đơn lớp thỏa toàn bộ điều kiện FR-3.6(a), với đơn chênh lệch còn yêu cầu đăng ký nguồn đang `Chờ chọn`/`Chờ xử lý`) hoặc `Hết hạn → Chờ đối soát → Đã xử lý` (khi không đủ điều kiện). Số tiền nhận không khớp đơn: `Chờ thanh toán → Chờ đối soát`. Tiền về cho đơn đã hủy: `Đã hủy → Chờ đối soát` (đăng ký đã hủy giữ nguyên `Đã hủy`). Mục cần xử lý được giải quyết: `Chờ đối soát → Đã xử lý` (chỉ ghi nhận hoàn tiền). Giao dịch trả trùng không đổi trạng thái đơn, chỉ đánh dấu giao dịch "Trả trùng" |
 | Phòng | `Hoạt động ⇄ Ngừng sử dụng` |
 | Chặn phòng | `Có hiệu lực → Đã hủy` |
 | Phiếu hỗ trợ | `Mới → Đang xử lý → Đã xong` (cho phép `Mới → Đã xong` trực tiếp khi đã có ít nhất một phản hồi) |
@@ -4541,7 +4530,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (43 bảng, 7 ph
 | Tài khoản và phân quyền | `User`, `MemberProfile`, `CoachProfile` | Tài khoản, hồ sơ Học viên (kèm khai báo sức khỏe), hồ sơ Huấn luyện viên |
 | | `Role`, `Permission`, `RolePermission` | Vai trò, danh mục quyền (vai trò được phép, quyền lõi, quyền cha), quyền đang bật |
 | | `OtpCode`, `RefreshToken` | Mã OTP, phiên đăng nhập |
-| Danh mục | `Sport`, `Course`, `CoachSport` | Môn học, khóa học và danh sách môn dạy thay được gán cho từng Huấn luyện viên |
+| Danh mục | `Sport`, `Course`, `CoachSport` | Môn học, khóa học và danh sách môn dạy chính và dạy thay được gán cho từng Huấn luyện viên |
 | | `Room`, `RoomSport`, `Equipment`, `RoomEquipment` | Phòng (kèm danh sách ảnh), môn phù hợp của phòng, danh mục thiết bị, thiết bị theo phòng |
 | Lịch | `Class`, `Session` | Lớp, buổi thường, bổ sung hoặc học bù. Buổi học bù tham chiếu buổi gốc đã hủy |
 | | `RoomClosure`, `HolidayClosure` | Chặn phòng, ngày nghỉ. Giờ mở cửa lưu trong `SystemSetting` |
@@ -4707,57 +4696,53 @@ Các chi tiết dưới đây SRS chưa quy định, được chọn khi đặc 
 | 122 | UC35, UC36 | Giao dịch Trả trùng được thông báo cho Quản lý và Lễ tân qua ứng dụng như sự kiện "Có đơn Chờ đối soát". |
 | 123 | UC35, UC37 | Giao dịch đến cho đơn không còn ở trạng thái Chờ thanh toán, Hết hạn hay Đã hủy (ví dụ đơn đang Chờ đối soát hoặc Đã xử lý) cũng được đánh dấu Trả trùng và xử lý ở UC37. |
 | 124 | UC36 | Ghi chú khi thu tiền mặt tối đa 150 ký tự. |
-| 125 | UC37 | Hoàn tiền cho một mục cần xử lý cần quyền `refund.record`. Lễ tân chỉ có `payment.resolve` thì chỉ chọn được "Chấp nhận và hoàn tất" hoặc "Chuyển lớp". |
-| 126 | UC37 | Chuyển lớp từ đơn Chờ đối soát áp quy tắc chênh lệch giá như BR-6. Lớp đắt hơn thì tạo đơn chênh lệch. Đơn Chờ đối soát chỉ chuyển Đã xử lý khi đăng ký ở lớp mới thành Đã đăng ký. Đơn chênh lệch hết hạn thì đơn Chờ đối soát giữ nguyên. |
-| 127 | UC37 | "Chấp nhận và hoàn tất" đơn lớp tạo một đăng ký Đã đăng ký mới, vì đăng ký cũ có thể đang Hết hạn hoặc Đã hủy. Lớp phải còn Mở đăng ký và còn chỗ. |
-| 128 | UC37 | Chấp nhận đơn có số tiền không khớp thì ghi số tiền thực nhận. Phần chênh do nhân viên thống nhất với khách ngoài hệ thống. |
-| 129 | UC37 | "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần cấu hình, giống trường hợp tiền về trễ tự hoàn tất. |
-| 130 | UC37 | Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi. |
-| 131 | UC37 | Số tiền hoàn bằng toàn bộ số tiền đủ điều kiện theo loại mục (áp dụng trần BR-6 với đăng ký đã chuyển lớp nếu có); không hoàn một phần. Ngày chuyển khoản không được ở tương lai. |
-| 132 | UC37 | Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số. |
-| 133 | UC37 | Ghi nhận hoàn tiền không gửi thông báo cho Học viên. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công. |
-| 134 | UC38 | Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng. |
-| 135 | UC38 | Bản in và PDF biên nhận dùng khổ A5. |
-| 136 | UC38 | Điều chỉnh biên nhận chỉ đổi thông tin hiển thị (họ tên người nộp, diễn giải nội dung). Số tiền và phương thức không điều chỉnh. |
-| 137 | UC38 | Hủy biên nhận không tự đổi trạng thái đơn, gói hay đăng ký. Biên nhận gốc mang nhãn "Đã có bản hủy". |
-| 138 | UC38 | Học viên chỉ có "Tải PDF", không có "In". |
-| 139 | UC39 | Các thẻ số liệu trên màn hình tổng quan là đề xuất, SRS chỉ yêu cầu "dạng thẻ số liệu". |
-| 140 | UC39 | Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày. |
-| 141 | UC39 | Doanh thu tính theo ngày thanh toán của khoản đã công nhận, gồm đơn Đã xử lý theo phương án Chấp nhận/Chuyển lớp đã hoàn tất. Chỉ khoản hoàn của doanh thu đã công nhận trừ vào ngày ghi nhận hoàn; hoàn trả trùng/chưa công nhận không ảnh hưởng doanh thu thuần. |
-| 142 | UC39 | Tỷ lệ lấp đầy = số người `ENROLLED` kể cả lớp miễn phí / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt. |
-| 143 | UC39 | "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người `ENROLLED` (kể cả lớp miễn phí) dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê. |
-| 144 | UC39 | Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp. |
-| 145 | UC39 | Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất. |
-| 146 | UC39, UC40 | Xem báo cáo và xem nhật ký không được ghi nhật ký. |
-| 147 | UC40 | Danh sách nhật ký mặc định hiện 7 ngày gần nhất, 5 dòng mỗi trang, mới nhất trước. |
-| 148 | UC41 | Khoảng giá trị hợp lệ của từng cấu hình được hệ thống kiểm tra bắt buộc khi lưu tại UC41; Phụ lục B liệt kê giá trị mặc định. |
-| 149 | UC41 | Cấu hình được sửa theo từng nhóm, có hộp xác nhận giá trị cũ và mới. Hai Quản lý sửa cùng nhóm thì người lưu sau bị từ chối và phải tải lại. |
-| 150 | UC41 | Giờ mở cửa nhập theo 7 dòng từ Thứ Hai đến Chủ nhật, mỗi dòng có Giờ mở, Giờ đóng và ô "Nghỉ". Mỗi ngày chỉ có một khung giờ. |
-| 151 | UC41 | Giờ chốt điểm danh cấu hình dạng HH:mm trong ngày diễn ra buổi (mặc định 23:59). Tác vụ "Chốt điểm danh" chạy mỗi phút và tự chốt buổi ở lần quét đầu tiên sau giờ chốt (với mặc định 23:59 là khoảng 00:00 ngày hôm sau). |
-| 152 | UC42 | Huấn luyện viên mở buổi từ "Lịch dạy", Lễ tân mở từ lịch toàn trung tâm. Danh sách điểm danh có ảnh và mã thành viên. |
-| 153 | UC42 | Lưu nhiều lần trước hạn chốt thì hệ thống giữ người ghi cuối và thời điểm ghi cuối cho từng học viên. Khi chốt buổi, hệ thống lưu Vắng cho học viên chưa đánh dấu, để trống người ghi và lưu thời điểm chốt. Khi Quản lý sửa sau chốt, hệ thống ghi nhận người sửa. |
-| 154 | UC43 | Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo. |
-| 155 | UC43 | Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh. |
-| 156 | UC43 | Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi. |
-| 157 | UC44 | Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Huấn luyện viên phụ trách được xóa mềm kế hoạch khi lớp đang ở trạng thái `Mở đăng ký` hoặc `Đang diễn ra`. |
-| 158 | UC44 | Bài tập AI đã duyệt được áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới lưu lịch sử (`D06`). |
-| 159 | UC44 | Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem. |
-| 160 | UC45 | "Thông tin cơ bản" của học viên gồm họ tên, mã thành viên, giới tính, năm sinh. |
-| 161 | UC45 | Sửa nhận xét trong 24 giờ không gửi thêm thông báo. Xóa nhận xét không ghi nhật ký. |
-| 162 | UC45 | Chỉ Huấn luyện viên phụ trách lớp viết nhận xét. Huấn luyện viên dạy thay không viết. |
-| 163 | UC46 | Tin có hộp xác nhận trước khi gửi vì tin đã gửi không sửa được. |
-| 164 | UC46 | Hạn bài tập về nhà không được trước hôm nay. |
-| 165 | UC47 | Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ). |
-| 166 | UC47 | Buổi chưa điểm danh hiển thị "Chưa điểm danh". Buổi bị hủy có nhãn "Đã hủy". |
-| 167 | UC48 | Lời mời đánh giá gửi một lần qua ứng dụng khi lớp kết thúc. Đây là lần "nhắc một lần" trong FR-4.12, không nhắc thêm. |
-| 168 | UC48 | Học viên chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày. |
-| 169 | UC49 | Lượt gợi ý được tính khi tạo lần gợi ý Đang xử lý. Lần Lỗi được hoàn lượt. Lượt đặt lại lúc 00:00 giờ Việt Nam. |
-| 170 | UC49 | Thời gian chờ Dịch vụ AI tối đa 60 giây. Kết quả sai cấu trúc được xử lý như lỗi. |
-| 171 | UC49 | Mức độ bài tập gồm Dễ, Trung bình, Khó. Yêu cầu thêm tối đa 500 ký tự. |
-| 172 | UC49 | Học viên được chọn chưa đồng ý dùng dữ liệu cho AI, hoặc cả lớp không ai đồng ý, thì không tạo lần gợi ý và không trừ lượt. |
-| 173 | UC49 | Có màn hình "Lịch sử gợi ý" để Huấn luyện viên mở lại các lần gợi ý trước. |
-| 174 | UC50 | Khoảng hợp lệ của từng chỉ số theo bảng dữ liệu của UC50 (ví dụ cân nặng 20–300 kg, mức mỡ nội tạng 1–30). BMI làm tròn 1 chữ số, tỷ lệ eo/hông làm tròn 2 chữ số thập phân. |
-| 175 | UC50 | Chiều cao điền sẵn theo lần đo trước. Ngày đo mặc định là hôm nay, không được ở tương lai. |
+| 125 | UC37 | Quyền `payment.resolve` cho phép xem danh sách đối soát. Lễ tân muốn ghi nhận hoàn tiền phải có `refund.record`. Đơn Chờ đối soát chỉ được hoàn tiền. Quy trình chọn lớp thay thế khi trung tâm hủy lớp thuộc UC33. |
+| 126 | UC37 | Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi. |
+| 127 | UC37 | Số tiền hoàn bằng toàn bộ số tiền đủ điều kiện theo loại mục (áp dụng trần BR-6 với đăng ký đã chuyển lớp nếu có); không hoàn một phần. Ngày chuyển khoản không được ở tương lai. |
+| 128 | UC37 | Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số. |
+| 129 | UC37 | Ghi nhận hoàn tiền không gửi thông báo cho Học viên. |
+| 130 | UC38 | Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng. |
+| 131 | UC38 | Bản in và PDF biên nhận dùng khổ A5. |
+| 132 | UC38 | Điều chỉnh biên nhận chỉ đổi thông tin hiển thị (họ tên người nộp, diễn giải nội dung). Số tiền và phương thức không điều chỉnh. |
+| 133 | UC38 | Hủy biên nhận không tự đổi trạng thái đơn, gói hay đăng ký. Biên nhận gốc mang nhãn "Đã có bản hủy". |
+| 134 | UC38 | Học viên chỉ có "Tải PDF", không có "In". |
+| 135 | UC39 | Các thẻ số liệu trên màn hình tổng quan là đề xuất, SRS chỉ yêu cầu "dạng thẻ số liệu". |
+| 136 | UC39 | Khoảng ngày mặc định từ ngày 1 của tháng hiện tại đến hôm nay. Khoảng tối đa 366 ngày. |
+| 137 | UC39 | Doanh thu tính theo ngày thanh toán của khoản đã công nhận, gồm đơn Đã xử lý theo phương án Chấp nhận/Chuyển lớp đã hoàn tất. Chỉ khoản hoàn của doanh thu đã công nhận trừ vào ngày ghi nhận hoàn; hoàn trả trùng/chưa công nhận không ảnh hưởng doanh thu thuần. |
+| 138 | UC39 | Tỷ lệ lấp đầy = số người `ENROLLED` kể cả lớp miễn phí / sĩ số. Tỷ lệ có mặt = (Có mặt + Đi trễ) / tổng lượt điểm danh đã chốt. |
+| 139 | UC39 | "Lớp ít người" là lớp Mở đăng ký hoặc Đang diễn ra có số người `ENROLLED` (kể cả lớp miễn phí) dưới sĩ số tối thiểu của khóa. Khóa không có sĩ số tối thiểu thì lớp không bị liệt kê. |
+| 140 | UC39 | Huấn luyện viên có quyền `report.class` chỉ xem lớp mình phụ trách. Lễ tân có quyền này xem mọi lớp. |
+| 141 | UC39 | Excel xuất dạng .xlsx, mỗi bảng một trang tính. PDF khổ A4 ngang. Tệp ghi bộ lọc, thời điểm xuất và người xuất. |
+| 142 | UC39, UC40 | Xem báo cáo và xem nhật ký không được ghi nhật ký. |
+| 143 | UC40 | Danh sách nhật ký mặc định hiện 7 ngày gần nhất, 5 dòng mỗi trang, mới nhất trước. |
+| 144 | UC41 | Khoảng giá trị hợp lệ của từng cấu hình được hệ thống kiểm tra bắt buộc khi lưu tại UC41; Phụ lục B liệt kê giá trị mặc định. |
+| 145 | UC41 | Cấu hình được sửa theo từng nhóm, có hộp xác nhận giá trị cũ và mới. Hai Quản lý sửa cùng nhóm thì người lưu sau bị từ chối và phải tải lại. |
+| 146 | UC41 | Giờ mở cửa nhập theo 7 dòng từ Thứ Hai đến Chủ nhật, mỗi dòng có Giờ mở, Giờ đóng và ô "Nghỉ". Mỗi ngày chỉ có một khung giờ. |
+| 147 | UC41 | Giờ chốt điểm danh cấu hình dạng HH:mm trong ngày diễn ra buổi (mặc định 23:59). Tác vụ "Chốt điểm danh" chạy mỗi phút và tự chốt buổi ở lần quét đầu tiên sau giờ chốt (với mặc định 23:59 là khoảng 00:00 ngày hôm sau). |
+| 148 | UC42 | Huấn luyện viên mở buổi từ "Lịch dạy", Lễ tân mở từ lịch toàn trung tâm. Danh sách điểm danh có ảnh và mã thành viên. |
+| 149 | UC42 | Lưu nhiều lần trước hạn chốt thì hệ thống giữ người ghi cuối và thời điểm ghi cuối cho từng học viên. Khi chốt buổi, hệ thống lưu Vắng cho học viên chưa đánh dấu, để trống người ghi và lưu thời điểm chốt. Khi Quản lý sửa sau chốt, hệ thống ghi nhận người sửa. |
+| 150 | UC43 | Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo. |
+| 151 | UC43 | Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh. |
+| 152 | UC43 | Giá trị chỉ số là số không âm, tối đa 2 chữ số thập phân. Mỗi học viên có tối đa 10 chỉ số trong một buổi. |
+| 153 | UC44 | Không đổi được phạm vi (cả lớp hay một học viên) của kế hoạch đã tạo. Huấn luyện viên phụ trách được xóa mềm kế hoạch khi lớp đang ở trạng thái `Mở đăng ký` hoặc `Đang diễn ra`. |
+| 154 | UC44 | Bài tập AI đã duyệt được áp dụng để tạo kế hoạch mới hoặc cập nhật kế hoạch đích thành phiên bản mới lưu lịch sử (`D06`). |
+| 155 | UC44 | Lớp Kết thúc hoặc Đã hủy thì kế hoạch chỉ xem. |
+| 156 | UC45 | "Thông tin cơ bản" của học viên gồm họ tên, mã thành viên, giới tính, năm sinh. |
+| 157 | UC45 | Sửa nhận xét trong 24 giờ không gửi thêm thông báo. Xóa nhận xét không ghi nhật ký. |
+| 158 | UC45 | Chỉ Huấn luyện viên phụ trách lớp viết nhận xét. Huấn luyện viên dạy thay không viết. |
+| 159 | UC46 | Tin có hộp xác nhận trước khi gửi vì tin đã gửi không sửa được. |
+| 160 | UC46 | Hạn bài tập về nhà không được trước hôm nay. |
+| 161 | UC47 | Lớp chia thành Đang học, Sắp học, Đã kết thúc. Lớp chỉ hiện khi Học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ). |
+| 162 | UC47 | Buổi chưa điểm danh hiển thị "Chưa điểm danh". Buổi bị hủy có nhãn "Đã hủy". |
+| 163 | UC48 | Lời mời đánh giá gửi một lần qua ứng dụng khi lớp kết thúc. Đây là lần "nhắc một lần" trong FR-4.12, không nhắc thêm. |
+| 164 | UC48 | Học viên chọn "Để sau" thì không lưu gì và quay lại đánh giá được trong 14 ngày. |
+| 165 | UC49 | Lượt gợi ý được tính khi tạo lần gợi ý Đang xử lý. Lần Lỗi được hoàn lượt. Lượt đặt lại lúc 00:00 giờ Việt Nam. |
+| 166 | UC49 | Thời gian chờ Dịch vụ AI tối đa 60 giây. Kết quả sai cấu trúc được xử lý như lỗi. |
+| 167 | UC49 | Mức độ bài tập gồm Dễ, Trung bình, Khó. Yêu cầu thêm tối đa 500 ký tự. |
+| 168 | UC49 | Học viên được chọn chưa đồng ý dùng dữ liệu cho AI, hoặc cả lớp không ai đồng ý, thì không tạo lần gợi ý và không trừ lượt. |
+| 169 | UC49 | Có màn hình "Lịch sử gợi ý" để Huấn luyện viên mở lại các lần gợi ý trước. |
+| 170 | UC50 | Khoảng hợp lệ của từng chỉ số theo bảng dữ liệu của UC50 (ví dụ cân nặng 20–300 kg, mức mỡ nội tạng 1–30). BMI làm tròn 1 chữ số, tỷ lệ eo/hông làm tròn 2 chữ số thập phân. |
+| 171 | UC50 | Chiều cao điền sẵn theo lần đo trước. Ngày đo mặc định là hôm nay, không được ở tương lai. |
 
 <a id="table-E-1"></a>
 

@@ -32,7 +32,7 @@ Thẻ gói đang hoạt động dùng số đơn gói đã ghi nhận thanh toá
 
 1. Lấy nhánh bằng `git fetch origin` và `git switch feat/manager-workflows`. Nếu đã có nhánh ở máy, cập nhật bằng `git pull --ff-only` sau khi xử lý các thay đổi riêng.
 2. **Chọn đúng cách dựng PostgreSQL 17.** DB mới dùng [schema v1.6](db/v1.6-2026-12-15/schema.sql), sau đó có thể nạp [dữ liệu demo](db/seed-dev.sql). Với DB v1.5 có dữ liệu, sao lưu trước rồi chạy [migration 006](db/migrations/006_v1.5_to_v1.6_manager_workflows.sql). Script bỏ cột giá gợi ý của khóa, giữ học phí đã lưu ở lớp. Nếu script báo nhóm thiết bị chưa nhận diện, đối chiếu từng thiết bị với [8 mã nhóm](../backend/src/SCMS.Domain/Enums/EquipmentCategory.cs), sửa ánh xạ và chạy lại. Xem [ghi chú nâng cấp](db/CHANGELOG.md).
-3. **Sau nâng cấp DB cũ**, vào Quản lý → Nhân sự, sửa từng HLV và gán các bộ môn được dạy thay. BE đọc bảng `coach_sports`, không suy ra môn từ mô tả chuyên môn. Thiếu bước này sẽ khiến HLV hợp lệ trong thực tế bị từ chối khi dạy thay.
+3. **Sau nâng cấp DB cũ**, vào Quản lý → Nhân sự, sửa từng HLV và gán các bộ môn giảng dạy. BE đọc bảng `coach_sports`, không suy ra môn từ mô tả chuyên môn. Thiếu bước này sẽ khiến HLV hợp lệ trong thực tế bị từ chối khi dạy thay.
 4. Khởi động BE và FE theo [README](../README.md). Kiểm tra API tại `http://localhost:5012/openapi/v1.json` và giao diện tại `http://localhost:5173`. Dùng cùng phiên bản của hai phía vì yêu cầu tạo lớp, lưu lịch chặn và dữ liệu nhân sự đã đổi.
 
 ### Phạm vi đã triển khai theo Q01–Q36
@@ -59,6 +59,8 @@ Nhánh cũng gồm [đợt rà SRS S05–S20](https://github.com/tgbaonguyen-dev
 | UC30 · Buổi học | `GET /api/sessions/shared-classes?classId=…` trả danh sách ID lớp có học viên chung. `POST /api/sessions` nhận `classId`, `roomId`, `coachId`, `startsAt`, `endsAt` và `sessionType` là `EXTRA` hoặc `MAKEUP`. Buổi thường do lớp sinh có loại `REGULAR`. Học bù cần `makeupForSessionId`. Muốn hủy kèm bù, gửi `cancelOriginal: true` và lý do trong cùng yêu cầu. Không gọi hủy trước. Xem [xử lý tạo buổi](../backend/src/SCMS.Business/Services/Scheduling/Sessions/SessionService.Create.cs). |
 | G15 · Báo cáo lớp | Cả màn hình và tệp xuất phân biệt `standardSessions` (chuẩn của khóa), `actualSessions` (thực tế, bỏ buổi hủy) và `completedSessions` (đã hoàn thành). |
 
+**Phân công và đối soát.** HLV chính và dạy thay phải có môn của khóa trong `coach_sports`. DB demo cũ cần gán Bóng chuyền cho HLV Minh nếu còn thiếu. Không gỡ môn còn phân công. Danh sách đối soát trả thêm `expectedAmount`. Đã bỏ `POST /api/billing/needs-action/{id}/resolve`. Chỉ ghi nhận hoàn tiền qua `POST /api/refunds` sau khi chuyển tiền ngoài hệ thống. Việc chuyển lớp khi trung tâm hủy lớp vẫn thuộc UC33.
+
 ### Kiểm thử và việc cần làm tiếp
 
 Các bài kiểm tra chính nằm trong [Manager](../e2e/specs/manager-workflows.spec.ts), [thêm và hủy buổi](../e2e/specs/manager-session-write.spec.ts), [xếp lịch](../e2e/specs/class-scheduling.spec.ts) và [hoàn tiền](../e2e/specs/refund-workflows.spec.ts).
@@ -66,7 +68,7 @@ Các bài kiểm tra chính nằm trong [Manager](../e2e/specs/manager-workflows
 - **Các lỗi đã sửa** gồm mất phương án xử lý buổi khi gửi form, mất phòng khi tạo lớp gặp lỗi mạng, tràn ngang tại quầy và sai kiểu hiển thị ở hồ sơ HLV. Đã thử cả trường hợp máy chủ tạo lớp thành công nhưng trình duyệt mất phản hồi. Thử lại mở lớp đã tạo, không gửi thêm yêu cầu tạo trùng.
 - **Đã kiểm tra** BE 399/399 với PostgreSQL 17, lint và build FE, kiểm tra hạ tầng E2E 164/164, SRS 170/170 mã tham chiếu. Đã chạy migration 006 hai lần trên bản sao v1.5 và đối chiếu cột, ràng buộc, chỉ mục với DB tạo mới.
 - **Playwright** dùng DB tạm, email Pickup, PayOS giả lập, tắt tác vụ nền và không gọi Gemini thật. Lượt toàn bộ gồm 357 ca (đã bật ghi cấu hình và quyền trên DB thử), 343 đạt, 2 lỗi do dữ liệu từ bài thử trước và 12 ca hoàn tiền bị bỏ qua. Đã hủy lớp thử sau khi kiểm tra xung đột và chỉ đối chiếu ảnh của đúng hai lớp mẫu. Chạy lại chung đạt 16/16, gồm đủ 13 ca hoàn tiền. Đối chiếu theo tên cho thấy cả 14 ca cần kiểm tra lại đều đạt. Tổng hợp hai lượt có kết quả đạt cho 357/357 ca, chưa có một lượt duy nhất đạt toàn bộ sau hai sửa đổi cuối. Xem [cách chạy E2E](../e2e/README.md).
-- **Trước khi demo**, xác nhận môn dạy thay trên DB của nhóm. Dùng một học viên thử mua nối gói, đăng ký lớp, thu tiền và đối chiếu G15. Sau đó thử chặn phòng có lớp, dời buổi, kiểm tra lịch hai vai trò và thử hủy kèm bù. Khi cần kiểm tra tích hợp ngoài, chạy riêng dịch vụ thật với cấu hình của nhóm. Flow 6 nằm ngoài phạm vi.
+- **Trước khi demo**, xác nhận môn giảng dạy trên DB của nhóm. Dùng một học viên thử mua nối gói, đăng ký lớp, thu tiền và đối chiếu G15. Sau đó thử chặn phòng có lớp, dời buổi, kiểm tra lịch hai vai trò và thử hủy kèm bù. Khi cần kiểm tra tích hợp ngoài, chạy riêng dịch vụ thật với cấu hình của nhóm. Flow 6 nằm ngoài phạm vi.
 
 ---
 
@@ -511,7 +513,7 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 - **Gói thành viên:** theo thời hạn, mua nối tiếp, tổng thời hạn còn lại khi mua theo cấu hình (30–730 ngày, mặc định 180 ngày). Có cộng bù ngày (được vượt trần). Lượt vào chỉ ghi nhận, không chặn.
 - **Khóa học → Lớp → Buổi:** Quản lý soạn khóa (đề cương, số buổi chuẩn, sĩ số tối thiểu). Quản lý nhập học phí khi tạo lớp. Lớp mở từ khóa, sinh buổi đủ số buổi chuẩn, bỏ ngày nghỉ. Chống trùng phòng và trùng Huấn luyện viên ở cơ sở dữ liệu. Sĩ số không vượt sức chứa, phòng phải phù hợp môn. Có dạy thay, đổi Huấn luyện viên, cảnh báo thiếu sĩ số. **Quản lý tự chọn phòng** khi tạo lớp và khi đổi phòng; hệ thống chỉ lọc phòng hợp lệ và kiểm tra xung đột, không tự xếp hay gợi ý phòng.
 - **Đăng ký lớp:** theo cả khóa. Lớp đầy thì hiện "Đã đầy", không có hàng chờ. Cùng môn chỉ một lớp mỗi lúc, không trùng giờ. Học viên hủy được trước buổi đầu, không hoàn tiền.
-- **Thanh toán:** VietQR qua webhook và tiền mặt. Đơn hạn 15 phút, không làm mới. Khoản tiền bất thường (FR-3.6): tiền về trễ thì tự hoàn tất nếu còn chỗ; lớp hết chỗ, đơn đã hủy hoặc lệch tiền thì chuyển "Cần xử lý"; trả trùng thì đánh dấu. Nhân viên xử lý bằng chấp nhận, chuyển lớp hoặc hoàn tiền ngoài hệ thống. Gọi là **biên nhận thanh toán**, không phải hóa đơn.
+- **Thanh toán:** VietQR qua webhook và tiền mặt. Đơn hạn 15 phút, không làm mới. Khoản tiền bất thường (FR-3.6): tiền về trễ thì tự hoàn tất nếu còn chỗ; lớp hết chỗ, đơn đã hủy hoặc lệch tiền thì chuyển "Cần xử lý"; trả trùng thì đánh dấu. Nhân viên chỉ ghi nhận hoàn tiền ngoài hệ thống. Gọi là **biên nhận thanh toán**, không phải hóa đơn.
 - **Không hoàn tiền** khi lỗi do khách. Chỉ hoàn khi trung tâm hủy lớp hoặc khi đơn ở trạng thái Cần xử lý.
 - **Đào tạo:** điểm danh và kết quả chốt lúc 23:59 ngày học. Kế hoạch tập có phiên bản. Nhận xét tự do. Huấn luyện viên gửi thông báo, bài tập về nhà. Học viên đánh giá lớp và Huấn luyện viên sau khi kết thúc. Quản lý xem được mọi hoạt động đào tạo.
 - **Sức khỏe:** chỉ số cơ thể theo ngày (4 nhóm, 15 chỉ số, đều không bắt buộc) và khai báo sức khỏe 9 câu dựa trên PAR-Q+. Chỉ Học viên, Huấn luyện viên phụ trách, Quản lý xem; Lễ tân không xem. AI chỉ dùng chỉ số cơ thể, không dùng khai báo và sinh hiệu.

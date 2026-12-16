@@ -10,7 +10,7 @@ test('manager can review teaching eligibility and select a local room image', as
   await page.goto('/manager/staff')
   await findOnTablePage(page, page.getByTestId('edit-staff-3'))
   await page.getByTestId('edit-staff-3').click()
-  await expect(page.getByTestId('coach-sports').locator('input:checked')).toHaveCount(2)
+  for (const id of [1, 4, 7]) await expect(page.getByTestId(`coach-sport-${id}`)).toBeChecked()
   await page.goto('/manager/rooms')
   await page.getByTestId('create-room').click()
   await expect(page.getByRole('dialog').locator('input[type="file"]')).toHaveCount(1)
@@ -44,3 +44,12 @@ for (const [id, status] of [[7, 'pending'], [17, 'locked']] as const) {
     await expect(dialog.getByTestId('health-declaration')).toBeVisible()
   })
 }
+
+test('mismatched payment only offers recording a refund', async ({ page }) => {
+  await page.goto('/manager/needs-action')
+  const card = page.getByTestId('review-ORDER-DH20260016')
+  await expect(card.getByRole('button')).toHaveCount(1)
+  await card.getByRole('button').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog').locator('input[readonly]')).toHaveValue(/450.000/)
+})

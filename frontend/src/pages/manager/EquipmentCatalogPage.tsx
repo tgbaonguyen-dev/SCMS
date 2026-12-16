@@ -31,55 +31,31 @@ import { useToast } from '@/hooks/useToast'
 const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Đã lắp', 'Hoạt động tốt', 'Hư hỏng', 'Tên phòng', 'Thao tác']
 
 const equipmentUnits = ['cái', 'chiếc', 'bộ', 'đôi', 'quả', 'tấm', 'sợi', 'cuộn', 'ống', 'hộp', 'thanh', 'đĩa', 'máy'] as const
-const equipmentPresets = {
-  FITNESS_MACHINE: { 'Máy chạy bộ': 'máy', 'Xe đạp tập': 'chiếc', 'Máy chèo thuyền': 'máy', 'Máy tập đa năng': 'máy' },
-  WEIGHT: { 'Tạ đơn': 'quả', 'Tạ ấm': 'quả', 'Bánh tạ': 'đĩa', 'Thanh đòn': 'thanh' },
-  SPORT_EQUIPMENT: {
-    'Bóng chuyền tiêu chuẩn': 'quả', 'Bóng rổ da chuẩn số 7': 'quả', 'Bàn bóng bàn': 'chiếc', 'Vợt bóng bàn': 'chiếc',
-    'Vợt & ống cầu lông': 'bộ', 'Lưới cầu lông': 'tấm', 'Vợt tennis': 'chiếc', 'Bóng tennis': 'quả',
-  },
-  TRAINING_ACCESSORY: {
-    'Thảm tập Yoga TPE 6mm': 'tấm', 'Thảm tập': 'tấm', 'Dây nhảy': 'sợi',
-    'Dây kháng lực': 'sợi', 'Bóng tập': 'quả', 'Gạch yoga': 'cái',
-  },
-  AQUATIC_EQUIPMENT: { 'Phao lưng & ván tập bơi': 'bộ', 'Phao tập bơi': 'cái', 'Ván tập bơi': 'cái', 'Phao cứu sinh': 'cái' },
-  ELECTRONIC: { 'Loa': 'chiếc', 'Micro': 'chiếc', 'Bảng điểm điện tử': 'cái', 'Đồng hồ bấm giờ': 'chiếc' },
-  FACILITY: { 'Tủ đồ': 'chiếc', 'Ghế dài': 'chiếc', 'Quạt': 'chiếc', 'Máy điều hòa': 'máy', 'Máy lọc nước': 'máy' },
-} satisfies Record<string, Record<string, typeof equipmentUnits[number]>>
-const presetsByName = new Map(Object.entries(equipmentPresets).flatMap(([category, items]) =>
-  Object.entries(items).map(([name, unit]) => [name, { name, category, unit }] as const),
-))
 
-function EquipmentChoice({ field, value, custom, error, onChange }: {
-  field: 'name' | 'unit'
+function UnitChoice({ value, custom, error, onChange }: {
   value: string
   custom: boolean
   error?: string
   onChange: (value: string, custom: boolean) => void
 }) {
-  const isName = field === 'name'
-  const label = isName ? 'Tên thiết bị' : 'Đơn vị tính'
   const [customValue, setCustomValue] = useState(custom ? value : '')
-  const option = (text: string) => <option key={text} value={text}>{text}</option>
 
   return (
     <>
-      <CatalogField label={label} required error={custom ? undefined : error}>
+      <CatalogField label="Đơn vị tính" required error={custom ? undefined : error}>
         {props => (
           <Select {...props} required value={custom ? 'OTHER' : value} onValueChange={choice => {
             if (custom) setCustomValue(value)
             onChange(choice === 'OTHER' ? customValue : choice, choice === 'OTHER')
           }}>
-            <option value="" disabled>Chọn {label.toLowerCase()}</option>
-            {isName ? Object.entries(equipmentPresets).map(([group, items]) => (
-              <optgroup key={group} label={EQUIPMENT_GROUPS[group]}>{Object.keys(items).map(option)}</optgroup>
-            )) : equipmentUnits.map(option)}
+            <option value="" disabled>Chọn đơn vị tính</option>
+            {equipmentUnits.map(unit => <option key={unit} value={unit}>{unit}</option>)}
             <option value="OTHER">Khác</option>
           </Select>
         )}
       </CatalogField>
       {custom && (
-        <TextField label={label + ' khác'} required value={value} maxLength={isName ? 150 : 50}
+        <TextField label="Đơn vị tính khác" required value={value} maxLength={50}
           error={error} onChange={event => onChange(event.target.value, true)} />
       )}
     </>
@@ -119,23 +95,10 @@ function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFor
     unit: equipment?.unit ?? '',
   })
   const [errors, setErrors] = useState<FieldErrors<keyof EquipmentInput>>({})
-  const [customName, setCustomName] = useState(!!draft.name && !presetsByName.has(draft.name))
   const [customUnit, setCustomUnit] = useState(!!draft.unit && !equipmentUnits.some(unit => unit === draft.unit))
   const { pending, error, run } = useCatalogMutation()
   const set = (patch: Partial<EquipmentInput>) => setDraft((previous) => ({ ...previous, ...patch }))
   const close = () => { if (!pending) onClose() }
-
-  function changeName(name: string, custom: boolean) {
-    setCustomName(custom)
-    const preset = custom ? undefined : presetsByName.get(name)
-    if (preset) {
-      setCustomUnit(false)
-      setDraft(preset)
-      setErrors({})
-    } else {
-      set({ name })
-    }
-  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -170,7 +133,15 @@ function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFor
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
         {stale && <CatalogStaleRecord />}
-        <EquipmentChoice field="name" value={draft.name} custom={customName} error={errors.name} onChange={changeName} />
+        <TextField
+          label="Tên thiết bị"
+          required
+          value={draft.name}
+          maxLength={150}
+          placeholder="VD: Máy chạy bộ, Tạ đơn 5kg, Vợt cầu lông..."
+          error={errors.name}
+          onChange={event => set({ name: event.target.value })}
+        />
         <label className="grid gap-2 text-sm">Nhóm thiết bị *
           <Select data-testid="equipment-category" aria-label="Nhóm thiết bị" value={draft.category} onChange={event => set({ category: event.target.value })}>
             <option value="">Chọn nhóm thiết bị</option>
@@ -178,7 +149,7 @@ function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFor
           </Select>
           {errors.category && <span role="alert" className="text-status-danger">{errors.category}</span>}
         </label>
-        <EquipmentChoice field="unit" value={draft.unit} custom={customUnit} error={errors.unit}
+        <UnitChoice value={draft.unit} custom={customUnit} error={errors.unit}
           onChange={(unit, custom) => { setCustomUnit(custom); set({ unit }) }} />
         <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
       </form>

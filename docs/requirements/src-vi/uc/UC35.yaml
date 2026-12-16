@@ -3,7 +3,7 @@ name: Thanh toán bằng QR
 priority: Must Have
 actors: "Học viên, Lễ tân (quyền `payment.qr`) (chính); Dịch vụ thanh toán VietQR, Bộ lập lịch (phụ)"
 summary: Khách trả đơn bằng cách quét mã VietQR. Hệ thống tự cập nhật đơn khi nhận webhook hoặc khi đối soát, không cần Lễ tân xác nhận.
-trigger: Hệ thống vừa tạo đơn ở UC15, UC27, UC33 hoặc UC37 (chênh lệch khi chuyển lớp), và khách chọn trả bằng QR trên ứng dụng hoặc tại quầy.
+trigger: Hệ thống vừa tạo đơn ở UC15, UC27 hoặc UC33 (chênh lệch khi chuyển lớp), và khách chọn trả bằng QR trên ứng dụng hoặc tại quầy.
 pre:
   - Đơn ở trạng thái Chờ thanh toán và còn hạn.
   - Người thao tác đã đăng nhập. Lễ tân có quyền `payment.qr`.

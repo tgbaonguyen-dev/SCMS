@@ -33,12 +33,12 @@ function TeachingSports({ ids, onChange }: { ids: number[]; onChange: (ids: numb
   if (resource.status !== 'ready') return <p>Chưa tải được bộ môn.</p>
   return (
     <fieldset className="space-y-2 text-sm" data-testid="coach-sports">
-      <legend className="font-semibold">Bộ môn được dạy thay</legend>
-      <p className="text-text-muted">HLV chỉ được dạy thay ở những môn đã chọn.</p>
+      <legend className="font-semibold">Bộ môn giảng dạy</legend>
+      <p className="text-text-muted">Áp dụng cho cả dạy chính và dạy thay.</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {resource.data.filter(s => s.status === 'ACTIVE' || ids.includes(s.id)).map(s => (
           <label key={s.id} className="flex min-h-11 items-center gap-2 rounded border border-border-divider px-3">
-            <Checkbox checked={ids.includes(s.id)} onChange={event => onChange(event.target.checked
+            <Checkbox data-testid={`coach-sport-${s.id}`} checked={ids.includes(s.id)} onChange={event => onChange(event.target.checked
               ? [...ids, s.id] : ids.filter(id => id !== s.id))} />
             {s.name}
           </label>

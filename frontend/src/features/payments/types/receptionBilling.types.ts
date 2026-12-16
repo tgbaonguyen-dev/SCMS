@@ -108,19 +108,10 @@ export interface NeedsActionItemDto {
   receivedAmount: number
   reason: string
   createdAt: string
-  availableTargetClasses?: Array<{ id: number; name: string; seatsLeft: number }>
 }
 
 export interface NeedsActionQuery extends PaginationQuery {
   type?: NeedsActionItemType | ''
-}
-
-export type ResolveNeedsActionType = 'ACCEPT' | 'TRANSFER_CLASS' | 'REFUND'
-
-export interface ResolveNeedsActionRequest {
-  action: ResolveNeedsActionType
-  targetClassId?: number
-  note?: string
 }
 
 export interface RecordRefundRequest {

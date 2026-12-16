@@ -18,13 +18,14 @@ import type {
   RecordRefundRequest,
   RefundHistoryItemDto,
   RefundHistoryQuery,
-  ResolveNeedsActionRequest,
   VoidInvoiceRequest,
 } from '../types/receptionBilling.types'
 
 type Order = BackendOrderDto & { memberId: number; memberName: string }
 type Invoice = BackendInvoiceDto & { memberId: number; originalId: number | null }
 type QueueItem = {
+  expectedAmount: number | null
+  orderType: string | null
   id: number
   type: 'ORDER' | 'PAYMENT' | 'ENROLLMENT'
   orderCode: string | null
@@ -120,21 +121,10 @@ export async function getNeedsActionQueueApi(
         q.type === 'ORDER' ? 'NEEDS_ACTION' : q.type === 'PAYMENT' ? 'DUPLICATE' : 'PENDING_REFUND',
       memberCode: q.email,
       referenceCode: q.orderCode ?? String(q.id),
-      targetName: q.orderCode ?? '',
-      expectedAmount: null,
+      targetName: q.type === 'ENROLLMENT' ? 'Hoàn học phí' : q.orderType === 'MEMBERSHIP'
+        ? 'Gói thành viên' : q.orderType === 'CLASS_DIFFERENCE' ? 'Chênh lệch chuyển lớp' : 'Học phí lớp',
     })),
   }
-}
-export function resolveNeedsActionApi(
-  id: number | string,
-  body: ResolveNeedsActionRequest,
-  signal?: AbortSignal,
-) {
-  return httpRequest<void>(`/api/billing/needs-action/${id}/resolve`, {
-    method: 'POST',
-    body,
-    signal,
-  })
 }
 export function recordRefundApi(payload: RecordRefundRequest, signal?: AbortSignal) {
   const { reason, ...fields } = payload

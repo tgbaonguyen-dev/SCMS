@@ -123,15 +123,11 @@
 - UC35, UC36: Giao dịch Trả trùng được thông báo cho Quản lý và Lễ tân qua ứng dụng như sự kiện "Có đơn Chờ đối soát".
 - UC35, UC37: Giao dịch đến cho đơn không còn ở trạng thái Chờ thanh toán, Hết hạn hay Đã hủy (ví dụ đơn đang Chờ đối soát hoặc Đã xử lý) cũng được đánh dấu Trả trùng và xử lý ở UC37.
 - UC36: Ghi chú khi thu tiền mặt tối đa 150 ký tự.
-- UC37: Hoàn tiền cho một mục cần xử lý cần quyền `refund.record`. Lễ tân chỉ có `payment.resolve` thì chỉ chọn được "Chấp nhận và hoàn tất" hoặc "Chuyển lớp".
-- UC37: Chuyển lớp từ đơn Chờ đối soát áp quy tắc chênh lệch giá như BR-6. Lớp đắt hơn thì tạo đơn chênh lệch. Đơn Chờ đối soát chỉ chuyển Đã xử lý khi đăng ký ở lớp mới thành Đã đăng ký. Đơn chênh lệch hết hạn thì đơn Chờ đối soát giữ nguyên.
-- UC37: "Chấp nhận và hoàn tất" đơn lớp tạo một đăng ký Đã đăng ký mới, vì đăng ký cũ có thể đang Hết hạn hoặc Đã hủy. Lớp phải còn Mở đăng ký và còn chỗ.
-- UC37: Chấp nhận đơn có số tiền không khớp thì ghi số tiền thực nhận. Phần chênh do nhân viên thống nhất với khách ngoài hệ thống.
-- UC37: "Chấp nhận và hoàn tất" đơn gói không kiểm tra lại trần cấu hình, giống trường hợp tiền về trễ tự hoàn tất.
+- UC37: Quyền `payment.resolve` cho phép xem danh sách đối soát. Lễ tân muốn ghi nhận hoàn tiền phải có `refund.record`. Đơn Chờ đối soát chỉ được hoàn tiền. Quy trình chọn lớp thay thế khi trung tâm hủy lớp thuộc UC33.
 - UC37: Giao dịch Trả trùng chỉ xử lý bằng "Hoàn tiền". Sau khi hoàn, giao dịch được đánh dấu đã xử lý, đơn không đổi.
 - UC37: Số tiền hoàn bằng toàn bộ số tiền đủ điều kiện theo loại mục (áp dụng trần BR-6 với đăng ký đã chuyển lớp nếu có); không hoàn một phần. Ngày chuyển khoản không được ở tương lai.
 - UC37: Mã tham chiếu chuyển khoản dài 1–50 ký tự, gồm chữ và số.
-- UC37: Ghi nhận hoàn tiền không gửi thông báo cho Học viên. "Chấp nhận và hoàn tất" thì phát hành biên nhận và gửi thông báo thanh toán thành công.
+- UC37: Ghi nhận hoàn tiền không gửi thông báo cho Học viên.
 - UC38: Số biên nhận có dạng "BN" + năm + "-" + 6 chữ số, ví dụ BN2026-000123. Bản hủy và bản điều chỉnh cũng có số riêng theo cùng dạng.
 - UC38: Bản in và PDF biên nhận dùng khổ A5.
 - UC38: Điều chỉnh biên nhận chỉ đổi thông tin hiển thị (họ tên người nộp, diễn giải nội dung). Số tiền và phương thức không điều chỉnh.

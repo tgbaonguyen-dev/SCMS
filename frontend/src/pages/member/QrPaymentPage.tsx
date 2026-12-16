@@ -650,12 +650,12 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
           <InlineBanner
             variant="error"
             title={`Giao dịch đã ghi nhận · Mã đối soát #${order.anomalyCode ?? order.orderCode}`}
-            description="Lễ tân hoặc Quản lý sẽ liên hệ trong giờ mở cửa để hỗ trợ hoàn tất đơn, chuyển lớp khác còn chỗ hoặc hoàn tiền 100%."
+            description="Trung tâm sẽ liên hệ trong giờ mở cửa để xác nhận thông tin hoàn tiền. Vui lòng không chuyển thêm tiền vào đơn này."
           />
 
           <div className="flex w-full flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 font-sans text-[13px]">
             <div className="flex items-start justify-between gap-4">
-              <span className="text-text-muted">Số tiền đã nhận</span>
+              <span className="text-text-muted">Giá trị đơn hàng</span>
               <span className="font-medium tabular-nums text-text-primary">{formatVnd(order.amountVnd)}</span>
             </div>
             {order.anomalyReason && (
@@ -669,7 +669,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             <div className="flex items-start justify-between gap-4">
               <span className="text-text-muted">Hướng xử lý</span>
               <span className="text-right font-medium text-text-primary">
-                Chấp nhận đơn, chuyển lớp khác hoặc hoàn tiền về tài khoản gốc
+                Hoàn toàn bộ số tiền trung tâm thực nhận
               </span>
             </div>
           </div>
@@ -755,8 +755,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
               Trung tâm đã hoàn tất đối soát đơn #{order.orderCode} ({order.itemName} ·{' '}
-              {formatVnd(order.amountVnd)}). Vui lòng kiểm tra gói thành viên, lịch học hoặc mục
-              Biên nhận của bạn.
+              {formatVnd(order.amountVnd)}). Nếu cần kiểm tra giao dịch, vui lòng liên hệ lễ tân và cung cấp mã đơn.
             </p>
           </div>
 

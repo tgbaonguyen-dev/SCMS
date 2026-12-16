@@ -85,10 +85,25 @@ async function openSessionList(page: Page) {
 }
 
 const classSessions = (page: Page, className: string) =>
-  page.locator('section').filter({ hasText: 'Danh sách các buổi học' }).getByRole('button').filter({ hasText: className })
+  page.getByTestId('member-session-list').getByTestId(/^member-session-/).filter({ hasText: className })
+
+async function findClassSession(page: Page, className: string) {
+  const list = page.getByTestId('member-session-list')
+  const next = list.getByTestId('pagination-next')
+  const target = classSessions(page, className).first()
+  await expect(next).toBeVisible()
+  while (!(await target.isVisible()) && await next.isEnabled()) {
+    const current = list.locator('[aria-current="page"]')
+    const before = await current.innerText()
+    await next.click()
+    await expect(current).not.toHaveText(before)
+  }
+  await expect(target).toBeVisible()
+  return target
+}
 
 async function startCancellation(page: Page, className: string) {
-  await classSessions(page, className).first().click()
+  await (await findClassSession(page, className)).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Hủy đăng ký lớp' }).click()
 }
 
@@ -172,7 +187,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     await loginViaUi(page, { ...HUNG })
     await openSessionList(page)
-    await classSessions(page, 'Tennis').first().click()
+    await (await findClassSession(page, 'Tennis')).click()
     const tennis = page.getByRole('dialog')
     await expect(tennis).toContainText('Tennis')
     await expect(tennis.getByRole('button', { name: 'Hủy đăng ký lớp' })).toHaveCount(0)
@@ -264,7 +279,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
 
     await asAccount(browser, KHOA, async (page) => {
       await openSessionList(page)
-      await expect(classSessions(page, cls.name).first()).toBeVisible()
+      await findClassSession(page, cls.name)
 
       // From now on every read of the schedule fails; the cancellation itself is untouched.
       let scheduleDown = true
@@ -325,7 +340,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       const tab2 = await context.newPage()
       await loginViaUi(tab1, KHOA)
       await openSessionList(tab1)
-      await expect(classSessions(tab1, cls.name).first()).toBeVisible()
+      await findClassSession(tab1, cls.name)
       await tab1.evaluate(() => { (window as unknown as { __sameApp: string }).__sameApp = 'alive' })
 
       let heldCancel: Route | undefined
@@ -554,9 +569,8 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     // The range upper bound cannot be before the lower bound.
     await expect(history.getByRole('button', { name: 'Lọc lịch sử' })).toBeEnabled()
 
-    // G15 renders the same component inside the revenue tab.
-    await page.goto('/manager/reports')
-    await page.getByRole('tablist', { name: 'Nhóm báo cáo' }).getByRole('tab', { name: 'Doanh thu' }).click()
+    // Manager transaction history renders the same refund history component without duplicating it in Reports -> Revenue.
+    await page.goto('/manager/transactions')
     const reportHistory = section(page)
     await expect(reportHistory.getByRole('heading', { name: 'Lịch sử hoàn tiền' })).toBeVisible()
     await expect(reportHistory).toContainText('FT26120988412')
@@ -568,8 +582,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       if (failing) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Lỗi máy chủ thử nghiệm' }) })
       return route.continue()
     })
-    await page.goto('/manager/reports')
-    await page.getByRole('tablist', { name: 'Nhóm báo cáo' }).getByRole('tab', { name: 'Doanh thu' }).click()
+    await page.goto('/manager/transactions')
     const broken = section(page)
     await expect(broken.getByRole('alert')).toBeVisible()
     failing = false
