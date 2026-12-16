@@ -374,4 +374,103 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 
     expect(pageErrors).toEqual([])
   })
+
+  test('M07 My Schedule supports Day view navigation, 7-day strip, and 3-shift sessions', async ({
+    page,
+    request,
+  }) => {
+    const backendUp = await isBackendReady(request)
+    test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
+    const pageErrors = trackPageErrors(page)
+
+    await loginViaUi(page, SEEDED_ACCOUNTS.member)
+
+    const todayVn = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+
+    const [y, m, d] = todayVn.split('-').map(Number)
+    const tomorrowUtc = new Date(Date.UTC(y, m - 1, d + 1))
+    const tomorrowVn = `${tomorrowUtc.getUTCFullYear()}-${String(tomorrowUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(tomorrowUtc.getUTCDate()).padStart(2, '0')}`
+
+    await page.route('**/api/members/me/schedule*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sessions: [
+            {
+              sessionId: 8801,
+              enrollmentId: 501,
+              classId: 301,
+              className: 'Yoga Phục Hồi — K01',
+              sportName: 'Yoga',
+              seqNo: 3,
+              totalSessions: 12,
+              startsAt: `${todayVn}T01:00:00Z`, // 08:00 VN (Ca sáng)
+              endsAt: `${todayVn}T02:00:00Z`,
+              roomName: 'Studio Yoga 01',
+              coachName: 'Trần Thu Hà',
+              canCancel: false,
+              status: 'SCHEDULED',
+            },
+            {
+              sessionId: 8802,
+              enrollmentId: 502,
+              classId: 302,
+              className: 'Boxing Nền Tảng — K02',
+              sportName: 'Boxing',
+              seqNo: 5,
+              startsAt: `${tomorrowVn}T11:30:00Z`, // 18:30 VN (Ca tối)
+              endsAt: `${tomorrowVn}T12:30:00Z`,
+              roomName: 'Phòng Ring A',
+              coachName: 'Nguyễn Minh Quân',
+              canCancel: false,
+              status: 'SCHEDULED',
+            },
+          ],
+          pendingOrders: [],
+        }),
+      })
+    })
+
+    await page.goto('/member/schedule')
+    await expect(page.getByRole('heading', { name: /Lịch Học Của Tôi/i })).toBeVisible()
+
+    // Switch to Day view
+    const dayViewBtn = page.getByRole('button', { name: 'Ngày', exact: true })
+    await expect(dayViewBtn).toBeVisible()
+    await dayViewBtn.click()
+
+    const daySection = page.getByTestId('member-day-schedule')
+    await expect(daySection).toBeVisible()
+    await expect(page.getByText('Hôm nay', { exact: true })).toBeVisible()
+    await expect(daySection.getByText('Yoga Phục Hồi — K01')).toBeVisible()
+    await expect(daySection.getByText('Ca sáng')).toBeVisible()
+    await expect(daySection.getByText('Ca chiều')).toBeVisible()
+    await expect(daySection.getByText('Ca tối')).toBeVisible()
+
+    // Navigate to next day and verify tomorrow's evening session & "Về hôm nay" button
+    await page.getByRole('button', { name: 'Ngày sau', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Về hôm nay', exact: true })).toBeVisible()
+    await expect(daySection.getByText('Boxing Nền Tảng — K02')).toBeVisible()
+    await expect(daySection.getByText('18:30 – 19:30')).toBeVisible()
+    await expect(daySection.getByText('Sắp diễn ra')).toBeVisible()
+
+    // Open session detail modal from Day view
+    await page.getByTestId('member-day-session-8802').click()
+    const modal = page.getByRole('dialog', { name: /Boxing Nền Tảng — K02/i })
+    await expect(modal).toBeVisible()
+    await expect(modal.getByText('Phòng Ring A')).toBeVisible()
+    await modal.getByRole('button', { name: /Đóng/i }).click()
+
+    // Return to today
+    await page.getByRole('button', { name: 'Về hôm nay', exact: true }).click()
+    await expect(daySection.getByText('Yoga Phục Hồi — K01')).toBeVisible()
+
+    expect(pageErrors).toEqual([])
+  })
 })
