@@ -673,3 +673,113 @@ test('orders and receipts have independent pages and reset on filter changes', a
   await page.getByRole('button', { name: 'Hôm nay', exact: true }).click()
   await expect(rows).toHaveCount(5)
 })
+
+test('support queue gates accept, reply, and done actions by ticket step', async ({ page }) => {
+  await mockManager(page, ['ticket.handle'])
+  const tickets = [
+    {
+      id: 101,
+      ownerId: 10,
+      ownerName: 'Nguyễn Văn An',
+      category: 'PAYMENT',
+      title: 'Phiếu mới chưa tiếp nhận',
+      content: 'Cần kiểm tra đơn.',
+      status: 'NEW',
+      createdAt: '2026-12-17T02:00:00Z',
+      updatedAt: '2026-12-17T02:00:00Z',
+      replies: [],
+    },
+    {
+      id: 102,
+      ownerId: 10,
+      ownerName: 'Nguyễn Văn An',
+      category: 'CLASS',
+      title: 'Phiếu đang xử lý chưa có phản hồi',
+      content: 'Cần đổi lịch.',
+      status: 'IN_PROGRESS',
+      createdAt: '2026-12-17T02:05:00Z',
+      updatedAt: '2026-12-17T02:05:00Z',
+      replies: [],
+    },
+    {
+      id: 103,
+      ownerId: 10,
+      ownerName: 'Nguyễn Văn An',
+      category: 'OTHER',
+      title: 'Phiếu đang xử lý đã có phản hồi',
+      content: 'Hỏi thêm thông tin.',
+      status: 'IN_PROGRESS',
+      createdAt: '2026-12-17T02:10:00Z',
+      updatedAt: '2026-12-17T02:10:00Z',
+      replies: [
+        {
+          id: 501,
+          ticketId: 103,
+          authorId: 2,
+          authorName: 'Lê Thị Lan',
+          content: 'Đã kiểm tra và hướng dẫn.',
+          createdAt: '2026-12-17T02:15:00Z',
+        },
+      ],
+    },
+    {
+      id: 104,
+      ownerId: 10,
+      ownerName: 'Nguyễn Văn An',
+      category: 'FACILITY',
+      title: 'Phiếu đã hoàn tất',
+      content: 'Đã sửa xong.',
+      status: 'DONE',
+      createdAt: '2026-12-17T02:20:00Z',
+      updatedAt: '2026-12-17T02:25:00Z',
+      replies: [
+        {
+          id: 502,
+          ticketId: 104,
+          authorId: 2,
+          authorName: 'Lê Thị Lan',
+          content: 'Hoàn tất xử lý.',
+          createdAt: '2026-12-17T02:24:00Z',
+        },
+      ],
+    },
+  ]
+  await page.route('**/api/support-tickets?*', route =>
+    route.fulfill({ json: { items: tickets, page: 1, pageSize: 5, totalCount: tickets.length } }),
+  )
+  await page.route(/\/api\/support-tickets\/\d+$/, route => {
+    const id = Number(route.request().url().split('/').pop())
+    const found = tickets.find(ticket => ticket.id === id)
+    return route.fulfill({ json: found })
+  })
+
+  await page.goto('/manager/support')
+
+  // Step 1: NEW -> only Tiếp nhận xử lý
+  await page.getByRole('button', { name: /Phiếu mới chưa tiếp nhận/ }).click()
+  await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toHaveCount(0)
+  await expect(page.locator('#reply-ticket-101')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
+
+  // Step 2: IN_PROGRESS with 0 replies -> reply form visible, Đánh dấu đã xong hidden
+  await page.getByRole('button', { name: /Phiếu đang xử lý chưa có phản hồi/ }).click()
+  await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toHaveCount(0)
+  await expect(page.locator('#reply-ticket-102')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
+
+  // Step 3: IN_PROGRESS with >= 1 reply -> reply form and Đánh dấu đã xong visible
+  await page.getByRole('button', { name: /Phiếu đang xử lý đã có phản hồi/ }).click()
+  await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toHaveCount(0)
+  await expect(page.locator('#reply-ticket-103')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toBeVisible()
+
+  // Step 4: DONE -> locked
+  await page.getByRole('button', { name: /Phiếu đã hoàn tất/ }).click()
+  await expect(page.getByTestId('ticket-done-lock')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
+})

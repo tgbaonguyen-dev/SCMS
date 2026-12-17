@@ -406,8 +406,8 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     // Hùng cancelled in time (queue); Đức and the free/unpaid cases ended CANCELLED (never queued).
     await expect(page.getByText(HUNG.name).first()).toBeVisible()
     await expect(page.getByText(TUAN.name).first()).toBeVisible()
-    await expect(page.locator('article').filter({ hasText: DUC.name })).toHaveCount(0)
-    const hungCard = page.locator('article').filter({ hasText: HUNG.name })
+    await expect(page.locator('[data-testid^="review-"]').filter({ hasText: DUC.name })).toHaveCount(0)
+    const hungCard = page.locator('[data-testid^="review-"]').filter({ hasText: HUNG.name })
     await expect(hungCard).toContainText('Chờ hoàn tiền')
     await expect(hungCard).toContainText('500.000')
     // MEMBER_CANCELLED does not say who cancelled (member or staff on their behalf): the wording is neutral Vietnamese, no raw code.
@@ -443,7 +443,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
 
     expect(refundBody.note).toBe(CANCELLED_WAITING_REFUND)
     await expect(page.getByText('Đã ghi nhận hoàn tiền')).toBeVisible()
-    await expect(page.locator('article').filter({ hasText: HUNG.name })).toHaveCount(0)
+    await expect(page.locator('[data-testid^="review-"]').filter({ hasText: HUNG.name })).toHaveCount(0)
     // The history was refreshed from the server: the new row carries every field of the contract.
     const row = history.getByRole('row').filter({ hasText: reference })
     await expect(row).toHaveCount(1)
@@ -474,7 +474,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       await openRefundQueue(page)
       const queue = (await (await queueAnswer).json()) as { items: Array<{ memberName?: string; reason: string }> }
       expect(queue.items.some((item) => item.reason === 'CLASS_CANCELLED')).toBe(true)
-      const card = page.locator('article').filter({ hasText: TUAN.name })
+      const card = page.locator('[data-testid^="review-"]').filter({ hasText: TUAN.name })
       await expect(card).toContainText('Trung tâm hủy lớp')
       await expect(card).not.toContainText(CANCELLED_WAITING_REFUND)
       await expect(page.getByText(/MEMBER_CANCELLED|CLASS_CANCELLED/)).toHaveCount(0)
@@ -509,7 +509,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     const queue = (await (await queueAnswer).json()) as { items: Array<{ memberName?: string; reason: string }> }
     // The backend gives the same code as for a member's own cancellation: the page must not guess who acted.
     expect(queue.items.find((item) => item.memberName === DUC.name)?.reason).toBe('MEMBER_CANCELLED')
-    const card = page.locator('article').filter({ hasText: DUC.name })
+    const card = page.locator('[data-testid^="review-"]').filter({ hasText: DUC.name })
     await expect(card).toContainText(CANCELLED_WAITING_REFUND)
     await expect(card).not.toContainText('Học viên tự hủy')
     await expect(card).not.toContainText('Trung tâm hủy lớp')
@@ -527,7 +527,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await dialog.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }).click()
     expect((await posted).status()).toBe(201)
     expect(refundBody.note).toBe(CANCELLED_WAITING_REFUND)
-    await expect(page.locator('article').filter({ hasText: DUC.name })).toHaveCount(0)
+    await expect(page.locator('[data-testid^="review-"]').filter({ hasText: DUC.name })).toHaveCount(0)
     expect(pageErrors).toEqual([])
   })
 

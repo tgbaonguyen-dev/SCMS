@@ -309,28 +309,35 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await expect(cards.nth(1)).toContainText('Chiều cao')
     await expect(cards.nth(1).locator('p')).not.toHaveText('—')
     await expect(page.getByText('InBody', { exact: true })).toHaveCount(0)
-    const first = page.locator('details').filter({ has: page.locator('summary', { hasText: '15/12/2026' }) })
-    const date = first.locator('summary')
-    await expect(first.locator('dl')).toBeHidden()
-    await date.click()
-    await expect(first.locator('dt')).toHaveText(['Cân nặng', 'Chiều cao', 'BMI', '% Mỡ', 'WHR'])
-    await expect(first.locator('dd').first()).toHaveText('71.2 kg')
-    await expect(page.getByText('Đo trước bữa sáng')).toBeHidden()
     await expect(page.getByText('[DEMO-20261215]')).toHaveCount(0)
+
+    const table = page.getByRole('table', { name: 'Bảng lịch sử các lần đo' })
+    await expect(table).toBeVisible()
+    const colHeaders = table.locator('thead th')
+    await expect(colHeaders).toHaveCount(3)
+    await expect(colHeaders.nth(0)).toHaveText('Chỉ số')
+    await expect(colHeaders.nth(1)).toContainText('15/12/2026')
+    await expect(colHeaders.nth(2)).toContainText('10/12/2026')
+    await expect(table.locator('tbody th[scope="row"]')).toHaveText([
+      'Cân nặng',
+      'Chiều cao',
+      'BMI',
+      '% Mỡ',
+      'WHR',
+      'Ghi chú',
+      'Thao tác',
+    ])
+    const weightRowCells = table.locator('tbody tr').filter({ hasText: 'Cân nặng' }).locator('td')
+    await expect(weightRowCells).toHaveText(['71.2 kg', '71.6 kg'])
+    await expect(table.getByText('Đo trước bữa sáng')).toBeVisible()
     await expect(summary.locator(':scope > div > span')).toHaveCount(5)
     for (const width of [1600, 390]) {
       await page.setViewportSize({ width, height: 900 })
       await expect.poll(() => cards.evaluateAll(items => new Set(items.map(el => (el as HTMLElement).offsetTop)).size))
         .toBe(width === 1600 ? 1 : 5)
       expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-      const tops = await first.locator('dt').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
-      expect(tops.every((top, i) => i === 0 || top > tops[i - 1])).toBe(true)
-      expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     }
-    await date.press('Enter')
-    await expect(first.locator('dl')).toBeHidden()
-    await page.locator('summary', { hasText: '10/12/2026' }).click()
-    await expect(page.getByText('Đo trước bữa sáng')).toBeVisible()
   })
 
   test('M13 Health Metrics has date filters, live BMI/WHR preview, and backend-aligned UC50 bounds', async ({
@@ -477,6 +484,53 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     // Return to today
     await page.getByRole('button', { name: 'Về hôm nay', exact: true }).click()
     await expect(daySection.getByText('Yoga Phục Hồi — K01')).toBeVisible()
+
+    expect(pageErrors).toEqual([])
+  })
+
+  test('M08 My Classes defaults to IN_PROGRESS (Đang học) filter while allowing switching to All', async ({
+    page,
+    request,
+  }) => {
+    const backendUp = await isBackendReady(request)
+    test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
+    const pageErrors = trackPageErrors(page)
+
+    await loginViaUi(page, SEEDED_ACCOUNTS.member)
+    await page.goto('/member/my-classes')
+
+    const sidebar = page.getByRole('complementary', { name: 'Danh sách lớp đã đăng ký' })
+    await expect(sidebar).toBeVisible({ timeout: 10_000 })
+
+    const filterGroup = sidebar.getByRole('group', { name: 'Lọc lớp theo trạng thái' })
+    await expect(filterGroup.getByRole('button', { name: 'Đang học', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    const classButtons = sidebar.locator('button[aria-current], button:not([aria-pressed])')
+    await expect(classButtons.first()).toBeVisible()
+    // Wait until the first selected card matches a Đang học class and Hero card has no review button
+    await expect(classButtons.first()).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByRole('button', { name: /XEM ĐÁNH GIÁ|ĐÁNH GIÁ LỚP/ })).toHaveCount(0)
+
+    const inProgressCount = await classButtons.count()
+    await expect(sidebar.getByText(`${inProgressCount} lớp`, { exact: true })).toBeVisible()
+
+    // In default Đang học view, completed/upcoming cards are hidden in the sidebar
+    for (let i = 0; i < inProgressCount; i += 1) {
+      await expect(classButtons.nth(i)).toContainText('Đang học')
+    }
+
+    // Switching to Tất cả reveals every enrolled class
+    await filterGroup.getByRole('button', { name: 'Tất cả', exact: true }).click()
+    await expect(filterGroup.getByRole('button', { name: 'Tất cả', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    const allCount = await classButtons.count()
+    expect(allCount).toBeGreaterThan(inProgressCount)
+    await expect(sidebar.getByText(`${allCount} lớp`, { exact: true })).toBeVisible()
 
     expect(pageErrors).toEqual([])
   })

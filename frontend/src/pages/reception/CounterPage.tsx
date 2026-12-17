@@ -397,9 +397,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           <div className="grid min-w-0 grid-cols-1 gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 grow basis-60 space-y-1">
-                <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-xl font-bold tracking-[-0.01em] text-text-primary">
+                <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                   <span>{member.fullName}</span>
-                  <span className="whitespace-nowrap font-mono text-base font-semibold text-brand-orange">
+                  <span className="whitespace-nowrap font-sans text-base font-semibold tabular-nums text-brand-orange">
                     · {member.memberCode}
                   </span>
                 </h2>
@@ -581,7 +581,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 <form onSubmit={(e) => void handleAdjustDaysSubmit(e)} className="grid gap-4">
                   <p className="text-sm text-text-secondary">
                     Học viên: <strong className="text-text-primary">{member.fullName}</strong> (
-                    <span className="whitespace-nowrap font-mono">{member.memberCode}</span>)
+                    <span className="whitespace-nowrap tabular-nums">{member.memberCode}</span>)
                   </p>
                   <dl data-testid="adjust-chain-summary" className="grid gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-3 text-sm tabular-nums">
                     <div className="flex flex-wrap justify-between gap-2">
@@ -839,7 +839,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   >
                     <span className="flex flex-wrap items-center gap-x-1.5">
                       <span className="font-semibold text-text-primary">{m.fullName}</span>
-                      <span className="whitespace-nowrap font-mono text-xs text-brand-orange">· {m.memberCode}</span>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-brand-orange">· {m.memberCode}</span>
                       <span className="break-all text-xs text-text-secondary">· {m.email}</span>
                     </span>
                   </Button>
@@ -921,8 +921,8 @@ export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & 
         <section className="grid min-w-0 gap-4">
           {error && <p role="alert" className="text-status-danger">{error}</p>}
           {order && <>
-            <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-xl font-bold tracking-[-0.01em]">
-              <span className="whitespace-nowrap font-mono text-brand-orange">{order.orderCode}</span>
+            <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-[18px] font-bold tracking-[-0.01em]">
+              <span className="whitespace-nowrap font-sans tabular-nums text-brand-orange">{order.orderCode}</span>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap tabular-nums">{formatVnd(order.amount)}</span>
             </h2>
@@ -949,7 +949,7 @@ export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & 
                       <QRCodeSVG role="img" aria-label="Mã VietQR thanh toán tại quầy" value={order.qrContent} size={230} marginSize={4} />
                     </VietQrFrame>
                     <p className="text-sm text-text-secondary">
-                      Nội dung chuyển khoản: <span className="font-mono text-text-primary">{order.transferContent}</span>
+                      Nội dung chuyển khoản: <span className="tabular-nums text-text-primary">{order.transferContent}</span>
                     </p>
                   </div>
                 ) : hasPermission('payment.qr') && (

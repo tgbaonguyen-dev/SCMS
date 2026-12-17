@@ -110,8 +110,18 @@ export interface NeedsActionItemDto {
   createdAt: string
 }
 
+export type NeedsActionSortField =
+  | 'createdAt'
+  | 'receivedAmount'
+  | 'expectedAmount'
+  | 'orderCode'
+  | 'memberName'
+
 export interface NeedsActionQuery extends PaginationQuery {
   type?: NeedsActionItemType | ''
+  keyword?: string
+  sortBy?: NeedsActionSortField
+  sortDir?: 'asc' | 'desc'
 }
 
 export interface RecordRefundRequest {

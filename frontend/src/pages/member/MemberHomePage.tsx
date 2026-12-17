@@ -80,7 +80,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
               className="flex h-full cursor-pointer flex-col items-start gap-2.5 px-6 py-5 transition-colors hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange/60"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+                <span className="font-sans text-xs font-semibold tracking-[0.06em] text-text-muted uppercase">
                   Gói thành viên
                 </span>
                 <StatusDot
@@ -119,7 +119,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
               className="flex h-full cursor-pointer flex-col items-start gap-2.5 px-6 py-5 transition-colors hover:bg-white/[0.025] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange/60"
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+                <span className="font-sans text-xs font-semibold tracking-[0.06em] text-text-muted uppercase">
                   Buổi học sắp tới
                 </span>
                 <StatusDot
@@ -150,7 +150,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
           {/* Weekly Schedule Preview Table */}
           <section className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-5 backdrop-blur-md">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Lịch học tuần này
               </h2>
               <button

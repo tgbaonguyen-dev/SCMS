@@ -724,7 +724,7 @@ public class PaymentService : IPaymentService
 
     public async Task<PagedResult<TransactionHistoryDto>> GetTransactionHistoryAsync(
         int? memberId, string? keyword, string? status, string? method, DateOnly? fromDate, DateOnly? toDate,
-        int? page, int? pageSize, CancellationToken ct)
+        int? page, int? pageSize, string? sortBy = null, string? sortDir = null, CancellationToken ct = default)
     {
         if (_currentUser.RoleCode == RoleCodes.Member)
         {
@@ -738,9 +738,13 @@ public class PaymentService : IPaymentService
         {
             throw new BusinessException("Khoảng ngày không hợp lệ.");
         }
+        string? normalizedSortBy = string.IsNullOrWhiteSpace(sortBy) ? null : sortBy.Trim();
+        string? normalizedSortDir = string.IsNullOrWhiteSpace(sortDir) ? null : sortDir.Trim().ToLowerInvariant();
         if (keyword?.Length > 100 || method is not (null or "CASH" or "VIETQR") ||
             status is not (null or "DUPLICATE" or "REFUNDED" or OrderStatuses.Pending or OrderStatuses.Paid or
-                OrderStatuses.Expired or OrderStatuses.Cancelled or OrderStatuses.NeedsReview or OrderStatuses.Resolved))
+                OrderStatuses.Expired or OrderStatuses.Cancelled or OrderStatuses.NeedsReview or OrderStatuses.Resolved) ||
+            normalizedSortBy is not (null or "date" or "amount" or "orderCode") ||
+            normalizedSortDir is not (null or "asc" or "desc"))
         {
             throw new BusinessException("Bộ lọc giao dịch không hợp lệ.");
         }
@@ -748,7 +752,8 @@ public class PaymentService : IPaymentService
         DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
         DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
         var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
-        var (items, count) = await _payments.GetTransactionHistoryAsync(memberId, keyword, status, method, fromUtc, toUtc, safePage, safeSize, ct);
+        var (items, count) = await _payments.GetTransactionHistoryAsync(
+            memberId, keyword, status, method, fromUtc, toUtc, safePage, safeSize, normalizedSortBy, normalizedSortDir, ct);
         return new PagedResult<TransactionHistoryDto>(items.Select(TransactionHistoryDto.From).ToList(), safePage, safeSize, count);
     }
 
@@ -902,13 +907,19 @@ public class PaymentService : IPaymentService
         return InvoicePdfRenderer.Render(detail);
     }
 
-    public async Task<PagedResult<ReviewItemDto>> GetReviewItemsAsync(string? type, int? page,
-        int? pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<ReviewItemDto>> GetReviewItemsAsync(string? type, string? keyword,
+        string? sortBy, string? sortDir, int? page, int? pageSize, CancellationToken ct = default)
     {
         await EnsureAnyStaffPermissionAsync(["payment.resolve", "refund.record"], ct);
-        if (type != null && type is not ("ORDER" or "PAYMENT" or "ENROLLMENT"))
+        string? normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        string? normalizedSortBy = string.IsNullOrWhiteSpace(sortBy) ? null : sortBy.Trim();
+        string? normalizedSortDir = string.IsNullOrWhiteSpace(sortDir) ? null : sortDir.Trim().ToLowerInvariant();
+        if ((type != null && type is not ("ORDER" or "PAYMENT" or "ENROLLMENT")) ||
+            normalizedKeyword?.Length > 100 ||
+            normalizedSortBy is not (null or "createdAt" or "receivedAmount" or "expectedAmount" or "orderCode" or "memberName") ||
+            normalizedSortDir is not (null or "asc" or "desc"))
         {
-            throw new BusinessException("Loại mục cần xử lý không hợp lệ.");
+            throw new BusinessException("Bộ lọc đối soát không hợp lệ.");
         }
 
         IReadOnlyList<ReviewItemRow> rows = await _payments.GetReviewItemsAsync(ct);
@@ -916,10 +927,46 @@ public class PaymentService : IPaymentService
         {
             rows = rows.Where(row => row.Type == type).ToList();
         }
+        if (normalizedKeyword != null)
+        {
+            rows = rows.Where(row =>
+                (row.OrderCode ?? row.Id.ToString()).Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                row.MemberName.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                row.Email.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                (row.Phone != null && row.Phone.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase)) ||
+                row.Reason.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        bool asc = normalizedSortDir == "asc";
+        IOrderedEnumerable<ReviewItemRow> ordered = normalizedSortBy switch
+        {
+            "receivedAmount" => asc
+                ? rows.OrderBy(row => row.ReceivedAmount)
+                : rows.OrderByDescending(row => row.ReceivedAmount),
+            "expectedAmount" => asc
+                ? rows.OrderBy(row => row.ExpectedAmount ?? 0L)
+                : rows.OrderByDescending(row => row.ExpectedAmount ?? 0L),
+            "orderCode" => asc
+                ? rows.OrderBy(row => row.OrderCode ?? row.Id.ToString(), StringComparer.OrdinalIgnoreCase)
+                : rows.OrderByDescending(row => row.OrderCode ?? row.Id.ToString(), StringComparer.OrdinalIgnoreCase),
+            "memberName" => asc
+                ? rows.OrderBy(row => row.MemberName, StringComparer.OrdinalIgnoreCase)
+                : rows.OrderByDescending(row => row.MemberName, StringComparer.OrdinalIgnoreCase),
+            _ => asc
+                ? rows.OrderBy(row => row.CreatedAt)
+                : rows.OrderByDescending(row => row.CreatedAt),
+        };
+        ordered = asc
+            ? ordered.ThenBy(row => row.CreatedAt).ThenBy(row => row.Id)
+            : ordered.ThenByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id);
 
         var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
-        return new PagedResult<ReviewItemDto>(rows.Skip((safePage - 1) * safeSize)
-            .Take(safeSize).Select(ReviewItemDto.From).ToList(), safePage, safeSize, rows.Count);
+        List<ReviewItemDto> pageItems = ordered
+            .Skip((safePage - 1) * safeSize)
+            .Take(safeSize)
+            .Select(ReviewItemDto.From)
+            .ToList();
+        return new PagedResult<ReviewItemDto>(pageItems, safePage, safeSize, rows.Count);
     }
 
     public async Task<RefundDto> RecordRefundAsync(RefundRequest request, CancellationToken ct = default)

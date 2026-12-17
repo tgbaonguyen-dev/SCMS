@@ -7,7 +7,7 @@ public interface IPaymentRepository
     void ClearTracking();
     Task<(IReadOnlyList<TransactionHistoryRow> Items, int TotalCount)> GetTransactionHistoryAsync(
         int? memberId, string? keyword, string? status, string? method, DateTime? fromUtc, DateTime? toUtc,
-        int page, int pageSize, CancellationToken ct);
+        int page, int pageSize, string? sortBy = null, string? sortDir = null, CancellationToken ct = default);
     Task<List<DateTime>> GetRecentQrIssuesAsync(int memberId, DateTime since, CancellationToken ct);
     Task<DateTime?> GetLastQrBlockAsync(int memberId, DateTime since, CancellationToken ct);
     Task<Order?> GetOrderForUpdateAsync(int id, CancellationToken ct = default);

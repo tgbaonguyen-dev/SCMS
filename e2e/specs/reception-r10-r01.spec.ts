@@ -45,6 +45,9 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     // Select the newly created ticket
     await page.getByRole('button', { name: new RegExp(uniqueTitle) }).click()
     await expect(page.getByRole('heading', { name: uniqueTitle })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
 
     // Transition NEW -> IN_PROGRESS
     const inProgressPromise = page.waitForResponse(
@@ -55,6 +58,8 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     await page.getByRole('button', { name: 'Tiếp nhận xử lý' }).click()
     expect((await inProgressPromise).status()).toBe(200)
     await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
 
     // Send a reply
     const replyContent = `Lễ tân đã kiểm tra và phản hồi (${Date.now()}).`
@@ -67,6 +72,7 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click()
     expect((await replyPromise).status()).toBe(201)
     await expect(page.getByText(replyContent)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toBeVisible()
 
     // Transition IN_PROGRESS -> DONE (locks ticket)
     const donePromise = page.waitForResponse(

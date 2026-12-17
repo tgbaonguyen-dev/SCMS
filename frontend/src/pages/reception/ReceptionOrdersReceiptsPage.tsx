@@ -410,18 +410,18 @@ export function ReceptionOrdersReceiptsPage({
                             <td className="whitespace-nowrap px-4 py-3">
                               <button
                                 type="button"
-                                className="cursor-pointer whitespace-nowrap font-mono font-semibold text-brand-orange underline"
+                                className="cursor-pointer whitespace-nowrap font-semibold tabular-nums text-brand-orange underline"
                                 onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}
                               >
                                 {order.orderCode}
                               </button>
-                              <p className="whitespace-nowrap text-[11px] tabular-nums text-text-muted">
+                              <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
                                 {formatDateTimeVn(order.createdAt)}
                               </p>
                             </td>
                             <td className="px-4 py-3">
                               <p className="whitespace-nowrap font-medium text-text-primary">{order.memberName}</p>
-                              <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                              <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
                                 {order.memberCode}
                               </p>
                             </td>
@@ -438,7 +438,7 @@ export function ReceptionOrdersReceiptsPage({
                                 className="whitespace-nowrap"
                               />
                               {order.invoiceCode && (
-                                <p className="mt-[2px] whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                <p className="mt-[2px] whitespace-nowrap text-xs tabular-nums text-text-muted">
                                   BN: {order.invoiceCode}
                                 </p>
                               )}
@@ -524,31 +524,32 @@ export function ReceptionOrdersReceiptsPage({
                         return (
                           <tr key={inv.id} className="transition-colors hover:bg-white/[0.03]">
                             <td className="whitespace-nowrap px-4 py-3">
-                              <p className="font-mono font-semibold text-brand-orange">
+                              <p className="font-semibold tabular-nums text-brand-orange">
                                 {inv.invoiceCode}
                               </p>
-                              <p className="text-[11px] tabular-nums text-text-muted">
+                              <p className="text-xs tabular-nums text-text-muted">
                                 {formatDateTimeVn(inv.issuedAt)}
                               </p>
                             </td>
                             <td className="px-4 py-3">
                               <p className="whitespace-nowrap font-medium text-text-primary">{inv.memberName}</p>
-                              <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                              <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
                                 {inv.memberCode}
                               </p>
                             </td>
                             <td className="min-w-[200px] px-4 py-3">
                               <p className="text-text-primary">{inv.itemDescription}</p>
-                              <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
-                                Đơn {inv.orderCode}
-                                {inv.originalInvoiceCode ? ` · Gốc ${inv.originalInvoiceCode}` : ''}
-                              </p>
+                              {inv.originalInvoiceCode ? (
+                                <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
+                                  Gốc {inv.originalInvoiceCode}
+                                </p>
+                              ) : null}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-right">
                               <p className="font-display text-[16px] font-bold tabular-nums text-text-primary">
                                 {formatVnd(inv.amount)}
                               </p>
-                              <p className="whitespace-nowrap text-[11px] text-text-muted">
+                              <p className="whitespace-nowrap text-xs text-text-muted">
                                 {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
                               </p>
                             </td>
@@ -659,7 +660,7 @@ export function ReceptionOrdersReceiptsPage({
                 </div>
                 <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
                   <dt className="shrink-0 whitespace-nowrap text-text-muted">Mã đơn</dt>
-                  <dd className="whitespace-nowrap font-mono text-text-primary">{detailInvoice.orderCode}</dd>
+                  <dd className="whitespace-nowrap tabular-nums text-text-primary">{detailInvoice.orderCode}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-[6px]">
                   <dt className="shrink-0 whitespace-nowrap text-text-muted">Nội dung</dt>

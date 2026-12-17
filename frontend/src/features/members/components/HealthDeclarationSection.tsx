@@ -1,6 +1,7 @@
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import type { Gender } from '@/features/auth/types/auth.types'
+import { formatDateTimeVn } from '@/utils/date'
 import { visibleParQQuestions } from '../schemas/healthDeclaration'
 import { PROFILE_TEXT_MAX_LENGTH } from '../schemas/memberProfileValidation'
 import {
@@ -14,23 +15,6 @@ const OPTIONS: readonly { value: ParQAnswer; label: string }[] = [
   { value: 'NO', label: 'Không' },
   { value: '', label: 'Bỏ trống' },
 ]
-
-function formatHealthDeclaredAt(iso?: string): string | null {
-  if (!iso) return null
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return null
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(parsed)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`
-}
 
 /** PAR-Q+ editor (FR-1.24). It is saved together with the profile form named by formId. */
 export function HealthDeclarationSection({
@@ -53,7 +37,8 @@ export function HealthDeclarationSection({
   noteError?: string
   isSaving: boolean
 }) {
-  const declaredAtLabel = formatHealthDeclaredAt(healthDeclaredAt)
+  const formattedDeclaredAt = healthDeclaredAt ? formatDateTimeVn(healthDeclaredAt) : null
+  const declaredAtLabel = formattedDeclaredAt && formattedDeclaredAt !== '—' ? formattedDeclaredAt : null
   const showWarning = formId
     ? hasHealthFlag
     : visibleParQQuestions(gender).some(({ key }) => value.answers[key] === 'YES')
@@ -61,15 +46,15 @@ export function HealthDeclarationSection({
   return (
     <section
       aria-labelledby="health-declaration-title"
-      className={formId ? "flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]" : "flex w-full flex-col gap-3"}
+      className={formId ? 'flex flex-col gap-[16px] rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[28px] backdrop-blur-[8px]' : 'flex w-full flex-col gap-3'}
     >
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
         <div className="flex flex-col gap-1">
           <h3
             id="health-declaration-title"
-            className="font-display text-[20px] font-bold uppercase text-text-primary"
+            className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary"
           >
-            KHAI BÁO SỨC KHỎE (PAR-Q+)
+            Khai báo sức khỏe (PAR-Q+)
           </h3>
           <p className="font-sans text-[13px] text-text-secondary">
             Không bắt buộc và không chặn đăng ký lớp. Giúp Huấn luyện viên điều chỉnh cường độ an
@@ -77,7 +62,7 @@ export function HealthDeclarationSection({
           </p>
         </div>
         {declaredAtLabel ? (
-          <span className="shrink-0 rounded-[3px] border border-border-subtle bg-[#151413] px-2.5 py-1 font-sans text-[11px] font-medium text-text-muted">
+          <span className="shrink-0 rounded-[3px] border border-border-subtle bg-[#151413] px-2.5 py-1 font-sans text-xs font-medium tabular-nums text-text-muted">
             Cập nhật gần nhất: {declaredAtLabel}
           </span>
         ) : null}
@@ -118,11 +103,12 @@ export function HealthDeclarationSection({
                             answers: { ...value.answers, [item.key]: option.value },
                           })
                         }
-                        className={`cursor-pointer rounded-[3px] border px-3 py-1.5 font-sans text-[12px] transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                          active
-                            ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
-                            : 'border-border-subtle bg-[#121212] font-semibold text-text-muted hover:border-border-strong hover:text-text-secondary'
-                        }`}
+                        className={`cursor-pointer rounded-[3px] border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${active
+                          ? option.value === 'YES'
+                            ? 'border-status-warning bg-status-warning/20 text-status-warning'
+                            : 'border-brand-orange bg-brand-orange/20 text-brand-orange'
+                          : 'border-border-subtle bg-[#121212] text-text-muted hover:text-text-secondary'
+                          }`}
                       >
                         {option.label}
                       </button>
