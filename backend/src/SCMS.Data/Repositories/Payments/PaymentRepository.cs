@@ -17,7 +17,7 @@ public class PaymentRepository : IPaymentRepository
 
     public async Task<(IReadOnlyList<TransactionHistoryRow> Items, int TotalCount)> GetTransactionHistoryAsync(
         int? memberId, string? keyword, string? status, string? method, DateTime? fromUtc, DateTime? toUtc,
-        int page, int pageSize, CancellationToken ct)
+        int page, int pageSize, string? sortBy = null, string? sortDir = null, CancellationToken ct = default)
     {
         IQueryable<Order> orders = _db.Orders.AsNoTracking();
         if (memberId.HasValue)
@@ -101,8 +101,23 @@ public class PaymentRepository : IPaymentRepository
             history = history.Where(row => (row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt) < toUtc);
         }
         int count = await history.CountAsync(ct);
-        var items = await history.OrderByDescending(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt)
-            .ThenByDescending(row => row.OrderId).ThenByDescending(row => row.PaymentId ?? 0)
+        bool asc = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        IOrderedQueryable<TransactionHistoryRow> ordered = sortBy switch
+        {
+            "amount" => asc
+                ? history.OrderBy(row => row.Amount)
+                : history.OrderByDescending(row => row.Amount),
+            "orderCode" => asc
+                ? history.OrderBy(row => row.OrderCode)
+                : history.OrderByDescending(row => row.OrderCode),
+            _ => asc
+                ? history.OrderBy(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt)
+                : history.OrderByDescending(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt),
+        };
+        ordered = asc
+            ? ordered.ThenBy(row => row.OrderId).ThenBy(row => row.PaymentId ?? 0)
+            : ordered.ThenByDescending(row => row.OrderId).ThenByDescending(row => row.PaymentId ?? 0);
+        var items = await ordered
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return (items, count);
     }
