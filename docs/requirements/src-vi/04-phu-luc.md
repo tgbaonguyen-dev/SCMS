@@ -33,7 +33,7 @@ Mỗi dòng yêu cầu của đề bài được ánh xạ tới yêu cầu ch�
 | Lễ tân | Quản lý đăng ký, gia hạn gói thành viên | FR-1.10, FR-1.12, FR-1.16 | UC15, UC16 |
 | Lễ tân | Kiểm tra trạng thái và thời hạn gói | FR-1.11 | UC10 |
 | Lễ tân | Điểm danh thành viên khi đến trung tâm | FR-1.17 (ghi nhận lượt vào trung tâm) | UC10 |
-| Lễ tân | Đăng ký lớp hoặc hỗ trợ hủy lớp cho thành viên | FR-2.11, FR-2.12 | UC27, UC28 |
+| Lễ tân | Đăng ký lớp cho thành viên | FR-2.11 | UC27 |
 | Lễ tân | Ghi nhận thanh toán và in, xuất hóa đơn | FR-3.3, FR-3.7, FR-3.8 | UC36, UC38 |
 | Lễ tân | Tiếp nhận và ghi nhận yêu cầu hỗ trợ | FR-1.14 | UC17 |
 

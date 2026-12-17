@@ -68,7 +68,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-2.9 | Quản lý cấu hình **giờ mở cửa** theo thứ trong tuần (`center.opening_hours`, mặc định 06:00–21:00 T2–CN). Hệ thống hiển thị công khai và **bắt buộc kiểm tra** mọi buổi học khi xem trước lịch, tạo/cập nhật/mở lớp hoặc dời buổi phải nằm trong giờ mở cửa của thứ tương ứng |
 | FR-2.10 | Khách và Học viên xem danh sách lớp, lọc theo môn, khóa học, cấp độ, ngày. Mỗi lớp hiển thị mục tiêu đầu ra, đề cương, Huấn luyện viên, lịch, giá, số chỗ còn lại và nhãn **"Sắp đầy"** (còn ≤ 20% chỗ) hoặc **"Đã đầy"**. Lớp đã đầy không nhận đăng ký mới |
 | FR-2.11 | Học viên đăng ký **cả lớp** một lần, tự có tất cả buổi của lớp. Hệ thống hỗ trợ kiểm tra điều kiện trước khi đăng ký (`booking-check`): không được trùng giờ với lớp đang có (BR-2), không có hai lớp cùng môn đang học hoặc sắp học (BR-9), và đủ liên hệ khẩn cấp nếu dưới 16 tuổi |
-| FR-2.12 | **Học viên tự hủy** (Lễ tân/Quản lý hủy hộ được): hủy đơn chưa thanh toán bất cứ lúc nào. Hủy đăng ký đã thanh toán chỉ được làm **trước khi buổi đầu tiên bắt đầu** và có cảnh báo trước khi xác nhận: hủy trước `policy.member_cancel_refund_hours` (mặc định **24 giờ**) chuyển `AWAITING_REFUND` để hoàn 100% thủ công; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` và không hoàn tiền (BR-5) |
+| FR-2.12 | **Học viên tự hủy** (chỉ Quản lý được hủy hộ): hủy đơn chưa thanh toán bất cứ lúc nào. Hủy đăng ký đã thanh toán chỉ được làm **trước khi buổi đầu tiên bắt đầu** và có cảnh báo trước khi xác nhận: hủy trước `policy.member_cancel_refund_hours` (mặc định **24 giờ**) chuyển `AWAITING_REFUND` để hoàn 100% thủ công; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` và không hoàn tiền (BR-5) |
 | FR-2.13 | Học viên xem lịch học cá nhân và thông tin Huấn luyện viên của lớp |
 | FR-2.14 | Quản lý đổi, hủy, thêm buổi bổ sung hoặc xếp học bù theo UC30. Cờ khẩn cấp chỉ vượt mốc báo trước, không vượt quy tắc trùng lịch, phù hợp môn và sức chứa. Hủy và xếp bù cùng lúc phải thành công toàn bộ. Ghi nhật ký và thông báo cho người liên quan |
 | FR-2.15 | Quản lý hủy cả lớp. Mỗi Học viên đã trả tiền chọn hoàn tiền hoặc chuyển lớp khác (BR-6) |
@@ -170,7 +170,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục {{REF:dac-ta-u
 | UC25 | Chặn phòng | Quản lý | FR-2.6, FR-2.7 | Must Have |
 | UC26 | Quản lý ngày nghỉ lễ | Quản lý | FR-2.8 | Must Have |
 | UC27 | Đăng ký lớp | Học viên, Lễ tân | FR-2.11, FR-3.1, FR-3.9 | Must Have |
-| UC28 | Hủy đăng ký lớp | Học viên, Lễ tân | FR-2.12, FR-3.10 | Must Have |
+| UC28 | Hủy đăng ký lớp | Học viên, Quản lý | FR-2.12, FR-3.10 | Must Have |
 | UC29 | Xem lịch học cá nhân | Học viên | FR-2.13, FR-2.17 | Must Have |
 | UC30 | Quản lý lịch từng buổi và học bù | Quản lý | FR-2.14 | Must Have |
 | UC31 | Đổi Huấn luyện viên và gán dạy thay | Quản lý | FR-2.20, FR-2.21 | Must Have |
@@ -212,7 +212,7 @@ Mọi use case đều được đặc tả đầy đủ ở mục {{REF:dac-ta-u
 
 ### Phân rã use case "Lễ tân"
 
-> **[Chỗ chèn hình]** UC08–UC10, UC15–UC17, UC27, UC28, UC35–UC39.
+> **[Chỗ chèn hình]** UC08–UC10, UC15–UC17, UC27, UC35–UC39.
 
 {{HINH:Biểu đồ use case Lễ tân}}
 

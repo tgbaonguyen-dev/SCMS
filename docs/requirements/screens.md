@@ -65,10 +65,10 @@ Mỗi bảng dữ liệu trên giao diện hiển thị tối đa 5 dòng mỗi 
 | R02 | Hồ sơ thành viên ✔ (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào (`GET /api/desk/members/{id}`); nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa/mở khóa | UC10, UC08, UC11, UC16 |
 | R03 | Đăng ký học viên mới | Mở từ menu Vận hành hoặc nút đăng ký ở Quầy lễ tân. Tạo tài khoản Chưa kích hoạt, gửi email hướng dẫn kích hoạt qua UC02, chọn bán gói hoặc đăng ký lớp ngay tại quầy | UC09 |
 | R04 | Bán gói | Chọn học viên và gói, chọn VietQR hoặc tiền mặt. Hiển thị mã ngay tại quầy khi khách chọn VietQR. | UC15 |
-| R05 | Đăng ký và hủy lớp hộ | Chọn lớp, kiểm tra trùng ghi danh và lịch, chọn QR hoặc tiền mặt. Hủy theo quyền, hiển thị hạn và số tiền dự kiến hoàn | UC27, UC28 |
+| R05 | Đăng ký lớp hộ | Chọn lớp, kiểm tra trùng ghi danh và lịch, chọn QR hoặc tiền mặt. Lễ tân chỉ xem các lớp đã đăng ký, không được hủy hộ | UC27 |
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
-| R07 | Đơn và biên nhận | Danh sách đơn theo ngày, trạng thái; mở chi tiết và QR qua mã đơn. Nhân viên có quyền tương ứng được tiếp nhận đơn khi giao ca. In, xuất, hủy/điều chỉnh biên nhận | UC38 |
-| R08 | Đối soát | Đơn chờ đối soát, giao dịch trả trùng, đăng ký chờ hoàn tiền; chỉ ghi nhận hoàn và xem lịch sử hoàn tiền (`GET /api/refunds`). Kiểm tra ngày nhận tiền và mã tham chiếu duy nhất trong ngày. | UC37 |
+| R07 | Đơn và biên nhận | Tìm đơn và biên nhận theo mã hoặc học viên. Lọc đơn theo ngày tạo và trạng thái, biên nhận theo khoảng ngày. Mở chi tiết và QR qua mã đơn. Lễ tân không được hủy hộ đơn mua gói đang chờ thanh toán. Nhân viên có quyền tương ứng được tiếp nhận đơn khi giao ca. In, xuất, hủy/điều chỉnh biên nhận | UC15, UC38 |
+| R08 | Đối soát | Tra cứu theo mã đơn hoặc thông tin học viên. Khi không có mã đơn, hiển thị mã đăng ký lớp. Đơn chờ đối soát, giao dịch trả trùng, đăng ký chờ hoàn tiền; chỉ ghi nhận hoàn và xem lịch sử hoàn tiền (`GET /api/refunds`). Kiểm tra ngày nhận tiền và mã tham chiếu duy nhất trong ngày. | UC37 |
 | R10 | Phiếu hỗ trợ | Chỉ đọc. Hàng đợi có phân trang, lọc theo loại/trạng thái, xem chi tiết và lịch sử phản hồi. Xử lý phiếu và tạo hộ còn ngoài phạm vi triển khai hiện tại. Xem ảnh trong chi tiết theo quyền. | UC17 |
 | R11 | Chốt quỹ trong ngày | Tiền mặt mình thu hôm nay | UC39 |
 

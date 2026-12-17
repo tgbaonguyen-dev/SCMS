@@ -10,7 +10,7 @@
 | BR-4 | Đơn hết hạn sau **15 phút** (mặc định, cấu hình qua `payment.order_expiry_minutes`), không làm mới. Hết hạn thì khách phải đăng ký hoặc mua lại |
 | BR-5 | Hủy đăng ký lớp đã thanh toán trước khai giảng: nếu hủy trước mốc cấu hình (`policy.member_cancel_refund_hours`, mặc định **24 giờ**, cho phép cấu hình 0–168 giờ trước buổi đầu tiên) thì chuyển `AWAITING_REFUND` để hoàn 100% thủ công; nếu hủy sát giờ hơn mốc cấu hình thì vẫn nhả ghế nhưng **không hoàn tiền**. Vắng mặt không được bù. Ngoài ra chỉ hoàn tiền khi trung tâm hủy lớp (BR-6), khi đơn ở trạng thái "Chờ đối soát" hoặc khi có giao dịch "Trả trùng" (FR-3.6) |
 | BR-6 | Trung tâm hủy lớp thì mỗi Học viên đã thanh toán chọn hoàn tiền hoặc chuyển lớp khác. Lớp mới giá bằng hoặc thấp hơn giá trị đã công nhận: chuyển miễn phí, không hoàn chênh. Giá cao hơn: trả thêm chênh lệch. Quá hạn chọn cấu hình (`class.cancel_choice_deadline_days`, mặc định **7 ngày**, cho phép cấu hình 1–30 ngày) chưa chọn thì Quản lý quyết định. Nếu đăng ký đã chuyển lớp sau đó tiếp tục bị hủy hoặc Học viên hủy trước hạn hoàn tiền (BR-5), giá trị được công nhận để tính chênh lệch chuyển tiếp hoặc hoàn tiền là giá trị nhỏ hơn giữa tổng tiền đã thực nhận trên cả chuỗi chuyển lớp và giá lớp hiện tại (lớp miễn phí 0đ có giá trị công nhận bằng 0, không hoàn) |
-| BR-7 | Chỗ trong lớp được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy hoặc nhân viên hủy hộ, giải phóng chỗ giữ của đơn chênh lệch khác, hoặc trung tâm hủy lớp. Ngoài ra Quản lý có thể tăng sức chứa bằng cách tăng sĩ số lớp. Chỗ trống chỉ mở lại cho bất kỳ ai đăng ký trước khi lớp vẫn ở trạng thái `Mở đăng ký` và thỏa điều kiện (hủy cả lớp không mở lại đăng ký) |
+| BR-7 | Chỗ trong lớp được nhả khi: đơn chưa trả hết hạn, Học viên tự hủy hoặc Quản lý hủy hộ, giải phóng chỗ giữ của đơn chênh lệch khác, hoặc trung tâm hủy lớp. Ngoài ra Quản lý có thể tăng sức chứa bằng cách tăng sĩ số lớp. Chỗ trống chỉ mở lại cho bất kỳ ai đăng ký trước khi lớp vẫn ở trạng thái `Mở đăng ký` và thỏa điều kiện (hủy cả lớp không mở lại đăng ký) |
 | BR-8 | Biên nhận đã phát hành không sửa, không xóa |
 | BR-9 | Mỗi Học viên chỉ có **một lớp của cùng một môn** ở trạng thái đang học hoặc sắp học. Khác môn thì học song song được |
 | BR-10 | Khi **mua** gói, tổng thời hạn gói còn lại (kể cả gói nối tiếp) không vượt trần do Quản lý cấu hình từ 30 đến 730 ngày, mặc định **180 ngày** (UC41). Cộng bù ngày (FR-1.16) không bị giới hạn này |
@@ -84,7 +84,7 @@ C = Huấn luyện viên, L = Lễ tân. Cột "Áp cho" là những vai trò đ
 | Gói | `membership.sell` | Bán gói hộ | L | Bật |
 | | `membership.adjust` | Cộng bù ngày gói | L | Tắt |
 | Lớp | `enrollment.create` | Đăng ký lớp hộ | L | Bật |
-| | `enrollment.cancel` | Hủy đăng ký hộ | L | Bật |
+| | `enrollment.cancel` | Chọn hoàn tiền hộ khi trung tâm đã hủy lớp (UC33), không cấp quyền hủy đăng ký (UC28) | L | Bật |
 | | `schedule.view_all` | Xem lịch toàn trung tâm (HLV luôn chỉ xem lịch của chính mình) | L | Bật |
 | | `class.roster_all` | Xem danh sách học viên mọi lớp | L | Bật |
 | Thanh toán | `payment.cash` | Thu tiền mặt | L | Bật |
@@ -167,7 +167,7 @@ Nhật ký lưu: người thao tác, thời điểm, loại thao tác, đối t�
 | Tài khoản | Tạo, khóa, mở khóa tài khoản nhân sự. Lễ tân đăng ký hộ, khóa, mở khóa tài khoản Học viên (Học viên tự đăng ký không ghi). Sửa hồ sơ Học viên. Đổi Email. Đặt lại mật khẩu nhân sự. Tạm khóa đăng nhập do sai mật khẩu |
 | Phân quyền, cấu hình | Đổi quyền của vai trò, khôi phục mặc định. Đổi giá trị cấu hình |
 | Danh mục, lớp, lịch | Thêm, sửa, ngừng, mở lại hoặc xóa: môn học, khóa học, phòng, loại phòng, thiết bị, đơn vị tính, gói thành viên, ngày nghỉ, chặn phòng, lớp (kể cả xóa lớp Nháp, mở đăng ký, tăng sĩ số). Hủy lớp hoặc buổi (kèm cờ khẩn cấp và lý do). Đổi giờ, đổi phòng, dời buổi. Đổi Huấn luyện viên, gán dạy thay |
-| Thanh toán | Thu tiền mặt. Xử lý đơn "Chờ đối soát". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hoặc hủy hộ do Lễ tân hoặc Quản lý thực hiện (ghi rõ người thao tác và học viên được hỗ trợ) |
+| Thanh toán | Thu tiền mặt. Xử lý đơn "Chờ đối soát". Ghi nhận hoàn tiền. Hủy hoặc điều chỉnh biên nhận. Cộng bù ngày gói. Đăng ký hộ do Lễ tân hoặc Quản lý thực hiện, hủy đăng ký hộ do Quản lý thực hiện (ghi rõ người thao tác và học viên được hỗ trợ) |
 | Đào tạo | Sửa điểm danh hoặc kết quả sau hạn chốt |
 | AI | Tạo gợi ý AI (`AI_RECOMMENDATION_CREATED`) và áp dụng gợi ý AI vào kế hoạch (`AI_RECOMMENDATION_APPLIED`), không lưu PII |
 

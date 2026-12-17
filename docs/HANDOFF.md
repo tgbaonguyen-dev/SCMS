@@ -2,9 +2,10 @@
 
 Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên (và mọi phiên làm việc mới). Đọc file này trước khi bắt đầu. Tài liệu dự án nằm trong `docs/` của repo `tgbaonguyen-dev/SCMS` (không push thẳng lên `dev` hoặc `main`, xem mục Git rules trong `AGENTS.md`). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-## Bàn giao nhánh `codex/scms-demo-fixes` · 17/12/2026
+## Bàn giao nhánh `fix/scms-demo-fixes` · 17/12/2026
 
-- Kiểm tra DB demo cũ bằng [script chỉ đọc](../scripts/preview-demo-data.sql). R01 chặn tài khoản bị khóa ở cả API và giao diện. R05 hỗ trợ hủy ghi danh theo quyền. Lịch cá nhân và biên nhận mở theo đúng lớp và đơn đã chọn. C07 gửi trong ứng dụng cho cả lớp hoặc một học viên.
+- Kiểm tra DB demo cũ bằng [script chỉ đọc](../scripts/preview-demo-data.sql). R01 chặn tài khoản bị khóa ở cả API và giao diện. R05 cho Lễ tân đăng ký lớp hộ, không được hủy đăng ký lớp hoặc hủy đơn mua gói hộ. Học viên tự hủy và Quản lý hủy hộ theo điều kiện UC15, UC28. Quyền `enrollment.cancel` của Lễ tân chỉ dùng cho lựa chọn hoàn tiền khi trung tâm đã hủy lớp (UC33). Lịch cá nhân và biên nhận mở theo đúng lớp và đơn đã chọn. C07 gửi trong ứng dụng cho cả lớp hoặc một học viên.
+- Học viên và Lễ tân dùng chung kiểu bảng, bộ lọc và nút. R07 tìm theo mã đơn, mã biên nhận hoặc thông tin học viên trước khi phân trang. R08 phân biệt mã đơn và mã đăng ký lớp.
 - Đồng bộ API và giao diện cho chính sách lớp, lịch nháp, đánh giá lớp đã kết thúc, hạn gia hạn liên tục, check-in đồng thời, hoàn tiền và ảnh phiếu hỗ trợ.
 - G07 và G08 có nút quản lý loại phòng và đơn vị tính. Chỉ Manager dùng `/api/room-types` và `/api/equipment-units` (GET, POST, PUT và DELETE theo ID). Phòng và thiết bị vẫn gửi tên đã chọn.
 - DB mới dùng [schema v1.9](db/v1.9-2026-12-17/schema.sql). DB v1.8 chạy [migration 009](db/migrations/009_v1.8_to_v1.9_retire_proxy_attendance.sql) rồi khởi động lại API. DB cũ hơn chạy [các migration](db/migrations/README.md) theo thứ tự tới 009. Chỉ dùng seed trên DB demo mới.
@@ -614,7 +615,7 @@ Các quyết định đã được Leader chốt và triển khai trên nhánh `
 - **D07 (`UC17`):** Cho phép chuyển phiếu hỗ trợ `NEW → DONE` trực tiếp khi đã có ≥ 1 phản hồi.
 - **D16 (`UC46`):** Gỡ tùy chọn gửi email ở tin nhắn/BTVN lớp học (`C07`), chỉ giữ thông báo trong ứng dụng.
 - **D13 (`NFR-23`):** Đồng bộ SRS sang `.NET 10` + PostgreSQL 17 + React 19.
-- **Hoàn tiền khi hủy lớp trước khai giảng (`BR-5`, `UC28`):** Thêm cấu hình `policy.member_cancel_refund_hours` (mặc định `24` giờ). Đăng ký đã thanh toán hủy trước mốc giờ này (tự hủy hoặc nhân sự hủy hộ) chuyển `AWAITING_REFUND` để hoàn 100% thủ công qua Cần xử lý; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` (0% hoàn). Bổ sung API **`GET /api/refunds`** (`fromDate`, `toDate`, `sourceType`, `page`, `pageSize`) để truy vết lịch sử hoàn tiền.
+- **Hoàn tiền khi hủy lớp trước khai giảng (`BR-5`, `UC28`):** Thêm cấu hình `policy.member_cancel_refund_hours` (mặc định `24` giờ). Đăng ký đã thanh toán hủy trước mốc giờ này (tự hủy hoặc Quản lý hủy hộ) chuyển `AWAITING_REFUND` để hoàn 100% thủ công qua Cần xử lý; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` (0% hoàn). Bổ sung API **`GET /api/refunds`** (`fromDate`, `toDate`, `sourceType`, `page`, `pageSize`) để truy vết lịch sử hoàn tiền.
 - **Sửa lỗi BE & hạ tầng test:** `CenterRecurringJobsHostedService` chạy async + retry tránh crash khi Postgres warmup; kiểm tra scheme `AvatarUrl` (`/uploads/` hoặc `https://`, ≤ 500 ký tự) trên `PUT /api/members/{id}`; bổ sung đầy đủ trường cho `R11` (`CashSummaryItemDto`), `G15` (`SportName`, `CoachName`, biên 366 ngày, `DeletedAt == null`), `G01` (`CountNeedsReviewAsync` gồm cả đơn trùng & chờ hoàn, `membership.expiry_reminder_days`); `PaymentService` đọc `payment.order_expiry_minutes`; `GET /api/coaches/me/profile` mở chỉ đọc cho HLV; sửa `ReportFileRenderer` không vẽ bar chart cột ID & tên file báo cáo theo giờ VN; sửa race `CREATE EXTENSION` (`D19`) bằng `pg_advisory_lock` trong `AuthPostgresFixture` (**378/378 tests PASS song song**).
 
 ## 9b. SCMS-88: Chính sách hoàn tiền và lịch sử hoàn tiền (14/12/2026)
