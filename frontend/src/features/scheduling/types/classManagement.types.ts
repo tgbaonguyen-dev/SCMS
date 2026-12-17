@@ -60,6 +60,8 @@ export interface ClassRosterItem {
 }
 
 export interface ClassDetail extends ClassListItem {
+  standardSessions: number
+  updatedAt: string
   level?: string | null
   learningOutcomes?: string | null
   syllabus?: string | null
@@ -116,6 +118,7 @@ export interface CreateClassInput extends PreviewScheduleInput {
 }
 
 export interface UpdateClassInput {
+  startDate?: string
   name?: string
   price?: number
   maxStudents?: number

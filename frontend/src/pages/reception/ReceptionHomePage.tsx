@@ -47,12 +47,6 @@ interface QuickShortcut {
 
 const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
   {
-    label: 'Đăng ký tài khoản học viên mới',
-    path: `${ROUTES.RECEPTION.COUNTER}?register=1`,
-    icon: UserPlus,
-    permission: 'member.register',
-  },
-  {
     label: 'Tra cứu, Check-in & Bán gói tại quầy',
     path: ROUTES.RECEPTION.COUNTER,
     icon: ScanLine,

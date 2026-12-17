@@ -29,6 +29,9 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
     })
 
     // Attempt deleting an equipment that is already assigned to a room -> 409 Conflict banner
+    const searchField = page.getByLabel('Tìm thiết bị', { exact: true })
+    await searchField.fill('Thảm tập Yoga')
+    await searchField.press('Enter')
     const assignedRow = page.locator('tbody tr').filter({ hasText: 'Thảm tập Yoga' }).first()
     await expect(assignedRow).toBeVisible({ timeout: 10000 })
     const conflictPromise = page.waitForResponse(

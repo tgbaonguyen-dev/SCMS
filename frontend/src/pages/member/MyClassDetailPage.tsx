@@ -302,13 +302,9 @@ function isFinishedClassStatus(status?: string | null): boolean {
   return upper === 'FINISHED' || upper === 'COMPLETED'
 }
 
-function computeDaysLeftToReview(endDateIso?: string | null): number {
-  if (!endDateIso) return 14
-  const end = new Date(`${endDateIso.slice(0, 10)}T23:59:59+07:00`)
-  if (Number.isNaN(end.getTime())) return 14
-  const deadlineMs = end.getTime() + 14 * 24 * 60 * 60 * 1000
-  const diffDays = Math.ceil((deadlineMs - Date.now()) / (24 * 60 * 60 * 1000))
-  return Math.max(0, diffDays)
+function computeDaysLeftToReview(deadline?: string | null): number {
+  if (!deadline) return 0
+  return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now()) / 86_400_000))
 }
 
 function mapSummaryToTrainingPatch(
@@ -383,7 +379,7 @@ function mapSummaryToTrainingPatch(
  * UC47, UC48 | Figma: 04 · Role — Member (37:90 & 37:156)
  */
 export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassDetailPageProps) {
-  const { enrollments, sessions, todoItems, portalReadStatus, isLoadingPortalData, refreshPortalData } = useMemberPortal()
+  const { enrollments, todoItems, portalReadStatus, isLoadingPortalData, refreshPortalData } = useMemberPortal()
   // Read from the current enrolments on every render: a card keeps its old copy of other fields, but whether the class
   // can still be cancelled must follow the schedule (it changes when the class starts or the enrolment is cancelled).
   const notStartedClassIds = useMemo(
@@ -408,7 +404,8 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         : INITIAL_MY_CLASSES[0].id
       : (classId ?? ''),
   )
-  const [activeTab, setActiveTab] = useState<TrainingTabId>('attendance')
+  const [outline, setOutline] = useState<{ id: string; text: string }>()
+  const [selectedTab, setSelectedTab] = useState<{ classId: string; id: TrainingTabId }>()
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'IN_PROGRESS' | 'UPCOMING' | 'COMPLETED'>(() =>
     classId ? 'ALL' : 'IN_PROGRESS',
   )
@@ -431,19 +428,8 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         }
       }
 
-      const sessionsByClass = new Map<string, typeof sessions>()
-      for (const s of sessions) {
-        const list = sessionsByClass.get(s.classId) ?? []
-        list.push(s)
-        sessionsByClass.set(s.classId, list)
-      }
-
       const mapped: MemberTrainingClass[] = enrollments.map((e) => {
         const hasReviewTodo = reviewTodosByClass.has(e.classId)
-        const classSessions = sessionsByClass.get(e.classId) ?? []
-        const isAllSessionsCompleted =
-          classSessions.length > 0 && classSessions.every((s) => s.status === 'Completed')
-        const isCompleted = hasReviewTodo || isAllSessionsCompleted
         return {
           id: e.classId,
           name: e.className,
@@ -451,8 +437,8 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           coachName: e.coachName,
           scheduleLabel: e.scheduleRuleLabel,
           roomName: e.roomName,
-          status: isCompleted ? 'COMPLETED' : 'IN_PROGRESS',
-          daysLeftToReview: isCompleted ? 14 : 0,
+          status: hasReviewTodo || isFinishedClassStatus(e.classStatus) ? 'COMPLETED' : 'IN_PROGRESS',
+          daysLeftToReview: computeDaysLeftToReview(reviewTodosByClass.get(e.classId)),
           attendances: [],
           plans: [],
           results: [],
@@ -464,7 +450,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         const mappedIds = new Set(mapped.map((m) => m.id))
         const mergedMapped = mapped.map((m) => {
           const existing = prev.find((p) => p.id === m.id)
-          return existing ? { ...m, ...existing } : m
+          return existing ? { ...existing, ...m, attendances: existing.attendances, results: existing.results, plans: existing.plans, progressNotes: existing.progressNotes, messages: existing.messages } : m
         })
         const extraLoaded = prev.filter((p) => !mappedIds.has(p.id))
         return [...mergedMapped, ...extraLoaded]
@@ -473,17 +459,19 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       setSelectedClassId((prev) => prev || classId || firstInProgress?.id || mapped[0]?.id || '')
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [classId, enrollments, notStartedClassIds, sessions, todoItems])
+  }, [classId, enrollments, notStartedClassIds, todoItems])
 
   // Fetch real GET /api/members/me/classes/{classId}/training-summary + class status for selected class
   useEffect(() => {
-    if (env.useMockApi || !selectedClassId) return
+    if (env.useMockApi || !selectedClassId || portalReadStatus.schedule === 'loading') return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setSummaryRead({ classId: selectedClassId, status: 'loading' })
       void Promise.allSettled([
         getMyClassTrainingSummaryApi(selectedClassId, controller.signal),
-        getPublicClassDetailApi(selectedClassId, controller.signal),
+        enrollments.some(item => item.classId === selectedClassId)
+          ? Promise.resolve(null)
+          : getPublicClassDetailApi(selectedClassId, controller.signal),
       ]).then(([summaryRes, classDetailRes]) => {
         if (controller.signal.aborted) return
         if (summaryRes.status === 'rejected' && reportAccessDenied(summaryRes.reason)) return
@@ -496,6 +484,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           // A class the member cannot open (404/403) is not added from its public data.
           if (failure.kind === 'not-found' || failure.kind === 'forbidden') return
         } else {
+          setOutline({ id: selectedClassId, text: summary?.syllabus?.trim() ?? '' })
           setSummaryRead({ classId: selectedClassId, status: 'ready' })
         }
         if (!summary && !detail) return
@@ -516,9 +505,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         const patch = summary ? mapSummaryToTrainingPatch(summary) : null
         const detailCompleted =
-          isFinishedClassStatus(detail?.status) || Boolean(summary?.myReview)
+          isFinishedClassStatus(summary?.classStatus ?? detail?.status) || Boolean(summary?.myReview)
         const daysLeft = detailCompleted
-          ? computeDaysLeftToReview(detail?.endDate)
+          ? computeDaysLeftToReview(summary?.reviewDeadline)
           : 0
 
         setClasses((prev) => {
@@ -569,7 +558,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [selectedClassId, summaryReload])
+  }, [selectedClassId, summaryReload, enrollments, portalReadStatus.schedule])
 
   // The class named by the route is the class shown; no other class is substituted for it.
   const currentClass =
@@ -738,13 +727,14 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
   const existingReview = reviewsByClass[currentClass.id]
   const currentBucket = getClassBucket(currentClass)
+  const activeTab = selectedTab?.classId === currentClass.id ? selectedTab.id : !currentClass.attendances.length && unreadCount ? 'messages' : 'attendance'
 
   const handleSelectStatusFilter = (nextFilter: 'ALL' | 'IN_PROGRESS' | 'UPCOMING' | 'COMPLETED') => {
     setStatusFilter(nextFilter)
     if (nextFilter === 'ALL') return
     const nextVisible = classes.filter((cls) => getClassBucket(cls) === nextFilter)
     if (nextVisible.length > 0 && !nextVisible.some((cls) => cls.id === currentClass.id)) {
-      setSelectedClassId(nextVisible[0].id)
+      onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId: nextVisible[0].id })
     }
   }
 
@@ -824,9 +814,10 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                 return (
                   <button
                     key={cls.id}
+                    data-testid={`training-class-${cls.id}`}
                     type="button"
                     aria-current={isSelected ? 'true' : undefined}
-                    onClick={() => setSelectedClassId(cls.id)}
+                    onClick={() => onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId: cls.id })}
                     className={`group relative flex w-full cursor-pointer flex-col gap-1.5 rounded-lg border px-3.5 py-3 pl-4 text-left transition-colors ${
                       isSelected
                         ? 'border-[#ff7a00]/60 bg-[#151722] ring-1 ring-[#ff7a00]/20'
@@ -916,13 +907,12 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: currentClass.id })}
-                >
-                  XEM ĐỀ CƯƠNG LỚP
-                </Button>
+                {trainingReady && outline?.id === currentClass.id && outline.text && (
+                  <details data-testid="member-syllabus" key={currentClass.id} className="max-w-lg">
+                    <summary className="cursor-pointer text-sm text-brand-orange">Xem đề cương lớp</summary>
+                    <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm">{outline.text}</p>
+                  </details>
+                )}
                 {currentClass.status === 'COMPLETED' ? (
                   <Button
                     type="button"
@@ -956,7 +946,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   type="button"
                   variant="secondary"
                   className="shrink-0"
-                  onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE, { tab: 'list' })}
+                  onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE, { tab: 'list', classId: currentClass.id })}
                 >
                   HỦY ĐĂNG KÝ TẠI LỊCH HỌC
                 </Button>
@@ -983,13 +973,16 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                     label: `Tin & BTVN${trainingReady ? ` (${currentClass.messages.length})` : ''}${unreadCount > 0 ? ` · ${unreadCount} mới` : ''}`,
                   },
                 ] as const
+              ).filter(tab => currentBucket !== 'UPCOMING' ||
+                (tab.id !== 'results' || currentClass.results.length > 0) &&
+                (tab.id !== 'notes' || currentClass.progressNotes.length > 0)
               ).map((tab) => {
                 const active = activeTab === tab.id
                 return (
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => setSelectedTab({ classId: currentClass.id, id: tab.id })}
                     className={`cursor-pointer whitespace-nowrap rounded-[6px] border px-3 py-1.5 font-sans text-[13px] tabular-nums transition-colors ${
                       active
                         ? 'border-[#ff7a00] bg-[#ff7a00] font-semibold text-text-inverse'

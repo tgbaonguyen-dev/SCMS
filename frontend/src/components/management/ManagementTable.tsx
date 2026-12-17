@@ -173,21 +173,20 @@ export function ManagementTableState({
 export function ManagementPagination({
   page, totalCount, onPage,
 }: { page: number; totalCount?: number; onPage: (page: number) => void }) {
-  const end = totalCount === undefined ? 0 : Math.min(page * MANAGEMENT_PAGE_SIZE, totalCount)
+  if (totalCount === undefined || (page === 1 && totalCount <= MANAGEMENT_PAGE_SIZE)) return null
+  const end = Math.min(page * MANAGEMENT_PAGE_SIZE, totalCount)
   const start = Math.min((page - 1) * MANAGEMENT_PAGE_SIZE + 1, end)
-  const pageCount = totalCount === undefined ? undefined : Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
-
+  const pageCount = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0b0b0b] px-4 py-2.5 text-xs text-text-muted">
       <span className="shrink-0 tabular-nums" aria-live="polite">
-        {totalCount === undefined ? `${MANAGEMENT_PAGE_SIZE} dòng mỗi trang`
-          : `Hiển thị ${start}–${end} / ${totalCount}`}
+        Hiển thị {start}–{end} / {totalCount}
       </span>
       <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
         <Button
           variant="ghost"
           className="gap-1 px-2 py-1.5 normal-case tracking-normal"
-          disabled={totalCount === undefined || page <= 1}
+          disabled={page <= 1}
           onClick={() => onPage(page - 1)}
         >
           <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -197,12 +196,12 @@ export function ManagementPagination({
           aria-current="page"
           className="whitespace-nowrap rounded-[4px] border border-brand-orange/30 bg-brand-orange/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-orange tabular-nums"
         >
-          {pageCount ? `${page} / ${pageCount}` : page}
+          {page} / {pageCount}
         </span>
         <Button
           variant="ghost"
           className="gap-1 px-2 py-1.5 normal-case tracking-normal"
-          disabled={totalCount === undefined || end >= totalCount}
+          disabled={end >= totalCount}
           data-testid="pagination-next"
           onClick={() => onPage(page + 1)}
         >

@@ -1,3 +1,4 @@
+import { TicketImages } from '@/features/support/components/TicketImages'
 import { useCallback, useRef, useState, type FormEvent, type Ref } from 'react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -179,6 +180,7 @@ function TicketDetailContent({
         )}
       </dl>
       <p className="whitespace-pre-wrap break-words text-sm text-text-primary">{ticket.content}</p>
+      <TicketImages images={ticket.images} />
 
       {actionError && (
         <InlineBanner variant="error" title="Không thể thực hiện thao tác" description={actionError} />

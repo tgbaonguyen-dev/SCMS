@@ -1,3 +1,4 @@
+import { returnToList } from '@/hooks/useListState'
 import { useCallback, useState } from 'react'
 import { ArrowLeft, ClipboardList } from 'lucide-react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -76,10 +77,10 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
   return (
     <CoachPortalLayout activeNav="classes" title={record?.name ?? 'Chi Tiết Lớp'}
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}
-      headerAction={canCompose ? <Button onClick={() => setComposing(true)}>Gửi thông báo / bài tập</Button> : undefined}>
+      headerAction={canCompose ? <Button data-testid="compose-class-message" onClick={() => setComposing(true)}>Gửi thông báo / bài tập</Button> : undefined}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => onNavigate(ROUTES.COACH.CLASSES)}>
+          <Button variant="secondary" onClick={() => returnToList(ROUTES.COACH.CLASSES, onNavigate)}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             Quay lại lớp của tôi
           </Button>
@@ -123,7 +124,7 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
               ]} />
               {record.cancelReason && <InlineBanner variant="warning" title="Lý do hủy lớp" description={record.cancelReason} />}
             </section>
-            {rating.resource.status === 'ready' && <CoachRatingStrip summary={rating.resource.data} testIdPrefix="c02" />}
+            {rating.resource.status === 'ready' && rating.resource.data.reviewCount > 0 && <CoachRatingStrip summary={rating.resource.data} testIdPrefix="c02" />}
             {rating.resource.status === 'error' && (
               <InlineBanner variant="warning" title="Chưa tải được đánh giá" description={rating.resource.message}
                 actionLabel="Thử lại" onAction={rating.retry} />
@@ -183,10 +184,8 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
   )
 }
 
-/** "3 học viên đã thanh toán · Đã học 5/12 buổi · Phòng …" */
 function summary(record: ClassDetail): string {
   const held = record.sessions.filter((session) => session.status !== 'CANCELLED')
-  const now = Date.now()
-  const started = held.filter((session) => Date.parse(session.startsAt) <= now).length
-  return `${record.roster.length} học viên đã thanh toán · Đã học ${started}/${held.length} buổi · ${record.roomName}`
+  const completed = held.filter(session => session.status === 'COMPLETED').length
+  return `${record.roster.length} học viên đã thanh toán · Đã hoàn thành ${completed}/${held.length} buổi · ${record.roomName}`
 }

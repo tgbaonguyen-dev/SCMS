@@ -24,6 +24,8 @@ import type {
 type Order = BackendOrderDto & { memberId: number; memberName: string }
 type Invoice = BackendInvoiceDto & { memberId: number; originalId: number | null }
 type QueueItem = {
+  className?: string | null
+  earliestRefundDate?: string | null
   expectedAmount: number | null
   orderType: string | null
   id: number
@@ -46,7 +48,7 @@ function orderView(o: Order): ReceptionOrderDto {
   return {
     ...o,
     id: Number(o.id),
-    memberCode: String(o.memberId),
+    memberCode: o.memberCode ?? '—',
     itemName: o.itemName ?? o.orderCode,
     status: o.status as ReceptionOrderDto['status'],
     orderType:
@@ -62,7 +64,7 @@ function invoiceView(i: Invoice): ReceptionInvoiceDto {
     ...i,
     id: Number(i.id),
     invoiceCode: i.receiptNo,
-    orderCode: String(i.orderId),
+    orderCode: i.orderCode,
     memberName: i.payerName,
     itemDescription: i.content,
     paymentMethod: i.method ?? '',
@@ -124,8 +126,8 @@ export async function getNeedsActionQueueApi(
       type:
         q.type === 'ORDER' ? 'NEEDS_ACTION' : q.type === 'PAYMENT' ? 'DUPLICATE' : 'PENDING_REFUND',
       memberCode: q.email,
-      referenceCode: q.orderCode ?? String(q.id),
-      targetName: q.type === 'ENROLLMENT' ? 'Hoàn học phí' : q.orderType === 'MEMBERSHIP'
+      referenceCode: q.orderCode ?? `Đăng ký #${q.id}`,
+      targetName: q.type === 'ENROLLMENT' ? `Hoàn học phí · ${q.className ?? 'Lớp học'}${q.orderCode ? ` · Đăng ký #${q.id}` : ''}` : q.orderType === 'MEMBERSHIP'
         ? 'Gói thành viên' : q.orderType === 'CLASS_DIFFERENCE' ? 'Chênh lệch chuyển lớp' : 'Học phí lớp',
     })),
   }

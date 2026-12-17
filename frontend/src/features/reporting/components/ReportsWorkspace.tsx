@@ -295,6 +295,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
               return (
                 <button
                   key={tab.id}
+                  data-testid={`report-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
@@ -319,6 +320,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
               <span>Từ ngày</span>
               <DatePicker
+                required
                 value={filters.fromDate}
                 onChange={(e) => changeFilters({ fromDate: e.target.value })}
                 className={CONTROL}
@@ -327,6 +329,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
               <span>Đến ngày</span>
               <DatePicker
+                required
                 value={filters.toDate}
                 onChange={(e) => changeFilters({ toDate: e.target.value })}
                 className={CONTROL}
@@ -407,14 +410,14 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                   testId="filter-method"
                   value={filters.method}
                   choices={REVENUE_METHOD_OPTIONS}
-                  onChange={(value) => changeFilters({ method: value })}
+                  onChange={(value) => changeFilters({ method: value, collectorId: value === 'VIETQR' ? '' : filters.collectorId })}
                 />
                 <FilterSelect
                   label="Người thu"
                   testId="filter-collector"
                   value={filters.collectorId}
                   choices={collectorChoices(catalog)}
-                  disabled={collectorsStatus === 'loading'}
+                  disabled={filters.method === 'VIETQR' || collectorsStatus === 'loading'}
                   onChange={(value) => changeFilters({ collectorId: value })}
                 />
                 <FilterSelect
@@ -472,6 +475,8 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
 
         {/* TAB 1: MEMBERS */}
         {!isLoading && activeTab === 'members' && membersReport && (
+          !membersReport.totalNewMembers && !membersReport.activeMemberships && !membersReport.expiringSoonCount && !membersReport.totalCheckIns
+          ? <p role="status">Không có dữ liệu trong khoảng đã chọn.</p> :
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 8 }}
@@ -520,12 +525,6 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
               revenue={revenueReport}
               members={membersReport}
               mode="activity"
-              onModeChange={(nextMode) => {
-                if (nextMode === 'revenue') {
-                  setActiveTab('revenue')
-                  setExportSuccessMsg(null)
-                }
-              }}
             />
 
             {/* Expiring Memberships Table */}
@@ -562,7 +561,9 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                               <td className="whitespace-nowrap px-4 py-3 font-mono text-text-secondary">
                                 #{m.membershipId}
                               </td>
-                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">{formatDateVn(m.endDate)}</td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">{formatDateVn(m.endDate)}
+                                {m.hasRenewal && <span className="ml-2 text-emerald-400">Đã gia hạn</span>}
+                              </td>
                               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-amber-400">
                                 {m.daysLeft} ngày
                               </td>
@@ -598,7 +599,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
               </div>
               <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px] md:border-l md:border-white/[0.07] xl:border-l-0">
                 <span className="font-sans text-[12px] font-medium text-text-muted">
-                  Sĩ số trung bình
+                  Tỷ lệ lấp đầy trung bình
                 </span>
                 <p className="font-display text-[30px] font-bold leading-none tabular-nums text-brand-orange">
                   <AnimatedNumber value={classesReport.avgFillRatePct} decimals={1} suffix="%" />
@@ -648,7 +649,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Sĩ số</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Buổi chuẩn</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Buổi thực tế</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Đã học</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Đã học / Thiếu kết quả</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Lấp đầy</th>
                             <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm lớp</th>
                             <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm HLV</th>
@@ -683,7 +684,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                               </td>
                               <td className="px-4 py-3 tabular-nums">{cls.standardSessions}</td>
                               <td className="px-4 py-3 tabular-nums">{cls.actualSessions}</td>
-                              <td className="px-4 py-3 tabular-nums">{cls.completedSessions}</td>
+                              <td className="px-4 py-3 tabular-nums">{cls.completedSessions} / {cls.unrecordedSessions}</td>
                               <td className="whitespace-nowrap px-4 py-3">
                                 <div className="flex items-center gap-[8px]">
                                   <div className="h-[6px] w-[72px] overflow-hidden rounded-full bg-bg-elevated">
@@ -716,33 +717,6 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 </PaginatedRows>
               </div>
             </section>
-
-            {classesReport.missingResultSessions.length > 0 && (
-              <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-                <h3 className="mb-[12px] font-display text-[17px] font-bold tracking-[-0.01em] text-amber-400">
-                  Buổi học đã qua chưa ghi kết quả
-                </h3>
-                <PaginatedRows rows={classesReport.missingResultSessions}>
-                  {(pageRows) => (
-                    <ul className="divide-y divide-white/[0.06] font-sans text-[13px]">
-                      {pageRows.map((ses) => (
-                        <li
-                          key={ses.sessionId}
-                          className="flex flex-wrap items-center justify-between gap-[10px] py-[10px]"
-                        >
-                          <span className="font-medium text-text-primary">
-                            {ses.className} — Buổi #{ses.seqNo}
-                          </span>
-                          <span className="text-text-secondary">
-                            Ngày {ses.sessionDate} · HLV {ses.coachName}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </PaginatedRows>
-              </section>
-            )}
           </motion.div>
         )}
 
@@ -769,7 +743,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                   Đã hoàn tiền
                 </span>
                 <p className="font-display text-[26px] font-bold leading-tight tabular-nums text-rose-400">
-                  -<AnimatedVnd value={revenueReport.totalRefundedVnd} />
+                  <AnimatedVnd value={revenueReport.totalRefundedVnd} />
                 </p>
               </div>
               <div className="flex min-w-0 flex-col justify-between gap-2 border-t border-white/[0.07] px-[22px] py-[18px] xl:border-t-0">
@@ -803,13 +777,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                   toDate={toDate}
                   revenue={revenueReport}
                   members={membersReport}
-                  mode="revenue"
-                  onModeChange={(nextMode) => {
-                    if (nextMode === 'activity') {
-                      setActiveTab('members')
-                      setExportSuccessMsg(null)
-                    }
-                  }}
+                  mode="revenue" groupBy={filters.groupBy}
                 />
               </div>
               <div className="min-w-0 xl:col-span-4">

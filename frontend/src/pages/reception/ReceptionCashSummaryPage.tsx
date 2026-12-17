@@ -23,7 +23,7 @@ import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortal
 import { formatVnd } from '@/utils/currency'
 import { saveBlobAsFile } from '@/utils/download'
 import { formatDateVn, formatTimeVn, todayIso } from '@/utils/date'
-import { DatePicker } from '@/components/ui/DatePicker'
+
 
 export interface ReceptionCashSummaryPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -111,15 +111,8 @@ export function ReceptionCashSummaryPage({
       onLoggedOut={onLoggedOut}
       headerAction={
         <div className="flex flex-wrap items-end gap-[10px]">
-          <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-            <span className="whitespace-nowrap">Ngày chốt quỹ</span>
-            <DatePicker
-              value={summary?.date ?? date}
-              readOnly
-              className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-            />
-          </label>
-          <Button type="button" variant="primary" className="whitespace-nowrap" onClick={() => window.print()}>
+
+          <Button type="button" variant="primary" className="whitespace-nowrap print:hidden" onClick={() => window.print()}>
             In bảng kê chốt quỹ
           </Button>
         </div>
@@ -157,7 +150,7 @@ export function ReceptionCashSummaryPage({
                   {summary?.collectorName || session?.user.fullName || 'Lễ tân'}
                 </p>
                 <p className="mt-1 whitespace-nowrap font-sans text-[12px] tabular-nums text-text-secondary">
-                  {formatDateVn(date)}
+                  Ngày chốt quỹ · {formatDateVn(summary?.date ?? date)}
                 </p>
               </div>
 
@@ -168,9 +161,6 @@ export function ReceptionCashSummaryPage({
                 <p className="mt-2 whitespace-nowrap font-display text-[30px] font-bold tabular-nums leading-none text-text-primary">
                   {summary ? <AnimatedNumber value={summary.transactionCount} /> : '—'}
                 </p>
-                <p className="mt-1 font-sans text-[12px] text-text-muted">
-                  Biên nhận thu tiền mặt trong ca
-                </p>
               </div>
 
               <div className="flex flex-col justify-between p-5">
@@ -179,9 +169,6 @@ export function ReceptionCashSummaryPage({
                 </p>
                 <p className="mt-2 whitespace-nowrap font-display text-[30px] font-bold tabular-nums leading-none text-emerald-400">
                   {summary ? <AnimatedVnd value={summary.totalCashVnd} /> : '—'}
-                </p>
-                <p className="mt-1 font-sans text-[12px] text-text-muted">
-                  Đối chiếu trực tiếp cuối ngày
                 </p>
               </div>
             </motion.section>

@@ -392,6 +392,7 @@ public class EnrollmentServiceTests
             => Task.FromResult<IReadOnlyList<Enrollment>>(ExistingEnrollments);
         public Task<Enrollment?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult(Enrollment);
         public Task<bool> OrderCodeExistsAsync(string orderCode, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<Class>> GetUnreviewedClassesAsync(int memberId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Class>>([]);
         public Task<IReadOnlyList<Session>> GetMemberSessionsAsync(int memberId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>(MemberSessions);
         public Task<IReadOnlyDictionary<int, DateTime>> GetFirstActiveSessionStartsAsync(IReadOnlyCollection<int> classIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyDictionary<int, DateTime>>(FirstSessionStarts);

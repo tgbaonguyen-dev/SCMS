@@ -19,6 +19,8 @@ export type OrderType = (typeof ORDER_TYPE)[keyof typeof ORDER_TYPE]
 
 export interface PaymentOrder {
   id: string
+  invoiceId?: number | null
+  paymentMethod?: string | null
   orderCode: string
   transferContent: string
   orderType: OrderType

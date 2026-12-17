@@ -1,3 +1,4 @@
+using SCMS.Business.Common.Time;
 using SCMS.Business.Services.Scheduling.Classes;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
@@ -19,6 +20,7 @@ public class PublicClassDetailDto
     public short MaxStudents { get; init; }
     public int SeatsLeft { get; init; }
     public string SeatBadge { get; init; } = "AVAILABLE";
+    public DateTime? RefundDeadline { get; init; }
     public long Price { get; init; }
     public DateOnly StartDate { get; init; }
     public DateOnly EndDate { get; init; }
@@ -28,7 +30,7 @@ public class PublicClassDetailDto
     public string Status { get; init; } = string.Empty;
     public IReadOnlyList<ClassSessionItemDto> Sessions { get; init; } = [];
 
-    public static PublicClassDetailDto From(Class c, int almostFullThresholdPct)
+    public static PublicClassDetailDto From(Class c, int almostFullThresholdPct, int refundHours)
     {
         int occupied = c.Enrollments.Count(e =>
             e.Status == EnrollmentStatuses.Enrolled || e.Status == EnrollmentStatuses.PendingPayment);
@@ -49,6 +51,9 @@ public class PublicClassDetailDto
             MaxStudents = c.Capacity,
             SeatsLeft = seatsLeft,
             SeatBadge = PublicClassListItemDto.ComputeSeatBadge(seatsLeft, c.Capacity, almostFullThresholdPct),
+            RefundDeadline = c.Price > 0
+                ? ScheduleTimeHelper.GetFirstActiveSessionStart(c.Sessions)?.AddHours(-refundHours)
+                : null,
             Price = c.Price,
             StartDate = c.StartDate,
             EndDate = c.EndDate,

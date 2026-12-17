@@ -1,3 +1,4 @@
+import { paidClassRefundPolicy } from '@/features/scheduling/utils/enrollmentCancelPolicy'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect, useState } from 'react'
 import { Calendar, Clock, Dumbbell, MapPin, Star, Users } from 'lucide-react'
@@ -276,7 +277,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         showToast({
           variant: 'info',
           title: `Đã tạo đơn ${result.data.order.orderCode}`,
-          description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
+          description: 'Hoàn tất thanh toán VietQR trước khi đơn hết hạn để giữ chỗ chính thức.',
         })
         onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.order.id })
       }
@@ -691,9 +692,9 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     </div>
                   )}
 
-                  <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary">
+                  {cls.coachBio && (<p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary">
                     {cls.coachBio}
-                  </p>
+                  </p>)}
                 </div>
 
                 <div>
@@ -793,7 +794,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     </dd>
                   </div>
                 </div>
-                <div className="flex items-start gap-2.5">
+                {cls.roomEquipmentSummary && (<div className="flex items-start gap-2.5">
                   <Dumbbell aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
                   <div>
                     <dt className="text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
@@ -801,7 +802,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     </dt>
                     <dd className="font-medium text-text-primary">{cls.roomEquipmentSummary}</dd>
                   </div>
-                </div>
+                </div>)}
               </dl>
 
               {!bookingError && !isAlreadyEnrolled && preCheckReasons.length > 0 ? (
@@ -860,7 +861,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                 Không cần mua gói thành viên.{' '}
                 {cls.priceVnd === 0
                   ? 'Lớp 0 ₫ được xác nhận ghi danh ngay.'
-                  : 'Giữ chỗ 15 phút khi thanh toán. Không hoàn tiền nếu tự hủy.'}
+                  : paidClassRefundPolicy(cls.refundDeadline)}
               </p>
             </div>
           </SpotlightCard>
@@ -900,7 +901,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
               {cls.priceVnd === 0
                 ? 'Bạn sẽ được ghi danh chính thức ngay sau khi xác nhận.'
-                : 'Hệ thống sẽ tạo đơn thanh toán giữ chỗ trong 15 phút. Lưu ý: không hoàn tiền khi học viên tự hủy sau khi đã thanh toán.'}
+                : paidClassRefundPolicy(cls.refundDeadline)}
             </p>
 
             <div className="flex items-center justify-end gap-[10px] border-t border-border-divider pt-[12px]">

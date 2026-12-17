@@ -4,6 +4,7 @@ namespace SCMS.Business.Services.Support;
 
 public class SupportTicketDetailDto
 {
+    public IReadOnlyList<TicketImageDto> Images { get; init; } = [];
     public int Id { get; init; }
     public int OwnerId { get; init; }
     public string OwnerName { get; init; } = string.Empty;
@@ -23,6 +24,8 @@ public class SupportTicketDetailDto
     {
         return new SupportTicketDetailDto
         {
+            Images = t.Images.OrderBy(i => i.Position)
+                .Select(i => new TicketImageDto(i.ContentType, i.Content)).ToList(),
             Id = t.Id,
             OwnerId = t.OwnerId,
             OwnerName = t.Owner?.FullName ?? string.Empty,

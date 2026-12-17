@@ -604,6 +604,20 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasConstraintName("enrollments_transferred_to_id_fkey");
         });
 
+        modelBuilder.Entity<RoomType>(entity =>
+        {
+            entity.ToTable("room_types");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.Name).HasColumnName("name").IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<EquipmentUnit>(entity =>
+        {
+            entity.ToTable("equipment_units");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.Name).HasColumnName("name").IsConcurrencyToken();
+        });
+
         modelBuilder.Entity<Equipment>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("equipment_pkey");
@@ -1509,6 +1523,17 @@ public partial class AppDbContext : DbContext, IUnitOfWork
                 .HasForeignKey(d => d.RoomId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("support_tickets_room_id_fkey");
+        });
+
+        modelBuilder.Entity<SupportTicketImage>(image =>
+        {
+            image.ToTable("support_ticket_images");
+            image.HasOne<SupportTicket>().WithMany(t => t.Images).HasForeignKey(i => i.TicketId);
+            image.Property(i => i.TicketId).HasColumnName("ticket_id");
+            image.Property(i => i.Position).HasColumnName("position");
+            image.Property(i => i.ContentType).HasColumnName("content_type");
+            image.Property(i => i.Content).HasColumnName("content");
+            image.HasKey(i => new { i.TicketId, i.Position });
         });
 
         modelBuilder.Entity<SupportTicketReply>(entity =>

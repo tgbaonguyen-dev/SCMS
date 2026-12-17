@@ -25,6 +25,7 @@ import type {
   ReceptionInvoiceDto,
   ReceptionOrderDto,
 } from '@/features/payments/types/receptionBilling.types'
+import { useListState } from '@/hooks/useListState'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
@@ -78,9 +79,11 @@ export function ReceptionOrdersReceiptsPage({
   const activeTab = canPrintReceipt ? requestedTab : 'orders'
 
   // Orders state
-  const [orderDate, setOrderDate] = useState('')
-  const [orderStatus, setOrderStatus] = useState('')
-  const [orderPage, setOrderPage] = useState(1)
+  const [{ orderDate, orderStatus, orderPage }, setOrderFilters] = useListState({
+    orderDate: '', orderStatus: '', orderPage: 1,
+  })
+  const [invalidDate, setInvalidDate] = useState(false)
+  const [dateKey, setDateKey] = useState(0)
   const [orders, setOrders] = useState<ReceptionOrderDto[]>([])
   const [ordersTotal, setOrdersTotal] = useState(0)
   const [isLoadingOrders, setIsLoadingOrders] = useState(true)
@@ -105,6 +108,10 @@ export function ReceptionOrdersReceiptsPage({
   const [voidedOriginalIds, setVoidedOriginalIds] = useState(() => new Set<number>())
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const showOrderActions = orders.some(order =>
+    (order.status === 'PENDING' && canCollectCash) ||
+    (order.status === 'PAID' && order.invoiceId && canPrintReceipt),
+  )
 
   const loadOrders = useCallback(
     async (signal?: AbortSignal) => {
@@ -126,13 +133,15 @@ export function ReceptionOrdersReceiptsPage({
         }
       } catch (err) {
         if (!signal?.aborted) {
+          setOrders([])
+          setOrdersTotal(0)
           setErrorMsg(err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng.')
         }
       } finally {
         if (!signal?.aborted) setIsLoadingOrders(false)
       }
     },
-    [orderDate, orderStatus, orderPage],
+    [orderDate, orderStatus, orderPage, setOrders, setOrdersTotal, setErrorMsg, setIsLoadingOrders],
   )
 
   const loadInvoices = useCallback(
@@ -179,7 +188,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [canPrintReceipt, fromDate, toDate, invoicePage],
+    [canPrintReceipt, fromDate, toDate, invoicePage, setInvoices, setInvoicesTotal, setIsLoadingInvoices, setErrorMsg, setVoidedOriginalIds],
   )
 
   useEffect(() => {
@@ -290,21 +299,21 @@ export function ReceptionOrdersReceiptsPage({
                     : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
                 }`}
               >
-                Đơn hàng (<AnimatedNumber value={ordersTotal} />)
+                Đơn hàng{!invalidDate && <> (<AnimatedNumber value={ordersTotal} />)</>}
               </button>
               {canPrintReceipt && (
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'invoices'}
-                onClick={() => setActiveTab('invoices')}
+                onClick={() => { setInvalidDate(false); setActiveTab('invoices') }}
                 className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                   activeTab === 'invoices'
                     ? 'border-brand-orange bg-brand-orange text-[#09090b]'
                     : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
                 }`}
               >
-                Biên nhận (<AnimatedNumber value={invoicesTotal} />)
+                Biên nhận
               </button>
               )}
             </div>
@@ -314,8 +323,10 @@ export function ReceptionOrdersReceiptsPage({
                 <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
                   <span className="whitespace-nowrap">Ngày tạo</span>
                   <DatePicker
+                    key={dateKey}
                     value={orderDate}
-                    onChange={(e) => { setOrderDate(e.target.value); setOrderPage(1) }}
+                    onInvalidChange={setInvalidDate}
+                    onChange={(e) => { setOrderFilters({ orderDate: e.target.value, orderStatus, orderPage: 1 }) }}
                     className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
@@ -323,7 +334,7 @@ export function ReceptionOrdersReceiptsPage({
                   <span className="whitespace-nowrap">Trạng thái</span>
                   <Select
                     value={orderStatus}
-                    onChange={(e) => { setOrderStatus(e.target.value); setOrderPage(1) }}
+                    onChange={(e) => { setOrderFilters({ orderStatus: e.target.value, orderDate, orderPage: 1 }) }}
                     className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
                     <option value="">Tất cả trạng thái</option>
@@ -340,9 +351,9 @@ export function ReceptionOrdersReceiptsPage({
                   variant="secondary"
                   className="whitespace-nowrap"
                   onClick={() => {
-                    setOrderDate(todayIso())
-                    setOrderPage(1)
-                    setOrderStatus('')
+                    setInvalidDate(false)
+                    setDateKey(key => key + 1)
+                    setOrderFilters({ orderDate: todayIso(), orderStatus: '', orderPage: 1 })
                   }}
                 >
                   Hôm nay
@@ -375,8 +386,8 @@ export function ReceptionOrdersReceiptsPage({
 
         {/* TAB 1: ORDERS */}
         {activeTab === 'orders' && (
-          isLoadingOrders ? (
-            <TableCardSkeleton columns={6} rows={5} label="Đang tải danh sách đơn hàng..." />
+          invalidDate ? null : isLoadingOrders ? (
+            <TableCardSkeleton columns={5} rows={5} label="Đang tải danh sách đơn hàng..." />
           ) : (
             <motion.section
               key="orders-table"
@@ -396,10 +407,12 @@ export function ReceptionOrdersReceiptsPage({
                       <tr>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
+
                         <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
+                        {showOrderActions && (
+                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.05]">
@@ -415,6 +428,9 @@ export function ReceptionOrdersReceiptsPage({
                               >
                                 {order.orderCode}
                               </button>
+                              {order.itemName && order.itemName !== order.orderCode && (
+                                <p className="text-xs text-text-secondary">{order.itemName}</p>
+                              )}
                               <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
                                 {formatDateTimeVn(order.createdAt)}
                               </p>
@@ -424,12 +440,13 @@ export function ReceptionOrdersReceiptsPage({
                               <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
                                 {order.memberCode}
                               </p>
-                            </td>
-                            <td className="min-w-[180px] px-4 py-3 text-text-secondary">
-                              {order.itemName}
+
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-text-primary">
                               {formatVnd(order.amount)}
+                              {order.status === 'NEEDS_REVIEW' && <p className="text-xs font-normal text-status-warning">
+                                Đã nhận {formatVnd(order.receivedAmount ?? 0)} · Chuyển quản lý đối soát
+                              </p>}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3">
                               <StatusDot
@@ -443,30 +460,32 @@ export function ReceptionOrdersReceiptsPage({
                                 </p>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              <TableActionGroup>
-                                {order.status === 'PENDING' && canCollectCash && (
-                                  <TableIconAction
-                                    label="Thu tiền mặt"
-                                    aria-label="Thu tiền mặt"
-                                    tone="accent"
-                                    icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
-                                    onClick={() => setCashModalOrder(order)}
-                                  />
-                                )}
-                                {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
-                                  <TableIconAction
-                                    label="In biên nhận PDF"
-                                    aria-label="In biên nhận PDF"
-                                    disabled={downloadingInvoiceId === order.invoiceId}
-                                    icon={<Printer className="h-4 w-4" aria-hidden="true" />}
-                                    onClick={() => {
-                                      void handleDownloadPdf(order.invoiceId!)
-                                    }}
-                                  />
-                                )}
-                              </TableActionGroup>
-                            </td>
+                            {showOrderActions && (
+                              <td className="whitespace-nowrap px-4 py-3 text-right">
+                                <TableActionGroup>
+                                  {order.status === 'PENDING' && canCollectCash && (
+                                    <TableIconAction
+                                      label="Thu tiền mặt"
+                                      aria-label="Thu tiền mặt"
+                                      tone="accent"
+                                      icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => setCashModalOrder(order)}
+                                    />
+                                  )}
+                                  {order.status === 'PAID' && order.invoiceId && canPrintReceipt && (
+                                    <TableIconAction
+                                      label="In biên nhận PDF"
+                                      aria-label="In biên nhận PDF"
+                                      disabled={downloadingInvoiceId === order.invoiceId}
+                                      icon={<Printer className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => {
+                                        void handleDownloadPdf(order.invoiceId!)
+                                      }}
+                                    />
+                                  )}
+                                </TableActionGroup>
+                              </td>
+                            )}
                           </tr>
                         )
                       })}
@@ -478,9 +497,9 @@ export function ReceptionOrdersReceiptsPage({
           )
         )}
 
-        {activeTab === 'orders' && !isLoadingOrders && (ordersTotal > 0 || orderPage > 1) && (
+        {activeTab === 'orders' && !invalidDate && !isLoadingOrders && (ordersTotal > 0 || orderPage > 1) && (
           <nav aria-label="Phân trang đơn hàng">
-            <ManagementPagination page={orderPage} totalCount={ordersTotal} onPage={setOrderPage} />
+            <ManagementPagination page={orderPage} totalCount={ordersTotal} onPage={orderPage => setOrderFilters({ orderDate, orderStatus, orderPage })} />
           </nav>
         )}
         {/* TAB 2: INVOICES */}

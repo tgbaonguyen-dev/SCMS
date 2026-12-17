@@ -107,15 +107,19 @@ async function startCancellation(page: Page, className: string) {
   await page.getByRole('dialog').getByRole('button', { name: 'Hủy đăng ký lớp' }).click()
 }
 
+async function checkPublicDeadline(request: APIRequestContext, id: number, expected: number) {
+  const detail = await request.get(`${E2E_API_BASE_URL}/api/public/classes/${id}`)
+  expect(detail.status()).toBe(200)
+  expect(Date.parse((await detail.json()).refundDeadline)).toBe(expected)
+}
+
 /** Clicks Cancel on M07, confirms the dialog and returns the status that POST /api/enrollments/{id}/cancel answered. */
-async function cancelOnSchedule(page: Page, className: string) {
+async function cancelOnSchedule(page: Page, className: string, policy: RegExp) {
   await openSessionList(page)
   await startCancellation(page, className)
   const dialog = page.getByRole('dialog')
-  // The policy is conditional: 24 hours is only the default of a setting the member cannot read.
-  await expect(dialog).toContainText('mặc định 24 giờ')
-  await expect(dialog).toContainText('Chờ hoàn tiền')
-  await expect(dialog).not.toContainText('KHÔNG ĐƯỢC HOÀN TIỀN')
+  await expect(dialog).toContainText(policy)
+  await expect(dialog).toContainText('Sau khi lớp khai giảng')
   const answer = page.waitForResponse((res) => /\/api\/enrollments\/\d+\/cancel$/.test(res.url()) && res.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'XÁC NHẬN HỦY ĐĂNG KÝ' }).click()
   const response = await answer
@@ -170,7 +174,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await enrol(request, HUNG.email, hungClass.id, 500_000)
 
     await loginViaUi(page, HUNG)
-    const status = await cancelOnSchedule(page, hungClass.name)
+    const status = await cancelOnSchedule(page, hungClass.name, /hoàn 100% học phí là \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/)
     expect(status).toBe('AWAITING_REFUND')
 
     await expect(page.getByText(`Đã hủy lớp ${hungClass.name}, chờ hoàn tiền`)).toBeVisible()
@@ -223,8 +227,9 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     try {
       // Cut-off later than the class start: the member cancels inside the window => no refund.
       setSystemSetting(REFUND_HOURS_KEY, String(lateHours))
+      await checkPublicDeadline(request, near.id, startsAt - lateHours * 3_600_000)
       await asAccount(browser, DUC, async (page) => {
-        expect(await cancelOnSchedule(page, near.name)).toBe('CANCELLED')
+        expect(await cancelOnSchedule(page, near.name, /hoàn 100% học phí là \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/)).toBe('CANCELLED')
         await expect(page.getByText(`Đã hủy lớp ${near.name}`, { exact: true })).toBeVisible()
         const late = page.getByRole('list', { name: 'Kết quả hủy đăng ký' })
         await expect(late).toContainText('Đã hủy')
@@ -234,8 +239,9 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
 
       // Cut-off earlier than the class start: the other member cancels in time => refund is awaited.
       setSystemSetting(REFUND_HOURS_KEY, String(insideHours))
+      await checkPublicDeadline(request, near.id, startsAt - insideHours * 3_600_000)
       await asAccount(browser, TUAN, async (page) => {
-        expect(await cancelOnSchedule(page, near.name)).toBe('AWAITING_REFUND')
+        expect(await cancelOnSchedule(page, near.name, /hoàn 100% học phí là \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/)).toBe('AWAITING_REFUND')
       })
     } finally {
       setSystemSetting(REFUND_HOURS_KEY, originalRefundHours)
@@ -255,7 +261,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     expect(freeResult.status).toBe('ENROLLED')
     await asAccount(browser, KHOA, async (page) => {
       // 21 days out is far inside the default policy window, yet nothing was paid: no refund.
-      expect(await cancelOnSchedule(page, free.name)).toBe('CANCELLED')
+      expect(await cancelOnSchedule(page, free.name, /không phát sinh hoàn tiền/)).toBe('CANCELLED')
       await expect(page.getByRole('list', { name: 'Kết quả hủy đăng ký' })).toContainText('Đã hủy')
       await expect(page.getByText('Chờ hoàn tiền', { exact: true })).toHaveCount(0)
     })
@@ -302,10 +308,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       const outcome = page.getByRole('list', { name: 'Kết quả hủy đăng ký' })
       await expect(outcome).toContainText(cls.name)
       await expect(outcome).toContainText('Chờ hoàn tiền')
-      await classSessions(page, cls.name).first().click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await expect(page.getByRole('dialog').getByRole('button', { name: 'Hủy đăng ký lớp' })).toHaveCount(0)
-      await page.keyboard.press('Escape')
+      await expect(classSessions(page, cls.name)).toHaveCount(0)
       const alert = page.getByRole('alert').filter({ hasText: 'Chưa làm mới được lịch học' })
       await expect(alert).toBeVisible()
       await expect(alert).toContainText('không cần hủy lại')
@@ -380,7 +383,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       // B sees B's own schedule in the app that was already running (no reload), and nothing of A's cancellation.
       expect(await tab1.evaluate(() => (window as unknown as { __sameApp?: string }).__sameApp)).toBe('alive')
       await expect(tab1).toHaveURL(/\/member\/schedule/)
-      await expect(tab1.getByRole('heading', { name: /Danh sách các buổi học/ })).toBeVisible()
+      await expect(tab1.getByRole('group', { name: 'Lịch học tuần này' })).toBeVisible()
       await expect(tab1.getByText('Bơi Ếch Cơ Bản K01').first()).toBeVisible()
       await expect(tab1.getByText(cls.name)).toHaveCount(0)
       await expect(tab1.getByRole('list', { name: 'Kết quả hủy đăng ký' })).toHaveCount(0)
@@ -590,11 +593,8 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await expect(broken).toContainText('FT26120988412')
   })
 
-  test('refund history paginates on the server and handles nullable fields', async ({ page, request }) => {
-    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
-    test.setTimeout(120_000)
-    const prefix = `PG${RUN.toUpperCase()}`
-    // 25 refunds in June 2020 (one per day, mixed sources, every 4th without a note) so the window holds exactly two pages.
+  function seedRefundHistory(): string {
+    const prefix = 'PGJUNE2020'
     execOwnedSql(`
 INSERT INTO refund_records (order_id, payment_id, enrollment_id, amount, transfer_date, reference_code, note, recorded_by)
 SELECT
@@ -606,8 +606,19 @@ SELECT
   '${prefix}' || LPAD(CAST(n AS text), 3, '0'),
   CASE WHEN n % 4 = 0 THEN NULL ELSE 'Ghi chu phan trang ' || CAST(n AS text) END,
   (SELECT id FROM users WHERE email = 'manager@kinetra.local')
-FROM generate_series(1, 25) AS n;
+FROM generate_series(1, 25) AS n
+WHERE NOT EXISTS (
+  SELECT 1 FROM refund_records WHERE transfer_date = DATE '2020-06-01' + (n % 25)
+    AND reference_code = '${prefix}' || LPAD(CAST(n AS text), 3, '0')
+);
 `)
+    return prefix
+  }
+
+  test('refund history paginates on the server and handles nullable fields', async ({ page, request }) => {
+    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
+    test.setTimeout(120_000)
+    const prefix = seedRefundHistory()
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/reception/needs-action')
     const history = section(page)
@@ -650,13 +661,12 @@ FROM generate_series(1, 25) AS n;
     await expect(history.getByText('Thanh toán trùng', { exact: true }).first()).toBeVisible()
   })
 
-  test('G15 keeps the refund history filters and page when the revenue report reloads, and shows the history when the report fails', async ({ page, request }) => {
+  test('G19 keeps refund history independent of transaction filters and read errors', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     test.setTimeout(120_000)
-    const prefix = `PG${RUN.toUpperCase()}`
+    const prefix = seedRefundHistory()
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
-    await page.goto('/manager/reports')
-    await page.getByRole('tablist', { name: 'Nhóm báo cáo' }).getByRole('tab', { name: 'Doanh thu' }).click()
+    await page.goto('/manager/transactions')
     const history = section(page)
     await expect(history.getByRole('heading', { name: 'Lịch sử hoàn tiền' })).toBeVisible()
     await pickDate(datePickerTrigger(history, 'Từ ngày'), '2020-06-01')
@@ -668,8 +678,9 @@ FROM generate_series(1, 25) AS n;
     // A marker on the DOM node proves the panel is not remounted by the reload.
     await history.evaluate((el) => { el.setAttribute('data-probe', 'kept') })
 
-    const reloaded = page.waitForResponse((res) => /\/api\/reports\/revenue/.test(res.url()))
-    await chooseOption(page.getByTestId('filter-group-by'), 'Theo tháng')
+    const reloaded = page.waitForResponse(res => res.url().includes('/api/transactions?'))
+    await page.getByLabel('Tìm giao dịch').fill('HV00001')
+    await page.getByRole('button', { name: 'Lọc giao dịch' }).click()
     expect((await reloaded).status()).toBe(200)
 
     await expect(history).toHaveAttribute('data-probe', 'kept')
@@ -678,11 +689,9 @@ FROM generate_series(1, 25) AS n;
     await expect(datePickerTrigger(history, 'Từ ngày')).toHaveValue('01/06/2020')
     await expect(datePickerTrigger(history, 'Đến ngày')).toHaveValue('30/06/2020')
 
-    // The refund history does not depend on the revenue report: it is still there when that report cannot load.
-    await page.route(/\/api\/reports\/revenue/, (route) =>
-      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Lỗi báo cáo thử nghiệm' }) }))
-    await page.goto('/manager/reports')
-    await page.getByRole('tablist', { name: 'Nhóm báo cáo' }).getByRole('tab', { name: 'Doanh thu' }).click()
+    await page.route(/\/api\/transactions\?/, route =>
+      route.fulfill({ status: 500, json: { message: 'Lỗi giao dịch thử nghiệm' } }))
+    await page.goto('/manager/transactions')
     await expect(section(page).getByRole('heading', { name: 'Lịch sử hoàn tiền' })).toBeVisible()
     await expect(section(page)).toContainText('FT26120988412')
   })

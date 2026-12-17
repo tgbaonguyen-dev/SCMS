@@ -226,14 +226,22 @@ export function ReceptionNeedsActionPage({
 
   const handleConfirmRefund = async () => {
     if (!refundTarget) return
+    if (!transferDate || transferDate > todayIsoVn()) {
+      setErrorMsg('Chọn ngày hoàn hợp lệ, không sau hôm nay.')
+      return
+    }
+    if (refundTarget.earliestRefundDate && transferDate < refundTarget.earliestRefundDate) {
+      setErrorMsg('Ngày hoàn không được trước ngày nhận tiền.')
+      return
+    }
     const parsedRefund = parseVndInput(refundAmount)
     const amountNum = Number.isNaN(parsedRefund) ? 0 : parsedRefund
     if (amountNum <= 0) {
       setErrorMsg('Số tiền hoàn phải lớn hơn 0.')
       return
     }
-    if (!refundReferenceCode.trim()) {
-      setErrorMsg('Vui lòng nhập mã tham chiếu giao dịch hoàn tiền (bắt buộc).')
+    if (!/^[\p{L}\p{Nd}]{1,50}$/u.test(refundReferenceCode.trim())) {
+      setErrorMsg('Mã tham chiếu phải gồm 1–50 chữ cái hoặc chữ số.')
       return
     }
     setProcessingId(refundTarget.id)
@@ -351,7 +359,7 @@ export function ReceptionNeedsActionPage({
           </form>
         </motion.div>
 
-        {errorMsg && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
+        {errorMsg && !refundTarget && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
 
         {/* Queue Table */}
         <motion.div
@@ -376,12 +384,7 @@ export function ReceptionNeedsActionPage({
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={queueHeaders.length} className="px-5 py-10 text-center">
-                  <p className="font-display text-[19px] font-bold text-emerald-400">
-                    Không còn mục nào chờ đối soát
-                  </p>
-                  <p className="mt-1.5 font-sans text-[13px] text-text-muted">
-                    Tất cả trường hợp ngoại lệ thanh toán và hoàn tiền trong bộ lọc đã được giải quyết.
-                  </p>
+                  <p className="text-text-muted">Không có mục nào phù hợp với bộ lọc.</p>
                 </td>
               </tr>
             ) : (
@@ -472,8 +475,9 @@ export function ReceptionNeedsActionPage({
             }}
           >
             <div className="flex flex-col gap-[16px]">
+              {errorMsg && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
               <p className="font-sans text-[13px] text-text-secondary">
-                Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong>
+                {refundTarget.targetName} · Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong>
               </p>
 
               <label className="flex flex-col gap-[6px]">
@@ -497,7 +501,9 @@ export function ReceptionNeedsActionPage({
                 </span>
                 <DatePicker
                   required
-                  value={transferDate}
+                  min={refundTarget.earliestRefundDate ?? undefined}
+                  max={todayIsoVn()}
+                  data-testid="refund-date" value={transferDate}
                   onChange={(e) => setTransferDate(e.target.value)}
                   className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
                 />

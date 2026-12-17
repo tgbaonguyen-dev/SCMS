@@ -21,6 +21,7 @@ import { CheckoutPreviewSummary } from './CheckoutPreviewSummary'
 type Method = 'CASH' | 'VIETQR'
 
 interface CounterPlanSaleProps {
+  maxPurchaseDays?: number
   member: { id: number; fullName: string; memberCode: string }
   /** The member already has a running or queued plan, so the new one starts after it. */
   hasActiveOrQueued: boolean
@@ -37,7 +38,7 @@ const errorText = (err: unknown) => err instanceof Error ? stripRuleCodes(err.me
  * R04 · Bán gói tại quầy (UC15). One click on a plan opens its preview (effective dates, configured ceiling);
  * for cash the same dialog collects the money, so the sale is: pick plan and method, confirm.
  */
-export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onNavigateToOrder, onSold }: CounterPlanSaleProps) {
+export function CounterPlanSale({ maxPurchaseDays, member, hasActiveOrQueued, canCash, canQr, onNavigateToOrder, onSold }: CounterPlanSaleProps) {
   const [plans, setPlans] = useState<BackendMembershipPlanDto[]>()
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -95,6 +96,8 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
     <div className="grid gap-3">
       {loadError && <InlineBanner variant="error" title="Không tải được danh sách gói" description={loadError} actionLabel="Thử lại" onAction={() => setAttempt(value => value + 1)} />}
       {plans && !plans.length && <p role="status" className="text-sm text-text-secondary">Chưa có gói thành viên đang bán.</p>}
+      {maxPurchaseDays !== undefined && plans?.some(p => p.durationDays > maxPurchaseDays) &&
+        <p role="status">Bạn chỉ có thể mua thêm tối đa {maxPurchaseDays} ngày.</p>}
       <ul className="grid gap-3 md:grid-cols-2" aria-label="Gói thành viên đang bán">
         {plans?.map(item => (
           <li key={item.id} className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 transition-colors hover:border-white/[0.14]">
@@ -105,14 +108,14 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {canCash && <Button variant="primary" onClick={() => openSale(item, 'CASH')}>Thu tiền mặt</Button>}
-              {canQr && <Button variant="secondary" onClick={() => openSale(item, 'VIETQR')}>Tạo mã VietQR</Button>}
+              {canCash && <Button variant="primary" disabled={maxPurchaseDays !== undefined && item.durationDays > maxPurchaseDays} onClick={() => openSale(item, 'CASH')}>Thu tiền mặt</Button>}
+              {canQr && <Button variant="secondary" disabled={maxPurchaseDays !== undefined && item.durationDays > maxPurchaseDays} onClick={() => openSale(item, 'VIETQR')}>Tạo mã VietQR</Button>}
             </div>
           </li>
         ))}
       </ul>
 
-      {sale && plan && sale.method === 'CASH' && preview && (
+      {sale && plan && sale.method === 'CASH' && preview && !preview.exceedsCap && (
         <CashCollectionModal
           order={{ memberName: member.fullName, memberCode: member.memberCode, itemName: plan.name, amount: preview.plan.priceVnd }}
           prepareOrder={async () => {
@@ -120,12 +123,11 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
             return { id: result.orderId, orderCode: result.orderCode }
           }}
           details={<CheckoutPreviewSummary preview={preview} />}
-          blockedMessage={preview.exceedsCap ? `Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.` : undefined}
           onClose={close}
           onCollected={result => { onSold(result) }}
         />
       )}
-      {sale && plan && (sale.method === 'VIETQR' || !preview) && (
+      {sale && plan && (sale.method === 'VIETQR' || !preview || preview.exceedsCap) && (
         <ManagementDialog title={`Bán gói ${plan.name}`} onClose={close} compact>
           <div className="grid gap-4">
             <p className="text-sm text-text-secondary">
@@ -133,7 +135,10 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
             </p>
             {previewError && <InlineBanner variant="error" title="Không tính được ngày hiệu lực" description={previewError} />}
             {!preview && !previewError && <p role="status" className="text-sm text-text-secondary">Đang tính ngày hiệu lực…</p>}
-            {preview && <CheckoutPreviewSummary preview={preview} />}
+            {preview && <>
+              <p>Giá gói <strong>{formatVnd(preview.plan.priceVnd)}</strong></p>
+              <CheckoutPreviewSummary preview={preview} />
+            </>}
             {error && <p role="alert" className="text-sm text-status-danger">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" disabled={busy} onClick={close}>Hủy</Button>

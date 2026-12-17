@@ -83,11 +83,6 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
       })
       setResult(res)
       onCollected(res)
-      showToast({
-        variant: 'success',
-        title: `Thu tiền mặt thành công · ${res.invoice.invoiceCode}`,
-        description: `Đơn ${res.order.orderCode} đã thanh toán và phát hành biên nhận.`,
-      })
     } catch (err) {
       setErrorMsg(err instanceof Error ? stripRuleCodes(err.message) : 'Không thể thu tiền mặt lúc này.')
     } finally {
@@ -219,7 +214,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
             {/* Auto-calculated change box */}
             <div className="flex items-center justify-between rounded-[6px] border border-border-default bg-bg-elevated px-[16px] py-[14px]">
               <span className="font-sans text-[13px] font-semibold text-text-secondary">
-                Tiền thối lại cho khách
+                {isInsufficient ? 'Còn thiếu' : 'Tiền thối lại cho khách'}
               </span>
               <span
                 className={`font-display text-[24px] font-bold ${
@@ -227,7 +222,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                 }`}
               >
                 {isInsufficient
-                  ? `Thiếu ${formatVnd(Math.abs(changeAmount))}`
+                  ? formatVnd(Math.abs(changeAmount))
                   : formatVnd(changeAmount)}
               </span>
             </div>

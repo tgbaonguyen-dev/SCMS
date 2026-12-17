@@ -24,7 +24,9 @@ public interface IPaymentRepository
     Task<IReadOnlyList<ReviewItemRow>> GetReviewItemsAsync(CancellationToken ct = default);
     Task<Payment?> GetDuplicatePaymentForUpdateAsync(int id, CancellationToken ct = default);
     Task<Enrollment?> GetAwaitingRefundEnrollmentForUpdateAsync(int id, CancellationToken ct = default);
-    Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default);
+    Task<EnrollmentRefund> GetEnrollmentRefundAsync(int enrollmentId, CancellationToken ct);
+    Task<DateTime?> GetLastReceivedAtAsync(int orderId, CancellationToken ct);
+    Task<bool> HasRefundReferenceAsync(DateOnly date, string reference, CancellationToken ct);
     Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default);
     Task<long> GetReceivedAmountAsync(int orderId, CancellationToken ct = default);
     Task<Payment?> GetFirstUnresolvedPaymentAsync(int orderId, CancellationToken ct = default);

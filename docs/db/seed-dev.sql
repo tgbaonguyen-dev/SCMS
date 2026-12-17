@@ -16,6 +16,7 @@
 -- =============================================================================
 
 BEGIN;
+SET LOCAL TIME ZONE 'Asia/Ho_Chi_Minh';
 
 -- -----------------------------------------------------------------------------
 -- 0. Additional AI governance settings (idempotent, compatible with v1.5 schema)
@@ -197,7 +198,7 @@ WHERE NOT EXISTS (
 -- 3. Equipment (10 realistic items)
 -- -----------------------------------------------------------------------------
 INSERT INTO equipment (name, group_name, unit)
-SELECT v.name, v.group_name, v.unit
+SELECT v.name, v.group_name, u.name
 FROM (VALUES
     ('Thảm tập Yoga TPE 6mm chống trượt', 'TRAINING_ACCESSORY',     'Tấm'),
     ('Gạch hỗ trợ định tuyến Yoga EVA',   'TRAINING_ACCESSORY',     'Cặp'),
@@ -211,6 +212,7 @@ FROM (VALUES
     ('Thanh đòn Olympic 20kg & bánh tạ',  'WEIGHT',     'Bộ'),
     ('Tạ đơn lục giác bọc cao su 2–30kg', 'WEIGHT',     'Cặp')
 ) AS v(name, group_name, unit)
+JOIN equipment_units u ON lower(u.name) = lower(v.unit)
 WHERE NOT EXISTS (
     SELECT 1 FROM equipment e WHERE LOWER(BTRIM(e.name)) = LOWER(BTRIM(v.name)) AND e.deleted_at IS NULL
 );
@@ -241,6 +243,7 @@ FROM (VALUES
     ('coach.hoa@kinetra.local', 'Yoga'),
     ('coach.nam@kinetra.local', 'Gym & Thể hình'),
     ('coach.nam@kinetra.local', 'Bóng rổ'),
+    ('coach.nam@kinetra.local', 'Bơi lội'),
     ('coach.nam@kinetra.local', 'Bóng chuyền'),
     ('coach.thao@kinetra.local', 'Tennis'),
     ('coach.thao@kinetra.local', 'Bóng bàn')
@@ -783,10 +786,22 @@ BEGIN
         TIME '14:00', TIME '15:30', 'DRAFT', v_mgr
     ) RETURNING id INTO v_cls_voll;
 
-    INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
-    VALUES
-        (v_cls_voll, 1, (v_mon + 14 + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 14 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT'),
-        (v_cls_voll, 2, (v_mon + 16 + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 16 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
+    DECLARE
+        v_d DATE := v_mon + 14;
+        v_seq INT := 1;
+    BEGIN
+        WHILE v_seq <= 12 LOOP
+            IF EXTRACT(ISODOW FROM v_d) IN (1, 3, 5)
+               AND NOT EXISTS (SELECT 1 FROM holiday_closures hc WHERE hc.deleted_at IS NULL AND v_d BETWEEN hc.start_date AND hc.end_date) THEN
+                INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
+                VALUES (v_cls_voll, v_seq, (v_d + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+                    (v_d + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
+                v_seq := v_seq + 1;
+            END IF;
+            v_d := v_d + 1;
+        END LOOP;
+        UPDATE classes SET end_date = v_d - 1 WHERE id = v_cls_voll;
+    END;
 
     -- [Class 11b - ONGOING] Bóng Chuyền Sáng K01 (Coach Minh, Room C1, Tue/Thu/Sat 07:00-10:00, live attendance demo today!)
     INSERT INTO classes (
@@ -1291,31 +1306,40 @@ BEGIN
         (v_s_ten_1,  v_m_mai,  'PRESENT', v_coach_thao, NOW() - INTERVAL '7 days'),
         (v_s_ten_1,  v_m_linh, 'PRESENT', v_coach_thao, NOW() - INTERVAL '7 days');
 
+    -- Match the automatic absence recorded when a session is locked.
+    INSERT INTO attendances (session_id, member_id, status, recorded_by, recorded_at)
+    SELECT s.id, e.member_id, 'ABSENT', NULL, s.attendance_locked_at
+    FROM sessions s JOIN enrollments e ON e.class_id = s.class_id AND e.status = 'ENROLLED'
+    WHERE s.class_id IN (v_cls_badm_fin, v_cls_yoga_fin, v_cls_swim, v_cls_yoga,
+                         v_cls_gym, v_cls_bask, v_cls_tennis, v_cls_vb_am)
+      AND s.status = 'COMPLETED' AND s.attendance_locked_at IS NOT NULL
+    ON CONFLICT (session_id, member_id) DO NOTHING;
+
     INSERT INTO session_results (session_id, member_id, completion_level, note, metrics, recorded_by, recorded_at) VALUES
-        (v_s_badm_6, v_m_an,   5, 'Phông cầu sâu cuối sân ổn định, di chuyển 6 góc gọn và không bị chùng gối.',
-         '[{"name":"Phát cầu chuẩn","value":"90","unit":"%"},{"name":"Phông cầu cuối sân","value":"Tốt","unit":null},{"name":"Thể lực","value":"Đạt","unit":null}]', v_coach_minh, NOW() - INTERVAL '10 days'),
-        (v_s_badm_6, v_m_linh, 4, 'Cổ tay linh hoạt, bỏ nhỏ sát lưới tốt; cần bổ sung thêm lực vung vai khi cầu về góc trái.',
-         '[{"name":"Phát cầu chuẩn","value":"85","unit":"%"},{"name":"Phông cầu cuối sân","value":"Khá","unit":null},{"name":"Thể lực","value":"Đạt","unit":null}]', v_coach_minh, NOW() - INTERVAL '10 days'),
-        (v_s_swim_2, v_m_an,   4, 'Thở dưới nước đều, đạp chân ếch với ván ổn định trọn 25m.',
-         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"36","unit":"giây"},{"name":"Nhịp thở","value":"Ổn định","unit":null}]', v_coach_minh, NOW() - INTERVAL '5 days'),
-        (v_s_swim_2, v_m_khoa, 5, 'Tiếp thu nhanh, tư thế lướt nước thẳng người và giữ nhịp đạp rất tốt.',
-         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"32","unit":"giây"},{"name":"Nhịp thở","value":"Tốt","unit":null}]', v_coach_minh, NOW() - INTERVAL '5 days'),
-        (v_s_swim_3, v_m_an,   5, 'Phối hợp tay – chân – thở mượt hơn rõ rệt, hoàn thành 50m liên tục không chạm đáy.',
-         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"74","unit":"giây"},{"name":"Nhịp thở","value":"Tốt","unit":null}]', v_coach_minh, NOW() - INTERVAL '3 days'),
-        (v_s_swim_3, v_m_duc,  4, 'Lực đạp chân mạnh, cần kéo dài nhịp lướt thêm 1 giây sau mỗi chu kỳ.',
-         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"68","unit":"giây"},{"name":"Nhịp thở","value":"Ổn định","unit":null}]', v_coach_minh, NOW() - INTERVAL '3 days'),
-        (v_s_yoga_2, v_m_linh, 5, 'Tư thế Chó Úp Mặt và Chiến Binh II chuẩn trục lưng, giữ hơi thở rất đều.',
-         '[{"name":"Biên độ khớp vai","value":"Tốt","unit":null},{"name":"Kiểm soát hơi thở","value":"Đều","unit":null}]', v_coach_hoa, NOW() - INTERVAL '4 days'),
-        (v_s_yoga_2, v_m_an,   4, 'Gân kheo còn hơi căng ở tư thế gập người, dùng gạch hỗ trợ giúp lưng thẳng hơn.',
-         '[{"name":"Biên độ khớp vai","value":"Khá","unit":null},{"name":"Kiểm soát hơi thở","value":"Ổn định","unit":null}]', v_coach_hoa, NOW() - INTERVAL '4 days'),
-        (v_s_gym_2,  v_m_tuan, 4, 'Thực hiện Box Squat góc 90 độ hoàn toàn không đau gối phải, siết lõi tốt.',
-         '[{"name":"Box Squat","value":"40","unit":"kg"},{"name":"Số hiệp x lần","value":"4x8","unit":null},{"name":"Cảm giác khớp gối","value":"An toàn","unit":null}]', v_coach_nam, NOW() - INTERVAL '5 days'),
-        (v_s_gym_2,  v_m_duc,  5, 'Form Barbell Squat 70kg vững, kiểm soát tốt tốc độ hạ tạ 2 giây.',
-         '[{"name":"Back Squat","value":"70","unit":"kg"},{"name":"Số hiệp x lần","value":"4x8","unit":null},{"name":"Mức gắng sức (RPE)","value":"7.5","unit":"/10"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
-        (v_s_bask_1, v_m_khoa, 5, 'Nhồi bóng tay không thuận tiến bộ nhanh, ném bảng cự ly gần đạt 8/10.',
-         '[{"name":"Ném bảng tầm gần","value":"8/10","unit":"quả"},{"name":"Dẫn bóng 2 tay","value":"Tốt","unit":null}]', v_coach_nam, NOW() - INTERVAL '6 days'),
-        (v_s_ten_1,  v_m_mai,  4, 'Đánh Forehand điểm tiếp xúc bóng ổn định trước thân người, rally được 10 chạm liên tiếp.',
-         '[{"name":"Rally liên tục","value":"10","unit":"chạm"},{"name":"Kỹ thuật Forehand","value":"Khá tốt","unit":null}]', v_coach_thao, NOW() - INTERVAL '7 days');
+        (v_s_badm_6, v_m_an,   5, 'Phông cầu sâu cuối sân ổn định, di chuyển 6 góc gọn và không bị chùng gối. Phông cầu cuối sân – Tốt. Thể lực – Đạt.',
+         '[{"name":"Phát cầu chuẩn","value":"90","unit":"%"}]', v_coach_minh, NOW() - INTERVAL '10 days'),
+        (v_s_badm_6, v_m_linh, 4, 'Cổ tay linh hoạt, bỏ nhỏ sát lưới tốt; cần bổ sung thêm lực vung vai khi cầu về góc trái. Phông cầu cuối sân – Khá. Thể lực – Đạt.',
+         '[{"name":"Phát cầu chuẩn","value":"85","unit":"%"}]', v_coach_minh, NOW() - INTERVAL '10 days'),
+        (v_s_swim_2, v_m_an,   4, 'Thở dưới nước đều, đạp chân ếch với ván ổn định trọn 25m. Nhịp thở – Ổn định.',
+         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"36","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '5 days'),
+        (v_s_swim_2, v_m_khoa, 5, 'Tiếp thu nhanh, tư thế lướt nước thẳng người và giữ nhịp đạp rất tốt. Nhịp thở – Tốt.',
+         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"32","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '5 days'),
+        (v_s_swim_3, v_m_an,   5, 'Phối hợp tay – chân – thở mượt hơn rõ rệt, hoàn thành 50m liên tục không chạm đáy. Nhịp thở – Tốt.',
+         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"74","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '3 days'),
+        (v_s_swim_3, v_m_duc,  4, 'Lực đạp chân mạnh, cần kéo dài nhịp lướt thêm 1 giây sau mỗi chu kỳ. Nhịp thở – Ổn định.',
+         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"68","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '3 days'),
+        (v_s_yoga_2, v_m_linh, 5, 'Tư thế Chó Úp Mặt và Chiến Binh II chuẩn trục lưng, giữ hơi thở rất đều. Biên độ khớp vai – Tốt. Kiểm soát hơi thở – Đều.',
+         '[]', v_coach_hoa, NOW() - INTERVAL '4 days'),
+        (v_s_yoga_2, v_m_an,   4, 'Gân kheo còn hơi căng ở tư thế gập người, dùng gạch hỗ trợ giúp lưng thẳng hơn. Biên độ khớp vai – Khá. Kiểm soát hơi thở – Ổn định.',
+         '[]', v_coach_hoa, NOW() - INTERVAL '4 days'),
+        (v_s_gym_2,  v_m_tuan, 4, 'Thực hiện Box Squat góc 90 độ hoàn toàn không đau gối phải, siết lõi tốt. Số hiệp x lần – 4x8. Cảm giác khớp gối – An toàn.',
+         '[{"name":"Box Squat","value":"40","unit":"kg"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
+        (v_s_gym_2,  v_m_duc,  5, 'Form Barbell Squat 70kg vững, kiểm soát tốt tốc độ hạ tạ 2 giây. Số hiệp x lần – 4x8.',
+         '[{"name":"Back Squat","value":"70","unit":"kg"},{"name":"Mức gắng sức (RPE)","value":"7.5","unit":"/10"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
+        (v_s_bask_1, v_m_khoa, 5, 'Nhồi bóng tay không thuận tiến bộ nhanh, ném bảng cự ly gần đạt 8/10. Ném bảng tầm gần – 8/10. Dẫn bóng 2 tay – Tốt.',
+         '[]', v_coach_nam, NOW() - INTERVAL '6 days'),
+        (v_s_ten_1,  v_m_mai,  4, 'Đánh Forehand điểm tiếp xúc bóng ổn định trước thân người, rally được 10 chạm liên tiếp. Kỹ thuật Forehand – Khá tốt.',
+         '[{"name":"Rally liên tục","value":"10","unit":"chạm"}]', v_coach_thao, NOW() - INTERVAL '7 days');
 
     -- =========================================================================
     -- 8.5 TRAINING PLANS & MULTI-VERSION HISTORY (Stage-based, structured steps)
@@ -1552,15 +1576,15 @@ BEGIN
     -- 8.10 CHECK-INS (Last 7 days + 3 check-ins TODAY)
     -- =========================================================================
     INSERT INTO check_ins (member_id, checked_in_at, recorded_by) VALUES
-        (v_m_an,   NOW() - INTERVAL '6 days',     v_rec_lan),
-        (v_m_linh, NOW() - INTERVAL '5 days',     v_rec_lan),
-        (v_m_duc,  NOW() - INTERVAL '4 days',     v_rec_huy),
-        (v_m_an,   NOW() - INTERVAL '3 days',     v_rec_lan),
-        (v_m_tuan, NOW() - INTERVAL '2 days',     v_rec_huy),
-        (v_m_mai,  NOW() - INTERVAL '1 day',      v_rec_lan),
-        (v_m_an,   NOW() - INTERVAL '3 hours',    v_rec_lan),
-        (v_m_vy,   NOW() - INTERVAL '2 hours',    v_rec_lan),
-        (v_m_duc,  NOW() - INTERVAL '45 minutes', v_rec_lan);
+        (v_m_an,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_lan),
+        (v_m_linh, (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 5 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_lan),
+        (v_m_duc,  (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 4 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_huy),
+        (v_m_an,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 3 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_lan),
+        (v_m_tuan, (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 2 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_huy),
+        (v_m_mai,  (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),      v_rec_lan),
+        (v_m_an,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),    v_rec_lan),
+        (v_m_vy,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),    v_rec_lan),
+        (v_m_duc,  (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'), v_rec_lan);
 
     -- =========================================================================
     -- 8.11 NOTIFICATIONS (All 4 roles, unread + read, exact event_type & routes)
@@ -1642,6 +1666,10 @@ BEGIN
          '{"status":"PENDING"}'::jsonb, '{"status":"PAID","method":"CASH","amount":1650000}'::jsonb,
          'Thu tiền mặt học phí Cầu Lông Nâng Cao K02 tại quầy lễ tân', NOW() - INTERVAL '30 minutes');
 
+    UPDATE orders SET created_at = paid_at - INTERVAL '2 minutes',
+        expires_at = paid_at + INTERVAL '13 minutes'
+    WHERE status = 'PAID' AND created_at = paid_at AND expires_at = paid_at
+        AND order_code LIKE 'DH2026%';
 END $$;
 
 COMMIT;

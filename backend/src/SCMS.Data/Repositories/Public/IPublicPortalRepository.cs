@@ -6,7 +6,7 @@ public interface IPublicPortalRepository
 {
     Task<IReadOnlyList<Sport>> GetFeaturedSportsAsync(CancellationToken ct = default);
 
-    Task<int> CountOpenClassesAsync(CancellationToken ct = default);
+    Task<IReadOnlyDictionary<int, int>> CountOpenClassesBySportAsync(CancellationToken ct);
 
     Task<(IReadOnlyList<Class> Items, int TotalCount)> GetOpenClassesPagedAsync(
         int? sportId,

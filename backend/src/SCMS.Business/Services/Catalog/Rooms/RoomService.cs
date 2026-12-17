@@ -28,6 +28,8 @@ public class RoomService : IRoomService
     private readonly IValidator<SyncRoomEquipmentRequest> _syncEquipmentValidator;
     private readonly ILogger<RoomService> _logger;
 
+    private readonly IImageUploadService _images;
+
     public RoomService(
         IRoomRepository roomRepository,
         ISportRepository sportRepository,
@@ -37,7 +39,8 @@ public class RoomService : IRoomService
         IValidator<CreateRoomRequest> createValidator,
         IValidator<UpdateRoomRequest> updateValidator,
         IValidator<SyncRoomEquipmentRequest> syncEquipmentValidator,
-        ILogger<RoomService> logger)
+        ILogger<RoomService> logger,
+        IImageUploadService images)
     {
         _roomRepository = roomRepository;
         _sportRepository = sportRepository;
@@ -48,6 +51,7 @@ public class RoomService : IRoomService
         _updateValidator = updateValidator;
         _syncEquipmentValidator = syncEquipmentValidator;
         _logger = logger;
+        _images = images;
     }
 
     public async Task<PagedResult<RoomListItemDto>> GetListAsync(
@@ -382,7 +386,7 @@ public class RoomService : IRoomService
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
-    private static List<string>? NormalizeImageUrls(List<string>? imageUrls, IReadOnlyCollection<string> existingUrls)
+    private List<string>? NormalizeImageUrls(List<string>? imageUrls, IReadOnlyCollection<string> existingUrls)
     {
         if (imageUrls == null)
         {
@@ -397,7 +401,8 @@ public class RoomService : IRoomService
         // Keep existing room photos when editing legacy rooms.
         foreach (string url in cleaned)
         {
-            if (!existingUrls.Contains(url) && !Regex.IsMatch(url, @"\A/uploads/rooms/[0-9a-f]{32}\.(jpg|png|webp)\z"))
+            if (!existingUrls.Contains(url) && (!Regex.IsMatch(url, @"\A/uploads/rooms/[0-9a-f]{32}\.(jpg|png|webp)\z") ||
+                !_images.RoomImageExists(url)))
             {
                 throw new BusinessException("Ảnh phòng không hợp lệ. Vui lòng chọn ảnh từ máy và tải lên lại.");
             }

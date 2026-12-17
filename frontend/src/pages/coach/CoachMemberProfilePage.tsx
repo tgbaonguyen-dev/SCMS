@@ -1,3 +1,4 @@
+import { normalizeSearch } from '@/utils/normalizeSearch'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Pencil, Search, Trash2, UserRound, Users, X } from 'lucide-react'
@@ -172,6 +173,7 @@ export function CoachMemberProfilePage({
     setDeletingNoteId(null)
     setDeletingMeasureId(null)
     // Never show the previous member's data under the new member.
+    setMemberLoading(false)
     setProfile(null)
     setNotes([])
     setMeasurements([])
@@ -234,14 +236,11 @@ export function CoachMemberProfilePage({
 
   const roster = useMemo(() => selectedClass?.roster ?? [], [selectedClass])
 
-  const filteredRoster = useMemo(() => {
-    const q = rosterSearch.trim().toLowerCase()
-    if (!q) return roster
-    return roster.filter((m) => {
-      const code = (m.memberCode ?? `HV-${m.memberId}`).toLowerCase()
-      return m.memberName.toLowerCase().includes(q) || code.includes(q)
-    })
-  }, [roster, rosterSearch])
+  const recipient = roster.find(member => String(member.memberId) === selectedMemberId)
+  const matchesSearch = (member: (typeof roster)[number], query: string) =>
+    normalizeSearch(member.memberName).includes(query) ||
+    normalizeSearch(member.memberCode ?? `HV-${member.memberId}`).includes(query)
+  const filteredRoster = roster.filter(member => matchesSearch(member, normalizeSearch(rosterSearch)))
 
   const loadMemberData = useCallback(
     async (signal?: AbortSignal) => {
@@ -454,9 +453,9 @@ export function CoachMemberProfilePage({
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
-        canSendMessage && selectedClass && selectedMemberId ? (
+        canSendMessage && selectedClass && recipient ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
-            Gửi tin / BTVN riêng
+            Gửi tin / BTVN riêng · {recipient.memberName}
           </Button>
         ) : undefined
       }
@@ -515,7 +514,8 @@ export function CoachMemberProfilePage({
                   value={selectedMemberId}
                   onChange={(e) => selectContext(selectedClassId, e.target.value)}
                 >
-                  {roster.map((m) => (
+                  <option value="">Chọn học viên</option>
+                  {filteredRoster.map((m) => (
                     <option key={m.memberId} value={String(m.memberId)}>
                       {m.memberName} ({m.memberCode ?? `HV-${m.memberId}`})
                     </option>
@@ -531,7 +531,14 @@ export function CoachMemberProfilePage({
                 <input
                   type="text"
                   value={rosterSearch}
-                  onChange={(e) => setRosterSearch(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setRosterSearch(next)
+                    if (!roster.some(m => String(m.memberId) === selectedMemberId && matchesSearch(m, normalizeSearch(next)))) {
+                      selectContext(selectedClassId, '')
+                      setIsMessageModalOpen(false)
+                    }
+                  }}
                   placeholder="Tìm học viên theo tên, mã HV..."
                   aria-label="Tìm học viên theo tên hoặc mã học viên"
                   disabled={classesLoading || roster.length === 0}
@@ -720,7 +727,7 @@ export function CoachMemberProfilePage({
                 className="flex flex-col gap-1.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
               >
                 <h2 className="font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
-                  {roster.find((m) => String(m.memberId) === selectedMemberId)?.memberName ?? 'Học viên'}
+                  {recipient?.memberName ?? 'Học viên'}
                 </h2>
                 <p className="font-sans text-[12.5px] text-text-muted">
                   Tài khoản của bạn chưa được cấp quyền xem thông tin hồ sơ, nhận xét hoặc chỉ số của học viên.

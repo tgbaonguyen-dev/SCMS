@@ -98,6 +98,7 @@ export function RbacPermissionsPage({
 
   const groups = new Map<string, PermissionRow[]>()
   for (const row of rows ?? []) {
+    if (row.code === 'message.email') continue
     const group = groups.get(row.group)
     if (group) group.push(row)
     else groups.set(row.group, [row])
@@ -255,60 +256,56 @@ export function RbacPermissionsPage({
         })}
       </div>
 
-      <PaginatedRows key={activeGroup} rows={visibleRows}>
-        {(pageRows) => (
-          <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
-            {visibleRows.length ? (
-              pageRows.map((row) => {
-                const parentName = row.parentId != null ? savedById.get(row.parentId)?.name : undefined
-                return (
-                  <tr key={row.id} className={managementRow}>
-                    <th scope="row" className={`${managementCell} font-medium text-text-primary`}>
-                      <div className="flex flex-col gap-0.5">
-                        <span>{row.name}</span>
-                        {parentName && (
-                          <span className="text-[11px] font-normal text-text-muted">
-                            Yêu cầu: {parentName}
-                          </span>
-                        )}
-                      </div>
-                    </th>
-                    {roles.map((role) => {
-                      const cell = row.roles[role]
-                      const savedCell = savedById.get(row.id)?.roles[role]
-                      const isDirty = Boolean(cell && savedCell && cell.enabled !== savedCell.enabled)
-                      return (
-                        <td key={role} className={`${managementCell} w-[180px]`}>
-                          {cell && matrix && rows ? (
-                            <PermissionToggleCell
-                              cell={cell}
-                              changed={isDirty}
-                              label={`${row.name} · ${STAFF_ROLES[role]}`}
-                              onChange={(enabled) =>
-                                setDraft({ base: matrix, rows: togglePermission(rows, role, row, enabled) })
-                              }
-                            />
-                          ) : (
-                            <span className="text-text-muted/50">—</span>
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })
-            ) : (
-              <ManagementTableState
-                columns={headers.length}
-                resource={resource}
-                unavailable="Chưa tải được ma trận quyền."
-                empty="Chưa có quyền nào trong phân hệ này."
-                onRetry={retry}
-              />
-            )}
-          </ManagementTable>
+      <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
+        {visibleRows.length ? (
+          visibleRows.map((row) => {
+            const parentName = row.parentId != null ? savedById.get(row.parentId)?.name : undefined
+            return (
+              <tr key={row.id} className={managementRow}>
+                <th scope="row" className={`${managementCell} font-medium text-text-primary`}>
+                  <div className="flex flex-col gap-0.5">
+                    <span>{row.name}</span>
+                    {parentName && (
+                      <span className="text-[11px] font-normal text-text-muted">
+                        Yêu cầu: {parentName}
+                      </span>
+                    )}
+                  </div>
+                </th>
+                {roles.map((role) => {
+                  const cell = row.roles[role]
+                  const savedCell = savedById.get(row.id)?.roles[role]
+                  const isDirty = Boolean(cell && savedCell && cell.enabled !== savedCell.enabled)
+                  return (
+                    <td key={role} className={`${managementCell} w-[180px]`}>
+                      {cell && matrix && rows ? (
+                        <PermissionToggleCell
+                          cell={cell}
+                          changed={isDirty}
+                          label={`${row.name} · ${STAFF_ROLES[role]}`}
+                          onChange={(enabled) =>
+                            setDraft({ base: matrix, rows: togglePermission(rows, role, row, enabled) })
+                          }
+                        />
+                      ) : (
+                        <span className="text-text-muted/50">—</span>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })
+        ) : (
+          <ManagementTableState
+            columns={headers.length}
+            resource={resource}
+            unavailable="Chưa tải được ma trận quyền."
+            empty="Chưa có quyền nào trong phân hệ này."
+            onRetry={retry}
+          />
         )}
-      </PaginatedRows>
+      </ManagementTable>
 
       {/* Action footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md">

@@ -655,8 +655,8 @@ public class TrainingExtendedServiceTests
 
         public Task<bool> HasMemberReviewedClassAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult(false);
 
-        public Task<(IReadOnlyList<ClassReview> Items, int TotalCount)> GetReviewsPagedAsync(int? classId, int? coachId, int page, int pageSize, CancellationToken ct = default)
-            => Task.FromResult<(IReadOnlyList<ClassReview>, int)>(([], 0));
+        public Task<(IReadOnlyList<ClassReview> Items, int TotalCount, double? AverageClassRating, double? AverageCoachRating)> GetReviewsPagedAsync(int? classId, int? coachId, int page, int pageSize, CancellationToken ct = default)
+            => Task.FromResult<(IReadOnlyList<ClassReview>, int, double?, double?)>(([], 0, null, null));
 
         public Task<IReadOnlyList<ClassReview>> GetCoachReviewsAsync(int coachId, int? classId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ClassReview>>([]);

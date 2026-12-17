@@ -16,7 +16,7 @@ import { aiTargetPlanSelect, NEW_PLAN_OPTION, pickClass, pickSession } from '../
 
 /**
  * FR-4.11 (PR #85 review): the Manager is read-only on the Coach screens C05, C06 and the C07 entry points of C03, while
- * the Manager and Receptionist keep their legitimate attendance/result permissions on the shared session workspace.
+ * the Manager keeps the attendance/result override on the shared session workspace.
  *
  * The primary evidence is the list of OUTGOING write requests recorded in the browser: an unauthorized role must not even
  * send them (a backend 403 would also be a "pass" for a weaker test). Controls are asserted absent, never only disabled.
@@ -206,7 +206,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     // Read-only list of messages, with the due date in Vietnamese format.
     await expect(page.getByText('BTVN kiểm tra hạn nộp')).toBeVisible()
-    await expect(page.getByText(/Hạn nộp: 31\/12\/2099/)).toBeVisible()
+    await expect(page.getByText(/Hạn hoàn thành: 31\/12\/2099/)).toBeVisible()
     await expect(page.locator('body')).not.toContainText('2099-12-31')
     expect(writes, `the Manager sent write requests: ${JSON.stringify(writes)}`).toEqual([])
   })
@@ -237,36 +237,16 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     }
   })
 
-  test('Receptionist keeps the R09 attendance permission and has no C07 control', async ({ page, request }) => {
-    const tk = await coachToken(request)
-    const writes = recordWrites(page)
+  test('Receptionist cannot use the retired route or read or write class attendance', async ({ page, request }) => {
+    const token = await getApiToken(request, SEEDED_ACCOUNTS.receptionist.email)
+    const headers = { Authorization: `Bearer ${token}` }
+    const endpoint = `${E2E_API_BASE_URL}/api/sessions/${sessionId(1)}/attendances`
+    expect((await request.get(endpoint, { headers })).status()).toBe(403)
+    expect((await request.put(endpoint, { headers, data: { items: [] } })).status()).toBe(403)
     await loginCached(page, SEEDED_ACCOUNTS.receptionist)
-    await page.goto('/reception/attendance')
-    await pickClass(page, CLASS_LABEL)
-    await pickSession(page, sessionId(3))
-    await expect(page.getByTestId('attendance-progress')).toBeVisible()
-    // The header bell is the user's own notifications, in the layout's top bar, and is not part of C07. It is told apart by WHERE
-    // it is (the top-bar slot of the layout), never by its name: the workspace below is everything else in the content column and
-    // must contain no control at all that mentions BTVN, Thông báo or C07 (compose, send, message tab actions), whatever its name.
-    const bell = page.getByRole('button', { name: 'Thông báo', exact: true })
-    const contentColumn = page.locator('main > div > *')
-    const topBar = contentColumn.filter({ has: bell })
-    const workspace = contentColumn.filter({ hasNot: bell })
-    await expect(bell).toHaveCount(1)
-    await expect(bell).toBeVisible()
-    await expect(topBar, 'the bell sits alone in the top-bar slot').toHaveCount(1)
-    await expect(topBar.getByRole('button'), 'the top bar offers nothing but the bell').toHaveCount(1)
-    await expect(workspace.getByTestId('attendance-progress'), 'the scoped area is the real workspace, not an empty one').toBeVisible()
-    await expect(workspace.getByRole('button', { name: /BTVN|Thông báo|C07/ })).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: /^2\. Kết quả buổi/ })).toHaveCount(0)
-    await attendanceRow(page, AN.name).getByRole('button', { name: 'Có mặt' }).click()
-    await attendanceRow(page, LINH.name).getByRole('button', { name: 'Đi trễ' }).click()
-    await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
-    await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    expect(writes).toEqual([`PUT /api/sessions/${sessionId(3)}/attendances`])
-    const res = await request.get(`${E2E_API_BASE_URL}/api/sessions/${sessionId(3)}/attendances`, { headers: { Authorization: `Bearer ${tk}` } })
-    const items = ((await res.json()) as { items: Array<{ memberId: number; status: string | null }> }).items
-    expect(Object.fromEntries(items.map((i) => [i.memberId, i.status]))).toEqual({ [AN.id]: 'PRESENT', [LINH.id]: 'LATE' })
+    await page.goto('/reception/attendance', { waitUntil: 'networkidle' })
+    await expect(page.getByTestId('attendance-progress')).toHaveCount(0)
+    await expect(page.getByTestId('session-lock-reason')).toHaveCount(0)
   })
 
   test('Coach keeps every C07 entry point of C03 and the due date is shown as dd/mm/yyyy', async ({ page, request }) => {
@@ -286,7 +266,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await expect(page.getByRole('button', { name: /Gửi BTVN \/ Thông báo/ })).toBeVisible()
     await page.getByRole('tab', { name: /^3\. Tin/ }).click()
     await expect(page.getByRole('button', { name: /GỬI THÔNG BÁO/ })).toBeVisible()
-    await expect(page.getByText(/Hạn nộp: 05\/11\/2099/)).toBeVisible()
+    await expect(page.getByText(/Hạn hoàn thành: 05\/11\/2099/)).toBeVisible()
     await expect(page.locator('body')).not.toContainText('2099-11-05')
     await page.getByRole('button', { name: /GỬI THÔNG BÁO/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()

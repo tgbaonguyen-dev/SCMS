@@ -181,7 +181,7 @@ export function StaffManagementPage({
         )) : (
           <ManagementTableState columns={columns.length} resource={resource}
             unavailable="Danh sách nhân sự chưa khả dụng."
-            empty="Không có nhân sự phù hợp với bộ lọc." onRetry={retry} onClear={clearFilters} />
+            empty="Không có nhân sự phù hợp với bộ lọc." onRetry={retry} />
         )}
       </ManagementTable>
       {coachId !== undefined && (

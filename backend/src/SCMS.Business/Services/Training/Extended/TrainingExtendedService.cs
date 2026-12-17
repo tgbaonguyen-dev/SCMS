@@ -238,8 +238,19 @@ public class TrainingExtendedService : ITrainingExtendedService
         PagedResult<CoachMessageDto> messages = await GetClassMessagesAsync(classId, 1, 50, ct);
         ClassReview? myReview = await _extendedRepository.GetMemberClassReviewAsync(classId, memberId, ct);
 
+        Class? courseClass = await _extendedRepository.GetClassForReviewAsync(classId, ct);
+        DateTime? reviewDeadline = null;
+        if (courseClass?.Status == ClassStatuses.Finished)
+        {
+            int days = await _classRepository.GetSettingIntAsync("training.review_window_days", 14, ct);
+            reviewDeadline = ScheduleTimeHelper.ReviewDeadline(courseClass, days);
+        }
+
         return new MemberClassTrainingSummaryDto
         {
+            Syllabus = courseClass?.Course?.Syllabus,
+            ClassStatus = courseClass?.Status,
+            ReviewDeadline = reviewDeadline,
             ClassId = classId,
             Attendances = attendances.Select(a => new MemberSessionAttendanceSummaryDto
             {
@@ -299,8 +310,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
 
         int reviewWindowDays = await _classRepository.GetSettingIntAsync("training.review_window_days", 14, ct);
-        DateTime finishedAnchor = cls.FinishedAt ?? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(cls.EndDate);
-        if (DateTime.UtcNow > finishedAnchor.AddDays(reviewWindowDays))
+        if (DateTime.UtcNow > ScheduleTimeHelper.ReviewDeadline(cls, reviewWindowDays))
         {
             throw new BusinessException($"Đã quá thời hạn {reviewWindowDays} ngày đánh giá sau khi lớp kết thúc.");
         }
@@ -328,7 +338,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         return ClassReviewDto.From(detail ?? review);
     }
 
-    public async Task<PagedResult<ClassReviewDto>> GetReviewsAsync(
+    public async Task<ReviewPageDto> GetReviewsAsync(
         int? classId,
         int? coachId,
         int? page,
@@ -336,14 +346,14 @@ public class TrainingExtendedService : ITrainingExtendedService
         CancellationToken ct = default)
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
-        var (items, totalCount) = await _extendedRepository.GetReviewsPagedAsync(
+        var reviews = await _extendedRepository.GetReviewsPagedAsync(
             classId, coachId, safePage, safePageSize, ct);
 
-        return new PagedResult<ClassReviewDto>(
-            items.Select(ClassReviewDto.From).ToList(),
-            safePage,
-            safePageSize,
-            totalCount);
+        return new ReviewPageDto(reviews.Items.Select(ClassReviewDto.From).ToList(), safePage, safePageSize, reviews.TotalCount)
+        {
+            AverageClassRating = reviews.AverageClassRating,
+            AverageCoachRating = reviews.AverageCoachRating
+        };
     }
 
     public Task<CoachReviewSummaryDto> GetMyCoachReviewSummaryAsync(int? classId, CancellationToken ct = default)

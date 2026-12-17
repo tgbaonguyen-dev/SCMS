@@ -6,6 +6,7 @@ namespace SCMS.Business.Services.Scheduling.Classes;
 public class ClassDetailDto
 {
     public int Id { get; init; }
+    public short StandardSessions { get; init; }
     public int CourseId { get; init; }
     public string CourseName { get; init; } = string.Empty;
     public int SportId { get; init; }
@@ -47,6 +48,7 @@ public class ClassDetailDto
         {
             Id = c.Id,
             CourseId = c.CourseId,
+            StandardSessions = c.Course?.StandardSessions ?? 0,
             CourseName = c.Course?.Name ?? string.Empty,
             SportId = c.Course?.SportId ?? 0,
             SportName = c.Course?.Sport?.Name ?? string.Empty,

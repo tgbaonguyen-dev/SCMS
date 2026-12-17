@@ -982,6 +982,24 @@ public class PaymentService : IPaymentService
             throw new BusinessException("Thông tin hoàn tiền không hợp lệ.");
         }
 
+        RefundDto? result = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            string reference = request.ReferenceCode.Trim();
+            await _unitOfWork.AcquireAdvisoryLockAsync($"refund:{request.SourceType}:{request.SourceId}", token);
+            await _unitOfWork.AcquireAdvisoryLockAsync($"refund-reference:{request.TransferDate:yyyyMMdd}:{reference.ToUpperInvariant()}", token);
+            if (await _payments.HasRefundReferenceAsync(request.TransferDate, reference, token))
+            {
+                throw new ConflictException("Mã tham chiếu này đã được ghi nhận trong ngày chuyển tiền.");
+            }
+            result = await SaveRefundAsync(request, token);
+        }, ct);
+        return result!;
+    }
+
+    private async Task<RefundDto> SaveRefundAsync(RefundRequest request, CancellationToken ct)
+    {
+        DateTime? lastReceivedAt;
         long received;
         Order? order = null;
         Payment? duplicate = null;
@@ -1005,6 +1023,7 @@ public class PaymentService : IPaymentService
             }
 
             received = await _payments.GetReceivedAmountAsync(order.Id, ct);
+            lastReceivedAt = await _payments.GetLastReceivedAtAsync(order.Id, ct);
         }
         else if (request.SourceType == "PAYMENT")
         {
@@ -1020,6 +1039,7 @@ public class PaymentService : IPaymentService
             }
 
             received = duplicate.Amount;
+            lastReceivedAt = duplicate.ReceivedAt;
         }
         else
         {
@@ -1029,7 +1049,9 @@ public class PaymentService : IPaymentService
                 throw new NotFoundException("Không tìm thấy đăng ký chờ hoàn tiền.");
             }
 
-            received = await _payments.GetEnrollmentReceivedAmountAsync(enrollment.Id, ct);
+            EnrollmentRefund source = await _payments.GetEnrollmentRefundAsync(enrollment.Id, ct);
+            received = source.Amount;
+            lastReceivedAt = source.LastReceivedAt;
         }
 
         if (received <= 0 || request.Amount != received ||
@@ -1039,6 +1061,10 @@ public class PaymentService : IPaymentService
         }
 
         DateTime now = DateTime.UtcNow;
+        if (!lastReceivedAt.HasValue || request.TransferDate < ScheduleTimeHelper.ToVietnamDate(lastReceivedAt.Value))
+        {
+            throw new BusinessException("Ngày hoàn tiền không được trước ngày nhận khoản thanh toán liên quan cuối cùng.");
+        }
         var refund = new RefundRecord
         {
             OrderId = order?.Id,

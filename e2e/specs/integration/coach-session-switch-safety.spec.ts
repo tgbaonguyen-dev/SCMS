@@ -93,9 +93,9 @@ async function clickEvenIfDisabled(button: Locator): Promise<{ wasDisabled: bool
   return { wasDisabled }
 }
 
-async function openWorkspace(page: Page, sessionId: number, account: { email: string; password: string; homePath: string } = SEEDED_ACCOUNTS.coach, path = '/coach/sessions') {
-  await loginCached(page, account)
-  await page.goto(path)
+async function openWorkspace(page: Page, sessionId: number) {
+  await loginCached(page, SEEDED_ACCOUNTS.coach)
+  await page.goto('/coach/sessions')
   await pickClass(page, CLASS_LABEL)
   await pickSession(page, sessionId)
   await expect(page.getByTestId('attendance-progress')).toBeVisible()
@@ -127,6 +127,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 2/2')
 
     const delayed = await delayGet(page, sessionId(2), 'attendances', 4000)
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(2))
 
     // Save is attempted while session 2 is still loading: NOTHING may be sent (primary invariant).
@@ -172,6 +176,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await expect(confirm).toBeVisible()
 
     const delayed = await delayGet(page, sessionId(2), 'attendances', 3000)
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(2))
     await expect(confirm).toHaveCount(0)
     await delayed.released
@@ -227,6 +235,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     // B (session 2) answers LAST (5 s), C (session 3) answers first (1 s): the stale answer arrives after C was shown.
     const slowB = await delayGet(page, sessionId(2), 'attendances', 5000)
     const fastC = await delayGet(page, sessionId(3), 'attendances', 1000)
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(2))
     await pickSession(page, sessionId(3))
     await clickEvenIfDisabled(saveAttendanceButton(page))
@@ -270,6 +282,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
         ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Lỗi giả lập khi tải buổi 2' } })
         : route.continue(),
     )
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(2))
     await expect(page.getByRole('alert').filter({ hasText: 'Lỗi giả lập khi tải buổi 2' })).toBeVisible()
     await clickEvenIfDisabled(saveAttendanceButton(page))
@@ -301,6 +317,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await page.route(`**/api/sessions/${sessionId(3)}/results`, (route) =>
       route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'x' } }) : route.continue(),
     )
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(3))
     await expect(page.getByRole('alert').first()).toBeVisible()
     await clickEvenIfDisabled(saveAttendanceButton(page))
@@ -334,6 +354,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     page.on('request', (req) => {
       if (req.method() === 'GET' && /\/api\/sessions\/\d+\//.test(req.url())) getsAfterSwitch.push(new URL(req.url()).pathname)
     })
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(2))
     await expect(status(page, AN, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
 
@@ -357,6 +381,10 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await status(page, AN, 'Vắng').click()
     await saveAttendanceButton(page).click()
     await expect.poll(() => writes.length).toBe(2)
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm')
+      await dialog.accept()
+    })
     await pickSession(page, sessionId(2))
     await expect(status(page, AN, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
     await page.waitForTimeout(4500)
@@ -392,54 +420,5 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     expect(await apiResults(request, token, sessionId(1))).toEqual({ [AN.id]: 5 })
     expect(await apiResults(request, token, sessionId(2))).toEqual({ [AN.id]: 2 })
     expect(writes.map((w) => `${w.kind}:${w.sessionId}`)).toEqual([`results:${sessionId(1)}`])
-  })
-})
-
-test.describe('NEW-8 session switching — Receptionist on-behalf (R09, same workspace)', () => {
-  test('attendance Save during the next session\'s loading sends nothing; the save afterwards writes only that session', async ({ page, request }) => {
-    const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-    const writes = recordWrites(page)
-    await openWorkspace(page, sessionId(1), SEEDED_ACCOUNTS.receptionist, '/reception/attendance')
-    await status(page, AN, 'Có mặt').click()
-    await status(page, LINH, 'Vắng').click()
-
-    const delayed = await delayGet(page, sessionId(2), 'attendances', 4000)
-    await pickSession(page, sessionId(2))
-    await clickEvenIfDisabled(saveAttendanceButton(page))
-    await page.waitForTimeout(800)
-    expect(writes, `a write was sent while session 2 was loading: ${JSON.stringify(writes)}`).toEqual([])
-    await expect(page.getByTestId('session-loading')).toBeVisible()
-
-    await delayed.released
-    await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 0/2')
-    expect(await apiAttendance(request, token, sessionId(2))).toEqual({ [AN.id]: null, [LINH.id]: null })
-
-    await status(page, AN, 'Đi trễ').click()
-    await status(page, LINH, 'Có mặt').click()
-    await saveAttendanceButton(page).click()
-    await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    expect(writes.map((w) => w.sessionId)).toEqual([sessionId(2)])
-    expect(await apiAttendance(request, token, sessionId(2))).toEqual({ [AN.id]: 'LATE', [LINH.id]: 'PRESENT' })
-    expect(await apiAttendance(request, token, sessionId(1))).toEqual({ [AN.id]: null, [LINH.id]: null })
-  })
-
-  test('rapid A → B → C out of order ends on C in the reception portal', async ({ page, request }) => {
-    const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-    await seedAttendance(request, token, sessionId(3), [{ memberId: AN.id, status: 'ABSENT' }, { memberId: LINH.id, status: 'LATE' }])
-    const writes = recordWrites(page)
-    await openWorkspace(page, sessionId(1), SEEDED_ACCOUNTS.receptionist, '/reception/attendance')
-    await status(page, AN, 'Có mặt').click()
-    const slowB = await delayGet(page, sessionId(2), 'attendances', 4500)
-    const fastC = await delayGet(page, sessionId(3), 'attendances', 800)
-    await pickSession(page, sessionId(2))
-    await pickSession(page, sessionId(3))
-    await fastC.released
-    await expect(status(page, AN, 'Vắng')).toHaveAttribute('aria-pressed', 'true')
-    await slowB.released
-    await page.waitForTimeout(600)
-    await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(3))
-    await expect(status(page, AN, 'Vắng')).toHaveAttribute('aria-pressed', 'true')
-    await expect(status(page, LINH, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
-    expect(writes).toEqual([])
   })
 })

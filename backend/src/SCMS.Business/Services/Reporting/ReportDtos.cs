@@ -33,7 +33,7 @@ public sealed record AttendanceReportDto(DateOnly FromDate, DateOnly ToDate,
     IReadOnlyList<AttendanceClassDto> Classes);
 
 public sealed record MemberCountByDayDto(DateOnly Date, int Count);
-public sealed record ExpiringMemberDto(int MembershipId, int MemberId, string MemberName, DateOnly EndDate);
+public sealed record ExpiringMemberDto(int MembershipId, int MemberId, string MemberName, DateOnly EndDate, bool HasRenewal);
 
 public sealed record MembersReportDto(DateOnly FromDate, DateOnly ToDate,
     int NewMemberCount, int ActiveMembershipCount, IReadOnlyList<ExpiringMemberDto> ExpiringMemberships,

@@ -1,3 +1,4 @@
+import { normalizeSearch } from '@/utils/normalizeSearch'
 import { listAll } from '@/features/catalog/api/catalogApi'
 import { ManagementPagination } from '@/components/management/ManagementTable'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
@@ -164,7 +165,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   }, [loadInvoices, useMockPayments])
 
   const filteredReceipts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const q = normalizeSearch(searchQuery)
     const filtered = receipts.filter((r) => {
       if (fromDate && r.issuedAtIso.slice(0, 10) < fromDate) return false
       if (toDate && r.issuedAtIso.slice(0, 10) > toDate) return false
@@ -173,7 +174,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         q &&
         !r.receiptCode.toLowerCase().includes(q) &&
         !r.orderCode.toLowerCase().includes(q) &&
-        !r.itemDescription.toLowerCase().includes(q)
+        !normalizeSearch(r.itemDescription).includes(q)
       ) {
         return false
       }
@@ -288,7 +289,10 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   }
 
   const handleCopyReceiptCode = (receipt: ReceiptRecord) => {
-    if (!navigator.clipboard) return
+    if (!navigator.clipboard) {
+      showToast({ variant: 'error', title: 'Trình duyệt chưa hỗ trợ sao chép mã. Hãy chọn mã và sao chép thủ công.' })
+      return
+    }
     void navigator.clipboard
       .writeText(receipt.receiptCode)
       .then(() => {
@@ -297,7 +301,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
           setCopiedReceiptId((prev) => (prev === receipt.id ? null : prev))
         }, 1600)
       })
-      .catch(() => undefined)
+      .catch(() => showToast({ variant: 'error', title: 'Không sao chép được mã. Hãy kiểm tra quyền truy cập bộ nhớ tạm.' }))
   }
 
   return (
@@ -321,6 +325,9 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
             placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
             className="h-[40px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none min-w-0 sm:flex-[1_1_360px]"
           />
+          {searchQuery && (
+            <Button type="button" variant="ghost" onClick={() => { setSearchQuery(''); setPage(1) }}>Xóa tìm kiếm</Button>
+          )}
 
           <div className="flex w-full flex-wrap items-end gap-2.5 sm:w-auto">
             <label className="flex min-w-0 flex-[1_1_144px] flex-col gap-1 font-sans text-xs text-text-muted sm:flex-none">

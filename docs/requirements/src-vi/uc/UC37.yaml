@@ -47,7 +47,12 @@ exc:
   - from: 4
     actor: ""
     system: Khi lưu, mục đã được người khác xử lý trong lúc đang nhập. Báo "Mục này đã được xử lý" kèm người xử lý, không tạo bản ghi hoàn tiền. Use case kết thúc.
+  - from: 4
+    actor: Khi ghi nhận hoàn tiền, người thao tác chọn ngày không hợp lệ hoặc nhập mã tham chiếu trùng trong ngày.
+    system: Báo lỗi tương ứng và không lưu. Quay lại bước 4 của luồng cơ bản.
 rules:
+  - Ngày chuyển hoàn không trước ngày nhận khoản tiền liên quan và không sau hôm nay theo giờ Việt Nam. Nếu hoàn nhiều khoản trong cùng một lần, lấy ngày nhận muộn nhất trong các khoản được hoàn.
+  - Mã tham chiếu là duy nhất trong cùng ngày chuyển trên mọi nguồn hoàn, so sánh sau khi bỏ khoảng trắng hai đầu và không phân biệt hoa thường.
   - "Mục cần xử lý gồm đơn Chờ đối soát (lớp hết chỗ khi tiền về trễ, đơn đã bị hủy, số tiền không khớp) và giao dịch Trả trùng (FR-3.6)."
   - Đơn Chờ đối soát và giao dịch Trả trùng chỉ được hoàn tiền (FR-3.6). Không kích hoạt gói, tạo đăng ký, chuyển lớp hay tạo đơn chênh lệch từ màn hình này.
   - "Hoàn tiền áp dụng cho: trung tâm hủy lớp (BR-6), Học viên/nhân sự hủy đăng ký lớp đã thanh toán trước mốc `policy.member_cancel_refund_hours` (BR-5), hoặc đơn ở trạng thái Chờ đối soát / giao dịch Trả trùng (FR-3.6)."
@@ -58,6 +63,6 @@ rules:
   - Đăng ký Chờ xử lý (quá thời hạn chọn cấu hình `class.cancel_choice_deadline_days`, mặc định 7 ngày, chưa chọn phương án khi lớp bị hủy) do Quản lý xử lý ở UC33. Khi Quản lý chọn hoàn tiền, đăng ký chuyển Chờ hoàn tiền và được ghi nhận ở UC37.
 data:
   - [Số tiền hoàn, Chỉ đọc, Có, "Toàn bộ số tiền đủ điều kiện hoàn theo loại mục, áp trần BR-6 đối với đăng ký đã chuyển lớp", 450.000 ₫]
-  - [Ngày chuyển khoản, "", Có, "dd/mm/yyyy, không ở tương lai", 30/11/2026]
-  - [Mã tham chiếu, Mã giao dịch chuyển khoản hoàn tiền, Có, "1–50 ký tự, chữ và số", FT26334XYZ789]
+  - [Ngày chuyển khoản, "", Có, "dd/mm/yyyy, từ ngày nhận tiền đến hôm nay", 30/11/2026]
+  - [Mã tham chiếu, Mã giao dịch chuyển khoản hoàn tiền, Có, "1–50 ký tự, chữ và số, không trùng trong ngày", FT26334XYZ789]
   - [Ghi chú, "", Không, Tối đa 2.000 ký tự, Đã gọi điện xác nhận với khách]

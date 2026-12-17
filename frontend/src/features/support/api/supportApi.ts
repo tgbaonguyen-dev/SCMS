@@ -4,6 +4,7 @@ import {
   TICKET_CATEGORY,
   TICKET_STATUS,
   type SupportTicket,
+  type TicketImage,
   type TicketCategory,
   type TicketStatus,
 } from '../types/support.types'
@@ -23,6 +24,7 @@ export interface BackendSupportTicketReplyDto {
 
 /** Matches SupportTicketListItemDto & SupportTicketDetailDto */
 export interface BackendSupportTicketDto {
+  images?: TicketImage[]
   id: number
   ownerId: number
   ownerName: string
@@ -47,6 +49,7 @@ export interface SupportTicketsQuery extends PaginationQuery {
 
 /** Matches CreateSupportTicketRequest (FACILITY requires both roomId > 0 and equipmentId > 0) */
 export interface CreateSupportTicketRequestDto {
+  images?: TicketImage[]
   ownerId?: number
   category: 'PAYMENT' | 'CLASS' | 'ACCOUNT' | 'FACILITY' | 'OTHER'
   title: string
@@ -102,6 +105,7 @@ export function mapSupportTicketDtoToUi(dto: BackendSupportTicketDto): SupportTi
     category: mapApiCategoryToUi(dto.category),
     title: dto.title,
     content: dto.content ?? '',
+    images: dto.images,
     roomName: dto.roomName ?? undefined,
     equipmentName: dto.equipmentName ?? undefined,
     status: mapApiStatusToUi(dto.status),
@@ -165,6 +169,7 @@ export function createSupportTicketApi(
       category: payload.category,
       title: payload.title,
       content: payload.content,
+      images: payload.images?.length ? payload.images : undefined,
       roomId: payload.roomId !== undefined ? Number(payload.roomId) : undefined,
       equipmentId: payload.equipmentId !== undefined ? Number(payload.equipmentId) : undefined,
     },

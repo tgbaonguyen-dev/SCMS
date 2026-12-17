@@ -17,6 +17,7 @@ interface BackendOpeningHourDto {
 }
 
 interface BackendPublicSportDto {
+  openClassCount: number
   id: number
   name: string
   description?: string | null
@@ -182,7 +183,7 @@ export async function getPublicLandingApi(signal?: AbortSignal): Promise<PublicL
       id: String(s.id),
       name: s.name,
       tagline: s.description ?? 'Lớp học bài bản theo lộ trình tại Kinetra',
-      openClassCount: 0,
+      openClassCount: s.openClassCount,
     })),
     openingHours: (raw.openingHours ?? []).map(mapOpeningHourDto),
     openClassCount: raw.openClassCount ?? 0,

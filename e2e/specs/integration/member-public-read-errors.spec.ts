@@ -34,7 +34,7 @@ test.describe('Public coaches — read errors and labels', () => {
     await expect(page.getByText('Chưa có Huấn luyện viên phù hợp')).toHaveCount(0)
     down = false
     await page.getByRole('button', { name: 'Thử lại' }).click()
-    await expect(page.getByRole('button', { name: 'Xem lịch lớp' }).first()).toBeVisible()
+    await expect(page.getByTestId('view-coach-profile').first()).toBeVisible()
   })
 
   test('the coach profile separates a server error from a missing coach and labels classes with "HLV"', async ({
@@ -51,7 +51,9 @@ test.describe('Public coaches — read errors and labels', () => {
     await expect(page.getByText('Không thể tải hồ sơ huấn luyện viên')).toBeVisible()
     await expect(page.getByText('Không tìm thấy hồ sơ huấn luyện viên.')).toHaveCount(0)
     mode = 'abort'
+    const aborted = page.waitForEvent('requestfailed', req => COACH_DETAIL_URL.test(req.url()))
     await page.getByRole('button', { name: 'Thử lại' }).click()
+    await aborted
     await expect(page.getByText('Không thể tải hồ sơ huấn luyện viên')).toBeVisible()
     mode = 'ok'
     await page.getByRole('button', { name: 'Thử lại' }).click()
@@ -96,14 +98,15 @@ test.describe('Member schedule, class detail and payment — read errors, labels
     const schedule = page.waitForResponse((res) => SCHEDULE_URL.test(res.url()) && res.ok())
     await page.goto('/member/schedule')
     const sessions = ((await (await schedule).json()) as {
-      sessions: Array<{ classId: number; className: string; seqNo: number; status: string }>
+      sessions: Array<{ classId: number; className: string; sessionId: number; seqNo: number; status: string }>
     }).sessions
-    const target = sessions.find((s) => s.status !== 'CANCELLED') ?? sessions[0]
-    expect(target, 'the seeded member has at least one session').toBeTruthy()
-
     await page.getByRole('button', { name: /^Danh sách$/ }).click()
-    const row = page.getByRole('button', { name: new RegExp(`${escapeRegExp(target.className)} · Buổi ${target.seqNo}/`) }).first()
+    const row = page.getByTestId('member-session-list').getByTestId(/^member-session-\d+$/).first()
     await expect(row).toBeVisible()
+    const id = await row.getAttribute('data-testid')
+    const target = sessions.find(s => `member-session-${s.sessionId}` === id)
+    if (!target) throw new Error(`No schedule entry for ${id}`)
+    await expect(row).toContainText(`${target.className} · Buổi ${target.seqNo}`)
     await expect(row).toContainText('HLV ')
     await expect(page.getByText(/(^|\s)Coach /)).toHaveCount(0)
     await row.click()
@@ -148,7 +151,3 @@ test.describe('Member schedule, class detail and payment — read errors, labels
     expect(writes().filter((req) => req.method() !== 'POST' || !/\/qr$/.test(req.url()))).toEqual([])
   })
 })
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}

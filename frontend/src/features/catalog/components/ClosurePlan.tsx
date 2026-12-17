@@ -35,9 +35,10 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
   const rows = sessions.map(s => actions.find(a => a.sessionId === s.sessionId) ?? initial(s))
   const errors = planErrors(sessions, rows, blocked.roomId ? 'room' : 'holiday')
   return <div className="min-w-0 space-y-3 text-sm">
-    <p role="status">Đã hoàn tất {errors.filter(error => !error).length}/{sessions.length} buổi. Mọi thay đổi sẽ được lưu cùng lúc.</p>
+    <p role="status">Đã chọn {errors.filter(error => !error).length}/{sessions.length} buổi. Mọi thay đổi sẽ được lưu cùng lúc.</p>
     {!blocked.roomId && <button data-testid="push-all" type="button" className="rounded border border-border-divider p-2"
-      onClick={() => onChange(rows.map(a => ({...a, action:'PUSH_TO_END'})))}>Dời tất cả sau buổi cuối</button>}
+      disabled={rows.every(a => a.action)}
+      onClick={() => onChange(rows.map(a => a.action ? a : {...a, action:'PUSH_TO_END'}))}>Dời các buổi chưa chọn sau buổi cuối</button>}
     {sessions.map((s, i) => {
       const row = rows[i]
       const change = (patch: Partial<SessionAction>) => onChange(rows.map(a => a.sessionId === s.sessionId ? {...a,...patch} : a))
@@ -45,7 +46,7 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
       const end = splitIsoToVnDateTime(row.newEndsAt)
       const slot = {date:start.date, start:start.time, end:end.time, roomId:row.newRoomId}
       const move = (next: typeof slot) => {
-        if (!next.date || !next.start || !next.end) return
+        if (!next.date || !next.start || !next.end) return change({ newRoomId: 0 })
         change({newRoomId:next.roomId, newStartsAt:vnDateTimeToIso(next.date,next.start), newEndsAt:vnDateTimeToIso(next.date,next.end)})
       }
       return <fieldset key={s.sessionId} className="grid min-w-0 gap-3 rounded border border-border-divider p-3">
@@ -64,7 +65,7 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
         {row.action === 'PUSH_TO_END' && s.suggestedStart && <p>Dự kiến khi dời cả đợt vào {formatDateTimeVn(s.suggestedStart)}. Lịch sẽ được kiểm tra khi lưu.</p>}
         {row.action === 'RESCHEDULE' && <>
           <div className="flex flex-wrap gap-2">
-            <label>Ngày mới <DatePicker min={todayIsoVn()} value={slot.date} onChange={e => move({ ...slot, roomId: 0, date: e.target.value })} /></label>
+            <label>Ngày mới <DatePicker required min={todayIsoVn()} value={slot.date} onChange={e => move({ ...slot, roomId: 0, date: e.target.value })} /></label>
             <label>Từ <input type="time" value={slot.start} onChange={event => {
               const start = event.target.value
               move({ ...slot, roomId: 0, start, end: shiftedEndTime(start, s) || slot.end })

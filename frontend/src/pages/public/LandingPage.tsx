@@ -49,15 +49,6 @@ function splitScheduleRule(label: string): { days: string; time: string | null }
   return { days: label, time: null }
 }
 
-const SPORTS_STRIP = [
-  { label: 'BOXING', filter: 'Boxing' },
-  { label: 'YOGA FLOW', filter: 'Yoga' },
-  { label: 'BƠI LỘI 25M', filter: 'Bơi lội' },
-  { label: 'HIIT', filter: 'HIIT' },
-  { label: 'MAT PILATES', filter: 'Pilates' },
-  { label: 'FUNCTIONAL', filter: 'Tất cả' },
-] as const
-
 const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
   {
     id: 'register',
@@ -65,10 +56,10 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     label: 'Tài khoản',
     title: 'Đăng ký qua Email và mã OTP',
     description:
-      'Nhập email, xác thực mã 6 số rồi điền mục tiêu tập luyện. Mất khoảng 30 giây để mở tài khoản và xem lịch tập.',
+      'Nhập email, xác thực mã 6 số rồi điền mục tiêu tập luyện.',
     imageSrc: heroSupportPhoto,
     imageAlt: 'Khu vực lễ tân và hỗ trợ học viên tại Kinetra Sports Center',
-    metric: '30 giây',
+    metric: 'Xác thực email',
   },
   {
     id: 'choose',
@@ -76,7 +67,7 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     label: 'Chọn hình thức',
     title: 'Gói thành viên và lớp học tách biệt hoàn toàn',
     description:
-      'Bạn có thể đăng ký lớp trọn khóa mà không cần mua gói thành viên, hoặc chỉ mua gói thành viên 30, 90 hay 180 ngày. Hệ thống tự kiểm tra trùng lịch và sĩ số phòng.',
+      'Bạn có thể đăng ký lớp trọn khóa mà không cần mua gói thành viên, hoặc chỉ mua gói thành viên để tập tự do. Hệ thống tự kiểm tra trùng lịch và sĩ số phòng.',
     imageSrc: heroPlansPhoto,
     imageAlt: 'Khu vực tập tự do dành cho gói thành viên tại Kinetra Sports Center',
     metric: 'Không ép gói',
@@ -85,12 +76,12 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     id: 'payment',
     num: '03',
     label: 'Thanh toán',
-    title: 'Quét VietQR, nhận biên nhận ngay',
+    title: 'Thanh toán bằng VietQR',
     description:
-      'Đơn được giữ chỗ 15 phút để bạn chuyển khoản. Giao dịch được xác nhận tự động qua webhook và xuất biên nhận PDF khổ A5 ngay sau đó.',
+      'Quét mã và chuyển đúng số tiền trước khi đơn hết hạn. Bạn có thể xem biên nhận khi thanh toán thành công.',
     imageSrc: heroClassesPhoto,
     imageAlt: 'Không gian lớp học nhóm tại Kinetra Sports Center',
-    metric: '15 phút giữ chỗ',
+    metric: 'VietQR',
   },
   {
     id: 'progress',
@@ -98,10 +89,10 @@ const JOURNEY_CHAPTERS: readonly ScrollChapterItem[] = [
     label: 'Tập luyện',
     title: 'Theo dõi buổi học và tiến độ cùng HLV',
     description:
-      'Lịch lớp tự động bỏ qua ngày nghỉ lễ và gửi nhắc trước 2 tiếng. Điểm danh, chỉ số cơ thể và nhận xét sau mỗi buổi đều lưu trong tài khoản của bạn.',
+      'Lịch lớp tự động bỏ qua ngày nghỉ lễ và gửi thông báo nhắc lịch. Điểm danh, chỉ số cơ thể và nhận xét sau mỗi buổi đều lưu trong tài khoản của bạn.',
     imageSrc: heroCoachesPhoto,
     imageAlt: 'Đội ngũ huấn luyện viên chuyên môn tại Kinetra Sports Center',
-    metric: 'Nhắc trước 2h',
+    metric: 'Nhắc lịch',
   },
 ] as const
 
@@ -145,11 +136,6 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
   const featuredClasses = openClasses.slice(0, 3)
   const totalOpenClasses = openClassCount ?? openClasses.length
-  const sportsStripItems =
-    featuredSports.length > 0
-      ? featuredSports.map((s) => ({ label: s.name.toUpperCase(), filter: s.name }))
-      : SPORTS_STRIP.map((s) => ({ label: s.label, filter: s.filter }))
-
   const heroRef = useRef<HTMLElement | null>(null)
   const prefersReduced = useReducedMotion()
   const { scrollYProgress: heroScroll } = useScroll({
@@ -205,7 +191,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </h1>
 
             <p className="max-w-[500px] font-sans text-[15px] leading-[1.6] text-text-secondary sm:text-[16px]">
-              Mua gói thành viên 30, 90, 180 ngày hoặc đăng ký lớp trọn khóa cùng HLV. Hai hình thức
+              Mua gói thành viên hoặc đăng ký lớp trọn khóa cùng HLV. Hai hình thức
               tách biệt, không ràng buộc nhau.
             </p>
 
@@ -254,7 +240,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                     THANH TOÁN VIETQR
                   </p>
                   <p className="font-sans text-[13px] font-semibold text-text-primary">
-                    XÁC NHẬN TỰ ĐỘNG 24/7
+                    TRA CỨU BIÊN NHẬN
                   </p>
                 </div>
               </div>
@@ -264,26 +250,28 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       </section>
 
       {/* 2. SPORTS MARQUEE STRIP (Figma 3:59) */}
-      <section
-        aria-label="Các bộ môn tại Kinetra"
-        className="border-b border-border-divider bg-[#0c0c0c] py-4"
-      >
-        <Marquee durationSeconds={26} gapRem={2.5}>
-          {sportsStripItems.map((sport) => (
-            <button
-              key={sport.label}
-              type="button"
-              onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES, { sport: sport.filter })}
-              className="inline-flex cursor-pointer items-center gap-6 font-display text-[17px] font-bold tracking-[0.6px] text-text-secondary uppercase transition-colors hover:text-brand-orange sm:text-[19px]"
-            >
-              <span>{sport.label}</span>
-              <span aria-hidden="true" className="text-brand-orange/60">
-                /
-              </span>
-            </button>
-          ))}
-        </Marquee>
-      </section>
+      {featuredSports.length > 0 && (
+        <section
+          aria-label="Các bộ môn tại Kinetra"
+          className="border-b border-border-divider bg-[#0c0c0c] py-4"
+        >
+          <Marquee durationSeconds={26} gapRem={2.5}>
+            {featuredSports.map((sport) => (
+              <button
+                key={sport.name}
+                type="button"
+                onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES, { sport: sport.name })}
+                className="inline-flex cursor-pointer items-center gap-6 font-display text-[17px] font-bold tracking-[0.6px] text-text-secondary uppercase transition-colors hover:text-brand-orange sm:text-[19px]"
+              >
+                <span>{sport.name}</span>
+                <span aria-hidden="true" className="text-brand-orange/60">
+                  /
+                </span>
+              </button>
+            ))}
+          </Marquee>
+        </section>
+      )}
 
       {/* 3. FEATURED OPEN CLASSES (UC19, Figma 3:67) */}
       <section className="border-b border-border-divider px-6 py-[72px] lg:px-[80px]">
@@ -440,7 +428,6 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           <MembershipPlanCards
             plans={plans}
             isStaff={isStaff}
-            notchBgClass="bg-[#0a0a0a]"
             showPolicyNote
             onSelectPlan={(plan) =>
               isAuthenticated

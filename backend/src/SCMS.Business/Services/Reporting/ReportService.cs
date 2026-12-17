@@ -120,7 +120,7 @@ public sealed class ReportService : IReportService
             : [];
         return new MembersReportDto(from, to, newMembers.Count, active,
             expiring.Select(item => new ExpiringMemberDto(item.MembershipId, item.MemberId,
-                item.MemberName, item.EndDate)).ToList(), checkIns.Count,
+                item.MemberName, item.EndDate, item.HasRenewal)).ToList(), checkIns.Count,
             CountByDay(newMembers), CountByDay(checkIns));
     }
 
@@ -323,16 +323,16 @@ public sealed class ReportService : IReportService
                     [
                         new ReportTable("Tổng hợp", ["Doanh thu", "Đã hoàn", "Doanh thu thuần"],
                         Rows([report.GrossAmount, report.RefundedAmount, report.NetAmount])),
-                    new ReportTable("Theo kỳ", ["Ngày", "Doanh thu", "Đã hoàn", "Thuần"],
-                        MapRows(report.Periods, item => [item.Date, item.GrossAmount,
+                    new ReportTable("Theo kỳ", [report.GroupBy == "month" ? "Tháng" : "Ngày", "Doanh thu", "Đã hoàn", "Thuần"],
+                        MapRows(report.Periods, item => [report.GroupBy == "month" ? item.Date.ToString("MM/yyyy") : item.Date, item.GrossAmount,
                             item.RefundedAmount, item.NetAmount])),
-                    new ReportTable("Theo loại", ["Loại", "Doanh thu"],
-                        MapRows(report.ByOrderType, item => [item.Key, item.Amount])),
-                    new ReportTable("Phương thức", ["Phương thức", "Doanh thu"],
-                        MapRows(report.ByMethod, item => [item.Key, item.Amount])),
-                    new ReportTable("Theo môn học", ["Môn học", "Số đơn", "Doanh thu"],
+                    new ReportTable("Theo loại", ["Loại", "Doanh thu thuần"],
+                        MapRows(report.NetByOrderType ?? [], item => [Label(item.Key), item.Amount])),
+                    new ReportTable("Phương thức", ["Phương thức", "Doanh thu thuần"],
+                        MapRows(report.NetByMethod ?? [], item => [Label(item.Key), item.Amount])),
+                    new ReportTable("Theo môn học", ["Môn học", "Số đơn", "Thu trước hoàn"],
                         MapRows(report.BySport ?? [], item => [item.SportName, item.OrderCount, item.Amount])),
-                    new ReportTable("Theo gói thành viên", ["Gói thành viên", "Số đơn", "Gia hạn", "Doanh thu"],
+                    new ReportTable("Theo gói thành viên", ["Gói thành viên", "Số đơn", "Gia hạn", "Thu trước hoàn"],
                         MapRows(report.ByMembershipPlan ?? [], item => [item.PlanName, item.OrderCount,
                             item.RenewalCount, item.Amount])),
                     new ReportTable("Tiền mặt theo người thu", ["Ngày", "Mã nhân viên", "Người thu", "Tiền mặt"],
@@ -355,12 +355,12 @@ public sealed class ReportService : IReportService
                     to = report.ToDate;
                     tables =
                     [
-                        new ReportTable("Lớp", ["Mã lớp", "Tên lớp", "Môn học", "HLV", "Trạng thái", "Sĩ số", "Ghi danh",
+                        new ReportTable("Lớp", ["Mã lớp", "Tên lớp", "Môn học", "HLV", "Trạng thái", "Sức chứa", "Ghi danh",
                             "Lấp đầy", "Ít người", "Buổi chuẩn", "Buổi thực tế", "Đã học",
                             "Buổi thiếu kết quả", "Đánh giá lớp", "Đánh giá HLV"],
                         MapRows(report.Classes, item => [item.ClassId, item.Name, item.SportName ?? string.Empty,
-                            item.CoachName ?? string.Empty, item.Status, item.Capacity, item.EnrolledCount,
-                            item.OccupancyRate, item.IsLowEnrollment, item.StandardSessions, item.ActualSessions,
+                            item.CoachName ?? string.Empty, Label(item.Status), item.Capacity, item.EnrolledCount,
+                            item.OccupancyRate, item.IsLowEnrollment ? "Có" : "Không", item.StandardSessions, item.ActualSessions,
                             item.CompletedSessions, item.UnrecordedSessions,
                             item.AverageClassRating, item.AverageCoachRating]))
                     ];
@@ -387,9 +387,9 @@ public sealed class ReportService : IReportService
                         MapRows(report.NewMembersByDay, item => [item.Date, item.Count])),
                     new ReportTable("Lượt vào", ["Ngày", "Số lượt"],
                         MapRows(report.CheckInsByDay, item => [item.Date, item.Count])),
-                    new ReportTable("Gói sắp hết hạn", ["Mã gói", "Mã học viên", "Học viên", "Ngày hết hạn"],
+                    new ReportTable("Gói sắp hết hạn", ["Mã gói", "Mã học viên", "Học viên", "Hết kỳ", "Đã gia hạn"],
                         MapRows(report.ExpiringMemberships, item => [item.MembershipId, item.MemberId,
-                            item.MemberName, item.EndDate]))
+                            item.MemberName, item.EndDate, item.HasRenewal ? "Có" : "Chưa"]))
                     ];
                     break;
                 }
@@ -422,10 +422,24 @@ public sealed class ReportService : IReportService
 
         AccountIdentity? identity = await _accounts.GetIdentityAsync(_currentUser.UserId, ct);
         string exporter = identity?.FullName ?? _currentUser.UserId.ToString();
-        string filters = $"{from:dd/MM/yyyy}–{to:dd/MM/yyyy}; groupBy={groupBy ?? "day"}; " +
-            $"orderType={orderType ?? "all"}; method={method ?? "all"}; collectedBy={collectedBy?.ToString() ?? "all"}; " +
-            $"sportId={sportId?.ToString() ?? "all"}; courseId={courseId?.ToString() ?? "all"}; " +
-            $"classId={classId?.ToString() ?? "all"}; coachId={coachId?.ToString() ?? "all"}; status={status ?? "all"}";
+        var labels = new List<string> { $"{from:dd/MM/yyyy}–{to:dd/MM/yyyy}" };
+        string type = reportType.ToLowerInvariant();
+        if (type == "revenue")
+        {
+            labels.Add(groupBy == "month" ? "Theo tháng" : "Theo ngày");
+            if (orderType != null) labels.Add(Label(orderType));
+            if (method != null) labels.Add(Label(method));
+            if (collectedBy.HasValue) labels.Add($"Mã người thu {collectedBy}");
+        }
+        if (type is "attendance" or "classes")
+        {
+            if (sportId.HasValue) labels.Add($"Mã môn {sportId}");
+            if (courseId.HasValue) labels.Add($"Mã khóa {courseId}");
+            if (type == "attendance" && classId.HasValue) labels.Add($"Mã lớp {classId}");
+            if (coachId.HasValue && _currentUser.RoleCode != RoleCodes.Coach) labels.Add($"Mã HLV {coachId}");
+        }
+        if (status != null && type is "members" or "classes") labels.Add(Label(status));
+        string filters = string.Join(" · ", labels);
         DateTime exportedAt = DateTime.UtcNow;
         byte[] bytes = normalized == "xlsx"
             ? ReportFileRenderer.RenderExcel(title, filters, exporter, exportedAt, tables)
@@ -436,6 +450,25 @@ public sealed class ReportService : IReportService
         return new ReportExportDto(bytes, contentType,
             $"report-{reportType.ToLowerInvariant()}-{exportedAt.AddHours(7):yyyyMMdd}.{normalized}");
     }
+
+    private static string Label(string code) => code switch
+    {
+        "OPEN" => "Đang tuyển",
+        "ONGOING" => "Đang học",
+        "FINISHED" => "Đã kết thúc",
+        "CANCELLED" => "Đã hủy",
+        "DRAFT" => "Bản nháp",
+        "ACTIVE" => "Đang sử dụng",
+        "PENDING_START" => "Chờ hiệu lực",
+        "EXPIRED" => "Hết hạn",
+        "MEMBERSHIP" => "Gói thành viên",
+        "CLASS" => "Học phí",
+        "CLASS_DIFFERENCE" => "Chênh lệch học phí",
+        "CASH" => "Tiền mặt",
+        "VIETQR" => "VietQR",
+        "UNKNOWN" => "Chưa xác định",
+        _ => code
+    };
 
     private static IReadOnlyList<IReadOnlyList<object?>> Rows(params object?[][] rows) => rows;
 

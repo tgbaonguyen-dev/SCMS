@@ -4,7 +4,6 @@ import { motion } from 'motion/react'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { Button } from '@/components/ui/Button'
 import { CardGridSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
@@ -75,11 +74,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
   const pendingPayments = membershipHistory.filter(
     (item) => item.status === MEMBERSHIP_STATUS.PendingPayment,
   )
-  const fits = (days: number) => days <= membershipSummary.maxAdditionalDays
-  const suggestedPlan =
-    plans.find((plan) => plan.durationDays === 90 && fits(plan.durationDays)) ??
-    plans.find((plan) => fits(plan.durationDays))
-
   return (
     <MemberPortalLayout
       activeNav="memberships"
@@ -112,7 +106,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
         />
       )}
 
-      {/* Active Kinetra Club Pass Banner */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -124,7 +117,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <span className="whitespace-nowrap font-sans text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange">
-                Kinetra Club Pass
+                Gói hiện tại
               </span>
               {membershipSummary.activePlanName ? (
                 <StatusDot
@@ -142,14 +135,14 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             </h2>
 
             <p className="font-sans text-[13px] font-medium leading-[1.5] tabular-nums text-text-secondary">
-              {membershipSummary.activeStartDateIso && membershipSummary.activeEndDateIso
-                ? `Tập tự do · ${formatMembershipDate(membershipSummary.activeStartDateIso)} – ${formatMembershipDate(membershipSummary.activeEndDateIso)} · Không tự gia hạn`
+              {membershipSummary.activeStartDateIso && membershipSummary.chainEndDateIso
+                ? `Đã thanh toán đến ${formatMembershipDate(membershipSummary.chainEndDateIso)} · Không tự gia hạn`
                 : 'Chọn một gói bên dưới để bắt đầu tập tự do.'}
             </p>
 
             {membershipSummary.upcomingPlanName && membershipSummary.upcomingStartDateIso && (
               <p className="mt-1 inline-flex w-fit items-center rounded-md border border-brand-orange/25 bg-brand-orange/[0.08] px-3 py-1 font-sans text-[12px] font-medium tabular-nums text-amber-300">
-                Gói nối tiếp: {membershipSummary.upcomingPlanName} (
+                Kỳ tiếp theo: {membershipSummary.upcomingPlanName} (
                 {formatMembershipDate(membershipSummary.upcomingStartDateIso)} –{' '}
                 {formatMembershipDate(membershipSummary.upcomingEndDateIso ?? '')})
               </p>
@@ -157,21 +150,10 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           </div>
 
           <div className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end">
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!suggestedPlan}
-              onClick={() => {
-                if (suggestedPlan) {
-                  onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: suggestedPlan.id })
-                }
-              }}
-            >
-              MUA THÊM GÓI NỐI TIẾP
-            </Button>
-            {membershipSummary.activeEndDateIso && (
-              <span className="font-sans text-xs font-medium tracking-[0.04em] tabular-nums text-text-muted uppercase">
-                Hết hạn {formatMembershipDate(membershipSummary.activeEndDateIso)}
+
+            {membershipSummary.activeEndDateIso && membershipSummary.activeEndDateIso !== membershipSummary.chainEndDateIso && (
+              <span className="font-mono text-[11px] uppercase tracking-[0.04em] tabular-nums text-text-muted">
+                Hết kỳ hiện tại {formatMembershipDate(membershipSummary.activeEndDateIso)}
               </span>
             )}
           </div>
@@ -187,7 +169,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           <p className="font-sans text-[13px] text-text-secondary">
             Đăng ký gói thành viên độc lập với lớp học.{' '}
             {isMembershipPurchaseAvailable
-              ? 'Thanh toán tự động qua VietQR 24/7.'
+              ? 'Thanh toán qua VietQR.'
               : 'Thanh toán VietQR là tính năng dự kiến, chưa khả dụng; hiện chỉ xem trước được giá và ngày hiệu lực.'}
           </p>
         </div>
@@ -213,7 +195,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             capDays={membershipSummary.capDays}
             showPolicyNote
             ctaLabel="ĐĂNG KÝ GÓI"
-            notchBgClass="bg-bg-canvas"
             onSelectPlan={(plan) =>
               onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
             }
@@ -233,11 +214,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           <h2 id="membership-history-heading" className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             {env.useMockApi ? 'Lịch sử gói & cộng bù ngày' : 'Lịch sử gói'}
           </h2>
-          {!env.useMockApi && (
-            <span className="font-sans text-[12px] text-text-muted">
-              Lịch sử cộng bù ngày và phương thức thanh toán chưa hiển thị tại đây.
-            </span>
-          )}
         </div>
         {membershipHistory.length === 0 && (
           <p className="font-sans text-[13px] text-text-secondary">

@@ -83,7 +83,7 @@ public class MembershipRepository : IMembershipRepository
 
     public Task<User?> GetMemberForCheckInAsync(int memberId, CancellationToken ct = default)
     {
-        // BR-13 / FR-1.15: check-in is never blocked by membership or account lock/activation status.
+        // Include locked accounts so the service can explain the rejection.
         return _db.Users
             .AsNoTracking()
             .Include(u => u.Role)

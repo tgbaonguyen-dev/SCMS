@@ -18,6 +18,7 @@ import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   createOrderQrApi,
+  downloadInvoicePdfApi,
   getMyOrdersApi,
   getOrderDetailApi,
   mapOrderDtoToUi,
@@ -30,6 +31,7 @@ import {
 } from '@/features/payments/types/payment.types'
 import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
+import { saveBlobAsFile } from '@/utils/download'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -168,7 +170,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
       showToast({
         variant: 'success',
         title: 'Thanh toán thành công',
-        description: `Đơn ${order.orderCode} đã được xác nhận tự động qua VietQR.`,
+        description: `Đơn ${order.orderCode} đã thanh toán.`,
       })
     }
     prevStatusRef.current = order.status
@@ -319,8 +321,8 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
   return (
     <MemberPortalLayout
       activeNav={order.orderType === ORDER_TYPE.Membership ? 'memberships' : 'schedule'}
-      title="Thanh Toán VietQR"
-      subtitle="Quét mã QR bằng ứng dụng ngân hàng. Hệ thống tự động xác nhận khi nhận giao dịch."
+      title={effectiveStatus === ORDER_STATUS.Paid ? 'Chi tiết thanh toán' : 'Thanh Toán VietQR'}
+      subtitle={effectiveStatus === ORDER_STATUS.Paid ? order.orderCode : 'Quét mã QR bằng ứng dụng ngân hàng. Hệ thống tự động xác nhận khi nhận giao dịch.'}
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -493,7 +495,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
             <span className="font-display text-[15px] font-bold text-text-primary">
-              Kinetra · Thanh toán VietQR
+              Kinetra · Đã thanh toán
             </span>
             <StatusDot tone="success" label="ĐÃ THANH TOÁN" />
           </div>
@@ -503,7 +505,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               Thanh toán thành công
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
-              Hệ thống đã xác nhận giao dịch VietQR tự động và kích hoạt {order.itemName}.
+              Đã nhận thanh toán cho {order.itemName}.
             </p>
           </div>
 
@@ -519,7 +521,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Số tiền đã thanh toán</span>
               <span className="font-semibold tabular-nums text-status-success">
-                {formatVnd(order.amountVnd)} (VietQR{order.bankName && ` · ${order.bankName}`})
+                {formatVnd(order.amountVnd)} {order.paymentMethod === 'CASH' ? '(Tiền mặt)' : order.paymentMethod === 'VIETQR' ? '(VietQR)' : ''}
               </span>
             </div>
             {order.receiptCode && (
@@ -548,13 +550,15 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                 ? 'XEM GÓI CỦA TÔI'
                 : 'XEM LỊCH HỌC CỦA TÔI'}
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onNavigate(ROUTES.MEMBER.RECEIPTS)}
-            >
-              TẢI BIÊN NHẬN PDF
-            </Button>
+            {order.invoiceId && <Button type="button" variant="secondary" onClick={async () => {
+              if (!order.invoiceId) return
+              try {
+                const file = await downloadInvoicePdfApi(order.invoiceId)
+                saveBlobAsFile(file.blob, file.filename ?? order.orderCode + '.pdf')
+              } catch (err) {
+                showToast({ variant: 'error', title: 'Không tải được biên nhận', description: String(err) })
+              }
+            }} data-testid="download-order-invoice">TẢI BIÊN NHẬN PDF</Button>}
           </div>
         </section>
       )}

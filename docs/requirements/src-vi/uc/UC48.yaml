@@ -46,7 +46,7 @@ rules:
   - Mỗi học viên có đăng ký hợp lệ (kể cả lớp miễn phí 0đ) đánh giá một lần cho mỗi lớp. Đánh giá không sửa được (FR-4.12).
   - Huấn luyện viên được chấm là Huấn luyện viên phụ trách lúc lớp kết thúc (FR-4.12).
   - Đánh giá mở trong 14 ngày sau khi lớp kết thúc. Bộ lập lịch đóng đánh giá khi hết hạn.
-  - Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh (quyền `review.view_own`) khi đạt tối thiểu `training.coach_rating_min_reviews` lượt đánh giá (mặc định 3); dưới ngưỡng này hệ thống ẩn cả điểm trung bình lẫn nhận xét để bảo vệ ẩn danh học viên. Quản lý xem chi tiết.
+  - Huấn luyện viên chỉ xem điểm trung bình lớp mình và nhận xét ẩn danh (quyền `review.view_own`) khi đạt tối thiểu `training.coach_rating_min_reviews` lượt đánh giá (mặc định 3); dưới ngưỡng này hệ thống ẩn cả điểm trung bình lẫn nhận xét để bảo vệ ẩn danh học viên. Quản lý xem chi tiết, tổng lượt và hai điểm trung bình (lớp, Huấn luyện viên) tính trên toàn bộ đánh giá khớp bộ lọc lớp và Huấn luyện viên. Khi chuyển trang, các số tổng hợp không đổi. Không có đánh giá thì không hiển thị điểm.
   - Điểm Huấn luyện viên hiện trên hồ sơ công khai khi có ít nhất ngưỡng đánh giá tối thiểu theo cấu hình (`training.coach_rating_min_reviews`, mặc định 3 lượt) (FR-1.19).
 data:
   - [Sao cho lớp, "", Có, Số nguyên 1–5, "5"]

@@ -34,6 +34,7 @@ export interface DatePickerProps extends AriaAttributes {
   max?: string
   onValueChange?: (value: string) => void
   onChange?: (event: DatePickerChangeEvent) => void
+  onInvalidChange?: (invalid: boolean) => void
   placeholder?: string
   disabled?: boolean
   required?: boolean
@@ -150,6 +151,7 @@ export function DatePicker({
   max,
   onValueChange,
   onChange,
+  onInvalidChange,
   placeholder = 'dd/mm/yyyy',
   disabled = false,
   required = false,
@@ -188,6 +190,7 @@ export function DatePicker({
 
   const emitChange = (nextIso: string) => {
     setDraft(null)
+    onInvalidChange?.(false)
     if (value === undefined) {
       setUncontrolledValue(nextIso)
     }
@@ -284,13 +287,18 @@ export function DatePicker({
             const iso = vnDisplayToIsoDate(next)
             if (!next) emitChange('')
             else if (iso && (!min || iso >= min) && (!max || iso <= max)) emitChange(iso)
-            else setDraft(next)
+            else {
+              if (required && currentValue) emitChange('')
+              setDraft(next)
+              onInvalidChange?.(true)
+            }
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && draft !== null) {
               event.preventDefault()
               event.stopPropagation()
               setDraft(null)
+              onInvalidChange?.(false)
             } else if (event.key === 'ArrowDown' && event.altKey) {
               event.preventDefault()
               handleOpenChange(true)

@@ -123,7 +123,7 @@ public class GlobalExceptionMiddleware
         }
         else if (exception is PostgresException directPgException)
         {
-            (statusCode, code, message) = MapPostgresException(directPgException);
+            (statusCode, code, message) = MapPostgresException(directPgException, context.Request.Method);
 
             _logger.LogWarning(
                 "Database error ({SqlState}, {Constraint}) on {Method} {Path}",
@@ -135,7 +135,7 @@ public class GlobalExceptionMiddleware
         else if (exception is DbUpdateException dbUpdateException &&
                  dbUpdateException.InnerException is PostgresException pgException)
         {
-            (statusCode, code, message) = MapPostgresException(pgException);
+            (statusCode, code, message) = MapPostgresException(pgException, context.Request.Method);
 
             _logger.LogWarning(
                 "Database constraint error ({SqlState}, {Constraint}) on {Method} {Path}",
@@ -197,10 +197,14 @@ public class GlobalExceptionMiddleware
         await context.Response.WriteAsync(json);
     }
 
-    private static (int StatusCode, string Code, string Message) MapPostgresException(PostgresException pgException)
+    private static (int StatusCode, string Code, string Message) MapPostgresException(PostgresException pgException, string method)
     {
         if (pgException.SqlState == PostgresErrorCodes.UniqueViolation)
         {
+            if (pgException.TableName is "room_types" or "equipment_units")
+            {
+                return (StatusCodes.Status409Conflict, "DUPLICATE_CONFLICT", "Tên này đã có trong danh mục.");
+            }
             if (pgException.ConstraintName == "uq_users_email_norm")
             {
                 return (StatusCodes.Status409Conflict, "EMAIL_ALREADY_REGISTERED", "Email đã được đăng ký.");
@@ -222,6 +226,16 @@ public class GlobalExceptionMiddleware
 
         if (pgException.SqlState == PostgresErrorCodes.ForeignKeyViolation)
         {
+            if (pgException.ConstraintName is "fk_rooms_room_type" or "fk_equipment_unit")
+            {
+                string label = pgException.ConstraintName == "fk_rooms_room_type" ? "loại phòng" : "đơn vị tính";
+                if (HttpMethods.IsDelete(method))
+                {
+                    return (StatusCodes.Status409Conflict, "REFERENCE_CONFLICT", $"Không thể xóa {label} đang được sử dụng.");
+                }
+                return (StatusCodes.Status400BadRequest, "INVALID_CATALOG_OPTION",
+                    $"Vui lòng chọn {label} có trong danh mục. Mở lại biểu mẫu nếu danh mục vừa thay đổi.");
+            }
             return (
                 StatusCodes.Status409Conflict,
                 "REFERENCE_CONFLICT",

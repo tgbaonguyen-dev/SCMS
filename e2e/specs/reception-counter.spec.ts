@@ -59,6 +59,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
         await route.fulfill({ json: { ...await response.json(), permissions: ['member.view', 'member.register', 'enrollment.create'] } })
       })
     }
+    await page.route('**/api/members/27', route => route.fulfill({ json: { ...member, activeClasses: [] } }))
     await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 201, json: member }))
     await page.route('**/api/public/membership-plans', route => route.fulfill({ json: [{ ...product, durationDays: 30 }] }))
     await page.route('**/api/memberships/preview', route => route.fulfill({ json: {

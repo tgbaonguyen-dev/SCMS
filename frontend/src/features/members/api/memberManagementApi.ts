@@ -26,11 +26,15 @@ export interface MemberUpdateRequest {
 }
 
 export interface ManagedMemberActiveClass {
+  enrollmentId: number
+  firstStart?: string | null
+  refundDeadline?: string | null
   id: number
   name: string
 }
 
 export interface ManagedMemberDetailDto {
+  maxPurchaseDays: number
   id: number
   memberCode: string
   email: string
@@ -186,10 +190,10 @@ export interface CheckInResultDto {
 }
 
 /** UC15 (R01) — POST /api/check-ins (checkin.create) */
-export function createCheckInApi(memberId: number) {
+export function createCheckInApi(memberId: number, force: boolean) {
   return httpRequest<CheckInResultDto>('/api/check-ins', {
     method: 'POST',
-    body: { memberId },
+    body: { memberId, force },
   })
 }
 

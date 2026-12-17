@@ -5,6 +5,7 @@ using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Common.Pagination;
 using SCMS.Business.Common.Validation;
 using SCMS.Business.Services.Interfaces;
+using SCMS.Business.Services.Uploads;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Catalog;
 using SCMS.Data.Repositories.Support;
@@ -210,6 +211,32 @@ public class SupportTicketService : ISupportTicketService
             CreatedAt = now,
             UpdatedAt = now
         };
+
+        if (request.Images == null || request.Images.Count > 3)
+        {
+            throw new BusinessException("Mỗi phiếu được đính kèm tối đa 3 ảnh.");
+        }
+        foreach (TicketImageDto image in request.Images)
+        {
+            string extension = image?.ContentType switch
+            {
+                "image/jpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                _ => throw new BusinessException("Chỉ nhận ảnh JPG, PNG hoặc WebP.")
+            };
+            if (image.Content == null || image.Content.Length > 5 * 1024 * 1024 ||
+                !ImageHeader.MatchesMagicBytes(extension, image.Content, image.Content.Length))
+            {
+                throw new BusinessException("Ảnh không đúng định dạng hoặc lớn hơn 5 MB.");
+            }
+            ticket.Images.Add(new SupportTicketImage
+            {
+                Position = ticket.Images.Count + 1,
+                ContentType = image.ContentType,
+                Content = image.Content
+            });
+        }
 
         _ticketRepository.Add(ticket);
         await _unitOfWork.SaveChangesAsync(ct);

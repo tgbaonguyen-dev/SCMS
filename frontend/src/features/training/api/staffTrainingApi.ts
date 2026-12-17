@@ -184,7 +184,7 @@ export async function listStaffClassesWithDetailsApi(
     .map((r) => r.value)
 }
 
-/** C03 / R09 — GET /api/sessions/{sessionId}/attendances */
+/** C03 — GET /api/sessions/{sessionId}/attendances */
 export function getSessionAttendancesApi(
   sessionId: number | string,
   signal?: AbortSignal,
@@ -195,7 +195,7 @@ export function getSessionAttendancesApi(
   )
 }
 
-/** C03 / R09 — PUT /api/sessions/{sessionId}/attendances */
+/** C03 — PUT /api/sessions/{sessionId}/attendances */
 export function saveSessionAttendancesApi(
   sessionId: number | string,
   payload: SaveAttendancesRequestDto,
@@ -364,12 +364,17 @@ export function sendClassMessageApi(
   )
 }
 
+interface ReviewPage extends PagedResult<BackendClassReviewDto> {
+  averageClassRating: number | null
+  averageCoachRating: number | null
+}
+
 /** G18 — GET /api/reviews (MANAGER only) */
 export function getManagerReviewsApi(
   query?: { classId?: number | string; coachId?: number | string; page?: number; pageSize?: number },
   signal?: AbortSignal,
-): Promise<PagedResult<BackendClassReviewDto>> {
-  return httpRequest<PagedResult<BackendClassReviewDto>>('/api/reviews', {
+): Promise<ReviewPage> {
+  return httpRequest<ReviewPage>('/api/reviews', {
     method: 'GET',
     auth: true,
     query: {

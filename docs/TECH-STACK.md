@@ -291,7 +291,7 @@ Máy chủ lưu bản băm của refresh token trong `refresh_tokens`. Mỗi acc
 
 ### 3.8 Phân quyền bằng `[RequirePermission]` · Sẽ làm (Đạt phụ trách)
 
-**Là gì:** mỗi API ghi rõ cần quyền nào. 35 quyền đọc từ bảng `role_permissions` và cache lại, nên Quản lý bật hay tắt quyền có hiệu lực mà không phải sửa code.
+**Là gì:** mỗi API ghi rõ cần quyền nào. 33 quyền hiện hành đọc từ bảng `role_permissions` và cache lại, nên Quản lý bật hay tắt quyền có hiệu lực mà không phải sửa code.
 
 ```csharp
 [HttpPost("{orderId}/cash")]

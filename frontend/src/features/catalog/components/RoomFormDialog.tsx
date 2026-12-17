@@ -3,7 +3,7 @@ import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { Select } from '@/components/ui/Select'
+import { CatalogSelect } from './CatalogOptions'
 import { TextField } from '@/components/ui/TextField'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { ApiError } from '@/lib/http/httpClient'
@@ -16,16 +16,6 @@ import type { RoomDetailDto, RoomListItemDto } from '../types/catalog.types'
 import { CatalogField, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from './CatalogControls'
 import { CatalogRecordDialog } from './CatalogRecordDialog'
 import { Checkbox } from '@/components/ui/Checkbox'
-
-const roomTypes = [
-  'Phòng tập nhóm', 'Phòng Gym', 'Phòng Yoga', 'Phòng đa năng',
-  'Hồ bơi trong nhà', 'Hồ bơi ngoài trời', 'Sân thể thao trong nhà', 'Sân thể thao ngoài trời',
-]
-const roomTypeOptions = [
-  { value: '', label: 'Chọn loại phòng', disabled: true },
-  ...roomTypes.map(label => ({ value: label, label })),
-  { value: 'OTHER', label: 'Khác' },
-]
 
 interface RoomFormProps {
   onClose: () => void
@@ -52,14 +42,9 @@ function RoomForm({ room, onClose, onSaved, onOutdated }: RoomFormProps & {
   room?: RoomListItemDto
 }) {
   const [stale, setStale] = useState(false)
-  const initialType = room?.roomType ?? ''
-  const [typeChoice, setTypeChoice] = useState(
-    initialType && !roomTypes.includes(initialType) ? 'OTHER' : initialType,
-  )
-  const isCustomType = typeChoice === 'OTHER'
   const [draft, setDraft] = useState<RoomDraft>({
     name: room?.name ?? '',
-    roomType: isCustomType ? initialType : '',
+    roomType: room?.roomType ?? '',
     capacity: room ? String(room.capacity) : '',
     areaM2: room?.areaM2 == null ? '' : String(room.areaM2),
     location: room?.location ?? '',
@@ -127,9 +112,7 @@ function RoomForm({ room, onClose, onSaved, onOutdated }: RoomFormProps & {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (uploadingImages) return
-    const result = validateRoom({
-      ...draft, roomType: isCustomType ? draft.roomType : typeChoice,
-    }, room?.imageUrls)
+    const result = validateRoom(draft, room?.imageUrls)
     setErrors(result.errors ?? {})
     if (!result.value) return
     const input = result.value
@@ -161,32 +144,26 @@ function RoomForm({ room, onClose, onSaved, onOutdated }: RoomFormProps & {
         {stale && <CatalogStaleRecord />}
         <TextField label="Tên phòng" placeholder="Yoga 01" required value={draft.name} maxLength={150} error={errors.name}
           onChange={(event) => set({ name: event.target.value })} />
-        <CatalogField label="Loại phòng" required error={isCustomType ? undefined : errors.roomType}>
-          {(field) => (
-            <Select {...field} required options={roomTypeOptions} value={typeChoice}
-              onValueChange={(value) => {
-                setTypeChoice(value)
-                setErrors(previous => ({ ...previous, roomType: undefined }))
-              }} />
-          )}
-        </CatalogField>
-        {isCustomType && (
-          <TextField label="Loại phòng khác" placeholder="Nhập loại phòng" required value={draft.roomType}
-            maxLength={150} error={errors.roomType} onChange={(event) => set({ roomType: event.target.value })} />
-        )}
+        <CatalogSelect catalog="room-types" value={draft.roomType} error={errors.roomType}
+          onChange={roomType => { set({ roomType }); setErrors(previous => ({ ...previous, roomType: undefined })) }} />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Sức chứa tối đa (người)" placeholder="Ví dụ 30" required inputMode="numeric" value={draft.capacity} error={errors.capacity}
             onChange={(event) => set({ capacity: event.target.value })} />
-          <TextField label="Diện tích (m²)" inputMode="decimal" value={draft.areaM2} error={errors.areaM2}
-            onChange={(event) => set({ areaM2: event.target.value })} />
+          <TextField label="Vị trí" placeholder="Tầng 2, khu A, cạnh cầu thang" value={draft.location} maxLength={150} error={errors.location}
+            onChange={(event) => set({ location: event.target.value })} />
         </div>
-        <p className="text-sm text-text-secondary">Sức chứa là số học viên tối đa trong một buổi. Sĩ số lớp không được vượt giới hạn này.</p>
-        <TextField label="Vị trí" placeholder="Tầng 2, khu A, cạnh cầu thang" value={draft.location} maxLength={150} error={errors.location}
-          onChange={(event) => set({ location: event.target.value })} />
-        <CatalogField label="Mô tả" error={errors.description}>
-          {(field) => <textarea {...field} rows={3} maxLength={2000} value={draft.description}
-            onChange={(event) => set({ description: event.target.value })} />}
-        </CatalogField>
+        <p className="text-sm text-text-secondary">Sĩ số lớp không được vượt sức chứa của phòng.</p>
+        <details open={Boolean(errors.areaM2 || errors.description || room?.areaM2 || room?.description)}>
+          <summary className="cursor-pointer text-sm font-medium text-text-secondary">Diện tích và mô tả (tùy chọn)</summary>
+          <div className="mt-3 grid gap-4">
+            <TextField label="Diện tích (m²)" inputMode="decimal" value={draft.areaM2} error={errors.areaM2}
+              onChange={(event) => set({ areaM2: event.target.value })} />
+            <CatalogField label="Mô tả" error={errors.description}>
+              {(field) => <textarea {...field} rows={3} maxLength={2000} value={draft.description}
+                onChange={(event) => set({ description: event.target.value })} />}
+            </CatalogField>
+          </div>
+        </details>
         <div className="flex flex-col gap-2">
           <p className="text-sm">Ảnh phòng · JPG, PNG hoặc WEBP · 5 MB/ảnh · tối đa 10 ảnh</p>
           <div className="flex flex-wrap gap-3">

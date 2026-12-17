@@ -17,7 +17,7 @@ main:
   - actor: ""
     system: Kiểm tra không trùng giờ với lớp Học viên đang có (BR-2), không trùng môn với lớp đang học hoặc sắp học (BR-9). Kiểm tra Học viên chưa có đăng ký Chờ thanh toán hoặc Đã đăng ký ở lớp này. Kiểm tra người dưới 16 tuổi đã có người liên hệ khẩn cấp.
   - actor: ""
-    system: Hiển thị tóm tắt gồm lớp, lịch các buổi, phòng, Huấn luyện viên, giá, số chỗ còn lại và chính sách "Không hoàn tiền khi tự hủy" (BR-5). Kèm nút "Xác nhận đăng ký".
+    system: Hiển thị tóm tắt gồm lớp, lịch các buổi, phòng, Huấn luyện viên, giá, số chỗ còn lại và chính sách "Hủy chậm nhất tại mốc hoàn tiền được hoàn 100% giá trị được công nhận. Sau mốc này, hủy trước khai giảng không được hoàn" (BR-5). Kèm nút "Xác nhận đăng ký".
   - actor: Chọn "Xác nhận đăng ký".
     system: Trong một giao dịch, kiểm tra lớp còn chỗ và giữ một chỗ. Tạo đăng ký Chờ thanh toán và đơn Chờ thanh toán có hạn theo cấu hình (`payment.order_expiry_minutes`, mặc định 15 phút — BR-3, BR-4).
   - actor: "Học viên: dùng QR. Lễ tân: chọn phương thức \"QR\" hoặc \"Tiền mặt\" theo lựa chọn của khách."

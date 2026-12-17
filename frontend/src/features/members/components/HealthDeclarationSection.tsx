@@ -5,7 +5,6 @@ import { formatDateTimeVn } from '@/utils/date'
 import { visibleParQQuestions } from '../schemas/healthDeclaration'
 import { PROFILE_TEXT_MAX_LENGTH } from '../schemas/memberProfileValidation'
 import {
-  PAR_Q_QUESTIONS,
   type MemberHealthDeclaration,
   type ParQAnswer,
 } from '../types/memberProfile.types'
@@ -78,7 +77,7 @@ export function HealthDeclarationSection({
 
       <fieldset disabled={isSaving} className="contents">
         <ol className="flex flex-col divide-y divide-border-divider">
-          {visibleParQQuestions(gender).map((item) => {
+          {visibleParQQuestions(gender).map((item, index) => {
             const current = value.answers[item.key] ?? ''
             const labelId = `parq-${item.key}`
             return (
@@ -87,7 +86,7 @@ export function HealthDeclarationSection({
                 className="flex flex-col justify-between gap-3 py-3.5 lg:flex-row lg:items-center"
               >
                 <p id={labelId} className="font-sans text-[13px] leading-[1.55] text-text-primary">
-                  {PAR_Q_QUESTIONS.indexOf(item) + 1}. {item.question}
+                  {index + 1}. {item.question}
                 </p>
                 <div role="group" aria-labelledby={labelId} className="flex shrink-0 items-center gap-2">
                   {OPTIONS.map((option) => {

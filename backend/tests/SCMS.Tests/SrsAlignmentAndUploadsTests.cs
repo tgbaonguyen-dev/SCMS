@@ -462,7 +462,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
     }
 
     [Fact]
-    public async Task CheckInAllowsLockedAndPendingActivationMembersAndExcludesOverdueActivePlan()
+    public async Task CheckInRejectsLockedButAllowsPendingActivationAndExcludesOverdueActivePlan()
     {
         var member = new User { Id = 55, FullName = "Trần Văn Khóa", Status = AccountStatusCodes.Locked };
         var overduePlan = new SCMS.Domain.Entities.Membership
@@ -483,6 +483,9 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
             new CreateCheckInRequestValidator(),
             NullLogger<CheckInService>.Instance);
 
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(new CreateCheckInRequest { MemberId = 55 }));
+        Assert.Empty(checkInRepo.Added);
+        member.Status = AccountStatusCodes.PendingActivation;
         CheckInResultDto result = await service.CreateAsync(new CreateCheckInRequest { MemberId = 55 });
 
         Assert.Equal(55, result.MemberId);
@@ -709,7 +712,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);
     }
 
-    private sealed class FakeWebHostEnvironment : IWebHostEnvironment
+    internal sealed class FakeWebHostEnvironment : IWebHostEnvironment
     {
         public FakeWebHostEnvironment(string webRootPath)
         {

@@ -162,19 +162,24 @@ function computeMembershipSummary(history: MembershipHistoryItem[], capDays: num
     : history.filter((item) => (item.endDateIso ?? '') >= today)
 
   const active = current.find((item) => item.status === MEMBERSHIP_STATUS.Active)
-  const upcoming = [...current]
+  const futurePeriods = [...current]
     .filter((item) => item.status === MEMBERSHIP_STATUS.Upcoming)
-    .sort((a, b) => (a.endDateIso ?? '').localeCompare(b.endDateIso ?? ''))
-    .at(-1)
+    .sort((a, b) => (a.startDateIso ?? '').localeCompare(b.startDateIso ?? ''))
+  const upcoming = futurePeriods[0]
 
-  const chainEndIso = upcoming?.endDateIso ?? active?.endDateIso ?? null
+  let chainEndIso = active?.endDateIso ?? null
+  for (const period of futurePeriods) {
+    if (!period.startDateIso || !period.endDateIso) break
+    if (chainEndIso && period.startDateIso > addDaysIso(chainEndIso, 1)) break
+    if (!chainEndIso || period.endDateIso > chainEndIso) chainEndIso = period.endDateIso
+  }
   const remainingDays = chainEndIso ? daysThrough(chainEndIso) : 0
   const maxAdditionalDays = Math.max(0, capDays - remainingDays)
 
   return {
     activePlanName: active?.title ?? null,
     activeStartDateIso: active?.startDateIso ?? null,
-    activeEndDateIso: active ? chainEndIso : null,
+    activeEndDateIso: active?.endDateIso ?? null,
     remainingDays: active ? remainingDays : 0,
     upcomingPlanName: upcoming?.title ?? null,
     upcomingStartDateIso: upcoming?.startDateIso ?? null,
@@ -887,7 +892,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           if (!enrollmentId) {
             return {
               ok: false,
-              error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Đơn sẽ tự hủy sau 15 phút.',
+              error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Vui lòng kiểm tra lại trạng thái đơn khi hết hạn.',
             }
           }
           try {
@@ -1460,6 +1465,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             category: mapUiCategoryToApiCode(input.category),
             title: input.title.trim(),
             content: input.content.trim(),
+            images: input.images,
             roomId: input.roomId ? Number(input.roomId) : undefined,
             equipmentId: input.equipmentId ? Number(input.equipmentId) : undefined,
           })

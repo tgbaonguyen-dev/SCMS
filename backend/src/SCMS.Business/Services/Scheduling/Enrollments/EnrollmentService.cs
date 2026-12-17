@@ -103,7 +103,7 @@ public class EnrollmentService : IEnrollmentService
             reasons.Add("Lớp học hiện không ở trạng thái mở đăng ký.");
         }
 
-        DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
+        DateTime? firstSessionStart = ScheduleTimeHelper.GetFirstActiveSessionStart(cls.Sessions);
         if (!firstSessionStart.HasValue)
         {
             reasons.Add("Lớp học không còn buổi học nào khả dụng để đăng ký.");
@@ -218,7 +218,7 @@ public class EnrollmentService : IEnrollmentService
             }
 
             DateTime now = DateTime.UtcNow;
-            DateTime? firstSessionStart = GetFirstActiveSessionStart(cls.Sessions);
+            DateTime? firstSessionStart = ScheduleTimeHelper.GetFirstActiveSessionStart(cls.Sessions);
             if (!firstSessionStart.HasValue)
             {
                 throw new BusinessException("Lớp học không còn buổi học nào khả dụng để đăng ký.");
@@ -355,7 +355,7 @@ public class EnrollmentService : IEnrollmentService
         }
 
         DateTime now = DateTime.UtcNow;
-        DateTime? firstSessionStart = GetFirstActiveSessionStart(enrollment.Class.Sessions);
+        DateTime? firstSessionStart = ScheduleTimeHelper.GetFirstActiveSessionStart(enrollment.Class.Sessions);
 
         if (enrollment.Status == EnrollmentStatuses.AwaitingChoice)
         {
@@ -578,7 +578,7 @@ public class EnrollmentService : IEnrollmentService
                 throw new BusinessException("Lớp đích không ở trạng thái mở đăng ký.");
             }
 
-            DateTime? targetFirstSession = GetFirstActiveSessionStart(targetClass.Sessions);
+            DateTime? targetFirstSession = ScheduleTimeHelper.GetFirstActiveSessionStart(targetClass.Sessions);
             if (!targetFirstSession.HasValue)
             {
                 throw new BusinessException("Lớp đích không còn buổi học nào khả dụng để chuyển sang.");
@@ -695,6 +695,7 @@ public class EnrollmentService : IEnrollmentService
         SCMS.Domain.Entities.Membership? activeMembership = await _enrollmentRepository.GetMemberActiveMembershipAsync(memberId, ct);
         IReadOnlyList<Order> pendingOrders = await _enrollmentRepository.GetMemberPendingOrdersAsync(memberId, ct);
         IReadOnlyList<Enrollment> awaitingChoices = await _enrollmentRepository.GetMemberAwaitingChoiceEnrollmentsAsync(memberId, ct);
+        int refundHours = await _classRepository.GetSettingIntAsync("policy.member_cancel_refund_hours", 24, ct);
         IReadOnlyDictionary<int, DateTime> firstSessionStarts = await _enrollmentRepository.GetFirstActiveSessionStartsAsync(
             sessions.Select(s => s.ClassId).Distinct().ToList(), ct);
 
@@ -729,12 +730,29 @@ public class EnrollmentService : IEnrollmentService
             });
         }
 
+        int reviewDays = await _classRepository.GetSettingIntAsync("training.review_window_days", 14, ct);
+        foreach (Class courseClass in await _enrollmentRepository.GetUnreviewedClassesAsync(memberId, ct))
+        {
+            DateTime deadline = ScheduleTimeHelper.ReviewDeadline(courseClass, reviewDays);
+            if (deadline >= now)
+            {
+                todos.Add(new MemberTodoItemDto
+                {
+                    Type = "CLASS_REVIEW",
+                    Title = $"Đánh giá lớp {courseClass.Name}",
+                    ClassId = courseClass.Id,
+                    ReferenceId = courseClass.Id,
+                    Deadline = deadline
+                });
+            }
+        }
+
         return new MemberDashboardDto
         {
             UpcomingSessions = sessions
                 .Where(s => s.Status == SessionStatuses.Scheduled)
                 .Take(10)
-                .Select(s => MapMemberSession(s, now, firstSessionStarts))
+                .Select(s => MapMemberSession(s, now, firstSessionStarts, refundHours, null))
                 .ToList(),
             ActiveMembership = activeMembership == null
                 ? null
@@ -763,12 +781,27 @@ public class EnrollmentService : IEnrollmentService
 
         IReadOnlyList<Session> sessions = await _enrollmentRepository.GetMemberSessionsAsync(memberId, fromUtc, toUtc, ct);
         IReadOnlyList<Order> pendingOrders = await _enrollmentRepository.GetMemberPendingOrdersAsync(memberId, ct);
+        int refundHours = await _classRepository.GetSettingIntAsync("policy.member_cancel_refund_hours", 24, ct);
         IReadOnlyDictionary<int, DateTime> firstSessionStarts = await _enrollmentRepository.GetFirstActiveSessionStartsAsync(
             sessions.Select(s => s.ClassId).Distinct().ToList(), ct);
 
+        var amounts = new Dictionary<int, long>();
+        foreach (Session session in sessions.DistinctBy(s => s.ClassId))
+        {
+            Enrollment? enrollment = session.Class.Enrollments.FirstOrDefault(e => e.Status == EnrollmentStatuses.Enrolled);
+            if (enrollment == null || session.Class.Price <= 0 ||
+                !firstSessionStarts.TryGetValue(session.ClassId, out DateTime first) || first <= now)
+            {
+                continue;
+            }
+
+            amounts[session.ClassId] = await _enrollmentRepository.GetRecognizedPaidAmountAsync(enrollment.Id, ct);
+        }
+
         return new MemberScheduleResponse
         {
-            Sessions = sessions.Select(s => MapMemberSession(s, now, firstSessionStarts)).ToList(),
+            Sessions = sessions.Select(s => MapMemberSession(s, now, firstSessionStarts, refundHours,
+                amounts.TryGetValue(s.ClassId, out long amount) ? amount : null)).ToList(),
             PendingOrders = pendingOrders.Select(MapPendingOrder).ToList()
         };
     }
@@ -833,7 +866,7 @@ public class EnrollmentService : IEnrollmentService
     private static MemberScheduleSessionDto MapMemberSession(
         Session s,
         DateTime now,
-        IReadOnlyDictionary<int, DateTime> firstSessionStarts)
+        IReadOnlyDictionary<int, DateTime> firstSessionStarts, int refundHours, long? recognizedAmount)
     {
         // The repository loads only this member's enrollments; the ENROLLED one is the active one.
         Enrollment? enrollment = s.Class.Enrollments.FirstOrDefault(e => e.Status == EnrollmentStatuses.Enrolled);
@@ -854,8 +887,11 @@ public class EnrollmentService : IEnrollmentService
             EndsAt = s.EndsAt,
             RoomName = s.Room?.Name ?? string.Empty,
             CoachName = s.Coach?.FullName ?? string.Empty,
+            ClassStatus = s.Class.Status,
             Status = s.Status,
             EnrollmentId = enrollment?.Id,
+            RecognizedAmount = recognizedAmount,
+            RefundDeadline = s.Class.Price > 0 ? firstSessionStart?.AddHours(-refundHours) : null,
             CanCancel = enrollment != null && CanCancelEnrollment(enrollment.Status, firstSessionStart, now)
         };
     }
@@ -882,25 +918,6 @@ public class EnrollmentService : IEnrollmentService
         }
 
         return false;
-    }
-
-    private static DateTime? GetFirstActiveSessionStart(IEnumerable<Session> sessions)
-    {
-        DateTime? first = null;
-        foreach (Session session in sessions)
-        {
-            if (session.Status == SessionStatuses.Cancelled)
-            {
-                continue;
-            }
-
-            if (!first.HasValue || session.StartsAt < first.Value)
-            {
-                first = session.StartsAt;
-            }
-        }
-
-        return first;
     }
 
     private static MemberPendingOrderDto MapPendingOrder(Order o)

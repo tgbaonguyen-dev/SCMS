@@ -201,7 +201,7 @@ export function CancelledClassChoicePage({
       showToast({
         variant: 'success',
         title: 'Đã gửi yêu cầu hoàn tiền 100%',
-        description: `Trung tâm sẽ hoàn ${formatVnd(paidAmountVnd)} ngoài hệ thống trong 3–5 ngày làm việc.`,
+        description: `Trung tâm sẽ hoàn ${formatVnd(paidAmountVnd)} ngoài hệ thống.`,
       })
     } finally {
       submitLock.current = false
@@ -327,7 +327,7 @@ export function CancelledClassChoicePage({
             className: completion.className,
             body:
               completion.kind === 'refund'
-                ? `Yêu cầu hoàn tiền${completion.amountVnd !== null ? ` ${formatVnd(completion.amountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
+                ? `Yêu cầu hoàn tiền${completion.amountVnd !== null ? ` ${formatVnd(completion.amountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu.`
                 : `Bạn đã chuyển sang lớp ${completion.targetName ?? 'mới'}.`,
           })}
         </div>
@@ -393,7 +393,7 @@ export function CancelledClassChoicePage({
           className: notice.className,
           body:
             notice.status === 'PendingRefund'
-              ? `Yêu cầu hoàn tiền${notice.paidAmountVnd !== null ? ` ${formatVnd(notice.paidAmountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
+              ? `Yêu cầu hoàn tiền${notice.paidAmountVnd !== null ? ` ${formatVnd(notice.paidAmountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu.`
               : `Bạn đã chuyển sang lớp ${notice.transferredToClassName ?? 'mới'}. Bạn có thể kiểm tra lịch buổi học mới trong Lịch học của tôi.`,
         })
       ) : (
@@ -498,7 +498,7 @@ export function CancelledClassChoicePage({
                     </p>
                     <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
                       Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
-                      nhận hoàn trong 3–5 ngày làm việc.
+                      nhận hoàn.
                     </p>
                   </div>
 
@@ -557,7 +557,7 @@ export function CancelledClassChoicePage({
                 <div className="flex h-full flex-col justify-between gap-5">
                   <div className="flex flex-col gap-3">
                     <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
-                      Phương án 02 · Khuyến nghị
+                      Phương án 02
                     </span>
                     <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
                       Chuyển sang lớp khác

@@ -36,7 +36,7 @@ test('manager reconciliation page uses consistent title, count and empty message
   await page.goto('/manager/needs-action')
   await expect(page.getByRole('heading', { name: 'Đối Soát', exact: true }).first()).toBeVisible()
   await expect(page).toHaveTitle(/Đối soát/)
-  await expect(page.getByText('Không còn mục nào chờ đối soát')).toBeVisible()
+  await expect(page.getByText('Không có mục nào phù hợp với bộ lọc.')).toBeVisible()
   const counter = page.locator('span').filter({ hasText: 'mục chờ đối soát' })
   await expect(counter).toBeVisible()
   await expect(counter.locator('strong')).toMatchAriaSnapshot('- strong: "0"')
@@ -185,8 +185,9 @@ test('room closure range stays on one line and only repeats the date across midn
   await expect(overnight).toHaveText('26/12/2026 23:00 - 27/12/2026 01:00', { useInnerText: true })
 })
 
-test('manager equipment presets and custom values round trip', async ({ page }) => {
+test('manager equipment uses units from the catalog', async ({ page }) => {
   await mockManager(page)
+  await page.route('**/api/equipment-units', route => route.fulfill({ json: [{ id: 1, name: 'bộ' }, { id: 2, name: 'bó' }] }))
   const items: { id: number, name: string, category: string, unit: string }[] = []
   await page.route('**/api/rooms?*', route => route.fulfill({ json: { items: [], totalCount: 0 } }))
   await page.route('**/api/equipment?*', route => route.fulfill({ json: { items, totalCount: items.length } }))
@@ -210,15 +211,11 @@ test('manager equipment presets and custom values round trip', async ({ page }) 
   await expect(category).toHaveText('Dụng cụ bổ trợ')
   await expect(unit).toHaveText('bộ')
   await name.fill('Dây tập dài')
-  await chooseOption(unit, 'Khác')
-  const customUnit = dialog.getByLabel(/Đơn vị tính khác/)
-  await customUnit.fill('bó')
+  await chooseOption(unit, 'bó')
   await save.click()
   await page.getByRole('button', { name: 'Sửa thiết bị Dây tập dài' }).click()
   await expect(name).toHaveValue('Dây tập dài')
-  await expect(customUnit).toHaveValue('bó')
-  await chooseOption(unit, 'quả')
-  await expect(customUnit).toHaveCount(0)
+  await expect(unit).toHaveText('bó')
 })
 
 test('manager equipment shows each room name as plain text', async ({ page }) => {
@@ -244,9 +241,10 @@ test('manager equipment shows each room name as plain text', async ({ page }) =>
   await expect(table.getByRole('row', { name: /Bóng tập/ }).getByText('Chưa lắp')).toBeVisible()
 })
 
-test('manager room types support custom text and presets', async ({ page }) => {
+test('manager room types come from the catalog', async ({ page }) => {
   await mockManager(page)
   const sport = { id: 1, name: 'Yoga', status: 'ACTIVE' }
+  await page.route('**/api/room-types', route => route.fulfill({ json: [{ id: 1, name: 'Phòng Pilates' }, { id: 2, name: 'Phòng Yoga' }] }))
   const rooms: { id: number, roomType: string }[] = []
   await page.route('**/api/equipment?*', route => route.fulfill({ json: { items: [], totalCount: 0 } }))
   await page.route('**/api/sports?*', route => route.fulfill({ json: { items: [sport], totalCount: 1 } }))
@@ -264,18 +262,13 @@ test('manager room types support custom text and presets', async ({ page }) => {
   await dialog.getByPlaceholder('Yoga 01').fill('Studio 01')
   await dialog.getByPlaceholder('Ví dụ 30').fill('20')
   await dialog.getByText('Yoga', { exact: true }).click()
-  await type.click()
-  await page.getByRole('option', { name: 'Khác' }).click()
-  await dialog.getByText('Tạo phòng', { exact: true }).click()
-  await expect(dialog.getByText('Loại phòng không được để trống.')).toBeVisible()
-  await dialog.getByPlaceholder('Nhập loại phòng').fill('Phòng Pilates')
+  await chooseOption(type, 'Phòng Pilates')
   await dialog.getByText('Tạo phòng', { exact: true }).click()
   await expect(dialog.getByText('Phòng Pilates', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Đóng hộp thoại' }).click()
   const edit = page.getByRole('button', { name: 'Sửa phòng Studio 01' })
   await edit.click()
-  await expect(type).toHaveText('Khác')
-  await expect(dialog.getByPlaceholder('Nhập loại phòng')).toHaveValue('Phòng Pilates')
+  await expect(type).toHaveText('Phòng Pilates')
   await type.click()
   await page.getByRole('option', { name: 'Phòng Yoga' }).click()
   await expect(dialog.getByPlaceholder('Nhập loại phòng')).toHaveCount(0)
@@ -419,7 +412,7 @@ test('manager opens occupancy, attendance and revenue cards', async ({ page }) =
   await expect(page.getByRole('row', { name: /Lớp mẫu 1/ })).toContainText('1 / 10')
   await expect(page.getByText('Đang diễn ra', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Trang sau' }).click()
-  await expect(page.getByText('6 / 10', { exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '6 / 10 · 60%' })).toBeVisible()
   await page.getByRole('button', { name: 'Về tổng quan' }).click()
   await page.getByRole('button', { name: /Điểm danh \(30 ngày\)/ }).click()
   await expect(page.getByRole('tab', { name: 'Điểm danh' })).toHaveAttribute('aria-selected', 'true')
@@ -483,7 +476,7 @@ test('manager opens paginated active memberships from the dashboard', async ({ p
 })
 
 for (const count of [5, 7]) {
-  test(`membership history shows the pager with ${count} records`, async ({ page }) => {
+  test(`membership history paginates only when needed with ${count} records`, async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.member)
     const history = Array.from({ length: count }, (_, i) => ({
       id: i + 1, planId: 1, planName: `Gói thử ${i + 1}`, durationDays: 30,
@@ -498,12 +491,12 @@ for (const count of [5, 7]) {
     const next = section.getByRole('button', { name: 'Trang sau' })
     const prev = section.getByRole('button', { name: 'Trang trước' })
     await expect(rows).toHaveCount(5)
-    await expect(section.getByText(`Hiển thị 1–5 / ${count}`)).toBeVisible()
-    await expect(prev).toBeDisabled()
     if (count === 5) {
-      await expect(next).toBeDisabled()
-      await expect(section.getByText('1 / 1', { exact: true })).toBeVisible()
+      await expect(next).toHaveCount(0)
+      await expect(prev).toHaveCount(0)
     } else {
+      await expect(section.getByText(`Hiển thị 1–5 / ${count}`)).toBeVisible()
+      await expect(prev).toBeDisabled()
       await next.click()
       await expect(rows).toHaveText(['Gói thử 6', 'Gói thử 7'])
       await expect(next).toBeDisabled()
@@ -574,7 +567,7 @@ test('receipt filters use the available width and accept typed and calendar date
 test('member receipt search includes records beyond the first page', async ({ page }) => {
   await loginCached(page, SEEDED_ACCOUNTS.member)
   const receipts = Array.from({ length: 7 }, (_, index) => ({
-    id: index + 1, orderId: index + 1, receiptNo: `BN-TEST-${index + 1}`, payerName: 'Demo',
+    id: index + 1, orderId: index + 1, orderCode: `DH-TEST-${index + 1}`, receiptNo: `BN-TEST-${index + 1}`, payerName: 'Demo',
     content: 'Yoga', amount: 20000, method: 'CASH', kind: 'ORIGINAL', issuedAt: '2026-12-12T10:00:00Z',
   }))
   await page.route(/\/api\/invoices(\?|$)/, route => {
@@ -591,7 +584,9 @@ test('member receipt search includes records beyond the first page', async ({ pa
   await page.getByPlaceholder(/Tìm mã biên nhận/).fill('BN-TEST-7')
   await expect(page.getByText('#BN-TEST-7', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('#BN-TEST-1', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Trang sau' })).toHaveCount(0)
+  await page.getByPlaceholder(/Tìm mã biên nhận/).fill('DH-TEST-6')
+  await expect(page.getByText('#BN-TEST-6', { exact: true }).first()).toBeVisible()
 })
 
 test('opening hours keep unsaved changes on the correct day across pages', async ({ page }) => {

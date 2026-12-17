@@ -230,7 +230,7 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
                               </span>
                             ) : (
                               <span className="font-sans text-[12px] text-text-muted">
-                                Chưa đủ 3 lượt đánh giá
+                                Chưa đủ đánh giá
                               </span>
                             )}
                           </div>
@@ -263,9 +263,10 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
                           <Button
                             type="button"
                             variant="secondary"
+                            data-testid="view-coach-profile"
                             onClick={() => onNavigate(ROUTES.PUBLIC.COACH_DETAIL, { coachId: coach.id })}
                           >
-                            Xem lịch lớp
+                            Xem hồ sơ
                           </Button>
                         </div>
                       </div>

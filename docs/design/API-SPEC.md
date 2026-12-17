@@ -97,7 +97,7 @@
 | `POST` | `/api/staff/{id}/reset-password` | `MANAGER` | `UC12` (`G03`) | — | `200`: `{ temporaryPassword }`, bật `mustChangePassword = true`, thu hồi phiên + `audit_logs` |
 | `POST` | `/api/staff/{id}/lock` | `MANAGER` | `UC12` (`G03`) | `{ reason }` | `200`: khóa nhân sự. Chặn tự khóa (`400`), chặn khóa Quản lý cuối (`400`), **chặn khóa HLV còn buổi tương lai** (`409` kèm danh sách `upcomingSessions[]`) |
 | `POST` | `/api/staff/{id}/unlock` | `MANAGER` | `UC12` (`G03`) | `{ reason? }` | `200`: mở khóa nhân sự + `audit_logs` |
-| `GET` | `/api/permissions/matrix` | `MANAGER` | `UC13` (`G04`) | — | `200`: 35 quyền theo nhóm + trạng thái bật/tắt, `isCore`, `parentId` của `COACH` và `RECEPTIONIST` |
+| `GET` | `/api/permissions/matrix` | `MANAGER` | `UC13` (`G04`) | — | `200`: 33 quyền theo nhóm + trạng thái bật/tắt, `isCore`, `parentId` của `COACH` và `RECEPTIONIST` |
 | `PUT` | `/api/permissions/roles/{roleCode}` | `MANAGER` | `UC13` (`G04`) | `{ enabledPermissionCodes[] }` | `200`: chỉ cho `COACH`/`RECEPTIONIST`; chặn tắt quyền lõi, kiểm tra quyền phụ thuộc, xóa cache quyền + `audit_logs` |
 | `POST` | `/api/permissions/roles/{roleCode}/reset-defaults` | `MANAGER` | `UC13` (`G04`) | — | `200`: khôi phục mặc định theo `is_default` + xóa cache + `audit_logs` |
 | `GET` | `/api/coaches/me/profile` | `coach_profile.edit_own` | `UC18` (`C08`) | — | `200`: hồ sơ công khai của HLV đang đăng nhập |
@@ -261,8 +261,8 @@ Job đối soát xét các đơn QR đủ điều kiện trong 48 giờ sau khi 
 
 | Method | Route | Quyền | UC / Màn hình | Request | Response & Lưu ý |
 |---|---|---|---|---|---|
-| `GET` | `/api/sessions/{sessionId}/attendances` | `attendance.own` / `attendance.on_behalf` / `MANAGER` | `UC42` (`C03`, `R09`) | Path `sessionId` | `200`: danh sách học viên đã thanh toán + trạng thái điểm danh + `isEditable` (buổi không bị hủy, đã đến giờ bắt đầu và chưa qua 23:59 ngày học) |
-| `PUT` | `/api/sessions/{sessionId}/attendances` | `attendance.own` / `attendance.on_behalf` / `MANAGER` | `UC42` (`C03`, `R09`) | `{ items: [{ memberId, status, note? }], overrideReason? }` | `200`: chỉ ghi từ giờ bắt đầu buổi (`400` "Chưa đến giờ học"), buổi đã hủy trả `400`; quá 23:59 ngày học (`BR-12`) chỉ `MANAGER` sửa được (bắt buộc `overrideReason` 5–500 ký tự + `audit_logs`) |
+| `GET` | `/api/sessions/{sessionId}/attendances` | `attendance.own` / `MANAGER` | `UC42` (`C03`) | Path `sessionId` | `200`: danh sách học viên đã thanh toán + trạng thái điểm danh + `isEditable` (buổi không bị hủy, đã đến giờ bắt đầu và chưa qua 23:59 ngày học) |
+| `PUT` | `/api/sessions/{sessionId}/attendances` | `attendance.own` / `MANAGER` | `UC42` (`C03`) | `{ items: [{ memberId, status, note? }], overrideReason? }` | `200`: chỉ ghi từ giờ bắt đầu buổi (`400` "Chưa đến giờ học"), buổi đã hủy trả `400`; quá 23:59 ngày học (`BR-12`) chỉ `MANAGER` sửa được (bắt buộc `overrideReason` 5–500 ký tự + `audit_logs`) |
 | `GET` | `/api/sessions/{sessionId}/results` | `attendance.own` / `MANAGER` | `UC43` (`C03`) | Path `sessionId` | `200`: kết quả từng học viên có mặt trong buổi |
 | `PUT` | `/api/sessions/{sessionId}/results` | `attendance.own` / `MANAGER` | `UC43` (`C03`) | `{ items: [{ memberId, completionLevel, notes?, metrics: [{ name, value, unit }] }], overrideReason? }` | `200`: cùng cửa sổ ghi với điểm danh; chỉ ghi cho học viên đã điểm danh Có mặt/Đi trễ, tối đa 10 chỉ số mỗi người; `400` nếu tên chỉ số rỗng hoặc quá 150 ký tự, thiếu giá trị, đơn vị rỗng hoặc quá 20 ký tự, ghi chú quá 2.000 ký tự |
 | `GET` | `/api/classes/{classId}/training-plans` | `plan.manage` / Học viên lớp / `MANAGER` | `UC44`, `UC47` (`C04`, `M08`) | `?memberId=` | `200`: danh sách kế hoạch cả lớp / cá nhân (lọc đúng phạm vi học viên; trả `createdAt` và `updatedAt` theo phiên bản mới nhất) |
@@ -280,7 +280,7 @@ Job đối soát xét các đơn QR đủ điều kiện trong 48 giờ sau khi 
 | `POST` | `/api/coach-messages/{id}/mark-read` | `MEMBER` | `UC46` (`M08`) | Path `id` | `204`: học viên đánh dấu đã xem |
 | `GET` | `/api/members/me/classes/{classId}/training-summary` | `MEMBER` | `UC47` (`M08`) | Path `classId` | `200`: gộp tab điểm danh, kế hoạch, kết quả, nhận xét, tin/BTVN và `myReview` (đánh giá lớp của chính học viên, `null` nếu chưa gửi) |
 | `POST` | `/api/classes/{classId}/reviews` | `MEMBER` | `UC48` (`M09`) | `{ classRating, coachRating, comment? }` | `201`: chỉ trong 14 ngày sau khi lớp `COMPLETED`, mỗi học viên 1 lần (`409` nếu đã đánh giá) |
-| `GET` | `/api/reviews` | `MANAGER` | `UC48` (`G18`) | `?classId=&coachId=&page=&pageSize=` | `200 PagedResult`: chi tiết đánh giá (kèm người chấm — chỉ Quản lý xem) |
+| `GET` | `/api/reviews` | `MANAGER` | `UC48` (`G18`) | `?classId=&coachId=&page=&pageSize=` | `200 ReviewPageDto`: `items`, `page`, `pageSize`, `totalCount`, `averageClassRating`, `averageCoachRating`. Hai điểm trung bình tính sau lọc, trước phân trang, trả `null` khi rỗng. |
 | `GET` | `/api/coaches/me/reviews/summary` | `review.view_own` | `UC48` (`C02`) | `?classId=` | `200`: điểm TB lớp & HLV — **tuyệt đối ẩn danh tính học viên** |
 | `GET` | `/api/members/{memberId}/body-measurements` | `MEMBER` (chính mình) / `health.view` / `MANAGER` | `UC50` (`M13`, `C06`, `G02`) | `?fromDate=&toDate=` | `200`: lịch sử đo + `bmi`, `waistHipRatio`, cờ `canEdit` (trong 24h cho người nhập). **Lễ tân → `403`** |
 | `POST` | `/api/members/{memberId}/body-measurements` | `MEMBER` (chính mình) hoặc `health.record` | `UC50` (`M13`, `C06`) | `{ measuredOn, method?, weightKg?, heightCm?, bodyFatPct?, ..., note? }` | `201`: bắt buộc ≥ 1 chỉ số, tự tính `bmi` & `waistHipRatio` |

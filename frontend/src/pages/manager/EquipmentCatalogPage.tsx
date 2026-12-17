@@ -1,3 +1,4 @@
+import { CatalogButton, CatalogSelect } from '@/features/catalog/components/CatalogOptions'
 import { Select } from '@/components/ui/Select'
 import { EQUIPMENT_GROUPS } from '@/utils/enumLabels'
 import { useCallback, useState, type FormEvent } from 'react'
@@ -17,7 +18,7 @@ import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
 import { createEquipment, deleteEquipment, getEquipment, listAll, listEquipment, listRooms, updateEquipment } from '@/features/catalog/api/catalogApi'
 import { CatalogConfirm } from '@/features/catalog/components/CatalogConfirm'
-import { CatalogField, CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
+import { CatalogFilterBar, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { CatalogRecordDialog } from '@/features/catalog/components/CatalogRecordDialog'
 import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
 import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
@@ -28,39 +29,7 @@ import type { EquipmentDto, EquipmentInput } from '@/features/catalog/types/cata
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 
-const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Đã lắp', 'Hoạt động tốt', 'Hư hỏng', 'Tên phòng', 'Thao tác']
-
-const equipmentUnits = ['cái', 'chiếc', 'bộ', 'đôi', 'quả', 'tấm', 'sợi', 'cuộn', 'ống', 'hộp', 'thanh', 'đĩa', 'máy'] as const
-
-function UnitChoice({ value, custom, error, onChange }: {
-  value: string
-  custom: boolean
-  error?: string
-  onChange: (value: string, custom: boolean) => void
-}) {
-  const [customValue, setCustomValue] = useState(custom ? value : '')
-
-  return (
-    <>
-      <CatalogField label="Đơn vị tính" required error={custom ? undefined : error}>
-        {props => (
-          <Select {...props} required value={custom ? 'OTHER' : value} onValueChange={choice => {
-            if (custom) setCustomValue(value)
-            onChange(choice === 'OTHER' ? customValue : choice, choice === 'OTHER')
-          }}>
-            <option value="" disabled>Chọn đơn vị tính</option>
-            {equipmentUnits.map(unit => <option key={unit} value={unit}>{unit}</option>)}
-            <option value="OTHER">Khác</option>
-          </Select>
-        )}
-      </CatalogField>
-      {custom && (
-        <TextField label="Đơn vị tính khác" required value={value} maxLength={50}
-          error={error} onChange={event => onChange(event.target.value, true)} />
-      )}
-    </>
-  )
-}
+const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Đã lắp', 'Hư hỏng', 'Tên phòng', 'Thao tác']
 
 interface EquipmentFormProps {
   onClose: () => void
@@ -95,7 +64,6 @@ function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFor
     unit: equipment?.unit ?? '',
   })
   const [errors, setErrors] = useState<FieldErrors<keyof EquipmentInput>>({})
-  const [customUnit, setCustomUnit] = useState(!!draft.unit && !equipmentUnits.some(unit => unit === draft.unit))
   const { pending, error, run } = useCatalogMutation()
   const set = (patch: Partial<EquipmentInput>) => setDraft((previous) => ({ ...previous, ...patch }))
   const close = () => { if (!pending) onClose() }
@@ -149,8 +117,7 @@ function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFor
           </Select>
           {errors.category && <span role="alert" className="text-status-danger">{errors.category}</span>}
         </label>
-        <UnitChoice value={draft.unit} custom={customUnit} error={errors.unit}
-          onChange={(unit, custom) => { setCustomUnit(custom); set({ unit }) }} />
+        <CatalogSelect catalog="equipment-units" value={draft.unit} error={errors.unit} onChange={unit => set({ unit })} />
         <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
       </form>
     </ManagementDialog>
@@ -171,7 +138,7 @@ export function EquipmentCatalogPage() {
     if (rooms.resource.status !== 'ready') return
     return rooms.resource.data.flatMap((room) => room.equipments
       .filter((line) => line.equipmentId === equipmentId)
-      .map((line) => ({ roomId: room.id, room: room.name, total: line.totalQty, good: line.totalQty - line.brokenQty })))
+      .map((line) => ({ roomId: room.id, room: room.name, total: line.totalQty, broken: line.brokenQty })))
   }
 
   function saved(title: string) {
@@ -193,7 +160,10 @@ export function EquipmentCatalogPage() {
   return (
     <>
       <ManagementHeading title="Thiết Bị"
-        action={<Button onClick={() => form.open({})}>Thêm thiết bị</Button>} />
+        action={<div className="flex flex-wrap gap-2">
+          <CatalogButton catalog="equipment-units" onChanged={list.reload} />
+          <Button onClick={() => form.open({})}>Thêm thiết bị</Button>
+        </div>} />
       <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
         <Select aria-label="Lọc nhóm thiết bị" value={list.query.category}
           onChange={event => list.setFilter({ category: event.target.value })}>
@@ -213,15 +183,14 @@ export function EquipmentCatalogPage() {
         {list.data?.items.length ? list.data.items.map((equipment) => {
           const lines = allocation(equipment.id)
           const total = lines?.reduce((sum, item) => sum + item.total, 0)
-          const good = lines?.reduce((sum, item) => sum + item.good, 0)
+          const broken = lines?.reduce((sum, item) => sum + item.broken, 0)
           return (
             <tr key={equipment.id} className={managementRow}>
               <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{equipment.name}</td>
               <td className={`${managementCell} whitespace-nowrap`}>{EQUIPMENT_GROUPS[equipment.category]}</td>
               <td className={`${managementCell} whitespace-nowrap`}>{equipment.unit}</td>
               <td className={managementCell}>{total ?? '—'}</td>
-              <td className={managementCell}>{good ?? '—'}</td>
-              <td className={managementCell}>{total == null || good == null ? '—' : total - good}</td>
+              <td className={managementCell}>{broken ?? '—'}</td>
               <td className={managementCell}>
                 {lines?.length ? lines.map(line => (
                   <div key={line.roomId} className="min-w-44 max-w-72 wrap-anywhere">{line.room}</div>

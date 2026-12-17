@@ -92,6 +92,7 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
     {
         return _db.Classes
             .AsNoTracking()
+            .Include(c => c.Course)
             .Include(c => c.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled))
             .FirstOrDefaultAsync(c => c.Id == classId && c.DeletedAt == null, ct);
     }
@@ -103,7 +104,7 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             .AnyAsync(r => r.ClassId == classId && r.MemberId == memberId, ct);
     }
 
-    public async Task<(IReadOnlyList<ClassReview> Items, int TotalCount)> GetReviewsPagedAsync(
+    public async Task<(IReadOnlyList<ClassReview> Items, int TotalCount, double? AverageClassRating, double? AverageCoachRating)> GetReviewsPagedAsync(
         int? classId,
         int? coachId,
         int page,
@@ -124,18 +125,26 @@ public class TrainingExtendedRepository : ITrainingExtendedRepository
             query = query.Where(r => r.CoachId == coId);
         }
 
-        int totalCount = await query.CountAsync(ct);
+        var summary = await query.GroupBy(r => 1)
+            .Select(group => new
+            {
+                Count = group.Count(),
+                ClassRating = group.Average(r => (double)r.ClassRating),
+                CoachRating = group.Average(r => (double)r.CoachRating)
+            })
+            .SingleOrDefaultAsync(ct);
 
         List<ClassReview> items = await query
             .Include(r => r.Class)
             .Include(r => r.Coach)
             .Include(r => r.Member)
             .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
 
-        return (items, totalCount);
+        return (items, summary?.Count ?? 0, summary?.ClassRating, summary?.CoachRating);
     }
 
     public async Task<IReadOnlyList<ClassReview>> GetCoachReviewsAsync(

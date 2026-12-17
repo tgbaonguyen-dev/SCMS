@@ -151,7 +151,7 @@ export function buildReportQuery(
         groupBy: filters.groupBy,
         orderType: filters.orderType || undefined,
         method: filters.method || undefined,
-        collectedBy: toId(filters.collectorId),
+        collectedBy: filters.method === 'VIETQR' ? undefined : toId(filters.collectorId),
       }
     case 'attendance':
       return {

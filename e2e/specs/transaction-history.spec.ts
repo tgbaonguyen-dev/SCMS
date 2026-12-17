@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 
 const history = /\/api\/transactions\?/
-const next = (page: Page) => page.getByRole('button', { name: 'Trang sau' }).first()
+const next = (page: Page) => page.getByTestId('transaction-pages').getByTestId('pagination-next')
 
 async function readHistory(page: Page, open: () => Promise<unknown>) {
   const finished = page.waitForEvent('requestfinished', request => history.test(request.url()))

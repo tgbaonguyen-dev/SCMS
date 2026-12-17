@@ -10,12 +10,6 @@ interface PortalAccess {
   directAccess?: readonly StaffRole[]
   /** Required permission code, or any-of list of permission codes (OR logic). */
   permission?: string | readonly string[]
-  /**
-   * Permission codes that must ALL be held on top of `permission` (AND logic). Use it when the page cannot work without
-   * a second endpoint that has its own permission, so the route, the menu and the shortcuts agree with the API.
-   * It applies to the route's own role only: roles that open the URL directly (Manager) are not limited by dynamic permissions.
-   */
-  alsoRequires?: readonly string[]
 }
 
 export interface InternalRoute extends PortalAccess {
@@ -67,11 +61,6 @@ export const internalRoutes: readonly InternalRoute[] = [
   { path: ROUTES.RECEPTION.HOME, role: USER_ROLE.Receptionist, permission: 'member.view', label: 'Quầy Lễ Tân', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.COUNTER, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: ['member.view', 'member.register'], label: 'Đăng Ký Học Viên Mới', group: 'Vận Hành' },
-  { path: ROUTES.RECEPTION.ATTENDANCE, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
-    permission: 'attendance.on_behalf',
-    // The workspace finds the class and its roster through the class detail API, which needs class.roster_all.
-    alsoRequires: ['class.roster_all'],
-    label: 'Điểm Danh Hộ', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.SUPPORT, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: 'ticket.handle', label: 'Phiếu Hỗ Trợ', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.ORDERS, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
@@ -93,7 +82,7 @@ export const DEFAULT_MOCK_PERMISSIONS_BY_ROLE: Partial<Record<UserRole, readonly
     'member.view', 'member.register', 'member.edit', 'member.lock', 'member.change_email',
     'checkin.create', 'membership.sell', 'membership.adjust', 'enrollment.create', 'enrollment.cancel',
     'schedule.view_all', 'class.roster_all', 'payment.cash', 'payment.qr', 'receipt.print',
-    'receipt.void', 'payment.resolve', 'refund.record', 'attendance.own', 'attendance.on_behalf',
+    'receipt.void', 'payment.resolve', 'refund.record', 'attendance.own',
     'plan.manage', 'progress.note', 'injury.view', 'health.view', 'health.record',
     'message.send', 'message.email', 'ai.recommend', 'review.view_own',
     'ticket.facility', 'ticket.handle', 'report.cash_own', 'report.revenue', 'report.class',
@@ -107,7 +96,7 @@ export const DEFAULT_MOCK_PERMISSIONS_BY_ROLE: Partial<Record<UserRole, readonly
   [USER_ROLE.Receptionist]: [
     'member.view', 'member.register', 'member.change_email', 'checkin.create', 'membership.sell',
     'enrollment.create', 'enrollment.cancel', 'schedule.view_all', 'class.roster_all',
-    'payment.cash', 'payment.qr', 'receipt.print', 'payment.resolve', 'attendance.on_behalf',
+    'payment.cash', 'payment.qr', 'receipt.print', 'payment.resolve',
     'ticket.facility', 'ticket.handle', 'report.cash_own',
   ],
 }
@@ -141,7 +130,6 @@ export function canAccessPortalRoute(
   permissions: unknown,
 ): boolean {
   if (!portalRoleFor(access, role)) return false
-  if (role === access.role && access.alsoRequires?.some((code) => !hasAnyPermissionCode(permissions, code))) return false
   if (!access.permission) return true
   return hasAnyPermissionCode(permissions, access.permission)
 }

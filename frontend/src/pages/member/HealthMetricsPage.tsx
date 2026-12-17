@@ -850,7 +850,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                 </button>
               ))}
             </div>
-            <Button type="button" variant="primary" onClick={openAddForm}>
+            <Button data-testid="add-measurement" type="button" variant="primary" onClick={openAddForm}>
               + THÊM LẦN ĐO MỚI
             </Button>
           </div>
@@ -995,7 +995,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
-                Chia 4 nhóm · Mọi chỉ số không bắt buộc (nhập tối thiểu 1 chỉ số)
+                Nhập ít nhất một chỉ số
               </span>
               <h2 className="mt-0.5 font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 {editingRecordId ? 'Chỉnh sửa lần đo (trong 24h)' : 'Ghi nhận lần đo mới'}
@@ -1080,135 +1080,142 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               </div>
             </div>
 
-            {/* Group 2: Body Composition */}
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-fat" className="font-sans text-[12px] font-medium text-text-secondary">
-                  % Mỡ cơ thể (3–70)
-                </label>
-                <input
-                  id="bm-fat"
-                  type="number"
-                  step="0.1"
-                  value={form.bodyFatPct}
-                  onChange={(e) => setForm((f) => ({ ...f, bodyFatPct: e.target.value }))}
-                  placeholder="VD: 18.5"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-muscle" className="font-sans text-[12px] font-medium text-text-secondary">
-                  Cơ xương (kg · 5–100)
-                </label>
-                <input
-                  id="bm-muscle"
-                  type="number"
-                  step="0.1"
-                  value={form.skeletalMuscleKg}
-                  onChange={(e) => setForm((f) => ({ ...f, skeletalMuscleKg: e.target.value }))}
-                  placeholder="VD: 33.8"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-visceral" className="font-sans text-[12px] font-medium text-text-secondary">
-                  Mỡ nội tạng (1–30)
-                </label>
-                <input
-                  id="bm-visceral"
-                  type="number"
-                  step="1"
-                  value={form.visceralFat}
-                  onChange={(e) => setForm((f) => ({ ...f, visceralFat: e.target.value }))}
-                  placeholder="VD: 6"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-bmr" className="font-sans text-[12px] font-medium text-text-secondary">
-                  BMR (kcal/ngày)
-                </label>
-                <input
-                  id="bm-bmr"
-                  type="number"
-                  step="1"
-                  value={form.bmrKcal}
-                  onChange={(e) => setForm((f) => ({ ...f, bmrKcal: e.target.value }))}
-                  placeholder="VD: 1690"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Group 3: Circumferences */}
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-              {(
-                [
-                  { id: 'bm-waist', key: 'waistCm', label: 'Vòng eo (cm)' },
-                  { id: 'bm-hip', key: 'hipCm', label: 'Vòng hông (cm)' },
-                  { id: 'bm-chest', key: 'chestCm', label: 'Vòng ngực (cm)' },
-                  { id: 'bm-bicep', key: 'bicepCm', label: 'Bắp tay (cm)' },
-                  { id: 'bm-thigh', key: 'thighCm', label: 'Vòng đùi (cm)' },
-                ] as const
-              ).map((field) => (
-                <div key={field.key} className="flex flex-col gap-1">
-                  <label htmlFor={field.id} className="font-sans text-[12px] font-medium text-text-secondary">
-                    {field.label}
-                  </label>
-                  <input
-                    id={field.id}
-                    type="number"
-                    step="0.1"
-                    value={form[field.key]}
-                    onChange={(e) => setForm((f) => ({ ...f, [field.key]: e.target.value }))}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  />
+            <details open={Boolean(editingRecordId || formError)}>
+              <summary id="bm-more" className="cursor-pointer py-2 text-sm font-medium text-text-secondary">
+                Thành phần cơ thể, số đo vòng và sinh hiệu
+              </summary>
+              <div className="mt-3 grid gap-4">
+                {/* Group 2: Body Composition */}
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-fat" className="font-sans text-[12px] font-medium text-text-secondary">
+                      % Mỡ cơ thể (3–70)
+                    </label>
+                    <input
+                      id="bm-fat"
+                      type="number"
+                      step="0.1"
+                      value={form.bodyFatPct}
+                      onChange={(e) => setForm((f) => ({ ...f, bodyFatPct: e.target.value }))}
+                      placeholder="VD: 18.5"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-muscle" className="font-sans text-[12px] font-medium text-text-secondary">
+                      Cơ xương (kg · 5–100)
+                    </label>
+                    <input
+                      id="bm-muscle"
+                      type="number"
+                      step="0.1"
+                      value={form.skeletalMuscleKg}
+                      onChange={(e) => setForm((f) => ({ ...f, skeletalMuscleKg: e.target.value }))}
+                      placeholder="VD: 33.8"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-visceral" className="font-sans text-[12px] font-medium text-text-secondary">
+                      Mỡ nội tạng (1–30)
+                    </label>
+                    <input
+                      id="bm-visceral"
+                      type="number"
+                      step="1"
+                      value={form.visceralFat}
+                      onChange={(e) => setForm((f) => ({ ...f, visceralFat: e.target.value }))}
+                      placeholder="VD: 6"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-bmr" className="font-sans text-[12px] font-medium text-text-secondary">
+                      BMR (kcal/ngày)
+                    </label>
+                    <input
+                      id="bm-bmr"
+                      type="number"
+                      step="1"
+                      value={form.bmrKcal}
+                      onChange={(e) => setForm((f) => ({ ...f, bmrKcal: e.target.value }))}
+                      placeholder="VD: 1690"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
                 </div>
-              ))}
-            </div>
 
-            {/* Group 4: Vitals (never sent to AI — FR-5.7) */}
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-hr" className="font-sans text-[12px] font-medium text-text-secondary">
-                  Nhịp tim nghỉ (bpm · không gửi AI)
-                </label>
-                <input
-                  id="bm-hr"
-                  type="number"
-                  value={form.restingHr}
-                  onChange={(e) => setForm((f) => ({ ...f, restingHr: e.target.value }))}
-                  placeholder="VD: 64"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
+                {/* Group 3: Circumferences */}
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                  {(
+                    [
+                      { id: 'bm-waist', key: 'waistCm', label: 'Vòng eo (cm)' },
+                      { id: 'bm-hip', key: 'hipCm', label: 'Vòng hông (cm)' },
+                      { id: 'bm-chest', key: 'chestCm', label: 'Vòng ngực (cm)' },
+                      { id: 'bm-bicep', key: 'bicepCm', label: 'Bắp tay (cm)' },
+                      { id: 'bm-thigh', key: 'thighCm', label: 'Vòng đùi (cm)' },
+                    ] as const
+                  ).map((field) => (
+                    <div key={field.key} className="flex flex-col gap-1">
+                      <label htmlFor={field.id} className="font-sans text-[12px] font-medium text-text-secondary">
+                        {field.label}
+                      </label>
+                      <input
+                        id={field.id}
+                        type="number"
+                        step="0.1"
+                        value={form[field.key]}
+                        onChange={(e) => setForm((f) => ({ ...f, [field.key]: e.target.value }))}
+                        className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Group 4: Vitals (never sent to AI — FR-5.7) */}
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-hr" className="font-sans text-[12px] font-medium text-text-secondary">
+                      Nhịp tim nghỉ (bpm · không gửi AI)
+                    </label>
+                    <input
+                      id="bm-hr"
+                      type="number"
+                      value={form.restingHr}
+                      onChange={(e) => setForm((f) => ({ ...f, restingHr: e.target.value }))}
+                      placeholder="VD: 64"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-sys" className="font-sans text-[12px] font-medium text-text-secondary">
+                      Huyết áp tâm thu (mmHg)
+                    </label>
+                    <input
+                      id="bm-sys"
+                      type="number"
+                      value={form.systolicBp}
+                      onChange={(e) => setForm((f) => ({ ...f, systolicBp: e.target.value }))}
+                      placeholder="VD: 118"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="bm-dia" className="font-sans text-[12px] font-medium text-text-secondary">
+                      Huyết áp tâm trương (mmHg)
+                    </label>
+                    <input
+                      id="bm-dia"
+                      type="number"
+                      value={form.diastolicBp}
+                      onChange={(e) => setForm((f) => ({ ...f, diastolicBp: e.target.value }))}
+                      placeholder="VD: 76"
+                      className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-sys" className="font-sans text-[12px] font-medium text-text-secondary">
-                  Huyết áp tâm thu (mmHg)
-                </label>
-                <input
-                  id="bm-sys"
-                  type="number"
-                  value={form.systolicBp}
-                  onChange={(e) => setForm((f) => ({ ...f, systolicBp: e.target.value }))}
-                  placeholder="VD: 118"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bm-dia" className="font-sans text-[12px] font-medium text-text-secondary">
-                  Huyết áp tâm trương (mmHg)
-                </label>
-                <input
-                  id="bm-dia"
-                  type="number"
-                  value={form.diastolicBp}
-                  onChange={(e) => setForm((f) => ({ ...f, diastolicBp: e.target.value }))}
-                  placeholder="VD: 76"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                />
-              </div>
-            </div>
+            </details>
 
             <div className="flex flex-col gap-1">
               <label htmlFor="bm-note" className="font-sans text-[12px] font-medium text-text-secondary">
@@ -1225,22 +1232,12 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               />
             </div>
 
-            {/* Live calculated BMI & WHR preview */}
-            <div className="flex flex-wrap items-center gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-2.5 font-sans text-[12px] tabular-nums">
-              <span className="text-text-muted">Tự động tính trực tiếp:</span>
-              <span className="text-text-primary">
-                BMI:{' '}
-                <strong className="text-brand-orange">
-                  {liveBmi !== undefined ? liveBmi.toFixed(1) : '—'}
-                </strong>
-              </span>
-              <span className="text-text-primary">
-                Tỷ lệ Eo/Hông (WHR):{' '}
-                <strong className="text-brand-orange">
-                  {liveWhr !== undefined ? liveWhr.toFixed(2) : '—'}
-                </strong>
-              </span>
-            </div>
+            {(liveBmi !== undefined || liveWhr !== undefined) && (
+              <div aria-live="polite" className="flex flex-wrap gap-4 text-sm tabular-nums text-text-secondary">
+                {liveBmi !== undefined && <span>BMI: <strong className="text-brand-orange">{liveBmi.toFixed(1)}</strong></span>}
+                {liveWhr !== undefined && <span>Tỷ lệ eo/hông (WHR): <strong className="text-brand-orange">{liveWhr.toFixed(2)}</strong></span>}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="secondary" onClick={() => setIsFormOpen(false)}>

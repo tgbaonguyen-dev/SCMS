@@ -131,6 +131,10 @@ if (enablePaymentJobs)
 builder.Services.AddHostedService<CenterRecurringJobsHostedService>();
 
 var app = builder.Build();
+if (!enablePaymentJobs)
+{
+    app.Logger.LogWarning("PaymentJobs:Enabled is false. Pending orders will not expire automatically and may hold seats.");
+}
 
 if (!app.Environment.IsDevelopment())
 {

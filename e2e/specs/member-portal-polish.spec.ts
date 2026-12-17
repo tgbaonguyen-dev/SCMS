@@ -101,7 +101,11 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Tháng trước' })).toHaveCount(0)
     await expect(page.getByText(/Lớp học đã đăng ký/)).toHaveCount(0)
-    const session = page.getByRole('button', { name: /Cầu Lông Cơ Bản K/ }).first()
+    const classFilter = page.getByTestId('member-class-filter')
+    const finished = classFilter.locator('option[value="1"]')
+    await expect(finished).toHaveCount(1)
+    await classFilter.selectOption('1')
+    const session = page.getByTestId('member-session-list').getByRole('button', { name: /Cầu Lông Cơ Bản K/ }).first()
     await session.click()
     await expect(page.getByRole('dialog')).toContainText('Cầu Lông Cơ Bản')
     expect(pageErrors).toEqual([])
@@ -154,7 +158,8 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     })
     await page.goto('/member/schedule')
     await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
-    await page.getByRole('button', { name: /Cầu Lông Cơ Bản K/ }).first().click()
+    await page.getByTestId('member-class-filter').selectOption('8')
+    await page.getByTestId('member-session-list').getByRole('button', { name: /Cầu Lông Nâng Cao/ }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Hủy đăng ký lớp' }).click()
     await expect(dialog).toContainText('Chờ hoàn tiền')
@@ -356,9 +361,11 @@ test.describe('Member Portal Polish (M01-M13)', () => {
       await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible()
     }
 
-    await page.getByRole('button', { name: /\+ THÊM LẦN ĐO MỚI/i }).click()
+    await page.getByTestId('add-measurement').click()
     await page.locator('#bm-weight').fill('70')
     await page.locator('#bm-height').fill('175')
+    await expect(page.locator('#bm-waist')).toBeHidden()
+    await page.locator('#bm-more').click()
     await page.locator('#bm-waist').fill('80')
     await page.locator('#bm-hip').fill('100')
     await expect(page.locator('form').getByText('22.9')).toBeVisible()
@@ -534,4 +541,10 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 
     expect(pageErrors).toEqual([])
   })
+})
+
+test('a member can review a finished class through the private detail page', async ({ page }) => {
+  await loginViaUi(page, { ...SEEDED_ACCOUNTS.member, email: 'member.hung@kinetra.local' })
+  await page.goto('/member/my-classes/1')
+  await expect(page.getByRole('button', { name: 'ĐÁNH GIÁ LỚP', exact: true })).toBeVisible()
 })

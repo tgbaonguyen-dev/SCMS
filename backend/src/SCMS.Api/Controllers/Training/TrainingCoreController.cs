@@ -21,16 +21,16 @@ public class TrainingCoreController : ControllerBase
     }
 
     [HttpGet("sessions/{sessionId:int}/attendances")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
-    [RequirePermission("attendance.own", "attendance.on_behalf")]
+    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("attendance.own")]
     public async Task<ActionResult<SessionAttendanceResponse>> GetAttendances(int sessionId, CancellationToken ct)
     {
         return Ok(await _trainingService.GetSessionAttendancesAsync(sessionId, ct));
     }
 
     [HttpPut("sessions/{sessionId:int}/attendances")]
-    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
-    [RequirePermission("attendance.own", "attendance.on_behalf")]
+    [Authorize(Roles = RoleCodes.Coach + "," + RoleCodes.Manager)]
+    [RequirePermission("attendance.own")]
     public async Task<ActionResult<SessionAttendanceResponse>> SaveAttendances(
         int sessionId,
         [FromBody] SaveAttendancesRequest request,

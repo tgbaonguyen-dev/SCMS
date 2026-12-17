@@ -20,6 +20,7 @@ export interface ReceptionOrderDto {
   itemName: string
   amount: number
   status: ReceptionOrderStatus
+  receivedAmount?: number
   paymentMethod?: 'VIETQR' | 'CASH' | null
   qrContent?: string | null
   accountNumber?: string | null
@@ -104,6 +105,8 @@ export interface NeedsActionItemDto {
   memberName: string
   memberCode: string
   targetName: string
+  className?: string | null
+  earliestRefundDate?: string | null
   expectedAmount: number | null
   receivedAmount: number
   reason: string

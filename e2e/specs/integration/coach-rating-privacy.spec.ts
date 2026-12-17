@@ -5,22 +5,16 @@ import { E2E_API_BASE_URL, getApiToken, loginCached, SEEDED_ACCOUNTS, trackPageE
 import { FX } from '../../helpers/integration/fixtures.ts'
 import { pickClass } from '../../helpers/integration/coach-ui.ts'
 
-/**
- * M9: the minimum number of anonymous reviews is configurable (`training.coach_rating_min_reviews`) and a Coach cannot read
- * it, while the summary endpoint returns averages for any count. The frontend therefore shows the averages ONLY when the
- * backend released the anonymous comments (its only signal that the minimum was reached) and otherwise a truthful
- * "unavailable" state that never exposes the count or the average.
- */
-
 const CLASS_LABEL = FX.classLabel
 
-/** Emulates the backend rule: comments are released only when reviewCount >= configured minimum. */
+/** Ratings may be visible even if nobody left a comment. */
 function backendSummary(count: number, minReviews: number) {
   return {
     reviewCount: count,
+    meetsMinReviews: count >= minReviews,
     avgClassRating: count > 0 ? 4.5 : null,
     avgCoachRating: count > 0 ? 4.9 : null,
-    anonymousComments: count >= minReviews && count > 0 ? ['Nhận xét ẩn danh'] : [],
+    anonymousComments: [],
   }
 }
 

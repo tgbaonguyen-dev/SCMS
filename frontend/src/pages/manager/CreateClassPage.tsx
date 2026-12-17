@@ -17,6 +17,8 @@ import {
   listSessions,
   previewSchedule,
 } from '@/features/scheduling/api/classManagementApi'
+import { formatDateTimeVn } from '@/utils/date'
+import { listHolidayClosures, listRoomClosures } from '@/features/catalog/api/closureApi'
 import { DateTextField, TimeTextField } from '@/features/scheduling/components/ScheduleFields'
 import {
   parseClassSize,
@@ -110,13 +112,21 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
   const roomWindowEnd = addDaysIso(roomWindowStart, 6)
   const loadRoomBusy = useCallback(
     (signal: AbortSignal) =>
-      listSessions({ roomId: room!.id, fromDate: roomWindowStart, toDate: roomWindowEnd }, signal),
+      Promise.all([
+        listSessions({ roomId: room!.id, fromDate: roomWindowStart, toDate: roomWindowEnd }, signal),
+        listAll((paging, inner) => listRoomClosures({ ...paging, fromDate: roomWindowStart, toDate: roomWindowEnd }, inner), signal),
+        listHolidayClosures(undefined, signal),
+      ]).then(([sessions, blocks, holidays]) => ({
+        sessions,
+        blocks: blocks.filter(c => c.roomId === room!.id && c.status === 'ACTIVE'),
+        holidays: holidays.filter(h => h.startDate <= roomWindowEnd && h.endDate >= roomWindowStart),
+      })),
     [room, roomWindowStart, roomWindowEnd],
   )
   const roomBusy = useManagementQuery(room ? loadRoomBusy : undefined, { auxiliary: true })
   const roomBusySlots = useMemo(
     () => (roomBusy.resource.status === 'ready'
-      ? roomBusy.resource.data.filter((s) => s.status !== 'CANCELLED')
+      ? roomBusy.resource.data.sessions.filter((s) => s.status !== 'CANCELLED')
       : []),
     [roomBusy.resource],
   )
@@ -464,11 +474,16 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                   {formatDateVn(roomWindowStart).slice(0, 5)} – {formatDateVn(roomWindowEnd).slice(0, 5)}
                 </span>
               </div>
-              {roomBusy.resource.status === 'loading' ? (
+              {roomBusy.resource.status === 'ready' && <>
+                {roomBusy.resource.data.blocks.map(c => <p className="text-sm text-status-warning" key={c.id}>Chặn phòng {formatDateTimeVn(c.startsAt)} – {formatDateTimeVn(c.endsAt)}</p>)}
+                {roomBusy.resource.data.holidays.map(h => <p className="text-sm text-status-warning" key={h.id}>Nghỉ lễ {formatDateVn(h.startDate)} – {formatDateVn(h.endDate)}</p>)}
+              </>}
+              {roomBusy.resource.status === 'error' ? <button type="button" onClick={roomBusy.retry}>Thử tải lại lịch phòng</button>
+                : roomBusy.resource.status === 'loading' ? (
                 <p className="mt-1.5 font-sans text-xs text-text-muted">Đang tải lịch phòng…</p>
               ) : groupedBusySlots.length === 0 ? (
                 <p className="mt-1.5 font-sans text-xs text-emerald-400">
-                  Phòng hoàn toàn trống trong 7 ngày này.
+                  Không có buổi học đã xếp trong 7 ngày này.
                 </p>
               ) : (
                 <ul className="mt-2 flex flex-col gap-1.5">

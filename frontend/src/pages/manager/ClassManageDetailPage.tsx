@@ -1,3 +1,5 @@
+import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
+import { returnToList } from '@/hooks/useListState'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { AddSession } from '@/features/scheduling/components/AddSession'
 import { useCallback, useState } from 'react'
@@ -23,7 +25,7 @@ import type { ClassDetail } from '@/features/scheduling/types/classManagement.ty
 import { formatWeekdays, shortTime, statusTone, translateClosureTypes } from '@/features/scheduling/utils/classSchedule'
 import { useToast } from '@/hooks/useToast'
 import { formatVnd } from '@/utils/currency'
-import { formatDateVn } from '@/utils/date'
+import { formatDateVn, todayIsoVn } from '@/utils/date'
 import { CLASS_STATUS_META, formatGenderVn, getEnumMeta } from '@/utils/enumLabels'
 
 type Tab = 'sessions' | 'roster' | 'syllabus' | 'training'
@@ -31,6 +33,7 @@ type DialogKind = 'edit' | 'coach' | 'cancel'
 
 export function ClassManageDetailPage({ classId, onNavigate }: { classId: number; onNavigate: (path: string) => void }) {
   const { showToast } = useToast()
+  const { hasPermission } = usePortalPermissionCheck()
   const load = useCallback((signal: AbortSignal) => getClass(classId, signal), [classId])
   const { resource, retry } = useManagementQuery(load)
   const coaches = useManagementQuery(listActiveCoaches, { auxiliary: true })
@@ -66,7 +69,7 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
     }
   })
 
-  const back = <Button variant="secondary" onClick={() => onNavigate(ROUTES.MANAGER.CLASSES)}>Quay lại danh sách lớp</Button>
+  const back = <Button variant="secondary" onClick={() => returnToList(ROUTES.MANAGER.CLASSES, onNavigate)}>Quay lại danh sách lớp</Button>
   const status = record ? getEnumMeta(CLASS_STATUS_META, record.status) : undefined
 
   return (
@@ -140,7 +143,11 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
             ...(trainingLinks.length ? [{ value: 'training' as const, label: 'Đào tạo' }] : []),
           ]} />
           {tab === 'sessions' && <AddSession key={record.id} record={record} coaches={coaches.resource.status === 'ready' ? coaches.resource.data : undefined} onSaved={saved} />}
-          {tab === 'sessions' && <ClassSessionsTable sessions={record.sessions} />}
+          {tab === 'sessions' && <ClassSessionsTable sessions={record.sessions} action={hasPermission('schedule.view_all') && record.status !== 'DRAFT' ? session => (
+            <Button variant="secondary" onClick={() => onNavigate(
+              `${ROUTES.MANAGER.SCHEDULE}?classId=${record.id}&sessionId=${session.id}&day=${todayIsoVn(new Date(session.startsAt))}`
+            )}>Xem trên lịch</Button>
+          ) : undefined} />}
           {tab === 'roster' && (
             <RosterTable record={record} onOpenProfile={profileLink
               ? (memberId) => onNavigate(`${profileLink.path}?classId=${record.id}&memberId=${memberId}`)

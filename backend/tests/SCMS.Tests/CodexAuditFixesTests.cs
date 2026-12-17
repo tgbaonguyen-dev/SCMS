@@ -379,11 +379,12 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
             INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'uc10@test.local', 'Member UC10', 3);
             """, ("g", g));
 
-        using var first = await StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10 });
-        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-
-        using var duplicate = await StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10 });
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        HttpResponseMessage[] attempts = await Task.WhenAll(
+            StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10 }),
+            StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10 }));
+        using var first = Assert.Single(attempts, response => response.StatusCode == HttpStatusCode.Created);
+        using var duplicate = Assert.Single(attempts, response => response.StatusCode == HttpStatusCode.Conflict);
+        Assert.Contains("RECENT_CHECK_IN", await duplicate.Content.ReadAsStringAsync());
 
         using var forced = await StaffRequestAsync(token, "/api/check-ins", new { memberId = g + 10, force = true });
         Assert.Equal(HttpStatusCode.Created, forced.StatusCode);
@@ -1327,6 +1328,9 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(HttpStatusCode.BadRequest, wrongPhoto.StatusCode);
         using var tooLarge = await StaffRequestAsync(token, "/api/rooms", room with { capacity = 501 });
         Assert.Equal(HttpStatusCode.BadRequest, tooLarge.StatusCode);
+        using var missing = await StaffRequestAsync(token, "/api/rooms", room);
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        room = room with { imageUrls = Array.Empty<string>() };
         using var valid = await StaffRequestAsync(token, "/api/rooms", room);
         Assert.Equal(HttpStatusCode.Created, valid.StatusCode);
         using var duplicate = await StaffRequestAsync(token, "/api/rooms", room with { name = " studio 19201 " });

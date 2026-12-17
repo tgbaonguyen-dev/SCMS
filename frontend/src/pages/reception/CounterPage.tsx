@@ -1,3 +1,4 @@
+import { returnToList } from '@/hooks/useListState'
 import { vietQrBankName } from '@/features/payments/vietQrBank'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Search, UserPlus } from 'lucide-react'
@@ -45,10 +46,9 @@ import { getReceptionOrderDetailApi, getReceptionOrdersApi } from '@/features/pa
 import { CashCollectionModal } from '@/features/payments/components/CashCollectionModal'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
 import type { ReceptionOrderDto } from '@/features/payments/types/receptionBilling.types'
-import { createEnrollmentApi, getPublicClassesApi } from '@/features/scheduling/api/schedulingApi'
+import { cancelEnrollmentApi, createEnrollmentApi, getPublicClassesApi } from '@/features/scheduling/api/schedulingApi'
 import { EnrollmentClassSummary, type EnrollmentClassOption } from '@/features/scheduling/components/EnrollmentClassSummary'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
-import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVnd } from '@/utils/currency'
 import { addDaysIso, formatDateTimeVn, formatDateVn } from '@/utils/date'
@@ -99,7 +99,6 @@ async function resolveAdjustedPlanName(updated: { planId?: number; planName?: st
 }
 
 export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
-  const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
   const canView = hasPermission('member.view')
   const canRegister = hasPermission('member.register')
@@ -116,8 +115,10 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const registering = canRegister && (registration || !canView)
   const [member, setMember] = useState<MemberDirectoryItem>()
   const [memberDetail, setMemberDetail] = useState<ManagedMemberDetailDto>()
+  const [now] = useState(() => Date.now())
   const [detailTick, setDetailTick] = useState(0)
   const [checkingIn, setCheckingIn] = useState(false)
+  const [recentVisit, setRecentVisit] = useState<{ memberId: number; message: string }>()
   const [lastCheckIn, setLastCheckIn] = useState<CheckInResultDto>()
   const [profileDialog, setProfileDialog] = useState<'profile' | 'email'>()
   const [lockOpen, setLockOpen] = useState(false)
@@ -133,8 +134,9 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   >({ state: 'loading' })
   const [chainTick, setChainTick] = useState(0)
   const [search, setSearch] = useState('')
-  const [matches, setMatches] = useState<Awaited<ReturnType<typeof listManagedMembers>>>()
+  const [lookupResults, setMatches] = useState<Awaited<ReturnType<typeof listManagedMembers>>>()
   const [lastQuery, setLastQuery] = useState('')
+  const matches = search.trim() === lastQuery.trim() ? lookupResults : undefined
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -147,6 +149,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
   const [attempt, setAttempt] = useState(0)
   const product = products.find(item => String(item.id) === productId)
   const free = kind === 'class' && product?.price === 0
+  const alreadyEnrolled = (id: number) => memberDetail?.activeClasses.some(c => c.id === id)
+  const unavailable = !memberDetail || memberDetail.id !== member?.id || (product && alreadyEnrolled(product.id))
   const full = kind === 'class' && product?.seatsLeft !== undefined && product.seatsLeft <= 0
   // The server's answer for one class and member, and any order that is still waiting for money.
   const [rejection, setRejection] = useState<{ classId: number; message: string }>()
@@ -161,8 +165,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
       .then((detail) => {
         if (!controller.signal.aborted) setMemberDetail(detail)
       })
-      .catch(() => {
-        // Non-blocking: directory summary remains visible
+      .catch(err => {
+        if (!controller.signal.aborted) setError(errorText(err))
       })
     return () => controller.abort()
   }, [member, canView, detailTick])
@@ -217,7 +221,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
 
   async function placeOrder(event: FormEvent) {
     event.preventDefault()
-    if (submitting.current || busy || !product || full || !member || kind !== 'class' ||
+    if (submitting.current || busy || !product || unavailable || full || !member || kind !== 'class' ||
       !canEnroll || !(free || canQr || canCash)) return
     // A ref closes the gap before the disabled state renders.
     submitting.current = true
@@ -228,6 +232,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     try {
       const result = await createEnrollmentApi({ memberId: member.id, classId: product.id, paymentMethod: free ? undefined : paymentMethod })
       if (!result.orderId) {
+        setProductId('')
+        setDetailTick(t => t + 1)
         setNotice('Đã đăng ký lớp miễn phí cho ' + member.fullName + '.')
         setAttempt(value => value + 1)
         return
@@ -262,20 +268,22 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
     }
   }
 
-  async function handleOneClickCheckIn() {
+  async function handleOneClickCheckIn(force: boolean) {
     if (!member || !canCheckIn || checkingIn || busy) return
     setCheckingIn(true)
     setError('')
     setNotice('')
     try {
-      const result = await createCheckInApi(member.id)
+      setLastCheckIn(undefined)
+      setRecentVisit(undefined)
+      const result = await createCheckInApi(member.id, force)
       setLastCheckIn(result)
-      showToast({
-        variant: 'success',
-        title: `Đã check-in cho ${result.memberName}`,
-        description: `Ghi nhận lúc ${formatDateTimeVn(result.checkedInAt)}.`,
-      })
+      setDetailTick(value => value + 1)
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.code === 'RECENT_CHECK_IN') {
+        setRecentVisit({ memberId: member.id, message: err.message })
+        return
+      }
       if (!reportAccessDenied(err)) setError(errorText(err))
     } finally {
       setCheckingIn(false)
@@ -313,10 +321,6 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
       setNotice(
         `Đã cộng bù +${days} ngày vào ${adjustedMembershipLabel(updated, adjustedPlanName)}, hạn mới ${formatDateVn(updated.endDate)}.`,
       )
-      showToast({
-        variant: 'success',
-        title: `Đã cộng bù +${days} ngày gói thành viên`,
-      })
     } catch (err) {
       if (!reportAccessDenied(err)) setAdjustError(errorText(err))
     } finally {
@@ -419,13 +423,13 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   </strong>
                   {activeMembershipEndDate && (
                     <span className="whitespace-nowrap tabular-nums">
-                      · Hết hạn {formatDateVn(activeMembershipEndDate)}
+                      · Đã thanh toán đến {formatDateVn(activeMembershipEndDate)}
                     </span>
                   )}
                 </p>
               </div>
               <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                {canCheckIn && member.status !== 'LOCKED' && (
+                {canCheckIn && memberStatus !== 'LOCKED' && (
                   <Button
                     type="button"
                     variant="primary"
@@ -433,7 +437,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                     disabled={busy || checkingIn}
                     isLoading={checkingIn}
                     loadingText="Đang check-in…"
-                    onClick={() => void handleOneClickCheckIn()}
+                    onClick={() => void handleOneClickCheckIn(false)}
                   >
                     Check-in vào phòng
                   </Button>
@@ -491,13 +495,20 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   variant="secondary"
                   className="whitespace-nowrap"
                   onClick={() => {
-                    setMember(undefined); setMemberDetail(undefined); setCheckInStats(undefined); setLastCheckIn(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
+                    setMethod('VIETQR'); setRecentVisit(undefined); setMember(undefined); setMemberDetail(undefined); setCheckInStats(undefined); setLastCheckIn(undefined); setRegistration(false); setNotice(''); setError(''); setProducts([]); setProductId(''); resetOutcome()
                   }}
                 >
                   Chọn học viên khác
                 </Button>
               </div>
             </div>
+            {memberStatus !== 'LOCKED' && recentVisit && recentVisit.memberId === member.id && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 p-4">
+                <p className="grow">{recentVisit.message} Ghi thêm một lượt vào?</p>
+                <Button variant="secondary" onClick={() => setRecentVisit(undefined)}>Hủy</Button>
+                <Button variant="primary" disabled={checkingIn || busy} onClick={() => void handleOneClickCheckIn(true)}>Ghi thêm</Button>
+              </div>
+            )}
             {lastCheckIn && lastCheckIn.memberId === member.id && (
               <InlineBanner
                 variant="success"
@@ -514,7 +525,26 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   ) : memberDetail.activeClasses.length ? (
                     <ul className="mt-1 list-disc pl-5 text-sm text-text-primary">
                       {memberDetail.activeClasses.map(item => (
-                        <li key={item.id} className="wrap-break-word">{item.name}</li>
+                        <li key={item.id} className="wrap-break-word">{item.name}
+                          {hasPermission('enrollment.cancel') && item.firstStart && Date.parse(item.firstStart) > now && (
+                            <button type="button" data-testid={`cancel-enrollment-${item.enrollmentId}`} className="ml-2 text-status-danger underline" disabled={busy}
+                              onClick={async () => {
+                                const policy = item.refundDeadline
+                                  ? 'Được hoàn 100% giá trị được công nhận nếu hủy chậm nhất ' + formatDateTimeVn(item.refundDeadline) + '. Sau đó không hoàn.'
+                                  : 'Lớp miễn phí.'
+                                if (!window.confirm('Hủy đăng ký ' + item.name + ' cho ' + member.fullName + '?\n' + policy)) return
+                                setBusy(true)
+                                setError('')
+                                try {
+                                  const result = await cancelEnrollmentApi(item.enrollmentId, 'Lễ tân hủy theo yêu cầu học viên')
+                                  setNotice(result.status === 'AWAITING_REFUND' ? 'Đã hủy, chờ hoàn tiền.' : 'Đã hủy đăng ký.')
+                                  setDetailTick(t => t + 1)
+                                  setProductId('')
+                                } catch (err) { setError(errorText(err)) }
+                                finally { setBusy(false) }
+                              }}>Hủy đăng ký</button>
+                          )}
+                        </li>
                       ))}
                     </ul>
                   ) : (
@@ -564,6 +594,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 onConfirm={async reason => {
                   await lockManagedMember(member.id, reason)
                   setLockOpen(false)
+                  setRecentVisit(undefined)
                   setMember(current => current && { ...current, status: 'LOCKED' })
                   setMemberDetail(current => current && { ...current, status: 'LOCKED' })
                   setDetailTick(value => value + 1)
@@ -673,13 +704,21 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 </form>
               </ManagementDialog>
             )}
-            {(canSell || canEnroll) && member.status !== 'LOCKED' && (
+            {canSell && (activeMembershipStatus === 'NONE' || activeMembershipStatus === 'EXPIRED') && member.status !== 'LOCKED' && (
+              <p className="text-sm text-status-warning">{activeMembershipStatus === 'NONE' ? 'Chưa có gói.' : 'Gói đã hết hạn.'} <button type="button" className="underline" onClick={() => {
+                setKind('plan')
+                document.getElementById('desk-sale')?.scrollIntoView({ block: 'start' })
+              }}>Chọn gói tập</button></p>
+            )}
+            <div id="desk-sale" />
+            {(canSell || canEnroll) && memberStatus !== 'LOCKED' && (
               <div className="grid gap-4 border-t border-white/[0.07] pt-4">
                 <label className="grid gap-1 text-sm">
                   Loại đơn
                   <Select
                     className={recessedControl}
                     disabled={busy}
+                    data-testid="desk-sale-kind"
                     value={kind}
                     onChange={e => {
                       if (e.target.value === kind) return
@@ -692,16 +731,15 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                 </label>
                 {kind === 'plan' ? (
                   <CounterPlanSale
+                    key={member.id}
+                    maxPurchaseDays={memberDetail?.maxPurchaseDays}
                     member={member}
                     hasActiveOrQueued={activeMembershipStatus === 'ACTIVE' || activeMembershipStatus === 'PENDING_START'}
                     canCash={canCash}
                     canQr={canQr}
                     onNavigateToOrder={(orderId, qrFailed) => onNavigate(ROUTES.RECEPTION.ORDERS + '?' + new URLSearchParams(
                       qrFailed ? { orderId: String(orderId), qrFailed: '1' } : { orderId: String(orderId) }))}
-                    onSold={result => {
-                      setDetailTick(value => value + 1)
-                      setNotice(`Đã thu tiền mặt và kích hoạt gói cho ${member.fullName} (biên nhận ${result.invoice.invoiceCode}).`)
-                    }}
+                    onSold={() => setDetailTick(value => value + 1)}
                   />
                 ) : (
                   <form onSubmit={placeOrder} className="grid gap-4">
@@ -709,6 +747,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                       Lớp học
                       <Select
                         name="product"
+                        data-testid="desk-class"
                         className={recessedControl}
                         value={productId}
                         onChange={e => { setProductId(e.target.value); setError(''); setNotice(''); resetOutcome() }}
@@ -717,8 +756,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                       >
                         <option value="" disabled>Chọn từ danh sách</option>
                         {products.map(p => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} · {formatVnd(p.price)}{p.seatsLeft !== undefined && p.seatsLeft <= 0 ? ' · Hết chỗ' : ''}
+                          <option key={p.id} value={p.id} disabled={alreadyEnrolled(p.id)}>
+                            {p.name}{alreadyEnrolled(p.id) ? ' · Đã đăng ký' : ''} · {formatVnd(p.price)}{p.seatsLeft !== undefined && p.seatsLeft <= 0 ? ' · Hết chỗ' : ''}
                           </option>
                         ))}
                       </Select>
@@ -759,7 +798,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                         </Select>
                       </label>
                     )}
-                    <Button type="submit" disabled={busy || !product || full || !(free || canQr || canCash)}>
+                    <Button type="submit" disabled={busy || !product || unavailable || full || !(free || canQr || canCash)}>
                       Xác nhận đăng ký
                     </Button>
                   </form>
@@ -776,7 +815,8 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
           transition={{ duration: 0.24 }}
           className={panel}
         >
-          <DeskRegistrationForm initialSearch={lastQuery} busy={busy} setBusy={setBusy} onCreated={created => {
+          <DeskRegistrationForm initialSearch={search.trim()} busy={busy} setBusy={setBusy} onCreated={created => {
+            setMethod('VIETQR')
             setMember(created)
             setNotice('Đã thêm thành viên. Học viên sẽ nhận email hướng dẫn kích hoạt tài khoản.')
           }} />
@@ -802,6 +842,7 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
                   />
                   <input
+                    data-testid="counter-member-search"
                     className={`${recessedControl} w-full pl-9`}
                     maxLength={100}
                     required
@@ -833,14 +874,15 @@ export function CounterPage({ onNavigate, onLoggedOut }: CounterProps) {
                   <Button
                     disabled={busy}
                     variant="secondary"
-                    key={m.id}
+                    key={m.id} data-testid={`desk-member-${m.id}`}
                     className="h-auto justify-start rounded-lg border-white/[0.07] bg-white/[0.02] py-2.5 text-left hover:border-white/[0.14] hover:bg-white/[0.05]"
-                    onClick={() => { setMember(m); setError('') }}
+                    onClick={() => { setMethod('VIETQR'); setMember(m); setError('') }}
                   >
                     <span className="flex flex-wrap items-center gap-x-1.5">
-                      <span className="font-semibold text-text-primary">{m.fullName}</span>
+                      <span className="font-semibold text-text-primary">{m.fullName} · {getEnumMeta(ACCOUNT_STATUS_META, m.status).label}</span>
                       <span className="whitespace-nowrap text-xs tabular-nums text-brand-orange">· {m.memberCode}</span>
-                      <span className="break-all text-xs text-text-secondary">· {m.email}</span>
+                      <span className="break-all text-xs text-text-secondary">· {m.email}{m.phone && ' · ' + m.phone}</span>
+                      <span className="text-xs text-text-secondary">{!m.membershipStatus || m.membershipStatus === 'NONE' ? 'Chưa có gói' : getEnumMeta(MEMBERSHIP_STATUS_META, m.membershipStatus).label}</span>
                     </span>
                   </Button>
                 ))}
@@ -908,7 +950,7 @@ export function DeskOrderDetail({ id, onNavigate, onLoggedOut }: CounterProps & 
   const { isExpired } = useOrderCountdown(order?.expiresAt ? Date.parse(order.expiresAt) : undefined, order?.status === 'PENDING')
   const pending = order?.status === 'PENDING' && !isExpired
   return <ReceptionPortalLayout title="Chi Tiết Đơn Hàng" activeNav="orders"
-    onNavigate={onNavigate} onLoggedOut={onLoggedOut} headerAction={<Button variant="secondary" className="whitespace-nowrap" onClick={() => onNavigate(ROUTES.RECEPTION.ORDERS)}>Quay lại danh sách đơn</Button>}>
+    onNavigate={onNavigate} onLoggedOut={onLoggedOut} headerAction={<Button variant="secondary" className="whitespace-nowrap" onClick={() => returnToList(ROUTES.RECEPTION.ORDERS, onNavigate)}>Quay lại danh sách đơn</Button>}>
     {!order && !error ? (
       <DetailPanelSkeleton sections={2} label="Đang tải đơn hàng…" />
     ) : (

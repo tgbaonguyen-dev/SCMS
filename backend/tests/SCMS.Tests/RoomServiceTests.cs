@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using SCMS.Api.Uploads;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Services.Catalog.Rooms;
@@ -33,6 +34,29 @@ public class RoomServiceTests
 
         await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(request));
         Assert.Equal(0, uow.SaveCalls);
+    }
+
+    [Fact]
+    public async Task CreateAsyncRejectsMissingRoomImage()
+    {
+        var sports = new FakeSportRepository
+        {
+            TrackedSports = [new Sport { Id = 1, Name = "Yoga", Status = ActiveStatuses.Active }]
+        };
+        var work = new FakeUnitOfWork();
+        var service = CreateService(new FakeRoomRepository(), sports, new FakeEquipmentRepository(), work);
+        var request = new CreateRoomRequest
+        {
+            Name = "Studio A",
+            RoomType = "Studio",
+            Capacity = 12,
+            SportIds = [1],
+            ImageUrls = [$"/uploads/rooms/{Guid.NewGuid():N}.png"]
+        };
+
+        var error = await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(request));
+        Assert.Contains("Ảnh phòng", error.Message);
+        Assert.Equal(0, work.SaveCalls);
     }
 
     [Fact]
@@ -161,7 +185,10 @@ public class RoomServiceTests
             new CreateRoomRequestValidator(),
             new UpdateRoomRequestValidator(),
             new SyncRoomEquipmentRequestValidator(),
-            NullLogger<RoomService>.Instance);
+            NullLogger<RoomService>.Instance,
+            new LocalImageUploadService(
+                new SrsAlignmentAndUploadsTests.FakeWebHostEnvironment(AppContext.BaseDirectory),
+                new FakeCurrentUser(), NullLogger<LocalImageUploadService>.Instance));
     }
 
     private sealed class FakeCurrentUser : ICurrentUserAccessor

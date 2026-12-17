@@ -1,3 +1,5 @@
+import { TicketImagePicker } from '@/features/support/components/TicketImages'
+import type { TicketImage } from '@/features/support/types/support.types'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -48,6 +50,8 @@ function FacilityReportForm({
 }: ReportFacilityIssueModalProps) {
   const [roomId, setRoomId] = useState('')
   const [equipmentId, setEquipmentId] = useState('')
+  const [images, setImages] = useState<TicketImage[]>([])
+  const [reading, setReading] = useState(false)
   const [titleInput, setTitleInput] = useState('')
   const [description, setDescription] = useState('')
   const [submission, setSubmission] = useState<'idle' | 'pending' | 'sent'>('idle')
@@ -100,6 +104,7 @@ function FacilityReportForm({
     let ticket: BackendSupportTicketDto
     try {
       ticket = await createSupportTicketApi({
+      images,
         category: 'FACILITY', title, content, roomId: room.id, equipmentId: equipment.equipmentId,
       })
     } catch (error) {
@@ -166,10 +171,13 @@ function FacilityReportForm({
           <textarea id={`${id}-description`} className={managementControl} required disabled={submitting} rows={4}
             maxLength={CONTENT_MAX_LENGTH} value={description} onChange={(event) => setDescription(event.target.value)} />
         </div>
+        <fieldset disabled={reading || submitting} className="min-w-0">
+          <TicketImagePicker images={images} onChange={setImages} onReading={setReading} />
+        </fieldset>
         {error && <InlineBanner variant="error" title="Không thể gửi báo hỏng" description={error} />}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" isLoading={submitting}
-            disabled={submission === 'sent' || !room || !equipment}>
+            disabled={reading || submission === 'sent' || !room || !equipment}>
             {submission === 'sent' ? 'Đã gửi báo hỏng' : 'Gửi báo hỏng'}
           </Button>
           <Button variant="secondary" disabled={submitting} onClick={close}>Hủy</Button>

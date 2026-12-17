@@ -45,6 +45,10 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         var orderBody = await order.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         Assert.Equal("PAID", orderBody.GetProperty("status").GetString());
 
+        Assert.Equal(invoiceId, orderBody.GetProperty("invoiceId").GetInt32());
+        Assert.Equal(orderBody.GetProperty("orderCode").GetString(),
+            receiptBody.GetProperty("items")[0].GetProperty("orderCode").GetString());
+
         using var pdf = await SendAsync(HttpMethod.Get, $"/api/invoices/{invoiceId}/pdf", token);
         Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
@@ -57,6 +61,10 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         using var voided = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/void", token,
             new { reason = "Issued in error", confirm = true });
         Assert.Equal(HttpStatusCode.Created, voided.StatusCode);
+        using var afterVoid = await SendAsync(HttpMethod.Get, "/api/orders/9905", token);
+        var afterVoidBody = await afterVoid.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, afterVoidBody.GetProperty("invoiceId").ValueKind);
+
         using var secondVoid = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/void", token,
             new { reason = "Issued in error", confirm = true });
         Assert.Equal(HttpStatusCode.Conflict, secondVoid.StatusCode);
@@ -382,6 +390,10 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(4, nextPage.GetProperty("totalCount").GetInt32());
         Assert.Equal(items[1].GetRawText(), nextPage.GetProperty("items")[0].GetRawText());
         string manager = await LoginAsync("payment-manager@example.test");
+        using var cashSearch = await SendAsync(HttpMethod.Get, route + "?keyword=gd00009743", manager);
+        var cashRows = (await cashSearch.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.Equal("GD00009743", Assert.Single(cashRows.EnumerateArray()).GetProperty("transactionCode").GetString());
+
         using var all = await SendAsync(HttpMethod.Get, route + "?pageSize=100", manager);
         var managerRows = (await all.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
         Assert.Contains(managerRows, x => x.GetProperty("transactionCode").GetString() == "TX-9742");

@@ -165,8 +165,9 @@ public class AccountRepository
 
         if (search.Length > 0)
         {
+            string folded = AppDbContext.Translate(search, AppDbContext.Accents, AppDbContext.Letters);
             query = query.Where(user =>
-                user.FullName.ToLower().Contains(search) ||
+                AppDbContext.Translate(user.FullName.ToLower(), AppDbContext.Accents, AppDbContext.Letters).Contains(folded) ||
                 user.Email.ToLower().Contains(search) ||
                 (user.Phone != null && user.Phone.Contains(search)));
         }
@@ -226,7 +227,10 @@ public class AccountRepository
             .Where(e => e.MemberId == id && e.Status == EnrollmentStatuses.Enrolled &&
                 e.Class.DeletedAt == null && (e.Class.Status == ClassStatuses.Open || e.Class.Status == ClassStatuses.Ongoing))
             .OrderBy(e => e.Class.Name)
-            .Select(e => new MemberActiveClassRow(e.ClassId, e.Class.Name));
+            .Select(e => new MemberActiveClassRow(e.ClassId, e.Class.Name, e.Id,
+                e.Class.Status == ClassStatuses.Open
+                    ? e.Class.Sessions.Where(s => s.Status != SessionStatuses.Cancelled).Min(s => (DateTime?)s.StartsAt)
+                    : null, e.Class.Price > 0));
 
         var raw = await _db.MemberProfiles.AsNoTracking()
             .Where(profile => profile.UserId == id && profile.User.Role.Code == RoleCodes.Member)
@@ -322,8 +326,9 @@ public class AccountRepository
         var profiles = _db.MemberProfiles.AsNoTracking().AsQueryable();
         if (search.Length > 0)
         {
+            string folded = AppDbContext.Translate(search, AppDbContext.Accents, AppDbContext.Letters);
             profiles = profiles.Where(profile => profile.MemberCode.ToLower().Contains(search) ||
-                profile.User.FullName.ToLower().Contains(search) || profile.User.Email.ToLower().Contains(search) ||
+                AppDbContext.Translate(profile.User.FullName.ToLower(), AppDbContext.Accents, AppDbContext.Letters).Contains(folded) || profile.User.Email.ToLower().Contains(search) ||
                 (profile.User.Phone != null && profile.User.Phone.Contains(search)));
         }
 

@@ -1,3 +1,5 @@
+import { TicketImagePicker, TicketImages } from '@/features/support/components/TicketImages'
+import type { TicketImage } from '@/features/support/types/support.types'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -236,6 +238,7 @@ function TicketCard({
                 </p>
               </div>
 
+              <TicketImages images={detail.images} />
               {detail.replies.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
@@ -366,6 +369,8 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>('')
   const [roomName, setRoomName] = useState<string>(FACILITY_ROOMS[0])
   const [equipmentName, setEquipmentName] = useState('')
+  const [images, setImages] = useState<TicketImage[]>([])
+  const [reading, setReading] = useState(false)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -507,6 +512,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     setIsCreating(true)
     const signIn = currentSignIn()
     const result = await createSupportTicket({
+      images,
       category,
       title: trimmedTitle,
       content: trimmedContent,
@@ -547,6 +553,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     }
 
     setTitle('')
+    setImages([])
     setContent('')
     setEquipmentName('')
     setSelectedEquipmentId('')
@@ -730,8 +737,8 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             </div>
           )}
 
-          {totalPages !== null && ((totalCount ?? 0) > 0 || page > 1) && (
-            <nav aria-label="Phân trang phiếu hỗ trợ" className="flex items-center gap-3">
+          {totalPages !== null && (totalPages > 1 || page > 1) && (
+            <nav aria-label="Phân trang phiếu hỗ trợ" className="grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
               <Button
                 type="button"
                 variant="secondary"
@@ -740,7 +747,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
               >
                 Trang trước
               </Button>
-              <span className="font-sans text-[13px] tabular-nums text-text-secondary">
+              <span className="order-first col-span-2 text-center font-sans text-[13px] tabular-nums text-text-secondary sm:order-none">
                 Trang {page} / {totalPages} · {totalCount} phiếu
               </span>
               <Button
@@ -972,11 +979,15 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                 />
                 <FieldError id="ticket-content" message={contentError} />
               </div>
+              <fieldset disabled={reading} className="min-w-0">
+                <TicketImagePicker images={images} onChange={setImages} onReading={setReading} />
+              </fieldset>
 
               <Button
                 type="submit"
                 variant="primary"
                 fullWidth
+                disabled={reading}
                 isLoading={isCreating}
                 loadingText="ĐANG GỬI..."
               >

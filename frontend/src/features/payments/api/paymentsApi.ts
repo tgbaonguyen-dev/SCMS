@@ -16,6 +16,10 @@ import { httpDownloadBlob, type BlobDownloadResult } from '@/lib/http/httpClient
 /* --- Backend DTO Contracts (docs/design/API-SPEC.md Section 7) --- */
 
 export interface BackendOrderDto {
+  paymentMethod?: 'CASH' | 'VIETQR' | null
+  receivedAmount?: number
+  memberCode?: string | null
+  invoiceId?: number | null
   memberName?: string
   id: number | string
   orderCode: string
@@ -39,6 +43,7 @@ export interface BackendOrderDto {
 }
 
 export interface BackendInvoiceDto {
+  orderCode: string
   id: number | string
   receiptNo: string
   orderId: number
@@ -132,6 +137,8 @@ export function mapOrderDtoToUi(dto: BackendOrderDto): PaymentOrder {
   return {
     id: String(dto.id),
     orderCode: dto.orderCode,
+    invoiceId: dto.invoiceId,
+    paymentMethod: dto.paymentMethod,
     transferContent: dto.transferContent ?? dto.orderCode,
     orderType: normalizeOrderType(dto.orderType),
     itemId: dto.itemId !== undefined && dto.itemId !== null ? String(dto.itemId) : '',
@@ -156,7 +163,7 @@ export function mapInvoiceDtoToReceiptUi(dto: BackendInvoiceDto): ReceiptRecord 
   return {
     id: String(dto.id),
     receiptCode: dto.receiptNo,
-    orderCode: String(dto.orderId),
+    orderCode: dto.orderCode,
     issuedAtIso: dto.issuedAt,
     memberName: dto.payerName,
     memberCode: dto.memberCode,

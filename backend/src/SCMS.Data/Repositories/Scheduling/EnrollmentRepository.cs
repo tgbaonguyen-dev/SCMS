@@ -70,6 +70,15 @@ public class EnrollmentRepository : IEnrollmentRepository
         return _db.Orders.AsNoTracking().AnyAsync(o => o.OrderCode == orderCode, ct);
     }
 
+    public async Task<IReadOnlyList<Class>> GetUnreviewedClassesAsync(int memberId, CancellationToken ct)
+    {
+        return await _db.Classes.AsNoTracking()
+            .Where(c => c.DeletedAt == null && c.Status == ClassStatuses.Finished &&
+                c.Enrollments.Any(e => e.MemberId == memberId && e.Status == EnrollmentStatuses.Enrolled) &&
+                !c.ClassReviews.Any(r => r.MemberId == memberId))
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Session>> GetMemberSessionsAsync(
         int memberId,
         DateTime? fromUtc,

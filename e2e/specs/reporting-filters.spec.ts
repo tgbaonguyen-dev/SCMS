@@ -355,7 +355,7 @@ test.describe('G15 Excel and PDF export parity', () => {
     const xlsxPath = join(dir, 'report.xlsx')
     writeFileSync(xlsxPath, await readStream(await xlsx.createReadStream()))
     const sheetText = execFileSync('unzip', ['-p', xlsxPath, 'xl/sharedStrings.xml'], { encoding: 'utf8' })
-    expect(sheetText).toContain(`sportId=${sample.sportId}`)
+    expect(sheetText).toContain(`Mã môn ${sample.sportId}`)
     expect(sheetText).toContain('Báo cáo lớp')
     expect(sheetText).toContain(sample.sportName)
 
@@ -368,7 +368,7 @@ test.describe('G15 Excel and PDF export parity', () => {
     expect(execFileSync('head', ['-c', '5', pdfPath], { encoding: 'utf8' })).toBe('%PDF-')
     const pdfText = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' })
     expect(pdfText).toContain('Báo cáo lớp')
-    expect(pdfText).toContain(`sportId=${sample.sportId}`)
+    expect(pdfText).toContain(`Mã môn ${sample.sportId}`)
 
     // Both requests carry exactly the selection on screen.
     expect(exports).toHaveLength(2)

@@ -1,3 +1,4 @@
+import { useToast } from '@/hooks/useToast'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Check, Copy, Eye } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -69,6 +70,8 @@ interface TransactionHistoryPageProps {
 
 function HistoryDetail({ item, manager, onClose }: { item: TransactionHistoryItem; manager: boolean; onClose: () => void }) {
   const [copiedField, setCopiedField] = useState<'orderCode' | 'providerTxnId' | null>(null)
+  const { showToast } = useToast()
+  const transactionCode = item.providerTxnId ?? item.transactionCode
   const statusMeta = getEnumMeta(TRANSACTION_STATUS_META, item.status)
   const methodMeta = getEnumMeta(PAYMENT_METHOD_META, item.method)
   const statusBadgeClass =
@@ -81,7 +84,10 @@ function HistoryDetail({ item, manager, onClose }: { item: TransactionHistoryIte
           : 'border-white/[0.12] bg-white/[0.05] text-text-secondary'
 
   function handleCopy(field: 'orderCode' | 'providerTxnId', value: string) {
-    if (!navigator.clipboard) return
+    if (!navigator.clipboard) {
+      showToast({ variant: 'error', title: 'Trình duyệt chưa hỗ trợ sao chép mã. Hãy chọn mã và sao chép thủ công.' })
+      return
+    }
     void navigator.clipboard
       .writeText(value)
       .then(() => {
@@ -90,7 +96,7 @@ function HistoryDetail({ item, manager, onClose }: { item: TransactionHistoryIte
           setCopiedField((prev) => (prev === field ? null : prev))
         }, 1600)
       })
-      .catch(() => undefined)
+      .catch(() => showToast({ variant: 'error', title: 'Không sao chép được mã. Hãy kiểm tra quyền truy cập bộ nhớ tạm.' }))
   }
 
   return (
@@ -153,20 +159,22 @@ function HistoryDetail({ item, manager, onClose }: { item: TransactionHistoryIte
               {item.paidAt ? formatDateTimeVn(item.paidAt) : '—'}
             </dd>
           </div>
-          <div className="rounded-[6px] border border-white/[0.07] bg-[#0e1017] px-3.5 py-2.5">
-            <dt className="text-xs text-text-muted">Cấp mã QR</dt>
-            <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
-              {item.qrCreatedAt ? formatDateTimeVn(item.qrCreatedAt) : '—'}
-            </dd>
-          </div>
+          {item.qrCreatedAt && (
+            <div className="rounded-[6px] border border-white/[0.07] bg-[#0e1017] px-3.5 py-2.5">
+              <dt className="text-[11px] text-text-muted">Cấp mã QR</dt>
+              <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
+                {formatDateTimeVn(item.qrCreatedAt)}
+              </dd>
+            </div>
+          )}
           <div className="rounded-[6px] border border-white/[0.07] bg-[#0e1017] px-3.5 py-2.5">
             <dt className="text-xs text-text-muted">Mã giao dịch</dt>
             <dd className="mt-0.5 flex items-center justify-between gap-2 font-sans text-xs tabular-nums text-text-primary">
-              <span className="break-all">{item.providerTxnId ?? '—'}</span>
-              {item.providerTxnId ? (
+              <span className="break-all">{transactionCode ?? '—'}</span>
+              {transactionCode ? (
                 <button
                   type="button"
-                  onClick={() => handleCopy('providerTxnId', item.providerTxnId!)}
+                  onClick={() => handleCopy('providerTxnId', transactionCode)}
                   aria-label="Sao chép mã giao dịch"
                   title="Sao chép mã giao dịch"
                   className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-white/[0.08] bg-white/[0.03] text-text-muted transition-colors hover:border-brand-orange/40 hover:text-text-primary"
@@ -260,7 +268,7 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
         </div>
       </form>
       <ManagementTable label="Danh sách giao dịch" headers={headers} busy={resource.status === 'loading'}
-        footer={<ManagementPagination page={page} totalCount={result?.totalCount} onPage={setPage} />}>
+        footer={<div data-testid="transaction-pages"><ManagementPagination page={page} totalCount={result?.totalCount} onPage={setPage} /></div>}>
         {result?.items.length ? result.items.map((item) => {
           const status = getEnumMeta(TRANSACTION_STATUS_META, item.status)
           return (
@@ -290,7 +298,7 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
             </tr>
           )
         }) : <ManagementTableState columns={headers.length} resource={resource} onRetry={retry}
-          empty="Chưa có giao dịch." unavailable="Chưa thể tải lịch sử giao dịch." />}
+          empty={filters.keyword ? "Không có giao dịch khớp từ khóa." : "Chưa có giao dịch."} unavailable="Chưa thể tải lịch sử giao dịch." />}
       </ManagementTable>
       {manager && (
         <RefundHistoryPanel

@@ -62,6 +62,7 @@ public class SupportTicketRepository : ISupportTicketRepository
             .Include(t => t.Owner)
             .Include(t => t.Room)
             .Include(t => t.Equipment)
+            .Include(t => t.Images)
             .Include(t => t.SupportTicketReplies).ThenInclude(r => r.Author)
             .AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == id, ct);
@@ -72,6 +73,7 @@ public class SupportTicketRepository : ISupportTicketRepository
         return _db.SupportTickets
             .Include(t => t.Owner)
                 .ThenInclude(u => u.Role)
+            .Include(t => t.Images)
             .Include(t => t.SupportTicketReplies)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }

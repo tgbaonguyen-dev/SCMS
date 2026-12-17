@@ -44,11 +44,9 @@ function buildDateAxis(fromDate: string, toDate: string): string[] {
   }
   const dates: string[] = []
   let cursor = fromDate
-  let guard = 0
-  while (cursor <= toDate && guard < 90) {
+  while (cursor <= toDate) {
     dates.push(cursor)
     cursor = addDaysIso(cursor, 1)
-    guard += 1
   }
   return dates
 }
@@ -59,7 +57,8 @@ export interface RevenueActivityChartProps {
   revenue: RevenueReportDto | null
   members: MembersReportDto | null
   mode: 'revenue' | 'activity'
-  onModeChange: (mode: 'revenue' | 'activity') => void
+  groupBy?: string
+  onModeChange?: (mode: 'revenue' | 'activity') => void
 }
 
 export function RevenueActivityChart({
@@ -68,12 +67,15 @@ export function RevenueActivityChart({
   revenue,
   members,
   mode,
+  groupBy,
   onModeChange,
 }: RevenueActivityChartProps) {
   const chartData = useMemo(() => {
-    const axis = buildDateAxis(fromDate, toDate)
+    const monthly = mode === 'revenue' && groupBy === 'month'
+    const days = buildDateAxis(fromDate, toDate)
+    const axis = monthly ? [...new Set(days.map(day => day.slice(0, 7)))] : days
     const revMap = new Map(
-      (revenue?.series ?? []).map((item) => [item.label.slice(0, 10), item]),
+      (revenue?.series ?? []).map((item) => [item.label.slice(0, monthly ? 7 : 10), item]),
     )
     const memMap = new Map(
       (members?.dailyTrend ?? []).map((item) => [item.date.slice(0, 10), item]),
@@ -84,7 +86,7 @@ export function RevenueActivityChart({
       const m = memMap.get(iso)
       return {
         iso,
-        label: formatShortDate(iso),
+        label: monthly ? iso.split('-').reverse().join('/') : formatShortDate(iso),
         netVnd: r?.netVnd ?? 0,
         grossVnd: r?.grossVnd ?? 0,
         refundedVnd: r?.refundedVnd ?? 0,
@@ -92,70 +94,61 @@ export function RevenueActivityChart({
         newMembers: m?.newMembers ?? 0,
       }
     })
-  }, [fromDate, toDate, revenue, members])
-
-  const totalRangeRevenue = revenue?.netRevenueVnd ?? 0
-  const totalRangeCheckIns = members?.totalCheckIns ?? 0
-  const totalRangeNewMembers = members?.totalNewMembers ?? 0
+  }, [fromDate, toDate, revenue, members, mode, groupBy])
 
   return (
     <section className="flex min-w-0 flex-col rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.07] pb-[16px]">
         <div className="min-w-0">
           <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
-            {mode === 'revenue' ? 'Doanh thu thuần theo ngày' : 'Lượt vào & hội viên mới'}
+            {mode === 'revenue' ? `Doanh thu thuần theo ${groupBy === 'month' ? 'tháng' : 'ngày'}` : 'Lượt vào & hội viên mới'}
           </h2>
-          <p className="mt-1 font-sans text-[13px] tabular-nums text-text-muted">
-            {mode === 'revenue' ? (
-              <>
-                Thu thuần:{' '}
-                <span className="font-semibold text-text-primary">
-                  {revenue ? formatSignedVnd(totalRangeRevenue) : '—'}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-text-primary">{totalRangeCheckIns}</span> lượt
-                vào ·{' '}
-                <span className="font-semibold text-brand-orange">{totalRangeNewMembers}</span> hội
-                viên mới
-              </>
-            )}
-          </p>
+          {onModeChange && mode === 'revenue' && revenue && (
+            <p className="mt-1 text-sm tabular-nums text-text-secondary">
+              {formatSignedVnd(revenue.netRevenueVnd)}
+            </p>
+          )}
+          {onModeChange && mode === 'activity' && members && (
+            <p className="mt-1 text-sm tabular-nums text-text-secondary">
+              {members.totalCheckIns} lượt vào · {members.totalNewMembers} hội viên mới
+            </p>
+          )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Chế độ biểu đồ chính"
-          className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#08080a] p-[3px]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'revenue'}
-            onClick={() => onModeChange('revenue')}
-            className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              mode === 'revenue'
-                ? 'bg-brand-orange text-[#09090b]'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
+        {onModeChange && (
+          <div
+            role="tablist"
+            aria-label="Chế độ biểu đồ chính"
+            className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#08080a] p-[3px]"
           >
-            Doanh thu
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'activity'}
-            onClick={() => onModeChange('activity')}
-            className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              mode === 'activity'
-                ? 'bg-brand-orange text-[#09090b]'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
-          >
-            Hoạt động
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'revenue'}
+              onClick={() => onModeChange('revenue')}
+              className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+                mode === 'revenue'
+                  ? 'bg-brand-orange text-[#09090b]'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Doanh thu
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'activity'}
+              onClick={() => onModeChange('activity')}
+              className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+                mode === 'activity'
+                  ? 'bg-brand-orange text-[#09090b]'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Hoạt động
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="mt-[18px] h-[270px] w-full min-w-0">

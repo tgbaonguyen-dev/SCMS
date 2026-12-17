@@ -1,3 +1,4 @@
+import { StatusDot } from '@/components/domain/StatusDot'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -306,21 +307,27 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             )}
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="min-w-0 flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="whitespace-nowrap rounded-md border border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 font-sans text-xs font-semibold tracking-[0.04em] tabular-nums text-brand-orange uppercase">
                 MÃ TV · {profile.memberCode}
               </span>
               {membershipSummary.activePlanName ? (
-                <span className="whitespace-nowrap font-sans text-[13px] font-medium leading-[1.5] text-status-success">
-                  {`${membershipSummary.activePlanName} · Hết hạn ${formatDateVn(membershipSummary.activeEndDateIso ?? '')}`}
-                </span>
+                <StatusDot
+                  tone="success"
+                  className="max-w-full"
+                  textClassName="min-w-0 whitespace-normal [overflow-wrap:anywhere]"
+                  label={membershipSummary.activePlanName}
+                />
               ) : (
-                <span className="whitespace-nowrap font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
-                  Chưa có gói thành viên đang hiệu lực
-                </span>
+                <StatusDot tone="muted" textClassName="whitespace-normal" className="max-w-full" label="Chưa có gói thành viên đang hiệu lực" />
               )}
             </div>
+            {membershipSummary.activePlanName && membershipSummary.chainEndDateIso && (
+              <p className="text-sm tabular-nums text-text-secondary">
+                Đã thanh toán đến {formatDateVn(membershipSummary.chainEndDateIso)}
+              </p>
+            )}
 
             <h2 className="font-display text-[22px] font-bold text-text-primary">
               {profile.fullName}

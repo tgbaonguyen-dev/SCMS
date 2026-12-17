@@ -123,19 +123,9 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
   // Telemetry metrics computed from real assigned classes & sessions
   const telemetry = useMemo(() => {
-    const activeClasses = classes.filter(
-      (c) => (c.status ?? '').toUpperCase() !== 'CANCELLED',
-    )
     let sessionsThisWeek = 0
     let sessionsToday = 0
-    const uniqueMemberIds = new Set<number>()
-
     for (const cls of classes) {
-      for (const r of cls.roster) {
-        if ((r.status ?? '').toUpperCase() !== 'CANCELLED') {
-          uniqueMemberIds.add(r.memberId)
-        }
-      }
       for (const ses of cls.sessions) {
         if ((ses.status ?? '').toUpperCase() === 'CANCELLED') continue
         if (viewerCoachId !== undefined && ses.coachId !== viewerCoachId) continue
@@ -152,10 +142,8 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
     return {
       assignedClassCount: classes.length,
-      activeClassCount: activeClasses.length,
       sessionsThisWeek,
       sessionsToday,
-      totalStudents: uniqueMemberIds.size,
     }
   }, [classes, viewerCoachId, currentWeekStart, currentWeekEnd, todayIso])
 
@@ -172,12 +160,8 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
         const endMinutes =
           parsedEnd !== null && parsedEnd > startMinutes ? parsedEnd : startMinutes + 60
         const cancelled = (ses.status ?? '').toUpperCase() === 'CANCELLED'
-        const isOtherCoach = viewerCoachId !== undefined && ses.coachId !== viewerCoachId
-        const note = cancelled
-          ? 'Đã hủy'
-          : isOtherCoach
-            ? `${ses.coachName || 'HLV khác'} phụ trách`
-            : undefined
+        if (viewerCoachId !== undefined && ses.coachId !== viewerCoachId) continue
+        const note = cancelled ? 'Đã hủy' : undefined
         const timeRange = `${formatTimeVn(ses.startsAt)}–${formatTimeVn(ses.endsAt)}`
         const roomLabel = ses.roomName || 'Chưa xếp phòng'
 
@@ -297,17 +281,11 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           >
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
               <span className="font-sans text-[12px] font-medium text-text-muted">
-                Lớp đang phụ trách
+                Lớp đã phân công
               </span>
               <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
                 <AnimatedNumber value={telemetry.assignedClassCount} />
               </p>
-              <span className="font-sans text-[12px] text-text-muted">
-                Đang hoạt động:{' '}
-                <strong className="tabular-nums text-text-secondary">
-                  {telemetry.activeClassCount}
-                </strong>
-              </span>
             </div>
 
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
@@ -325,7 +303,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
               <span className="font-sans text-[12px] font-medium text-text-muted">
-                Buổi sắp tới hôm nay
+                Buổi dạy hôm nay
               </span>
               <div className="flex items-baseline gap-2.5">
                 <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
@@ -337,12 +315,6 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                   </span>
                 )}
               </div>
-              <span className="font-sans text-[12px] text-text-muted">
-                Tổng học viên:{' '}
-                <strong className="tabular-nums text-text-secondary">
-                  {telemetry.totalStudents}
-                </strong>
-              </span>
             </div>
           </section>
 
