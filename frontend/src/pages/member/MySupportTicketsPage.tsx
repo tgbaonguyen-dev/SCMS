@@ -31,7 +31,7 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
-import { formatDateVn } from '@/utils/date'
+import { formatDateTimeVn } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 
 export interface MySupportTicketsPageProps {
@@ -52,25 +52,6 @@ const PAGE_SIZE = MANAGEMENT_PAGE_SIZE
 
 const FACILITY_REQUIRED = 'Vui lòng chọn phòng và thiết bị.'
 const EMPTY_REPLY = 'Vui lòng nhập nội dung phản hồi.'
-
-function formatDateTimeVn(iso?: string): string {
-  if (!iso) return '—'
-  if (!iso.includes('T')) return formatDateVn(iso)
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return formatDateVn(iso)
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(parsed)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  const hour = get('hour') === '24' ? '00' : get('hour')
-  return `${get('day')}/${get('month')}/${get('year')} ${hour}:${get('minute')}`
-}
 
 // Statuses only move forward, so whichever read is further along is the newer one.
 const STATUS_ORDER: TicketStatus[] = [TICKET_STATUS.New, TICKET_STATUS.InProgress, TICKET_STATUS.Done]
@@ -187,8 +168,8 @@ function TicketCard({
     <article className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-5 py-5 backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-sans text-[12px] font-medium text-text-muted">
-          <span className="font-mono font-semibold text-text-secondary">#{ticket.ticketCode}</span> ·{' '}
-          {ticket.category} · <span className="tabular-nums">{formatDateTimeVn(ticket.createdAtIso)}</span>
+          <span className="font-semibold tabular-nums text-text-secondary">#{ticket.ticketCode}</span> ·{' '}
+          {ticket.category} · <span className="whitespace-nowrap tabular-nums">{formatDateTimeVn(ticket.createdAtIso)}</span>
         </span>
         <StatusDot
           tone={statusStyle.tone}
@@ -269,7 +250,7 @@ function TicketCard({
                         <span className="font-sans text-[12px] font-semibold text-text-primary">
                           {reply.authorRole} {reply.authorName}
                         </span>
-                        <span className="font-sans text-[11px] tabular-nums text-text-muted">
+                        <span className="shrink-0 whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                           {formatDateTimeVn(reply.createdAtIso)}
                         </span>
                       </div>

@@ -62,7 +62,7 @@ export function DeskRegistrationForm({ initialSearch = '', busy, setBusy, onCrea
     {error && <p role="alert" className="text-status-danger">{error}</p>}
     <form noValidate className="grid min-w-0 gap-4" onSubmit={register}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl font-bold tracking-[-0.01em] text-text-primary">Tạo tài khoản học viên</h2>
+        <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">Tạo tài khoản học viên</h2>
         <p className="whitespace-nowrap text-[13px] text-text-muted">
           <span className="text-brand-orange">*</span> Thông tin bắt buộc
         </p>

@@ -156,7 +156,7 @@ export function ReceptionCashSummaryPage({
                 <p className="mt-2 font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
                   {summary?.collectorName || session?.user.fullName || 'Lễ tân'}
                 </p>
-                <p className="mt-1 whitespace-nowrap font-mono text-[12px] tabular-nums text-text-secondary">
+                <p className="mt-1 whitespace-nowrap font-sans text-[12px] tabular-nums text-text-secondary">
                   {formatDateVn(date)}
                 </p>
               </div>
@@ -222,13 +222,13 @@ export function ReceptionCashSummaryPage({
                                   data-testid="cash-summary-row"
                                   className="transition-colors hover:bg-white/[0.03]"
                                 >
-                                  <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
+                                  <td className="whitespace-nowrap px-4 py-3 text-[12px] tabular-nums text-text-secondary">
                                     {formatTimeVn(tx.paidAt)}
                                   </td>
                                   <td className="whitespace-nowrap px-4 py-3">
-                                    <p className="font-mono font-semibold text-brand-orange">{tx.orderCode}</p>
+                                    <p className="font-semibold tabular-nums text-brand-orange">{tx.orderCode}</p>
                                     {tx.invoiceCode && (
-                                      <p className="font-mono text-[11px] text-text-muted" data-testid="cash-invoice-code">
+                                      <p className="text-xs tabular-nums text-text-muted" data-testid="cash-invoice-code">
                                         {tx.invoiceCode}
                                       </p>
                                     )}
@@ -238,7 +238,7 @@ export function ReceptionCashSummaryPage({
                                       {tx.memberName ?? '—'}
                                     </p>
                                     {tx.memberCode && (
-                                      <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">
+                                      <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
                                         {tx.memberCode}
                                       </p>
                                     )}

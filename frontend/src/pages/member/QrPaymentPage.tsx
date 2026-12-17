@@ -429,7 +429,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                     Đơn hàng
                   </span>
                   <p className="font-sans text-[14px] text-text-primary">
-                    <span className="font-mono font-semibold text-brand-orange">#{order.orderCode}</span>{' '}
+                    <span className="font-semibold tabular-nums text-brand-orange">#{order.orderCode}</span>{' '}
                     · {order.itemName}
                   </p>
                 </div>
@@ -440,7 +440,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                   </span>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <p className="font-sans text-[14px] font-semibold text-text-primary">
-                      <span className="font-mono">{order.transferContent}</span>{' '}
+                      <span className="tabular-nums">{order.transferContent}</span>{' '}
                       <span className="font-normal text-text-secondary">
                         (không sửa nội dung để tự động xác nhận)
                       </span>
@@ -510,7 +510,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
           <div className="flex w-full flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5 font-sans text-[13px]">
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Mã đơn hàng</span>
-              <span className="font-mono font-semibold text-text-primary">#{order.orderCode}</span>
+              <span className="font-semibold tabular-nums text-text-primary">#{order.orderCode}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-text-muted">Sản phẩm</span>

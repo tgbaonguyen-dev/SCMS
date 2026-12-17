@@ -170,7 +170,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
               MUA THÊM GÓI NỐI TIẾP
             </Button>
             {membershipSummary.activeEndDateIso && (
-              <span className="font-mono text-[11px] uppercase tracking-[0.04em] tabular-nums text-text-muted">
+              <span className="font-sans text-xs font-medium tracking-[0.04em] tabular-nums text-text-muted uppercase">
                 Hết hạn {formatMembershipDate(membershipSummary.activeEndDateIso)}
               </span>
             )}
@@ -181,7 +181,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
       {/* Selling Membership Plans Catalog (UC15 Step 1) */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+          <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             Chọn gói thành viên đang bán
           </h2>
           <p className="font-sans text-[13px] text-text-secondary">
@@ -230,7 +230,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
         className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-5 backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="membership-history-heading" className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+          <h2 id="membership-history-heading" className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             {env.useMockApi ? 'Lịch sử gói & cộng bù ngày' : 'Lịch sử gói'}
           </h2>
           {!env.useMockApi && (

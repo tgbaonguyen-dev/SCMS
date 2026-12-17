@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { motion } from 'motion/react'
-import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { Button } from '@/components/ui/Button'
 import { reportAccessDenied } from '@/config/portalAccess'
@@ -309,16 +308,17 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
 
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="whitespace-nowrap rounded-md border border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 font-sans text-[11px] font-semibold tracking-[0.04em] text-brand-orange uppercase">
+              <span className="whitespace-nowrap rounded-md border border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 font-sans text-xs font-semibold tracking-[0.04em] tabular-nums text-brand-orange uppercase">
                 MÃ TV · {profile.memberCode}
               </span>
               {membershipSummary.activePlanName ? (
-                <StatusDot
-                  tone="success"
-                  label={`${membershipSummary.activePlanName} · Hết hạn ${formatDateVn(membershipSummary.activeEndDateIso ?? '')}`}
-                />
+                <span className="whitespace-nowrap font-sans text-[13px] font-medium leading-[1.5] text-status-success">
+                  {`${membershipSummary.activePlanName} · Hết hạn ${formatDateVn(membershipSummary.activeEndDateIso ?? '')}`}
+                </span>
               ) : (
-                <StatusDot tone="muted" label="Chưa có gói thành viên đang hiệu lực" />
+                <span className="whitespace-nowrap font-sans text-[13px] font-medium leading-[1.5] text-text-muted">
+                  Chưa có gói thành viên đang hiệu lực
+                </span>
               )}
             </div>
 
@@ -624,7 +624,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             transition={{ duration: 0.3, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col items-start gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
           >
-            <h3 className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
+            <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-brand-orange uppercase">
               Email định danh
             </h3>
             <p className="font-display text-[20px] leading-[1.25] font-bold break-all text-text-primary">
@@ -645,7 +645,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             transition={{ duration: 0.3, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col items-start gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
           >
-            <h3 className="font-sans text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
+            <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-text-muted uppercase">
               Bảo mật mật khẩu
             </h3>
             <Button
