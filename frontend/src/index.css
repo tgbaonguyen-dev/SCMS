@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import './styles/portal-tables.css';
 
 @layer base {
   :root {

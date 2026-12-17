@@ -1,3 +1,4 @@
+import { filterRow } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
@@ -316,7 +317,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             })}
           </div>
 
-          <div className="flex flex-wrap items-end gap-[10px]" data-testid="report-filters">
+          <div className={filterRow} data-testid="report-filters">
             <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
               <span>Từ ngày</span>
               <DatePicker
@@ -646,11 +647,11 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Môn học</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Huấn luyện viên</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Sĩ số</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Buổi chuẩn</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Buổi thực tế</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Đã học / Thiếu kết quả</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Lấp đầy</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Sĩ số</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Buổi chuẩn</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Buổi thực tế</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Đã học / Thiếu kết quả</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Lấp đầy</th>
                             <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm lớp</th>
                             <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm HLV</th>
                           </tr>
@@ -679,14 +680,14 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                                   {formatClassStatusVn(cls.status)}
                                 </span>
                               </td>
-                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-primary">
+                              <td className="report-number whitespace-nowrap px-4 py-3 tabular-nums text-text-primary">
                                 {cls.enrolledCount}/{cls.maxStudents}
                               </td>
-                              <td className="px-4 py-3 tabular-nums">{cls.standardSessions}</td>
-                              <td className="px-4 py-3 tabular-nums">{cls.actualSessions}</td>
-                              <td className="px-4 py-3 tabular-nums">{cls.completedSessions} / {cls.unrecordedSessions}</td>
-                              <td className="whitespace-nowrap px-4 py-3">
-                                <div className="flex items-center gap-[8px]">
+                              <td className="report-number px-4 py-3 tabular-nums">{cls.standardSessions}</td>
+                              <td className="report-number px-4 py-3 tabular-nums">{cls.actualSessions}</td>
+                              <td className="report-number px-4 py-3 tabular-nums">{cls.completedSessions} / {cls.unrecordedSessions}</td>
+                              <td className="report-number whitespace-nowrap px-4 py-3">
+                                <div className="report-fill flex items-center gap-[8px]">
                                   <div className="h-[6px] w-[72px] overflow-hidden rounded-full bg-bg-elevated">
                                     <div
                                       className={`h-full rounded-full ${
@@ -1102,9 +1103,9 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Lớp học</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Môn học</th>
                             <th className="whitespace-nowrap px-4 py-3 font-medium">Huấn luyện viên</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Có mặt</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Đi trễ</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Vắng</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Có mặt</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Đi trễ</th>
+                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Vắng</th>
                             <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Tỷ lệ có mặt</th>
                           </tr>
                         </thead>
@@ -1127,13 +1128,13 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                               <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
                                 {row.coachName ?? '—'}
                               </td>
-                              <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-emerald-400">
+                              <td className="report-number whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-emerald-400">
                                 {row.presentCount}
                               </td>
-                              <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-amber-400">
+                              <td className="report-number whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-amber-400">
                                 {row.lateCount}
                               </td>
-                              <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-rose-400">
+                              <td className="report-number whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-rose-400">
                                 {row.absentCount}
                               </td>
                               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">

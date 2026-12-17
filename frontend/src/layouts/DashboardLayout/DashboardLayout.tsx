@@ -61,6 +61,7 @@ function getItemIcon(label: string): ReactNode {
   if (key.includes('tổng quan') || key.includes('trang chủ')) {
     return <LayoutDashboard className={cls} aria-hidden="true" />
   }
+  if (key === 'tìm học viên') return <Search className={cls} aria-hidden="true" />
   if (key === 'đăng ký học viên mới') return <UserPlus className={cls} aria-hidden="true" />
   if (key.includes('thành viên') && !key.includes('gói')) return <Users className={cls} aria-hidden="true" />
   if (key.includes('nhân sự') || key.includes('hồ sơ')) return <UserCog className={cls} aria-hidden="true" />
@@ -145,6 +146,7 @@ export function DashboardLayout({
   onLogout,
   children,
 }: DashboardLayoutProps) {
+  const portal = window.location.pathname.split('/')[1]
   const activeGroupLabel = useMemo(() => {
     const match = navGroups?.find(
       (g) => g.items.length > 1 && g.items.some((item) => item.active),
@@ -228,6 +230,7 @@ export function DashboardLayout({
     return (
       <button
         key={item.id}
+        data-testid={`nav-${item.id}`}
         type="button"
         onClick={() => {
           setMobileDrawerOpen(false)
@@ -489,7 +492,7 @@ export function DashboardLayout({
       </aside>
 
       {/* Main Content Area (widened to 1360px so data tables breathe without wrapping) */}
-      <main className="relative z-10 min-w-0 flex-1 px-5 py-6 sm:px-7 lg:px-[36px] lg:pb-[44px] lg:pt-[30px]">
+      <main data-portal={portal} className="relative z-10 min-w-0 flex-1 px-5 py-6 sm:px-7 lg:px-[36px] lg:pb-[44px] lg:pt-[30px]">
         <motion.div
           key={window.location.pathname}
           initial={{ opacity: 0, y: 6 }}

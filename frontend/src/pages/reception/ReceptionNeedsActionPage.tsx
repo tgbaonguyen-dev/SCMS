@@ -1,3 +1,5 @@
+import { filterPanel, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { BillingFilters } from '@/features/payments/components/BillingFilters'
 import {
   ManagementPagination,
   ManagementTable,
@@ -34,7 +36,7 @@ import { Select } from '@/components/ui/Select'
 import { todayIsoVn } from '@/utils/date'
 
 export interface ReceptionNeedsActionPageProps {
-  showRefundHistory: boolean
+  isReception: boolean
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -126,23 +128,26 @@ function refundNoteFor(reason: string): string {
  * AC: Resolved items disappear immediately from the queue.
  */
 export function ReceptionNeedsActionPage({
-  showRefundHistory,
+  isReception,
   onNavigate,
   onLoggedOut,
 }: ReceptionNeedsActionPageProps) {
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
   const canRecordRefund = hasPermission('refund.record')
-  const queueHeaders = canRecordRefund
-    ? ['Mã đơn', 'Loại', 'Nội dung', 'Học viên', 'Phải thu', 'Đã nhận', 'Chênh lệch', 'Lý do', 'Thao tác']
-    : ['Mã đơn', 'Loại', 'Nội dung', 'Học viên', 'Phải thu', 'Đã nhận', 'Chênh lệch', 'Lý do']
+  const [detail, setDetail] = useState<NeedsActionItemDto | null>(null)
+  const [items, setItems] = useState<NeedsActionItemDto[]>([])
+  const codeLabel = items.some(item => item.referenceCode.startsWith('Đăng ký #')) ? 'Mã đơn / đăng ký' : 'Mã đơn'
+  const queueHeaders = [
+    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại', 'Nội dung']), 'Học viên',
+    'Phải thu', 'Đã nhận', 'Chênh lệch', 'Lý do', ...(canRecordRefund ? ['Thao tác'] : []),
+  ]
   const [page, setPage] = useState(1)
   const [queueRevision, setQueueRevision] = useState(0)
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
   const [draftKeyword, setDraftKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [sortKey, setSortKey] = useState<NeedsActionSortKey>('createdAt_desc')
-  const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -278,7 +283,7 @@ export function ReceptionNeedsActionPage({
   return (
     <ReceptionPortalLayout
       activeNav="needs-action"
-      title="Đối Soát"
+      title="Đối soát"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -288,22 +293,19 @@ export function ReceptionNeedsActionPage({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+          className={filterPanel}
         >
           <section className="flex flex-wrap items-center justify-between gap-[12px]">
-            <div className="flex flex-wrap items-center gap-[8px]">
+            <div className={filterTabs}>
               {TYPE_FILTERS.map((chip) => {
                 const active = typeFilter === chip.id
                 return (
                   <button
                     key={chip.id || 'all'}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => { setTypeFilter(chip.id); setPage(1) }}
-                    className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                      active
-                        ? 'border-brand-orange bg-brand-orange text-[#09090b]'
-                        : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                    }`}
+                    className={filterTab}
                   >
                     {chip.label}
                   </button>
@@ -315,31 +317,18 @@ export function ReceptionNeedsActionPage({
             </span>
           </section>
 
-          <form
+          <BillingFilters
+            label="Tìm mục đối soát"
+            placeholder="Mã đơn, học viên, email, SĐT, lý do"
+            maxLength={100}
+            keyword={draftKeyword}
+            onChange={setDraftKeyword}
             onSubmit={handleSearchSubmit}
-            className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.06] pt-3"
+            hasFilters={hasActiveFilters}
+            onReset={handleResetFilters}
           >
-            <div className="flex min-w-0 flex-[1_1_280px] flex-wrap items-center gap-2">
-              <input
-                type="search"
-                aria-label="Tìm mục đối soát"
-                value={draftKeyword}
-                onChange={(e) => setDraftKeyword(e.target.value)}
-                placeholder="Tìm mã đơn, tên học viên, email, SĐT hoặc lý do..."
-                className={`${managementControl} min-w-0 flex-[1_1_220px]`}
-              />
-              <Button type="submit" variant="secondary">
-                Tìm
-              </Button>
-              {hasActiveFilters ? (
-                <Button type="button" variant="ghost" onClick={handleResetFilters}>
-                  Xóa lọc
-                </Button>
-              ) : null}
-            </div>
-
-            <label className="flex min-w-0 items-center gap-2 font-sans text-xs text-text-secondary">
-              <span className="shrink-0">Sắp xếp</span>
+            <label className="grid gap-1.5 text-xs text-text-secondary">
+              Sắp xếp
               <Select
                 aria-label="Sắp xếp hàng đợi đối soát"
                 value={sortKey}
@@ -356,7 +345,7 @@ export function ReceptionNeedsActionPage({
                 ))}
               </Select>
             </label>
-          </form>
+          </BillingFilters>
         </motion.div>
 
         {errorMsg && !refundTarget && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
@@ -370,6 +359,7 @@ export function ReceptionNeedsActionPage({
           <ManagementTable
             label="Hàng đợi đối soát"
             headers={queueHeaders}
+            tableClassName="pin-code" numericHeaders={['Phải thu', 'Đã nhận', 'Chênh lệch']}
             busy={isLoading}
             footer={
               !isLoading && totalCount > 0 ? (
@@ -397,17 +387,22 @@ export function ReceptionNeedsActionPage({
                     className={managementRow}
                   >
                     <th scope="row" className={`${managementCell} whitespace-nowrap font-semibold tabular-nums text-text-primary`}>
-                      {item.referenceCode}
+                      {isReception ? (
+                        <button type="button" className="cursor-pointer"
+                          onClick={() => setDetail(item)}>
+                          {item.referenceCode}
+                        </button>
+                      ) : item.referenceCode}
                     </th>
-                    <td className={`${managementCell} whitespace-nowrap font-medium text-text-primary`}>
-                      {getTypeLabel(item.type)}
-                    </td>
-                    <td className={`${managementCell} whitespace-nowrap font-medium text-text-primary`}>
-                      {item.targetName}
-                    </td>
+                    {!isReception && (
+                      <>
+                        <td className={managementCell}>{getTypeLabel(item.type)}</td>
+                        <td className={managementCell}>{item.targetName}</td>
+                      </>
+                    )}
                     <td className={`${managementCell} whitespace-nowrap text-text-primary`}>
-                      <span className="font-medium text-text-primary">{item.memberName}</span>
-                      <span className="block text-xs tabular-nums text-text-primary">{item.memberCode}</span>
+                      {item.memberName}
+                      {!isReception && <span className="block text-xs">{item.memberCode}</span>}
                     </td>
                     <td className={`${managementCell} whitespace-nowrap text-right font-medium tabular-nums text-text-primary`}>
                       {item.expectedAmount != null ? formatVnd(item.expectedAmount) : '—'}
@@ -458,14 +453,26 @@ export function ReceptionNeedsActionPage({
         </motion.div>
 
         {/* Recorded refunds: separate from the queue above, which only holds refunds still waiting to be recorded. */}
-        {showRefundHistory && canRecordRefund && (
+        {isReception && canRecordRefund && (
           <RefundHistoryPanel
+            portal="reception"
             refreshKey={historyRefreshKey}
             description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."
           />
         )}
 
         {/* Record Refund Modal (POST /api/refunds) */}
+        {detail && (
+          <ManagementDialog title={`Chi tiết đối soát · ${detail.referenceCode}`} compact onClose={() => setDetail(null)}>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 text-[13px] leading-5">
+              <dt className="text-text-muted">Học viên</dt><dd>{detail.memberName}</dd>
+              <dt className="text-text-muted">Email</dt><dd className="wrap-anywhere">{detail.memberCode}</dd>
+              <dt className="text-text-muted">Nội dung</dt><dd>{detail.targetName}</dd>
+              <dt className="text-text-muted">Phân loại</dt><dd>{getTypeLabel(detail.type)}</dd>
+              <dt className="text-text-muted">Lý do</dt><dd>{formatNeedsActionReason(detail.reason)}</dd>
+            </dl>
+          </ManagementDialog>
+        )}
         {refundTarget && (
           <ManagementDialog
             title={`Ghi nhận hoàn tiền · ${refundTarget.referenceCode}`}
@@ -477,7 +484,7 @@ export function ReceptionNeedsActionPage({
             <div className="flex flex-col gap-[16px]">
               {errorMsg && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
               <p className="font-sans text-[13px] text-text-secondary">
-                {refundTarget.targetName} · Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong>
+                {refundTarget.targetName} · Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong> ({refundTarget.memberCode})
               </p>
 
               <label className="flex flex-col gap-[6px]">

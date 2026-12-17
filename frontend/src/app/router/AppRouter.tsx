@@ -264,6 +264,7 @@ const managementPages = {
 export function AppRouter() {
   const { session, isAuthenticated, lastLogoutReason } = useAuth()
   const [pathname, setPathname] = useState<string>(() => window.location.pathname)
+  const [lookupVisit, setLookupVisit] = useState(0)
   const [prefillEmail, setPrefillEmail] = useState<string>('')
   const [routeState, setRouteState] = useState<RouteState>(readRouteState)
   const lastUserId = useRef(session?.user.id)
@@ -297,6 +298,7 @@ export function AppRouter() {
         const returnList = window.history.state?.listState ? window.location.pathname : undefined
         window.history.pushState({ scmsRouteState: state, returnList }, '', url)
       } else {
+        if (url === ROUTES.RECEPTION.COUNTER) setLookupVisit(visit => visit + 1)
         window.history.replaceState({ ...window.history.state, scmsRouteState: state }, '', url)
       }
       setRouteState(readRouteState())
@@ -341,7 +343,7 @@ export function AppRouter() {
       [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI | SCMS',
       [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
-      [ROUTES.RECEPTION.COUNTER]: 'Kinetra — Đăng ký học viên mới | SCMS',
+      [ROUTES.RECEPTION.COUNTER]: routeState.register === '1' ? 'Kinetra — Đăng ký học viên mới | SCMS' : 'Kinetra — Tìm học viên | SCMS',
       [ROUTES.RECEPTION.ORDERS]: 'Kinetra — Đơn hàng & Biên nhận tại quầy | SCMS',
       [ROUTES.RECEPTION.NEEDS_ACTION]: 'Kinetra — Đối soát | SCMS',
       [ROUTES.RECEPTION.CASH_SUMMARY]: 'Kinetra — Chốt quỹ tiền mặt cuối ngày | SCMS',
@@ -382,7 +384,7 @@ export function AppRouter() {
     } else if (titleMap[pathname]) {
       document.title = titleMap[pathname]
     }
-  }, [pathname])
+  }, [pathname, routeState.register])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -738,7 +740,7 @@ export function AppRouter() {
       } else if (pathname === ROUTES.MANAGER.MEMBERS) {
         content = <MembersManagementPage />
       } else if (pathname === ROUTES.RECEPTION.COUNTER) {
-        content = <CounterPage key={window.location.search} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+        content = <CounterPage key={routeState.register === '1' ? 'register' : lookupVisit} initialSearch={routeState.initialSearch} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.RECEPTION.ORDERS && routeState.orderId) {
         content = <DeskOrderDetail key={routeState.orderId} id={routeState.orderId}
           onNavigate={navigate} onLoggedOut={handleLoggedOut} />
@@ -753,7 +755,7 @@ export function AppRouter() {
       } else if (pathname === ROUTES.RECEPTION.NEEDS_ACTION || pathname === ROUTES.MANAGER.NEEDS_ACTION) {
         content = (
           <ReceptionNeedsActionPage
-            showRefundHistory={pathname === ROUTES.RECEPTION.NEEDS_ACTION}
+            isReception={pathname === ROUTES.RECEPTION.NEEDS_ACTION}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />

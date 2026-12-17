@@ -1,3 +1,4 @@
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { HolidayNotice } from '@/features/scheduling/components/HolidayNotice'
 import { useMemo, useRef, useState } from 'react'
@@ -105,11 +106,11 @@ function PendingOrderRow({ order, onPay, onCancel }: PendingOrderRowProps) {
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-[10px]">
-        <Button type="button" variant="primary" disabled={isExpired} onClick={() => onPay(order.id)}>
-          THANH TOÁN QR
+        <Button data-testid={`pending-pay-${order.id}`} type="button" variant="primary" disabled={isExpired} onClick={() => onPay(order.id)}>
+          Thanh toán QR
         </Button>
-        <Button type="button" variant="secondary" onClick={() => onCancel(order.id)}>
-          HỦY ĐƠN
+        <Button data-testid={`pending-cancel-${order.id}`} type="button" variant="secondary" onClick={() => onCancel(order.id)}>
+          Hủy đơn
         </Button>
       </div>
     </div>
@@ -409,7 +410,7 @@ export function MySchedulePage({
               ? `Còn ${pendingCancelledChoice.daysLeftToChoose} ngày để chọn`
               : 'Hãy chọn'
           } Hoàn tiền hoặc Chuyển lớp.`}
-          actionLabel="CHỌN PHƯƠNG ÁN NGAY"
+          actionLabel="Chọn phương án ngay"
           onAction={() =>
             onNavigate(ROUTES.MEMBER.CANCELLED_CHOICE, { noticeId: pendingCancelledChoice.id })
           }
@@ -423,13 +424,9 @@ export function MySchedulePage({
         <div className="flex flex-wrap items-center gap-2.5">
           {viewMode === 'day' ? (
             <>
-              <button
-                type="button"
-                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -1))}
-                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
-              >
+              <Button variant="secondary" onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -1))}>
                 Ngày trước
-              </button>
+              </Button>
               <span className="inline-flex items-center gap-2 whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
                 <span>
                   {formatWeekdayVn(selectedDateIso)}, {formatDateVn(selectedDateIso)}
@@ -440,79 +437,47 @@ export function MySchedulePage({
                   </span>
                 ) : null}
               </span>
-              <button
-                type="button"
-                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 1))}
-                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
-              >
+              <Button variant="secondary" onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 1))}>
                 Ngày sau
-              </button>
+              </Button>
               {selectedDateIso !== todayVnIso ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDateIso(todayVnIso)}
-                  className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
-                >
+                <Button variant="ghost" onClick={() => setSelectedDateIso(todayVnIso)}>
                   Về hôm nay
-                </button>
+                </Button>
               ) : null}
             </>
           ) : viewMode === 'week' ? (
             <>
-              <button
-                type="button"
-                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -7))}
-                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
-              >
+              <Button variant="secondary" onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -7))}>
                 Tuần trước
-              </button>
+              </Button>
               <span className="whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
                 Tuần {formatDateVn(weekStartIso)} – {formatDateVn(weekEndIso)}
               </span>
-              <button
-                type="button"
-                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 7))}
-                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
-              >
+              <Button variant="secondary" onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 7))}>
                 Tuần sau
-              </button>
+              </Button>
               {!isCurrentWeek ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDateIso(todayVnIso)}
-                  className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
-                >
+                <Button variant="ghost" onClick={() => setSelectedDateIso(todayVnIso)}>
                   Về tuần hiện tại
-                </button>
+                </Button>
               ) : null}
             </>
           ) : viewMode === 'month' ? (
             <>
-              <button
-                type="button"
-                onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, -1))}
-                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
-              >
+              <Button variant="secondary" onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, -1))}>
                 Tháng trước
-              </button>
+              </Button>
               <span className="whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
                 Tháng {monthIso.slice(5, 7)}/{monthIso.slice(0, 4)}
               </span>
-              <button
-                type="button"
-                onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, 1))}
-                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
-              >
+              <Button variant="secondary" onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, 1))}>
                 Tháng sau
-              </button>
+              </Button>
               {!isCurrentMonth ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDateIso(todayVnIso)}
-                  className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
-                >
+                <Button variant="ghost" onClick={() => setSelectedDateIso(todayVnIso)}>
                   Về tháng hiện tại
-                </button>
+                </Button>
               ) : null}
             </>
           ) : viewMode === 'list' ? (
@@ -532,65 +497,45 @@ export function MySchedulePage({
                 onValueChange={(nextIso) => {
                   if (nextIso) setSelectedDateIso(nextIso)
                 }}
-                className="h-[34px] rounded-lg border-white/[0.09] bg-[#0b0d12] px-3 py-1.5 text-[12px]"
+                className="h-10 rounded-[7px] bg-[#0b0d12] text-[13px]"
               />
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={filterTabs}>
           <button
             type="button"
             onClick={() => setViewMode('day')}
-            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              viewMode === 'day'
-                ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
-            }`}
+            aria-pressed={viewMode === 'day'} className={filterTab}
           >
             Ngày
           </button>
           <button
             type="button"
             onClick={() => setViewMode('week')}
-            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              viewMode === 'week'
-                ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
-            }`}
+            aria-pressed={viewMode === 'week'} className={filterTab}
           >
             Tuần
           </button>
           <button
             type="button"
             onClick={() => setViewMode('month')}
-            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              viewMode === 'month'
-                ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
-            }`}
+            aria-pressed={viewMode === 'month'} className={filterTab}
           >
             Tháng
           </button>
           <button
             type="button"
             onClick={() => setViewMode('list')}
-            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              viewMode === 'list'
-                ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
-            }`}
+            aria-pressed={viewMode === 'list'} className={filterTab}
           >
             Danh sách
           </button>
           <button
             type="button"
             onClick={() => setViewMode('pending')}
-            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              viewMode === 'pending'
-                ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                : 'border-white/[0.09] bg-[#0b0d12] text-text-primary hover:border-brand-orange/60'
-            }`}
+            aria-pressed={viewMode === 'pending'} className={filterTab}
           >
             Đơn chờ thanh toán{pendingOrders.length > 0 && ` (${pendingOrders.length})`}
           </button>
@@ -825,7 +770,7 @@ export function MySchedulePage({
               variant="secondary"
               onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
             >
-              KHÁM PHÁ THÊM LỚP
+              Khám phá thêm lớp
             </Button>
           </div>
 
@@ -1097,7 +1042,7 @@ export function MySchedulePage({
         warningNote={enrollmentToCancel?.refundDeadline
           ? `Giá trị thanh toán được công nhận ${formatVnd(enrollmentToCancel.pricePaidVnd)}. Số tiền hoàn dự kiến ${formatVnd(Date.parse(enrollmentToCancel.refundDeadline) >= now ? enrollmentToCancel.pricePaidVnd : 0)}. ${cancelRefundPolicy(enrollmentToCancel.refundDeadline)}`
           : cancelRefundPolicy(null)}
-        confirmLabel={cancelBusy ? 'ĐANG HỦY...' : 'XÁC NHẬN HỦY ĐĂNG KÝ'}
+        confirmLabel={cancelBusy ? 'Đang hủy…' : 'Xác nhận hủy đăng ký'}
         busy={cancelBusy}
         onConfirm={handleConfirmCancelEnrollment}
         onCancel={() => setEnrollmentToCancel(null)}

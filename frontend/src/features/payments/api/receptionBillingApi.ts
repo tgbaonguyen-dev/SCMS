@@ -155,7 +155,10 @@ export async function getReceptionInvoicesApi(
 }
 export async function getReceptionInvoiceDetailApi(id: number | string, signal?: AbortSignal) {
   const detail = await httpRequest<{ invoice: Invoice }>(`/api/invoices/${id}`, { signal })
-  return invoiceView(detail.invoice)
+  const receipt = invoiceView(detail.invoice)
+  if (receipt.originalId == null) return receipt
+  const original = await httpRequest<{ invoice: Invoice }>(`/api/invoices/${receipt.originalId}`, { signal })
+  return { ...receipt, originalInvoiceCode: original.invoice.receiptNo }
 }
 export function downloadReceptionInvoicePdfApi(
   id: number | string,

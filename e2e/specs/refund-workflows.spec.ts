@@ -145,7 +145,7 @@ async function asAccount(
 
 async function openRefundQueue(page: Page) {
   await page.goto('/reception/needs-action')
-  await expect(page.getByRole('heading', { name: 'Đối Soát' }).first()).toBeVisible()
+  await expect(page.getByTestId('billing-keyword')).toBeVisible()
   await page.getByRole('button', { name: 'Chờ hoàn tiền', exact: true }).click()
 }
 
@@ -411,7 +411,9 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     await expect(page.getByText(TUAN.name).first()).toBeVisible()
     await expect(page.locator('[data-testid^="review-"]').filter({ hasText: DUC.name })).toHaveCount(0)
     const hungCard = page.locator('[data-testid^="review-"]').filter({ hasText: HUNG.name })
-    await expect(hungCard).toContainText('Chờ hoàn tiền')
+    await hungCard.getByRole('rowheader').getByRole('button').click()
+    await expect(page.getByRole('dialog')).toContainText('Chờ hoàn tiền')
+    await page.keyboard.press('Escape')
     await expect(hungCard).toContainText('500.000')
     // MEMBER_CANCELLED does not say who cancelled (member or staff on their behalf): the wording is neutral Vietnamese, no raw code.
     await expect(hungCard).toContainText(CANCELLED_WAITING_REFUND)
@@ -490,7 +492,7 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
     }
   })
 
-  test('R08: an enrolment cancelled by staff on the member\'s behalf gets the same neutral wording and refund note (backend MEMBER_CANCELLED)', async ({ page, request }) => {
+  test('R08: an enrolment cancelled by the manager on the member\'s behalf gets the same neutral wording and refund note (backend MEMBER_CANCELLED)', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     test.setTimeout(120_000)
     const pageErrors = trackPageErrors(page)
@@ -498,9 +500,14 @@ test.describe('SCMS-88: member cancellation, refund queue and refund history', (
       name: `E2E Hủy hộ ${RUN}`, daysFromToday: 23, startTime: '12:00', endTime: '13:00', price: 500_000,
     })
     const enrolled = await enrol(request, DUC.email, cls.id, 500_000)
-    // The receptionist, not the member, cancels (the audit row ENROLLMENT_CANCELLED_ON_BEHALF is the backend proof of that).
+    const path = `/api/enrollments/${enrolled.enrollmentId}/cancel`
+    const token = await getApiToken(request, SEEDED_ACCOUNTS.receptionist.email)
+    const denied = await request.post(`${E2E_API_BASE_URL}${path}`, {
+      data: {}, headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(denied.status()).toBe(403)
     const cancelled = await api<EnrollmentResult>(
-      request, 'POST', `/api/enrollments/${enrolled.enrollmentId}/cancel`, { reason: 'E2E cancellation by staff' }, SEEDED_ACCOUNTS.receptionist.email)
+      request, 'POST', path, { reason: 'E2E cancellation by manager' }, SEEDED_ACCOUNTS.manager.email)
     expect(cancelled.status).toBe('AWAITING_REFUND')
     const onBehalf = execOwnedSql(`\\pset tuples_only on\n\\pset format unaligned\nSELECT count(*) FROM audit_logs WHERE action = 'ENROLLMENT_CANCELLED_ON_BEHALF' AND entity_id = '${enrolled.enrollmentId}';\n`)
     expect(onBehalf.split('\n').map((line) => line.trim()).filter(Boolean)).toContain('1')
@@ -639,7 +646,9 @@ WHERE NOT EXISTS (
     // A refund without a note shows a dash instead of "null" or an empty cell.
     const noNote = history.getByRole('row').filter({ hasText: `${prefix}024` })
     await expect(noNote).not.toContainText('null')
-    await expect(noNote.getByRole('cell').nth(5)).toHaveText('—')
+    await noNote.getByRole('button').click()
+    await expect(page.getByRole('dialog')).toContainText('Ghi chú: —')
+    await page.keyboard.press('Escape')
     await expect(history).not.toContainText('undefined')
 
     const second = page.waitForResponse((res) => /\/api\/refunds\?/.test(res.url()) && new URL(res.url()).searchParams.get('page') === '2')
@@ -657,8 +666,12 @@ WHERE NOT EXISTS (
     await expect(history.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
     // Every source type is labelled in Vietnamese, never as a raw enum.
     for (const code of ['ORDER', 'PAYMENT', 'ENROLLMENT']) await expect(history).not.toContainText(code)
-    await expect(history.getByText('Đơn hàng', { exact: true }).first()).toBeVisible()
-    await expect(history.getByText('Thanh toán trùng', { exact: true }).first()).toBeVisible()
+    for (const [suffix, source] of [['003', 'Đơn hàng'], ['001', 'Thanh toán trùng']]) {
+      const row = history.getByRole('row').filter({ hasText: prefix + suffix })
+      await row.getByRole('button').click()
+      await expect(page.getByRole('dialog')).toContainText(source)
+      await page.keyboard.press('Escape')
+    }
   })
 
   test('G19 keeps refund history independent of transaction filters and read errors', async ({ page, request }) => {
@@ -701,7 +714,7 @@ WHERE NOT EXISTS (
     const pageErrors = trackPageErrors(page)
     await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
     await page.goto('/reception/needs-action')
-    await expect(page.getByRole('heading', { name: 'Đối Soát' }).first()).toBeVisible()
+    await expect(page.getByTestId('billing-keyword')).toBeVisible()
     await expect(section(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Ghi nhận đã hoàn tiền' })).toHaveCount(0)
 

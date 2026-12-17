@@ -27,11 +27,12 @@ async function readHistory(page: Page, open: () => Promise<unknown>) {
   if (first) {
     const row = page.locator('tbody tr').first()
     const cells = row.getByRole('cell')
-    await expect(cells.nth(0)).toHaveText(first.transactionCode ?? '—')
-    await expect(cells.nth(1)).toHaveText(first.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản VietQR')
-    await expect(cells.nth(2)).toContainText(first.amount.toLocaleString('vi-VN') + ' ₫')
-    await expect(row.locator('time')).toHaveCount(Number(Boolean(first.qrCreatedAt)) + Number(Boolean(first.paidAt)))
-    if (first.paidAt) await expect(cells.nth(4).locator('time')).toHaveAttribute('datetime', first.paidAt)
+    const manager = new URL(page.url()).pathname.startsWith('/manager/')
+    if (manager) await expect(cells.nth(0)).toHaveText(first.transactionCode ?? '—')
+    await expect(cells.nth(manager ? 1 : 0)).toHaveText(first.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản VietQR')
+    await expect(cells.nth(manager ? 2 : 1)).toContainText(first.amount.toLocaleString('vi-VN') + ' ₫')
+    await expect(row.locator('time')).toHaveCount(Number(manager && Boolean(first.qrCreatedAt)) + Number(Boolean(first.paidAt)))
+    if (first.paidAt) await expect(cells.nth(manager ? 4 : 2).locator('time')).toHaveAttribute('datetime', first.paidAt)
   }
   if (data.items.length === 0) await expect(page.getByText('Chưa có giao dịch.')).toBeVisible()
   return data
@@ -100,11 +101,10 @@ test('mobile history recovers from an error and renders empty and unpaid states'
   state = 'unpaid'
   await page.reload()
   const row = page.getByRole('row', { name: /DH00000007/ })
-  await expect(row.getByText('—', { exact: true })).toHaveCount(2)
+  await expect(row.getByText('—', { exact: true })).toHaveCount(1)
   await expect(row).toContainText('20.000 ₫')
   await expect(row).toContainText('Đã hủy')
-  await expect(row.locator('time')).toContainText('00:23')
-  await expect(row.locator('time')).toContainText('07/12/2026')
+  await expect(row.locator('time')).toHaveCount(0)
   await row.getByRole('button', { name: 'DH00000007' }).click()
   const detail = page.getByRole('dialog', { name: 'Chi tiết giao dịch' })
   await expect(detail).toContainText('07/12/2026 00:20')
@@ -133,8 +133,15 @@ for (const role of ['manager', 'member'] as const) {
     } }))
     await loginViaUi(page, account)
     await page.goto(account.homePath + '/transactions')
-    await expect(page.getByRole('cell').getByText('Đã hủy', { exact: true })).toHaveCSS('color', 'rgb(240, 71, 71)')
-    await expect(page.getByRole('cell').getByText('Hết hạn', { exact: true })).toHaveCSS('color', 'rgb(148, 148, 148)')
+    for (const [tone, label, color] of [
+      ['danger', 'Đã hủy', 'rgb(240, 71, 71)'],
+      ['muted', 'Hết hạn', 'rgb(148, 148, 148)'],
+    ]) {
+      const status = page.locator(`tbody [data-status-dot="${tone}"]`)
+      await expect(status).toHaveText(label)
+      await expect(status.locator('[aria-hidden]')).toHaveCSS('background-color', color)
+      if (role === 'manager') await expect(status).toHaveCSS('color', color)
+    }
   })
 }
 
@@ -203,7 +210,7 @@ test('member sorts receipts by amount across all pages', async ({ page }) => {
   const allPagesLoaded = page.waitForResponse((res) => res.url().includes('/api/invoices') && res.status() === 200)
   await chooseOption(page.getByRole('combobox', { name: 'Sắp xếp biên nhận' }), 'Số tiền: Thấp → Cao')
   await allPagesLoaded
-  const rowAmounts = page.locator('button:text-is("TẢI PDF")').locator('..').locator('p.font-display')
+  const rowAmounts = page.getByTestId('receipt-amount')
   await expect(rowAmounts.first()).toBeVisible()
   const amountTexts = await rowAmounts.allInnerTexts()
   const amounts = amountTexts.map((text) => Number(text.replace(/[^\d]/g, '')))

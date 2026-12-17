@@ -84,10 +84,12 @@ export function TableActionGroup({
 }
 
 export function ManagementTable({
-  label, headers, children, footer, busy,
+  label, headers, children, footer, busy, numericHeaders, tableClassName,
 }: {
   label: string
   headers: string[]
+  numericHeaders?: readonly string[]
+  tableClassName?: string
   children: ReactNode
   footer?: ReactNode
   busy?: boolean
@@ -95,7 +97,7 @@ export function ManagementTable({
   return (
     <div className="min-w-0 overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#0e0e0e] shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
       <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
-        <table className="w-full border-collapse text-left text-[13px]" aria-busy={busy}>
+        <table className={cn('w-full border-collapse text-left text-[13px]', tableClassName)} aria-busy={busy}>
           <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
             <tr>
               {headers.map((header, index) => {
@@ -108,7 +110,7 @@ export function ManagementTable({
                     scope="col"
                     className={cn(
                       'whitespace-nowrap px-5 py-3 font-medium',
-                      isActionCol && 'text-right',
+                      (isActionCol || numericHeaders?.includes(header)) && 'text-right',
                     )}
                   >
                     {header}
@@ -178,7 +180,7 @@ export function ManagementPagination({
   const start = Math.min((page - 1) * MANAGEMENT_PAGE_SIZE + 1, end)
   const pageCount = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0b0b0b] px-4 py-2.5 text-xs text-text-muted">
+    <div className="table-pagination flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0b0b0b] px-4 py-2.5 text-xs text-text-muted">
       <span className="shrink-0 tabular-nums" aria-live="polite">
         Hiển thị {start}–{end} / {totalCount}
       </span>

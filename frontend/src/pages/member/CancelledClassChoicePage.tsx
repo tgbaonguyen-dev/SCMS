@@ -287,10 +287,10 @@ export function CancelledClassChoicePage({
       </p>
       <div className="flex flex-wrap gap-3 pt-1">
         <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}>
-          XEM LỊCH HỌC CỦA TÔI
+          Xem lịch học của tôi
         </Button>
         <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.MEMBER.HOME)}>
-          VỀ TRANG CHỦ
+          Về trang chủ
         </Button>
       </div>
     </section>
@@ -340,10 +340,10 @@ export function CancelledClassChoicePage({
           </p>
           <div className="flex flex-wrap gap-3">
             <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}>
-              XEM LỊCH HỌC CỦA TÔI
+              Xem lịch học của tôi
             </Button>
             <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.MEMBER.HOME)}>
-              VỀ TRANG CHỦ
+              Về trang chủ
             </Button>
           </div>
         </div>
@@ -382,7 +382,7 @@ export function CancelledClassChoicePage({
                 variant="primary"
                 onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}
               >
-                QUAY LẠI LỊCH HỌC CỦA TÔI
+                Quay lại lịch học của tôi
               </Button>
             </div>
           )}
@@ -435,10 +435,10 @@ export function CancelledClassChoicePage({
                   variant="primary"
                   onClick={() => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: pendingDifferenceOrder.id })}
                 >
-                  TIẾP TỤC THANH TOÁN
+                  Tiếp tục thanh toán
                 </Button>
                 <Button type="button" variant="secondary" disabled={isLoadingPortalData} onClick={() => void refreshPortalData()}>
-                  {isLoadingPortalData ? 'Đang kiểm tra...' : 'KIỂM TRA LẠI'}
+                  {isLoadingPortalData ? 'Đang kiểm tra...' : 'Kiểm tra lại'}
                 </Button>
               </div>
             </div>
@@ -516,7 +516,7 @@ export function CancelledClassChoicePage({
                           aria-busy={submitting === 'refund'}
                           onClick={() => void handleConfirmRefund()}
                         >
-                          {submitting === 'refund' ? 'ĐANG GỬI...' : 'XÁC NHẬN HOÀN TIỀN'}
+                          {submitting === 'refund' ? 'Đang gửi...' : 'Xác nhận hoàn tiền'}
                         </Button>
                         <Button
                           type="button"
@@ -524,7 +524,7 @@ export function CancelledClassChoicePage({
                           disabled={isSubmitting}
                           onClick={() => setConfirmRefundStep(false)}
                         >
-                          QUAY LẠI
+                          Quay lại
                         </Button>
                       </div>
                     </div>
@@ -539,7 +539,7 @@ export function CancelledClassChoicePage({
                           setConfirmRefundStep(true)
                         }}
                       >
-                        CHỌN HOÀN TIỀN
+                        Chọn hoàn tiền
                       </Button>
                     </div>
                   )}
@@ -646,14 +646,14 @@ export function CancelledClassChoicePage({
                         ? Lựa chọn này không thể hoàn tác.
                       </p>
                       <div className="flex flex-wrap gap-2.5">
-                        <Button
+                        <Button data-testid="confirm-transfer"
                           type="button"
                           variant="primary"
                           disabled={controlsLocked}
                           aria-busy={submitting === 'transfer'}
                           onClick={() => void handleConfirmTransfer()}
                         >
-                          {submitting === 'transfer' ? 'ĐANG GỬI...' : 'ĐỒNG Ý CHUYỂN LỚP'}
+                          {submitting === 'transfer' ? 'Đang gửi...' : 'Đồng ý chuyển lớp'}
                         </Button>
                         <Button
                           type="button"
@@ -661,13 +661,13 @@ export function CancelledClassChoicePage({
                           disabled={isSubmitting}
                           onClick={() => setConfirmTransferStep(false)}
                         >
-                          QUAY LẠI
+                          Quay lại
                         </Button>
                       </div>
                     </div>
                   ) : (
                     <div>
-                      <Button
+                      <Button data-testid="choose-transfer"
                         type="button"
                         variant="primary"
                         disabled={!selectedTarget || controlsLocked}
@@ -677,8 +677,8 @@ export function CancelledClassChoicePage({
                         }}
                       >
                         {priceDifference > 0
-                          ? `CHUYỂN LỚP & TRẢ THÊM ${formatVnd(priceDifference)}`
-                          : 'CHỌN CHUYỂN LỚP MIỄN PHÍ'}
+                          ? `Chuyển lớp & trả thêm ${formatVnd(priceDifference)}`
+                          : 'Chọn chuyển lớp miễn phí'}
                       </Button>
                     </div>
                   )}

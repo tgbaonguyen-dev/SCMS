@@ -110,10 +110,14 @@ test.describe('R11 cash summary', () => {
     await openSummary(page)
     const row = page.getByTestId('cash-summary-row').filter({ hasText: sold.orderCode })
     await expect(row).toContainText(sold.memberName!)
-    await expect(row).toContainText(sold.memberCode!)
     await expect(row).toContainText(sold.itemDescription!)
-    await expect(row).toContainText(`Ghi chú: ${NOTE}`)
-    await expect(row.getByTestId('cash-invoice-code')).toHaveText(sold.invoiceCode!)
+    const details = row.getByRole('button', { name: sold.orderCode, exact: true })
+    await details.click()
+    const popup = page.getByRole('dialog', { name: sold.orderCode })
+    await expect(popup).toContainText(sold.memberCode!)
+    await expect(popup).toContainText(`Ghi chú: ${NOTE}`)
+    await expect(popup.getByTestId('cash-invoice-code')).toHaveText(sold.invoiceCode!)
+    await page.keyboard.press('Escape')
     await expect(page.getByTestId('cash-summary-row')).toHaveCount(summary.items.length)
 
     const download = page.waitForEvent('download')
@@ -145,7 +149,9 @@ test.describe('R11 cash summary', () => {
     await expect(nullRow).not.toContainText('Ghi chú')
     // No member identity or description is invented for the empty item.
     await expect(nullRow).not.toContainText('MB-')
-    await expect(page.getByTestId('cash-summary-row').filter({ hasText: 'ORD-FULL' })).toContainText('MB-0099')
+    await page.getByRole('button', { name: 'ORD-FULL', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'ORD-FULL' })).toContainText('MB-0099')
+    await page.keyboard.press('Escape')
     await expect(page.getByText('2', { exact: true }).first()).toBeVisible()
     // The animated total exposes its digits to assistive text, one per character ("7 5 0 . 0 0 0 ₫").
     await expect(page.locator('main')).toMatchAriaSnapshot('- paragraph: 7 5 0 . 0 0 0 ₫')

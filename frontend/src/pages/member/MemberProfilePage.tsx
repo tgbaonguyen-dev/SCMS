@@ -343,7 +343,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 : 'cursor-pointer hover:border-brand-orange/60'
             }`}
           >
-            {isUploadingAvatar ? 'ĐANG TẢI ẢNH…' : 'ĐỔI ẢNH ĐẠI DIỆN'}
+            {isUploadingAvatar ? 'Đang tải ảnh…' : 'Đổi ảnh đại diện'}
             <input
               type="file"
               disabled={isSaving || isUploadingAvatar}
@@ -357,7 +357,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             variant="primary"
             onClick={() => onNavigate(ROUTES.MEMBER.HEALTH)}
           >
-            CHỈ SỐ CƠ THỂ
+            Chỉ số cơ thể
           </Button>
         </div>
       </motion.section>
@@ -642,7 +642,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
               vui lòng đến quầy lễ tân kèm CCCD.
             </p>
             <Button type="button" variant="secondary" onClick={() => setIsEmailModalOpen(true)}>
-              ĐỔI EMAIL
+              Đổi email
             </Button>
           </motion.section>
 
@@ -660,7 +660,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
               variant="secondary"
               onClick={() => onNavigate(ROUTES.AUTH.CHANGE_PASSWORD)}
             >
-              ĐỔI MẬT KHẨU
+              Đổi mật khẩu
             </Button>
           </motion.section>
         </div>

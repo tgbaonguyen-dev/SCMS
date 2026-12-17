@@ -422,7 +422,7 @@ function CheckoutScreen({
                   fullWidth
                   disabled={!isMembershipPurchaseAvailable || preview.exceedsCap || missingEmergencyContact}
                   isLoading={isSubmitting}
-                  loadingText="ĐANG TẠO ĐƠN VIETQR..."
+                  loadingText="Đang tạo đơn VietQR..."
                   onClick={() => {
                     void handleConfirmCheckout()
                   }}
@@ -430,8 +430,8 @@ function CheckoutScreen({
                   {missingEmergencyContact
                     ? 'CẦN BỔ SUNG LIÊN HỆ KHẨN CẤP (<16 TUỔI)'
                     : isMembershipPurchaseAvailable
-                      ? `TẠO MÃ VIETQR · ${formatVnd(preview.plan.priceVnd)}`
-                      : 'THANH TOÁN CHƯA KHẢ DỤNG'}
+                      ? `Tạo mã VietQR · ${formatVnd(preview.plan.priceVnd)}`
+                      : 'Thanh toán chưa khả dụng'}
                 </Button>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
@@ -150,12 +151,11 @@ function cleanMeasurementNote(note?: string): string | null {
 
 const MEASUREMENT_TABLE_ROWS: ReadonlyArray<{
   label: string
-  highlight?: boolean
   format: (rec: BodyMeasurementRecord) => string | null
 }> = [
   { label: 'Cân nặng', format: (rec) => (rec.weightKg !== undefined ? `${rec.weightKg} kg` : null) },
   { label: 'Chiều cao', format: (rec) => (rec.heightCm !== undefined ? `${rec.heightCm} cm` : null) },
-  { label: 'BMI', highlight: true, format: (rec) => (rec.bmi !== undefined ? rec.bmi.toFixed(1) : null) },
+  { label: 'BMI', format: (rec) => (rec.bmi !== undefined ? rec.bmi.toFixed(1) : null) },
   { label: '% Mỡ', format: (rec) => (rec.bodyFatPct !== undefined ? `${rec.bodyFatPct}%` : null) },
   {
     label: 'Cơ xương',
@@ -170,7 +170,6 @@ const MEASUREMENT_TABLE_ROWS: ReadonlyArray<{
   { label: 'Hông', format: (rec) => (rec.hipCm !== undefined ? `${rec.hipCm} cm` : null) },
   {
     label: 'WHR',
-    highlight: true,
     format: (rec) => (rec.waistHipRatio !== undefined ? rec.waistHipRatio.toFixed(2) : null),
   },
   { label: 'Ngực', format: (rec) => (rec.chestCm !== undefined ? `${rec.chestCm} cm` : null) },
@@ -813,7 +812,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md"
       >
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={filterTabs}>
             {CHART_METRICS.map((m) => (
               <button
                 key={m.key}
@@ -822,11 +821,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   setSelectedMetric(m.key)
                   setHoveredPointIdx(null)
                 }}
-                className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold uppercase transition-colors ${
-                  selectedMetric === m.key
-                    ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                    : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
-                }`}
+                aria-pressed={selectedMetric === m.key} className={filterTab}
               >
                 {m.label}
               </button>
@@ -834,24 +829,20 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1">
+            <div className={filterTabs}>
               {DATE_RANGE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setDateRange(opt.id)}
-                  className={`cursor-pointer rounded-md px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors ${
-                    dateRange === opt.id
-                      ? 'bg-brand-orange text-text-inverse'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
+                  aria-pressed={dateRange === opt.id} className={filterTab}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
             <Button data-testid="add-measurement" type="button" variant="primary" onClick={openAddForm}>
-              + THÊM LẦN ĐO MỚI
+              + Thêm lần đo mới
             </Button>
           </div>
         </div>
@@ -1241,10 +1232,10 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
 
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="secondary" onClick={() => setIsFormOpen(false)}>
-                HỦY
+                Hủy
               </Button>
               <Button type="submit" variant="primary">
-                {editingRecordId ? 'LƯU CHỈNH SỬA' : 'LƯU LẦN ĐO'}
+                {editingRecordId ? 'Lưu chỉnh sửa' : 'Lưu lần đo'}
               </Button>
             </div>
           </form>
@@ -1275,13 +1266,16 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             const activeMetricRows = MEASUREMENT_TABLE_ROWS.filter((row) =>
               pageRows.some((rec) => row.format(rec) !== null),
             )
+            const hasActions = pageRows.some(canModifyRecord)
+            const author = pageRows[0].enteredByName
+            const sameAuthor = pageRows.every(rec => rec.enteredByName === author)
             const hasAnyNote = pageRows.some((rec) => cleanMeasurementNote(rec.note) !== null)
 
             return (
               <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0b0d12]">
                 <table
                   aria-label="Bảng lịch sử các lần đo"
-                  className="w-full min-w-max border-collapse text-left font-sans text-[13px]"
+                  className="w-full border-collapse text-left"
                 >
                   <thead>
                     <tr className="border-b border-white/[0.08] bg-[#12141c]">
@@ -1297,14 +1291,16 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                           scope="col"
                           className="min-w-[140px] whitespace-nowrap px-4 py-3.5 text-right align-top"
                         >
-                          <div className="font-sans text-sm font-bold tabular-nums text-brand-orange">
+                          <div className="font-medium tabular-nums text-text-primary">
                             {formatDateVn(rec.measuredOn)}
                           </div>
-                          <div className="mt-0.5 font-sans text-xs font-normal text-text-muted">
-                            {rec.enteredByName}
-                          </div>
+                          {!sameAuthor && (
+                            <div className="mt-0.5 max-w-40 whitespace-normal text-xs font-normal text-text-muted">
+                              {rec.enteredByName}
+                            </div>
+                          )}
                           {rec.method !== 'InBody' && (
-                            <span className="mt-1.5 inline-block rounded-md border border-white/[0.09] bg-[#0b0d12] px-2 py-0.5 font-sans text-xs font-medium text-text-secondary">
+                            <span className="block text-xs font-normal text-text-muted">
                               {rec.method}
                             </span>
                           )}
@@ -1326,13 +1322,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                           return (
                             <td
                               key={rec.id}
-                              className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${
-                                value
-                                  ? row.highlight
-                                    ? 'text-brand-orange'
-                                    : 'text-text-primary'
-                                  : 'text-text-muted'
-                              }`}
+                              className={`whitespace-nowrap text-right ${value ? 'text-text-primary' : 'text-text-muted'}`}
                             >
                               {value ?? '—'}
                             </td>
@@ -1353,45 +1343,52 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                           return (
                             <td
                               key={rec.id}
-                              className="min-w-[140px] max-w-[220px] whitespace-normal px-4 py-3 text-right text-xs text-text-secondary"
+                              className="min-w-36 max-w-40 whitespace-normal wrap-anywhere text-right text-text-secondary"
                             >
-                              {note ?? '—'}
+                              {note && note.length > 48 ? (
+                                <details>
+                                  <summary className="cursor-pointer">Xem ghi chú</summary>
+                                  <p className="mt-2 text-left">{note}</p>
+                                </details>
+                              ) : note ?? '—'}
                             </td>
                           )
                         })}
                       </tr>
                     )}
-                    <tr className="bg-[#0e1017]/60">
-                      <th
-                        scope="row"
-                        className="sticky left-0 z-10 whitespace-nowrap bg-[#0e1017] px-4 py-3 text-left font-medium text-text-secondary"
-                      >
-                        Thao tác
-                      </th>
-                      {pageRows.map((rec) => {
-                        const editable = canModifyRecord(rec)
-                        return (
-                          <td key={rec.id} className="whitespace-nowrap px-4 py-3 text-right">
-                            {editable ? (
-                              <div className="flex justify-end gap-2">
-                                <Button type="button" variant="secondary" onClick={() => openEditForm(rec)}>
-                                  SỬA
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  onClick={() => setRecordToDelete(rec)}
-                                >
-                                  XÓA
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="font-sans text-xs text-text-muted">Chỉ xem</span>
-                            )}
-                          </td>
-                        )
-                      })}
-                    </tr>
+                    {hasActions && (
+                      <tr className="bg-[#0e1017]/60">
+                        <th
+                          scope="row"
+                          className="sticky left-0 z-10 whitespace-nowrap bg-[#0e1017] px-4 py-3 text-left font-medium text-text-secondary"
+                        >
+                          Thao tác
+                        </th>
+                        {pageRows.map((rec) => {
+                          const editable = canModifyRecord(rec)
+                          return (
+                            <td key={rec.id} className="whitespace-nowrap px-4 py-3 text-right">
+                              {editable ? (
+                                <div className="flex justify-end gap-2">
+                                  <Button type="button" variant="secondary" onClick={() => openEditForm(rec)}>
+                                    Sửa
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    onClick={() => setRecordToDelete(rec)}
+                                  >
+                                    Xóa
+                                  </Button>
+                                </div>
+                              ) : (
+                                <span className="font-sans text-xs text-text-muted">Chỉ xem</span>
+                              )}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1404,7 +1401,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         open={Boolean(recordToDelete)}
         title="Xóa bản ghi chỉ số cơ thể?"
         description={`Bạn có chắc muốn xóa lần đo ngày ${recordToDelete ? formatDateVn(recordToDelete.measuredOn) : ''}? Biểu đồ sẽ được tính lại theo các lần đo còn lại.`}
-        confirmLabel="XÁC NHẬN XÓA"
+        confirmLabel="Xác nhận xóa"
         onConfirm={handleConfirmDelete}
         onCancel={() => setRecordToDelete(null)}
       />

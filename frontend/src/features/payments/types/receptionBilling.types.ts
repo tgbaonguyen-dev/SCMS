@@ -35,6 +35,7 @@ export interface ReceptionOrderDto {
 }
 
 export interface ReceptionOrdersQuery extends PaginationQuery {
+  keyword?: string
   date?: string
   status?: string
   orderType?: string
@@ -76,6 +77,7 @@ export interface ReceptionInvoiceDto {
 }
 
 export interface ReceptionInvoicesQuery extends PaginationQuery {
+  keyword?: string
   fromDate?: string
   toDate?: string
   memberId?: string

@@ -2,7 +2,7 @@ import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
-import { StatusDot } from '@/components/domain/StatusDot'
+import { StatusDot, type StatusDotTone } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { CardGridSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
@@ -23,22 +23,22 @@ export interface MyMembershipsPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
-function getStatusDisplay(status: string): { label: string; colorClass: string } {
+function getStatusDisplay(status: string): { label: string; tone: StatusDotTone } {
   switch (status) {
     case MEMBERSHIP_STATUS.Active:
-      return { label: 'Đang hiệu lực', colorClass: 'text-status-success' }
+      return { label: 'Đang hiệu lực', tone: 'success' }
     case MEMBERSHIP_STATUS.Upcoming:
-      return { label: 'Chờ hiệu lực', colorClass: 'text-brand-orange' }
+      return { label: 'Chờ hiệu lực', tone: 'orange' }
     case MEMBERSHIP_STATUS.PendingPayment:
-      return { label: 'Chờ thanh toán', colorClass: 'text-status-warning' }
+      return { label: 'Chờ thanh toán', tone: 'warning' }
     case 'Adjusted':
-      return { label: 'Đã áp dụng', colorClass: 'text-text-secondary' }
+      return { label: 'Đã áp dụng', tone: 'muted' }
     case MEMBERSHIP_STATUS.Expired:
-      return { label: 'Hết hạn', colorClass: 'text-text-muted' }
+      return { label: 'Hết hạn', tone: 'muted' }
     case MEMBERSHIP_STATUS.Cancelled:
-      return { label: 'Đã hủy', colorClass: 'text-status-danger' }
+      return { label: 'Đã hủy', tone: 'danger' }
     default:
-      return { label: 'Không xác định', colorClass: 'text-text-muted' }
+      return { label: 'Không xác định', tone: 'muted' }
   }
 }
 
@@ -223,41 +223,40 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
 
         <PaginatedRows rows={membershipHistory}>
           {(pageRows) => (
-            <div className="divide-y divide-dashed divide-white/[0.08]">
-              {pageRows.map((item) => {
-                const statusDisplay = getStatusDisplay(item.status)
-                // The stored status is shown as returned; date validity is stated separately.
-                const isPastEndDate =
-                  !env.useMockApi &&
-                  OPEN_STATUSES.includes(item.status) &&
-                  Boolean(item.endDateIso) &&
-                  (item.endDateIso ?? '') < todayInVietnamIso()
-                return (
-                  <div
-                    key={item.id}
-                    className="grid grid-cols-1 gap-2 py-3.5 font-sans text-[13px] sm:grid-cols-12 sm:items-center"
-                  >
-                    <span className="font-medium text-text-primary sm:col-span-4">{item.title}</span>
-                    <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
-                      {item.periodLabel}
-                    </span>
-                    <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
-                      {formatVnd(item.amountVnd)}
-                      {item.paymentNote && ` (${item.paymentNote})`}
-                    </span>
-                    <span
-                      className={`whitespace-nowrap font-semibold sm:col-span-2 sm:text-right ${
-                        isPastEndDate ? 'text-text-muted' : statusDisplay.colorClass
-                      }`}
-                    >
-                      {statusDisplay.label}
-                      {isPastEndDate && (
-                        <span className="block font-medium text-status-warning">Đã quá ngày hết hạn</span>
-                      )}
-                    </span>
-                  </div>
-                )
-              })}
+            <div className="overflow-x-auto rounded-lg border border-border-divider">
+              <table aria-labelledby="membership-history-heading">
+                <thead>
+                  <tr>
+                    <th scope="col">Gói thành viên</th>
+                    <th scope="col">Thời hạn</th>
+                    <th scope="col" className="text-right">Số tiền</th>
+                    <th scope="col">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((item) => {
+                    const status = getStatusDisplay(item.status)
+                    const isPastEndDate =
+                      !env.useMockApi &&
+                      OPEN_STATUSES.includes(item.status) &&
+                      Boolean(item.endDateIso) &&
+                      (item.endDateIso ?? '') < todayInVietnamIso()
+                    return (
+                      <tr key={item.id}>
+                        <th scope="row" className="min-w-32">{item.title}</th>
+                        <td className="whitespace-nowrap">{item.periodLabel}</td>
+                        <td className="text-right">
+                          <span className="whitespace-nowrap font-medium">{formatVnd(item.amountVnd)}</span>
+                        </td>
+                        <td>
+                          <StatusDot tone={isPastEndDate ? 'muted' : status.tone} label={status.label} />
+                          {isPastEndDate && <span className="block text-xs text-text-muted">Đã quá ngày hết hạn</span>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </PaginatedRows>

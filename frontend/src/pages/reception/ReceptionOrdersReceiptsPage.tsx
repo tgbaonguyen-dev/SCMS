@@ -1,3 +1,5 @@
+import { filterPanel, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { BillingFilters } from '@/features/payments/components/BillingFilters'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { ManagementPagination } from '@/components/management/ManagementTable'
 import { useCallback, useEffect, useState } from 'react'
@@ -11,7 +13,7 @@ import { TableActionGroup, TableIconAction } from '@/components/management/Manag
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { TableCardSkeleton } from '@/components/ui/Skeleton'
-import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
+import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
   downloadReceptionInvoicePdfApi,
   getReceptionInvoiceDetailApi,
@@ -26,11 +28,10 @@ import type {
   ReceptionOrderDto,
 } from '@/features/payments/types/receptionBilling.types'
 import { useListState } from '@/hooks/useListState'
-import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd } from '@/utils/currency'
-import { formatDateTimeVn, todayIso } from '@/utils/date'
+import { formatDateTimeVn, formatDateVn, todayIso } from '@/utils/date'
 import { getEnumMeta, ORDER_STATUS_META, PAYMENT_METHOD_META } from '@/utils/enumLabels'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
@@ -65,10 +66,8 @@ export function ReceptionOrdersReceiptsPage({
   onNavigate,
   onLoggedOut,
 }: ReceptionOrdersReceiptsPageProps) {
-  const { session } = useAuth()
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
-  const showInvoiceStatusColumn = session?.user.role !== USER_ROLE.Receptionist
   const canCollectCash = hasPermission('payment.cash')
   const canPrintReceipt = hasPermission('receipt.print')
   const canVoidReceipt = hasPermission('receipt.void')
@@ -79,9 +78,15 @@ export function ReceptionOrdersReceiptsPage({
   const activeTab = canPrintReceipt ? requestedTab : 'orders'
 
   // Orders state
-  const [{ orderDate, orderStatus, orderPage }, setOrderFilters] = useListState({
-    orderDate: '', orderStatus: '', orderPage: 1,
+  const [orderFilters, setOrderFilters] = useListState({
+    orderDate: '', orderStatus: '', orderPage: 1, orderKeyword: '',
   })
+  const { orderDate, orderStatus, orderPage, orderKeyword } = orderFilters
+  const [orderDraft, setOrderDraft] = useState(orderKeyword)
+  const [invoiceDraft, setInvoiceDraft] = useState('')
+  const [invoiceKeyword, setInvoiceKeyword] = useState('')
+  const [invalidFrom, setInvalidFrom] = useState(false)
+  const [invalidTo, setInvalidTo] = useState(false)
   const [invalidDate, setInvalidDate] = useState(false)
   const [dateKey, setDateKey] = useState(0)
   const [orders, setOrders] = useState<ReceptionOrderDto[]>([])
@@ -107,6 +112,7 @@ export function ReceptionOrdersReceiptsPage({
   // A void receipt can be on an earlier page than the original it references.
   const [voidedOriginalIds, setVoidedOriginalIds] = useState(() => new Set<number>())
 
+  const showInvoiceStatusColumn = invoices.some(inv => inv.status !== 'ISSUED' || voidedOriginalIds.has(inv.id))
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const showOrderActions = orders.some(order =>
     (order.status === 'PENDING' && canCollectCash) ||
@@ -120,6 +126,7 @@ export function ReceptionOrdersReceiptsPage({
       try {
         const res = await getReceptionOrdersApi(
           {
+            keyword: orderKeyword || undefined,
             date: orderDate || undefined,
             status: orderStatus || undefined,
             page: orderPage,
@@ -141,7 +148,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingOrders(false)
       }
     },
-    [orderDate, orderStatus, orderPage, setOrders, setOrdersTotal, setErrorMsg, setIsLoadingOrders],
+    [orderKeyword, orderDate, orderStatus, orderPage, setOrders, setOrdersTotal, setErrorMsg, setIsLoadingOrders],
   )
 
   const loadInvoices = useCallback(
@@ -161,6 +168,7 @@ export function ReceptionOrdersReceiptsPage({
       try {
         const res = await getReceptionInvoicesApi(
           {
+            keyword: invoiceKeyword || undefined,
             fromDate: fromDate || undefined,
             toDate: toDate || undefined,
             page: invoicePage,
@@ -188,7 +196,7 @@ export function ReceptionOrdersReceiptsPage({
         if (!signal?.aborted) setIsLoadingInvoices(false)
       }
     },
-    [canPrintReceipt, fromDate, toDate, invoicePage, setInvoices, setInvoicesTotal, setIsLoadingInvoices, setErrorMsg, setVoidedOriginalIds],
+    [canPrintReceipt, invoiceKeyword, fromDate, toDate, invoicePage, setInvoices, setInvoicesTotal, setIsLoadingInvoices, setErrorMsg, setVoidedOriginalIds],
   )
 
   useEffect(() => {
@@ -236,10 +244,11 @@ export function ReceptionOrdersReceiptsPage({
 
   const handleViewInvoiceDetail = async (inv: ReceptionInvoiceDto) => {
     try {
+      setErrorMsg(null)
       const fresh = await getReceptionInvoiceDetailApi(inv.id)
       setDetailInvoice(fresh)
-    } catch {
-      setDetailInvoice(inv)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không tải được chi tiết biên nhận.')
     }
   }
 
@@ -271,10 +280,34 @@ export function ReceptionOrdersReceiptsPage({
     }
   }
 
+  const showingOrders = activeTab === 'orders'
+  const invalidRange = invalidFrom || invalidTo || Boolean(fromDate && toDate && fromDate > toDate)
+  const hasFilters = showingOrders
+    ? Boolean(orderDate || orderStatus || orderDraft || orderKeyword || invalidDate)
+    : Boolean(fromDate || toDate || invoiceKeyword || invoiceDraft || invalidRange)
+
+  function resetFilters() {
+    setDateKey(key => key + 1)
+    setErrorMsg(null)
+    if (showingOrders) {
+      setInvalidDate(false)
+      setOrderDraft('')
+      setOrderFilters({ orderDate: '', orderStatus: '', orderPage: 1, orderKeyword: '' })
+    } else {
+      setInvalidFrom(false)
+      setInvalidTo(false)
+      setFromDate('')
+      setToDate('')
+      setInvoiceDraft('')
+      setInvoiceKeyword('')
+      setInvoicePage(1)
+    }
+  }
+
   return (
     <ReceptionPortalLayout
       activeNav="orders"
-      title="Đơn Hàng & Biên Nhận"
+      title="Đơn hàng & Biên nhận"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -284,59 +317,69 @@ export function ReceptionOrdersReceiptsPage({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+          className={filterPanel}
         >
-          <section className="flex flex-wrap items-end justify-between gap-[14px]">
-            <div className="flex flex-wrap items-center gap-[8px]" role="tablist" aria-label="Quản lý quầy">
+          <section className="flex flex-wrap items-center justify-between gap-3">
+            <div className={filterTabs} role="tablist" aria-label="Quản lý quầy">
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'orders'}
-                onClick={() => setActiveTab('orders')}
-                className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                  activeTab === 'orders'
-                    ? 'border-brand-orange bg-brand-orange text-[#09090b]'
-                    : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                }`}
+                data-testid="orders-tab"
+                onClick={() => { setInvalidFrom(false); setInvalidTo(false); setActiveTab('orders') }}
+                className={filterTab}
               >
-                Đơn hàng{!invalidDate && <> (<AnimatedNumber value={ordersTotal} />)</>}
+                Đơn hàng
               </button>
               {canPrintReceipt && (
               <button
                 type="button"
                 role="tab"
+                data-testid="invoice-tab"
                 aria-selected={activeTab === 'invoices'}
                 onClick={() => { setInvalidDate(false); setActiveTab('invoices') }}
-                className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                  activeTab === 'invoices'
-                    ? 'border-brand-orange bg-brand-orange text-[#09090b]'
-                    : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                }`}
+                className={filterTab}
               >
                 Biên nhận
               </button>
               )}
             </div>
 
-            {activeTab === 'orders' ? (
-              <div className="flex flex-wrap items-end gap-[10px]">
-                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                  <span className="whitespace-nowrap">Ngày tạo</span>
-                  <DatePicker
-                    key={dateKey}
-                    value={orderDate}
-                    onInvalidChange={setInvalidDate}
-                    onChange={(e) => { setOrderFilters({ orderDate: e.target.value, orderStatus, orderPage: 1 }) }}
-                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  />
+            {!(showingOrders ? invalidDate : invalidRange) && (
+              <span className="text-[13px] tabular-nums text-text-secondary">
+                <AnimatedNumber value={showingOrders ? ordersTotal : invoicesTotal} /> {showingOrders ? 'đơn hàng' : 'biên nhận'}
+              </span>
+            )}
+          </section>
+          <BillingFilters
+            label={showingOrders ? 'Tìm đơn hàng' : 'Tìm biên nhận'}
+            placeholder={showingOrders ? 'Mã đơn, học viên, email, SĐT' : 'Mã biên nhận, mã đơn, học viên, email, SĐT'}
+            maxLength={50}
+            keyword={showingOrders ? orderDraft : invoiceDraft}
+            onChange={showingOrders ? setOrderDraft : setInvoiceDraft}
+            hasFilters={hasFilters}
+            onReset={resetFilters}
+            onSubmit={event => {
+              event.preventDefault()
+              if (showingOrders) {
+                setOrderFilters({ ...orderFilters, orderKeyword: orderDraft.trim(), orderPage: 1 })
+              } else {
+                setInvoiceKeyword(invoiceDraft.trim())
+                setInvoicePage(1)
+              }
+            }}
+          >
+            {showingOrders ? (
+              <>
+                <label className="grid gap-1.5 text-xs text-text-secondary">
+                  Ngày tạo
+                  <DatePicker key={dateKey} value={orderDate} onInvalidChange={setInvalidDate}
+                    onChange={e => setOrderFilters({ ...orderFilters, orderDate: e.target.value, orderPage: 1 })} />
                 </label>
-                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                  <span className="whitespace-nowrap">Trạng thái</span>
-                  <Select
-                    value={orderStatus}
-                    onChange={(e) => { setOrderFilters({ orderStatus: e.target.value, orderDate, orderPage: 1 }) }}
-                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  >
+                <label className="grid gap-1.5 text-xs text-text-secondary">
+                  Trạng thái
+                  <Select value={orderStatus} aria-label="Trạng thái" className="h-10 min-w-40 text-[13px]"
+                    onChange={e => setOrderFilters({ ...orderFilters, orderStatus: e.target.value, orderPage: 1 })}>
                     <option value="">Tất cả trạng thái</option>
                     <option value="PENDING">Chờ thanh toán</option>
                     <option value="PAID">Đã thanh toán</option>
@@ -346,40 +389,27 @@ export function ReceptionOrdersReceiptsPage({
                     <option value="RESOLVED">Đã xử lý</option>
                   </Select>
                 </label>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="whitespace-nowrap"
-                  onClick={() => {
-                    setInvalidDate(false)
-                    setDateKey(key => key + 1)
-                    setOrderFilters({ orderDate: todayIso(), orderStatus: '', orderPage: 1 })
-                  }}
-                >
-                  Hôm nay
-                </Button>
-              </div>
+                <Button type="button" variant="secondary" onClick={() => {
+                  setInvalidDate(false)
+                  setDateKey(key => key + 1)
+                  setOrderFilters({ ...orderFilters, orderDate: todayIso(), orderPage: 1 })
+                }}>Hôm nay</Button>
+              </>
             ) : (
-              <div className="flex flex-wrap items-end gap-[10px]">
-                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                  <span className="whitespace-nowrap">Từ ngày</span>
-                  <DatePicker
-                    value={fromDate}
-                    onChange={(e) => { setFromDate(e.target.value); setInvoicePage(1) }}
-                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  />
+              <>
+                <label className="grid gap-1.5 text-xs text-text-secondary">
+                  Từ ngày
+                  <DatePicker key={`from-${dateKey}`} value={fromDate} onInvalidChange={setInvalidFrom}
+                    onChange={e => { setFromDate(e.target.value); setInvoicePage(1) }} />
                 </label>
-                <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-                  <span className="whitespace-nowrap">Đến ngày</span>
-                  <DatePicker
-                    value={toDate}
-                    onChange={(e) => { setToDate(e.target.value); setInvoicePage(1) }}
-                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-                  />
+                <label className="grid gap-1.5 text-xs text-text-secondary">
+                  Đến ngày
+                  <DatePicker key={`to-${dateKey}`} value={toDate} onInvalidChange={setInvalidTo}
+                    onChange={e => { setToDate(e.target.value); setInvoicePage(1) }} />
                 </label>
-              </div>
+              </>
             )}
-          </section>
+          </BillingFilters>
         </motion.div>
 
         {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
@@ -387,7 +417,7 @@ export function ReceptionOrdersReceiptsPage({
         {/* TAB 1: ORDERS */}
         {activeTab === 'orders' && (
           invalidDate ? null : isLoadingOrders ? (
-            <TableCardSkeleton columns={5} rows={5} label="Đang tải danh sách đơn hàng..." />
+            <TableCardSkeleton columns={showOrderActions ? 7 : 6} rows={5} label="Đang tải danh sách đơn hàng..." />
           ) : (
             <motion.section
               key="orders-table"
@@ -402,12 +432,13 @@ export function ReceptionOrdersReceiptsPage({
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
+                  <table aria-label="Đơn hàng" className="pin-code w-full border-collapse text-left">
                     <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
                       <tr>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-
+                        <th>Ngày tạo</th>
+                        <th>Học viên</th>
+                        <th>Nội dung</th>
                         <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
                         {showOrderActions && (
@@ -419,34 +450,24 @@ export function ReceptionOrdersReceiptsPage({
                       {orders.map((order) => {
                         const statusMeta = getEnumMeta(ORDER_STATUS_META, order.status)
                         return (
-                          <tr key={order.id} className="transition-colors hover:bg-white/[0.03]">
+                          <tr key={order.id} className="h-[54px] transition-colors hover:bg-white/[0.03]">
                             <td className="whitespace-nowrap px-4 py-3">
                               <button
                                 type="button"
-                                className="cursor-pointer whitespace-nowrap font-semibold tabular-nums text-brand-orange underline"
+                                data-testid={`desk-order-${order.id}`}
+                                className="cursor-pointer font-medium hover:text-brand-orange"
                                 onClick={() => onNavigate(`/reception/orders?orderId=${encodeURIComponent(order.id)}`)}
                               >
                                 {order.orderCode}
                               </button>
-                              {order.itemName && order.itemName !== order.orderCode && (
-                                <p className="text-xs text-text-secondary">{order.itemName}</p>
-                              )}
-                              <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
-                                {formatDateTimeVn(order.createdAt)}
-                              </p>
                             </td>
-                            <td className="px-4 py-3">
-                              <p className="whitespace-nowrap font-medium text-text-primary">{order.memberName}</p>
-                              <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
-                                {order.memberCode}
-                              </p>
-
+                            <td className="whitespace-nowrap">{formatDateVn(order.createdAt)}</td>
+                            <td className="whitespace-nowrap">{order.memberName}</td>
+                            <td className="min-w-36 max-w-72 wrap-anywhere">
+                              {order.itemName && order.itemName !== order.orderCode ? order.itemName : '—'}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-text-primary">
+                            <td className="whitespace-nowrap text-right font-medium">
                               {formatVnd(order.amount)}
-                              {order.status === 'NEEDS_REVIEW' && <p className="text-xs font-normal text-status-warning">
-                                Đã nhận {formatVnd(order.receivedAmount ?? 0)} · Chuyển quản lý đối soát
-                              </p>}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3">
                               <StatusDot
@@ -454,11 +475,6 @@ export function ReceptionOrdersReceiptsPage({
                                 label={statusMeta.label}
                                 className="whitespace-nowrap"
                               />
-                              {order.invoiceCode && (
-                                <p className="mt-[2px] whitespace-nowrap text-xs tabular-nums text-text-muted">
-                                  BN: {order.invoiceCode}
-                                </p>
-                              )}
                             </td>
                             {showOrderActions && (
                               <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -499,14 +515,14 @@ export function ReceptionOrdersReceiptsPage({
 
         {activeTab === 'orders' && !invalidDate && !isLoadingOrders && (ordersTotal > 0 || orderPage > 1) && (
           <nav aria-label="Phân trang đơn hàng">
-            <ManagementPagination page={orderPage} totalCount={ordersTotal} onPage={orderPage => setOrderFilters({ orderDate, orderStatus, orderPage })} />
+            <ManagementPagination page={orderPage} totalCount={ordersTotal} onPage={orderPage => setOrderFilters({ ...orderFilters, orderPage })} />
           </nav>
         )}
         {/* TAB 2: INVOICES */}
-        {activeTab === 'invoices' && (
+        {activeTab === 'invoices' && !invalidRange && (
           isLoadingInvoices ? (
             <TableCardSkeleton
-              columns={showInvoiceStatusColumn ? 6 : 5}
+              columns={showInvoiceStatusColumn ? 7 : 6}
               rows={5}
               label="Đang tải danh sách biên nhận..."
             />
@@ -520,17 +536,18 @@ export function ReceptionOrdersReceiptsPage({
             >
               {invoices.length === 0 ? (
                 <p className="px-4 py-[28px] text-center font-sans text-[14px] text-text-muted">
-                  Chưa có biên nhận nào trong khoảng thời gian đã chọn.
+                  Không có biên nhận nào khớp bộ lọc.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
+                  <table aria-label="Biên nhận" className="pin-code w-full border-collapse text-left">
                     <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
                       <tr>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Mã biên nhận</th>
+                        <th>Ngày lập</th>
                         <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung / Đơn</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền / PT</th>
+                        <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền</th>
                         {showInvoiceStatusColumn && (
                           <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
                         )}
@@ -539,39 +556,18 @@ export function ReceptionOrdersReceiptsPage({
                     </thead>
                     <tbody className="divide-y divide-white/[0.05]">
                       {invoices.map((inv) => {
-                        const statusMeta = getInvoiceStatusMeta(inv.status)
+                        const statusMeta = voidedOriginalIds.has(inv.id)
+                          ? { tone: 'danger' as const, label: 'Đã hủy' }
+                          : getInvoiceStatusMeta(inv.status)
                         return (
                           <tr key={inv.id} className="transition-colors hover:bg-white/[0.03]">
                             <td className="whitespace-nowrap px-4 py-3">
-                              <p className="font-semibold tabular-nums text-brand-orange">
-                                {inv.invoiceCode}
-                              </p>
-                              <p className="text-xs tabular-nums text-text-muted">
-                                {formatDateTimeVn(inv.issuedAt)}
-                              </p>
+                              {inv.invoiceCode}
                             </td>
-                            <td className="px-4 py-3">
-                              <p className="whitespace-nowrap font-medium text-text-primary">{inv.memberName}</p>
-                              <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
-                                {inv.memberCode}
-                              </p>
-                            </td>
-                            <td className="min-w-[200px] px-4 py-3">
-                              <p className="text-text-primary">{inv.itemDescription}</p>
-                              {inv.originalInvoiceCode ? (
-                                <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
-                                  Gốc {inv.originalInvoiceCode}
-                                </p>
-                              ) : null}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              <p className="font-display text-[16px] font-bold tabular-nums text-text-primary">
-                                {formatVnd(inv.amount)}
-                              </p>
-                              <p className="whitespace-nowrap text-xs text-text-muted">
-                                {getEnumMeta(PAYMENT_METHOD_META, inv.paymentMethod, '—').label}
-                              </p>
-                            </td>
+                            <td className="whitespace-nowrap">{formatDateVn(inv.issuedAt)}</td>
+                            <td className="whitespace-nowrap">{inv.memberName}</td>
+                            <td className="min-w-36 max-w-72 wrap-anywhere">{inv.itemDescription}</td>
+                            <td className="whitespace-nowrap text-right font-medium">{formatVnd(inv.amount)}</td>
                             {showInvoiceStatusColumn && (
                               <td className="px-4 py-3">
                                 <StatusDot
@@ -579,11 +575,6 @@ export function ReceptionOrdersReceiptsPage({
                                   label={statusMeta.label}
                                   className="whitespace-nowrap"
                                 />
-                                {inv.voidReason && (
-                                  <p className="mt-[2px] max-w-[220px] text-[11px] text-rose-300">
-                                    Lý do: {inv.voidReason}
-                                  </p>
-                                )}
                               </td>
                             )}
                             <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -645,7 +636,7 @@ export function ReceptionOrdersReceiptsPage({
           )
         )}
 
-        {activeTab === 'invoices' && !isLoadingInvoices && (invoicesTotal > 0 || invoicePage > 1) && (
+        {activeTab === 'invoices' && !invalidRange && !isLoadingInvoices && (invoicesTotal > 0 || invoicePage > 1) && (
           <nav aria-label="Phân trang biên nhận">
             <ManagementPagination page={invoicePage} totalCount={invoicesTotal} onPage={setInvoicePage} />
           </nav>
@@ -697,6 +688,22 @@ export function ReceptionOrdersReceiptsPage({
                     {formatDateTimeVn(detailInvoice.issuedAt)}
                   </dd>
                 </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-text-muted">Phương thức</dt>
+                  <dd>{getEnumMeta(PAYMENT_METHOD_META, detailInvoice.paymentMethod, '—').label}</dd>
+                </div>
+                {detailInvoice.originalInvoiceCode && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-text-muted">Biên nhận gốc</dt>
+                    <dd>{detailInvoice.originalInvoiceCode}</dd>
+                  </div>
+                )}
+                {detailInvoice.voidReason && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="shrink-0 text-text-muted">Lý do</dt>
+                    <dd className="wrap-anywhere text-right">{detailInvoice.voidReason}</dd>
+                  </div>
+                )}
               </dl>
               {canPrintReceipt && (
                 <div className="flex justify-end gap-[10px]">

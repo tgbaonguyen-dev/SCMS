@@ -1,3 +1,4 @@
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -690,7 +691,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             title="Không thể tải dữ liệu lớp học"
             message={summaryFailure.message}
             onRetry={() => setSummaryReload((key) => key + 1)}
-            secondaryActionLabel="XEM LỊCH HỌC CỦA TÔI"
+            secondaryActionLabel="Xem lịch học của tôi"
             onSecondaryAction={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}
           />
         ) : !selectedClassId && portalReadStatus.schedule === 'error' ? (
@@ -717,7 +718,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
               variant="primary"
               onClick={() => onNavigate(isRouteClassUnavailable ? ROUTES.MEMBER.SCHEDULE : ROUTES.PUBLIC.CLASSES)}
             >
-              {isRouteClassUnavailable ? 'XEM LỊCH HỌC CỦA TÔI' : 'KHÁM PHÁ & ĐĂNG KÝ LỚP'}
+              {isRouteClassUnavailable ? 'Xem lịch học của tôi' : 'KHÁM PHÁ & Đăng ký lớp'}
             </Button>
           </div>
         )}
@@ -763,7 +764,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           </div>
 
           {showStatusFilter ? (
-            <div role="group" aria-label="Lọc lớp theo trạng thái" className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label="Lọc lớp theo trạng thái" className={filterTabs}>
               {(
                 [
                   { id: 'IN_PROGRESS', label: 'Đang học' },
@@ -781,11 +782,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectStatusFilter(opt.id)}
-                      className={`cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 font-sans text-xs font-semibold transition-colors ${
-                        active
-                          ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                          : 'border-white/[0.08] bg-[#12131a] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                      }`}
+                      className={filterTab}
                     >
                       {opt.label}
                     </button>
@@ -801,7 +798,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                 <button
                   type="button"
                   onClick={() => setStatusFilter('ALL')}
-                  className="mt-2 cursor-pointer font-sans text-xs font-semibold text-brand-orange hover:underline"
+                  className="mt-2 cursor-pointer font-sans text-xs font-semibold text-brand-orange"
                 >
                   Xem tất cả
                 </button>
@@ -916,10 +913,11 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                 {currentClass.status === 'COMPLETED' ? (
                   <Button
                     type="button"
+                    data-testid="member-review-class"
                     variant={existingReview ? 'secondary' : 'primary'}
                     onClick={() => setIsReviewModalOpen(true)}
                   >
-                    {existingReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP'}
+                    {existingReview ? 'Xem đánh giá' : 'Đánh giá lớp'}
                   </Button>
                 ) : null}
               </div>
@@ -948,7 +946,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   className="shrink-0"
                   onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE, { tab: 'list', classId: currentClass.id })}
                 >
-                  HỦY ĐĂNG KÝ TẠI LỊCH HỌC
+                  Hủy đăng ký tại lịch học
                 </Button>
               </div>
             ) : null}
@@ -961,7 +959,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
           >
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.07] pb-3.5">
+            <div className={`${filterTabs} border-b border-white/[0.07] pb-3.5`}>
               {(
                 [
                   { id: 'attendance', label: 'Điểm danh' },
@@ -982,12 +980,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   <button
                     key={tab.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedTab({ classId: currentClass.id, id: tab.id })}
-                    className={`cursor-pointer whitespace-nowrap rounded-[6px] border px-3 py-1.5 font-sans text-[13px] tabular-nums transition-colors ${
-                      active
-                        ? 'border-[#ff7a00] bg-[#ff7a00] font-semibold text-text-inverse'
-                        : 'border-white/[0.08] bg-[#0b0d12]/80 font-medium text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                    }`}
+                    className={filterTab}
                   >
                     {tab.label}
                   </button>
@@ -1268,7 +1263,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         variant="primary"
                         onClick={() => handleMarkMessageRead(msg.id)}
                       >
-                        ĐÁNH DẤU ĐÃ XEM
+                        Đánh dấu đã xem
                       </Button>
                     ) : null}
                   </div>

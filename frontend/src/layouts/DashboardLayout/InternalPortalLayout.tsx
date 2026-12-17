@@ -42,11 +42,27 @@ export function InternalPortalLayout({ role, user, permissions, path, onNavigate
   for (const route of internalRoutes) {
     if (route.role !== role || route.hideInSidebar || !canAccessPortalRoute(route, user.role, permissions)) continue
     const group = groups.get(route.group) ?? { label: route.group, items: [] }
-    const counter = route.path === ROUTES.RECEPTION.COUNTER
-    const register = counter && hasPermissionCode(permissions, 'member.register')
-    const isActive = path === route.path || (route.path === '/coach/schedule' && path === ROUTES.COACH.SESSIONS)
-    group.items.push({ id: route.path, label: counter && !register ? 'Tìm Học Viên' : route.label, active: isActive,
-      onClick: () => onNavigate(register ? `${route.path}?register=1` : route.path) })
+    if (route.path === ROUTES.RECEPTION.COUNTER) {
+      const canLookup = hasPermissionCode(permissions, 'member.view')
+      const canRegister = hasPermissionCode(permissions, 'member.register')
+      const registering = canRegister && (!canLookup || new URLSearchParams(window.location.search).get('register') === '1')
+      if (canLookup) {
+        group.items.push({
+          id: route.path, label: 'Tìm Học Viên', active: path === route.path && !registering,
+          onClick: () => onNavigate(route.path),
+        })
+      }
+      if (canRegister) {
+        const registrationPath = `${route.path}?register=1`
+        group.items.push({
+          id: registrationPath, label: 'Đăng Ký Học Viên Mới', active: path === route.path && registering,
+          onClick: () => onNavigate(registrationPath),
+        })
+      }
+    } else {
+      const active = path === route.path || (route.path === '/coach/schedule' && path === ROUTES.COACH.SESSIONS)
+      group.items.push({ id: route.path, label: route.label, active, onClick: () => onNavigate(route.path) })
+    }
     groups.set(route.group, group)
   }
   if (canReportFacility) {

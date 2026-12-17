@@ -1,3 +1,4 @@
+import { filterRow } from '@/components/ui/PortalFilters'
 import { TicketImages } from '@/features/support/components/TicketImages'
 import { useCallback, useRef, useState, type FormEvent, type Ref } from 'react'
 import { motion } from 'motion/react'
@@ -400,39 +401,45 @@ export function SupportQueuePage() {
     <>
       <ManagementHeading title="Hàng Đợi Phiếu Hỗ Trợ" />
       <div className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}>
-        <div className="flex flex-wrap gap-3">
-          <Select
-            className={recessedControl}
-            aria-label="Lọc phiếu theo trạng thái"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value)
-              goToPage(1)
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            {filterStatuses.map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Select
-            className={recessedControl}
-            aria-label="Lọc phiếu theo loại"
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value)
-              goToPage(1)
-            }}
-          >
-            <option value="">Tất cả loại phiếu</option>
-            {filterCategories.map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </Select>
+        <div className={filterRow}>
+          <label>
+            Trạng thái
+            <Select
+              className={recessedControl}
+              aria-label="Lọc phiếu theo trạng thái"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value)
+                goToPage(1)
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              {filterStatuses.map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label>
+            Loại phiếu
+            <Select
+              className={recessedControl}
+              aria-label="Lọc phiếu theo loại"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value)
+                goToPage(1)
+              }}
+            >
+              <option value="">Tất cả loại phiếu</option>
+              {filterCategories.map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </label>
         </div>
         {data && (
           <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">

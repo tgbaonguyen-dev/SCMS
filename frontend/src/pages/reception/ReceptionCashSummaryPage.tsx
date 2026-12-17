@@ -1,3 +1,4 @@
+import { TableDetails } from '@/components/management/TableDetails'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Printer } from 'lucide-react'
@@ -195,11 +196,11 @@ export function ReceptionCashSummaryPage({
                             <thead className="border-b border-white/[0.08] bg-[#121318]/90 text-[12px] font-medium text-text-muted">
                               <tr>
                                 <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ thu</th>
-                                <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn / Biên nhận</th>
+                                <th className="whitespace-nowrap px-4 py-3 font-medium">Mã đơn</th>
                                 <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
                                 <th className="whitespace-nowrap px-4 py-3 font-medium">Nội dung</th>
                                 <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số tiền mặt</th>
-                                <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Biên nhận</th>
+                                <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-white/[0.05]">
@@ -213,32 +214,17 @@ export function ReceptionCashSummaryPage({
                                     {formatTimeVn(tx.paidAt)}
                                   </td>
                                   <td className="whitespace-nowrap px-4 py-3">
-                                    <p className="font-semibold tabular-nums text-brand-orange">{tx.orderCode}</p>
-                                    {tx.invoiceCode && (
-                                      <p className="text-xs tabular-nums text-text-muted" data-testid="cash-invoice-code">
-                                        {tx.invoiceCode}
-                                      </p>
-                                    )}
+                                    {tx.memberCode || tx.invoiceCode || tx.paymentNote ? (
+                                      <TableDetails label={tx.orderCode}>
+                                        {tx.memberCode && <p>Mã học viên: {tx.memberCode}</p>}
+                                        {tx.invoiceCode && <p>Biên nhận: <span data-testid="cash-invoice-code">{tx.invoiceCode}</span></p>}
+                                        {tx.paymentNote && <p>Ghi chú: {tx.paymentNote}</p>}
+                                      </TableDetails>
+                                    ) : tx.orderCode}
                                   </td>
-                                  <td className="px-4 py-3">
-                                    <p className="whitespace-nowrap font-medium text-text-primary">
-                                      {tx.memberName ?? '—'}
-                                    </p>
-                                    {tx.memberCode && (
-                                      <p className="whitespace-nowrap text-xs tabular-nums text-text-muted">
-                                        {tx.memberCode}
-                                      </p>
-                                    )}
-                                  </td>
-                                  <td className="min-w-[200px] px-4 py-3 text-text-secondary">
-                                    <p>{tx.itemDescription ?? '—'}</p>
-                                    {tx.paymentNote && (
-                                      <p className="mt-0.5 text-[11px] text-text-muted">
-                                        Ghi chú: {tx.paymentNote}
-                                      </p>
-                                    )}
-                                  </td>
-                                  <td className="whitespace-nowrap px-4 py-3 text-right font-display text-[16px] font-bold tabular-nums text-emerald-400">
+                                  <td className="whitespace-nowrap">{tx.memberName ?? '—'}</td>
+                                  <td className="min-w-36 max-w-72 wrap-anywhere">{tx.itemDescription ?? '—'}</td>
+                                  <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-text-primary">
                                     {formatVnd(tx.amountVnd)}
                                   </td>
                                   <td className="whitespace-nowrap px-4 py-3 text-right">

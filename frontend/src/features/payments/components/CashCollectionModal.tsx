@@ -236,12 +236,12 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                 variant="primary"
                 disabled={isInsufficient || isSubmitting || Boolean(blockedMessage)}
                 isLoading={isSubmitting}
-                loadingText="ĐANG XÁC NHẬN THU..."
+                loadingText="Đang xác nhận thu..."
                 onClick={() => {
                   void handleConfirmCash()
                 }}
               >
-                XÁC NHẬN THU TIỀN MẶT
+                Xác nhận thu tiền mặt
               </Button>
             </div>
           </>
@@ -262,7 +262,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                 type="button"
                 variant="primary"
                 isLoading={isDownloadingPdf}
-                loadingText="ĐANG XUẤT PDF..."
+                loadingText="Đang xuất PDF..."
                 onClick={() => {
                   void handlePrintPdf()
                 }}

@@ -1,3 +1,4 @@
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { TicketImagePicker, TicketImages } from '@/features/support/components/TicketImages'
 import type { TicketImage } from '@/features/support/types/support.types'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
@@ -306,10 +307,10 @@ function TicketCard({
                   type="button"
                   variant="secondary"
                   isLoading={isSending}
-                  loadingText="ĐANG GỬI..."
+                  loadingText="Đang gửi..."
                   onClick={onSend}
                 >
-                  GỬI PHẢN HỒI
+                  Gửi phản hồi
                 </Button>
               </div>
             </div>
@@ -642,18 +643,14 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_420px]">
         {/* Left: My Tickets List */}
         <section className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={filterTabs}>
             {STATUS_FILTERS.map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 aria-pressed={statusFilter === pill.id}
                 onClick={() => changeFilters({ status: pill.id })}
-                className={`cursor-pointer whitespace-nowrap rounded-lg border px-3.5 py-2 font-sans text-[12px] font-semibold transition-colors ${
-                  statusFilter === pill.id
-                    ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                    : 'border-white/[0.08] bg-[#121318]/90 text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                }`}
+                className={filterTab}
               >
                 {pill.label}
               </button>
@@ -989,9 +986,9 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                 fullWidth
                 disabled={reading}
                 isLoading={isCreating}
-                loadingText="ĐANG GỬI..."
+                loadingText="Đang gửi..."
               >
-                GỬI PHIẾU HỖ TRỢ
+                Gửi phiếu hỗ trợ
               </Button>
             </fieldset>
           </form>

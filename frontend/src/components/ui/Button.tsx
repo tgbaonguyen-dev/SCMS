@@ -32,6 +32,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      data-ui-button={variant}
       type={type}
       disabled={disabled || isLoading}
       className={cn(

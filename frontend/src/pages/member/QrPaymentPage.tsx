@@ -301,14 +301,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button type="button" onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}>
-                  MUA GÓI THÀNH VIÊN
+                  Mua gói thành viên
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
                   onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
                 >
-                  KHÁM PHÁ LỚP HỌC
+                  Khám phá lớp học
                 </Button>
               </div>
             </>
@@ -467,12 +467,12 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                   type="button"
                   variant="secondary"
                   isLoading={isCancelling}
-                  loadingText="ĐANG HỦY ĐƠN..."
+                  loadingText="Đang hủy đơn..."
                   onClick={() => {
                     void handleCancelOrder()
                   }}
                 >
-                  HỦY ĐƠN CHƯA THANH TOÁN
+                  Hủy đơn chưa thanh toán
                 </Button>
               </div>
             </div>
@@ -547,8 +547,8 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               }
             >
               {order.orderType === ORDER_TYPE.Membership
-                ? 'XEM GÓI CỦA TÔI'
-                : 'XEM LỊCH HỌC CỦA TÔI'}
+                ? 'Xem gói của tôi'
+                : 'Xem lịch học của tôi'}
             </Button>
             {order.invoiceId && <Button type="button" variant="secondary" onClick={async () => {
               if (!order.invoiceId) return
@@ -558,7 +558,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               } catch (err) {
                 showToast({ variant: 'error', title: 'Không tải được biên nhận', description: String(err) })
               }
-            }} data-testid="download-order-invoice">TẢI BIÊN NHẬN PDF</Button>}
+            }} data-testid="download-order-invoice">Tải biên nhận PDF</Button>}
           </div>
         </section>
       )}
@@ -618,14 +618,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                 )
               }
             >
-              TẠO ĐƠN THANH TOÁN MỚI
+              Tạo đơn thanh toán mới
             </Button>
             <Button
               type="button"
               variant="secondary"
               onClick={() => onNavigate(ROUTES.MEMBER.MEMBERSHIPS)}
             >
-              QUAY LẠI GÓI CỦA TÔI
+              Quay lại gói của tôi
             </Button>
           </div>
         </section>
@@ -684,7 +684,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               variant="primary"
               onClick={() => onNavigate(ROUTES.MEMBER.SUPPORT)}
             >
-              GỬI PHIẾU HỖ TRỢ NGAY
+              Gửi phiếu hỗ trợ ngay
             </Button>
             <Button
               type="button"
@@ -730,7 +730,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
                 )
               }
             >
-              TẠO ĐƠN MỚI
+              Tạo đơn mới
             </Button>
             <Button
               type="button"
@@ -769,7 +769,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               variant="primary"
               onClick={() => onNavigate(ROUTES.MEMBER.RECEIPTS)}
             >
-              XEM BIÊN NHẬN
+              Xem biên nhận
             </Button>
             <Button
               type="button"

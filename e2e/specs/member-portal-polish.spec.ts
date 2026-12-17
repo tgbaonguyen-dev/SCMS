@@ -139,12 +139,13 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await page.goto('/member/schedule?tab=pending')
     await expect(page.getByText('Lớp thử nghiệm')).toBeVisible()
     const detail = page.waitForRequest('**/api/orders/990001')
-    await page.getByRole('button', { name: 'THANH TOÁN QR', exact: true }).click()
+    await page.getByTestId('pending-pay-990001').click()
     await detail
     await page.goto('/member/schedule?tab=pending')
-    await page.getByRole('button', { name: 'HỦY ĐƠN', exact: true }).click()
+    await page.getByTestId('pending-cancel-990001').click()
     await expect(page.getByText('Bạn không có đơn nào đang chờ thanh toán.')).toBeVisible()
     expect(cancelled).toBe(true)
+    await page.unrouteAll({ behavior: 'wait' })
   })
 
   test('M07 offers cancellation in session details before the class starts', async ({ page, request }) => {
@@ -301,11 +302,11 @@ test.describe('Member Portal Polish (M01-M13)', () => {
   test('M13 shows height separately and only labels and values in the summary', async ({ page }) => {
     await loginViaUi(page, SEEDED_ACCOUNTS.member)
     await page.route('**/api/members/*/body-measurements', route => route.fulfill({ json: [{
-      id: 1, measuredOn: '2026-12-15', method: 'BODY_COMPOSITION', weightKg: 71.2,
+      id: 1, measuredOn: '2026-12-15', method: 'BODY_COMPOSITION', weightKg: 71.2, canEdit: false,
       heightCm: 172, bmi: 24.1, bodyFatPct: 19.3, waistHipRatio: 0.85,
       note: '[DEMO-20261215] Dữ liệu mẫu, không phải số đo thực tế.',
     }, {
-      id: 2, measuredOn: '2026-12-10', method: 'SCALE', weightKg: 71.6, note: 'Đo trước bữa sáng',
+      id: 2, measuredOn: '2026-12-10', method: 'SCALE', weightKg: 71.6, canEdit: false, note: 'Đo trước bữa sáng',
     }] }))
     await page.goto('/member/health')
     const summary = page.getByRole('region', { name: 'Chỉ số lần đo gần nhất' })
@@ -330,7 +331,6 @@ test.describe('Member Portal Polish (M01-M13)', () => {
       '% Mỡ',
       'WHR',
       'Ghi chú',
-      'Thao tác',
     ])
     const weightRowCells = table.locator('tbody tr').filter({ hasText: 'Cân nặng' }).locator('td')
     await expect(weightRowCells).toHaveText(['71.2 kg', '71.6 kg'])
@@ -519,7 +519,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await expect(classButtons.first()).toBeVisible()
     // Wait until the first selected card matches a Đang học class and Hero card has no review button
     await expect(classButtons.first()).toHaveAttribute('aria-current', 'true')
-    await expect(page.getByRole('button', { name: /XEM ĐÁNH GIÁ|ĐÁNH GIÁ LỚP/ })).toHaveCount(0)
+    await expect(page.getByTestId('member-review-class')).toHaveCount(0)
 
     const inProgressCount = await classButtons.count()
     await expect(sidebar.getByText(`${inProgressCount} lớp`, { exact: true })).toBeVisible()
@@ -546,5 +546,5 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 test('a member can review a finished class through the private detail page', async ({ page }) => {
   await loginViaUi(page, { ...SEEDED_ACCOUNTS.member, email: 'member.hung@kinetra.local' })
   await page.goto('/member/my-classes/1')
-  await expect(page.getByRole('button', { name: 'ĐÁNH GIÁ LỚP', exact: true })).toBeVisible()
+  await expect(page.getByTestId('member-review-class')).toBeVisible()
 })
