@@ -15,7 +15,7 @@ public interface IPaymentRepository
     Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,
-        string? orderType, int page, int pageSize, CancellationToken ct = default);
+        string? orderType, string? keyword, int page, int pageSize, CancellationToken ct = default);
     Task<InvoiceReadModel?> GetInvoiceAsync(int id, CancellationToken ct = default);
     Task<Invoice?> GetInvoiceForUpdateAsync(int id, CancellationToken ct = default);
     Task<IReadOnlyList<InvoiceReadModel>> GetInvoiceRevisionsAsync(int originalId, CancellationToken ct = default);

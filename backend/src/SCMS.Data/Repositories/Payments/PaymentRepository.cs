@@ -188,9 +188,15 @@ public class PaymentRepository : IPaymentRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    private static string SearchPattern(string keyword)
+    {
+        string text = keyword.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+        return $"%{text}%";
+    }
+
     public async Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,
-        string? orderType, int page, int pageSize, CancellationToken ct = default)
+        string? orderType, string? keyword, int page, int pageSize, CancellationToken ct = default)
     {
         IQueryable<Order> query = _db.Orders.AsNoTracking();
         if (memberId.HasValue)
@@ -216,6 +222,17 @@ public class PaymentRepository : IPaymentRepository
         if (orderType != null)
         {
             query = query.Where(order => order.OrderType == orderType);
+        }
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            string search = SearchPattern(keyword);
+            query = query.Where(order =>
+                EF.Functions.ILike(order.OrderCode, search) ||
+                EF.Functions.ILike(order.Member.FullName, search) ||
+                EF.Functions.ILike(order.Member.Email, search) ||
+                (order.Member.Phone != null && EF.Functions.ILike(order.Member.Phone, search)) ||
+                (order.Member.MemberProfile != null && EF.Functions.ILike(order.Member.MemberProfile.MemberCode, search)));
         }
 
         int count = await query.CountAsync(ct);
@@ -539,9 +556,11 @@ public class PaymentRepository : IPaymentRepository
 
         if (!string.IsNullOrWhiteSpace(keyword))
         {
-            string search = $"%{keyword.Trim()}%";
+            string search = SearchPattern(keyword);
             query = query.Where(invoice =>
                 EF.Functions.ILike(invoice.ReceiptNo, search) ||
+                EF.Functions.ILike(invoice.Order.OrderCode, search) ||
+                EF.Functions.ILike(invoice.PayerName, search) ||
                 EF.Functions.ILike(invoice.Order.Member.Email, search) ||
                 (invoice.Order.Member.Phone != null && EF.Functions.ILike(invoice.Order.Member.Phone, search)) ||
                 (invoice.Order.Member.MemberProfile != null &&

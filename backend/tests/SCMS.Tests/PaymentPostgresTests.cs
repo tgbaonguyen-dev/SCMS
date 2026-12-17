@@ -418,7 +418,7 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
     }
 
     [PostgresFact]
-    public async Task ReceptionistsCanHandOverOrdersAndSettleOrCancelWithPermission()
+    public async Task ReceptionistsCanHandOverAndSettleOrdersButCannotCancelMembershipOrders()
     {
         await SeedMembershipOrderAsync();
         await SeedQrAccountAsync(9780, "RECEPTIONIST");
@@ -462,7 +462,13 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         await SeedQuotaOrderAsync(9785, 9782);
         await _fixture.ExecuteAsync("update orders set created_by=9780 where id=9785");
         using var cancel = await SendAsync(HttpMethod.Post, "/api/orders/9785/cancel", colleague);
-        Assert.Equal(HttpStatusCode.NoContent, cancel.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, cancel.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, "/api/orders/9785/cancel", creator)).StatusCode);
+        using var search = await SendAsync(HttpMethod.Get, "/api/orders?keyword=dh00009785&status=PENDING&pageSize=1", colleague);
+        var result = await search.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, result.GetProperty("totalCount").GetInt32());
+        Assert.Equal(9785, Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Post, "/api/orders/9785/cancel", manager)).StatusCode);
     }
 
     private async Task SeedQrAccountAsync(int id, string role = "MEMBER")

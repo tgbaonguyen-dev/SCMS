@@ -15,7 +15,7 @@ public interface IPaymentService
     Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default);
     Task<OrderDto> GetOrderAsync(int id, CancellationToken ct = default);
     Task<PagedResult<OrderDto>> GetOrdersAsync(DateOnly? date, string? status,
-        string? orderType, int? memberId, int? page, int? pageSize, CancellationToken ct = default);
+        string? orderType, int? memberId, string? keyword, int? page, int? pageSize, CancellationToken ct = default);
     Task<PagedResult<InvoiceDto>> GetInvoicesAsync(
         DateOnly? fromDate, DateOnly? toDate, int? memberId, string? keyword, int? page, int? pageSize,
         CancellationToken ct = default);

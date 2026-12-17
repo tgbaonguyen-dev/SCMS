@@ -206,9 +206,9 @@ public class PaymentService : IPaymentService
                     throw new ForbiddenException();
                 }
             }
-            else
+            else if (_currentUser.RoleCode != RoleCodes.Manager)
             {
-                await EnsureStaffPermissionAsync("membership.sell", innerCt);
+                throw new ForbiddenException();
             }
             if (order.OrderType != OrderTypes.Membership)
             {
@@ -758,7 +758,7 @@ public class PaymentService : IPaymentService
     }
 
     public async Task<PagedResult<OrderDto>> GetOrdersAsync(DateOnly? date, string? status,
-        string? orderType, int? memberId, int? page, int? pageSize, CancellationToken ct = default)
+        string? orderType, int? memberId, string? keyword, int? page, int? pageSize, CancellationToken ct = default)
     {
         if (_currentUser.RoleCode == RoleCodes.Member)
         {
@@ -772,6 +772,11 @@ public class PaymentService : IPaymentService
         else
         {
             await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "payment.resolve", "refund.record", "receipt.print", "membership.sell"], ct);
+        }
+
+        if (keyword?.Length > 50)
+        {
+            throw new BusinessException("Từ khóa tối đa 50 ký tự.");
         }
 
         if (status != null && status is not (OrderStatuses.Pending or OrderStatuses.Paid or
@@ -790,7 +795,7 @@ public class PaymentService : IPaymentService
         DateTime? fromUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(date.Value) : null;
         DateTime? toUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(date.Value) : null;
         var (items, count) = await _payments.GetOrdersAsync(memberId, fromUtc, toUtc,
-            status, orderType, safePage, safeSize, ct);
+            status, orderType, keyword, safePage, safeSize, ct);
         return new PagedResult<OrderDto>(items.Select(OrderDto.From).ToList(), safePage, safeSize, count);
     }
 
