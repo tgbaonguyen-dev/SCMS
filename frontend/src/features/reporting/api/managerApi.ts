@@ -111,6 +111,7 @@ export async function getMembersReportApi(
       memberId: number
       memberName: string
       membershipId: number
+      hasRenewal: boolean
       endDate: string
     }>
   }>('/api/reports/members', { signal, query: { ...query } })
@@ -134,6 +135,7 @@ export async function getMembersReportApi(
       memberId: m.memberId,
       memberName: m.memberName,
       endDate: m.endDate,
+      hasRenewal: m.hasRenewal,
       daysLeft: Math.round((Date.parse(m.endDate) - Date.parse(today)) / 86400000),
     })),
   }
@@ -167,7 +169,6 @@ export async function getClassesReportApi(
     avgFillRatePct: d.averageOccupancyRate * 100,
     lowEnrollmentCount: d.classes.filter((c) => c.isLowEnrollment).length,
     missingResultSessionsCount: d.classes.reduce((n, c) => n + c.unrecordedSessions, 0),
-    missingResultSessions: [],
     classes: d.classes.map((c) => ({
       ...c,
       className: c.name,

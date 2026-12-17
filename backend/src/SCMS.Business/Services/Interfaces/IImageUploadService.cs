@@ -4,6 +4,8 @@ namespace SCMS.Business.Services.Interfaces;
 
 public interface IImageUploadService
 {
+    bool RoomImageExists(string fileName);
+
     Task<UploadedImageDto> SaveImageAsync(
         Stream fileStream,
         string originalFileName,

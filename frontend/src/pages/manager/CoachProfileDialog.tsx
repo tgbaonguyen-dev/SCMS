@@ -216,7 +216,7 @@ export function CoachProfileDialog({ userId, onClose }: { userId: number; onClos
                 </div>
               ) : reviewSummary === null ? (
                 'Chưa tải được điểm đánh giá.'
-              ) : (reviewSummary.meetsMinReviews ?? isCoachRatingAuthorized(reviewSummary)) && reviewSummary.avgCoachRating != null ? (
+              ) : isCoachRatingAuthorized(reviewSummary) && reviewSummary.avgCoachRating != null ? (
                 `Điểm đánh giá trung bình: ${formatRatingVi(reviewSummary.avgCoachRating)} / 5,0 (${reviewSummary.reviewCount} lượt đánh giá ẩn danh)`
               ) : (
                 RATING_UNAVAILABLE_TEXT

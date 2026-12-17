@@ -739,13 +739,13 @@ public class TrainingCoreService : ITrainingCoreService
 
     private void EnsureCoachOwnsSession(Session session)
     {
-        if (_currentUser.RoleCode != RoleCodes.Coach)
+        if (_currentUser.RoleCode == RoleCodes.Manager)
         {
             return;
         }
 
-        bool isAssignedCoach = session.CoachId == _currentUser.UserId
-            || session.Class.CoachId == _currentUser.UserId;
+        bool isAssignedCoach = _currentUser.RoleCode == RoleCodes.Coach
+            && (session.CoachId == _currentUser.UserId || session.Class.CoachId == _currentUser.UserId);
         if (!isAssignedCoach)
         {
             throw new ForbiddenException("Bạn chỉ có quyền điểm danh và ghi kết quả cho buổi học mình phụ trách.");

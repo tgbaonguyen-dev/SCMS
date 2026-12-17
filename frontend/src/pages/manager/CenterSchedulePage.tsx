@@ -1,5 +1,5 @@
 import { DatePicker } from '@/components/ui/DatePicker'
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementHeading } from '@/components/management/ManagementTable'
@@ -27,7 +27,11 @@ type View = 'room' | 'coach'
 
 export function CenterSchedulePage() {
   const { showToast } = useToast()
-  const [weekStart, setWeekStart] = useState(() => startOfWeekIso(todayIsoVn()))
+  const [target] = useState(() => new URLSearchParams(window.location.search))
+  const [weekStart, setWeekStart] = useState(() => {
+    const day = target.get('day')
+    return startOfWeekIso(day && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) ? day : todayIsoVn())
+  })
   const [view, setView] = useState<View>('room')
   const [resourceId, setResourceId] = useState('')
   const [jump, setJump] = useState('')
@@ -58,6 +62,15 @@ export function CenterSchedulePage() {
   const roomList = rooms.resource.status === 'ready' ? rooms.resource.data : undefined
   const coachList = coaches.resource.status === 'ready' ? coaches.resource.data : undefined
   const sessions = resource.status === 'ready' ? resource.data : undefined
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!sessions || opened.current) return
+    const session = sessions.find(s => s.id === Number(target.get('sessionId')) && s.classId === Number(target.get('classId')))
+    if (session) {
+      opened.current = true
+      dialog.openIfIdle({ classId: session.classId, sessionId: session.id })
+    }
+  }, [dialog, sessions, target])
   const filterError = rooms.resource.status === 'error' ? rooms.resource.message
     : coaches.resource.status === 'error' ? coaches.resource.message : undefined
   const today = todayIsoVn()

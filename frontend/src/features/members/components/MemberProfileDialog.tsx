@@ -28,6 +28,7 @@ import {
   type MemberBodyMeasurement,
 } from '../api/memberManagementApi'
 import { MemberProfileForm, type MemberProfileFields } from './MemberProfileForm'
+import { formatDateVn, formatTimeVn } from '@/utils/date'
 
 export interface MemberDirectoryEntry {
   id: number
@@ -53,13 +54,6 @@ const tabs = [
 ] as const
 type Tab = (typeof tabs)[number]['value']
 
-const dateFormat = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
-})
-const timeFormat = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
-})
-
 function MemberCheckIns({ memberId }: { memberId: number }) {
   const [page, setPage] = useState(1)
   const load = useCallback((signal: AbortSignal) => listMemberCheckIns(memberId, page, signal), [memberId, page])
@@ -75,8 +69,8 @@ function MemberCheckIns({ memberId }: { memberId: number }) {
     >
       {data?.items.length ? data.items.map((item, index) => (
         <tr key={`${page}:${index}`} className={managementRow}>
-          <td className={managementCell}>{dateFormat.format(new Date(item.checkedInAt))}</td>
-          <td className={managementCell}>{timeFormat.format(new Date(item.checkedInAt))}</td>
+          <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(item.checkedInAt)}</td>
+          <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatTimeVn(item.checkedInAt)}</td>
           <td className={managementCell}>{item.recordedByName}</td>
         </tr>
       )) : (
@@ -221,8 +215,8 @@ function MemberHealth({
                     className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#161822]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[12px]">
-                      <span className="font-display font-bold tabular-nums text-text-primary">
-                        {dateFormat.format(new Date(item.measuredOn))}
+                      <span className="whitespace-nowrap font-sans font-semibold tabular-nums text-text-primary">
+                        {formatDateVn(item.measuredOn)}
                       </span>
                       {item.method && (
                         <span className="text-text-muted">
@@ -405,7 +399,7 @@ export function MemberProfileDialog({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.08] bg-[#181b25] px-4 py-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-brand-orange">
+            <span className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-brand-orange">
               {member.memberCode}
             </span>
             <span className="min-w-0 break-words text-text-secondary">{displayEmail}</span>

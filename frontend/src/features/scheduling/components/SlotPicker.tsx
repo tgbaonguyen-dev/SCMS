@@ -284,7 +284,7 @@ export function SlotPicker({
                           {state.kind === 'available' && !selected && (
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
                           )}
-                          <span className="truncate">{label}</span>
+                          <span className="whitespace-normal wrap-anywhere">{label}</span>
                         </button>
                       )
                     })}

@@ -19,7 +19,7 @@ public sealed record AttendanceReportRow(int ClassId, string ClassName, string S
 public sealed record MemberDailyRow(DateTime At);
 
 public sealed record ExpiringMembershipRow(int MembershipId, int MemberId, string MemberName,
-    DateOnly EndDate);
+    DateOnly EndDate, bool HasRenewal);
 
 public sealed record OwnCashRow(int PaymentId, int OrderId, string OrderCode, long Amount, DateTime ReceivedAt,
     string? MemberName = null, string? MemberCode = null, string? ItemDescription = null,

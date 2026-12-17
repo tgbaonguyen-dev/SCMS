@@ -1,5 +1,7 @@
 using System.Globalization;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Common.Time;
 
@@ -93,5 +95,17 @@ public static class ScheduleTimeHelper
             DateTimeKind.Local => dt.ToUniversalTime(),
             _ => DateTime.SpecifyKind(dt, DateTimeKind.Utc)
         };
+    }
+
+    public static DateTime? GetFirstActiveSessionStart(IEnumerable<Session> sessions)
+    {
+        return sessions.Where(s => s.Status != SessionStatuses.Cancelled)
+            .Min(s => (DateTime?)s.StartsAt);
+    }
+
+    public static DateTime ReviewDeadline(Class courseClass, int days)
+    {
+        DateTime end = courseClass.FinishedAt ?? VietnamDayEndExclusiveUtc(courseClass.EndDate);
+        return end.AddDays(days);
     }
 }

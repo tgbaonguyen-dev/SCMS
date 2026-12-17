@@ -9,14 +9,17 @@ public class PublicSportDto
     public string? Description { get; init; }
     public string? ImageUrl { get; init; }
 
-    public static PublicSportDto From(Sport s)
+    public int OpenClassCount { get; init; }
+
+    public static PublicSportDto From(Sport s, int openClassCount)
     {
         return new PublicSportDto
         {
             Id = s.Id,
             Name = s.Name,
             Description = s.Description,
-            ImageUrl = s.ImageUrl
+            ImageUrl = s.ImageUrl,
+            OpenClassCount = openClassCount
         };
     }
 }

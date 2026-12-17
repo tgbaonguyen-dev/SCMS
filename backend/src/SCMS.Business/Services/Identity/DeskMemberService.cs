@@ -2,6 +2,7 @@ using System.Text.Json;
 using SCMS.Business.Common.Auth;
 using SCMS.Business.Common.Exceptions;
 using SCMS.Business.Common.Pagination;
+using SCMS.Business.Common.Time;
 using SCMS.Data.Common;
 using SCMS.Data.Repositories.Identity;
 using SCMS.Domain.Entities;
@@ -115,7 +116,12 @@ public sealed class DeskMemberService
         bool canViewInjury = isManager;
         bool canViewHealth = isManager || await _permissions.HasPermissionAsync("health.view", ct);
 
-        return ToDetailDto(detail, canViewInjury, canViewHealth);
+        var settings = await _accounts.GetSettingsAsync(ct);
+        int hours = int.TryParse(settings.GetValueOrDefault("policy.member_cancel_refund_hours"), out int value) ? value : 24;
+        int cap = int.TryParse(settings.GetValueOrDefault("membership.max_remaining_days"), out int limit) ? limit : 180;
+        DateOnly today = ScheduleTimeHelper.TodayVietnam();
+        int remaining = detail.MembershipEndDate is DateOnly end ? Math.Max(0, end.DayNumber - today.DayNumber + 1) : 0;
+        return ToDetailDto(detail, canViewInjury, canViewHealth, hours, Math.Max(0, cap - remaining));
     }
 
     public async Task<ManagedMemberDetailDto> UpdateAsync(
@@ -286,7 +292,7 @@ public sealed class DeskMemberService
         return user;
     }
 
-    private static ManagedMemberDetailDto ToDetailDto(MemberDetailRow row, bool canViewInjury, bool canViewHealth)
+    private static ManagedMemberDetailDto ToDetailDto(MemberDetailRow row, bool canViewInjury, bool canViewHealth, int refundHours, int maxPurchaseDays)
     {
         List<bool?>? healthDeclaration = null;
         if (canViewHealth && !string.IsNullOrWhiteSpace(row.HealthAnswers))
@@ -317,7 +323,9 @@ public sealed class DeskMemberService
             row.MembershipStatus,
             row.MembershipEndDate,
             row.ActiveClasses.Count,
-            row.ActiveClasses.Select(c => new ManagedMemberActiveClassDto(c.Id, c.Name)).ToList(),
+            row.ActiveClasses.Select(c => new ManagedMemberActiveClassDto(c.Id, c.Name, c.EnrollmentId,
+                c.FirstStart, c.PaidClass ? c.FirstStart?.AddHours(-refundHours) : null)).ToList(),
+            maxPurchaseDays,
             row.CurrentMembershipId);
     }
 

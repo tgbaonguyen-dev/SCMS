@@ -75,6 +75,9 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
     await page.goto('/manager/members')
     await expect(page.getByRole('searchbox', { name: 'Tìm thành viên' })).toBeVisible()
 
+    const searchField = page.getByLabel('Tìm thành viên', { exact: true })
+    await searchField.fill(SEEDED_ACCOUNTS.member.email)
+    await searchField.press('Enter')
     const memberRow = page.getByTestId('member-9')
     await expect(memberRow).toBeVisible()
 

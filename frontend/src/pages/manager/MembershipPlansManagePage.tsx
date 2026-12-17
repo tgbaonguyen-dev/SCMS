@@ -73,10 +73,6 @@ export function MembershipPlansManagePage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((plan, index) => {
             const safePrice = Number.isSafeInteger(plan.price)
-            const perDayCost = safePrice
-              ? Math.round(plan.price / Math.max(1, plan.durationDays))
-              : null
-
             return (
               <motion.article
                 key={plan.id}
@@ -85,13 +81,6 @@ export function MembershipPlansManagePage() {
                 transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.24) }}
                 className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md transition-colors hover:border-white/[0.16]"
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-1 right-3 select-none font-display text-[56px] font-bold leading-none tabular-nums text-white/[0.04]"
-                >
-                  {plan.durationDays}D
-                </span>
-
                 <div className="relative flex flex-1 flex-col gap-4 p-5">
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="min-w-0 break-words font-display text-[17px] font-bold uppercase text-text-primary">
@@ -135,11 +124,6 @@ export function MembershipPlansManagePage() {
                     <p className="truncate font-display text-[24px] font-bold leading-tight tabular-nums text-brand-orange">
                       {safePrice ? formatVnd(plan.price) : 'Giá vượt phạm vi hiển thị'}
                     </p>
-                    {perDayCost !== null && (
-                      <p className="mt-0.5 font-sans text-[11.5px] tabular-nums text-text-muted">
-                        ~{formatVnd(perDayCost)}/ngày
-                      </p>
-                    )}
                   </div>
 
                   <div className="shrink-0">
@@ -179,7 +163,7 @@ export function MembershipPlansManagePage() {
             )
           })}
         </div>
-        {(page > 1 || data.totalCount > 0) &&
+        {(page > 1 || data.totalCount > MANAGEMENT_PAGE_SIZE) &&
           <ManagementPagination page={page} totalCount={data.totalCount} onPage={setPage} />}
       </>}
       {action &&

@@ -1,0 +1,188 @@
+/* Keep printed receipts and the other staff portals independent. */
+@media screen {
+  /* Dialogs are mounted outside the dashboard by Base UI. */
+  body:has(main:is([data-portal="member"], [data-portal="reception"])) {
+    & :is(main, [role="dialog"], [role="alertdialog"]) button:not([role="combobox"], table *, .table-pagination *) {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: normal;
+      text-transform: none;
+      text-decoration: none;
+    }
+
+    & :is(main, [role="dialog"], [role="alertdialog"]) button[data-ui-button]:not(.table-pagination *) {
+      min-height: 40px;
+      padding: 9px 16px;
+      border-radius: 7px;
+      line-height: 20px;
+      white-space: normal;
+      max-width: 100%;
+    }
+
+    & :is(main, [role="dialog"], [role="alertdialog"]) button:focus-visible {
+      outline: 2px solid var(--color-brand-orange);
+      outline-offset: 2px;
+    }
+  }
+
+  main:is([data-portal="member"], [data-portal="reception"]) {
+    --font-display: var(--font-sans);
+    --font-mono: var(--font-sans);
+
+    & :is(table, .table-pagination) {
+      font: 400 13px/20px var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+
+    & :is(table, .table-pagination) :not(svg, svg *, .sr-only) {
+      font: inherit;
+      font-variant-numeric: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+    }
+
+    & .portal-filters > label {
+      display: grid;
+      min-width: 0;
+      gap: 6px;
+      font: 400 12px/16px var(--font-sans);
+      color: var(--color-text-secondary);
+    }
+
+    & .portal-filters :is(input[type="search"], [role="combobox"], label > span:has(> input)),
+    & select {
+      min-height: 40px;
+      border-radius: 7px;
+      background-color: #0b0d12;
+      color: var(--color-text-primary);
+      font: 400 13px/20px var(--font-sans);
+    }
+
+    & .portal-filters .portal-search > span {
+      background: transparent;
+    }
+
+    & .portal-tabs > button {
+      min-height: 36px;
+    }
+
+    & .table-pagination button {
+      min-height: 36px;
+      padding: 6px 8px;
+      border-radius: 7px;
+    }
+
+    @media (width < 640px) {
+      & .table-pagination {
+        justify-content: center;
+        padding-inline: 4px;
+      }
+
+      & .table-pagination > span {
+        width: 100%;
+        text-align: center;
+      }
+
+      & .table-pagination > div {
+        flex-wrap: nowrap;
+        gap: 2px;
+      }
+    }
+
+    & table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--color-bg-surface);
+      text-align: left;
+      color: var(--color-text-primary);
+    }
+
+    & table :is(th, td) {
+      padding: 11px 16px;
+      vertical-align: middle;
+    }
+
+    & table thead th {
+      background: var(--color-bg-elevated);
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+    }
+
+    & table tbody tr {
+      border-top: 1px solid var(--color-border-divider);
+      color: var(--color-text-primary);
+    }
+
+    & table tbody tr:hover {
+      background: rgb(255 255 255 / 3%);
+    }
+
+    & table tbody th {
+      color: inherit;
+    }
+
+    & table .sticky {
+      background-color: var(--color-bg-surface);
+    }
+
+    & table :is(.text-brand-orange, .text-emerald-400, .text-rose-400, .text-rose-300, .text-amber-400):not(button),
+    & table [data-status-dot] {
+      color: var(--color-text-primary);
+    }
+
+    & table .text-text-muted {
+      color: #aaa;
+    }
+
+    & table :is(button, a, summary),
+    & table :is(button, a, summary) * {
+      text-decoration: none;
+      border-radius: 4px;
+    }
+
+    & table :is(button:enabled, a, summary):hover,
+    & table button[aria-current="true"] {
+      color: var(--color-brand-orange);
+      background-color: rgb(255 128 0 / 8%);
+    }
+
+    & table :is(button, a, summary):focus-visible {
+      outline: 2px solid var(--color-brand-orange);
+      outline-offset: 2px;
+    }
+
+    & table .report-number {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    & table .report-fill {
+      justify-content: flex-end;
+    }
+
+    @media (width < 768px) {
+      & table.member-receipts :is(th, td) {
+        padding-inline: 7px;
+      }
+
+      & table.pin-code tr > :first-child:not([colspan]) {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: var(--color-bg-surface);
+        box-shadow: 1px 0 var(--color-border-divider);
+      }
+
+      & table.pin-code thead tr > th:first-child:not([colspan]) {
+        background-color: var(--color-bg-elevated);
+      }
+
+      & table :is(th, td) {
+        padding: 10px 12px;
+      }
+    }
+  }
+}

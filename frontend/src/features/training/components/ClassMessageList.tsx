@@ -13,7 +13,8 @@ export function ClassMessageList({ messages, totalCount }: { messages: BackendCo
               <p className="text-xs text-text-muted">
                 {[
                   formatDateTimeVn(message.sentAt),
-                  message.isClassWide ? 'Cả lớp' : 'Học viên được chọn',
+                  message.isClassWide ? 'Cả lớp' : message.recipientNames.join(', '),
+                  `Đã đọc ${message.readCount}/${message.totalRecipients}`,
                   message.isHomework
                     ? `Bài tập${message.dueDate ? ` · hạn ${formatDateVn(message.dueDate)}` : ''}`
                     : undefined,

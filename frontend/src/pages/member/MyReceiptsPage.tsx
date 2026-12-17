@@ -1,7 +1,10 @@
+import { PortalSearchField, filterPanel, filterRow, filterDivider, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { normalizeSearch } from '@/utils/normalizeSearch'
 import { listAll } from '@/features/catalog/api/catalogApi'
 import { ManagementPagination } from '@/components/management/ManagementTable'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Check, Copy } from 'lucide-react'
 import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -22,8 +25,26 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
-import { formatDateVn } from '@/utils/date'
+import { formatDateVn, todayIsoVn } from '@/utils/date'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { Select } from '@/components/ui/Select'
+
+type ReceiptSortKey =
+  | 'date_desc'
+  | 'date_asc'
+  | 'amount_desc'
+  | 'amount_asc'
+  | 'code_asc'
+  | 'code_desc'
+
+const RECEIPT_SORT_OPTIONS: readonly { key: ReceiptSortKey; label: string }[] = [
+  { key: 'date_desc', label: 'Ngày phát hành: Mới nhất' },
+  { key: 'date_asc', label: 'Ngày phát hành: Cũ nhất' },
+  { key: 'amount_desc', label: 'Số tiền: Cao → Thấp' },
+  { key: 'amount_asc', label: 'Số tiền: Thấp → Cao' },
+  { key: 'code_asc', label: 'Mã biên nhận: A → Z' },
+  { key: 'code_desc', label: 'Mã biên nhận: Z → A' },
+]
 
 export interface MyReceiptsPageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -31,16 +52,16 @@ export interface MyReceiptsPageProps {
 }
 
 function getReceiptStatusMeta(status: ReceiptRecord['status']): {
-  tone: 'success' | 'warning' | 'danger'
+  tone: 'warning' | 'danger'
   label: string
-} {
+} | null {
   switch (status) {
     case RECEIPT_STATUS.Adjusted:
       return { tone: 'warning', label: 'Đã điều chỉnh' }
     case RECEIPT_STATUS.Voided:
       return { tone: 'danger', label: 'Đã hủy' }
     default:
-      return { tone: 'success', label: 'Đã phát hành' }
+      return null
   }
 }
 
@@ -60,10 +81,11 @@ function methodLabel(method: ReceiptRecord['paymentMethod']) {
 function buildPrintableA5Html(receipt: ReceiptRecord): string {
   const paymentLabel = methodLabel(receipt.paymentMethod)
   const statusMeta = getReceiptStatusMeta(receipt.status)
+  const statusSuffix = statusMeta ? ` · Trạng thái: ${escapeHtml(statusMeta.label)}` : ''
   const noteRow = receipt.note
     ? `<tr><th>Ghi chú</th><td>${escapeHtml(receipt.note)}</td></tr>`
     : ''
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử · Trạng thái: ${escapeHtml(statusMeta.label)}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử${statusSuffix}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
 }
 
 /**
@@ -85,9 +107,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   const [toDate, setToDate] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [methodFilter, setMethodFilter] = useState<'all' | 'VietQR' | 'Cash'>('all')
+  const [sortKey, setSortKey] = useState<ReceiptSortKey>('date_desc')
+  const [copiedReceiptId, setCopiedReceiptId] = useState<string | null>(null)
 
-  // The invoice API filters by date only. Search and method must cover every matching page.
-  const localFilter = searchQuery.trim() !== '' || methodFilter !== 'all'
+  // The invoice API filters by date only. Search, method, and custom sort must cover every matching page.
+  const localFilter = searchQuery.trim() !== '' || methodFilter !== 'all' || sortKey !== 'date_desc'
   const apiPage = localFilter ? 1 : page
   const receipts = useMockPayments ? mockReceipts : apiReceipts
   const [requestedReceiptId, setSelectedReceiptId] = useState<string | null>(
@@ -142,27 +166,47 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
   }, [loadInvoices, useMockPayments])
 
   const filteredReceipts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return receipts.filter((r) => {
-      if (fromDate && r.issuedAtIso.slice(0, 10) < fromDate) return false
-      if (toDate && r.issuedAtIso.slice(0, 10) > toDate) return false
+    const q = normalizeSearch(searchQuery)
+    const filtered = receipts.filter((r) => {
+      if (fromDate || toDate) {
+        const date = todayIsoVn(new Date(r.issuedAtIso))
+        if ((fromDate && date < fromDate) || (toDate && date > toDate)) return false
+      }
       if (methodFilter !== 'all' && r.paymentMethod !== methodFilter) return false
       if (
         q &&
         !r.receiptCode.toLowerCase().includes(q) &&
         !r.orderCode.toLowerCase().includes(q) &&
-        !r.itemDescription.toLowerCase().includes(q)
+        !normalizeSearch(r.itemDescription).includes(q)
       ) {
         return false
       }
       return true
     })
-  }, [fromDate, methodFilter, receipts, searchQuery, toDate])
+    return [...filtered].sort((a, b) => {
+      switch (sortKey) {
+        case 'date_asc':
+          return a.issuedAtIso.localeCompare(b.issuedAtIso) || a.receiptCode.localeCompare(b.receiptCode)
+        case 'amount_desc':
+          return b.amountVnd - a.amountVnd || b.issuedAtIso.localeCompare(a.issuedAtIso)
+        case 'amount_asc':
+          return a.amountVnd - b.amountVnd || b.issuedAtIso.localeCompare(a.issuedAtIso)
+        case 'code_asc':
+          return a.receiptCode.localeCompare(b.receiptCode)
+        case 'code_desc':
+          return b.receiptCode.localeCompare(a.receiptCode)
+        case 'date_desc':
+        default:
+          return b.issuedAtIso.localeCompare(a.issuedAtIso) || b.receiptCode.localeCompare(a.receiptCode)
+      }
+    })
+  }, [fromDate, methodFilter, receipts, searchQuery, sortKey, toDate])
 
   const localPaging = useMockPayments || localFilter
   const visibleReceipts = localPaging
     ? filteredReceipts.slice((page - 1) * MANAGEMENT_PAGE_SIZE, page * MANAGEMENT_PAGE_SIZE)
     : filteredReceipts
+  const hasRevisions = visibleReceipts.some(receipt => receipt.status !== RECEIPT_STATUS.Issued)
   const activeRow = visibleReceipts.find((row) => row.id === requestedReceiptId) ?? visibleReceipts[0]
   const selectedReceiptId = activeRow?.id
   const selectedReceipt = selectedDetail?.id === selectedReceiptId ? selectedDetail : activeRow
@@ -248,6 +292,22 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
     }
   }
 
+  const handleCopyReceiptCode = (receipt: ReceiptRecord) => {
+    if (!navigator.clipboard) {
+      showToast({ variant: 'error', title: 'Trình duyệt chưa hỗ trợ sao chép mã. Hãy chọn mã và sao chép thủ công.' })
+      return
+    }
+    void navigator.clipboard
+      .writeText(receipt.receiptCode)
+      .then(() => {
+        setCopiedReceiptId(receipt.id)
+        window.setTimeout(() => {
+          setCopiedReceiptId((prev) => (prev === receipt.id ? null : prev))
+        }, 1600)
+      })
+      .catch(() => showToast({ variant: 'error', title: 'Không sao chép được mã. Hãy kiểm tra quyền truy cập bộ nhớ tạm.' }))
+  }
+
   return (
     <MemberPortalLayout
       activeNav="receipts"
@@ -256,69 +316,51 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* Search & Date Range Filter Row */}
-      <section className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setPage(1)
-            }}
-            placeholder="Tìm mã biên nhận (BN2026-...), mã đơn hoặc tên gói/lớp..."
-            className="h-[40px] w-full rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none min-w-0 sm:flex-[1_1_360px]"
-          />
-
-          <div className="flex w-full flex-wrap items-end gap-2.5 sm:w-auto">
-            <label className="flex min-w-0 flex-[1_1_144px] flex-col gap-1 font-sans text-[11px] text-text-muted sm:flex-none">
-              <span>Từ ngày</span>
-              <DatePicker
-                value={fromDate}
-                onChange={(e) => {
-                  setFromDate(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[38px] w-full rounded-lg sm:w-[158px] border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-              />
-            </label>
-            <label className="flex min-w-0 flex-[1_1_144px] flex-col gap-1 font-sans text-[11px] text-text-muted sm:flex-none">
-              <span>Đến ngày</span>
-              <DatePicker
-                value={toDate}
-                onChange={(e) => {
-                  setToDate(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[38px] w-full rounded-lg sm:w-[158px] border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-              />
-            </label>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'VietQR', label: 'VietQR' },
-                  { id: 'Cash', label: 'Tiền mặt' },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setMethodFilter(item.id)
-                    setPage(1)
-                  }}
-                  className={`h-[38px] cursor-pointer whitespace-nowrap rounded-lg border px-3 font-sans text-[12px] font-semibold transition-colors ${
-                    methodFilter === item.id
-                      ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                      : 'border-white/[0.08] bg-[#121318]/90 text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+      <section className={filterPanel}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className={filterTabs} role="group" aria-label="Phương thức thanh toán">
+            {([
+              { id: 'all', label: 'Tất cả' },
+              { id: 'VietQR', label: 'VietQR' },
+              { id: 'Cash', label: 'Tiền mặt' },
+            ] as const).map(item => (
+              <button key={item.id} type="button" className={filterTab} aria-pressed={methodFilter === item.id}
+                onClick={() => { setMethodFilter(item.id); setPage(1) }}>
+                {item.label}
+              </button>
+            ))}
           </div>
+          <span className="text-[13px] tabular-nums text-text-secondary">{resultCount} biên nhận</span>
+        </div>
+        <div className={`${filterRow} ${filterDivider}`}>
+          <PortalSearchField label="Tìm biên nhận" data-testid="receipt-search"
+            placeholder="Tìm mã biên nhận, mã đơn hoặc tên gói/lớp"
+            value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setPage(1) }} />
+          <label>
+            <span>Từ ngày</span>
+            <DatePicker value={fromDate} onChange={e => { setFromDate(e.target.value); setPage(1) }} />
+          </label>
+          <label>
+            <span>Đến ngày</span>
+            <DatePicker value={toDate} onChange={e => { setToDate(e.target.value); setPage(1) }} />
+          </label>
+          <label>
+            <span>Sắp xếp</span>
+            <Select aria-label="Sắp xếp biên nhận" value={sortKey} className="min-w-[205px]"
+              onChange={e => { setSortKey(e.target.value as ReceiptSortKey); setPage(1) }}>
+              {RECEIPT_SORT_OPTIONS.map(opt => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
+            </Select>
+          </label>
+          {localFilter || fromDate || toDate ? (
+            <Button variant="secondary" data-testid="receipt-reset" onClick={() => {
+              setSearchQuery('')
+              setFromDate('')
+              setToDate('')
+              setMethodFilter('all')
+              setSortKey('date_desc')
+              setPage(1)
+            }}>Xóa bộ lọc</Button>
+          ) : null}
         </div>
       </section>
 
@@ -326,13 +368,13 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         <InlineBanner variant="error" title="Không tải được biên nhận" description={errorMsg} />
       )}
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_410px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Receipts List Table */}
         <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.34, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+          className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90"
         >
           {isLoading ? (
             <ListRowsSkeleton rows={4} label="Đang tải danh sách biên nhận..." />
@@ -341,80 +383,53 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               Chưa có biên nhận thanh toán nào phù hợp.
             </p>
           ) : (
-            <div className="flex flex-col divide-y divide-white/[0.07]">
-              {visibleReceipts.map((receipt) => {
-                const statusMeta = getReceiptStatusMeta(receipt.status)
-                const isSelected = selectedReceipt?.id === receipt.id
-                return (
-                  <div
-                    key={receipt.id}
-                    onClick={() => setSelectedReceiptId(receipt.id)}
-                    className={`flex cursor-pointer flex-col justify-between gap-3 rounded-lg px-3 py-3.5 transition-colors lg:flex-row lg:items-center ${
-                      isSelected
-                        ? 'bg-brand-orange/[0.08] ring-1 ring-inset ring-brand-orange/25'
-                        : 'hover:bg-white/[0.03]'
-                    }`}
-                  >
-                    <div className="flex flex-col gap-1 lg:w-[165px] lg:shrink-0">
-                      <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-orange">
-                        #{receipt.receiptCode}
-                      </span>
-                      <StatusDot
-                        tone={statusMeta.tone}
-                        label={statusMeta.label}
-                        className="whitespace-nowrap"
-                        textClassName="text-text-muted text-[11px]"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="font-sans text-[14px] font-medium text-text-primary">
-                        {receipt.itemDescription}
-                      </p>
-                      <p className="font-sans text-[12px] text-text-muted">
-                        Đơn <span className="whitespace-nowrap font-mono">{receipt.orderCode}</span> · Ngày{' '}
-                        <span className="whitespace-nowrap tabular-nums">{formatDateVn(receipt.issuedAtIso)}</span>
-                      </p>
-                      {receipt.note ? (
-                        <p className="mt-0.5 font-sans text-[11px] text-status-warning">
-                          Ghi chú: {receipt.note}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="flex shrink-0 items-center justify-between gap-3.5 lg:justify-end">
-                      <div className="text-left lg:text-right">
-                        <p
-                          className={`whitespace-nowrap font-display text-[17px] font-bold tabular-nums ${
-                            receipt.status === RECEIPT_STATUS.Voided
-                              ? 'text-text-muted line-through'
-                              : 'text-text-primary'
-                          }`}
-                        >
+            <div className="overflow-x-auto">
+              <table className="pin-code member-receipts" aria-label="Biên nhận của tôi">
+                <thead>
+                  <tr>
+                    <th>Mã biên nhận</th>
+                    <th>Ngày lập</th>
+                    <th className="max-sm:hidden">Nội dung</th>
+                    <th className="text-right">Số tiền</th>
+                    {hasRevisions && <th>Trạng thái</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleReceipts.map(receipt => {
+                    const status = getReceiptStatusMeta(receipt.status)
+                    const selected = selectedReceiptId === receipt.id
+                    return (
+                      <tr key={receipt.id} className={selected ? 'bg-white/[0.06]' : undefined}>
+                        <th scope="row" className="whitespace-nowrap">
+                          <button
+                            type="button"
+                            data-testid={`receipt-${receipt.id}`}
+                            aria-current={selected}
+                            aria-controls="receipt-preview"
+                            className="cursor-pointer"
+                            onClick={() => {
+                              setSelectedReceiptId(receipt.id)
+                              if (window.matchMedia('(width < 80rem)').matches) {
+                                document.getElementById('receipt-preview')?.scrollIntoView({ block: 'start' })
+                              }
+                            }}
+                          >
+                            {receipt.receiptCode}
+                          </button>
+                        </th>
+                        <td className="whitespace-nowrap">{formatDateVn(receipt.issuedAtIso)}</td>
+                        <td className="min-w-32 wrap-anywhere max-sm:hidden">{receipt.itemDescription}</td>
+                        <td data-testid="receipt-amount" className="whitespace-nowrap text-right font-medium">
                           {formatVnd(receipt.amountVnd)}
-                        </p>
-                        <p className="whitespace-nowrap font-sans text-[12px] text-text-secondary">
-                          {methodLabel(receipt.paymentMethod)}
-                        </p>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        isLoading={downloadingId === receipt.id}
-                        loadingText="ĐANG TẢI..."
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedReceiptId(receipt.id)
-                          void handleDownloadPdf(receipt)
-                        }}
-                      >
-                        TẢI PDF
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
+                        </td>
+                        {hasRevisions && (
+                          <td>{status ? <StatusDot tone={status.tone} label={status.label} /> : 'Bản gốc'}</td>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
 
@@ -425,10 +440,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
 
         {/* Interactive Digital Receipt Card Preview Panel (UC38) */}
         <motion.aside
+          id="receipt-preview"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.34, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="sticky top-6"
+          className="min-w-0 scroll-mt-20 xl:sticky xl:top-6"
         >
           <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6">
             <div className="flex flex-col gap-4">
@@ -436,7 +452,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                 <span className="whitespace-nowrap font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
                   Biên nhận điện tử · A5
                 </span>
-                <span className="whitespace-nowrap font-sans text-[11px] text-text-muted">
+                <span className="whitespace-nowrap font-sans text-xs text-text-muted">
                   {isLoadingDetail ? 'Đang tải chi tiết...' : 'Kinetra Sports Center'}
                 </span>
               </div>
@@ -446,20 +462,40 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                   <div className="rounded-xl border border-white/[0.08] bg-[#121318]/90 p-5">
                     {/* Top: Receipt Code + Status */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[13px] font-semibold text-brand-orange">
-                        #{selectedReceipt.receiptCode}
-                      </span>
-                      <StatusDot
-                        tone={getReceiptStatusMeta(selectedReceipt.status).tone}
-                        label={getReceiptStatusMeta(selectedReceipt.status).label}
-                        className="whitespace-nowrap"
-                        textClassName="text-[11px] text-text-secondary"
-                      />
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
+                          #{selectedReceipt.receiptCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyReceiptCode(selectedReceipt)}
+                          aria-label="Sao chép mã biên nhận"
+                          title="Sao chép mã biên nhận"
+                          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-white/[0.08] bg-white/[0.03] text-text-muted transition-colors hover:border-brand-orange/40 hover:text-text-primary"
+                        >
+                          {copiedReceiptId === selectedReceipt.id ? (
+                            <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      {(() => {
+                        const selectedStatusMeta = getReceiptStatusMeta(selectedReceipt.status)
+                        return selectedStatusMeta ? (
+                          <StatusDot
+                            tone={selectedStatusMeta.tone}
+                            label={selectedStatusMeta.label}
+                            className="whitespace-nowrap"
+                            textClassName="text-[11px] text-text-secondary"
+                          />
+                        ) : null
+                      })()}
                     </div>
 
                     {selectedReceipt.status !== RECEIPT_STATUS.Issued && (
                       <div
-                        className={`mt-3 rounded-lg border px-3 py-2 text-center font-sans text-[11px] font-semibold uppercase tracking-[0.36px] ${
+                        className={`mt-3 rounded-lg border px-3 py-2 text-center font-sans text-xs font-semibold uppercase tracking-[0.36px] ${
                           selectedReceipt.status === RECEIPT_STATUS.Voided
                             ? 'border-status-danger/40 bg-status-danger/10 text-status-danger'
                             : 'border-status-warning/40 bg-status-warning/10 text-status-warning'
@@ -473,7 +509,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
 
                     {/* Hero VND Amount + Order Code Pill */}
                     <div className="mt-4 flex flex-col items-start gap-2">
-                      <span className="font-sans text-[11px] font-medium uppercase tracking-[0.48px] text-text-muted">
+                      <span className="font-sans text-xs font-medium uppercase tracking-[0.48px] text-text-muted">
                         Tổng số tiền thanh toán
                       </span>
                       <p
@@ -486,10 +522,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                         <AnimatedVnd value={selectedReceipt.amountVnd} />
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#0b0d12] px-2.5 py-1 font-mono text-[11px] font-semibold text-text-secondary">
-                          Đơn #{selectedReceipt.orderCode}
-                        </span>
-                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-sans text-[11px] font-medium text-text-secondary">
+                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-sans text-xs font-medium text-text-secondary">
                           {methodLabel(selectedReceipt.paymentMethod)}
                         </span>
                       </div>
@@ -501,24 +534,24 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                     {/* 2-Column Metadata Grid */}
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 font-sans text-[12px]">
                       <div className="flex flex-col gap-0.5">
-                        <dt className="text-[11px] text-text-muted">Học viên</dt>
+                        <dt className="text-xs text-text-muted">Học viên</dt>
                         <dd className="font-medium text-text-primary">
                           {selectedReceipt.memberName}
                         </dd>
-                        <dd className="font-mono text-[11px] text-text-muted">
+                        <dd className="font-sans text-xs tabular-nums text-text-muted">
                           {selectedReceipt.memberCode}
                         </dd>
                       </div>
 
                       <div className="flex flex-col gap-0.5">
-                        <dt className="text-[11px] text-text-muted">Ngày phát hành</dt>
+                        <dt className="text-xs text-text-muted">Ngày phát hành</dt>
                         <dd className="font-medium tabular-nums text-text-primary">
                           {formatDateVn(selectedReceipt.issuedAtIso)}
                         </dd>
                       </div>
 
                       <div className="col-span-2 flex flex-col gap-0.5">
-                        <dt className="text-[11px] text-text-muted">Nội dung thanh toán</dt>
+                        <dt className="text-xs text-text-muted">Nội dung thanh toán</dt>
                         <dd className="font-medium leading-[1.45] text-text-primary">
                           {selectedReceipt.itemDescription}
                         </dd>
@@ -526,7 +559,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
 
                       {selectedReceipt.collectorName ? (
                         <div className="col-span-2 flex flex-col gap-0.5">
-                          <dt className="text-[11px] text-text-muted">Người thu</dt>
+                          <dt className="text-xs text-text-muted">Người thu</dt>
                           <dd className="font-medium text-text-primary">
                             {selectedReceipt.collectorName}
                           </dd>
@@ -535,7 +568,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
 
                       {selectedReceipt.note ? (
                         <div className="col-span-2 flex flex-col gap-0.5 rounded-lg border border-status-warning/25 bg-status-warning/[0.06] p-2.5">
-                          <dt className="text-[11px] font-medium text-status-warning">
+                          <dt className="text-xs font-medium text-status-warning">
                             Ghi chú / Điều chỉnh
                           </dt>
                           <dd className="leading-[1.45] text-text-primary">
@@ -545,7 +578,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                       ) : null}
                     </dl>
 
-                    <p className="mt-4 border-t border-white/[0.06] pt-3 text-center font-sans text-[11px] text-text-muted">
+                    <p className="mt-4 border-t border-white/[0.06] pt-3 text-center font-sans text-xs text-text-muted">
                       Biên nhận nội bộ, không phải hóa đơn điện tử · 128 Nguyễn Cơ Thạch, Thủ Đức
                     </p>
                   </div>
@@ -555,12 +588,12 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                     variant="primary"
                     fullWidth
                     isLoading={downloadingId === selectedReceipt.id}
-                    loadingText="ĐANG TẢI PDF..."
+                    loadingText="Đang tải PDF..."
                     onClick={() => {
                       void handleDownloadPdf(selectedReceipt)
                     }}
                   >
-                    XUẤT / TẢI PDF KHỔ A5
+                    Xuất / tải PDF khổ A5
                   </Button>
                 </>
               ) : (

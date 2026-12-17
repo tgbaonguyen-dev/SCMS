@@ -267,7 +267,7 @@ function SubstituteForm(props: ActionProps) {
     }
     setErrors(next)
     if (next.coach || next.reason) return
-    write.save(() => substituteSessionCoach(session.id, Number(coachId), reason.trim()), 'Đã gán Huấn luyện viên dạy thay')
+    write.save(() => substituteSessionCoach(session.id, Number(coachId), reason.trim()), Number(coachId) === record.coachId ? 'Đã trả về HLV chính' : 'Đã gán Huấn luyện viên dạy thay')
   }
 
   return (
@@ -292,7 +292,7 @@ function SubstituteForm(props: ActionProps) {
         {(field) => <textarea {...field} rows={2} maxLength={1000} value={reason}
           onChange={(event) => setReason(event.target.value)} />}
       </CatalogField>
-      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel="Gán dạy thay" onCancel={onClose} />
+      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel={Number(coachId) === record.coachId ? 'Trả về HLV chính' : 'Gán dạy thay'} onCancel={onClose} />
     </form>
   )
 }

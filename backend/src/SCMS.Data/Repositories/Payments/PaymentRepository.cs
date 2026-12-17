@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SCMS.Domain.Entities;
 using SCMS.Domain.Enums;
@@ -17,7 +18,7 @@ public class PaymentRepository : IPaymentRepository
 
     public async Task<(IReadOnlyList<TransactionHistoryRow> Items, int TotalCount)> GetTransactionHistoryAsync(
         int? memberId, string? keyword, string? status, string? method, DateTime? fromUtc, DateTime? toUtc,
-        int page, int pageSize, CancellationToken ct)
+        int page, int pageSize, string? sortBy = null, string? sortDir = null, CancellationToken ct = default)
     {
         IQueryable<Order> orders = _db.Orders.AsNoTracking();
         if (memberId.HasValue)
@@ -79,7 +80,12 @@ public class PaymentRepository : IPaymentRepository
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             string search = $"%{keyword.Trim()}%";
-            history = history.Where(row => EF.Functions.ILike(row.OrderCode, search) ||
+            string code = keyword.Trim().ToUpperInvariant();
+            int? paymentId = code.StartsWith("GD", StringComparison.Ordinal) &&
+                int.TryParse(code.AsSpan(2), out int id) && code == $"GD{id:D8}" ? id : null;
+            history = history.Where(row =>
+                (paymentId.HasValue && row.ProviderTxnId == null && row.PaymentId == paymentId) ||
+                EF.Functions.ILike(row.OrderCode, search) ||
                 EF.Functions.ILike(row.MemberName, search) ||
                 (row.MemberCode != null && EF.Functions.ILike(row.MemberCode, search)) ||
                 (row.ProviderTxnId != null && EF.Functions.ILike(row.ProviderTxnId, search)));
@@ -101,8 +107,23 @@ public class PaymentRepository : IPaymentRepository
             history = history.Where(row => (row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt) < toUtc);
         }
         int count = await history.CountAsync(ct);
-        var items = await history.OrderByDescending(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt)
-            .ThenByDescending(row => row.OrderId).ThenByDescending(row => row.PaymentId ?? 0)
+        bool asc = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        IOrderedQueryable<TransactionHistoryRow> ordered = sortBy switch
+        {
+            "amount" => asc
+                ? history.OrderBy(row => row.Amount)
+                : history.OrderByDescending(row => row.Amount),
+            "orderCode" => asc
+                ? history.OrderBy(row => row.OrderCode)
+                : history.OrderByDescending(row => row.OrderCode),
+            _ => asc
+                ? history.OrderBy(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt)
+                : history.OrderByDescending(row => row.PaidAt ?? row.QrCreatedAt ?? row.OrderCreatedAt),
+        };
+        ordered = asc
+            ? ordered.ThenBy(row => row.OrderId).ThenBy(row => row.PaymentId ?? 0)
+            : ordered.ThenByDescending(row => row.OrderId).ThenByDescending(row => row.PaymentId ?? 0);
+        var items = await ordered
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return (items, count);
     }
@@ -132,31 +153,50 @@ public class PaymentRepository : IPaymentRepository
             .AsSplitQuery();
     }
 
+    private static readonly Expression<Func<Order, OrderReadModel>> _orderProjection =
+        order => new OrderReadModel
+        {
+            Id = order.Id,
+            OrderCode = order.OrderCode,
+            MemberId = order.MemberId,
+            MemberName = order.Member.FullName,
+            MemberCode = order.Member.MemberProfile == null ? null : order.Member.MemberProfile.MemberCode,
+            ItemName = order.Membership != null ? order.Membership.Plan.Name
+                : order.Enrollment != null ? order.Enrollment.Class.Name : null,
+            ReceivedAmount = order.Payments.Where(p => !p.IsDuplicate).Sum(p => p.Amount),
+            PaymentMethod = order.Invoices
+                .Where(invoice => invoice.Kind == "ORIGINAL" && !invoice.InverseOriginal.Any(change => change.Kind == "VOID"))
+                .Select(invoice => invoice.Payment == null ? null : invoice.Payment.Method).FirstOrDefault(),
+            InvoiceId = order.Invoices
+                .Where(invoice => invoice.Kind == "ORIGINAL" && !invoice.InverseOriginal.Any(change => change.Kind == "VOID"))
+                .Select(invoice => (int?)invoice.Id).FirstOrDefault(),
+            OrderType = order.OrderType,
+            Amount = order.Amount,
+            Status = order.Status,
+            ExpiresAt = order.ExpiresAt,
+            PaidAt = order.PaidAt,
+            ProviderRef = order.ProviderRef,
+            QrContent = order.QrContent,
+            CreatedAt = order.CreatedAt
+        };
+
     public Task<OrderReadModel?> GetOrderAsync(int id, CancellationToken ct = default)
     {
         return _db.Orders.AsNoTracking()
             .Where(order => order.Id == id)
-            .Select(order => new OrderReadModel
-            {
-                Id = order.Id,
-                OrderCode = order.OrderCode,
-                MemberId = order.MemberId,
-                MemberName = order.Member.FullName,
-                OrderType = order.OrderType,
-                Amount = order.Amount,
-                Status = order.Status,
-                ExpiresAt = order.ExpiresAt,
-                PaidAt = order.PaidAt,
-                ProviderRef = order.ProviderRef,
-                QrContent = order.QrContent,
-                CreatedAt = order.CreatedAt
-            })
+            .Select(_orderProjection)
             .FirstOrDefaultAsync(ct);
+    }
+
+    private static string SearchPattern(string keyword)
+    {
+        string text = keyword.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+        return $"%{text}%";
     }
 
     public async Task<(IReadOnlyList<OrderReadModel> Items, int TotalCount)> GetOrdersAsync(
         int? memberId, DateTime? fromUtc, DateTime? toUtc, string? status,
-        string? orderType, int page, int pageSize, CancellationToken ct = default)
+        string? orderType, string? keyword, int page, int pageSize, CancellationToken ct = default)
     {
         IQueryable<Order> query = _db.Orders.AsNoTracking();
         if (memberId.HasValue)
@@ -184,25 +224,22 @@ public class PaymentRepository : IPaymentRepository
             query = query.Where(order => order.OrderType == orderType);
         }
 
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            string search = SearchPattern(keyword);
+            query = query.Where(order =>
+                EF.Functions.ILike(order.OrderCode, search) ||
+                EF.Functions.ILike(order.Member.FullName, search) ||
+                EF.Functions.ILike(order.Member.Email, search) ||
+                (order.Member.Phone != null && EF.Functions.ILike(order.Member.Phone, search)) ||
+                (order.Member.MemberProfile != null && EF.Functions.ILike(order.Member.MemberProfile.MemberCode, search)));
+        }
+
         int count = await query.CountAsync(ct);
         List<OrderReadModel> items = await query.OrderByDescending(order => order.CreatedAt)
             .ThenByDescending(order => order.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(order => new OrderReadModel
-            {
-                Id = order.Id,
-                OrderCode = order.OrderCode,
-                MemberId = order.MemberId,
-                MemberName = order.Member.FullName,
-                OrderType = order.OrderType,
-                Amount = order.Amount,
-                Status = order.Status,
-                ExpiresAt = order.ExpiresAt,
-                PaidAt = order.PaidAt,
-                ProviderRef = order.ProviderRef,
-                QrContent = order.QrContent,
-                CreatedAt = order.CreatedAt
-            }).ToListAsync(ct);
+            .Select(_orderProjection).ToListAsync(ct);
         return (items, count);
     }
 
@@ -292,14 +329,15 @@ public class PaymentRepository : IPaymentRepository
             .Select(order => new ReviewItemRow("ORDER", order.Id, order.Id, order.MemberId,
                 order.Member.FullName, order.Member.Email, order.Member.Phone, order.OrderCode,
                 order.Payments.Where(payment => !payment.IsDuplicate).Sum(payment => payment.Amount),
-                order.ReviewReason ?? string.Empty, order.CreatedAt, order.OrderType, order.Amount))
+                order.ReviewReason ?? string.Empty, order.CreatedAt, order.OrderType, order.Amount, null,
+                order.Payments.Where(p => !p.IsDuplicate).Max(p => (DateTime?)p.ReceivedAt)))
             .ToListAsync(ct);
         List<ReviewItemRow> duplicates = await accessibleOrders.SelectMany(order => order.Payments)
             .Where(payment => payment.IsDuplicate && payment.DuplicateResolvedAt == null)
             .Select(payment => new ReviewItemRow("PAYMENT", payment.Id, payment.OrderId,
                 payment.Order.MemberId, payment.Order.Member.FullName, payment.Order.Member.Email,
                 payment.Order.Member.Phone, payment.Order.OrderCode, payment.Amount,
-                "DUPLICATE", payment.ReceivedAt, payment.Order.OrderType, payment.Order.Amount))
+                "DUPLICATE", payment.ReceivedAt, payment.Order.OrderType, payment.Order.Amount, null, payment.ReceivedAt))
             .ToListAsync(ct);
         List<ReviewItemRow> rawRefunds = await _db.Enrollments.AsNoTracking()
             .Where(enrollment => enrollment.Status == EnrollmentStatuses.AwaitingRefund)
@@ -307,13 +345,19 @@ public class PaymentRepository : IPaymentRepository
                 enrollment.MemberId, enrollment.Member.FullName, enrollment.Member.Email,
                 enrollment.Member.Phone, null, 0L,
                 enrollment.CancelledAt.HasValue ? "MEMBER_CANCELLED" : "CLASS_CANCELLED",
-                enrollment.CancelledAt ?? enrollment.CreatedAt, OrderTypes.Class, null))
+                enrollment.CancelledAt ?? enrollment.CreatedAt, OrderTypes.Class, null, enrollment.Class.Name, null))
             .ToListAsync(ct);
         List<ReviewItemRow> refunds = new(rawRefunds.Count);
         foreach (ReviewItemRow item in rawRefunds)
         {
-            long refundable = await GetEnrollmentReceivedAmountAsync(item.Id, ct);
-            refunds.Add(item with { ReceivedAmount = refundable });
+            EnrollmentRefund refund = await GetEnrollmentRefundAsync(item.Id, ct);
+            refunds.Add(item with
+            {
+                ReceivedAmount = refund.Amount,
+                LastReceivedAt = refund.LastReceivedAt,
+                OrderId = refund.OrderId,
+                OrderCode = refund.OrderCode
+            });
         }
         return orders.Concat(duplicates).Concat(refunds).OrderBy(item => item.CreatedAt).ToList();
     }
@@ -337,7 +381,19 @@ public class PaymentRepository : IPaymentRepository
                 (payment.Order.Resolution == "ACCEPTED" || payment.Order.Resolution == "TRANSFERRED"))));
     }
 
-    public async Task<long> GetEnrollmentReceivedAmountAsync(int enrollmentId, CancellationToken ct = default)
+    public Task<DateTime?> GetLastReceivedAtAsync(int orderId, CancellationToken ct)
+    {
+        return _db.Payments.Where(p => p.OrderId == orderId && !p.IsDuplicate)
+            .MaxAsync(p => (DateTime?)p.ReceivedAt, ct);
+    }
+
+    public Task<bool> HasRefundReferenceAsync(DateOnly date, string reference, CancellationToken ct)
+    {
+        return _db.RefundRecords.AnyAsync(r => r.TransferDate == date &&
+            r.ReferenceCode.Trim().ToUpper() == reference.ToUpper(), ct);
+    }
+
+    public async Task<EnrollmentRefund> GetEnrollmentRefundAsync(int enrollmentId, CancellationToken ct)
     {
         // F01: Walk backwards across any TransferredToId chain so transferred enrollments retain prior payments.
         // Per BR-6 (confirmed rule): refund amount is capped at the target class price: min(totalReceivedInChain, targetClassPrice).
@@ -362,24 +418,24 @@ public class PaymentRepository : IPaymentRepository
             .Select(e => (long?)e.Class.Price)
             .FirstOrDefaultAsync(ct);
 
-        // B01: Free classes (price == 0) are never eligible for refunds, even after transferring from a paid class.
-        if (targetClassPrice.HasValue && targetClassPrice.Value <= 0)
-        {
-            return 0L;
-        }
-
-        long totalReceived = await GetRecognizedEnrollmentPayments()
-            .Where(payment => payment.Order.EnrollmentId.HasValue && chainIds.Contains(payment.Order.EnrollmentId.Value))
-            .SumAsync(payment => payment.Amount, ct);
+        var payments = await GetRecognizedEnrollmentPayments()
+            .Where(p => p.Order.EnrollmentId.HasValue && chainIds.Contains(p.Order.EnrollmentId.Value))
+            .OrderBy(p => p.ReceivedAt).ThenBy(p => p.Id)
+            .Select(p => new { p.Amount, p.ReceivedAt, p.OrderId, p.Order.OrderCode })
+            .ToListAsync(ct);
+        long totalReceived = payments.Sum(p => p.Amount);
 
         // B02: BR-6 target-class cap applies ONLY when the enrollment was transferred (via TransferredToId or TRANSFERRED order).
         // Non-transferred enrollments (e.g., accepted overpayment) refund the full recognized amount per FR-3.10 / UC37.
         bool isTransferred = chainIds.Count > 1 || await _db.Orders.AsNoTracking()
             .AnyAsync(o => o.EnrollmentId == enrollmentId && o.Status == OrderStatuses.Resolved && o.Resolution == "TRANSFERRED", ct);
 
-        return isTransferred && targetClassPrice.HasValue
+        long amount = isTransferred && targetClassPrice.HasValue
             ? Math.Min(totalReceived, targetClassPrice.Value)
             : totalReceived;
+        var original = payments.FirstOrDefault();
+        return new EnrollmentRefund(targetClassPrice <= 0 ? 0 : amount,
+            payments.LastOrDefault()?.ReceivedAt, original?.OrderId, original?.OrderCode);
     }
 
     public Task<long> GetRefundedAmountAsync(string sourceType, int sourceId, CancellationToken ct = default)
@@ -500,9 +556,11 @@ public class PaymentRepository : IPaymentRepository
 
         if (!string.IsNullOrWhiteSpace(keyword))
         {
-            string search = $"%{keyword.Trim()}%";
+            string search = SearchPattern(keyword);
             query = query.Where(invoice =>
                 EF.Functions.ILike(invoice.ReceiptNo, search) ||
+                EF.Functions.ILike(invoice.Order.OrderCode, search) ||
+                EF.Functions.ILike(invoice.PayerName, search) ||
                 EF.Functions.ILike(invoice.Order.Member.Email, search) ||
                 (invoice.Order.Member.Phone != null && EF.Functions.ILike(invoice.Order.Member.Phone, search)) ||
                 (invoice.Order.Member.MemberProfile != null &&

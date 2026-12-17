@@ -29,6 +29,7 @@ export interface OpenClassItem {
   level: ClassLevel
   totalSessions: number
   priceVnd: number
+  refundDeadline?: string | null
   capacity: number
   enrolledCount: number
   seatBadge?: 'AVAILABLE' | 'ALMOST_FULL' | 'FULL' | string
@@ -70,6 +71,7 @@ export interface MemberClassSession {
 }
 
 export interface MemberEnrollment {
+  classStatus?: string
   id: string
   classId: string
   className: string
@@ -80,6 +82,7 @@ export interface MemberEnrollment {
   startDateIso: string
   pricePaidVnd: number
   hasStarted: boolean
+  refundDeadline?: string | null
   status: 'Enrolled' | 'Cancelled' | 'Transferred'
 }
 

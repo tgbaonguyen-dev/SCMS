@@ -45,6 +45,10 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         var orderBody = await order.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         Assert.Equal("PAID", orderBody.GetProperty("status").GetString());
 
+        Assert.Equal(invoiceId, orderBody.GetProperty("invoiceId").GetInt32());
+        Assert.Equal(orderBody.GetProperty("orderCode").GetString(),
+            receiptBody.GetProperty("items")[0].GetProperty("orderCode").GetString());
+
         using var pdf = await SendAsync(HttpMethod.Get, $"/api/invoices/{invoiceId}/pdf", token);
         Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
@@ -57,6 +61,10 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         using var voided = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/void", token,
             new { reason = "Issued in error", confirm = true });
         Assert.Equal(HttpStatusCode.Created, voided.StatusCode);
+        using var afterVoid = await SendAsync(HttpMethod.Get, "/api/orders/9905", token);
+        var afterVoidBody = await afterVoid.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, afterVoidBody.GetProperty("invoiceId").ValueKind);
+
         using var secondVoid = await SendAsync(HttpMethod.Post, $"/api/invoices/{invoiceId}/void", token,
             new { reason = "Issued in error", confirm = true });
         Assert.Equal(HttpStatusCode.Conflict, secondVoid.StatusCode);
@@ -382,6 +390,10 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         Assert.Equal(4, nextPage.GetProperty("totalCount").GetInt32());
         Assert.Equal(items[1].GetRawText(), nextPage.GetProperty("items")[0].GetRawText());
         string manager = await LoginAsync("payment-manager@example.test");
+        using var cashSearch = await SendAsync(HttpMethod.Get, route + "?keyword=gd00009743", manager);
+        var cashRows = (await cashSearch.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.Equal("GD00009743", Assert.Single(cashRows.EnumerateArray()).GetProperty("transactionCode").GetString());
+
         using var all = await SendAsync(HttpMethod.Get, route + "?pageSize=100", manager);
         var managerRows = (await all.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
         Assert.Contains(managerRows, x => x.GetProperty("transactionCode").GetString() == "TX-9742");
@@ -406,7 +418,7 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
     }
 
     [PostgresFact]
-    public async Task ReceptionistsCanHandOverOrdersAndSettleOrCancelWithPermission()
+    public async Task ReceptionistsCanHandOverAndSettleOrdersButCannotCancelMembershipOrders()
     {
         await SeedMembershipOrderAsync();
         await SeedQrAccountAsync(9780, "RECEPTIONIST");
@@ -450,7 +462,13 @@ public sealed class PaymentPostgresTests : IClassFixture<AuthPostgresFixture>
         await SeedQuotaOrderAsync(9785, 9782);
         await _fixture.ExecuteAsync("update orders set created_by=9780 where id=9785");
         using var cancel = await SendAsync(HttpMethod.Post, "/api/orders/9785/cancel", colleague);
-        Assert.Equal(HttpStatusCode.NoContent, cancel.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, cancel.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, "/api/orders/9785/cancel", creator)).StatusCode);
+        using var search = await SendAsync(HttpMethod.Get, "/api/orders?keyword=dh00009785&status=PENDING&pageSize=1", colleague);
+        var result = await search.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, result.GetProperty("totalCount").GetInt32());
+        Assert.Equal(9785, Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Post, "/api/orders/9785/cancel", manager)).StatusCode);
     }
 
     private async Task SeedQrAccountAsync(int id, string role = "MEMBER")

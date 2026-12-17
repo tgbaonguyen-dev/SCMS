@@ -25,10 +25,24 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     // Create a fresh ticket as Member so Receptionist has a clean NEW ticket to process
     const memberToken = await getApiToken(request, SEEDED_ACCOUNTS.member.email)
     const uniqueTitle = `E2E SCMS-85 Ticket ${Date.now()}`
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 32, height: 32 } })
+    const image = { contentType: 'image/png', content: png.toString('base64') }
+    for (const images of [
+      [image, image, image, image],
+      [{ ...image, contentType: 'image/jpeg' }],
+      [{ ...image, content: Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)]).toString('base64') }],
+    ]) {
+      const invalid = await request.post(`${E2E_API_BASE_URL}/api/support-tickets`, {
+        headers: { Authorization: `Bearer ${memberToken}` },
+        data: { category: 'OTHER', title: uniqueTitle, content: 'Kiểm tra ảnh', images },
+      })
+      expect(invalid.status()).toBe(400)
+    }
     const createRes = await request.post(`${E2E_API_BASE_URL}/api/support-tickets`, {
       headers: { Authorization: `Bearer ${memberToken}` },
       data: {
         category: 'OTHER',
+        images: [image, image, image],
         title: uniqueTitle,
         content: 'Học viên cần hỗ trợ kiểm tra lịch tập cho bài test E2E.',
       },
@@ -45,6 +59,15 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     // Select the newly created ticket
     await page.getByRole('button', { name: new RegExp(uniqueTitle) }).click()
     await expect(page.getByRole('heading', { name: uniqueTitle })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Xem ảnh minh chứng 3' }).click()
+    const preview = page.getByRole('dialog', { name: 'Ảnh minh chứng' })
+    await expect(preview.getByRole('img')).toHaveJSProperty('naturalWidth', 32)
+    await page.keyboard.press('Escape')
+    await expect(preview).toHaveCount(0)
 
     // Transition NEW -> IN_PROGRESS
     const inProgressPromise = page.waitForResponse(
@@ -55,6 +78,8 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     await page.getByRole('button', { name: 'Tiếp nhận xử lý' }).click()
     expect((await inProgressPromise).status()).toBe(200)
     await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
 
     // Send a reply
     const replyContent = `Lễ tân đã kiểm tra và phản hồi (${Date.now()}).`
@@ -67,6 +92,7 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click()
     expect((await replyPromise).status()).toBe(201)
     await expect(page.getByText(replyContent)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toBeVisible()
 
     // Transition IN_PROGRESS -> DONE (locks ticket)
     const donePromise = page.waitForResponse(
@@ -114,6 +140,18 @@ test.describe('SCMS-85: R10 Support Queue Handling & R01 Counter Check-in / Memb
     const checkInRes = await checkInPromise
     expect(checkInRes.status()).toBe(201)
     await expect(page.getByText(/Check-in thành công/i)).toBeVisible({ timeout: 10000 })
+
+    const nextVisit = () => page.waitForResponse(
+      res => res.url().endsWith('/api/check-ins') && res.request().method() === 'POST',
+    )
+    const repeated = nextVisit()
+    await checkInBtn.click()
+    expect((await repeated).status()).toBe(409)
+    const confirmed = nextVisit()
+    await page.getByRole('button', { name: 'Ghi thêm', exact: true }).click()
+    const second = await confirmed
+    expect(second.request().postDataJSON()).toMatchObject({ force: true })
+    expect(second.status()).toBe(201)
 
     // Membership adjust modal (when seeded member has an ACTIVE/PENDING_START membership)
     const adjustBtn = page.getByRole('button', { name: 'Cộng bù ngày gói' })

@@ -166,7 +166,7 @@ function HolidayClosureFormDialog({
             {(field) => (
               <DatePicker
                 {...field}
-                data-testid="closure-start-date"
+                required data-testid="closure-start-date"
                 value={startDate}
                 disabled={pending || previewing}
                 onChange={(e) => {
@@ -182,7 +182,7 @@ function HolidayClosureFormDialog({
             {(field) => (
               <DatePicker
                 {...field}
-                value={endDate}
+                required data-testid="closure-end-date" value={endDate}
                 min={startDate || undefined}
                 disabled={pending || previewing}
                 onChange={(e) => {

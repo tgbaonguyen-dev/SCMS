@@ -1,6 +1,6 @@
 namespace SCMS.Business.Services.Identity;
 
-public sealed record ManagedMemberActiveClassDto(int Id, string Name);
+public sealed record ManagedMemberActiveClassDto(int Id, string Name, int EnrollmentId, DateTime? FirstStart, DateTime? RefundDeadline);
 
 public sealed record ManagedMemberDetailDto(
     int Id,
@@ -26,6 +26,7 @@ public sealed record ManagedMemberDetailDto(
     DateOnly? MembershipEndDate,
     int ActiveClassCount,
     IReadOnlyList<ManagedMemberActiveClassDto> ActiveClasses,
+    int MaxPurchaseDays,
     int? CurrentMembershipId = null);
 
 public sealed record UpdateManagedMemberRequest(

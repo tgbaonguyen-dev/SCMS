@@ -3,7 +3,7 @@
 Thư mục lưu các script SQL nâng cấp **từ phiên bản DB cũ lên phiên bản mới** mà không cần xóa trắng dữ liệu trên máy dev.
 
 - **Máy mới cài lần đầu:** chạy thẳng `docs/db/<latest-version>/schema.sql` (không cần chạy các file trong thư mục này).
-- **Máy đã chạy phiên bản cũ:** chạy lần lượt các file migration lớn hơn phiên bản hiện có trên máy (mọi script đều viết idempotent, bọc trong `BEGIN; ... COMMIT;`).
+- **Máy đã chạy phiên bản cũ:** chạy lần lượt các file migration lớn hơn phiên bản hiện có trên máy (mỗi script chỉ chạy một lần, bọc trong `BEGIN; ... COMMIT;`).
 
 ## Danh sách migration
 
@@ -15,6 +15,9 @@ Thư mục lưu các script SQL nâng cấp **từ phiên bản DB cũ lên phi�
 | `004_v1.4_to_v1.5_automatic_absence.sql` | `v1.4` → `v1.5` | Cho phép hệ thống ghi Vắng khi chốt buổi, giữ các dòng điểm danh hiện có và lưu yêu cầu hủy QR chờ xử lý |
 | `005_v1.5_sync_settings_and_coach_schedule_perm.sql` | `v1.5` (sync) | Thu hồi quyền mặc định `schedule.view_all` khỏi vai trò `COACH` và bổ sung 3 khóa cấu hình (`ai.enabled`, `ai.daily_limit_global`, `policy.member_cancel_refund_hours`) cho DB đã khởi tạo trước đó |
 | [`006_v1.5_to_v1.6_manager_workflows.sql`](006_v1.5_to_v1.6_manager_workflows.sql) | `v1.5` → `v1.6` | Sao lưu trước khi chạy vì cột giá gợi ý sẽ bị xóa. Xem [hướng dẫn ánh xạ thiết bị và gán môn](../CHANGELOG.md) |
+| [`007_v1.6_to_v1.7_ticket_images_refunds.sql`](007_v1.6_to_v1.7_ticket_images_refunds.sql) | `v1.6` → `v1.7` | Ảnh phiếu và mã hoàn duy nhất trong ngày. Kiểm tra mã trùng theo [changelog](../CHANGELOG.md). |
+| [`008_v1.7_to_v1.8_catalogs.sql`](008_v1.7_to_v1.8_catalogs.sql) | `v1.7` → `v1.8` | Tạo danh mục loại phòng và đơn vị tính từ dữ liệu hiện có. |
+| [`009_v1.8_to_v1.9_retire_proxy_attendance.sql`](009_v1.8_to_v1.9_retire_proxy_attendance.sql) | `v1.8` → `v1.9` | Gỡ quyền điểm danh hộ, giữ lịch sử điểm danh và check-in. |
 
 ## Cách chạy
 

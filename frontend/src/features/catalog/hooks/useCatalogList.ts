@@ -1,3 +1,4 @@
+import { useListState } from '@/hooks/useListState'
 import { useCallback, useState, type FormEvent } from 'react'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import type { PagedResult } from '@/types/api.types'
@@ -8,8 +9,8 @@ export function useCatalogList<T, F extends object>(
   initialFilters: F,
 ) {
   const [initial] = useState(() => ({ ...initialFilters, search: '', page: 1 }))
-  const [query, setQuery] = useState(initial)
-  const [searchText, setSearchText] = useState('')
+  const [query, setQuery] = useListState(initial)
+  const [searchText, setSearchText] = useState(query.search)
   const load = useCallback((signal: AbortSignal) => fetchPage(query, signal), [fetchPage, query])
   const { resource, retry } = useManagementQuery(load)
   const data = resource.status === 'ready' ? resource.data : undefined

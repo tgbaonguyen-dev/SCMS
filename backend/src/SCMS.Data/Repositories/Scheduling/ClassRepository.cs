@@ -55,10 +55,11 @@ public class ClassRepository : IClassRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            string lower = search.Trim().ToLower();
+            string lower = search.Trim().ToLowerInvariant();
+            string folded = AppDbContext.Translate(lower, AppDbContext.Accents, AppDbContext.Letters);
             query = query.Where(c =>
-                c.Name.ToLower().Contains(lower) ||
-                c.Course.Name.ToLower().Contains(lower));
+                AppDbContext.Translate(c.Name.ToLower(), AppDbContext.Accents, AppDbContext.Letters).Contains(folded) ||
+                AppDbContext.Translate(c.Course.Name.ToLower(), AppDbContext.Accents, AppDbContext.Letters).Contains(folded));
         }
 
         int totalCount = await query.CountAsync(ct);

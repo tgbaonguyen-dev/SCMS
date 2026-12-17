@@ -23,8 +23,9 @@ public class TransactionsController : ControllerBase
     public async Task<ActionResult<PagedResult<TransactionHistoryDto>>> GetHistory(
         [FromQuery] int? memberId, [FromQuery] string? keyword, [FromQuery] string? status,
         [FromQuery] string? method, [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate,
-        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+        [FromQuery] int? page, [FromQuery] int? pageSize,
+        [FromQuery] string? sortBy, [FromQuery] string? sortDir, CancellationToken ct)
     {
-        return Ok(await _payments.GetTransactionHistoryAsync(memberId, keyword, status, method, fromDate, toDate, page, pageSize, ct));
+        return Ok(await _payments.GetTransactionHistoryAsync(memberId, keyword, status, method, fromDate, toDate, page, pageSize, sortBy, sortDir, ct));
     }
 }

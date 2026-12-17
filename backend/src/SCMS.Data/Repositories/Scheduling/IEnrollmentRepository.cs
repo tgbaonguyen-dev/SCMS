@@ -16,6 +16,7 @@ public interface IEnrollmentRepository
 
     Task<bool> OrderCodeExistsAsync(string orderCode, CancellationToken ct = default);
 
+    Task<IReadOnlyList<Class>> GetUnreviewedClassesAsync(int memberId, CancellationToken ct);
     Task<IReadOnlyList<Session>> GetMemberSessionsAsync(
         int memberId,
         DateTime? fromUtc,

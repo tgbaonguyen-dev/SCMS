@@ -20,7 +20,7 @@
 | NFR-13 | Mọi giao tiếp giữa trình duyệt, ứng dụng và máy chủ dùng HTTPS |
 | NFR-14 | Phiên đăng nhập có thời hạn và thu hồi được (đăng xuất, đổi mật khẩu, khóa tài khoản, đổi Email) |
 | NFR-15 | Giới hạn tần suất cho đăng nhập, gửi OTP và webhook để chống dò mật khẩu và gửi OTP hàng loạt |
-| NFR-16 | Mọi kiểm tra quyền và phạm vi được thực hiện ở máy chủ. Ẩn nút trên giao diện chỉ để thuận tiện, không thay cho kiểm tra quyền |
+| NFR-16 | Mọi kiểm tra quyền và phạm vi được thực hiện ở máy chủ. Ẩn nút trên giao diện chỉ để thuận tiện, không thay cho kiểm tra quyền. Ảnh minh chứng chỉ được trả về khi người dùng có quyền xem chi tiết phiếu hỗ trợ. |
 
 {{BANG:Yêu cầu về bảo mật}}
 

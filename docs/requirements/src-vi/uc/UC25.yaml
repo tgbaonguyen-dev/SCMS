@@ -55,7 +55,7 @@ rules:
   - Chặn trùng buổi đã có thì hệ thống liệt kê các buổi, Quản lý đổi phòng, đổi giờ hoặc hủy từng buổi theo UC30 (FR-2.7).
   - Bản thân việc đặt chặn không bị giới hạn giờ. Việc xử lý từng buổi bị trùng áp giờ quy định của UC30 (mục {{REF:gio-quy-dinh}}).
   - Buổi đã hủy không tự khôi phục khi sửa hoặc hủy lần chặn (FR-2.7).
-  - Vòng đời lần chặn là Có hiệu lực → Đã hủy.
+  - Vòng đời lần chặn là Có hiệu lực → Đã hủy. Lần chặn còn hiệu lực hiển thị "Đã lên lịch" trước giờ bắt đầu, "Đang khóa" từ giờ bắt đầu đến trước giờ kết thúc và "Đã kết thúc" từ giờ kết thúc. Lần chặn đã hủy luôn hiển thị "Đã hủy".
   - Đặt, sửa và hủy chặn phòng được ghi nhật ký.
 data:
   - [Từ, Thời điểm bắt đầu chặn, Có, "Bắt đầu ngay hoặc ngày giờ tương lai", "07/12/2026 06:00"]

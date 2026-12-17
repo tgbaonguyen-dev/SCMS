@@ -140,7 +140,7 @@ on IPv4 or IPv6 loopback. Then:
 1. a new `postgres:17` container `scms-e2e-<runId>` (label `scms-e2e.owner=<runId>`) on a random port published on
    `127.0.0.1` only. Its identity is verified (name, label, image, the single loopback port binding) and so is the database
    (`current_database()` equals the name chosen for this run and it has no tables yet) **before** the schema is loaded;
-2. schema `docs/db/v1.6-2026-12-15/schema.sql` + `docs/db/seed-dev.sql` loaded into that brand-new database
+2. schema `docs/db/v1.9-2026-12-17/schema.sql` + `docs/db/seed-dev.sql` loaded into that brand-new database
    `scms_e2e_<runId>`, a marker table `_scms_e2e_owner(run_id, created_at)`, and `manager-prep.sql`;
 3. the fixture entities resolved by business identity into `<run dir>/fixture-manifest.json` (see "Fixture identities");
 4. a test backend started by the script with a pinned environment (see "External services") connected only to that database

@@ -308,7 +308,10 @@ public sealed class ReportingRepository
                 membership.EndDate >= today && membership.EndDate <= through)
             .OrderBy(membership => membership.EndDate)
             .Select(membership => new ExpiringMembershipRow(
-                membership.Id, membership.MemberId, membership.Member.FullName, membership.EndDate))
+                membership.Id, membership.MemberId, membership.Member.FullName, membership.EndDate,
+                _db.Memberships.Any(next => next.MemberId == membership.MemberId &&
+                    next.Status == MembershipStatuses.PendingStart &&
+                    next.StartDate == membership.EndDate.AddDays(1))))
             .ToListAsync(ct);
     }
 

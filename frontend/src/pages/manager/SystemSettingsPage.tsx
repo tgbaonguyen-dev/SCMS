@@ -373,7 +373,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-12">
             {/* 7-day table */}
             <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0e]/80 xl:col-span-8">
-              <PaginatedRows rows={isEditingHours ? draftHours : openingHours}>
+              <PaginatedRows hideSinglePage rows={isEditingHours ? draftHours : openingHours}>
                 {(pageRows) => (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-left font-sans text-[13px]">
@@ -544,7 +544,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                   )}
                 </div>
 
-                <PaginatedRows rows={items}>
+                <PaginatedRows hideSinglePage rows={items}>
                   {(pageRows) => (
                     <div className="flex flex-col divide-y divide-white/[0.06]">
                       {pageRows.map((item) => (
@@ -630,7 +630,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
               />
 
               <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90">
-                <PaginatedRows rows={pendingConfirm.previews}>
+                <PaginatedRows hideSinglePage rows={pendingConfirm.previews}>
                   {(pageRows) => (
                     <div className="overflow-x-auto">
                       <table className="w-full border-collapse text-left font-sans text-[13px]">

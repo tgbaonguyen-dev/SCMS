@@ -1,7 +1,8 @@
 import { planComplete } from '@/features/catalog/schemas/closurePlan'
 import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
 import type { SessionAction } from '@/features/catalog/types/closure.types'
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { Eye, Pencil, X } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -363,6 +364,29 @@ function RoomClosureFormDialog({
   )
 }
 
+function ClosureStatus({ closure }: { closure: RoomClosureDto }) {
+  const [now, setNow] = useState(Date.now)
+  const startsAt = Date.parse(closure.startsAt)
+  const endsAt = Date.parse(closure.endsAt)
+  const active = closure.status === 'ACTIVE'
+  const nextChange = now < startsAt ? startsAt : endsAt
+
+  useEffect(() => {
+    if (!active || nextChange <= now) return
+    const delay = Math.min(Math.max(nextChange - Date.now(), 0), 86_400_000)
+    const timer = window.setTimeout(() => setNow(Date.now()), delay)
+    return () => window.clearTimeout(timer)
+  }, [active, nextChange, now])
+
+  if (!active) {
+    const status = getEnumMeta(CLOSURE_STATUS_META, closure.status, closure.status)
+    return <StatusDot tone="muted" label={status.label} />
+  }
+  if (now < startsAt) return <StatusDot tone="info" label="Đã lên lịch" />
+  if (now < endsAt) return <StatusDot tone="warning" label="Đang khóa" />
+  return <StatusDot tone="muted" label="Đã kết thúc" />
+}
+
 export function RoomClosuresPage() {
   const { showToast } = useToast()
   const [roomFilter, setRoomFilter] = useState<number | undefined>(undefined)
@@ -505,14 +529,13 @@ export function RoomClosuresPage() {
         label="Danh sách lịch khóa phòng"
         headers={columns}
         busy={closuresQuery.resource.status === 'loading'}
-        footer={
+        footer={(page > 1 || (data && data.totalCount > MANAGEMENT_PAGE_SIZE)) && (
           <ManagementPagination page={page} totalCount={data?.totalCount} onPage={setPage} />
-        }
+        )}
       >
         {data?.items.length ? (
           data.items.map((closure) => {
             const typeMeta = getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType)
-            const statusMeta = getEnumMeta(CLOSURE_STATUS_META, closure.status, closure.status)
             const isActive = closure.status === 'ACTIVE'
             return (
               <tr key={closure.id} className={managementRow}>
@@ -544,11 +567,7 @@ export function RoomClosuresPage() {
                   )}
                 </td>
                 <td className={`${managementCell} whitespace-nowrap`}>
-                  <StatusDot
-                    tone={isActive ? 'warning' : 'muted'}
-                    textClassName="whitespace-nowrap"
-                    label={statusMeta.label}
-                  />
+                  <ClosureStatus closure={closure} />
                 </td>
                 <td className={`${managementCell} whitespace-nowrap text-right`}>
                   {isActive && (

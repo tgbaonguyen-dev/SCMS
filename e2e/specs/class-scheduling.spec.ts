@@ -382,8 +382,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
       await form.getByRole('button', { name: 'Tạo lớp', exact: true }).click()
       await expect(page.getByText('Lịch vừa phát sinh xung đột')).toBeVisible()
       await expect(page.getByText(/buổi bị xung đột/)).toBeVisible()
-      await expect(page.getByText('Trùng phòng:').first()).toBeVisible()
-      await expect(page.getByText('Trùng lịch Huấn luyện viên:').first()).toBeVisible()
+      await expect(page.getByText(`Trùng phòng & HLV — ${conflict.name}`, { exact: false }).first()).toBeVisible()
       await expect(form.getByRole('button', { name: 'Tạo lớp', exact: true })).toBeDisabled()
       expect(posts).toEqual([])
       const found = await api<{ totalCount: number }>(request, 'GET', `/api/classes?search=${encodeURIComponent(name)}`)
@@ -429,7 +428,12 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await info.getByRole('button', { name: 'Đổi HLV' }).click()
     await chooseOption(field(replace, 'Huấn luyện viên mới'), /Trần Quang Minh/)
     await field(replace, 'Lý do').fill('Huấn luyện viên đổi lịch công tác')
-    await replace.getByRole('button', { name: 'Đổi HLV' }).click()
+    const changeCoach = replace.getByRole('button', { name: 'Đổi HLV' })
+    page.once('dialog', dialog => dialog.dismiss())
+    await changeCoach.click()
+    expect((await getClass(request, mainId)).coachId).not.toBe(COACH_MINH)
+    page.once('dialog', dialog => dialog.accept())
+    await changeCoach.click()
     await expect(page.getByText('Đã đổi Huấn luyện viên')).toBeVisible()
     await expect(info.getByText('Trần Quang Minh')).toBeVisible()
     expect((await getClass(request, mainId)).coachId).toBe(COACH_MINH)
@@ -601,7 +605,7 @@ test.describe('independent scheduling on an owned stack', () => {
     await page.getByRole('button', { name: 'Thu tiền mặt' }).click()
     await page.getByLabel(/Tiền khách đưa/).fill('500000')
     await page.getByRole('button', { name: 'XÁC NHẬN THU TIỀN MẶT' }).click()
-    await expect(page.getByText(/Thu tiền mặt thành công/).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /Hoàn tất & Đóng/i })).toBeVisible()
     state = await getClass(request, paid.id)
     expect(state.roster.map((item) => item.memberId)).toEqual([cashMember.id])
 
@@ -914,5 +918,42 @@ test.describe('closure planning on an owned stack', () => {
     const moved = after.sessions.find(s => s.id === first.id)
     expect(moved?.status).toBe('SCHEDULED')
     expect(Date.parse(moved!.startsAt)).toBeGreaterThan(lastStart)
+  })
+})
+
+test.describe('demo draft', () => {
+  installWriteGuard({ whenNotOwned: 'skip' })
+
+  test('seeded volleyball draft has a complete schedule and can open', async ({ request }) => {
+    const draft = await getClass(request, 10)
+    expect(draft.sessions).toHaveLength(12)
+    const opened = await api<ClassRecord>(request, 'POST', '/api/classes/10/open')
+    expect(opened.status).toBe('OPEN')
+  })
+})
+
+test.describe('repairing an incomplete draft', () => {
+  installWriteGuard({ whenNotOwned: 'skip' })
+
+  test('editing a partial schedule restores every required session before opening', async ({ page, request }) => {
+    const draft = await createClass(request, {
+      name: `E2E Repair ${RUN}`, daysOfWeek: [3], startTime: '06:00', endTime: '07:00',
+    }, false)
+    expect(draft.sessions.length).toBeGreaterThan(2)
+    execOwnedSql(`DELETE FROM sessions WHERE class_id = ${draft.id} AND status = 'DRAFT' AND seq_no > 2;\n`)
+    await loginCached(page, SEEDED_ACCOUNTS.manager)
+    await page.goto(`/manager/classes/${draft.id}`)
+    const info = page.getByRole('region', { name: 'Thông tin lớp' })
+    await info.getByRole('button', { name: 'Sửa thông tin' }).click()
+    const editor = page.getByRole('dialog', { name: 'Sửa lớp nháp' })
+    await expect(editor.getByRole('checkbox')).toBeChecked()
+    const saved = page.waitForResponse(res => res.url().endsWith(`/api/classes/${draft.id}`) && res.request().method() === 'PUT')
+    await editor.getByRole('button', { name: 'Lưu' }).click()
+    const response = await saved
+    expect(response.ok(), await response.text()).toBeTruthy()
+    const repaired = await getClass(request, draft.id)
+    expect(repaired.sessions).toHaveLength(draft.sessions.length)
+    const opened = await api<ClassRecord>(request, 'POST', `/api/classes/${draft.id}/open`)
+    expect(opened.status).toBe('OPEN')
   })
 })

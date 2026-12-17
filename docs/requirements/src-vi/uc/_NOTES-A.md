@@ -68,7 +68,7 @@
 - UC21: Sức chứa phòng là số nguyên 1–500.
 - UC21: Diện tích không bắt buộc, là số dương có tối đa 2 chữ số thập phân và không quá 100.000 m². Vị trí và mô tả không bắt buộc.
 - UC21: Phòng có tối đa 10 ảnh.
-- UC21: Tên thiết bị duy nhất sau chuẩn hóa, chọn nhóm theo danh sách cố định. Khi thêm hoặc sửa, chọn tên có sẵn sẽ tự điền nhóm và đơn vị tính. Quản lý vẫn có thể chỉnh lại trước khi lưu. Chọn “Khác” để nhập tên hoặc đơn vị tính thủ công. Khi mở biểu mẫu sửa, giữ nguyên dữ liệu đã lưu.
+- UC21: Nhập tên thiết bị, chọn nhóm cố định và chọn đơn vị tính từ danh mục. Quản lý chỉnh danh mục loại phòng và đơn vị tính riêng trên màn hình tương ứng.
 - UC21: Số lượng tổng là số nguyên 1–9.999. Số đang hỏng từ 0 đến số lượng tổng.
 - UC21: Mỗi thiết bị chỉ có một dòng trong một phòng. Có thao tác "Bỏ khỏi phòng".
 - UC21: Không có thao tác xóa phòng. Thiết bị trong danh mục chỉ được xóa mềm khi không còn gán trong phòng tập nào và chưa có phiếu báo hỏng liên quan (ghi nhật ký).
@@ -146,7 +146,7 @@
 - UC41: Cấu hình được sửa theo từng nhóm, có hộp xác nhận giá trị cũ và mới. Hai Quản lý sửa cùng nhóm thì người lưu sau bị từ chối và phải tải lại.
 - UC41: Giờ mở cửa nhập theo 7 dòng từ Thứ Hai đến Chủ nhật, mỗi dòng có Giờ mở, Giờ đóng và ô "Nghỉ". Mỗi ngày chỉ có một khung giờ.
 - UC41: Giờ chốt điểm danh cấu hình dạng HH:mm trong ngày diễn ra buổi (mặc định 23:59). Tác vụ "Chốt điểm danh" chạy mỗi phút và tự chốt buổi ở lần quét đầu tiên sau giờ chốt (với mặc định 23:59 là khoảng 00:00 ngày hôm sau).
-- UC42: Huấn luyện viên mở buổi từ "Lịch dạy", Lễ tân mở từ lịch toàn trung tâm. Danh sách điểm danh có ảnh và mã thành viên.
+- UC42: Huấn luyện viên mở buổi từ "Lịch dạy". Danh sách điểm danh có ảnh và mã thành viên.
 - UC42: Lưu nhiều lần trước hạn chốt thì hệ thống giữ người ghi cuối và thời điểm ghi cuối cho từng học viên. Khi chốt buổi, hệ thống lưu Vắng cho học viên chưa đánh dấu, để trống người ghi và lưu thời điểm chốt. Khi Quản lý sửa sau chốt, hệ thống ghi nhận người sửa.
 - UC43: Huấn luyện viên lưu được kết quả cho một phần học viên. Học viên chưa có kết quả được tính vào "buổi chưa ghi kết quả" trong báo cáo.
 - UC43: Quản lý sửa kết quả sau hạn chốt bắt buộc nhập lý do, giống điểm danh.

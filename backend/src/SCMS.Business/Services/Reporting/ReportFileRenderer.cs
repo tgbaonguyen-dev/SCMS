@@ -26,7 +26,9 @@ public static class ReportFileRenderer
             {
                 for (int column = 0; column < table.Rows[row].Count; column++)
                 {
-                    SetExcelValue(sheet.Cell(row + 6, column + 1), table.Rows[row][column]);
+                    IXLCell cell = sheet.Cell(row + 6, column + 1);
+                    SetExcelValue(cell, table.Rows[row][column]);
+                    if (IsRate(table.Headers[column])) cell.Style.NumberFormat.Format = "0.0%";
                 }
             }
 
@@ -80,27 +82,36 @@ public static class ReportFileRenderer
                             });
                             foreach (IReadOnlyList<object?> row in table.Rows)
                             {
-                                foreach (object? value in row)
+                                for (int i = 0; i < row.Count; i++)
                                 {
                                     pdfTable.Cell().BorderBottom(0.3f).Padding(3)
-                                        .Text(FormatValue(value));
+                                        .Text(IsRate(table.Headers[i]) ? $"{ToNumber(row[i]) * 100:0.#}%" : FormatValue(row[i]));
                                 }
                             }
                         });
-                        bool secondColumnIsId = table.Headers.Count >= 2 &&
-                            table.Headers[1].StartsWith("Mã ", StringComparison.OrdinalIgnoreCase);
-                        if (!secondColumnIsId && table.Rows.Count > 0 && table.Rows[0].Count >= 2 &&
-                            table.Rows[0][1] is long or int or double)
+                        string? metric = table.Name switch
                         {
-                            double maximum = table.Rows.Max(row => ToNumber(row[1]));
-                            foreach (IReadOnlyList<object?> row in table.Rows.Take(10))
+                            "Theo kỳ" => "Thuần",
+                            "Lớp" => "Lấp đầy",
+                            "Theo lớp" => "Tỷ lệ",
+                            "Học viên mới" => "Số lượng",
+                            "Lượt vào" => "Số lượt",
+                            _ => null
+                        };
+                        int index = metric == null ? -1 : table.Headers.ToList().IndexOf(metric);
+                        if (index >= 0 && table.Rows.Count > 0)
+                        {
+                            column.Item().Text(metric!).Bold();
+                            double maximum = table.Rows.Max(row => Math.Abs(ToNumber(row[index])));
+                            foreach (IReadOnlyList<object?> row in table.Rows)
                             {
-                                double value = ToNumber(row[1]);
-                                float width = maximum <= 0 ? 1 : (float)Math.Max(1, value / maximum * 230);
+                                double value = ToNumber(row[index]);
+                                float width = maximum <= 0 ? 1 : (float)Math.Max(1, Math.Abs(value) / maximum * 230);
                                 column.Item().Row(bar =>
                                 {
-                                    bar.ConstantItem(150).Text(FormatValue(row[0]));
-                                    bar.ConstantItem(width).Height(8).Background(Colors.Blue.Medium);
+                                    bar.ConstantItem(150).Text(FormatValue(row[table.Name is "Lớp" or "Theo lớp" ? 1 : 0]));
+                                    bar.ConstantItem(width).Height(8).Background(value < 0 ? Colors.Red.Medium : Colors.Blue.Medium);
+                                    bar.RelativeItem().AlignRight().Text(IsRate(metric!) ? $"{value * 100:0.#}%" : FormatValue(row[index]));
                                 });
                             }
                         }
@@ -140,6 +151,8 @@ public static class ReportFileRenderer
                 break;
         }
     }
+
+    private static bool IsRate(string header) => header is "Lấp đầy" or "Tỷ lệ" or "Tỷ lệ có mặt";
 
     private static string FormatValue(object? value) => value switch
     {

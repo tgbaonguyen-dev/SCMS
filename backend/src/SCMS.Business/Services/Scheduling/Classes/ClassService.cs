@@ -624,7 +624,7 @@ public class ClassService : IClassService
 
             ValidateSessionCapacity(cls.Sessions, newMax);
 
-            if (cls.Status != ClassStatuses.Draft && newMax < cls.Capacity)
+            if (cls.Status != ClassStatuses.Draft && newMax <= cls.Capacity)
             {
                 throw new BusinessException(
                     $"Sau khi mở đăng ký, chỉ được tăng sĩ số tối đa (hiện tại: {cls.Capacity}).");

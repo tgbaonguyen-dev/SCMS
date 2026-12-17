@@ -1,7 +1,7 @@
 import type { BackendSessionResultMetricDto } from '@/features/training/api/trainingApi'
 
 /**
- * Pure rules for the C03 / R09 workspace. Limits mirror the backend validators
+ * Pure rules for the C03 workspace. Limits mirror the backend validators
  * (SaveSessionResultsRequestValidator, TrainingCoreService) so errors surface before the request.
  */
 export const RESULT_NOTES_MAX = 2000

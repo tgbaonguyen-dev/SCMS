@@ -56,6 +56,9 @@ export interface BackendCoachMessageDto {
   coachId: number
   coachName: string
   isClassWide: boolean
+  readCount: number
+  totalRecipients: number
+  recipientNames: string[]
   title: string
   content: string
   isHomework: boolean
@@ -66,6 +69,9 @@ export interface BackendCoachMessageDto {
 }
 
 export interface BackendMemberClassTrainingSummaryDto {
+  syllabus?: string | null
+  classStatus?: string
+  reviewDeadline?: string | null
   classId: number
   attendances: BackendMemberSessionAttendanceDto[]
   results: BackendMemberSessionResultDto[]

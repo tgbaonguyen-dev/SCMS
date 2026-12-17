@@ -52,7 +52,7 @@ public sealed class AuthPostgresFixture : IAsyncLifetime
                     await createSchemaCmd.ExecuteNonQueryAsync();
                 }
 
-                await using (var bootstrapCmd = new NpgsqlCommand(schemaSql, conn))
+                await using (var bootstrapCmd = new NpgsqlCommand(schemaSql + "\nINSERT INTO room_types(name) VALUES ('GENERAL'), ('OTHER'), ('Studio'), ('POOL');", conn))
                 {
                     await bootstrapCmd.ExecuteNonQueryAsync();
                 }

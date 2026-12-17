@@ -99,6 +99,7 @@ function EquipmentEditor({ room, catalog, onSaved, onBusy }: {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-3">
       <CatalogWriteError message={error} />
+      {lines.length > 0 && <h3 className="font-semibold">Thiết bị đã lắp</h3>}
       {!lines.length && <p className="text-sm text-text-muted">Phòng chưa có thiết bị.</p>}
       <ul className="flex flex-col gap-3">
         {lines.map((line) => (
@@ -121,8 +122,9 @@ function EquipmentEditor({ room, catalog, onSaved, onBusy }: {
           </li>
         ))}
       </ul>
+      <h3 className="font-semibold">Thêm thiết bị</h3>
       <div className="flex flex-wrap gap-2">
-        <input aria-label="Tìm thiết bị" className={managementControl} placeholder="Tìm theo tên thiết bị" value={search} onChange={event => setSearch(event.target.value)} />
+        <input aria-label="Tìm thiết bị để thêm" className={managementControl} placeholder="Tìm thiết bị để thêm" value={search} onChange={event => setSearch(event.target.value)} />
         <Select aria-label="Lọc nhóm thiết bị" className={managementControl} value={group} onChange={event => setGroup(event.target.value)}>
           <option value="">Tất cả nhóm</option>
           {Object.entries(EQUIPMENT_GROUPS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}

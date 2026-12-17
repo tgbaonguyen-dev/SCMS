@@ -103,12 +103,10 @@ test.describe('C07 class messages', () => {
   })
 
   // H3: the backend does not deliver email, so the UI must neither offer nor send it.
-  test('email delivery is shown as unsupported, never requested, and Escape closes the dialog', async ({ page, request }) => {
+  test('email delivery is hidden, never requested, and Escape closes the dialog', async ({ page, request }) => {
     const dialog = await openModal(page)
     const checkbox = dialog.getByRole('checkbox', { name: /Gửi kèm email thông báo/ })
-    await expect(checkbox).toBeDisabled()
-    await expect(checkbox).not.toBeChecked()
-    await expect(dialog.getByTestId('c07-email-unsupported')).toContainText('Chưa hỗ trợ')
+    await expect(checkbox).toHaveCount(0)
 
     const bodies: string[] = []
     page.on('request', (req) => {

@@ -71,6 +71,12 @@ const ACTION_OPTIONS = [
   { value: 'SPORT_CREATED', label: 'Thêm môn học' },
   { value: 'SPORT_UPDATED', label: 'Cập nhật môn học' },
   { value: 'SPORT_DELETED', label: 'Xóa môn học' },
+  { value: 'ROOM_TYPE_CREATED', label: 'Thêm loại phòng' },
+  { value: 'ROOM_TYPE_UPDATED', label: 'Đổi tên loại phòng' },
+  { value: 'ROOM_TYPE_DELETED', label: 'Xóa loại phòng' },
+  { value: 'EQUIPMENT_UNIT_CREATED', label: 'Thêm đơn vị tính' },
+  { value: 'EQUIPMENT_UNIT_UPDATED', label: 'Đổi tên đơn vị tính' },
+  { value: 'EQUIPMENT_UNIT_DELETED', label: 'Xóa đơn vị tính' },
   { value: 'ROOM_CREATED', label: 'Thêm phòng' },
   { value: 'ROOM_UPDATED', label: 'Cập nhật phòng' },
   { value: 'ROOM_CLOSURE_CREATED', label: 'Thêm lịch khóa phòng' },
@@ -105,6 +111,8 @@ const ENTITY_OPTIONS = [
   { value: 'ENROLLMENT', label: 'Đăng ký lớp' },
   { value: 'MEMBERSHIP', label: 'Gói đã mua' },
   { value: 'MEMBERSHIP_PLAN', label: 'Gói thành viên' },
+  { value: 'ROOM_TYPE', label: 'Loại phòng' },
+  { value: 'EQUIPMENT_UNIT', label: 'Đơn vị tính' },
   { value: 'ROOM', label: 'Phòng' },
   { value: 'ROOM_CLOSURE', label: 'Lịch khóa phòng' },
   { value: 'HOLIDAY_CLOSURE', label: 'Lịch nghỉ' },
@@ -279,7 +287,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void loadLogs(controller.signal)
-    }, 0)
+    }, 250)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
@@ -432,17 +440,6 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
               <Button type="button" variant="secondary" onClick={handleResetFilters}>
                 Xóa bộ lọc
               </Button>
-              <Button
-                type="button"
-                variant="primary"
-                isLoading={isLoading}
-                loadingText="Đang lọc..."
-                onClick={() => {
-                  void loadLogs()
-                }}
-              >
-                Lọc nhật ký
-              </Button>
             </div>
           </div>
         </section>
@@ -534,7 +531,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
           )}
 
           {/* Pagination */}
-          {totalCount > 0 && (
+          {totalPages > 1 && (
             <div className="flex items-center justify-end gap-[10px] border-t border-white/[0.06] bg-white/[0.02] px-4 py-3">
               <Button
                 type="button"

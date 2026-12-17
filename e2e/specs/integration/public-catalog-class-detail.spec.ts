@@ -19,7 +19,9 @@ const json = (status: number) => ({ status, contentType: 'application/json', bod
 
 async function openSportCatalog(page: Page): Promise<void> {
   await page.goto('/classes')
-  await page.getByRole('button', { name: CATALOG_SPORT, exact: true }).click()
+  const sport = page.getByRole('button', { name: CATALOG_SPORT, exact: true })
+  await expect(sport).toHaveAccessibleDescription('12 lớp đang mở')
+  await sport.click()
   await expect(page.getByText(`Trang 1 / `)).toBeVisible()
 }
 
@@ -81,7 +83,9 @@ test.describe('P03 class detail — real API', () => {
     await expect(page.getByText('Không tìm thấy lớp học', { exact: true })).toHaveCount(0)
 
     mode = 'abort'
+    const failedRetry = page.waitForEvent('requestfailed', request => DETAIL_URL.test(request.url()))
     await page.getByRole('button', { name: 'Thử lại' }).click()
+    await failedRetry
     await expect(page.getByText('Không thể tải thông tin lớp học')).toBeVisible()
     await expect(page.getByText('Không tìm thấy lớp học', { exact: true })).toHaveCount(0)
 

@@ -8,7 +8,7 @@ public class InvoiceDto
     public int Id { get; init; }
     public string ReceiptNo { get; init; } = string.Empty;
     public string Kind { get; init; } = string.Empty;
-    internal string OrderCode { get; init; } = string.Empty;
+    public string OrderCode { get; init; } = string.Empty;
     public int OrderId { get; init; }
     public int MemberId { get; init; }
     public string MemberCode { get; init; } = string.Empty;

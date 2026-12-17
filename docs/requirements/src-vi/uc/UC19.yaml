@@ -18,7 +18,7 @@ main:
   - actor: Chọn một hoặc nhiều bộ lọc.
     system: Hiển thị các lớp thỏa mọi bộ lọc đã chọn.
   - actor: Chọn một lớp.
-    system: Hiển thị mục tiêu đầu ra, đề cương, Huấn luyện viên, danh sách buổi, giá, số chỗ còn lại. Kèm nhãn "Sắp đầy" và nút "Đăng ký lớp". Lớp đã đầy thì hiển thị nhãn "Đã đầy" thay cho nút "Đăng ký lớp".
+    system: Hiển thị mục tiêu đầu ra, đề cương, Huấn luyện viên, danh sách buổi, giá, số chỗ còn lại. Với lớp có phí, hiển thị hạn hủy để được hoàn tiền theo buổi đầu chưa hủy và cấu hình tại BR-5. Kèm nhãn "Sắp đầy" và nút "Đăng ký lớp". Lớp đã đầy thì hiển thị nhãn "Đã đầy" thay cho nút "Đăng ký lớp".
   - actor: Chọn "Đăng ký lớp".
     system: Khách chưa đăng nhập thì chuyển tới Đăng nhập (UC03), kèm liên kết Đăng ký (UC01). Học viên đã đăng nhập thì chuyển sang UC27.
 alt:

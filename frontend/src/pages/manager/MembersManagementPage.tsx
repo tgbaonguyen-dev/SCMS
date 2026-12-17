@@ -80,7 +80,8 @@ export function MembersManagementPage({
   const load = useCallback((signal: AbortSignal) => loadMembers(filters, signal), [loadMembers, filters])
   const directory = useManagementQuery(load)
   const classes = useManagementQuery(listMemberClassOptions, { auxiliary: true })
-  const data = directory.resource.status === 'ready' ? directory.resource.data : undefined
+  const searchChanged = search.trim() !== filters.search
+  const data = !searchChanged && directory.resource.status === 'ready' ? directory.resource.data : undefined
   const options = classes.resource.status === 'ready' ? classes.resource.data : undefined
 
   const canLockMember = hasPermission('member.lock')
@@ -219,8 +220,8 @@ export function MembersManagementPage({
             columns={columns.length}
             resource={directory.resource}
             unavailable="Danh sách thành viên chưa khả dụng."
-            empty="Không có thành viên phù hợp với bộ lọc."
-            onClear={clearFilters}
+            empty={searchChanged ? 'Nhấn Tìm để xem kết quả mới.' : 'Không có thành viên phù hợp với bộ lọc.'}
+
             onRetry={directory.retry}
           />
         )}

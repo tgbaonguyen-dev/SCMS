@@ -1,16 +1,22 @@
-import { ManagementPagination } from '@/components/management/ManagementTable'
+import { filterPanel, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { BillingFilters } from '@/features/payments/components/BillingFilters'
+import {
+  ManagementPagination,
+  ManagementTable,
+  TableActionGroup,
+  TableIconAction,
+} from '@/components/management/ManagementTable'
+import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Banknote } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
-import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
-import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
-import { ListRowsSkeleton } from '@/components/ui/Skeleton'
+import { TableBodySkeleton } from '@/components/ui/Skeleton'
 import { RefundHistoryPanel } from '@/features/payments/components/RefundHistoryPanel'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import {
@@ -20,14 +26,17 @@ import {
 import type {
   NeedsActionItemDto,
   NeedsActionItemType,
+  NeedsActionSortField,
 } from '@/features/payments/types/receptionBilling.types'
 import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { Select } from '@/components/ui/Select'
+import { todayIsoVn } from '@/utils/date'
 
 export interface ReceptionNeedsActionPageProps {
-  showRefundHistory: boolean
+  isReception: boolean
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -39,17 +48,56 @@ const TYPE_FILTERS: Array<{ id: NeedsActionItemType | ''; label: string }> = [
   { id: 'PENDING_REFUND', label: 'Chờ hoàn tiền' },
 ]
 
-function getTypeMeta(type: NeedsActionItemType): {
-  tone: 'danger' | 'warning' | 'orange'
-  label: string
+type NeedsActionSortKey =
+  | 'createdAt_desc'
+  | 'createdAt_asc'
+  | 'receivedAmount_desc'
+  | 'receivedAmount_asc'
+  | 'expectedAmount_desc'
+  | 'orderCode_asc'
+  | 'memberName_asc'
+
+const NEEDS_ACTION_SORT_OPTIONS: readonly { key: NeedsActionSortKey; label: string }[] = [
+  { key: 'createdAt_desc', label: 'Phát sinh: Mới nhất' },
+  { key: 'createdAt_asc', label: 'Phát sinh: Cũ nhất' },
+  { key: 'receivedAmount_desc', label: 'Đã nhận: Cao → Thấp' },
+  { key: 'receivedAmount_asc', label: 'Đã nhận: Thấp → Cao' },
+  { key: 'expectedAmount_desc', label: 'Phải thu: Cao → Thấp' },
+  { key: 'orderCode_asc', label: 'Mã đơn: A → Z' },
+  { key: 'memberName_asc', label: 'Học viên: A → Z' },
+]
+
+function resolveSortParams(key: NeedsActionSortKey): {
+  sortBy?: NeedsActionSortField
+  sortDir?: 'asc' | 'desc'
 } {
+  switch (key) {
+    case 'createdAt_asc':
+      return { sortBy: 'createdAt', sortDir: 'asc' }
+    case 'receivedAmount_desc':
+      return { sortBy: 'receivedAmount', sortDir: 'desc' }
+    case 'receivedAmount_asc':
+      return { sortBy: 'receivedAmount', sortDir: 'asc' }
+    case 'expectedAmount_desc':
+      return { sortBy: 'expectedAmount', sortDir: 'desc' }
+    case 'orderCode_asc':
+      return { sortBy: 'orderCode', sortDir: 'asc' }
+    case 'memberName_asc':
+      return { sortBy: 'memberName', sortDir: 'asc' }
+    case 'createdAt_desc':
+    default:
+      return {}
+  }
+}
+
+function getTypeLabel(type: NeedsActionItemType): string {
   switch (type) {
     case 'DUPLICATE':
-      return { tone: 'warning', label: 'Thanh toán trùng' }
+      return 'Thanh toán trùng'
     case 'PENDING_REFUND':
-      return { tone: 'orange', label: 'Chờ hoàn tiền' }
+      return 'Chờ hoàn tiền'
     default:
-      return { tone: 'danger', label: 'Lệch tiền / Hết chỗ' }
+      return 'Lệch tiền / Hết chỗ'
   }
 }
 
@@ -80,17 +128,26 @@ function refundNoteFor(reason: string): string {
  * AC: Resolved items disappear immediately from the queue.
  */
 export function ReceptionNeedsActionPage({
-  showRefundHistory,
+  isReception,
   onNavigate,
   onLoggedOut,
 }: ReceptionNeedsActionPageProps) {
   const { showToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
   const canRecordRefund = hasPermission('refund.record')
+  const [detail, setDetail] = useState<NeedsActionItemDto | null>(null)
+  const [items, setItems] = useState<NeedsActionItemDto[]>([])
+  const codeLabel = items.some(item => item.referenceCode.startsWith('Đăng ký #')) ? 'Mã đơn / đăng ký' : 'Mã đơn'
+  const queueHeaders = [
+    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại', 'Nội dung']), 'Học viên',
+    'Phải thu', 'Đã nhận', 'Chênh lệch', 'Lý do', ...(canRecordRefund ? ['Thao tác'] : []),
+  ]
   const [page, setPage] = useState(1)
   const [queueRevision, setQueueRevision] = useState(0)
   const [typeFilter, setTypeFilter] = useState<NeedsActionItemType | ''>('')
-  const [items, setItems] = useState<NeedsActionItemDto[]>([])
+  const [draftKeyword, setDraftKeyword] = useState('')
+  const [appliedKeyword, setAppliedKeyword] = useState('')
+  const [sortKey, setSortKey] = useState<NeedsActionSortKey>('createdAt_desc')
   const [totalCount, setTotalCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -101,7 +158,7 @@ export function ReceptionNeedsActionPage({
 
   // Record Refund Modal state
   const [refundTarget, setRefundTarget] = useState<NeedsActionItemDto | null>(null)
-  const [transferDate, setTransferDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }))
+  const [transferDate, setTransferDate] = useState(() => todayIsoVn())
   const [refundAmount, setRefundAmount] = useState('')
   const [refundReferenceCode, setRefundReferenceCode] = useState('')
   const [refundReason, setRefundReason] = useState('')
@@ -111,8 +168,16 @@ export function ReceptionNeedsActionPage({
       setIsLoading(true)
       setErrorMsg(null)
       try {
+        const { sortBy, sortDir } = resolveSortParams(sortKey)
         const res = await getNeedsActionQueueApi(
-          { type: typeFilter || undefined, page, pageSize: MANAGEMENT_PAGE_SIZE },
+          {
+            type: typeFilter || undefined,
+            keyword: appliedKeyword || undefined,
+            sortBy,
+            sortDir,
+            page,
+            pageSize: MANAGEMENT_PAGE_SIZE,
+          },
           signal,
         )
         if (!signal?.aborted) {
@@ -127,8 +192,24 @@ export function ReceptionNeedsActionPage({
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [typeFilter, page],
+    [typeFilter, appliedKeyword, sortKey, page],
   )
+
+  const handleSearchSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    setPage(1)
+    setAppliedKeyword(draftKeyword.trim())
+  }
+
+  const hasActiveFilters = Boolean(typeFilter || draftKeyword || appliedKeyword || sortKey !== 'createdAt_desc')
+
+  const handleResetFilters = () => {
+    setTypeFilter('')
+    setDraftKeyword('')
+    setAppliedKeyword('')
+    setSortKey('createdAt_desc')
+    setPage(1)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -150,14 +231,22 @@ export function ReceptionNeedsActionPage({
 
   const handleConfirmRefund = async () => {
     if (!refundTarget) return
+    if (!transferDate || transferDate > todayIsoVn()) {
+      setErrorMsg('Chọn ngày hoàn hợp lệ, không sau hôm nay.')
+      return
+    }
+    if (refundTarget.earliestRefundDate && transferDate < refundTarget.earliestRefundDate) {
+      setErrorMsg('Ngày hoàn không được trước ngày nhận tiền.')
+      return
+    }
     const parsedRefund = parseVndInput(refundAmount)
     const amountNum = Number.isNaN(parsedRefund) ? 0 : parsedRefund
     if (amountNum <= 0) {
       setErrorMsg('Số tiền hoàn phải lớn hơn 0.')
       return
     }
-    if (!refundReferenceCode.trim()) {
-      setErrorMsg('Vui lòng nhập mã tham chiếu giao dịch hoàn tiền (bắt buộc).')
+    if (!/^[\p{L}\p{Nd}]{1,50}$/u.test(refundReferenceCode.trim())) {
+      setErrorMsg('Mã tham chiếu phải gồm 1–50 chữ cái hoặc chữ số.')
       return
     }
     setProcessingId(refundTarget.id)
@@ -194,32 +283,29 @@ export function ReceptionNeedsActionPage({
   return (
     <ReceptionPortalLayout
       activeNav="needs-action"
-      title="Đối Soát"
+      title="Đối soát"
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
       <div className="flex flex-col gap-[20px]">
-        {/* Type Filter Chips */}
+        {/* Type Filter Chips, Search & Sort */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+          className={filterPanel}
         >
           <section className="flex flex-wrap items-center justify-between gap-[12px]">
-            <div className="flex flex-wrap items-center gap-[8px]">
+            <div className={filterTabs}>
               {TYPE_FILTERS.map((chip) => {
                 const active = typeFilter === chip.id
                 return (
                   <button
                     key={chip.id || 'all'}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => { setTypeFilter(chip.id); setPage(1) }}
-                    className={`cursor-pointer whitespace-nowrap rounded-lg border px-[14px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                      active
-                        ? 'border-brand-orange bg-brand-orange text-[#09090b]'
-                        : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                    }`}
+                    className={filterTab}
                   >
                     {chip.label}
                   </button>
@@ -230,126 +316,163 @@ export function ReceptionNeedsActionPage({
               Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ đối soát
             </span>
           </section>
+
+          <BillingFilters
+            label="Tìm mục đối soát"
+            placeholder="Mã đơn, học viên, email, SĐT, lý do"
+            maxLength={100}
+            keyword={draftKeyword}
+            onChange={setDraftKeyword}
+            onSubmit={handleSearchSubmit}
+            hasFilters={hasActiveFilters}
+            onReset={handleResetFilters}
+          >
+            <label className="grid gap-1.5 text-xs text-text-secondary">
+              Sắp xếp
+              <Select
+                aria-label="Sắp xếp hàng đợi đối soát"
+                value={sortKey}
+                onChange={(e) => {
+                  setSortKey(e.target.value as NeedsActionSortKey)
+                  setPage(1)
+                }}
+                className={`${managementControl} min-w-[200px]`}
+              >
+                {NEEDS_ACTION_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </BillingFilters>
         </motion.div>
 
-        {errorMsg && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
+        {errorMsg && !refundTarget && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
 
-        {/* Queue List */}
-        {isLoading ? (
-          <ListRowsSkeleton rows={4} label="Đang tải hàng đợi đối soát..." />
-        ) : items.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.24 }}
-            className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-8 text-center backdrop-blur-md"
+        {/* Queue Table */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, delay: 0.04 }}
+        >
+          <ManagementTable
+            label="Hàng đợi đối soát"
+            headers={queueHeaders}
+            tableClassName="pin-code" numericHeaders={['Phải thu', 'Đã nhận', 'Chênh lệch']}
+            busy={isLoading}
+            footer={
+              !isLoading && totalCount > 0 ? (
+                <nav aria-label="Phân trang hàng đợi đối soát">
+                  <ManagementPagination page={page} totalCount={totalCount} onPage={setPage} />
+                </nav>
+              ) : undefined
+            }
           >
-            <p className="font-display text-[19px] font-bold text-emerald-400">
-              Không còn mục nào chờ đối soát
-            </p>
-            <p className="mt-[6px] font-sans text-[13px] text-text-muted">
-              Tất cả trường hợp ngoại lệ thanh toán và hoàn tiền trong bộ lọc đã được giải quyết.
-            </p>
-          </motion.div>
-        ) : (
-          <div className="flex flex-col gap-[14px]">
-            {items.map((item, idx) => {
-              const meta = getTypeMeta(item.type)
-              const isBusy = processingId === item.id
-              return (
-                <motion.div
-                  key={`${item.sourceType}-${item.id}`}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.2) }}
-                  className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
-                >
-                  <article data-testid={`review-${item.sourceType}-${item.referenceCode}`} className="flex flex-col gap-[14px]">
-                    <div className="flex flex-wrap items-start justify-between gap-[12px]">
-                      <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
-                        <div className="flex flex-wrap items-center gap-[10px]">
-                          <StatusDot tone={meta.tone} label={meta.label} className="whitespace-nowrap" />
-                          <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-orange">
-                            {item.referenceCode}
-                          </span>
-                        </div>
-                        <h2 className="break-words font-display text-[19px] font-bold tracking-[-0.01em] text-text-primary">
-                          {item.targetName}
-                        </h2>
-                        <p className="flex flex-wrap items-center gap-x-1.5 font-sans text-[13px] text-text-secondary">
-                          <span className="whitespace-nowrap">
-                            Học viên:{' '}
-                            <strong className="text-text-primary">{item.memberName}</strong> (
-                            <span className="font-mono">{item.memberCode}</span>)
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          {item.expectedAmount != null && (
-                            <>
-                              <span className="whitespace-nowrap">
-                                Phải thu:{' '}
-                                <strong className="tabular-nums text-text-primary">{formatVnd(item.expectedAmount)}</strong>
-                              </span>
-                              <span aria-hidden="true">·</span>
-                            </>
-                          )}
-                          <span className="whitespace-nowrap">
-                            Đã nhận:{' '}
-                            <strong className="tabular-nums text-emerald-400">
-                              {formatVnd(item.receivedAmount)}
-                            </strong>
-                          </span>
-                          {item.type === 'NEEDS_ACTION' && item.expectedAmount != null && item.expectedAmount !== item.receivedAmount && (
-                            <strong className="text-amber-300">{item.expectedAmount > item.receivedAmount ? 'Thiếu' : 'Thừa'} {formatVnd(Math.abs(item.expectedAmount - item.receivedAmount))}</strong>
-                          )}
-                        </p>
-                        <p className="break-words font-sans text-[13px] text-amber-300">
-                          {formatNeedsActionReason(item.reason)}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0">
+            {isLoading ? (
+              <TableBodySkeleton columns={queueHeaders.length} rows={4} />
+            ) : items.length === 0 ? (
+              <tr>
+                <td colSpan={queueHeaders.length} className="px-5 py-10 text-center">
+                  <p className="text-text-muted">Không có mục nào phù hợp với bộ lọc.</p>
+                </td>
+              </tr>
+            ) : (
+              items.map((item) => {
+                const isBusy = processingId === item.id
+                return (
+                  <tr
+                    key={`${item.sourceType}-${item.id}`}
+                    data-testid={`review-${item.sourceType}-${item.referenceCode}`}
+                    className={managementRow}
+                  >
+                    <th scope="row" className={`${managementCell} whitespace-nowrap font-semibold tabular-nums text-text-primary`}>
+                      {isReception ? (
+                        <button type="button" className="cursor-pointer"
+                          onClick={() => setDetail(item)}>
+                          {item.referenceCode}
+                        </button>
+                      ) : item.referenceCode}
+                    </th>
+                    {!isReception && (
+                      <>
+                        <td className={managementCell}>{getTypeLabel(item.type)}</td>
+                        <td className={managementCell}>{item.targetName}</td>
+                      </>
+                    )}
+                    <td className={`${managementCell} whitespace-nowrap text-text-primary`}>
+                      {item.memberName}
+                      {!isReception && <span className="block text-xs">{item.memberCode}</span>}
+                    </td>
+                    <td className={`${managementCell} whitespace-nowrap text-right font-medium tabular-nums text-text-primary`}>
+                      {item.expectedAmount != null ? formatVnd(item.expectedAmount) : '—'}
+                    </td>
+                    <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-text-primary`}>
+                      {formatVnd(item.receivedAmount)}
+                    </td>
+                    <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-text-primary`}>
+                      {item.type === 'NEEDS_ACTION' &&
+                        item.expectedAmount != null &&
+                        item.expectedAmount !== item.receivedAmount ? (
+                        <span>
+                          {item.expectedAmount > item.receivedAmount ? 'Thiếu' : 'Thừa'}{' '}
+                          {formatVnd(Math.abs(item.expectedAmount - item.receivedAmount))}
+                        </span>
+                      ) : (
+                        <span>—</span>
+                      )}
+                    </td>
+                    <td className={`${managementCell} min-w-[200px] text-[13px] text-text-primary`}>
+                      {formatNeedsActionReason(item.reason)}
+                    </td>
+                    {canRecordRefund && (
+                      <td className={`${managementCell} whitespace-nowrap text-right`}>
                         <TableActionGroup>
-                          {canRecordRefund && (
-                            <TableIconAction
-                              label="Ghi nhận đã hoàn tiền"
-                              aria-label="Ghi nhận đã hoàn tiền"
-                              tone="accent"
-                              disabled={isBusy}
-                              icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
-                              onClick={() => {
-                                setRefundTarget(item)
-                                setRefundAmount(String(item.receivedAmount))
-                                setRefundReferenceCode('')
-                                setRefundReason(refundNoteFor(item.reason))
-                                setErrorMsg(null)
-                              }}
-                            />
-                          )}
+                          <TableIconAction
+                            label="Ghi nhận đã hoàn tiền"
+                            aria-label="Ghi nhận đã hoàn tiền"
+                            tone="accent"
+                            disabled={isBusy}
+                            icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => {
+                              setRefundTarget(item)
+                              setRefundAmount(String(item.receivedAmount))
+                              setRefundReferenceCode('')
+                              setRefundReason(refundNoteFor(item.reason))
+                              setErrorMsg(null)
+                            }}
+                          />
                         </TableActionGroup>
-                      </div>
-                    </div>
-                  </article>
-                </motion.div>
-              )
-            })}
-          </div>
-        )}
-
-        {!isLoading && totalCount > 0 && (
-          <nav aria-label="Phân trang hàng đợi đối soát">
-            <ManagementPagination page={page} totalCount={totalCount} onPage={setPage} />
-          </nav>
-        )}
+                      </td>
+                    )}
+                  </tr>
+                )
+              })
+            )}
+          </ManagementTable>
+        </motion.div>
 
         {/* Recorded refunds: separate from the queue above, which only holds refunds still waiting to be recorded. */}
-        {showRefundHistory && canRecordRefund && (
+        {isReception && canRecordRefund && (
           <RefundHistoryPanel
+            portal="reception"
             refreshKey={historyRefreshKey}
             description="Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng. Khoản đang chờ hoàn tiền nằm ở danh sách phía trên."
           />
         )}
 
         {/* Record Refund Modal (POST /api/refunds) */}
+        {detail && (
+          <ManagementDialog title={`Chi tiết đối soát · ${detail.referenceCode}`} compact onClose={() => setDetail(null)}>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 text-[13px] leading-5">
+              <dt className="text-text-muted">Học viên</dt><dd>{detail.memberName}</dd>
+              <dt className="text-text-muted">Email</dt><dd className="wrap-anywhere">{detail.memberCode}</dd>
+              <dt className="text-text-muted">Nội dung</dt><dd>{detail.targetName}</dd>
+              <dt className="text-text-muted">Phân loại</dt><dd>{getTypeLabel(detail.type)}</dd>
+              <dt className="text-text-muted">Lý do</dt><dd>{formatNeedsActionReason(detail.reason)}</dd>
+            </dl>
+          </ManagementDialog>
+        )}
         {refundTarget && (
           <ManagementDialog
             title={`Ghi nhận hoàn tiền · ${refundTarget.referenceCode}`}
@@ -359,8 +482,9 @@ export function ReceptionNeedsActionPage({
             }}
           >
             <div className="flex flex-col gap-[16px]">
+              {errorMsg && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
               <p className="font-sans text-[13px] text-text-secondary">
-                Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong>
+                {refundTarget.targetName} · Học viên: <strong className="text-text-primary">{refundTarget.memberName}</strong> ({refundTarget.memberCode})
               </p>
 
               <label className="flex flex-col gap-[6px]">
@@ -371,7 +495,7 @@ export function ReceptionNeedsActionPage({
                   type="text"
                   value={formatVnd(Number(refundAmount) || 0)}
                   readOnly
-                  className="h-[40px] cursor-not-allowed rounded-lg border border-white/[0.08] bg-white/[0.03] px-[12px] font-mono text-[15px] font-bold tabular-nums text-emerald-400 focus:outline-none"
+                  className="h-[40px] cursor-not-allowed rounded-lg border border-white/[0.08] bg-white/[0.03] px-[12px] font-sans text-[15px] font-bold tabular-nums text-emerald-400 focus:outline-none"
                 />
                 <span className="font-sans text-[11px] text-text-muted">
                   Tự động khớp đúng số tiền trung tâm đã ghi nhận thu từ học viên.
@@ -384,7 +508,9 @@ export function ReceptionNeedsActionPage({
                 </span>
                 <DatePicker
                   required
-                  value={transferDate}
+                  min={refundTarget.earliestRefundDate ?? undefined}
+                  max={todayIsoVn()}
+                  data-testid="refund-date" value={transferDate}
                   onChange={(e) => setTransferDate(e.target.value)}
                   className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] text-text-primary scheme-dark focus:border-brand-orange focus:outline-none"
                 />
@@ -400,7 +526,7 @@ export function ReceptionNeedsActionPage({
                   value={refundReferenceCode}
                   onChange={(e) => setRefundReferenceCode(e.target.value)}
                   placeholder="VD: FT263370918273 hoặc PHIEUCHI012"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-mono text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-[12px] font-sans text-[13px] tabular-nums text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 

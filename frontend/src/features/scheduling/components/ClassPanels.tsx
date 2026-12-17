@@ -1,3 +1,5 @@
+import { DatePicker } from '@/components/ui/DatePicker'
+import { addDaysIso, todayIsoVn } from '@/utils/date'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { TextField } from '@/components/ui/TextField'
@@ -77,12 +79,16 @@ function EditClassForm({ record, roomCapacity, onClose, onSaved, onOutdated, set
   roomCapacity: number
 }) {
   const draft = record.status === 'DRAFT'
+  const draftCount = record.sessions.filter(session => session.status === 'DRAFT').length
+  const incomplete = draft && draftCount !== record.standardSessions
+  const [regenerate, setRegenerate] = useState(incomplete)
+  const [startDate, setStartDate] = useState(record.startDate)
   const editable = draft || record.status === 'OPEN'
   const [name, setName] = useState(record.name)
   const [price, setPrice] = useState(formatVndInput(String(record.price)))
   const [size, setSize] = useState(String(record.maxStudents))
   const [errors, setErrors] = useState<{ name?: string; price?: string; size?: string }>({})
-  const write = useClassWrite(record, ['name', 'price', 'maxStudents', 'status'], onOutdated, setBusy)
+  const write = useClassWrite(record, ['name', 'price', 'maxStudents', 'status', 'updatedAt'], onOutdated, setBusy)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -98,7 +104,7 @@ function EditClassForm({ record, roomCapacity, onClose, onSaved, onOutdated, set
     setErrors(next)
     if (next.name || next.price || next.size || maxStudents === null) return
     write.save(
-      () => updateClass(record.id, draft ? { name: name.trim(), price: amount, maxStudents } : { maxStudents }),
+      () => updateClass(record.id, draft ? { name: name.trim(), price: amount, maxStudents, startDate: regenerate ? startDate : undefined } : { maxStudents }),
       () => onSaved(draft ? 'Đã cập nhật lớp' : 'Đã tăng sức chứa lớp'),
     )
   }
@@ -114,6 +120,22 @@ function EditClassForm({ record, roomCapacity, onClose, onSaved, onOutdated, set
           {write.stale && <CatalogStaleRecord />}
           {draft && (
             <>
+              <p className="text-sm text-text-secondary">
+                Lịch nháp có {draftCount}/{record.standardSessions} buổi.
+                {incomplete && ' Cần tạo lại lịch trước khi mở đăng ký.'}
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={regenerate} disabled={incomplete} onChange={event => setRegenerate(event.target.checked)} />
+                Tạo lại lịch theo thứ và giờ hiện tại
+              </label>
+              {regenerate && (
+                <label className="grid gap-2 text-sm">
+                  Ngày bắt đầu xếp lịch
+                  <DatePicker required value={startDate} min={addDaysIso(todayIsoVn(), 1)}
+                    onChange={event => setStartDate(event.target.value)} />
+                  <span className="text-text-secondary">Khi lưu, lịch mới thay thế toàn bộ buổi nháp và các thay đổi riêng từng buổi.</span>
+                </label>
+              )}
               <TextField label="Tên lớp" required maxLength={150} value={name} error={errors.name}
                 onChange={(event) => setName(event.target.value)} />
               <TextField label="Học phí (₫)" required inputMode="numeric" value={price} error={errors.price}
@@ -160,6 +182,9 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onClos
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<{ coach?: string; reason?: string }>({})
   const write = useClassWrite(record, ['coachId', 'status'], onOutdated, setBusy)
+  if (coaches && !coaches.some(c => c.id !== record.coachId && c.sportIds.includes(record.sportId))) {
+    return <p role="status">Chưa có HLV khác được phân công dạy bộ môn này.</p>
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -169,6 +194,9 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onClos
     }
     setErrors(next)
     if (next.coach || next.reason) return
+    const replacement = coaches?.find(c => c.id === Number(coachId))
+    const count = record.sessions.filter(s => s.coachId === record.coachId && s.status === 'SCHEDULED' && Date.parse(s.startsAt) > Date.now()).length
+    if (!replacement || !window.confirm(`Đổi từ ${record.coachName} sang ${replacement.fullName} cho ${count} buổi đã xếp lịch chưa diễn ra?`)) return
     write.save(() => changeClassCoach(record.id, Number(coachId), reason.trim()),
       () => onSaved('Đã đổi Huấn luyện viên'))
   }

@@ -47,12 +47,6 @@ interface QuickShortcut {
 
 const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
   {
-    label: 'Đăng ký tài khoản học viên mới',
-    path: `${ROUTES.RECEPTION.COUNTER}?register=1`,
-    icon: UserPlus,
-    permission: 'member.register',
-  },
-  {
     label: 'Tra cứu, Check-in & Bán gói tại quầy',
     path: ROUTES.RECEPTION.COUNTER,
     icon: ScanLine,
@@ -365,7 +359,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
         {canTickets && (
           <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-              <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Phiếu hỗ trợ mới nhất
               </h2>
               <button
@@ -424,7 +418,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                               label={statusMeta.label}
                               textClassName="text-[12px]"
                             />
-                            <span className="font-mono text-[12px] text-text-muted">
+                            <span className="font-sans text-[12px] tabular-nums text-text-muted">
                               HT-{ticket.id}
                             </span>
                           </div>
@@ -437,7 +431,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                             <span>{getCategoryLabel(ticket.category)}</span>
                           </p>
                         </div>
-                        <span className="shrink-0 whitespace-nowrap pt-0.5 font-mono text-[12px] tabular-nums text-text-muted">
+                        <span className="shrink-0 whitespace-nowrap pt-0.5 font-sans text-[12px] tabular-nums text-text-muted">
                           {formatDateTimeVn(ticket.createdAt)}
                         </span>
                       </button>
@@ -453,7 +447,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
         {shortcuts.length > 0 && (
           <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="border-b border-white/[0.06] px-5 py-4">
-              <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Tác vụ nhanh tại quầy
               </h2>
             </div>

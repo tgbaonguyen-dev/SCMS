@@ -22,7 +22,7 @@ test('counter uses the public registration fields and asks for an emergency cont
   for (const label of labels) await expect(page.getByLabel(label)).toBeVisible()
   await loginCached(page, SEEDED_ACCOUNTS.receptionist)
   await page.goto('/reception/counter')
-  await page.getByRole('button', { name: 'Thêm học viên' }).click()
+  await page.getByTestId('nav-/reception/counter?register=1').click()
   for (const label of labels) await expect(page.getByLabel(label)).toBeVisible()
   const contact = page.getByLabel('Họ tên người liên hệ')
   await expect(contact).toHaveCount(0)
@@ -59,6 +59,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
         await route.fulfill({ json: { ...await response.json(), permissions: ['member.view', 'member.register', 'enrollment.create'] } })
       })
     }
+    await page.route('**/api/members/27', route => route.fulfill({ json: { ...member, activeClasses: [] } }))
     await page.route('**/api/members/register-on-behalf', route => route.fulfill({ status: 201, json: member }))
     await page.route('**/api/public/membership-plans', route => route.fulfill({ json: [{ ...product, durationDays: 30 }] }))
     await page.route('**/api/memberships/preview', route => route.fulfill({ json: {
@@ -71,7 +72,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
     await page.route('**/api/orders/74', route => route.fulfill({ json: order }))
     await page.route('**/api/orders?**', route => route.fulfill({ json: { items: [order], totalCount: 1 } }))
     await page.goto('/reception/counter')
-    await page.getByRole('button', { name: 'Thêm học viên' }).click()
+    await page.getByTestId('nav-/reception/counter?register=1').click()
     await page.getByLabel('Họ và tên').fill(member.fullName)
     await page.getByLabel('Email (định danh duy nhất)').fill(member.email)
     await pickDate(page.getByLabel('Ngày sinh'), '2000-04-11')
@@ -84,7 +85,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
       await page.getByRole('button', { name: 'Tạo mã VietQR', exact: true }).click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByText('Ngày hết hạn mới')).toBeVisible()
-      await dialog.getByRole('button', { name: 'TẠO MÃ VIETQR', exact: true }).click()
+      await dialog.getByTestId('counter-confirm-qr').click()
       const body = (await submission).postDataJSON()
       expect(body.memberId).toBe(member.id)
       expect(body.paymentMethod).toBe('VIETQR')
@@ -107,7 +108,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
   })
 }
 
-test('reception shows cancelled orders in red and expired orders in neutral gray', async ({ page }) => {
+test('reception marks cancelled and expired orders with distinct status dots', async ({ page }) => {
   await loginCached(page, SEEDED_ACCOUNTS.receptionist)
   await page.goto('/reception/orders')
   for (const [status, label, color] of [
@@ -125,7 +126,9 @@ test('reception shows cancelled orders in red and expired orders in neutral gray
     for (const item of items) {
       expect(item.status).toBe(status)
       const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: item.orderCode, exact: true }) })
-      await expect(row.getByText(label, { exact: true })).toHaveCSS('color', color)
+      const indicator = row.locator('[data-status-dot]')
+      await expect(indicator).toHaveText(label)
+      await expect(indicator.locator('[aria-hidden]')).toHaveCSS('background-color', color)
     }
   }
 })

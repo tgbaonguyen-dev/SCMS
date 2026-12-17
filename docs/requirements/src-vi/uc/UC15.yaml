@@ -44,12 +44,12 @@ exc:
     system: Khi tạo đơn, gói vừa chuyển Ngừng bán. Hệ thống báo "Gói không còn được bán", không tạo đơn. Quay lại bước 1 của luồng cơ bản.
   - from: 5
     actor: ""
-    system: Khi tạo đơn, Học viên đang có một đơn mua gói Chờ thanh toán khác. Hệ thống báo "Bạn đang có đơn mua gói chưa thanh toán", kèm nút mở đơn đó (UC35) và nút "Hủy đơn". Không tạo đơn mới. Use case kết thúc.
+    system: Khi tạo đơn, Học viên đang có một đơn mua gói Chờ thanh toán khác. Hệ thống báo "Bạn đang có đơn mua gói chưa thanh toán", kèm nút mở đơn đó (UC35). Chỉ Học viên sở hữu đơn hoặc Quản lý được hủy đơn còn trong hạn. Không tạo đơn mới. Use case kết thúc.
   - from: 6
     actor: ""
     system: Khi chờ thanh toán, hết 15 phút mà chưa nhận được tiền. Đơn chuyển Hết hạn, QR bị hủy ở phía dịch vụ thanh toán, gói gắn với đơn chuyển Đã hủy. Use case kết thúc.
   - from: 6
-    actor: Khi chờ thanh toán, người mua chọn "Hủy đơn".
+    actor: Khi đơn mua gói còn trong hạn chờ thanh toán, Học viên sở hữu đơn hoặc Quản lý chọn hủy đơn.
     system: Đơn chuyển Đã hủy, QR bị hủy, gói gắn với đơn chuyển Đã hủy. Use case kết thúc.
   - from: 6
     actor: ""
@@ -66,6 +66,7 @@ rules:
   - Mỗi Học viên có tối đa một gói Đang hiệu lực. Gói mua thêm khi còn hạn ở trạng thái Chờ hiệu lực và nối tiếp ngay sau gói cũ. Không tự gia hạn (FR-1.12).
   - Tổng thời gian từ hôm nay đến ngày hết hạn cuối cùng không vượt trần cấu hình (mặc định 180 ngày) khi mua (BR-10).
   - Đơn có hạn 15 phút, không làm mới (BR-4). Mỗi khoản thanh toán gắn với đúng một đơn (BR-11).
+  - Lễ tân được bán gói theo quyền được cấp, không được hủy hộ đơn mua gói đang chờ thanh toán.
   - Mỗi Học viên chỉ có một đơn mua gói Chờ thanh toán tại một thời điểm, để hai đơn không cùng nối tiếp một ngày hết hạn rồi vượt trần cấu hình.
   - Đơn hết hạn hoặc bị hủy thì gói gắn với đơn chuyển Đã hủy (vòng đời gói). Tiền về trễ đúng số tiền sau khi đơn hết hạn thì tự hoàn tất, gói tính lại ngày theo chuỗi gói lúc nhận tiền, không kiểm tra lại trần cấu hình. Tiền về khi đơn đã bị hủy, hoặc số tiền không khớp, thì đơn chuyển Chờ đối soát. Đơn đã thanh toán mà nhận thêm giao dịch thì giao dịch là Trả trùng (FR-3.6, UC37).
   - Chỉ Lễ tân thu được tiền mặt. Học viên chỉ trả bằng QR (FR-1.10, FR-3.3).

@@ -39,6 +39,7 @@ export const SHARED_SPECS = {
     'manager-session-write.spec.ts',
     'dynamic-permissions-sync.spec.ts',
     'identity-staff-member-email.spec.ts',
+    'catalog-options.spec.ts',
     'qa-ui-gaps.spec.ts',
     'reception-cash-summary.spec.ts',
     'reception-counter.spec.ts',

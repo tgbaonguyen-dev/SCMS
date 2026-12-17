@@ -179,6 +179,8 @@ public partial class ControllerAuthorizationTests :
         await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/schedule", memberToken, HttpStatusCode.Forbidden);
 
         // RECEPTIONIST cannot access Manager-only, Health, Coach AI, or Member-self endpoints.
+        await AssertStatusAsync(HttpMethod.Get, "/api/sessions/1/attendances", receptionistToken, HttpStatusCode.Forbidden);
+        await AssertStatusAsync(HttpMethod.Put, "/api/sessions/1/attendances", receptionistToken, HttpStatusCode.Forbidden, new { items = Array.Empty<object>() });
         await AssertStatusAsync(HttpMethod.Post, "/api/sports", receptionistToken, HttpStatusCode.Forbidden, new { name = "Golf" });
         await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", receptionistToken, HttpStatusCode.Forbidden);
         await AssertStatusAsync(HttpMethod.Get, "/api/members/1/body-measurements", receptionistToken, HttpStatusCode.Forbidden);
@@ -215,7 +217,8 @@ public partial class ControllerAuthorizationTests :
         using var response = await _pgFixture.Client.SendAsync(read);
         response.EnsureSuccessStatusCode();
         var matrix = await response.Content.ReadFromJsonAsync<List<PermissionMatrixRow>>();
-        Assert.Equal(34, matrix!.Count);
+        Assert.Equal(33, matrix!.Count);
+        Assert.DoesNotContain(matrix, row => row.Code == "attendance.on_behalf");
         Assert.True(matrix.Single(r => r.Code == "attendance.own").Roles["COACH"].IsCore);
         Assert.False(matrix.Single(r => r.Code == "member.view").Roles.ContainsKey("COACH"));
         var defaults = matrix.Where(r => r.Roles.TryGetValue("COACH", out var cell) && cell.IsDefault)

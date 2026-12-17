@@ -88,6 +88,7 @@ export interface MembersReportDto {
     membershipId: number
     memberId: number
     memberName: string
+    hasRenewal: boolean
     endDate: string
     daysLeft: number
   }>
@@ -111,16 +112,10 @@ export interface ClassesReportDto {
     standardSessions: number
     actualSessions: number
     completedSessions: number
+    unrecordedSessions: number
     fillRatePct: number
     avgClassRating: number | null
     avgCoachRating: number | null
-  }>
-  missingResultSessions: Array<{
-    sessionId: number
-    className: string
-    seqNo: number
-    sessionDate: string
-    coachName: string
   }>
 }
 

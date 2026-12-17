@@ -83,9 +83,7 @@ export function SendClassMessageModal({
   }, [])
 
   const toggleMember = (memberId: number) => {
-    setSelectedMemberIds((prev) =>
-      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
-    )
+    setSelectedMemberIds([memberId])
   }
 
   const validate = (): string | null => {
@@ -96,8 +94,8 @@ export function SendClassMessageModal({
     if (!content.trim()) return 'Vui lòng nhập nội dung chi tiết.'
     if (content.trim().length > CONTENT_MAX_LENGTH)
       return `Nội dung tối đa ${CONTENT_MAX_LENGTH} ký tự.`
-    if (recipientScope === 'MEMBER' && recipientCount === 0)
-      return 'Vui lòng chọn ít nhất 1 học viên nhận tin.'
+    if (recipientScope === 'MEMBER' && recipientCount !== 1)
+      return 'Vui lòng chọn đúng 1 học viên nhận tin.'
     if (isHomework && dueDate && dueDate < todayIso())
       return 'Hạn hoàn thành bài tập không được ở quá khứ.'
     return null
@@ -185,6 +183,7 @@ export function SendClassMessageModal({
             </button>
             <button
               type="button"
+              data-testid="message-single-member"
               onClick={() => setRecipientScope('MEMBER')}
               className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                 recipientScope === 'MEMBER'
@@ -192,7 +191,7 @@ export function SendClassMessageModal({
                   : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
               }`}
             >
-              Chọn học viên ({selectedMemberIds.length})
+              Chọn một học viên ({selectedMemberIds.length})
             </button>
           </div>
 
@@ -203,12 +202,14 @@ export function SendClassMessageModal({
                   key={m.memberId}
                   className="flex cursor-pointer items-center gap-[10px] px-[6px] py-[6px] font-sans text-[13px] text-text-primary"
                 >
-                  <Checkbox
- 
- checked={selectedMemberIds.includes(m.memberId)}
- onChange={() => toggleMember(m.memberId)}
- className="h-[15px] w-[15px] accent-brand-orange"
- />
+                  <input
+                    type="radio"
+                    name="recipient"
+                    data-testid={`recipient-${m.memberId}`}
+                    checked={selectedMemberIds.includes(m.memberId)}
+                    onChange={() => toggleMember(m.memberId)}
+                    className="h-4 w-4 accent-brand-orange"
+                  />
                   <span>
                     {m.memberName}{' '}
                     <span className="font-mono text-[11px] text-text-muted">
@@ -267,21 +268,7 @@ export function SendClassMessageModal({
             </span>
           </label>
 
-          <div className="flex items-start gap-[8px] font-sans text-[13px] text-text-muted" data-testid="c07-email-unsupported">
-            <Checkbox
- 
- checked={false}
- disabled
- aria-label="Gửi kèm email thông báo (chưa hỗ trợ)"
- className="mt-[2px] h-[16px] w-[16px]"
- />
-            <span>
-              Gửi kèm email thông báo
-              <span className="block text-[12px]">
-                Chưa hỗ trợ ở phiên bản hiện tại. Học viên nhận thông báo trong ứng dụng.
-              </span>
-            </span>
-          </div>
+
 
           {isHomework && (
             <label className="flex flex-col gap-[4px] sm:col-span-2">

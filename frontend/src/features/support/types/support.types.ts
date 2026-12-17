@@ -27,7 +27,13 @@ export interface SupportTicketReply {
   createdAtIso: string
 }
 
+export interface TicketImage {
+  contentType: string
+  content: string
+}
+
 export interface SupportTicket {
+  images?: TicketImage[]
   id: string
   ticketCode: string
   category: TicketCategory
@@ -41,6 +47,7 @@ export interface SupportTicket {
 }
 
 export interface CreateSupportTicketInput {
+  images?: TicketImage[]
   category: TicketCategory
   title: string
   content: string

@@ -82,7 +82,7 @@ frontend/
     │   ├── support/               # UC17: Phiếu hỗ trợ & Báo hỏng thiết bị (loại Cơ sở vật chất)
     │   ├── reporting/             # UC39: Dashboard tổng quan (G01), Báo cáo 4 tab + xuất Excel/PDF (G15), Chốt quỹ ngày (R11)
     │   ├── notifications/         # X01: Trung tâm thông báo & chuông thông báo dùng chung 4 vai trò
-    │   └── admin/                 # UC12–UC13, UC40–UC41: Nhân sự, Phân quyền RBAC (35 quyền), Nhật ký thao tác, Cấu hình hệ thống & Giờ mở cửa
+    │   └── admin/                 # UC12–UC13, UC40–UC41: Nhân sự, Phân quyền RBAC (33 quyền), Nhật ký thao tác, Cấu hình hệ thống & Giờ mở cửa
     │
     └── pages/                     # ⭐ ĐIỂM VÀO TỪNG MÀN HÌNH — tổ chức theo Vai trò để tra cứu màn hình ngay lập tức
         ├── public/                # P01–P05 + Trang Hỗ trợ công khai
@@ -215,7 +215,6 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | R06 | Thu tiền mặt *(Modal)* | `features/payments/components/CashPaymentModal.tsx` | *(mở từ R04/R05/R07)* | `payment.cash` | `payments` | UC36 |
 | R07 | Đơn và biên nhận (in/PDF/hủy/điều chỉnh) | `pages/reception/OrdersReceiptsPage.tsx` | `/reception/receipts` | `receipt.print`, `receipt.void` | `payments` | UC38 |
 | R08 | Cần xử lý *(đơn bất thường, trả trùng, chờ hoàn)* | `pages/reception/PaymentResolutionPage.tsx` | `/reception/resolutions` | `payment.resolve`, `refund.record` | `payments`, `scheduling` | UC37 |
-| R09 | Điểm danh hộ | `pages/reception/AttendanceOnBehalfPage.tsx` | `/reception/attendance` | `attendance.on_behalf`, `schedule.view_all` | `training`, `scheduling` | UC42 |
 | R10 | Hàng đợi và chi tiết phiếu hỗ trợ (chỉ đọc) | `pages/reception/SupportQueuePage.tsx` | `/reception/support` | `ticket.handle` | `support` | UC17 |
 | R11 | Chốt quỹ tiền mặt trong ngày | `pages/reception/DailyCashReportPage.tsx` | `/reception/cash-summary` | `report.cash_own` | `reporting` | UC39 |
 
@@ -235,7 +234,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 
 ### Cổng HLV sau SCMS-78 (07/12/2026)
 
-- Quy tắc thuần của `C03`/`R09` nằm ở `features/training/utils/sessionRecording.ts` (giới hạn kết quả khớp validator backend, lý do khóa buổi, buổi mặc định). Định nghĩa 14 chỉ số cơ thể và hàm dựng payload nằm ở `features/training/utils/bodyMeasurementForm.ts`; `PUT /api/body-measurements/{id}` thay thế toàn bộ bản ghi nên mọi form sửa chỉ số phải mang đủ 14 trường.
+- Quy tắc thuần của `C03` nằm ở `features/training/utils/sessionRecording.ts` (giới hạn kết quả khớp validator backend, lý do khóa buổi, buổi mặc định). Định nghĩa 14 chỉ số cơ thể và hàm dựng payload nằm ở `features/training/utils/bodyMeasurementForm.ts`; `PUT /api/body-measurements/{id}` thay thế toàn bộ bản ghi nên mọi form sửa chỉ số phải mang đủ 14 trường.
 - Nút "Báo hỏng thiết bị" của Coach được dựng trong `layouts/DashboardLayout/InternalPortalLayout.tsx` và dùng `ReportFacilityIssueModal`.
 - E2E: `e2e/helpers/auth.ts` (thư mục `e2e/` ở gốc repository, là một npm project độc lập) có `getApiToken` và `loginCached` (giới hạn đăng nhập 30 lần/phút/IP của backend); bộ tích hợp (khởi nguồn từ SCMS-78) nằm riêng ở `e2e/specs/integration/` và chỉ chạy qua `npm run test:integration` (trong `e2e/`) (`e2e/runner.mjs` tự dựng DB/backend dùng một lần, fixture SQL ở `e2e/fixtures/` có chốt từ chối DB không thuộc lần chạy); `npm test` (trong `e2e/`) chỉ chạy các spec dùng chung, không đổi dữ liệu. `npm run test:all` chạy cả hai bộ trên một stack do runner sở hữu.
 
@@ -246,7 +245,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 | G01 | Tổng quan Dashboard | `pages/manager/ManagerDashboardPage.tsx` | `/manager` | `reporting` | UC39 |
 | G02 | Quản lý Thành viên *(xem sức khỏe/chỉ số chỉ đọc)* | `pages/manager/MembersManagementPage.tsx` | `/manager/members` | `members` | UC11, UC50 |
 | G03 | Quản lý Nhân sự | `pages/manager/StaffManagementPage.tsx` | `/manager/staff` | `admin` | UC12 |
-| G04 | Phân quyền RBAC (35 quyền) | `pages/manager/RbacPermissionsPage.tsx` | `/manager/permissions` | `admin` | UC13 |
+| G04 | Phân quyền RBAC (33 quyền) | `pages/manager/RbacPermissionsPage.tsx` | `/manager/permissions` | `admin` | UC13 |
 | G05 | Gói thành viên | `pages/manager/MembershipPlansManagePage.tsx` | `/manager/plans` | `membership` | UC14 |
 | G06 | Môn học | `pages/manager/SportsManagePage.tsx` | `/manager/sports` | `catalog` | UC20 |
 | G07 | Quản lý Phòng | `pages/manager/RoomsManagePage.tsx` | `/manager/rooms` | `catalog`, `scheduling` | UC21, UC25 |
@@ -322,7 +321,7 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 2. **Định dạng hiển thị (`NFR-8`, Bảng 2-8):**
    - Tất cả ngày hiển thị `dd/mm/yyyy`, giờ theo `UTC+7` (backend lưu UTC) — tập trung xử lý trong `src/utils/date.ts`.
    - Tiền tệ VND là số nguyên không âm, phân cách hàng nghìn bằng dấu chấm (`1.200.000 ₫`) — tập trung trong `src/utils/currency.ts`.
-3. **Phân quyền RBAC 35 quyền (`NFR-10`, `NFR-16`):**
+3. **Phân quyền RBAC 33 quyền (`NFR-10`, `NFR-16`):**
    - Khai báo tập trung 35 mã quyền (VD: `payment.cash`, `injury.view`, `ai.recommend`) tại `src/config/permissions.ts`.
    - Dùng `RequirePermission` ở router và `<PermissionGate permission="...">` để ẩn nút/menu khi không có quyền.
    - Luôn xử lý phản hồi `403` từ backend trong `lib/http/` (vì đổi quyền ở `G04` có hiệu lực ngay ở request tiếp theo).
@@ -343,4 +342,4 @@ app/router  ──▶  pages/  ──▶  features/  ──▶  components/ (ui,
 3. **Bước 2 — Flow 1 (Must Have):** `auth` (`A01–A05`) → `public` (`P01–P05`) → `members` & `membership` (`M01–M05`, `M12–M13`, `R01–R04`, `G02–G05`).
 4. **Bước 3 — Flow 2 (Must Have):** `catalog` & `scheduling` (`G06–G14`, `M07`, `M10`, `R05`, `C01–C02`).
 5. **Bước 4 — Flow 3 (Must Have):** `payments` & `reporting` (`M06`, `M11`, `R06–R08`, `R11`, `G01`, `G15–G17`).
-6. **Bước 5 — Flow 4 & Flow 5 (Should / Could Have):** `training` & `ai` (`M08–M09`, `C03–C09`, `R09–R10`, `G18`).
+6. **Bước 5 — Flow 4 & Flow 5 (Should / Could Have):** `training` & `ai` (`M08–M09`, `C03–C09`, `R10`, `G18`).

@@ -4,6 +4,9 @@ namespace SCMS.Business.Services.Training.Extended;
 
 public class MemberClassTrainingSummaryDto
 {
+    public string? Syllabus { get; init; }
+    public DateTime? ReviewDeadline { get; init; }
+    public string? ClassStatus { get; init; }
     public int ClassId { get; init; }
     public IReadOnlyList<MemberSessionAttendanceSummaryDto> Attendances { get; init; } = [];
     public IReadOnlyList<MemberSessionResultSummaryDto> Results { get; init; } = [];

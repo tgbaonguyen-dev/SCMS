@@ -198,30 +198,21 @@ test.describe('C03 attendance & results — real API', () => {
       .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
       .toEqual([4, 3])
 
-    // Guard test (real backend, captured payload): Linh is marked absent ON SCREEN only (not saved), so the
-    // server still holds PRESENT. The submitted results must still exclude her, and her stored result stays.
-    await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
-    await attendanceRow(page, LINH.name).getByRole('button', { name: 'Vắng' }).click()
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
-    await page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` }).click()
     const putBodies: string[] = []
     page.on('request', (req) => {
       if (req.method() === 'PUT' && req.url().includes(`/api/sessions/${sessionId(1)}/results`)) putBodies.push(req.postData() ?? '')
     })
-    await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
-    await expect.poll(() => putBodies.length).toBe(1)
-    const submitted = JSON.parse(putBodies[0]) as { items: Array<{ memberId: number; completionLevel: number }> }
-    expect(submitted.items.map((i) => i.memberId)).toEqual([AN.id])
-    await expect
-      .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
-      .toEqual([5, 3])
+    // Unsaved attendance blocks the results workspace and cannot alter stored scores.
+    await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
+    await attendanceRow(page, LINH.name).getByRole('button', { name: 'Vắng' }).click()
+    await expect(page.getByTestId('attendance-results-tab')).toBeDisabled()
+    expect(putBodies).toHaveLength(0)
 
     // PR #122: a member who already has a session result cannot be changed to ABSENT. The coach tries to save Linh's absence
     // (draft still on screen): the backend refuses with a business error, and nothing stored changes.
     const attendanceBefore = await getAttendance(request, token, sessionId(1))
     const resultsBefore = await getResults(request, token, sessionId(1))
     expect(attendanceBefore.items.find((i) => i.memberId === LINH.id)?.status).toBe('PRESENT')
-    await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
     const refused = page.waitForResponse(
       (res) => res.request().method() === 'PUT' && res.url().includes(`/api/sessions/${sessionId(1)}/attendances`),
     )
@@ -261,12 +252,12 @@ test.describe('C03 attendance & results — real API', () => {
       .toBe('LATE')
     expect(await getResults(request, token, sessionId(1))).toEqual(resultsBefore)
     await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
-    await page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` }).click()
+    await page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` }).click()
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect
       .poll(async () => (await getResults(request, token, sessionId(1))).items.map((i) => i.completionLevel))
-      .toEqual([4, 3])
-    expect(putBodies.length).toBe(2)
+      .toEqual([5, 3])
+    expect(putBodies).toHaveLength(1)
   })
 
   test('a future session is locked with a "not started" explanation and cannot be saved', async ({
@@ -280,7 +271,7 @@ test.describe('C03 attendance & results — real API', () => {
     await openWorkspace(page, sessionId(4))
     await expect(page.getByTestId('session-lock-reason')).toContainText('Chưa đến giờ học')
     await expect(page.getByRole('button', { name: 'LƯU ĐIỂM DANH' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Tất cả có mặt' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Tất cả có mặt' })).toHaveCount(0)
   })
 
   test('a substitute coach sees the class, and other coaches’ sessions are read-only', async ({
@@ -339,7 +330,7 @@ test.describe('C03 attendance & results — real API', () => {
     await expect(attendanceRow(page, LINH.name).getByRole('button', { name: 'Có mặt' })).toHaveAttribute('aria-pressed', 'true')
     // The explicit choice made for An is not overwritten.
     await expect(attendanceRow(page, AN.name).getByRole('button', { name: 'Vắng' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(rest).toBeDisabled()
+    await expect(rest).toHaveCount(0)
   })
 
   // M4: a non-default cutoff configuration must never be contradicted by a hardcoded time on screen.

@@ -1,3 +1,6 @@
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { TicketImagePicker, TicketImages } from '@/features/support/components/TicketImages'
+import type { TicketImage } from '@/features/support/types/support.types'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -31,7 +34,7 @@ import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
 import { readStoredSession } from '@/lib/http/sessionStorage'
-import { formatDateVn } from '@/utils/date'
+import { formatDateTimeVn } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 
 export interface MySupportTicketsPageProps {
@@ -52,25 +55,6 @@ const PAGE_SIZE = MANAGEMENT_PAGE_SIZE
 
 const FACILITY_REQUIRED = 'Vui lòng chọn phòng và thiết bị.'
 const EMPTY_REPLY = 'Vui lòng nhập nội dung phản hồi.'
-
-function formatDateTimeVn(iso?: string): string {
-  if (!iso) return '—'
-  if (!iso.includes('T')) return formatDateVn(iso)
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return formatDateVn(iso)
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(parsed)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  const hour = get('hour') === '24' ? '00' : get('hour')
-  return `${get('day')}/${get('month')}/${get('year')} ${hour}:${get('minute')}`
-}
 
 // Statuses only move forward, so whichever read is further along is the newer one.
 const STATUS_ORDER: TicketStatus[] = [TICKET_STATUS.New, TICKET_STATUS.InProgress, TICKET_STATUS.Done]
@@ -187,8 +171,8 @@ function TicketCard({
     <article className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-5 py-5 backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-sans text-[12px] font-medium text-text-muted">
-          <span className="font-mono font-semibold text-text-secondary">#{ticket.ticketCode}</span> ·{' '}
-          {ticket.category} · <span className="tabular-nums">{formatDateTimeVn(ticket.createdAtIso)}</span>
+          <span className="font-semibold tabular-nums text-text-secondary">#{ticket.ticketCode}</span> ·{' '}
+          {ticket.category} · <span className="whitespace-nowrap tabular-nums">{formatDateTimeVn(ticket.createdAtIso)}</span>
         </span>
         <StatusDot
           tone={statusStyle.tone}
@@ -255,6 +239,7 @@ function TicketCard({
                 </p>
               </div>
 
+              <TicketImages images={detail.images} />
               {detail.replies.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
@@ -269,7 +254,7 @@ function TicketCard({
                         <span className="font-sans text-[12px] font-semibold text-text-primary">
                           {reply.authorRole} {reply.authorName}
                         </span>
-                        <span className="font-sans text-[11px] tabular-nums text-text-muted">
+                        <span className="shrink-0 whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                           {formatDateTimeVn(reply.createdAtIso)}
                         </span>
                       </div>
@@ -322,10 +307,10 @@ function TicketCard({
                   type="button"
                   variant="secondary"
                   isLoading={isSending}
-                  loadingText="ĐANG GỬI..."
+                  loadingText="Đang gửi..."
                   onClick={onSend}
                 >
-                  GỬI PHẢN HỒI
+                  Gửi phản hồi
                 </Button>
               </div>
             </div>
@@ -385,6 +370,8 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>('')
   const [roomName, setRoomName] = useState<string>(FACILITY_ROOMS[0])
   const [equipmentName, setEquipmentName] = useState('')
+  const [images, setImages] = useState<TicketImage[]>([])
+  const [reading, setReading] = useState(false)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -526,6 +513,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     setIsCreating(true)
     const signIn = currentSignIn()
     const result = await createSupportTicket({
+      images,
       category,
       title: trimmedTitle,
       content: trimmedContent,
@@ -566,6 +554,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     }
 
     setTitle('')
+    setImages([])
     setContent('')
     setEquipmentName('')
     setSelectedEquipmentId('')
@@ -654,18 +643,14 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_420px]">
         {/* Left: My Tickets List */}
         <section className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={filterTabs}>
             {STATUS_FILTERS.map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 aria-pressed={statusFilter === pill.id}
                 onClick={() => changeFilters({ status: pill.id })}
-                className={`cursor-pointer whitespace-nowrap rounded-lg border px-3.5 py-2 font-sans text-[12px] font-semibold transition-colors ${
-                  statusFilter === pill.id
-                    ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                    : 'border-white/[0.08] bg-[#121318]/90 text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                }`}
+                className={filterTab}
               >
                 {pill.label}
               </button>
@@ -749,8 +734,8 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             </div>
           )}
 
-          {totalPages !== null && ((totalCount ?? 0) > 0 || page > 1) && (
-            <nav aria-label="Phân trang phiếu hỗ trợ" className="flex items-center gap-3">
+          {totalPages !== null && (totalPages > 1 || page > 1) && (
+            <nav aria-label="Phân trang phiếu hỗ trợ" className="grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
               <Button
                 type="button"
                 variant="secondary"
@@ -759,7 +744,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
               >
                 Trang trước
               </Button>
-              <span className="font-sans text-[13px] tabular-nums text-text-secondary">
+              <span className="order-first col-span-2 text-center font-sans text-[13px] tabular-nums text-text-secondary sm:order-none">
                 Trang {page} / {totalPages} · {totalCount} phiếu
               </span>
               <Button
@@ -991,15 +976,19 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
                 />
                 <FieldError id="ticket-content" message={contentError} />
               </div>
+              <fieldset disabled={reading} className="min-w-0">
+                <TicketImagePicker images={images} onChange={setImages} onReading={setReading} />
+              </fieldset>
 
               <Button
                 type="submit"
                 variant="primary"
                 fullWidth
+                disabled={reading}
                 isLoading={isCreating}
-                loadingText="ĐANG GỬI..."
+                loadingText="Đang gửi..."
               >
-                GỬI PHIẾU HỖ TRỢ
+                Gửi phiếu hỗ trợ
               </Button>
             </fieldset>
           </form>

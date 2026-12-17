@@ -183,7 +183,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
         ) : rows.length ? (
           <PaginatedRows rows={rows}>
             {visible => (
-              <ManagementTable label="Sĩ số các lớp đang mở" headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa', 'Tỷ lệ lấp đầy']}>
+              <ManagementTable label="Sĩ số các lớp đang mở" headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa · Lấp đầy']}>
                 {visible.map(item => (
                   <tr key={item.id} className={managementRow}>
                     <td className={managementCell}>
@@ -193,8 +193,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                       </button>
                     </td>
                     <td className={managementCell}>{formatClassStatusVn(item.status)}</td>
-                    <td className={managementCell}>{item.enrolledCount} / {item.capacity}</td>
-                    <td className={managementCell}>
+                    <td className={managementCell}>{item.enrolledCount} / {item.capacity} · {' '}
                       {(item.enrolledCount / item.capacity).toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 1 })}
                     </td>
                   </tr>
@@ -219,6 +218,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
       onLoggedOut={onLoggedOut}
       headerAction={
         <div className="flex flex-wrap items-center gap-[10px]">
+          <span className="text-sm text-text-secondary">Kỳ doanh thu</span>
           <div
             role="group"
             aria-label="Khoảng thời gian thống kê"
@@ -340,7 +340,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                     )}
                   </span>
                   <span className="font-sans text-[12px] tabular-nums text-text-muted">
-                    {dashboard ? dashboard.openOrRunningClasses : '—'} lớp đang mở
+                    {dashboard ? dashboard.openOrRunningClasses : '—'} lớp đang mở đăng ký hoặc đang học
                   </span>
                 </span>
               </button>

@@ -53,6 +53,17 @@ public sealed class PaymentExceptionPostgresTests : IClassFixture<AuthPostgresFi
                 referenceCode = "FTWRONG"
             });
         Assert.Equal(HttpStatusCode.BadRequest, wrongRefund.StatusCode);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var data = new { sourceType = "ORDER", sourceId = 7706, amount = 90000, transferDate = today, referenceCode = "  ftused  " };
+        using var early = await PostAsync("/api/refunds", token, data with { transferDate = today.AddDays(-1) });
+        Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
+        await _fixture.ExecuteAsync("""
+            INSERT INTO refund_records (order_id, amount, transfer_date, reference_code, recorded_by)
+            VALUES (7705, 1, @today, 'FTUSED', 7701)
+            """, ("today", today));
+        using var duplicateReference = await PostAsync("/api/refunds", token, data);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateReference.StatusCode);
+        await _fixture.ExecuteAsync("DELETE FROM refund_records WHERE order_id = 7705");
         using var refund = await PostAsync("/api/refunds", token,
             new
             {

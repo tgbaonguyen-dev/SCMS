@@ -2,7 +2,7 @@ import { StatusDot } from '@/components/domain/StatusDot'
 import type { BackendPublicClassDto } from '@/features/scheduling/api/schedulingApi'
 import { formatWeekdays, shortTime } from '@/features/scheduling/utils/classSchedule'
 import { formatVnd } from '@/utils/currency'
-import { formatDateVn } from '@/utils/date'
+import { formatDateVn, formatDateTimeVn } from '@/utils/date'
 
 export type EnrollmentClassOption = Pick<BackendPublicClassDto, 'id' | 'name' | 'price'> & Partial<BackendPublicClassDto>
 
@@ -24,7 +24,7 @@ export function EnrollmentClassSummary({ option, rejection }: { option: Enrollme
     <section aria-label="Lớp đã chọn"
       className="flex flex-wrap items-start justify-between gap-3 rounded border border-border-default bg-bg-elevated p-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="break-words font-display text-lg font-bold text-text-primary">{option.name}</h3>
+        {option.price > 0 && option.refundDeadline && <p className="text-sm">Hủy chậm nhất {formatDateTimeVn(option.refundDeadline)} được hoàn 100%. Sau mốc này không hoàn.</p>}
         {option.sportName && <p className="text-xs text-text-muted">{option.sportName} · {option.courseName}</p>}
         {schedule && <p className="text-sm text-text-secondary">{schedule}</p>}
         {rejection ? (

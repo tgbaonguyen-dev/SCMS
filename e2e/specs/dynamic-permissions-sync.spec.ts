@@ -100,12 +100,12 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     }
   })
 
-  test('Receptionist without attendance.on_behalf, ticket.handle, report.cash_own, checkin.create: menu, routes, buttons and the API all say no', async ({ page, request }) => {
+  test('Receptionist without ticket.handle, report.cash_own, checkin.create: menu, routes, buttons and the API all say no', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const pageErrors = trackPageErrors(page)
-    await setRole(request, 'RECEPTIONIST', { off: ['attendance.on_behalf', 'ticket.handle', 'report.cash_own', 'checkin.create'] })
+    await setRole(request, 'RECEPTIONIST', { off: ['ticket.handle', 'report.cash_own', 'checkin.create'] })
     const permissions = await permissionsOf(request, SEEDED_ACCOUNTS.receptionist.email)
-    for (const code of ['attendance.on_behalf', 'ticket.handle', 'report.cash_own', 'checkin.create']) expect(permissions).not.toContain(code)
+    for (const code of ['ticket.handle', 'report.cash_own', 'checkin.create']) expect(permissions).not.toContain(code)
 
     const requested: string[] = []
     page.on('request', (req) => requested.push(new URL(req.url()).pathname))
@@ -126,7 +126,7 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     expect(requested.filter((path) => path === '/api/support-tickets' || path === '/api/reports/cash-summary/me')).toEqual([])
 
     // Direct route access is guarded, not only the menu.
-    for (const path of ['/reception/attendance', '/reception/support', '/reception/cash-summary']) await expectForbidden(page, path)
+    for (const path of ['/reception/support', '/reception/cash-summary']) await expectForbidden(page, path)
 
     // Button: no check-in without checkin.create. Backend: the API refuses it as well.
     await openMember(page)
@@ -163,7 +163,7 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     await page.getByRole('button', { name: 'Cộng bù ngày gói' }).click()
     await expect(page.getByTestId('adjust-chain-end')).toHaveText(/\d{2}\/\d{2}\/\d{4}/)
     // And the sibling guarded routes are open again with their permissions on.
-    await expectOpens(page, '/reception/attendance')
+    await expectOpens(page, '/reception/cash-summary')
   })
 
   test('Coach without ai.recommend, message.send, review.view_own: menu, route and API are closed, core pages stay open', async ({ page, request }) => {
@@ -263,39 +263,6 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     expect(pageErrors).toEqual([])
   })
 
-  test('R09: attendance.on_behalf without class.roster_all closes the route, the menu and the shortcut, and sends no class detail request', async ({ page, request }) => {
-    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
-    await setRole(request, 'RECEPTIONIST', { off: ['class.roster_all'] })
-    const permissions = await permissionsOf(request, SEEDED_ACCOUNTS.receptionist.email)
-    expect(permissions).toContain('attendance.on_behalf')
-    expect(permissions).not.toContain('class.roster_all')
-
-    const api = watchApi(page)
-    await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
-    await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('heading', { name: 'Tác vụ nhanh tại quầy' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Điểm danh hộ/i })).toHaveCount(0)
-    await expectForbidden(page, '/reception/attendance')
-    expect(api.count(/^\/api\/classes\/\d+$/), 'no class detail request without class.roster_all').toBe(0)
-
-    // Backend: that is exactly the endpoint the attendance workspace needs for classes and rosters.
-    const token = await getApiToken(request, SEEDED_ACCOUNTS.receptionist.email)
-    const headers = { Authorization: `Bearer ${token}` }
-    const list = (await (await request.get(`${E2E_API_BASE_URL}/api/classes?pageSize=1`, { headers })).json()) as { items: Array<{ id: number }> }
-    expect((await request.get(`${E2E_API_BASE_URL}/api/classes/${list.items[0].id}`, { headers })).status()).toBe(403)
-  })
-
-  test('R09: with class.roster_all back on, the attendance workspace opens and lists classes without any 403', async ({ page, request }) => {
-    test.skip(!(await isBackendReady(request)), 'Backend API is not running')
-    await setRole(request, 'RECEPTIONIST', {})
-    await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
-    await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('button', { name: /Điểm danh hộ/i }).first()).toBeVisible()
-    const api = watchApi(page)
-    await expectOpens(page, '/reception/attendance')
-    expect(api.forbidden).toEqual([])
-  })
-
   test('R07: refund.record alone opens the orders page read-only: orders load, no receipts tab, no cash action, no invoice request', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const pageErrors = trackPageErrors(page)
@@ -337,14 +304,14 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const pageErrors = trackPageErrors(page)
     // The matrix of the two configurable roles is stripped down; the Manager is not affected.
-    await setRole(request, 'RECEPTIONIST', { off: ['attendance.on_behalf', 'ticket.handle', 'report.cash_own'] })
+    await setRole(request, 'RECEPTIONIST', { off: ['ticket.handle', 'report.cash_own'] })
     await setRole(request, 'COACH', { off: ['ai.recommend', 'message.send', 'message.email'] })
     const permissions = await permissionsOf(request, SEEDED_ACCOUNTS.manager.email)
     const matrix = (await (await request.get(`${E2E_API_BASE_URL}/api/permissions/matrix`, { headers: await managerHeaders(request) })).json()) as MatrixRow[]
     expect([...permissions].sort()).toEqual(matrix.map((row) => row.code).sort())
 
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
-    for (const path of ['/manager/schedule', '/reception/attendance', '/reception/cash-summary', '/coach/plans']) {
+    for (const path of ['/manager/schedule', '/reception/cash-summary', '/coach/plans']) {
       await expectOpens(page, path)
     }
     // Manager is read-only on the Coach AI screen (it is not sent a send/create action), as before.

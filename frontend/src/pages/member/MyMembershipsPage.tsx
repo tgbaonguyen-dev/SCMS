@@ -2,9 +2,8 @@ import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
 import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
-import { StatusDot } from '@/components/domain/StatusDot'
+import { StatusDot, type StatusDotTone } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { Button } from '@/components/ui/Button'
 import { CardGridSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
 import { ROUTES } from '@/config/routes'
@@ -24,22 +23,22 @@ export interface MyMembershipsPageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
-function getStatusDisplay(status: string): { label: string; colorClass: string } {
+function getStatusDisplay(status: string): { label: string; tone: StatusDotTone } {
   switch (status) {
     case MEMBERSHIP_STATUS.Active:
-      return { label: 'Đang hiệu lực', colorClass: 'text-status-success' }
+      return { label: 'Đang hiệu lực', tone: 'success' }
     case MEMBERSHIP_STATUS.Upcoming:
-      return { label: 'Chờ hiệu lực', colorClass: 'text-brand-orange' }
+      return { label: 'Chờ hiệu lực', tone: 'orange' }
     case MEMBERSHIP_STATUS.PendingPayment:
-      return { label: 'Chờ thanh toán', colorClass: 'text-status-warning' }
+      return { label: 'Chờ thanh toán', tone: 'warning' }
     case 'Adjusted':
-      return { label: 'Đã áp dụng', colorClass: 'text-text-secondary' }
+      return { label: 'Đã áp dụng', tone: 'muted' }
     case MEMBERSHIP_STATUS.Expired:
-      return { label: 'Hết hạn', colorClass: 'text-text-muted' }
+      return { label: 'Hết hạn', tone: 'muted' }
     case MEMBERSHIP_STATUS.Cancelled:
-      return { label: 'Đã hủy', colorClass: 'text-status-danger' }
+      return { label: 'Đã hủy', tone: 'danger' }
     default:
-      return { label: 'Không xác định', colorClass: 'text-text-muted' }
+      return { label: 'Không xác định', tone: 'muted' }
   }
 }
 
@@ -75,11 +74,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
   const pendingPayments = membershipHistory.filter(
     (item) => item.status === MEMBERSHIP_STATUS.PendingPayment,
   )
-  const fits = (days: number) => days <= membershipSummary.maxAdditionalDays
-  const suggestedPlan =
-    plans.find((plan) => plan.durationDays === 90 && fits(plan.durationDays)) ??
-    plans.find((plan) => fits(plan.durationDays))
-
   return (
     <MemberPortalLayout
       activeNav="memberships"
@@ -112,7 +106,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
         />
       )}
 
-      {/* Active Kinetra Club Pass Banner */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -124,7 +117,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <span className="whitespace-nowrap font-sans text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange">
-                Kinetra Club Pass
+                Gói hiện tại
               </span>
               {membershipSummary.activePlanName ? (
                 <StatusDot
@@ -142,14 +135,14 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             </h2>
 
             <p className="font-sans text-[13px] font-medium leading-[1.5] tabular-nums text-text-secondary">
-              {membershipSummary.activeStartDateIso && membershipSummary.activeEndDateIso
-                ? `Tập tự do · ${formatMembershipDate(membershipSummary.activeStartDateIso)} – ${formatMembershipDate(membershipSummary.activeEndDateIso)} · Không tự gia hạn`
+              {membershipSummary.activeStartDateIso && membershipSummary.chainEndDateIso
+                ? `Đã thanh toán đến ${formatMembershipDate(membershipSummary.chainEndDateIso)} · Không tự gia hạn`
                 : 'Chọn một gói bên dưới để bắt đầu tập tự do.'}
             </p>
 
             {membershipSummary.upcomingPlanName && membershipSummary.upcomingStartDateIso && (
               <p className="mt-1 inline-flex w-fit items-center rounded-md border border-brand-orange/25 bg-brand-orange/[0.08] px-3 py-1 font-sans text-[12px] font-medium tabular-nums text-amber-300">
-                Gói nối tiếp: {membershipSummary.upcomingPlanName} (
+                Kỳ tiếp theo: {membershipSummary.upcomingPlanName} (
                 {formatMembershipDate(membershipSummary.upcomingStartDateIso)} –{' '}
                 {formatMembershipDate(membershipSummary.upcomingEndDateIso ?? '')})
               </p>
@@ -157,21 +150,10 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           </div>
 
           <div className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end">
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!suggestedPlan}
-              onClick={() => {
-                if (suggestedPlan) {
-                  onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: suggestedPlan.id })
-                }
-              }}
-            >
-              MUA THÊM GÓI NỐI TIẾP
-            </Button>
-            {membershipSummary.activeEndDateIso && (
+
+            {membershipSummary.activeEndDateIso && membershipSummary.activeEndDateIso !== membershipSummary.chainEndDateIso && (
               <span className="font-mono text-[11px] uppercase tracking-[0.04em] tabular-nums text-text-muted">
-                Hết hạn {formatMembershipDate(membershipSummary.activeEndDateIso)}
+                Hết kỳ hiện tại {formatMembershipDate(membershipSummary.activeEndDateIso)}
               </span>
             )}
           </div>
@@ -181,13 +163,13 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
       {/* Selling Membership Plans Catalog (UC15 Step 1) */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+          <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             Chọn gói thành viên đang bán
           </h2>
           <p className="font-sans text-[13px] text-text-secondary">
             Đăng ký gói thành viên độc lập với lớp học.{' '}
             {isMembershipPurchaseAvailable
-              ? 'Thanh toán tự động qua VietQR 24/7.'
+              ? 'Thanh toán qua VietQR.'
               : 'Thanh toán VietQR là tính năng dự kiến, chưa khả dụng; hiện chỉ xem trước được giá và ngày hiệu lực.'}
           </p>
         </div>
@@ -213,7 +195,6 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
             capDays={membershipSummary.capDays}
             showPolicyNote
             ctaLabel="ĐĂNG KÝ GÓI"
-            notchBgClass="bg-bg-canvas"
             onSelectPlan={(plan) =>
               onNavigate(ROUTES.MEMBER.MEMBERSHIP_CHECKOUT, { planId: plan.id })
             }
@@ -230,14 +211,9 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
         className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-5 backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="membership-history-heading" className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+          <h2 id="membership-history-heading" className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             {env.useMockApi ? 'Lịch sử gói & cộng bù ngày' : 'Lịch sử gói'}
           </h2>
-          {!env.useMockApi && (
-            <span className="font-sans text-[12px] text-text-muted">
-              Lịch sử cộng bù ngày và phương thức thanh toán chưa hiển thị tại đây.
-            </span>
-          )}
         </div>
         {membershipHistory.length === 0 && (
           <p className="font-sans text-[13px] text-text-secondary">
@@ -247,41 +223,40 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
 
         <PaginatedRows rows={membershipHistory}>
           {(pageRows) => (
-            <div className="divide-y divide-dashed divide-white/[0.08]">
-              {pageRows.map((item) => {
-                const statusDisplay = getStatusDisplay(item.status)
-                // The stored status is shown as returned; date validity is stated separately.
-                const isPastEndDate =
-                  !env.useMockApi &&
-                  OPEN_STATUSES.includes(item.status) &&
-                  Boolean(item.endDateIso) &&
-                  (item.endDateIso ?? '') < todayInVietnamIso()
-                return (
-                  <div
-                    key={item.id}
-                    className="grid grid-cols-1 gap-2 py-3.5 font-sans text-[13px] sm:grid-cols-12 sm:items-center"
-                  >
-                    <span className="font-medium text-text-primary sm:col-span-4">{item.title}</span>
-                    <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
-                      {item.periodLabel}
-                    </span>
-                    <span className="whitespace-nowrap tabular-nums text-text-secondary sm:col-span-3">
-                      {formatVnd(item.amountVnd)}
-                      {item.paymentNote && ` (${item.paymentNote})`}
-                    </span>
-                    <span
-                      className={`whitespace-nowrap font-semibold sm:col-span-2 sm:text-right ${
-                        isPastEndDate ? 'text-text-muted' : statusDisplay.colorClass
-                      }`}
-                    >
-                      {statusDisplay.label}
-                      {isPastEndDate && (
-                        <span className="block font-medium text-status-warning">Đã quá ngày hết hạn</span>
-                      )}
-                    </span>
-                  </div>
-                )
-              })}
+            <div className="overflow-x-auto rounded-lg border border-border-divider">
+              <table aria-labelledby="membership-history-heading">
+                <thead>
+                  <tr>
+                    <th scope="col">Gói thành viên</th>
+                    <th scope="col">Thời hạn</th>
+                    <th scope="col" className="text-right">Số tiền</th>
+                    <th scope="col">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((item) => {
+                    const status = getStatusDisplay(item.status)
+                    const isPastEndDate =
+                      !env.useMockApi &&
+                      OPEN_STATUSES.includes(item.status) &&
+                      Boolean(item.endDateIso) &&
+                      (item.endDateIso ?? '') < todayInVietnamIso()
+                    return (
+                      <tr key={item.id}>
+                        <th scope="row" className="min-w-32">{item.title}</th>
+                        <td className="whitespace-nowrap">{item.periodLabel}</td>
+                        <td className="text-right">
+                          <span className="whitespace-nowrap font-medium">{formatVnd(item.amountVnd)}</span>
+                        </td>
+                        <td>
+                          <StatusDot tone={isPastEndDate ? 'muted' : status.tone} label={status.label} />
+                          {isPastEndDate && <span className="block text-xs text-text-muted">Đã quá ngày hết hạn</span>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </PaginatedRows>

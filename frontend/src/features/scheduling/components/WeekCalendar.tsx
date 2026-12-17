@@ -33,7 +33,7 @@ const SHIFTS: readonly ShiftDefinition[] = [
   {
     id: 'morning',
     name: 'Sáng',
-    range: '05:30–12:00',
+    range: 'Trước 12:00',
     matches: (m) => m < 12 * 60,
   },
   {
@@ -45,7 +45,7 @@ const SHIFTS: readonly ShiftDefinition[] = [
   {
     id: 'evening',
     name: 'Tối',
-    range: '17:30–22:00',
+    range: 'Từ 17:30',
     matches: (m) => m >= 17 * 60 + 30,
   },
 ]

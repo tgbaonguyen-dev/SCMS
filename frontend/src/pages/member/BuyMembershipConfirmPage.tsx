@@ -65,7 +65,7 @@ function CheckoutScreen({
   } = useMemberPortal()
   const { showToast } = useToast()
 
-  const [selectedPlanId, setSelectedPlanId] = useState<string>(initialPlanId ?? '')
+
   const [attempt, setAttempt] = useState(0)
   const [read, setRead] = useState<PreviewRead | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -110,10 +110,8 @@ function CheckoutScreen({
   }, [reloadPlans, reloadMemberships])
 
   // A requested plan that is no longer on sale is reported, never silently replaced.
-  const activePlan = selectedPlanId
-    ? (plans.find((p) => p.id === selectedPlanId) ?? null)
-    : (plans[0] ?? null)
-  const requestedPlanMissing = Boolean(selectedPlanId) && plansStatus === 'ready' && !activePlan
+  const activePlan = plans.find((p) => p.id === initialPlanId)
+  const requestedPlanMissing = plansStatus === 'ready' && !activePlan
   const planId = activePlan?.id ?? ''
   const previewKey = `${planId}:${attempt}`
 
@@ -196,7 +194,7 @@ function CheckoutScreen({
       showToast({
         variant: 'info',
         title: `Đã tạo đơn ${result.data.orderCode}`,
-        description: 'Vui lòng quét mã VietQR trong vòng 15 phút để kích hoạt gói.',
+        description: 'Vui lòng quét mã VietQR trước khi đơn hết hạn để thanh toán.',
       })
       onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.id })
     } finally {
@@ -213,32 +211,8 @@ function CheckoutScreen({
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* Quick Plan Selector */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {plans.map((plan) => {
-            const active = plan.id === planId
-            return (
-              <button
-                key={plan.id}
-                type="button"
-                aria-pressed={active}
-                disabled={isSubmitting}
-                onClick={() => {
-                  setSelectedPlanId(plan.id)
-                  setErrorState(null)
-                }}
-                className={`cursor-pointer whitespace-nowrap rounded-lg border px-4 py-2 font-sans text-[13px] tabular-nums transition-colors disabled:cursor-not-allowed ${
-                  active
-                    ? 'border-brand-orange bg-brand-orange font-semibold text-text-inverse'
-                    : 'border-white/[0.08] bg-[#121318]/90 font-medium text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                }`}
-              >
-                {plan.name} · {formatVnd(plan.priceVnd)}
-              </button>
-            )
-          })}
-        </div>
 
         <button
           type="button"
@@ -269,8 +243,8 @@ function CheckoutScreen({
       {requestedPlanMissing && plans.length > 0 && (
         <InlineBanner
           variant="warning"
-          title="Gói bạn chọn không còn được bán"
-          description="Vui lòng chọn một gói khác trong danh sách phía trên."
+          title={initialPlanId ? 'Gói bạn chọn không còn được bán' : 'Chưa chọn gói thành viên'}
+          description="Quay lại Gói của tôi để chọn gói trước khi thanh toán."
         />
       )}
 
@@ -427,8 +401,7 @@ function CheckoutScreen({
                         VietQR (NAPAS 24/7)
                       </p>
                       <p className="mt-1 font-sans text-[13px] leading-[1.55] text-text-secondary">
-                        Quét mã bằng ứng dụng ngân hàng. Đơn giữ hiệu lực 15 phút và tự động kích
-                        hoạt khi nhận giao dịch.
+                        Quét mã bằng ứng dụng ngân hàng. Sau khi thanh toán, gói có hiệu lực từ {formatMembershipDate(preview.startDateIso)}.
                       </p>
                     </div>
                   ) : (
@@ -449,7 +422,7 @@ function CheckoutScreen({
                   fullWidth
                   disabled={!isMembershipPurchaseAvailable || preview.exceedsCap || missingEmergencyContact}
                   isLoading={isSubmitting}
-                  loadingText="ĐANG TẠO ĐƠN VIETQR..."
+                  loadingText="Đang tạo đơn VietQR..."
                   onClick={() => {
                     void handleConfirmCheckout()
                   }}
@@ -457,8 +430,8 @@ function CheckoutScreen({
                   {missingEmergencyContact
                     ? 'CẦN BỔ SUNG LIÊN HỆ KHẨN CẤP (<16 TUỔI)'
                     : isMembershipPurchaseAvailable
-                      ? `TẠO MÃ VIETQR · ${formatVnd(preview.plan.priceVnd)}`
-                      : 'THANH TOÁN CHƯA KHẢ DỤNG'}
+                      ? `Tạo mã VietQR · ${formatVnd(preview.plan.priceVnd)}`
+                      : 'Thanh toán chưa khả dụng'}
                 </Button>
               </div>
             </div>

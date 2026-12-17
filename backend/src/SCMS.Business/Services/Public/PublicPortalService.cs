@@ -36,14 +36,14 @@ public class PublicPortalService : IPublicPortalService
         IReadOnlyList<Sport> sports = await _publicRepository.GetFeaturedSportsAsync(ct);
         IReadOnlyList<MembershipPlan> plans = await _planRepository.GetPublicActiveAsync(ct);
         IReadOnlyList<OpeningHourDto> hours = await GetOpeningHoursAsync(ct);
-        int openClasses = await _publicRepository.CountOpenClassesAsync(ct);
+        IReadOnlyDictionary<int, int> counts = await _publicRepository.CountOpenClassesBySportAsync(ct);
 
         return new PublicLandingDto
         {
-            FeaturedSports = sports.Select(PublicSportDto.From).ToList(),
+            FeaturedSports = sports.Select(s => PublicSportDto.From(s, counts.GetValueOrDefault(s.Id))).ToList(),
             ActivePlans = plans.Select(PublicMembershipPlanDto.From).ToList(),
             OpeningHours = hours,
-            OpenClassCount = openClasses
+            OpenClassCount = counts.Values.Sum()
         };
     }
 
@@ -79,7 +79,8 @@ public class PublicPortalService : IPublicPortalService
         }
 
         int almostFullPct = await _classRepository.GetSettingIntAsync("class.almost_full_threshold_pct", 20, ct);
-        return PublicClassDetailDto.From(cls, almostFullPct);
+        int refundHours = await _classRepository.GetSettingIntAsync("policy.member_cancel_refund_hours", 24, ct);
+        return PublicClassDetailDto.From(cls, almostFullPct, refundHours);
     }
 
     public async Task<PagedResult<PublicCoachDto>> GetCoachesAsync(

@@ -133,9 +133,10 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     // Sidebar hides Chốt quỹ ngày when report.cash_own is disabled
     await expect(page.getByRole('button', { name: 'Chốt quỹ ngày' })).toHaveCount(0)
 
-    // Switch to Receipts tab and assert Void button is hidden when receipt.void is disabled
+    // Switch to Receipts tab and assert Void button & Status column are hidden for Receptionist
     await page.getByRole('tab', { name: /Biên nhận/i }).click()
     await expect(page.getByText('BN-E2E-501')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('columnheader', { name: 'Trạng thái' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Hủy biên nhận/i })).toHaveCount(0)
 
     // Direct navigation to /reception/cash-summary returns X02 403

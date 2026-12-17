@@ -76,7 +76,7 @@ public class TrainingExtendedController : ControllerBase
 
     [HttpGet("reviews")]
     [Authorize(Roles = RoleCodes.Manager)]
-    public async Task<ActionResult<PagedResult<ClassReviewDto>>> GetReviews(
+    public async Task<ActionResult<ReviewPageDto>> GetReviews(
         [FromQuery] int? classId,
         [FromQuery] int? coachId,
         [FromQuery] int? page,
