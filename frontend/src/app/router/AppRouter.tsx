@@ -605,7 +605,10 @@ export function AppRouter() {
       return (
         <MySchedulePage
           initialTab={
-            routeState.tab === 'month' || routeState.tab === 'list' || routeState.tab === 'pending'
+            routeState.tab === 'day' ||
+            routeState.tab === 'month' ||
+            routeState.tab === 'list' ||
+            routeState.tab === 'pending'
               ? routeState.tab
               : 'week'
           }

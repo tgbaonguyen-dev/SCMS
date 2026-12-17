@@ -7,6 +7,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
+import { DatePicker } from '@/components/ui/DatePicker'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useOrderCountdown } from '@/features/payments/hooks/useOrderCountdown'
@@ -28,41 +29,53 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { formatVnd } from '@/utils/currency'
-import { addDaysIso, addMonthsIso, formatDateVn, timeToMinutes } from '@/utils/date'
+import {
+  addDaysIso,
+  addMonthsIso,
+  formatDateVn,
+  formatWeekdayVn,
+  startOfWeekIso,
+  timeToMinutes,
+  todayIsoVn,
+} from '@/utils/date'
 import { formatCoachLabel, formatMmSs } from '@/utils/format'
 
+export type MemberScheduleViewMode = 'day' | 'week' | 'month' | 'list' | 'pending'
+
 export interface MySchedulePageProps {
-  initialTab?: 'week' | 'month' | 'list' | 'pending'
+  initialTab?: MemberScheduleViewMode
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
+
+const DAY_SHIFTS = [
+  {
+    id: 'morning',
+    name: 'Ca sáng',
+    range: '05:30–12:00',
+    matches: (minutes: number) => minutes < 12 * 60,
+  },
+  {
+    id: 'afternoon',
+    name: 'Ca chiều',
+    range: '12:00–17:30',
+    matches: (minutes: number) => minutes >= 12 * 60 && minutes < 17 * 60 + 30,
+  },
+  {
+    id: 'evening',
+    name: 'Ca tối',
+    range: '17:30–22:00',
+    matches: (minutes: number) => minutes >= 17 * 60 + 30,
+  },
+] as const
+
+const SHORT_WEEKDAYS_VN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
 
 function parseTimeToMinutes(hhmm: string): number {
   const [hStr, mStr] = hhmm.split(':')
   const h = Number(hStr ?? '6')
   const m = Number(mStr ?? '0')
   return Math.max(0, Math.min(24 * 60, h * 60 + m))
-}
-
-function getTodayVietnamIso(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date())
-  const y = parts.find((p) => p.type === 'year')?.value ?? '2026'
-  const m = parts.find((p) => p.type === 'month')?.value ?? '01'
-  const d = parts.find((p) => p.type === 'day')?.value ?? '01'
-  return `${y}-${m}-${d}`
-}
-
-function getMondayOfIsoDate(dateIso: string): string {
-  const [y, m, d] = dateIso.split('-').map(Number)
-  const utc = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1))
-  const day = utc.getUTCDay() // 0 = Sun, 1 = Mon, ...
-  const diffToMonday = day === 0 ? -6 : 1 - day
-  return addDaysIso(dateIso, diffToMonday)
 }
 
 interface PendingOrderRowProps {
@@ -132,9 +145,8 @@ export function MySchedulePage({
   } = useMemberPortal()
   const { showToast } = useToast()
 
-  const [viewMode, setViewMode] = useState<'week' | 'month' | 'list' | 'pending'>(initialTab)
-  const [weekOffset, setWeekOffset] = useState(0)
-  const [monthOffset, setMonthOffset] = useState(0)
+  const [viewMode, setViewMode] = useState<MemberScheduleViewMode>(initialTab)
+  const [selectedDateIso, setSelectedDateIso] = useState(() => todayIsoVn())
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
   const [enrollmentToCancel, setEnrollmentToCancel] = useState<MemberEnrollment | null>(null)
   // Results of cancellations made in this visit, shown with the status the server returned.
@@ -145,8 +157,8 @@ export function MySchedulePage({
   const cancelInFlight = useRef(false)
   const [cancelBusy, setCancelBusy] = useState(false)
 
-  const todayVnIso = useMemo(() => getTodayVietnamIso(), [])
-  const currentMondayIso = useMemo(() => getMondayOfIsoDate(todayVnIso), [todayVnIso])
+  const todayVnIso = useMemo(() => todayIsoVn(), [])
+  const currentMondayIso = useMemo(() => startOfWeekIso(todayVnIso), [todayVnIso])
 
   const pendingOrders = useMemo(
     () => orders.filter((item) => item.status === ORDER_STATUS.Pending),
@@ -154,10 +166,12 @@ export function MySchedulePage({
   )
   const pendingCancelledChoice = cancelledChoices.find((item) => item.status === 'PendingChoice')
 
-  const weekStartIso = addDaysIso(currentMondayIso, weekOffset * 7)
+  const weekStartIso = startOfWeekIso(selectedDateIso)
   const weekEndIso = addDaysIso(weekStartIso, 6)
+  const isCurrentWeek = weekStartIso === currentMondayIso
 
-  const monthIso = addMonthsIso(todayVnIso, monthOffset)
+  const monthIso = selectedDateIso
+  const isCurrentMonth = monthIso.slice(0, 7) === todayVnIso.slice(0, 7)
 
   const weekSessions = useMemo(
     () =>
@@ -211,6 +225,53 @@ export function MySchedulePage({
         `${a.dateIso}${a.startTime}`.localeCompare(`${b.dateIso}${b.startTime}`),
       ),
     [sessions],
+  )
+
+  const daySessions = useMemo(
+    () => allSortedSessions.filter((session) => session.dateIso === selectedDateIso),
+    [allSortedSessions, selectedDateIso],
+  )
+
+  const dayStripWeekStartIso = useMemo(
+    () => startOfWeekIso(selectedDateIso),
+    [selectedDateIso],
+  )
+
+  const dayStripDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const iso = addDaysIso(dayStripWeekStartIso, index)
+        const matching = allSortedSessions.filter((session) => session.dateIso === iso)
+        return {
+          iso,
+          shortWeekday: SHORT_WEEKDAYS_VN[index] ?? '',
+          dayNum: iso.slice(8, 10),
+          monthNum: iso.slice(5, 7),
+          isToday: iso === todayVnIso,
+          isSelected: iso === selectedDateIso,
+          sessions: matching,
+        }
+      }),
+    [allSortedSessions, dayStripWeekStartIso, selectedDateIso, todayVnIso],
+  )
+
+  const dayShiftGroups = useMemo(
+    () =>
+      DAY_SHIFTS.map((shift) => ({
+        shift,
+        sessions: daySessions.filter((session) =>
+          shift.matches(parseTimeToMinutes(session.startTime)),
+        ),
+      })),
+    [daySessions],
+  )
+
+  const nextUpcomingSession = useMemo(
+    () =>
+      allSortedSessions.find(
+        (session) => session.dateIso > selectedDateIso && session.status !== 'Cancelled',
+      ),
+    [allSortedSessions, selectedDateIso],
   )
 
   const selectedSession: MemberClassSession | undefined = selectedSessionId
@@ -360,11 +421,47 @@ export function MySchedulePage({
       {/* Top Control Bar (Figma 150:66) */}
       <section className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2.5">
-          {viewMode === 'week' ? (
+          {viewMode === 'day' ? (
             <>
               <button
                 type="button"
-                onClick={() => setWeekOffset((prev) => prev - 1)}
+                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -1))}
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
+              >
+                Ngày trước
+              </button>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap font-sans text-[13px] font-semibold tabular-nums text-text-primary">
+                <span>
+                  {formatWeekdayVn(selectedDateIso)}, {formatDateVn(selectedDateIso)}
+                </span>
+                {selectedDateIso === todayVnIso ? (
+                  <span className="rounded bg-brand-orange/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-brand-orange">
+                    Hôm nay
+                  </span>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 1))}
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
+              >
+                Ngày sau
+              </button>
+              {selectedDateIso !== todayVnIso ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateIso(todayVnIso)}
+                  className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
+                >
+                  Về hôm nay
+                </button>
+              ) : null}
+            </>
+          ) : viewMode === 'week' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -7))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tuần trước
@@ -375,15 +472,15 @@ export function MySchedulePage({
               </span>
               <button
                 type="button"
-                onClick={() => setWeekOffset((prev) => prev + 1)}
+                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 7))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tuần sau
               </button>
-              {weekOffset !== 0 ? (
+              {!isCurrentWeek ? (
                 <button
                   type="button"
-                  onClick={() => setWeekOffset(0)}
+                  onClick={() => setSelectedDateIso(todayVnIso)}
                   className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
                 >
                   Về tuần hiện tại
@@ -394,7 +491,7 @@ export function MySchedulePage({
             <>
               <button
                 type="button"
-                onClick={() => setMonthOffset((prev) => prev - 1)}
+                onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, -1))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tháng trước
@@ -404,15 +501,15 @@ export function MySchedulePage({
               </span>
               <button
                 type="button"
-                onClick={() => setMonthOffset((prev) => prev + 1)}
+                onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, 1))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tháng sau
               </button>
-              {monthOffset !== 0 ? (
+              {!isCurrentMonth ? (
                 <button
                   type="button"
-                  onClick={() => setMonthOffset(0)}
+                  onClick={() => setSelectedDateIso(todayVnIso)}
                   className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
                 >
                   Về tháng hiện tại
@@ -426,9 +523,34 @@ export function MySchedulePage({
                 : `Đơn đang chờ thanh toán (${pendingOrders.length})`}
             </span>
           )}
+          {(viewMode === 'day' || viewMode === 'week' || viewMode === 'month') && (
+            <div className="w-[144px]">
+              <DatePicker
+                aria-label="Chọn ngày xem lịch"
+                data-testid="member-day-picker"
+                required
+                value={selectedDateIso}
+                onValueChange={(nextIso) => {
+                  if (nextIso) setSelectedDateIso(nextIso)
+                }}
+                className="h-[34px] rounded-lg border-white/[0.09] bg-[#0b0d12] px-3 py-1.5 text-[12px]"
+              />
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('day')}
+            className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+              viewMode === 'day'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                : 'border-white/[0.08] bg-[#0b0d12] text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            Ngày
+          </button>
           <button
             type="button"
             onClick={() => setViewMode('week')}
@@ -477,9 +599,221 @@ export function MySchedulePage({
       </section>
 
       {/* Main Tab Area */}
+      {viewMode === 'day' && <HolidayNotice from={selectedDateIso} to={selectedDateIso} />}
       {viewMode === 'week' && <HolidayNotice from={weekStartIso} to={weekEndIso} />}
       {viewMode === 'month' && <HolidayNotice from={monthIso.slice(0, 7) + '-01'} to={monthIso.slice(0, 7) + '-31'} />}
-      {viewMode === 'pending' ? (
+      {viewMode === 'day' ? (
+        <section
+          data-testid="member-day-schedule"
+          aria-label="Lịch học theo ngày"
+          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/92 p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] backdrop-blur-md sm:p-5"
+        >
+          {/* Quick 7-day selector within the active week */}
+          <div
+            role="group"
+            aria-label="Chọn nhanh ngày trong tuần"
+            className="grid grid-cols-7 gap-1.5 sm:gap-2"
+          >
+            {dayStripDays.map((day) => (
+              <button
+                key={day.iso}
+                type="button"
+                aria-pressed={day.isSelected}
+                onClick={() => setSelectedDateIso(day.iso)}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 transition-colors sm:py-2.5 ${
+                  day.isSelected
+                    ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                    : day.isToday
+                      ? 'border-brand-orange/45 bg-brand-orange/[0.06] text-text-primary hover:border-brand-orange'
+                      : 'border-white/[0.07] bg-[#12131a]/80 text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
+                }`}
+              >
+                <span
+                  className={`font-sans text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                    day.isSelected
+                      ? 'text-text-inverse'
+                      : day.isToday
+                        ? 'text-brand-orange'
+                        : 'text-text-muted'
+                  }`}
+                >
+                  {day.shortWeekday}
+                </span>
+                <span className="font-display text-[14px] font-bold tabular-nums sm:text-[15px]">
+                  {day.dayNum}
+                  <span className="hidden font-sans text-[11px] font-normal opacity-75 sm:inline">
+                    /{day.monthNum}
+                  </span>
+                </span>
+                <span aria-hidden="true" className="flex h-1.5 items-center justify-center gap-1">
+                  {day.sessions.slice(0, 3).map((s) => (
+                    <span
+                      key={s.id}
+                      className="size-1.5 rounded-full"
+                      style={{
+                        backgroundColor: day.isSelected
+                          ? '#080808'
+                          : s.status === 'Cancelled'
+                            ? '#ef4444'
+                            : getSportTheme(s.sportName).dotColor,
+                      }}
+                    />
+                  ))}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3.5">
+            <div>
+              <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+                {formatWeekdayVn(selectedDateIso)} · {formatDateVn(selectedDateIso)}
+              </h2>
+              <p className="mt-0.5 font-sans text-[12.5px] text-text-secondary">
+                {daySessions.length > 0
+                  ? `Có ${daySessions.length} buổi học trong ngày đã chọn.`
+                  : 'Không có buổi học trong ngày này.'}
+              </p>
+            </div>
+            <span className="whitespace-nowrap rounded-md border border-white/[0.08] bg-[#12131a] px-2.5 py-1 font-sans text-[12px] font-semibold tabular-nums text-text-secondary">
+              {daySessions.length} buổi
+            </span>
+          </div>
+
+          {daySessions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-4 py-8 text-center">
+              <p className="font-sans text-[14px] text-text-secondary">
+                Không có buổi học nào trong ngày {formatDateVn(selectedDateIso)}.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {nextUpcomingSession ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setSelectedDateIso(nextUpcomingSession.dateIso)}
+                  >
+                    Tới buổi tiếp theo ({formatDateVn(nextUpcomingSession.dateIso)})
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setViewMode('week')}
+                >
+                  Xem lịch tuần
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
+                >
+                  Khám phá lớp đang mở
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-[#111218]/65 divide-y divide-white/[0.06]">
+              {dayShiftGroups.map(({ shift, sessions: shiftSessions }) => (
+                <div
+                  key={shift.id}
+                  className="grid grid-cols-1 sm:grid-cols-[128px_minmax(0,1fr)]"
+                >
+                  <div className="flex items-center justify-between border-b border-white/[0.05] bg-[#12131a]/80 px-3.5 py-2.5 sm:flex-col sm:items-start sm:justify-start sm:border-b-0 sm:border-r sm:py-3.5">
+                    <span className="font-sans text-[12.5px] font-semibold text-text-secondary">
+                      {shift.name}
+                    </span>
+                    <span className="font-sans text-[11px] tabular-nums text-text-muted/75 sm:mt-0.5">
+                      {shift.range}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2.5 p-3">
+                    {shiftSessions.length === 0 ? (
+                      <p className="py-1 font-sans text-[12.5px] text-text-muted">
+                        Không có buổi học trong ca này.
+                      </p>
+                    ) : (
+                      shiftSessions.map((session) => {
+                        const theme = getSportTheme(session.sportName)
+                        const isSelected = selectedSession?.id === session.id
+                        const isCancelled = session.status === 'Cancelled'
+                        const isCompleted = session.status === 'Completed'
+                        return (
+                          <button
+                            key={session.id}
+                            type="button"
+                            data-testid={`member-day-session-${session.id}`}
+                            onClick={() => setSelectedSessionId(session.id)}
+                            className={`flex cursor-pointer flex-col justify-between gap-2.5 rounded-lg border px-3.5 py-3 text-left transition-colors sm:flex-row sm:items-center ${
+                              isSelected
+                                ? 'border-brand-orange bg-[#1c1a18]'
+                                : 'border-white/[0.08] bg-[#151720] hover:border-white/[0.2] hover:bg-[#1b1e2a]'
+                            } ${isCancelled ? 'opacity-65' : ''}`}
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                aria-hidden="true"
+                                className="h-[38px] w-[4px] shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: isCancelled ? '#ef4444' : theme.dotColor,
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="whitespace-nowrap font-sans text-[12px] font-semibold tabular-nums text-brand-orange">
+                                    {session.startTime} – {session.endTime}
+                                  </span>
+                                  <span className="font-sans text-[11.5px] text-text-muted">
+                                    Buổi {session.sessionNumber}/{session.totalSessions}
+                                  </span>
+                                </div>
+                                <p
+                                  className={`mt-0.5 truncate font-sans text-[14px] font-semibold ${
+                                    isCancelled
+                                      ? 'text-text-muted line-through'
+                                      : 'text-text-primary'
+                                  }`}
+                                >
+                                  {session.className}
+                                </p>
+                                <p className="mt-0.5 font-sans text-[12px] text-text-secondary">
+                                  {session.roomName} · {formatCoachLabel(session.coachName)}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              {isCancelled ? (
+                                <span className="whitespace-nowrap rounded-md border border-status-danger/40 bg-status-danger/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-status-danger">
+                                  Đã hủy
+                                </span>
+                              ) : isCompleted ? (
+                                <span className="whitespace-nowrap rounded-md border border-status-success/40 bg-status-success/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-status-success">
+                                  Đã hoàn thành
+                                </span>
+                              ) : session.isSubstituteCoach ? (
+                                <span className="whitespace-nowrap rounded-md border border-brand-orange/40 bg-brand-orange/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-brand-orange">
+                                  HLV dạy thay
+                                </span>
+                              ) : (
+                                <span className="whitespace-nowrap rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-sans text-[11px] font-medium text-text-secondary">
+                                  Sắp diễn ra
+                                </span>
+                              )}
+                              <span className="whitespace-nowrap font-sans text-[12px] font-medium text-text-muted">
+                                {session.sportName}
+                              </span>
+                            </div>
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : viewMode === 'pending' ? (
         <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
