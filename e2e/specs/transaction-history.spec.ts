@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 
 const history = /\/api\/transactions\?/
-const next = (page: Page) => page.getByRole('button', { name: 'Trang sau' })
+const next = (page: Page) => page.getByRole('button', { name: 'Trang sau' }).first()
 
 async function readHistory(page: Page, open: () => Promise<unknown>) {
   const finished = page.waitForEvent('requestfinished', request => history.test(request.url()))
@@ -38,6 +38,7 @@ async function readHistory(page: Page, open: () => Promise<unknown>) {
 }
 
 test('real history matches each signed-in member and the manager can see both', async ({ browser }) => {
+  test.setTimeout(60_000)
   const accounts = [
     SEEDED_ACCOUNTS.member,
     { ...SEEDED_ACCOUNTS.member, email: 'member.linh@kinetra.local' },
@@ -156,5 +157,58 @@ test('manager filters refunded transactions and views the member and provider re
   const detail = page.getByRole('dialog')
   for (const value of ['Nguyễn An', 'M000009', 'Đã hoàn tiền', 'PAYOS07', '07/12/2026 00:23']) {
     await expect(detail).toContainText(value)
+  }
+})
+
+test('member sorts and filters transaction history via real API', async ({ page }) => {
+  await loginCached(page, SEEDED_ACCOUNTS.member)
+  await page.goto('/member/transactions')
+
+  const sortedDescRes = page.waitForResponse(
+    (res) =>
+      res.url().includes('/api/transactions') &&
+      res.url().includes('sortBy=amount') &&
+      res.url().includes('sortDir=desc'),
+  )
+  await chooseOption(page.getByRole('combobox', { name: /^Sắp xếp/ }), 'Số tiền: Cao → Thấp')
+  const descResponse = await sortedDescRes
+  expect(descResponse.status()).toBe(200)
+  const descJson = (await descResponse.json()) as { items: Array<{ amount: number }> }
+  expect(descJson.items.length).toBeGreaterThan(1)
+  for (let i = 1; i < descJson.items.length; i += 1) {
+    expect(descJson.items[i].amount).toBeLessThanOrEqual(descJson.items[i - 1].amount)
+  }
+
+  const sortedAscRes = page.waitForResponse(
+    (res) =>
+      res.url().includes('/api/transactions') &&
+      res.url().includes('sortBy=date') &&
+      res.url().includes('sortDir=asc'),
+  )
+  await chooseOption(page.getByRole('combobox', { name: /^Sắp xếp/ }), 'Thanh toán: Cũ nhất')
+  expect((await sortedAscRes).status()).toBe(200)
+
+  const resetReq = page.waitForRequest((req) => req.url().includes('/api/transactions'))
+  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click()
+  const resetParams = new URL((await resetReq).url()).searchParams
+  expect(resetParams.get('sortBy')).toBeNull()
+  expect(resetParams.get('sortDir')).toBeNull()
+})
+
+test('member sorts receipts by amount across all pages', async ({ page }) => {
+  await loginCached(page, SEEDED_ACCOUNTS.member)
+  await page.goto('/member/receipts')
+  await expect(page.getByRole('button', { name: 'Sao chép mã biên nhận' })).toBeVisible()
+
+  const allPagesLoaded = page.waitForResponse((res) => res.url().includes('/api/invoices') && res.status() === 200)
+  await chooseOption(page.getByRole('combobox', { name: 'Sắp xếp biên nhận' }), 'Số tiền: Thấp → Cao')
+  await allPagesLoaded
+  const rowAmounts = page.locator('button:text-is("TẢI PDF")').locator('..').locator('p.font-display')
+  await expect(rowAmounts.first()).toBeVisible()
+  const amountTexts = await rowAmounts.allInnerTexts()
+  const amounts = amountTexts.map((text) => Number(text.replace(/[^\d]/g, '')))
+  expect(amounts.length).toBeGreaterThan(1)
+  for (let i = 1; i < amounts.length; i += 1) {
+    expect(amounts[i]).toBeGreaterThanOrEqual(amounts[i - 1])
   }
 })

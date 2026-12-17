@@ -66,12 +66,17 @@ export interface InvoicesQuery extends PaginationQuery {
   memberId?: number | string
 }
 
+export type TransactionSortField = 'date' | 'amount' | 'orderCode'
+export type SortDirection = 'asc' | 'desc'
+
 export interface TransactionHistoryFilters {
   keyword?: string
   status?: string
   method?: string
   fromDate?: string
   toDate?: string
+  sortBy?: TransactionSortField
+  sortDir?: SortDirection
 }
 
 export interface TransactionHistoryItem {

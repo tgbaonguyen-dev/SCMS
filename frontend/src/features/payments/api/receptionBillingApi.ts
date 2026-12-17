@@ -109,7 +109,11 @@ export async function getNeedsActionQueueApi(
 ): Promise<PagedNeedsActionResponse> {
   const page = await httpRequest<PagedResult<QueueItem>>('/api/billing/needs-action', {
     signal,
-    query: { ...query, type: query.type ? queueTypes[query.type] : undefined },
+    query: {
+      ...query,
+      type: query.type ? queueTypes[query.type] : undefined,
+      keyword: query.keyword?.trim() || undefined,
+    },
   })
   return {
     ...page,
