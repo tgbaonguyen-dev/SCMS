@@ -140,6 +140,55 @@ const CHART_METRICS: Array<{ key: ChartMetricKey; label: string; unit: string }>
   { key: 'waistCm', label: 'Vòng eo', unit: 'cm' },
 ]
 
+const DEMO_MEASUREMENT_NOTE = '[DEMO-20261215] Dữ liệu mẫu, không phải số đo thực tế.'
+
+function cleanMeasurementNote(note?: string): string | null {
+  const trimmed = note?.trim()
+  if (!trimmed || trimmed === DEMO_MEASUREMENT_NOTE) return null
+  return trimmed
+}
+
+const MEASUREMENT_TABLE_ROWS: ReadonlyArray<{
+  label: string
+  highlight?: boolean
+  format: (rec: BodyMeasurementRecord) => string | null
+}> = [
+  { label: 'Cân nặng', format: (rec) => (rec.weightKg !== undefined ? `${rec.weightKg} kg` : null) },
+  { label: 'Chiều cao', format: (rec) => (rec.heightCm !== undefined ? `${rec.heightCm} cm` : null) },
+  { label: 'BMI', highlight: true, format: (rec) => (rec.bmi !== undefined ? rec.bmi.toFixed(1) : null) },
+  { label: '% Mỡ', format: (rec) => (rec.bodyFatPct !== undefined ? `${rec.bodyFatPct}%` : null) },
+  {
+    label: 'Cơ xương',
+    format: (rec) => (rec.skeletalMuscleKg !== undefined ? `${rec.skeletalMuscleKg} kg` : null),
+  },
+  {
+    label: 'Mỡ nội tạng',
+    format: (rec) => (rec.visceralFat !== undefined ? `${rec.visceralFat}` : null),
+  },
+  { label: 'BMR', format: (rec) => (rec.bmrKcal !== undefined ? `${rec.bmrKcal} kcal` : null) },
+  { label: 'Eo', format: (rec) => (rec.waistCm !== undefined ? `${rec.waistCm} cm` : null) },
+  { label: 'Hông', format: (rec) => (rec.hipCm !== undefined ? `${rec.hipCm} cm` : null) },
+  {
+    label: 'WHR',
+    highlight: true,
+    format: (rec) => (rec.waistHipRatio !== undefined ? rec.waistHipRatio.toFixed(2) : null),
+  },
+  { label: 'Ngực', format: (rec) => (rec.chestCm !== undefined ? `${rec.chestCm} cm` : null) },
+  { label: 'Bắp tay', format: (rec) => (rec.bicepCm !== undefined ? `${rec.bicepCm} cm` : null) },
+  { label: 'Đùi', format: (rec) => (rec.thighCm !== undefined ? `${rec.thighCm} cm` : null) },
+  {
+    label: 'Nhịp tim nghỉ',
+    format: (rec) => (rec.restingHr !== undefined ? `${rec.restingHr} bpm` : null),
+  },
+  {
+    label: 'Huyết áp',
+    format: (rec) =>
+      rec.systolicBp !== undefined && rec.diastolicBp !== undefined
+        ? `${rec.systolicBp}/${rec.diastolicBp} mmHg`
+        : null,
+  },
+]
+
 function parseOptionalNumber(raw: string): number | undefined {
   const trimmed = raw.trim()
   if (!trimmed) return undefined
@@ -948,7 +997,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
                 Chia 4 nhóm · Mọi chỉ số không bắt buộc (nhập tối thiểu 1 chỉ số)
               </span>
-              <h2 className="mt-0.5 font-display text-[20px] font-semibold text-text-primary">
+              <h2 className="mt-0.5 font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 {editingRecordId ? 'Chỉnh sửa lần đo (trong 24h)' : 'Ghi nhận lần đo mới'}
               </h2>
             </div>
@@ -1208,7 +1257,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       {/* Measurement History Table (UC50) */}
       <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-text-primary">
+          <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             Lịch sử các lần đo ({sortedRecords.length})
           </h2>
           <span className="font-sans text-[12px] text-text-muted">
@@ -1217,81 +1266,140 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         </div>
 
         <PaginatedRows rows={sortedRecords}>
-          {(pageRows) => (
-            <div className="flex flex-col divide-y divide-white/[0.06]">
-              {pageRows.map((rec) => {
-                const editable = canModifyRecord(rec)
-                return (
-                  <div
-                    key={rec.id}
-                    className="flex flex-wrap items-start justify-between gap-3 py-4"
-                  >
-                    <details className="min-w-0 flex-[1_1_20rem]">
-                      <summary className="cursor-pointer rounded py-2 text-brand-orange hover:underline focus-visible:outline-2 focus-visible:outline-brand-orange">
-                        <span className="font-sans text-sm font-semibold tabular-nums">
-                          {formatDateVn(rec.measuredOn)}
-                        </span>
-                        {rec.method !== 'InBody' && (
-                          <span className="ml-2 rounded-md border border-white/[0.09] bg-[#0b0d12] px-2 py-0.5 text-[11px] text-text-secondary">
-                            {rec.method}
-                          </span>
-                        )}
-                        <span className="ml-2 text-xs text-text-muted">
-                          Người nhập: {rec.enteredByName}
-                        </span>
-                      </summary>
-                      <dl className="mt-2 max-w-md divide-y divide-white/[0.06] rounded-lg border border-white/[0.08] bg-[#0b0d12] px-4 text-sm">
-                        {[
-                          rec.weightKg !== undefined && { label: 'Cân nặng', value: `${rec.weightKg} kg` },
-                          rec.heightCm !== undefined && { label: 'Chiều cao', value: `${rec.heightCm} cm` },
-                          rec.bmi !== undefined && { label: 'BMI', value: `${rec.bmi.toFixed(1)}` },
-                          rec.bodyFatPct !== undefined && { label: '% Mỡ', value: `${rec.bodyFatPct}%` },
-                          rec.skeletalMuscleKg !== undefined && { label: 'Cơ xương', value: `${rec.skeletalMuscleKg} kg` },
-                          rec.visceralFat !== undefined && { label: 'Mỡ nội tạng', value: `${rec.visceralFat}` },
-                          rec.bmrKcal !== undefined && { label: 'BMR', value: `${rec.bmrKcal} kcal` },
-                          rec.waistCm !== undefined && { label: 'Eo', value: `${rec.waistCm} cm` },
-                          rec.hipCm !== undefined && { label: 'Hông', value: `${rec.hipCm} cm` },
-                          rec.waistHipRatio !== undefined && { label: 'WHR', value: `${rec.waistHipRatio.toFixed(2)}` },
-                          rec.chestCm !== undefined && { label: 'Ngực', value: `${rec.chestCm} cm` },
-                          rec.bicepCm !== undefined && { label: 'Bắp tay', value: `${rec.bicepCm} cm` },
-                          rec.thighCm !== undefined && { label: 'Đùi', value: `${rec.thighCm} cm` },
-                          rec.restingHr !== undefined && { label: 'Nhịp tim nghỉ', value: `${rec.restingHr} bpm` },
-                          rec.systolicBp !== undefined && rec.diastolicBp !== undefined && { label: 'Huyết áp', value: `${rec.systolicBp}/${rec.diastolicBp} mmHg` },
-                        ].map((row) => row && (
-                          <div key={row.label} className="flex justify-between gap-3 py-2">
-                            <dt className="text-text-secondary">{row.label}</dt>
-                            <dd className={`font-semibold tabular-nums ${row.label === 'BMI' || row.label === 'WHR' ? 'text-brand-orange' : 'text-text-primary'}`}>
-                              {row.value}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                      {rec.note && rec.note !== '[DEMO-20261215] Dữ liệu mẫu, không phải số đo thực tế.' ? (
-                        <p className="mt-2 text-xs break-words text-text-muted">{rec.note}</p>
-                      ) : null}
-                    </details>
+          {(pageRows) => {
+            if (pageRows.length === 0) {
+              return (
+                <p className="rounded-lg border border-white/[0.07] bg-[#0b0d12] px-4 py-8 text-center font-sans text-sm text-text-secondary">
+                  Chưa có bản ghi chỉ số cơ thể nào trong khoảng thời gian này.
+                </p>
+              )
+            }
 
-                    {editable ? (
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button type="button" variant="secondary" onClick={() => openEditForm(rec)}>
-                          SỬA
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => setRecordToDelete(rec)}
+            const activeMetricRows = MEASUREMENT_TABLE_ROWS.filter((row) =>
+              pageRows.some((rec) => row.format(rec) !== null),
+            )
+            const hasAnyNote = pageRows.some((rec) => cleanMeasurementNote(rec.note) !== null)
+
+            return (
+              <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0b0d12]">
+                <table
+                  aria-label="Bảng lịch sử các lần đo"
+                  className="w-full min-w-max border-collapse text-left font-sans text-[13px]"
+                >
+                  <thead>
+                    <tr className="border-b border-white/[0.08] bg-[#12141c]">
+                      <th
+                        scope="col"
+                        className="sticky left-0 z-10 whitespace-nowrap bg-[#12141c] px-4 py-3.5 text-left text-xs font-semibold uppercase tracking-[0.04em] text-text-secondary"
+                      >
+                        Chỉ số
+                      </th>
+                      {pageRows.map((rec) => (
+                        <th
+                          key={rec.id}
+                          scope="col"
+                          className="min-w-[140px] whitespace-nowrap px-4 py-3.5 text-right align-top"
                         >
-                          XÓA
-                        </Button>
-                      </div>
-                    ) : (
-                      <span className="font-sans text-[11px] text-text-muted">Chỉ xem</span>
+                          <div className="font-sans text-sm font-bold tabular-nums text-brand-orange">
+                            {formatDateVn(rec.measuredOn)}
+                          </div>
+                          <div className="mt-0.5 font-sans text-xs font-normal text-text-muted">
+                            {rec.enteredByName}
+                          </div>
+                          {rec.method !== 'InBody' && (
+                            <span className="mt-1.5 inline-block rounded-md border border-white/[0.09] bg-[#0b0d12] px-2 py-0.5 font-sans text-xs font-medium text-text-secondary">
+                              {rec.method}
+                            </span>
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {activeMetricRows.map((row) => (
+                      <tr key={row.label} className="transition-colors hover:bg-white/[0.02]">
+                        <th
+                          scope="row"
+                          className="sticky left-0 z-10 whitespace-nowrap bg-[#0b0d12] px-4 py-3 text-left font-medium text-text-secondary"
+                        >
+                          {row.label}
+                        </th>
+                        {pageRows.map((rec) => {
+                          const value = row.format(rec)
+                          return (
+                            <td
+                              key={rec.id}
+                              className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${
+                                value
+                                  ? row.highlight
+                                    ? 'text-brand-orange'
+                                    : 'text-text-primary'
+                                  : 'text-text-muted'
+                              }`}
+                            >
+                              {value ?? '—'}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                    {hasAnyNote && (
+                      <tr className="transition-colors hover:bg-white/[0.02]">
+                        <th
+                          scope="row"
+                          className="sticky left-0 z-10 whitespace-nowrap bg-[#0b0d12] px-4 py-3 text-left font-medium text-text-secondary"
+                        >
+                          Ghi chú
+                        </th>
+                        {pageRows.map((rec) => {
+                          const note = cleanMeasurementNote(rec.note)
+                          return (
+                            <td
+                              key={rec.id}
+                              className="min-w-[140px] max-w-[220px] whitespace-normal px-4 py-3 text-right text-xs text-text-secondary"
+                            >
+                              {note ?? '—'}
+                            </td>
+                          )
+                        })}
+                      </tr>
                     )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
+                    <tr className="bg-[#0e1017]/60">
+                      <th
+                        scope="row"
+                        className="sticky left-0 z-10 whitespace-nowrap bg-[#0e1017] px-4 py-3 text-left font-medium text-text-secondary"
+                      >
+                        Thao tác
+                      </th>
+                      {pageRows.map((rec) => {
+                        const editable = canModifyRecord(rec)
+                        return (
+                          <td key={rec.id} className="whitespace-nowrap px-4 py-3 text-right">
+                            {editable ? (
+                              <div className="flex justify-end gap-2">
+                                <Button type="button" variant="secondary" onClick={() => openEditForm(rec)}>
+                                  SỬA
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  onClick={() => setRecordToDelete(rec)}
+                                >
+                                  XÓA
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="font-sans text-xs text-text-muted">Chỉ xem</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )
+          }}
         </PaginatedRows>
       </section>
 
