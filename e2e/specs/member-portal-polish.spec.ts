@@ -439,11 +439,18 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 
     await page.goto('/member/schedule')
     await expect(page.getByRole('heading', { name: /Lịch Học Của Tôi/i })).toBeVisible()
+    // Date picker is visible immediately in Week view, as well as Month and Day views (hidden in List tab)
+    await expect(page.getByTestId('member-day-picker')).toBeVisible()
+    await page.getByRole('button', { name: 'Tháng', exact: true }).click()
+    await expect(page.getByTestId('member-day-picker')).toBeVisible()
+    await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
+    await expect(page.getByTestId('member-day-picker')).toHaveCount(0)
 
     // Switch to Day view
     const dayViewBtn = page.getByRole('button', { name: 'Ngày', exact: true })
     await expect(dayViewBtn).toBeVisible()
     await dayViewBtn.click()
+    await expect(page.getByTestId('member-day-picker')).toBeVisible()
 
     const daySection = page.getByTestId('member-day-schedule')
     await expect(daySection).toBeVisible()

@@ -147,8 +147,6 @@ export function MySchedulePage({
 
   const [viewMode, setViewMode] = useState<MemberScheduleViewMode>(initialTab)
   const [selectedDateIso, setSelectedDateIso] = useState(() => todayIsoVn())
-  const [weekOffset, setWeekOffset] = useState(0)
-  const [monthOffset, setMonthOffset] = useState(0)
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
   const [enrollmentToCancel, setEnrollmentToCancel] = useState<MemberEnrollment | null>(null)
   // Results of cancellations made in this visit, shown with the status the server returned.
@@ -168,10 +166,12 @@ export function MySchedulePage({
   )
   const pendingCancelledChoice = cancelledChoices.find((item) => item.status === 'PendingChoice')
 
-  const weekStartIso = addDaysIso(currentMondayIso, weekOffset * 7)
+  const weekStartIso = startOfWeekIso(selectedDateIso)
   const weekEndIso = addDaysIso(weekStartIso, 6)
+  const isCurrentWeek = weekStartIso === currentMondayIso
 
-  const monthIso = addMonthsIso(todayVnIso, monthOffset)
+  const monthIso = selectedDateIso
+  const isCurrentMonth = monthIso.slice(0, 7) === todayVnIso.slice(0, 7)
 
   const weekSessions = useMemo(
     () =>
@@ -447,18 +447,6 @@ export function MySchedulePage({
               >
                 Ngày sau
               </button>
-              <div className="w-[144px]">
-                <DatePicker
-                  aria-label="Chọn ngày xem lịch"
-                  data-testid="member-day-picker"
-                  required
-                  value={selectedDateIso}
-                  onValueChange={(nextIso) => {
-                    if (nextIso) setSelectedDateIso(nextIso)
-                  }}
-                  className="h-[34px] rounded-lg border-white/[0.09] bg-[#0b0d12] px-3 py-1.5 text-[12px]"
-                />
-              </div>
               {selectedDateIso !== todayVnIso ? (
                 <button
                   type="button"
@@ -473,7 +461,7 @@ export function MySchedulePage({
             <>
               <button
                 type="button"
-                onClick={() => setWeekOffset((prev) => prev - 1)}
+                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, -7))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tuần trước
@@ -484,15 +472,15 @@ export function MySchedulePage({
               </span>
               <button
                 type="button"
-                onClick={() => setWeekOffset((prev) => prev + 1)}
+                onClick={() => setSelectedDateIso((prev) => addDaysIso(prev, 7))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tuần sau
               </button>
-              {weekOffset !== 0 ? (
+              {!isCurrentWeek ? (
                 <button
                   type="button"
-                  onClick={() => setWeekOffset(0)}
+                  onClick={() => setSelectedDateIso(todayVnIso)}
                   className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
                 >
                   Về tuần hiện tại
@@ -503,7 +491,7 @@ export function MySchedulePage({
             <>
               <button
                 type="button"
-                onClick={() => setMonthOffset((prev) => prev - 1)}
+                onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, -1))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tháng trước
@@ -513,15 +501,15 @@ export function MySchedulePage({
               </span>
               <button
                 type="button"
-                onClick={() => setMonthOffset((prev) => prev + 1)}
+                onClick={() => setSelectedDateIso((prev) => addMonthsIso(prev, 1))}
                 className="cursor-pointer whitespace-nowrap rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3.5 py-2 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:border-brand-orange/60"
               >
                 Tháng sau
               </button>
-              {monthOffset !== 0 ? (
+              {!isCurrentMonth ? (
                 <button
                   type="button"
-                  onClick={() => setMonthOffset(0)}
+                  onClick={() => setSelectedDateIso(todayVnIso)}
                   className="cursor-pointer whitespace-nowrap font-sans text-[12px] font-medium text-brand-orange hover:underline"
                 >
                   Về tháng hiện tại
@@ -534,6 +522,20 @@ export function MySchedulePage({
                 ? `Toàn bộ lịch học (${allSortedSessions.length} buổi)`
                 : `Đơn đang chờ thanh toán (${pendingOrders.length})`}
             </span>
+          )}
+          {(viewMode === 'day' || viewMode === 'week' || viewMode === 'month') && (
+            <div className="w-[144px]">
+              <DatePicker
+                aria-label="Chọn ngày xem lịch"
+                data-testid="member-day-picker"
+                required
+                value={selectedDateIso}
+                onValueChange={(nextIso) => {
+                  if (nextIso) setSelectedDateIso(nextIso)
+                }}
+                className="h-[34px] rounded-lg border-white/[0.09] bg-[#0b0d12] px-3 py-1.5 text-[12px]"
+              />
+            </div>
           )}
         </div>
 
