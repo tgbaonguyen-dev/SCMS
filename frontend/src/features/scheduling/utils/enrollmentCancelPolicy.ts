@@ -1,18 +1,21 @@
 import { ENROLLMENT_STATUS_META, getEnumMeta, type EnumBadgeTone } from '@/utils/enumLabels'
 
-/**
- * Member self-cancellation policy copy.
- *
- * The refund deadline is the system setting `policy.member_cancel_refund_hours` (default 24, range 0-168),
- * which only the Manager can read. The Member portal has no API for the live value, so the screens must not
- * turn 24 hours into a condition: the real outcome is always the status the cancel call returns.
- */
-export const CANCEL_REFUND_POLICY_LINES: readonly string[] = [
-  'Đăng ký đã thanh toán, hủy đủ sớm trước buổi học đầu tiên (theo thời hạn trung tâm cấu hình, mặc định 24 giờ): chuyển sang Chờ hoàn tiền và được hoàn 100%.',
-  'Hủy sát giờ hơn thời hạn đó, hoặc lớp miễn phí: đăng ký được hủy và không hoàn tiền.',
-  'Đăng ký chưa thanh toán: hủy bất kỳ lúc nào, không phát sinh hoàn tiền.',
-  'Sau khi lớp khai giảng, không thể tự hủy đăng ký.',
-]
+import { formatDateTimeVn } from '@/utils/date'
+
+export const PAID_CLASS_REFUND_POLICY =
+  'Bạn được hoàn 100% học phí nếu hủy đủ sớm theo thời hạn báo trước của trung tâm. Hủy sát giờ hơn mốc này sẽ không được hoàn tiền.'
+
+export function paidClassRefundPolicy(deadline: string | null | undefined): string {
+  if (!deadline) return PAID_CLASS_REFUND_POLICY
+  return `Hạn hủy để được hoàn 100% học phí là ${formatDateTimeVn(deadline)} (giờ Việt Nam). Sau mốc này, tự hủy sẽ không được hoàn tiền.`
+}
+
+export function cancelRefundPolicy(deadline: string | null | undefined): string {
+  const payment = deadline
+    ? `${paidClassRefundPolicy(deadline)} Đăng ký đủ điều kiện chuyển sang Chờ hoàn tiền.`
+    : 'Lớp miễn phí hoặc đăng ký chưa thanh toán không phát sinh hoàn tiền.'
+  return `${payment} Sau khi lớp khai giảng, bạn không thể tự hủy đăng ký.`
+}
 
 export interface CancelOutcome {
   status: string

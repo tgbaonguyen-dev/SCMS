@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -129,6 +130,20 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     }
     return Array.from(map.entries())
   }, [settings])
+
+  const cancelEdit = (section: 'hours' | 'group') => {
+    setErrorMsg(null)
+    if (section === 'hours') {
+      setIsEditingHours(false)
+      setDraftHours(openingHours)
+    } else {
+      setEditingGroup(null)
+    }
+    if (conflictMsg) {
+      setConflictMsg(null)
+      void loadSettings()
+    }
+  }
 
   const startEditGroup = (groupName: string, items: SystemSettingItemDto[]) => {
     setErrorMsg(null)
@@ -289,14 +304,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           <InlineBanner
             variant="warning"
             title="Xung đột cập nhật đồng thời"
-            description={conflictMsg}
-            actionLabel="Tải lại cấu hình"
-            onAction={() => {
-              setConflictMsg(null)
-              setEditingGroup(null)
-              setIsEditingHours(false)
-              void loadSettings()
-            }}
+            description={`${conflictMsg} Chọn Hủy để bỏ bản nháp và xem cấu hình mới nhất.`}
           />
         )}
         {errorMsg && <InlineBanner variant="error" title="Dữ liệu chưa hợp lệ" description={errorMsg} />}
@@ -351,11 +359,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => {
-                    setDraftHours(openingHours)
-                    setIsEditingHours(false)
-                    setErrorMsg(null)
-                  }}
+                  onClick={() => cancelEdit('hours')}
                 >
                   Hủy
                 </Button>
@@ -369,94 +373,98 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-12">
             {/* 7-day table */}
             <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0e]/80 xl:col-span-8">
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left font-sans text-[13px]">
-                  <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
-                    <tr>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">Thứ</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ mở cửa</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ đóng cửa</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {(isEditingHours ? draftHours : openingHours).map((row, idx) => (
-                      <tr key={row.day} className="transition-colors hover:bg-white/[0.03]">
-                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-text-primary">
-                          {DAY_LABELS[row.day] ?? `Thứ ${row.day}`}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          {isEditingHours ? (
-                            <input
-                              type="time"
-                              value={row.open}
-                              disabled={row.closed}
-                              aria-label={`Giờ mở ${DAY_LABELS[row.day]}`}
-                              onChange={(e) => {
-                                const next = draftHours.map((item, i) =>
-                                  i === idx ? { ...item, open: e.target.value } : item,
-                                )
-                                setDraftHours(next)
-                              }}
-                              className="h-[34px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none disabled:opacity-40"
-                            />
-                          ) : (
-                            <span className="font-mono tabular-nums text-text-primary">
-                              {row.closed ? '—' : row.open}
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          {isEditingHours ? (
-                            <input
-                              type="time"
-                              value={row.close}
-                              disabled={row.closed}
-                              aria-label={`Giờ đóng ${DAY_LABELS[row.day]}`}
-                              onChange={(e) => {
-                                const next = draftHours.map((item, i) =>
-                                  i === idx ? { ...item, close: e.target.value } : item,
-                                )
-                                setDraftHours(next)
-                              }}
-                              className="h-[34px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none disabled:opacity-40"
-                            />
-                          ) : (
-                            <span className="font-mono tabular-nums text-text-primary">
-                              {row.closed ? '—' : row.close}
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          {isEditingHours ? (
-                            <label className="inline-flex cursor-pointer items-center gap-[8px] text-[13px] text-text-secondary">
-                              <Checkbox
-                                checked={row.closed}
-                                onChange={(e) => {
-                                  const next = draftHours.map((item, i) =>
-                                    i === idx ? { ...item, closed: e.target.checked } : item,
-                                  )
-                                  setDraftHours(next)
-                                }}
-                                className="h-[16px] w-[16px] accent-brand-orange"
-                              />
-                              <span>Nghỉ cả ngày</span>
-                            </label>
-                          ) : row.closed ? (
-                            <span className="rounded-full bg-rose-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-rose-400">
-                              Đóng cửa
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-emerald-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-emerald-400">
-                              Mở cửa
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PaginatedRows hideSinglePage rows={isEditingHours ? draftHours : openingHours}>
+                {(pageRows) => (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left font-sans text-[13px]">
+                      <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
+                        <tr>
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Thứ</th>
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ mở cửa</th>
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ đóng cửa</th>
+                          <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05]">
+                        {pageRows.map((row) => (
+                          <tr key={row.day} className="transition-colors hover:bg-white/[0.03]">
+                            <td className="whitespace-nowrap px-4 py-3 font-semibold text-text-primary">
+                              {DAY_LABELS[row.day] ?? `Thứ ${row.day}`}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {isEditingHours ? (
+                                <input
+                                  type="time"
+                                  value={row.open}
+                                  disabled={row.closed}
+                                  aria-label={`Giờ mở ${DAY_LABELS[row.day]}`}
+                                  onChange={(e) => {
+                                    const next = draftHours.map((item) =>
+                                      item.day === row.day ? { ...item, open: e.target.value } : item,
+                                    )
+                                    setDraftHours(next)
+                                  }}
+                                  className="h-[34px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none disabled:opacity-40"
+                                />
+                              ) : (
+                                <span className="font-mono tabular-nums text-text-primary">
+                                  {row.closed ? '—' : row.open}
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {isEditingHours ? (
+                                <input
+                                  type="time"
+                                  value={row.close}
+                                  disabled={row.closed}
+                                  aria-label={`Giờ đóng ${DAY_LABELS[row.day]}`}
+                                  onChange={(e) => {
+                                    const next = draftHours.map((item) =>
+                                      item.day === row.day ? { ...item, close: e.target.value } : item,
+                                    )
+                                    setDraftHours(next)
+                                  }}
+                                  className="h-[34px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none disabled:opacity-40"
+                                />
+                              ) : (
+                                <span className="font-mono tabular-nums text-text-primary">
+                                  {row.closed ? '—' : row.close}
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {isEditingHours ? (
+                                <label className="inline-flex cursor-pointer items-center gap-[8px] text-[13px] text-text-secondary">
+                                  <Checkbox
+                                    checked={row.closed}
+                                    onChange={(e) => {
+                                      const next = draftHours.map((item) =>
+                                        item.day === row.day ? { ...item, closed: e.target.checked } : item,
+                                      )
+                                      setDraftHours(next)
+                                    }}
+                                    className="h-[16px] w-[16px] accent-brand-orange"
+                                  />
+                                  <span>Nghỉ cả ngày</span>
+                                </label>
+                              ) : row.closed ? (
+                                <span className="rounded-full bg-rose-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-rose-400">
+                                  Đóng cửa
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-emerald-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-emerald-400">
+                                  Mở cửa
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </PaginatedRows>
             </div>
 
             {/* Live Landing P01 Preview Card */}
@@ -521,10 +529,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                       <Button
                         type="button"
                         variant="secondary"
-                        onClick={() => {
-                          setEditingGroup(null)
-                          setErrorMsg(null)
-                        }}
+                        onClick={() => cancelEdit('group')}
                       >
                         Hủy
                       </Button>
@@ -539,65 +544,69 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                   )}
                 </div>
 
-                <div className="flex flex-col divide-y divide-white/[0.06]">
-                  {items.map((item) => (
-                    <div
-                      key={item.key}
-                      className="flex flex-wrap items-center justify-between gap-[12px] py-[12px]"
-                    >
-                      <div className="flex min-w-0 max-w-[340px] flex-col gap-[2px]">
-                        <span className="break-words font-sans text-[13px] font-medium text-text-primary">
-                          {getSystemSettingLabel(item.key, item.description)}
-                        </span>
-                        <span className="font-sans text-[11px] tabular-nums text-text-muted">
-                          Mặc định: {displaySettingValue(item, item.defaultValue)}
-                          {item.min != null && item.max != null
-                            ? ` (Cho phép: ${item.min}–${item.max})`
-                            : ''}
-                        </span>
-                        {item.updatedByName && item.updatedAt && (
-                          <span className="font-sans text-[11px] text-text-muted">
-                            {item.updatedByName} · {formatDateTimeVn(item.updatedAt)}
-                          </span>
-                        )}
-                      </div>
+                <PaginatedRows hideSinglePage rows={items}>
+                  {(pageRows) => (
+                    <div className="flex flex-col divide-y divide-white/[0.06]">
+                      {pageRows.map((item) => (
+                        <div
+                          key={item.key}
+                          className="flex flex-wrap items-center justify-between gap-[12px] py-[12px]"
+                        >
+                          <div className="flex min-w-0 max-w-[340px] flex-col gap-[2px]">
+                            <span className="break-words font-sans text-[13px] font-medium text-text-primary">
+                              {getSystemSettingLabel(item.key, item.description)}
+                            </span>
+                            <span className="font-sans text-[11px] tabular-nums text-text-muted">
+                              Mặc định: {displaySettingValue(item, item.defaultValue)}
+                              {item.min != null && item.max != null
+                                ? ` (Cho phép: ${item.min}–${item.max})`
+                                : ''}
+                            </span>
+                            {item.updatedByName && item.updatedAt && (
+                              <span className="font-sans text-[11px] text-text-muted">
+                                {item.updatedByName} · {formatDateTimeVn(item.updatedAt)}
+                              </span>
+                            )}
+                          </div>
 
-                      <div className="flex shrink-0 items-center gap-[8px]">
-                        {isEditing ? (
-                          item.valueType === 'bool' ? (
-                            <label className="flex items-center gap-[8px] font-sans text-[13px] text-text-primary">
-                              <span aria-hidden="true">{(draftValues[item.key] ?? item.value) === 'true' ? 'Bật' : 'Tắt'}</span>
-                              <Switch
-                                data-testid={`setting-switch-${item.key}`}
+                          <div className="flex shrink-0 items-center gap-[8px]">
+                            {isEditing ? (
+                              item.valueType === 'bool' ? (
+                                <label className="flex items-center gap-[8px] font-sans text-[13px] text-text-primary">
+                                  <span aria-hidden="true">{(draftValues[item.key] ?? item.value) === 'true' ? 'Bật' : 'Tắt'}</span>
+                                  <Switch
+                                    data-testid={`setting-switch-${item.key}`}
+                                    aria-label={getSystemSettingLabel(item.key, item.description)}
+                                    checked={(draftValues[item.key] ?? item.value) === 'true'}
+                                    onCheckedChange={(checked) =>
+                                      setDraftValues((prev) => ({ ...prev, [item.key]: checked ? 'true' : 'false' }))
+                                    }
+                                  />
+                                </label>
+                              ) : (
+                              <input
+                                type={item.valueType === 'time' ? 'time' : 'number'}
+                                value={draftValues[item.key] ?? item.value}
+                                min={item.min}
+                                max={item.max}
                                 aria-label={getSystemSettingLabel(item.key, item.description)}
-                                checked={(draftValues[item.key] ?? item.value) === 'true'}
-                                onCheckedChange={(checked) =>
-                                  setDraftValues((prev) => ({ ...prev, [item.key]: checked ? 'true' : 'false' }))
+                                onChange={(e) =>
+                                  setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
                                 }
+                                className="h-[36px] w-[112px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] text-right font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
                               />
-                            </label>
-                          ) : (
-                          <input
-                            type={item.valueType === 'time' ? 'time' : 'number'}
-                            value={draftValues[item.key] ?? item.value}
-                            min={item.min}
-                            max={item.max}
-                            aria-label={getSystemSettingLabel(item.key, item.description)}
-                            onChange={(e) =>
-                              setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
-                            }
-                            className="h-[36px] w-[112px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] text-right font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-                          />
-                          )
-                        ) : (
-                          <span className="whitespace-nowrap rounded-[6px] border border-white/[0.08] bg-white/[0.03] px-[10px] py-[5px] font-mono text-[13px] font-semibold tabular-nums text-brand-orange">
-                            {displaySettingValue(item, item.value)}
-                          </span>
-                        )}
-                      </div>
+                              )
+                            ) : (
+                              <span className="whitespace-nowrap rounded-[6px] border border-white/[0.08] bg-white/[0.03] px-[10px] py-[5px] font-mono text-[13px] font-semibold tabular-nums text-brand-orange">
+                                {displaySettingValue(item, item.value)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )}
+                </PaginatedRows>
               </section>
             )
           })}
@@ -621,32 +630,36 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
               />
 
               <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
-                    <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
-                      <tr>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Tham số</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Giá trị cũ</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Giá trị mới</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.05]">
-                      {pendingConfirm.previews.map((row) => (
-                        <tr key={row.key} className="transition-colors hover:bg-white/[0.03]">
-                          <td className="min-w-[200px] max-w-[360px] px-4 py-3 font-medium leading-[1.5] text-text-primary">
-                            {row.label}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-rose-300">
-                            {row.oldValue}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-emerald-300">
-                            {row.newValue}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedRows hideSinglePage rows={pendingConfirm.previews}>
+                  {(pageRows) => (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-sans text-[13px]">
+                        <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
+                          <tr>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Tham số</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Giá trị cũ</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Giá trị mới</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.05]">
+                          {pageRows.map((row) => (
+                            <tr key={row.key} className="transition-colors hover:bg-white/[0.03]">
+                              <td className="min-w-[200px] max-w-[360px] px-4 py-3 font-medium leading-[1.5] text-text-primary">
+                                {row.label}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-rose-300">
+                                {row.oldValue}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-emerald-300">
+                                {row.newValue}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedRows>
               </div>
 
               <div className="flex items-center justify-end gap-[10px]">

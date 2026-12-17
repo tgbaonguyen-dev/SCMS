@@ -35,5 +35,7 @@ public partial class SupportTicket
 
     public virtual Room? Room { get; set; }
 
+    public List<SupportTicketImage> Images { get; set; } = [];
+
     public virtual ICollection<SupportTicketReply> SupportTicketReplies { get; set; } = new List<SupportTicketReply>();
 }

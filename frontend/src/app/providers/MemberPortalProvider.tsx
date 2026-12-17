@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { env } from '@/config/env'
 import {
   getMyMembershipsApi,
+  membershipLimit,
   formatMembershipDate,
   getPublicMembershipPlansApi,
   isMembershipPurchaseAvailable,
@@ -148,7 +149,7 @@ function isOnMemberPortalPath(): boolean {
   return p === '/member' || p.startsWith('/member/')
 }
 
-function computeMembershipSummary(history: MembershipHistoryItem[]): MembershipSummary {
+function computeMembershipSummary(history: MembershipHistoryItem[], capDays: number): MembershipSummary {
   // Backend dates: a period includes its end date and is counted on the Vietnam calendar.
   const today = env.useMockApi ? '' : todayInVietnamIso()
   const daysThrough = (endIso: string) =>
@@ -161,26 +162,31 @@ function computeMembershipSummary(history: MembershipHistoryItem[]): MembershipS
     : history.filter((item) => (item.endDateIso ?? '') >= today)
 
   const active = current.find((item) => item.status === MEMBERSHIP_STATUS.Active)
-  const upcoming = [...current]
+  const futurePeriods = [...current]
     .filter((item) => item.status === MEMBERSHIP_STATUS.Upcoming)
-    .sort((a, b) => (a.endDateIso ?? '').localeCompare(b.endDateIso ?? ''))
-    .at(-1)
+    .sort((a, b) => (a.startDateIso ?? '').localeCompare(b.startDateIso ?? ''))
+  const upcoming = futurePeriods[0]
 
-  const chainEndIso = upcoming?.endDateIso ?? active?.endDateIso ?? null
+  let chainEndIso = active?.endDateIso ?? null
+  for (const period of futurePeriods) {
+    if (!period.startDateIso || !period.endDateIso) break
+    if (chainEndIso && period.startDateIso > addDaysIso(chainEndIso, 1)) break
+    if (!chainEndIso || period.endDateIso > chainEndIso) chainEndIso = period.endDateIso
+  }
   const remainingDays = chainEndIso ? daysThrough(chainEndIso) : 0
-  const maxAdditionalDays = Math.max(0, MEMBERSHIP_CAP_DAYS - remainingDays)
+  const maxAdditionalDays = Math.max(0, capDays - remainingDays)
 
   return {
     activePlanName: active?.title ?? null,
     activeStartDateIso: active?.startDateIso ?? null,
     activeEndDateIso: active?.endDateIso ?? null,
-    remainingDays: active?.endDateIso ? daysThrough(active.endDateIso) : 0,
+    remainingDays: active ? remainingDays : 0,
     upcomingPlanName: upcoming?.title ?? null,
     upcomingStartDateIso: upcoming?.startDateIso ?? null,
     upcomingEndDateIso: upcoming?.endDateIso ?? null,
     chainEndDateIso: chainEndIso,
     maxAdditionalDays,
-    capDays: MEMBERSHIP_CAP_DAYS,
+    capDays,
   }
 }
 
@@ -224,6 +230,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [plans, setPlans] = useState<MembershipPlan[]>(() =>
     env.useMockApi ? INITIAL_MEMBERSHIP_PLANS : [],
   )
+  const [capDays, setCapDays] = useState(MEMBERSHIP_CAP_DAYS)
   const [storedHistory, setMembershipHistory] = useState<MembershipHistoryItem[]>(initialMembershipHistory)
   const [plansStatus, setPlansStatus] = useState<PortalReadStatus>(
     env.useMockApi ? 'ready' : 'loading',
@@ -287,6 +294,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   const [privateOwner, setPrivateOwner] = useState(signInKey)
   if (privateOwner !== signInKey) {
     setPrivateOwner(signInKey)
+    setCapDays(MEMBERSHIP_CAP_DAYS)
     setMembershipHistory(initialMembershipHistory())
     setMembershipsRead({ status: 'loading' })
     setEnrollments(initialEnrollments())
@@ -329,6 +337,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
     try {
       const result = await getMyMembershipsApi()
       if (request !== membershipsRequest.current || !isStoredSignIn(signInKey)) return
+      setCapDays(membershipLimit(result.maxRemainingDays))
       setMembershipHistory(mapMyMembershipsToHistory(result))
       loadedHistoryOwner.current = signInKey
       setMembershipsRead({ ownerId: signInKey, status: 'ready' })
@@ -498,7 +507,21 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         note('orders', ordersRes)
         note('receipts', invoicesRes)
         if (ordersRes.status === 'fulfilled') {
-          setOrders(ordersRes.value.items.map(mapOrderDtoToUi))
+          // The billing list omits the enrollment ID required to cancel from the schedule.
+          const pending = scheduleRes.status === 'fulfilled'
+            ? scheduleRes.value.pendingOrders
+            : dashboardSnapshot?.pendingOrders
+          const pendingById = new Map((pending ?? []).map((order) => [String(order.orderId), order]))
+          setOrders(ordersRes.value.items.map((dto) => {
+            const order = mapOrderDtoToUi(dto)
+            const detail = pendingById.get(order.id)
+            if (!detail || order.status !== ORDER_STATUS.Pending) return order
+            return {
+              ...order,
+              enrollmentId: detail.enrollmentId?.toString(),
+              itemName: detail.targetName || order.itemName,
+            }
+          }))
         }
         if (invoicesRes.status === 'fulfilled') {
           setReceipts(invoicesRes.value.items.map(mapInvoiceDtoToReceiptUi))
@@ -536,8 +559,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
   }, [refreshPortalData])
 
   const membershipSummary = useMemo(
-    () => computeMembershipSummary(membershipHistory),
-    [membershipHistory],
+    () => computeMembershipSummary(membershipHistory, capDays),
+    [membershipHistory, capDays],
   )
 
   const getMembershipCheckoutPreview = useCallback(
@@ -558,8 +581,8 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
         startDateIso,
         endDateIso,
         totalRemainingDaysAfter,
-        capDays: MEMBERSHIP_CAP_DAYS,
-        exceedsCap: totalRemainingDaysAfter > MEMBERSHIP_CAP_DAYS,
+        capDays: membershipSummary.capDays,
+        exceedsCap: totalRemainingDaysAfter > membershipSummary.capDays,
         maxAllowedDays: membershipSummary.maxAdditionalDays,
       }
     },
@@ -615,7 +638,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
       if (preview.exceedsCap) {
         return {
           ok: false,
-          error: `Tổng thời hạn gói tối đa là 180 ngày. Bạn có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
+          error: `Tổng thời hạn gói tối đa là ${preview.capDays} ngày. Bạn có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.`,
         }
       }
 
@@ -869,7 +892,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
           if (!enrollmentId) {
             return {
               ok: false,
-              error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Đơn sẽ tự hủy sau 15 phút.',
+              error: 'Không tìm thấy mã đăng ký lớp để hủy đơn. Vui lòng kiểm tra lại trạng thái đơn khi hết hạn.',
             }
           }
           try {
@@ -1442,6 +1465,7 @@ export function MemberPortalProvider({ children }: { children: ReactNode }) {
             category: mapUiCategoryToApiCode(input.category),
             title: input.title.trim(),
             content: input.content.trim(),
+            images: input.images,
             roomId: input.roomId ? Number(input.roomId) : undefined,
             equipmentId: input.equipmentId ? Number(input.equipmentId) : undefined,
           })

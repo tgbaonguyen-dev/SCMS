@@ -54,11 +54,11 @@ test.describe('G16 Audit Logs & G17 System Settings API prep (SCMS-74)', () => {
     await page.getByRole('button', { name: 'Xem chi tiết' }).click()
     await expect(page.getByText('Tăng trải nghiệm nhận email giờ cao điểm')).toBeVisible()
     await expect(page.getByText('otpExpiryMinutes')).toBeVisible()
-    await expect(page.getByText('["schedule.view_all"]', { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog').getByText(/\[\s*"schedule\.view_all"\s*\]/)).toBeVisible()
     expect(pageErrors).toEqual([])
   })
 
-  test('G17 forwards rowVersion and handles 409 Conflict with reload action', async ({
+  test('G17 forwards rowVersion and handles 409 Conflict on cancelling stale edits', async ({
     page,
     request,
   }) => {
@@ -127,7 +127,8 @@ test.describe('G16 Audit Logs & G17 System Settings API prep (SCMS-74)', () => {
       page.getByText('Cấu hình đã bị thay đổi bởi quản lý khác. Vui lòng tải lại.'),
     ).toBeVisible()
 
-    await page.getByRole('button', { name: 'Tải lại cấu hình' }).click()
+    await expect(page.getByRole('button', { name: 'Tải lại cấu hình' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Hủy', exact: true }).click()
     await expect(page.getByText('Xung đột cập nhật đồng thời')).toBeHidden()
     await expect(page.getByText('8 phút')).toBeVisible()
     expect(pageErrors).toEqual([])

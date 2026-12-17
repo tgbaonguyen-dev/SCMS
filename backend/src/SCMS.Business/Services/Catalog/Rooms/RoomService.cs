@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
 using SCMS.Business.Common.Auth;
@@ -27,6 +28,8 @@ public class RoomService : IRoomService
     private readonly IValidator<SyncRoomEquipmentRequest> _syncEquipmentValidator;
     private readonly ILogger<RoomService> _logger;
 
+    private readonly IImageUploadService _images;
+
     public RoomService(
         IRoomRepository roomRepository,
         ISportRepository sportRepository,
@@ -36,7 +39,8 @@ public class RoomService : IRoomService
         IValidator<CreateRoomRequest> createValidator,
         IValidator<UpdateRoomRequest> updateValidator,
         IValidator<SyncRoomEquipmentRequest> syncEquipmentValidator,
-        ILogger<RoomService> logger)
+        ILogger<RoomService> logger,
+        IImageUploadService images)
     {
         _roomRepository = roomRepository;
         _sportRepository = sportRepository;
@@ -47,6 +51,7 @@ public class RoomService : IRoomService
         _updateValidator = updateValidator;
         _syncEquipmentValidator = syncEquipmentValidator;
         _logger = logger;
+        _images = images;
     }
 
     public async Task<PagedResult<RoomListItemDto>> GetListAsync(
@@ -75,7 +80,7 @@ public class RoomService : IRoomService
             throw new NotFoundException($"Không tìm thấy phòng với mã {id}.");
         }
 
-        return RoomDetailDto.From(room);
+        return RoomDetailDto.From(room, _currentUser.RoleCode);
     }
 
     public async Task<RoomDetailDto> CreateAsync(CreateRoomRequest request, CancellationToken ct = default)
@@ -102,7 +107,7 @@ public class RoomService : IRoomService
             AreaM2 = request.AreaM2,
             Location = NormalizeOptionalText(request.Location),
             Description = NormalizeOptionalText(request.Description),
-            ImageUrls = NormalizeImageUrls(request.ImageUrls),
+            ImageUrls = NormalizeImageUrls(request.ImageUrls, []),
             Status = string.IsNullOrWhiteSpace(request.Status)
                 ? ActiveStatuses.Active
                 : request.Status.Trim().ToUpperInvariant(),
@@ -143,7 +148,7 @@ public class RoomService : IRoomService
 
         _logger.LogInformation("Created room {RoomId} ({RoomName})", room.Id, room.Name);
 
-        return RoomDetailDto.From(room);
+        return RoomDetailDto.From(room, _currentUser.RoleCode);
     }
 
     public async Task<RoomDetailDto> UpdateAsync(int id, UpdateRoomRequest request, CancellationToken ct = default)
@@ -218,7 +223,7 @@ public class RoomService : IRoomService
         room.AreaM2 = request.AreaM2;
         room.Location = NormalizeOptionalText(request.Location);
         room.Description = NormalizeOptionalText(request.Description);
-        room.ImageUrls = NormalizeImageUrls(request.ImageUrls);
+        room.ImageUrls = NormalizeImageUrls(request.ImageUrls, room.ImageUrls ?? []);
         room.Status = request.Status.Trim().ToUpperInvariant();
 
         room.Sports.Clear();
@@ -251,7 +256,7 @@ public class RoomService : IRoomService
         _logger.LogInformation("Updated room {RoomId} ({RoomName})", room.Id, room.Name);
 
         Room? refreshed = await _roomRepository.GetByIdDetailAsync(id, ct);
-        return RoomDetailDto.From(refreshed ?? room);
+        return RoomDetailDto.From(refreshed ?? room, _currentUser.RoleCode);
     }
 
     public async Task<IReadOnlyList<RoomEquipmentItemDto>> SyncEquipmentAsync(
@@ -381,7 +386,7 @@ public class RoomService : IRoomService
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
-    private static List<string>? NormalizeImageUrls(List<string>? imageUrls)
+    private List<string>? NormalizeImageUrls(List<string>? imageUrls, IReadOnlyCollection<string> existingUrls)
     {
         if (imageUrls == null)
         {
@@ -392,6 +397,16 @@ public class RoomService : IRoomService
             .Where(url => !string.IsNullOrWhiteSpace(url))
             .Select(url => url.Trim())
             .ToList();
+
+        // Keep existing room photos when editing legacy rooms.
+        foreach (string url in cleaned)
+        {
+            if (!existingUrls.Contains(url) && (!Regex.IsMatch(url, @"\A/uploads/rooms/[0-9a-f]{32}\.(jpg|png|webp)\z") ||
+                !_images.RoomImageExists(url)))
+            {
+                throw new BusinessException("Ảnh phòng không hợp lệ. Vui lòng chọn ảnh từ máy và tải lên lại.");
+            }
+        }
 
         return cleaned.Count == 0 ? null : cleaned;
     }

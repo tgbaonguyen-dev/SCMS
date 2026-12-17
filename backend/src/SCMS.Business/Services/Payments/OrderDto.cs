@@ -7,6 +7,11 @@ public class OrderDto
 {
     public int Id { get; init; }
     public string OrderCode { get; init; } = string.Empty;
+    public string? MemberCode { get; init; }
+    public string? ItemName { get; init; }
+    public string? PaymentMethod { get; init; }
+    public long ReceivedAmount { get; init; }
+    public int? InvoiceId { get; init; }
     public int MemberId { get; init; }
     public string MemberName { get; init; } = string.Empty;
     public string OrderType { get; init; } = string.Empty;
@@ -49,6 +54,11 @@ public class OrderDto
         PaymentQr? qr = PaymentQr.ReadStored(order.QrContent);
         return new OrderDto
         {
+            ItemName = order.ItemName,
+            MemberCode = order.MemberCode,
+            PaymentMethod = order.PaymentMethod,
+            ReceivedAmount = order.ReceivedAmount,
+            InvoiceId = order.InvoiceId,
             Id = order.Id,
             OrderCode = order.OrderCode,
             MemberId = order.MemberId,

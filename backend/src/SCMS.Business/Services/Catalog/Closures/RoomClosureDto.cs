@@ -16,7 +16,7 @@ public class RoomClosureDto
     public DateTime CreatedAt { get; init; }
     public int PendingAffectedSessionCount { get; init; }
 
-    public static RoomClosureDto From(RoomClosure closure, string roomName, int pendingAffectedSessionCount = 0)
+    public static RoomClosureDto From(RoomClosure closure, string roomName, int pendingAffectedSessionCount, string roleCode)
     {
         return new RoomClosureDto
         {
@@ -26,7 +26,7 @@ public class RoomClosureDto
             ClosureType = closure.ClosureType,
             StartsAt = closure.StartsAt,
             EndsAt = closure.EndsAt,
-            Reason = closure.Note,
+            Reason = roleCode == RoleCodes.Manager ? closure.Note : null,
             Status = closure.Status,
             CreatedBy = closure.CreatedBy,
             CreatedAt = closure.CreatedAt,

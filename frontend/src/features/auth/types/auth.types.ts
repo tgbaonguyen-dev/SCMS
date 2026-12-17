@@ -149,6 +149,8 @@ export interface RegisterCompleteRequest {
   password: string
   confirmPassword: string
   aiConsent: boolean
+  healthDeclaration?: (boolean | null)[]
+  healthNote?: string | null
 }
 
 export interface ActivateCompleteRequest {

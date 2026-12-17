@@ -27,7 +27,7 @@ export function sessionEntry(
   const cancelled = session.status === 'CANCELLED'
   const state = cancelled ? 'Đã hủy' : session.status === 'COMPLETED' ? 'Đã hoàn thành' : undefined
   // A substitute session keeps its marker after it is finished or cancelled (UC34).
-  const note = [session.isSubstitute ? 'Dạy thay' : undefined, state].filter(Boolean).join(' · ') || undefined
+  const note = [session.sessionType === 'MAKEUP' ? 'Học bù' : session.sessionType === 'EXTRA' ? 'Bổ sung' : undefined, session.isSubstitute ? 'Dạy thay' : undefined, state].filter(Boolean).join(' · ') || undefined
   return {
     key: `session-${session.id}`,
     dateIso,
@@ -66,7 +66,7 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
           meta: hours,
           note: `${closure.roomName} · ${type}`,
           theme: BLOCKED_THEME,
-          label: `Chặn phòng ${closure.roomName} · ${type} · ${hours}${closure.reason ? ` · ${closure.reason}` : ''}`,
+          label: `Khóa phòng ${closure.roomName} · ${type} · ${hours}${closure.reason ? ` · ${closure.reason}` : ''}`,
         }
       }))
 }

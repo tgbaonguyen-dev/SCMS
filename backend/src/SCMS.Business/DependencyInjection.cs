@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SCMS.Business.Common.AI;
 using SCMS.Business.Common.Auth;
+using SCMS.Business.Services.Catalog;
 using SCMS.Business.Services.Catalog.Closures;
 using SCMS.Business.Services.Catalog.Courses;
 using SCMS.Business.Services.Catalog.Equipments;
@@ -53,6 +54,7 @@ public static class DependencyInjection
 
         // Catalog services
         services.AddScoped<ISportService, SportService>();
+        services.AddScoped(typeof(CatalogOptionService<>));
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<ICourseService, CourseService>();

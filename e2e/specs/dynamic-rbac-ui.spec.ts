@@ -1,3 +1,4 @@
+import { chooseOption, selectTrigger } from '../helpers/base-ui-select.ts'
 import { expect, test } from '@playwright/test'
 import {
   isBackendReady,
@@ -17,16 +18,12 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     await loginViaUi(page, SEEDED_ACCOUNTS.coach)
 
-    // Remove ai.recommend, message.send, progress.note, and coach_profile.edit_own while keeping health.view
+    // Remove ai.recommend, message.send, and progress.note while keeping health.view
     await page.route('**/api/auth/me', async (route) => {
       const response = await route.fetch()
       const json = (await response.json()) as { permissions?: string[] }
       const filtered = (json.permissions ?? []).filter(
-        (code) =>
-          code !== 'ai.recommend' &&
-          code !== 'message.send' &&
-          code !== 'progress.note' &&
-          code !== 'coach_profile.edit_own',
+        (code) => code !== 'ai.recommend' && code !== 'message.send' && code !== 'progress.note',
       )
       await route.fulfill({
         response,
@@ -38,14 +35,15 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
       (res) => res.url().includes('/api/classes') && res.request().method() === 'GET',
     )
     await page.goto('/coach/sessions')
-    await expect(page.getByRole('heading', { name: /Điều hành buổi học/i })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /Điểm Danh & Kết Quả/i })).toBeVisible({
       timeout: 10000,
     })
     await classesLoaded
     // Wait until a class option is populated in the selector so selectedClass is truthy
-    await expect(page.locator('select option').first()).toBeAttached({ timeout: 10000 })
+    await expect(page.getByRole('combobox', { name: 'Lớp học' })).toBeVisible({ timeout: 10000 })
 
-    // Sidebar hides Gợi ý bài tập AI when ai.recommend is disabled
+    // Sidebar merges Điểm Danh & Kết Quả into Lịch Dạy and hides Gợi ý bài tập AI when ai.recommend is disabled
+    await expect(page.getByRole('button', { name: 'Điểm Danh & Kết Quả' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Gợi ý bài tập AI' })).toHaveCount(0)
     // C03 header button MUST stay hidden even after classes finish loading
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
@@ -61,27 +59,17 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await expect(page.getByRole('heading', { name: /Hồ sơ học viên/i })).toBeVisible({
       timeout: 10000,
     })
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('error-status-403')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Chỉ số cơ thể/ })).toBeVisible()
     await page.waitForLoadState('networkidle')
     await expect(page.getByRole('button', { name: /^Nhận xét tiến độ/ })).toHaveCount(0)
+    await chooseOption(selectTrigger(page, 'Lớp học'), 'Bơi Ếch Cơ Bản K01')
     await expect(page.getByTestId('c06-readonly-notes')).toHaveCount(0)
     expect(noteRequests).toEqual([])
 
-    // P1-15: C08 stays 200 OK and read-only (no 403 whole-page error, no edit/save button) when coach_profile.edit_own is off
-    const profileLoaded = page.waitForResponse(
-      (res) => res.url().includes('/api/coaches/me/profile') && res.request().method() === 'GET',
-    )
-    await page.goto('/coach/profile')
-    expect((await profileLoaded).status()).toBe(200)
-    await expect(page.getByRole('heading', { name: /Hồ Sơ HLV/i })).toBeVisible({ timeout: 10000 })
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Sửa hồ sơ|Lưu hồ sơ công khai/i })).toHaveCount(0)
-    await expect(page.getByTestId('c08-readonly-notice')).toBeVisible()
-
     // Direct navigation to /coach/ai-recommendations returns X02 403
     await page.goto('/coach/ai-recommendations')
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByTestId('error-status-403')).toBeVisible({ timeout: 10000 })
 
     expect(pageErrors).toEqual([])
   })
@@ -145,14 +133,15 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     // Sidebar hides Chốt quỹ ngày when report.cash_own is disabled
     await expect(page.getByRole('button', { name: 'Chốt quỹ ngày' })).toHaveCount(0)
 
-    // Switch to Receipts tab and assert Void button is hidden when receipt.void is disabled
+    // Switch to Receipts tab and assert Void button & Status column are hidden for Receptionist
     await page.getByRole('tab', { name: /Biên nhận/i }).click()
     await expect(page.getByText('BN-E2E-501')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('columnheader', { name: 'Trạng thái' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Hủy biên nhận/i })).toHaveCount(0)
 
     // Direct navigation to /reception/cash-summary returns X02 403
     await page.goto('/reception/cash-summary')
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByTestId('error-status-403')).toBeVisible({ timeout: 10000 })
 
     expect(pageErrors).toEqual([])
   })
@@ -169,10 +158,10 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     // C04 read-only
     await page.goto('/coach/plans')
-    await expect(page.getByRole('heading', { name: /KẾ HOẠCH TẬP LUYỆN/i })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /Kế Hoạch Tập/i })).toBeVisible({
       timeout: 10000,
     })
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('error-status-403')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /\+ TẠO KẾ HOẠCH MỚI/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /CHỈNH SỬA/i })).toHaveCount(0)
 
@@ -181,7 +170,8 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await expect(page.getByRole('heading', { name: /Hồ sơ học viên/i })).toBeVisible({
       timeout: 10000,
     })
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('error-status-403')).toHaveCount(0)
+    await chooseOption(selectTrigger(page, 'Lớp học'), 'Bơi Ếch Cơ Bản K01')
     await expect(page.getByTestId('c06-readonly-notes')).toBeVisible()
     await expect(page.getByRole('button', { name: /Gửi tin \/ BTVN riêng/i })).toHaveCount(0)
     await page.getByRole('button', { name: /^Chỉ số cơ thể/i }).click()
@@ -190,10 +180,10 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     // C03 / C07: Manager has no send-message CTA
     await page.goto('/coach/sessions')
-    await expect(page.getByRole('heading', { name: /Điểm danh & Kết quả buổi học/i })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /Điểm Danh & Kết Quả/i })).toBeVisible({
       timeout: 10000,
     })
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('error-status-403')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
 
     expect(pageErrors).toEqual([])
@@ -225,12 +215,12 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     })
 
     await page.goto('/member/profile')
-    await expect(page.getByText('MÃ LỖI 403')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByTestId('error-status-403')).toBeVisible({ timeout: 10000 })
 
     // Clicking the Support recovery CTA navigates cleanly to /support without looping back to 403
     await page.getByRole('button', { name: /Hỗ trợ|Liên hệ/i }).first().click()
     await expect(page).toHaveURL(/\/support/)
-    await expect(page.getByText('MÃ LỖI 403')).toHaveCount(0)
+    await expect(page.getByTestId('error-status-403')).toHaveCount(0)
     expect(pageErrors).toEqual([])
   })
 })

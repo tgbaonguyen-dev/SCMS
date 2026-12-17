@@ -21,6 +21,7 @@ import { CheckoutPreviewSummary } from './CheckoutPreviewSummary'
 type Method = 'CASH' | 'VIETQR'
 
 interface CounterPlanSaleProps {
+  maxPurchaseDays?: number
   member: { id: number; fullName: string; memberCode: string }
   /** The member already has a running or queued plan, so the new one starts after it. */
   hasActiveOrQueued: boolean
@@ -34,10 +35,10 @@ interface CounterPlanSaleProps {
 const errorText = (err: unknown) => err instanceof Error ? stripRuleCodes(err.message) : 'Chưa thể hoàn tất thao tác.'
 
 /**
- * R04 · Bán gói tại quầy (UC15). One click on a plan opens its preview (effective dates, 180-day ceiling);
+ * R04 · Bán gói tại quầy (UC15). One click on a plan opens its preview (effective dates, configured ceiling);
  * for cash the same dialog collects the money, so the sale is: pick plan and method, confirm.
  */
-export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onNavigateToOrder, onSold }: CounterPlanSaleProps) {
+export function CounterPlanSale({ maxPurchaseDays, member, hasActiveOrQueued, canCash, canQr, onNavigateToOrder, onSold }: CounterPlanSaleProps) {
   const [plans, setPlans] = useState<BackendMembershipPlanDto[]>()
   const [loadError, setLoadError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -92,27 +93,48 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
 
   const plan = sale?.plan
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="grid gap-3">
       {loadError && <InlineBanner variant="error" title="Không tải được danh sách gói" description={loadError} actionLabel="Thử lại" onAction={() => setAttempt(value => value + 1)} />}
       {plans && !plans.length && <p role="status" className="text-sm text-text-secondary">Chưa có gói thành viên đang bán.</p>}
-      <ul className="grid min-w-0 gap-3 md:grid-cols-2" aria-label="Gói thành viên đang bán">
-        {plans?.map(item => (
-          <li key={item.id} className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 transition-colors hover:border-white/[0.14]">
-            <div className="min-w-0">
-              <h3 className="font-display text-[15px] font-semibold text-text-primary wrap-break-word">{item.name}</h3>
-              <p className="mt-0.5 text-[13px] tabular-nums text-text-secondary">
-                {item.durationDays} ngày · <span className="font-medium text-brand-orange">{formatVnd(item.price)}</span>
-              </p>
-            </div>
-            <div className="flex min-w-0 flex-wrap gap-2">
-              {canCash && <Button variant="primary" className="px-4" onClick={() => openSale(item, 'CASH')}>Thu tiền mặt</Button>}
-              {canQr && <Button variant="secondary" className="px-4" onClick={() => openSale(item, 'VIETQR')}>Tạo mã VietQR</Button>}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {maxPurchaseDays !== undefined && plans?.some(p => p.durationDays > maxPurchaseDays) && (
+        <p role="status" className="text-[13px] text-text-secondary">
+          Có thể mua thêm tối đa {maxPurchaseDays} ngày.
+        </p>
+      )}
+      {plans && plans.length > 0 && (
+        <div className="overflow-hidden rounded-lg border border-border-divider text-[13px] leading-5 tabular-nums">
+          <div aria-hidden="true" className="hidden gap-x-4 border-b border-border-divider bg-white/[0.04] px-4 py-2.5 text-text-secondary lg:grid lg:grid-cols-[minmax(0,1fr)_6rem_8rem_16rem]">
+            <span>Tên gói</span>
+            <span>Thời hạn</span>
+            <span className="text-right">Giá gói</span>
+            <span className="text-right">Thanh toán</span>
+          </div>
+          <ul className="divide-y divide-border-divider" aria-label="Gói thành viên đang bán">
+            {plans.map(item => {
+              const exceedsLimit = maxPurchaseDays !== undefined && item.durationDays > maxPurchaseDays
+              return (
+                <li key={item.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_6rem_8rem_16rem]">
+                  <span className="col-span-2 wrap-anywhere lg:col-span-1">{item.name}</span>
+                  <span className="text-text-secondary">{item.durationDays} ngày</span>
+                  <span className="text-right">{formatVnd(item.price)}</span>
+                  <div className="col-span-2 flex min-h-9 flex-wrap items-center gap-2 lg:col-span-1 lg:justify-end">
+                    {exceedsLimit ? (
+                      <span className="text-text-muted">Vượt thời hạn cho phép</span>
+                    ) : (
+                      <>
+                        {canCash && <Button data-testid={`counter-cash-${item.id}`} variant="secondary" onClick={() => openSale(item, 'CASH')}>Thu tiền mặt</Button>}
+                        {canQr && <Button data-testid={`counter-qr-${item.id}`} variant="secondary" onClick={() => openSale(item, 'VIETQR')}>Tạo mã VietQR</Button>}
+                      </>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
 
-      {sale && plan && sale.method === 'CASH' && preview && (
+      {sale && plan && sale.method === 'CASH' && preview && !preview.exceedsCap && (
         <CashCollectionModal
           order={{ memberName: member.fullName, memberCode: member.memberCode, itemName: plan.name, amount: preview.plan.priceVnd }}
           prepareOrder={async () => {
@@ -120,26 +142,30 @@ export function CounterPlanSale({ member, hasActiveOrQueued, canCash, canQr, onN
             return { id: result.orderId, orderCode: result.orderCode }
           }}
           details={<CheckoutPreviewSummary preview={preview} />}
-          blockedMessage={preview.exceedsCap ? `Bạn chỉ có thể mua thêm tối đa ${preview.maxAllowedDays} ngày.` : undefined}
           onClose={close}
           onCollected={result => { onSold(result) }}
         />
       )}
-      {sale && plan && (sale.method === 'VIETQR' || !preview) && (
-        <ManagementDialog title={`Bán gói ${plan.name}`} onClose={close} compact>
-          <div className="grid min-w-0 gap-4">
-            <p className="break-words text-sm text-text-secondary">
+      {sale && plan && (sale.method === 'VIETQR' || !preview || preview.exceedsCap) && (
+        <ManagementDialog title="Xác nhận mua gói" onClose={close} compact>
+          <div className="grid gap-4">
+            <p className="text-sm text-text-secondary">
               Học viên: <strong className="text-text-primary">{member.fullName}</strong> ({member.memberCode})
             </p>
             {previewError && <InlineBanner variant="error" title="Không tính được ngày hiệu lực" description={previewError} />}
             {!preview && !previewError && <p role="status" className="text-sm text-text-secondary">Đang tính ngày hiệu lực…</p>}
-            {preview && <CheckoutPreviewSummary preview={preview} />}
+            {preview && <>
+              <p className="flex flex-wrap justify-between gap-2 text-sm">
+                {plan.name} <strong>{formatVnd(preview.plan.priceVnd)}</strong>
+              </p>
+              <CheckoutPreviewSummary preview={preview} />
+            </>}
             {error && <p role="alert" className="text-sm text-status-danger">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" disabled={busy} onClick={close}>Hủy</Button>
               {sale.method === 'VIETQR' && (
-                <Button disabled={busy || !preview || preview.exceedsCap} isLoading={busy} loadingText="Đang tạo đơn…" onClick={() => void createQrOrder()}>
-                  TẠO MÃ VIETQR
+                <Button data-testid="counter-confirm-qr" disabled={busy || !preview || preview.exceedsCap} isLoading={busy} loadingText="Đang tạo đơn…" onClick={() => void createQrOrder()}>
+                  Tạo mã VietQR
                 </Button>
               )}
             </div>

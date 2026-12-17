@@ -47,12 +47,6 @@ interface QuickShortcut {
 
 const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
   {
-    label: 'Đăng ký tài khoản học viên mới',
-    path: `${ROUTES.RECEPTION.COUNTER}?register=1`,
-    icon: UserPlus,
-    permission: 'member.register',
-  },
-  {
     label: 'Tra cứu, Check-in & Bán gói tại quầy',
     path: ROUTES.RECEPTION.COUNTER,
     icon: ScanLine,
@@ -63,7 +57,7 @@ const QUICK_SHORTCUTS: readonly QuickShortcut[] = [
     icon: ReceiptText,
   },
   {
-    label: 'Cần xử lý / Hoàn tiền',
+    label: 'Đối soát',
     path: ROUTES.RECEPTION.NEEDS_ACTION,
     icon: AlertCircle,
   },
@@ -220,30 +214,17 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
           <h1 className="min-w-0 break-words font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             Xin chào, {staffName}
           </h1>
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-            {canRegister && (
-              <Button
-                type="button"
-                variant="secondary"
-                className="max-w-full px-4 sm:px-6"
-                onClick={() => onNavigate(`${ROUTES.RECEPTION.COUNTER}?register=1`)}
-              >
-                <UserPlus aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span className="truncate">Đăng Ký Học Viên Mới</span>
-              </Button>
-            )}
-            {canCounter && (
-              <Button
-                type="button"
-                variant="primary"
-                className="max-w-full px-4 sm:px-6"
-                onClick={() => onNavigate(ROUTES.RECEPTION.COUNTER)}
-              >
-                <ScanLine aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span className="truncate">Phục Vụ Tại Quầy</span>
-              </Button>
-            )}
-          </div>
+          {canRegister && (
+            <Button
+              type="button"
+              variant="primary"
+              className="max-w-full px-4 sm:px-6"
+              onClick={() => onNavigate(`${ROUTES.RECEPTION.COUNTER}?register=1`)}
+            >
+              <UserPlus aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span className="truncate">Đăng Ký Học Viên Mới</span>
+            </Button>
+          )}
         </div>
         <PremiumDivider />
       </div>
@@ -299,7 +280,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-sans text-[12px] font-medium text-text-muted">
-                Đơn cần xử lý / hoàn tiền
+                Đối soát
               </span>
               <ArrowUpRight
                 aria-hidden="true"
@@ -346,7 +327,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
               />
             </div>
             {isLoading ? (
-              <Skeleton className="h-8 w-36 max-w-full" />
+              <Skeleton className="h-8 w-36" />
             ) : (
               <p className="break-words font-display text-[24px] font-bold leading-none tabular-nums text-emerald-400 lg:text-[30px]">
                 {telemetry.todayCashVnd !== null ? (
@@ -363,6 +344,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             </span>
           </button>
         )}
+
       </motion.section>
       )}
 
@@ -377,7 +359,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
         {canTickets && (
           <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-              <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Phiếu hỗ trợ mới nhất
               </h2>
               <button
@@ -427,7 +409,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                       <button
                         type="button"
                         onClick={() => onNavigate(ROUTES.RECEPTION.SUPPORT)}
-                        className="group flex w-full min-w-0 cursor-pointer flex-col items-start justify-between gap-1.5 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange sm:flex-row sm:gap-4 sm:px-5"
+                        className="group flex w-full cursor-pointer items-start justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange"
                       >
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -436,7 +418,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                               label={statusMeta.label}
                               textClassName="text-[12px]"
                             />
-                            <span className="font-mono text-[12px] text-text-muted">
+                            <span className="font-sans text-[12px] tabular-nums text-text-muted">
                               HT-{ticket.id}
                             </span>
                           </div>
@@ -449,7 +431,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                             <span>{getCategoryLabel(ticket.category)}</span>
                           </p>
                         </div>
-                        <span className="shrink-0 whitespace-nowrap pt-0.5 font-mono text-[12px] tabular-nums text-text-muted">
+                        <span className="shrink-0 whitespace-nowrap pt-0.5 font-sans text-[12px] tabular-nums text-text-muted">
                           {formatDateTimeVn(ticket.createdAt)}
                         </span>
                       </button>
@@ -465,7 +447,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
         {shortcuts.length > 0 && (
           <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="border-b border-white/[0.06] px-5 py-4">
-              <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Tác vụ nhanh tại quầy
               </h2>
             </div>
@@ -478,7 +460,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
                     <button
                       type="button"
                       onClick={() => onNavigate(item.path)}
-                      className="group flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange sm:px-5"
+                      className="group flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-orange"
                     >
                       <span className="flex min-w-0 items-center gap-3">
                         <Icon

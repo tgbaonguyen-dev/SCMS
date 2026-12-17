@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Interfaces;
 using SCMS.Business.Services.Reporting;
 using SCMS.Domain.Entities;
@@ -22,6 +23,18 @@ public sealed class ReportsController : ControllerBase
     [Authorize(Roles = RoleCodes.Manager)]
     public async Task<ActionResult<DashboardDto>> GetDashboard(CancellationToken ct)
         => Ok(await _reports.GetDashboardAsync(ct));
+
+    [HttpGet("active-memberships")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<PagedResult<ActiveMembershipDto>>> GetActiveMemberships(
+        CancellationToken ct, [FromQuery] int page = 1)
+        => Ok(await _reports.GetActiveMembershipsAsync(page, ct));
+
+    [HttpGet("purchased-memberships")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<PagedResult<PurchasedMembershipDto>>> GetPurchasedMemberships(
+        CancellationToken ct, [FromQuery] int page = 1)
+        => Ok(await _reports.GetPurchasedMembershipsAsync(page, ct));
 
     [HttpGet("cash-summary/me")]
     [Authorize(Roles = RoleCodes.Receptionist + "," + RoleCodes.Manager)]

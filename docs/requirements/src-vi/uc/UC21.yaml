@@ -26,6 +26,9 @@ main:
     system: Lưu dòng thiết bị của phòng, ghi nhật ký, cập nhật mục "Thiết bị của phòng" và báo "Đã cập nhật thiết bị".
 alt:
   - from: 1
+    actor: Khi xem danh sách phòng hoặc thiết bị, Quản lý mở "Loại phòng" hoặc "Đơn vị tính", nhập tên mới, đổi tên hoặc xác nhận xóa một mục.
+    system: Kiểm tra tên và liên kết. Lưu thay đổi, áp dụng tên mới cho bản ghi liên quan và ghi nhật ký. Quay lại bước 1 của luồng cơ bản.
+  - from: 1
     actor: Khi xem danh sách phòng, Quản lý mở thẻ "Danh mục thiết bị", chọn "Thêm thiết bị", nhập Tên thiết bị, Nhóm, Đơn vị rồi chọn "Lưu".
     system: Kiểm tra dữ liệu và tên thiết bị chưa tồn tại. Lưu vào danh mục, ghi nhật ký và báo "Đã thêm thiết bị vào danh mục". Use case kết thúc.
   - from: 1
@@ -49,10 +52,16 @@ alt:
   - from: 5
     actor: Ở trang chi tiết phòng, Quản lý chọn một dòng thiết bị và chọn "Bỏ khỏi phòng".
     system: Hỏi xác nhận. Sau khi xác nhận, xóa dòng thiết bị khỏi phòng và ghi nhật ký. Thiết bị vẫn còn trong danh mục. Use case kết thúc.
+  - from: 1
+    actor: Trong danh mục thiết bị, Quản lý chọn một thiết bị và chọn "Xóa thiết bị".
+    system: Hỏi xác nhận và kiểm tra thiết bị không còn gán trong phòng tập nào và chưa có phiếu hỗ trợ báo hỏng liên quan. Hợp lệ thì xóa mềm thiết bị, ghi nhật ký và ẩn khỏi danh mục; nếu còn gắn phòng hoặc có phiếu liên quan thì báo lỗi xung đột (409) và không xóa. Use case kết thúc.
 exc:
   - from: 1
+    actor: Khi quản lý danh mục, Quản lý nhập tên đã có hoặc xóa mục đang được sử dụng.
+    system: Báo tên trùng hoặc mục còn được sử dụng và không lưu. Quay lại bước 1 của luồng cơ bản.
+  - from: 1
     actor: Khi thêm hoặc sửa thiết bị trong danh mục, Quản lý nhập tên trùng với thiết bị đã có.
-    system: Báo "Tên thiết bị đã tồn tại", không lưu. Quản lý nhập lại tên.
+    system: Báo "Tên thiết bị đã tồn tại", không lưu. Quay lại bước 1 của luồng cơ bản.
   - from: 2
     actor: Khi được hỏi xác nhận ngừng sử dụng phòng hoặc bỏ thiết bị khỏi phòng, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận. Dữ liệu giữ nguyên. Use case kết thúc.
@@ -75,6 +84,9 @@ exc:
     actor: Khi thêm thiết bị vào phòng, Quản lý chọn một thiết bị đã có trong phòng.
     system: Báo "Thiết bị đã có trong phòng, vui lòng sửa dòng hiện có". Không lưu. Quay lại bước 5 của luồng cơ bản.
 rules:
+  - Chỉ Quản lý thêm, đổi tên và xóa loại phòng hoặc đơn vị tính. Tên duy nhất trong từng danh mục sau khi bỏ khoảng trắng hai đầu và không phân biệt hoa thường. Không xóa mục đang được tham chiếu, kể cả bởi bản ghi ngừng sử dụng hoặc đã xóa mềm.
+  - Khi tạo hoặc sửa phòng và thiết bị, chỉ chọn loại phòng và đơn vị tính đã có trong danh mục. Nếu mục đã bị xóa hoặc đổi tên, phải chọn lại.
+  - Tải ảnh từ máy, xem và gỡ trước khi lưu. Ảnh mới dùng đường dẫn do chức năng tải ảnh phòng trả về trong thư mục `/uploads/rooms/`. Sức chứa tính bằng số học viên mỗi buổi. Vị trí chỉ tầng hoặc khu vực. Tìm theo tên, lọc nhóm và thêm nhiều thiết bị vào phòng trong một lần lưu. Bảng tổng hợp tách số đã lắp, số hoạt động tốt (đã lắp trừ hỏng), hỏng và số phòng. Mở chi tiết để xem từng phòng.
   - Sức chứa là số nguyên từ 1 đến 500.
   - Không giảm sức chứa xuống dưới sĩ số của lớp hoặc số người đã đăng ký của bất kỳ buổi sắp tới nào trong phòng (BR-14).
   - Phòng Ngừng sử dụng không chọn được cho lớp hoặc buổi mới. Buổi đã xếp trước đó không bị ảnh hưởng (FR-2.2).
@@ -82,19 +94,21 @@ rules:
   - Số đang hỏng không vượt số lượng tổng của thiết bị trong phòng (FR-2.24).
   - Chỉ Quản lý sửa phòng và thiết bị. Mọi vai trò đã đăng nhập xem được thiết bị của phòng (FR-2.24).
   - Báo hỏng thiết bị đi qua phiếu hỗ trợ loại Cơ sở vật chất (UC17). Hỏng cần sửa lâu thì Quản lý chặn phòng loại Bảo trì (UC25).
-  - Phòng không bị xóa, chỉ chuyển Ngừng sử dụng, theo vòng đời Hoạt động ⇄ Ngừng sử dụng.
-  - Mọi thao tác thêm, sửa, ngừng sử dụng, sử dụng lại phòng, thêm hoặc sửa thiết bị trong danh mục, thêm, sửa hoặc bỏ thiết bị khỏi phòng đều được ghi nhật ký (mục {{REF:nhat-ky}}).
+  - Phòng không bị xóa, chỉ chuyển Ngừng sử dụng, theo vòng đời Hoạt động ⇄ Ngừng sử dụng. Thiết bị trong danh mục chỉ được xóa mềm khi không còn gán trong phòng tập nào và chưa có phiếu báo hỏng liên quan (FR-2.24).
+  - Mọi thao tác thêm, sửa, ngừng sử dụng, sử dụng lại phòng, thêm, sửa hoặc xóa mềm thiết bị trong danh mục, thêm, sửa hoặc bỏ thiết bị khỏi phòng đều được ghi nhật ký (mục {{REF:nhat-ky}}).
 data:
+  - [Tên loại phòng, Khi quản lý danh mục, Có, "1–150 ký tự, duy nhất", Phòng Yoga]
+  - [Tên đơn vị tính, Khi quản lý danh mục, Có, "1–50 ký tự, duy nhất", bộ]
   - [Tên phòng, "", Có, "1–150 ký tự, duy nhất, không phân biệt hoa thường", Hồ bơi 1]
-  - [Loại phòng, Phân loại để lọc và hiển thị, Có, 1–150 ký tự, Hồ bơi trong nhà]
+  - [Loại phòng, Chọn từ danh mục loại phòng, Có, 1–150 ký tự, Hồ bơi trong nhà]
   - [Sức chứa, Số người tối đa trong một buổi, Có, "Số nguyên 1–500", "30"]
   - [Diện tích, Đơn vị m², Không, "Số dương, tối đa 2 chữ số thập phân, không quá 100.000", "312,5"]
   - [Vị trí, Tầng hoặc khu trong trung tâm, Không, 1–150 ký tự, Tầng 1 khu B]
   - [Mô tả, Giới thiệu phòng, Không, Tối đa 2.000 ký tự, Hồ 25 m có 6 làn]
   - [Ảnh, Ảnh phòng, Không, "JPG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh, tối đa 10 ảnh", ""]
   - [Môn phù hợp, Các môn được xếp lớp vào phòng, Có, Ít nhất một môn Đang sử dụng, Bơi]
-  - [Tên thiết bị, Tên trong danh mục thiết bị, Có, "1–150 ký tự, duy nhất trong danh mục", Phao tập bơi]
-  - [Nhóm thiết bị, "", Có, 1–150 ký tự, Dụng cụ bơi]
-  - [Đơn vị, "", Có, 1–50 ký tự, cái]
+  - [Tên thiết bị, Nhập tên thiết bị, Có, "1–150 ký tự, duy nhất trong danh mục", Phao tập bơi]
+  - [Nhóm thiết bị, Chọn một nhóm, Có, "Máy tập, Tạ và thanh đòn, Dụng cụ thể thao, Dụng cụ bổ trợ, Dụng cụ dưới nước, Thiết bị điện tử, Thiết bị tiện ích, Khác", Dụng cụ dưới nước]
+  - [Đơn vị, Chọn từ danh mục đơn vị tính, Có, 1–50 ký tự, cái]
   - [Số lượng tổng, Số thiết bị trong phòng, Có, "Số nguyên 1–9.999", "40"]
   - [Số đang hỏng, "", Có, "Số nguyên từ 0 đến Số lượng tổng", "3"]

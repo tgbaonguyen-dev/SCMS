@@ -435,7 +435,7 @@ public class BackendPolishA2ToB6Tests
         public Task<Class?> GetClassForReviewAsync(int classId, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<bool> HasMemberReviewedClassAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult(MyReview != null);
         public Task<ClassReview?> GetMemberClassReviewAsync(int classId, int memberId, CancellationToken ct = default) => Task.FromResult(MyReview);
-        public Task<(IReadOnlyList<ClassReview> Items, int TotalCount)> GetReviewsPagedAsync(int? classId, int? coachId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<ClassReview>, int)>(([], 0));
+        public Task<(IReadOnlyList<ClassReview> Items, int TotalCount, double? AverageClassRating, double? AverageCoachRating)> GetReviewsPagedAsync(int? classId, int? coachId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<ClassReview>, int, double?, double?)>(([], 0, null, null));
         public Task<IReadOnlyList<ClassReview>> GetCoachReviewsAsync(int coachId, int? classId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ClassReview>>([]);
         public Task<IReadOnlyList<BodyMeasurement>> GetBodyMeasurementsAsync(int memberId, DateOnly? fromDate, DateOnly? toDate, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<BodyMeasurement>>([]);
         public Task<BodyMeasurement?> GetBodyMeasurementForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<BodyMeasurement?>(null);
@@ -448,7 +448,7 @@ public class BackendPolishA2ToB6Tests
         public Task<(IReadOnlyList<AiRecommendation> Items, int TotalCount)> GetAiRecommendationsPagedAsync(int? coachId, int? classId, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<AiRecommendation>, int)>(([], 0));
         public Task<AiRecommendation?> GetAiRecommendationByIdAsync(int id, CancellationToken ct = default) => Task.FromResult(RecommendationForUpdate);
         public Task<AiRecommendation?> GetAiRecommendationForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult(RecommendationForUpdate);
-        public Task<bool> ActiveMemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> MemberExistsAsync(int memberId, CancellationToken ct = default) => Task.FromResult(true);
         public Task<ClassReview?> GetReviewDetailAsync(int reviewId, CancellationToken ct = default) => Task.FromResult<ClassReview?>(null);
         public Task<TrainingPlan?> GetTrainingPlanByIdAsync(int planId, CancellationToken ct = default) => Task.FromResult<TrainingPlan?>(null);
         public void AddMessage(CoachMessage message) { }
@@ -489,6 +489,7 @@ public class BackendPolishA2ToB6Tests
         public Task<IReadOnlyList<Enrollment>> GetMemberActiveEnrollmentsWithSessionsAsync(int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Enrollment>>([]);
         public Task<Enrollment?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Enrollment?>(null);
         public Task<bool> OrderCodeExistsAsync(string orderCode, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<Class>> GetUnreviewedClassesAsync(int memberId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Class>>([]);
         public Task<IReadOnlyList<Session>> GetMemberSessionsAsync(int memberId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<IReadOnlyList<Order>> GetMemberPendingOrdersAsync(int memberId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Order>>([]);
         public Task<SCMS.Domain.Entities.Membership?> GetMemberActiveMembershipAsync(int memberId, CancellationToken ct = default) => Task.FromResult<SCMS.Domain.Entities.Membership?>(null);
@@ -509,6 +510,10 @@ public class BackendPolishA2ToB6Tests
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult<User?>(null);
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);

@@ -415,9 +415,7 @@ export function PublicLayout({ activeNav, onNavigate, children }: PublicLayoutPr
 
           <div className="flex flex-col justify-between gap-2 border-t border-border-divider pt-6 font-sans text-[12px] text-text-muted sm:flex-row sm:items-center">
             <p>© 2026 Kinetra Sports Center.</p>
-            <p className="text-text-muted/80">
-              Chính sách hủy lớp · Điều khoản gói thành viên · Quyền riêng tư AI
-            </p>
+
           </div>
         </div>
       </footer>

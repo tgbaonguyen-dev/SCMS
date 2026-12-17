@@ -24,19 +24,8 @@ function coachToken(request: APIRequestContext): Promise<string> {
 
 async function createAndApplyRecommendation(request: APIRequestContext, token: string) {
   const headers = { Authorization: `Bearer ${token}` }
-  const created = await request.post(`${E2E_API_BASE_URL}/api/ai/recommendations`, {
-    headers,
-    data: { classId: FX.classId },
-  })
-  expect(
-    created.status(),
-    'AI daily quota / rate limit reached for coach.minh: use a fresh disposable database (limit is per day)',
-  ).not.toBe(429)
-  expect(created.status()).toBe(202)
-  const rec = (await created.json()) as { id: number; status: string }
-  expect(rec.status).toBe('DONE')
-
-  const applied = await request.post(`${E2E_API_BASE_URL}/api/ai/recommendations/${rec.id}/apply`, {
+  const recommendationId = await createRecommendation(request, token)
+  const applied = await request.post(`${E2E_API_BASE_URL}/api/ai/recommendations/${recommendationId}/apply`, {
     headers,
     data: {
       selectedExercises: [
@@ -49,7 +38,7 @@ async function createAndApplyRecommendation(request: APIRequestContext, token: s
   })
   expect(applied.ok()).toBeTruthy()
   const plan = (await applied.json()) as { id: number }
-  return { recommendationId: rec.id, planId: plan.id }
+  return { recommendationId, planId: plan.id }
 }
 
 
@@ -211,7 +200,7 @@ test.describe('C05 AI recommendations — real API', () => {
       await apply.click() // first press: confirmation
       await apply.dblclick() // second press (+ accidental third): only one request may leave
       await expect(page.getByTestId('ai-already-applied')).toContainText(`kế hoạch #${plan.id}`)
-      await expect(apply).toBeDisabled()
+      await expect(apply).toHaveCount(0)
       expect(applyPosts).toHaveLength(1)
       expect((await getPlan(request, token, plan.id))?.currentVersionNo).toBe(2)
 

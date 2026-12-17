@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
+import { normalizeSearch } from '@/utils/normalizeSearch'
 import { Command } from 'cmdk'
 import { ArrowRight, KeyRound, LogOut, Search } from 'lucide-react'
 
@@ -71,7 +72,7 @@ export function CommandPalette({
           className="kinetra-dialog-popup fixed left-1/2 top-[18%] z-50 w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-[8px] border border-border-strong bg-[#111111] text-text-primary shadow-2xl outline-none"
         >
           <Dialog.Title className="sr-only">Tìm nhanh trong {portalLabel}</Dialog.Title>
-          <Command label="Điều hướng nhanh" className="flex flex-col">
+          <Command filter={(value, query) => normalizeSearch(value).includes(normalizeSearch(query)) ? 1 : 0} label="Điều hướng nhanh" className="flex flex-col">
             <div className="flex items-center gap-3 border-b border-border-default px-4 py-3">
               <Search className="h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
               <Command.Input
@@ -98,7 +99,7 @@ export function CommandPalette({
                   {groupItems.map((item) => (
                     <Command.Item
                       key={item.id}
-                      value={`${item.group} ${item.label}`}
+                      value={`${item.group} ${item.label} ${/lịch/i.test(item.label) ? 'thời khóa biểu lịch tập' : ''}`}
                       onSelect={() => runAndClose(item.onSelect)}
                       className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-3 py-2.5 font-sans text-[13px] font-medium text-text-secondary transition-colors data-[selected=true]:bg-bg-elevated data-[selected=true]:text-text-primary"
                     >

@@ -1,3 +1,4 @@
+import { PAID_CLASS_REFUND_POLICY } from '@/features/scheduling/utils/enrollmentCancelPolicy'
 import { motion } from 'motion/react'
 import heroSupportPhoto from '@/assets/images/hero-support.jpg'
 import { Button } from '@/components/ui/Button'
@@ -15,13 +16,13 @@ export interface PublicSupportPageProps {
 const SUPPORT_TOPICS = [
   {
     tag: 'THANH TOÁN VIETQR',
-    title: 'Chuyển khoản quá hạn 15 phút hoặc sai nội dung',
-    body: 'Hệ thống tự động đối soát. Nếu lớp còn chỗ, đơn vẫn được hoàn tất; nếu hết chỗ hoặc lệch số tiền, đơn chuyển sang trạng thái "Cần xử lý" để Lễ tân liên hệ hoàn tiền 100% hoặc chuyển lớp.',
+    title: 'Chuyển khoản quá hạn hoặc sai nội dung',
+    body: 'Nếu đơn chuyển sang Chờ đối soát, hãy liên hệ lễ tân và cung cấp mã đơn cùng chứng từ chuyển khoản. Trung tâm kiểm tra và hoàn lại khoản đủ điều kiện.',
   },
   {
     tag: 'LỚP HỌC & LỊCH TẬP',
     title: 'Chính sách hủy đăng ký lớp & lớp bị trung tâm hủy',
-    body: 'Học viên tự hủy trước ngày khai giảng sẽ nhả chỗ ngay và không hoàn tiền. Khi trung tâm hủy lớp, học viên được chọn Hoàn tiền 100% hoặc Chuyển sang lớp khác trong 7 ngày.',
+    body: `${PAID_CLASS_REFUND_POLICY} Khi trung tâm hủy lớp có thu phí, bạn có thể chọn hoàn tiền hoặc chuyển lớp trong thời hạn ghi trên thông báo.`,
   },
   {
     tag: 'TÀI KHOẢN & EMAIL OTP',

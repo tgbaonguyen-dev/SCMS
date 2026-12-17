@@ -1,4 +1,5 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { DatePicker } from '@/components/ui/DatePicker'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementHeading } from '@/components/management/ManagementTable'
@@ -18,17 +19,19 @@ import { useToast } from '@/hooks/useToast'
 import {
   addDaysIso,
   formatDateVn,
-  maskVnDateInput,
   startOfWeekIso,
   todayIsoVn,
-  vnDisplayToIsoDate,
 } from '@/utils/date'
 
 type View = 'room' | 'coach'
 
 export function CenterSchedulePage() {
   const { showToast } = useToast()
-  const [weekStart, setWeekStart] = useState(() => startOfWeekIso(todayIsoVn()))
+  const [target] = useState(() => new URLSearchParams(window.location.search))
+  const [weekStart, setWeekStart] = useState(() => {
+    const day = target.get('day')
+    return startOfWeekIso(day && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) ? day : todayIsoVn())
+  })
   const [view, setView] = useState<View>('room')
   const [resourceId, setResourceId] = useState('')
   const [jump, setJump] = useState('')
@@ -59,6 +62,15 @@ export function CenterSchedulePage() {
   const roomList = rooms.resource.status === 'ready' ? rooms.resource.data : undefined
   const coachList = coaches.resource.status === 'ready' ? coaches.resource.data : undefined
   const sessions = resource.status === 'ready' ? resource.data : undefined
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!sessions || opened.current) return
+    const session = sessions.find(s => s.id === Number(target.get('sessionId')) && s.classId === Number(target.get('classId')))
+    if (session) {
+      opened.current = true
+      dialog.openIfIdle({ classId: session.classId, sessionId: session.id })
+    }
+  }, [dialog, sessions, target])
   const filterError = rooms.resource.status === 'error' ? rooms.resource.message
     : coaches.resource.status === 'error' ? coaches.resource.message : undefined
   const today = todayIsoVn()
@@ -81,9 +93,8 @@ export function CenterSchedulePage() {
 
   function goTo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const iso = vnDisplayToIsoDate(jump)
-    setJumpError(!iso)
-    if (iso) show(() => setWeekStart(startOfWeekIso(iso)))
+    setJumpError(!jump)
+    if (jump) show(() => setWeekStart(startOfWeekIso(jump)))
   }
 
   return (
@@ -164,15 +175,13 @@ export function CenterSchedulePage() {
               : coachList?.map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
           </Select>
 
-          <form noValidate onSubmit={goTo} className="flex items-center gap-1.5">
-            <input
+          <form onSubmit={goTo} className="flex items-center gap-1.5">
+            <DatePicker
               aria-label="Đi tới ngày"
-              placeholder="dd/mm/yyyy"
-              inputMode="numeric"
               aria-invalid={jumpError}
-              className={`${managementControl} min-h-9 w-[124px] py-1.5 text-xs ${jumpError ? 'border-status-danger' : ''}`}
+              className={`${managementControl} min-h-9 w-[164px] py-1.5 text-xs ${jumpError ? 'border-status-danger' : ''}`}
               value={jump}
-              onChange={(event) => { setJump(maskVnDateInput(event.target.value)); setJumpError(false) }}
+              onChange={(event) => { setJump(event.target.value); setJumpError(false) }}
             />
             <Button type="submit" variant="secondary" className="min-h-9 px-3 py-1.5 text-[11px]">
               Đi tới
@@ -185,7 +194,7 @@ export function CenterSchedulePage() {
           actionLabel="Thử lại" onAction={() => { rooms.retry(); coaches.retry() }} />
       )}
       {view === 'room' && closures.resource.status === 'error' && (
-        <InlineBanner variant="warning" title="Chưa tải được lịch chặn phòng" description={closures.resource.message}
+        <InlineBanner variant="warning" title="Chưa tải được lịch khóa phòng" description={closures.resource.message}
           actionLabel="Thử lại" onAction={closures.retry} />
       )}
       {dialog.current && (() => {

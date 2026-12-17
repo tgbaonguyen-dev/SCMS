@@ -6,10 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  MapPin,
   RefreshCw,
   Sparkles,
-  Users,
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -56,81 +54,6 @@ function toVnMinutes(dateIso: string, isoInstant?: string | null): number | null
   const dayStartMs = Date.parse(`${dateIso}T00:00:00+07:00`)
   if (Number.isNaN(ms) || Number.isNaN(dayStartMs)) return null
   return Math.min(1440, Math.max(0, (ms - dayStartMs) / 60_000))
-}
-
-function formatClassStatusLabel(status?: string | null): { label: string; className: string } {
-  const upper = (status ?? '').trim().toUpperCase()
-  switch (upper) {
-    case 'ONGOING':
-      return {
-        label: 'Đang diễn ra',
-        className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
-      }
-    case 'OPEN':
-      return {
-        label: 'Đang mở đăng ký',
-        className: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
-      }
-    case 'DRAFT':
-      return {
-        label: 'Bản nháp',
-        className: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
-      }
-    case 'FINISHED':
-      return {
-        label: 'Đã kết thúc',
-        className: 'border-white/[0.1] bg-white/[0.04] text-text-secondary',
-      }
-    case 'CANCELLED':
-      return {
-        label: 'Đã hủy',
-        className: 'border-rose-500/25 bg-rose-500/10 text-rose-300',
-      }
-    default:
-      return {
-        label: 'Hoạt động',
-        className: 'border-white/[0.1] bg-white/[0.04] text-text-secondary',
-      }
-  }
-}
-
-function summarizeClassSchedule(cls: StaffClassDetailDto, todayIso: string): {
-  roomSummary: string
-  nextSessionLabel: string | null
-  activeSessionCount: number
-} {
-  const activeSessions = cls.sessions.filter(
-    (s) => (s.status ?? '').toUpperCase() !== 'CANCELLED',
-  )
-  const rooms = Array.from(
-    new Set(activeSessions.map((s) => s.roomName).filter((r): r is string => Boolean(r))),
-  )
-  const roomSummary =
-    rooms.length === 0
-      ? 'Chưa xếp phòng'
-      : rooms.length === 1
-        ? rooms[0]
-        : `${rooms[0]} (+${rooms.length - 1})`
-
-  const sortedUpcoming = activeSessions
-    .filter((s) => {
-      const d = toVnDateIso(s.startsAt)
-      return d !== null && d >= todayIso
-    })
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
-
-  const next = sortedUpcoming[0]
-  const nextDateIso = next ? toVnDateIso(next.startsAt) : null
-  const nextSessionLabel =
-    next && nextDateIso
-      ? `${nextDateIso === todayIso ? 'Hôm nay' : formatDateVn(nextDateIso).slice(0, 5)} · ${formatTimeVn(next.startsAt)}–${formatTimeVn(next.endsAt)}`
-      : null
-
-  return {
-    roomSummary,
-    nextSessionLabel,
-    activeSessionCount: activeSessions.length,
-  }
 }
 
 export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
@@ -200,20 +123,9 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
   // Telemetry metrics computed from real assigned classes & sessions
   const telemetry = useMemo(() => {
-    const activeClasses = classes.filter((c) => {
-      const upper = (c.status ?? '').trim().toUpperCase()
-      return upper !== 'CANCELLED' && upper !== 'FINISHED'
-    })
     let sessionsThisWeek = 0
     let sessionsToday = 0
-    const uniqueMemberIds = new Set<number>()
-
     for (const cls of classes) {
-      for (const r of cls.roster) {
-        if ((r.status ?? '').toUpperCase() !== 'CANCELLED') {
-          uniqueMemberIds.add(r.memberId)
-        }
-      }
       for (const ses of cls.sessions) {
         if ((ses.status ?? '').toUpperCase() === 'CANCELLED') continue
         if (viewerCoachId !== undefined && ses.coachId !== viewerCoachId) continue
@@ -230,10 +142,8 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
     return {
       assignedClassCount: classes.length,
-      activeClassCount: activeClasses.length,
       sessionsThisWeek,
       sessionsToday,
-      totalStudents: uniqueMemberIds.size,
     }
   }, [classes, viewerCoachId, currentWeekStart, currentWeekEnd, todayIso])
 
@@ -250,12 +160,8 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
         const endMinutes =
           parsedEnd !== null && parsedEnd > startMinutes ? parsedEnd : startMinutes + 60
         const cancelled = (ses.status ?? '').toUpperCase() === 'CANCELLED'
-        const isOtherCoach = viewerCoachId !== undefined && ses.coachId !== viewerCoachId
-        const note = cancelled
-          ? 'Đã hủy'
-          : isOtherCoach
-            ? `${ses.coachName || 'HLV khác'} phụ trách`
-            : undefined
+        if (viewerCoachId !== undefined && ses.coachId !== viewerCoachId) continue
+        const note = cancelled ? 'Đã hủy' : undefined
         const timeRange = `${formatTimeVn(ses.startsAt)}–${formatTimeVn(ses.endsAt)}`
         const roomLabel = ses.roomName || 'Chưa xếp phòng'
 
@@ -343,7 +249,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               type="button"
               variant="secondary"
               isLoading={isLoading}
-              loadingText="Đang tải lại..."
+              loadingText="Đang thử lại..."
               onClick={() => {
                 void loadClasses()
               }}
@@ -375,17 +281,11 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           >
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
               <span className="font-sans text-[12px] font-medium text-text-muted">
-                Lớp đang phụ trách
+                Lớp đã phân công
               </span>
               <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
                 <AnimatedNumber value={telemetry.assignedClassCount} />
               </p>
-              <span className="font-sans text-[12px] text-text-muted">
-                Đang hoạt động:{' '}
-                <strong className="tabular-nums text-text-secondary">
-                  {telemetry.activeClassCount}
-                </strong>
-              </span>
             </div>
 
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
@@ -403,7 +303,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
               <span className="font-sans text-[12px] font-medium text-text-muted">
-                Buổi sắp tới hôm nay
+                Buổi dạy hôm nay
               </span>
               <div className="flex items-baseline gap-2.5">
                 <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
@@ -415,12 +315,6 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                   </span>
                 )}
               </div>
-              <span className="font-sans text-[12px] text-text-muted">
-                Tổng học viên:{' '}
-                <strong className="tabular-nums text-text-secondary">
-                  {telemetry.totalStudents}
-                </strong>
-              </span>
             </div>
           </section>
 
@@ -479,159 +373,6 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               entries={calendarEntries}
               label="Lịch dạy tuần này"
             />
-          </section>
-
-          {/* Assigned Classes List */}
-          <section
-            aria-labelledby="coach-assigned-classes-heading"
-            className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <h2
-                  id="coach-assigned-classes-heading"
-                  className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary"
-                >
-                  Danh sách lớp đang phụ trách
-                </h2>
-                <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-text-secondary">
-                  {classes.length}
-                </span>
-              </div>
-
-              <Button
-                type="button"
-                variant="secondary"
-                isLoading={isLoading}
-                loadingText="Đang tải..."
-                onClick={() => {
-                  void loadClasses()
-                }}
-              >
-                <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Làm mới</span>
-              </Button>
-            </div>
-
-            {classes.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                <p className="font-display text-[15px] font-semibold text-text-primary">
-                  Chưa có lớp học nào được phân công
-                </p>
-                <p className="font-sans text-[13px] text-text-muted">
-                  Các lớp bạn phụ trách hoặc dạy thay sẽ hiển thị ngay tại đây.
-                </p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-white/[0.06]">
-                {classes.map((cls) => {
-                  const theme = getSportTheme(cls.sportName ?? '')
-                  const statusInfo = formatClassStatusLabel(cls.status)
-                  const enrolledCount = cls.roster.filter(
-                    (r) => (r.status ?? '').toUpperCase() !== 'CANCELLED',
-                  ).length
-                  const { roomSummary, nextSessionLabel, activeSessionCount } =
-                    summarizeClassSchedule(cls, todayIso)
-                  const classIdStr = String(cls.id)
-
-                  return (
-                    <li
-                      key={cls.id}
-                      className="group relative flex flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-white/[0.025] lg:flex-row lg:items-center"
-                    >
-                      {/* Sport accent bar */}
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'absolute bottom-3 left-2 top-3 w-[3px] rounded-full',
-                          theme.bar,
-                        )}
-                      />
-
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pl-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-display text-[15px] font-bold text-text-primary">
-                            {cls.name}
-                          </h3>
-                          {cls.sportName && (
-                            <span
-                              className={cn(
-                                'font-sans text-[12px] font-medium',
-                                theme.metaText,
-                              )}
-                            >
-                              {cls.sportName}
-                            </span>
-                          )}
-                          <span
-                            className={cn(
-                              'rounded border px-1.5 py-0.5 font-sans text-[11px] font-medium',
-                              statusInfo.className,
-                            )}
-                          >
-                            {statusInfo.label}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[12px] text-text-muted">
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
-                            <span>{roomSummary}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 tabular-nums">
-                            <Users aria-hidden="true" className="h-3.5 w-3.5 text-text-muted/80" />
-                            <span>{enrolledCount} học viên</span>
-                          </span>
-                          <span className="tabular-nums">
-                            {activeSessionCount} buổi
-                            {cls.startDate && cls.endDate
-                              ? ` · ${formatDateVn(cls.startDate).slice(0, 5)}–${formatDateVn(cls.endDate).slice(0, 5)}`
-                              : ''}
-                          </span>
-                          {nextSessionLabel && (
-                            <span className="tabular-nums text-text-secondary">
-                              Buổi kế: {nextSessionLabel}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 pl-3 lg:shrink-0 lg:pl-0">
-                        <Button
-                          type="button"
-                          variant="primary"
-                          onClick={() =>
-                            onNavigate(ROUTES.COACH.SESSIONS, { classId: classIdStr })
-                          }
-                        >
-                          Điểm danh
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() =>
-                            onNavigate(ROUTES.COACH.PLANS, { classId: classIdStr })
-                          }
-                        >
-                          Kế hoạch
-                        </Button>
-                        {routeAllowed(ROUTES.COACH.MEMBER_PROFILE) && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() =>
-                              onNavigate(ROUTES.COACH.MEMBER_PROFILE, { classId: classIdStr })
-                            }
-                          >
-                            Hồ sơ HV
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
           </section>
         </motion.div>
       )}

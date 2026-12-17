@@ -24,6 +24,7 @@ const EMAIL_DELIVERY_SUPPORTED = false
 export interface SendClassMessageModalProps {
   classId: number
   className: string
+  classStatus?: string
   roster: StaffClassRosterItemDto[]
   defaultMemberId?: number
   defaultIsHomework?: boolean
@@ -38,6 +39,7 @@ export interface SendClassMessageModalProps {
 export function SendClassMessageModal({
   classId,
   className,
+  classStatus,
   roster,
   defaultMemberId,
   defaultIsHomework = true,
@@ -45,6 +47,7 @@ export function SendClassMessageModal({
   onSent,
 }: SendClassMessageModalProps) {
   const { showToast } = useToast()
+  const homeworkAllowed = (classStatus ?? '').toUpperCase() !== 'OPEN'
   const [recipientScope, setRecipientScope] = useState<'CLASS' | 'MEMBER'>(
     defaultMemberId ? 'MEMBER' : 'CLASS',
   )
@@ -53,7 +56,7 @@ export function SendClassMessageModal({
   )
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [isHomework, setIsHomework] = useState(defaultIsHomework)
+  const [isHomework, setIsHomework] = useState(homeworkAllowed ? defaultIsHomework : false)
   const [dueDate, setDueDate] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -80,9 +83,7 @@ export function SendClassMessageModal({
   }, [])
 
   const toggleMember = (memberId: number) => {
-    setSelectedMemberIds((prev) =>
-      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
-    )
+    setSelectedMemberIds([memberId])
   }
 
   const validate = (): string | null => {
@@ -93,8 +94,8 @@ export function SendClassMessageModal({
     if (!content.trim()) return 'Vui lòng nhập nội dung chi tiết.'
     if (content.trim().length > CONTENT_MAX_LENGTH)
       return `Nội dung tối đa ${CONTENT_MAX_LENGTH} ký tự.`
-    if (recipientScope === 'MEMBER' && recipientCount === 0)
-      return 'Vui lòng chọn ít nhất 1 học viên nhận tin.'
+    if (recipientScope === 'MEMBER' && recipientCount !== 1)
+      return 'Vui lòng chọn đúng 1 học viên nhận tin.'
     if (isHomework && dueDate && dueDate < todayIso())
       return 'Hạn hoàn thành bài tập không được ở quá khứ.'
     return null
@@ -182,6 +183,7 @@ export function SendClassMessageModal({
             </button>
             <button
               type="button"
+              data-testid="message-single-member"
               onClick={() => setRecipientScope('MEMBER')}
               className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
                 recipientScope === 'MEMBER'
@@ -189,7 +191,7 @@ export function SendClassMessageModal({
                   : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
               }`}
             >
-              Chọn học viên ({selectedMemberIds.length})
+              Chọn một học viên ({selectedMemberIds.length})
             </button>
           </div>
 
@@ -200,12 +202,14 @@ export function SendClassMessageModal({
                   key={m.memberId}
                   className="flex cursor-pointer items-center gap-[10px] px-[6px] py-[6px] font-sans text-[13px] text-text-primary"
                 >
-                  <Checkbox
- 
- checked={selectedMemberIds.includes(m.memberId)}
- onChange={() => toggleMember(m.memberId)}
- className="h-[15px] w-[15px] accent-brand-orange"
- />
+                  <input
+                    type="radio"
+                    name="recipient"
+                    data-testid={`recipient-${m.memberId}`}
+                    checked={selectedMemberIds.includes(m.memberId)}
+                    onChange={() => toggleMember(m.memberId)}
+                    className="h-4 w-4 accent-brand-orange"
+                  />
                   <span>
                     {m.memberName}{' '}
                     <span className="font-mono text-[11px] text-text-muted">
@@ -246,27 +250,38 @@ export function SendClassMessageModal({
           />
         </label>
 
-        <div className="flex flex-col gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px]">
-          <label className="flex cursor-pointer items-center gap-[8px] font-sans text-[13px] text-text-primary">
+        <div className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px] sm:grid-cols-2">
+          <label className={`flex items-start gap-[8px] font-sans text-[13px] ${homeworkAllowed ? 'cursor-pointer text-text-primary' : 'cursor-not-allowed text-text-muted'}`}>
             <Checkbox
-              checked={isHomework}
+              checked={homeworkAllowed && isHomework}
+              disabled={!homeworkAllowed}
               onChange={(e) => setIsHomework(e.target.checked)}
-              className="h-[16px] w-[16px] accent-brand-orange"
+              className="mt-[2px] h-[16px] w-[16px] accent-brand-orange"
             />
-            <span>Đánh dấu là Bài tập về nhà</span>
+            <span>
+              Đánh dấu là Bài tập về nhà
+              {!homeworkAllowed && (
+                <span className="block text-[12px] text-text-muted">
+                  Chỉ giao bài tập về nhà khi lớp đang diễn ra.
+                </span>
+              )}
+            </span>
           </label>
 
+
+
           {isHomework && (
-            <label className="flex flex-col gap-[4px]">
+            <label className="flex flex-col gap-[4px] sm:col-span-2">
               <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
                 Hạn hoàn thành BTVN (tùy chọn)
               </span>
               <DatePicker
-                value={dueDate}
-                min={todayIso()}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
-              />
+ 
+ value={dueDate}
+ min={todayIso()}
+ onChange={(e) => setDueDate(e.target.value)}
+ className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+ />
             </label>
           )}
         </div>

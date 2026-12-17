@@ -1,3 +1,4 @@
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { NotificationBellDropdown } from '@/components/domain/NotificationBellDropdown'
@@ -37,7 +38,6 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
 
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [page, setPage] = useState(1)
-  const pageSize = 20
 
   const [items, setItems] = useState<NotificationItemDto[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
@@ -74,7 +74,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
       setIsLoading(true)
       setErrorMsg(null)
       try {
-        const res = await getMyNotificationsApi({ unreadOnly, page, pageSize }, signal)
+        const res = await getMyNotificationsApi({ unreadOnly, page, pageSize: MANAGEMENT_PAGE_SIZE }, signal)
         if (!signal?.aborted) {
           const nextUnread = res.unreadCount ?? 0
           setItems(res.items ?? [])
@@ -208,7 +208,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const totalPages = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
 
   const pageBody: ReactNode = (
     <motion.div
@@ -368,7 +368,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
             </ul>
           )}
 
-          {totalPages > 1 && (
+          {totalCount > 0 && (
             <div className="mt-[16px] flex items-center justify-end gap-[10px] border-t border-border-subtle/60 pt-[12px]">
               <Button
                 type="button"

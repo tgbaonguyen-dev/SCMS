@@ -58,6 +58,14 @@ test.describe('C09 facility issue reporting', () => {
     await title.fill(uniqueTitle)
     await description.fill('Dây đeo bị đứt trong buổi tập.')
 
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 32, height: 32 } })
+    const attachment = { name: 'room.png', mimeType: 'image/png', buffer: png }
+    const picker = dialog.getByLabel(/Ảnh minh chứng/)
+    await picker.setInputFiles([attachment, attachment, attachment, attachment])
+    await expect(dialog.getByRole('alert')).toContainText('tối đa 3 ảnh')
+    await picker.setInputFiles(attachment)
+    await expect(dialog.getByRole('img', { name: 'Ảnh 1' })).toBeVisible()
+
     // Double click must create exactly one ticket.
     const posts: string[] = []
     page.on('request', (req) => {
@@ -72,10 +80,22 @@ test.describe('C09 facility issue reporting', () => {
     const list = await request.get(`${E2E_API_BASE_URL}/api/support-tickets?category=FACILITY&pageSize=50`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-    const items = ((await list.json()) as { items: Array<{ title: string; roomId: number; equipmentId: number }> }).items
+    const items = ((await list.json()) as { items: Array<{ id: number; title: string; roomId: number; equipmentId: number }> }).items
     const created = items.find((t) => t.title === uniqueTitle)
     expect(created?.roomId).toBe(FX.roomId)
     expect(created?.equipmentId).toBe(FX.equipmentId)
+    expect(created).not.toHaveProperty('images')
+    const url = `${E2E_API_BASE_URL}/api/support-tickets/${created?.id}`
+    for (const user of [SEEDED_ACCOUNTS.coach, SEEDED_ACCOUNTS.manager, SEEDED_ACCOUNTS.member]) {
+      const access = await getApiToken(request, user.email)
+      const detail = await request.get(url, { headers: { Authorization: `Bearer ${access}` } })
+      if (user === SEEDED_ACCOUNTS.member) {
+        expect(detail.status()).toBe(403)
+      } else {
+        expect(detail.status()).toBe(200)
+        expect((await detail.json()).images).toEqual([{ contentType: 'image/png', content: png.toString('base64') }])
+      }
+    }
     expect(pageErrors).toEqual([])
   })
 

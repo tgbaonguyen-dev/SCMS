@@ -72,13 +72,6 @@ type TargetPlanState =
   | { status: 'ready'; plan: CoachTrainingPlan }
   | { status: 'error'; planId: string; message: string }
 
-const QUICK_PROMPTS = [
-  'Tập trung sức bền tim mạch hiệp 3',
-  'Giảm tải khớp gối, tăng cường core',
-  'Tăng tốc độ phản xạ phòng thủ',
-  'Phục hồi chủ động sau tuần tập nặng',
-]
-
 function difficultyLabel(difficulty: ExerciseDifficulty): string {
   switch (difficulty) {
     case EXERCISE_DIFFICULTY.Easy:
@@ -1161,7 +1154,7 @@ export function CoachAiRecommendationPage({
       )}
 
       {activeTab === 'workspace' ? (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[400px_1fr]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)] [&>*]:min-w-0 wrap-anywhere">
           {/* Left Panel: Request Configuration */}
           {isCoachUser ? (
           <form
@@ -1447,21 +1440,9 @@ export function CoachAiRecommendationPage({
                 maxLength={500}
                 value={extraPrompt}
                 onChange={(e) => setExtraPrompt(e.target.value)}
-                placeholder="Ví dụ: Tập trung sức bền hiệp cuối, hạn chế bài nhảy mạnh..."
+                placeholder="Ví dụ: Ưu tiên bài tập không cần dụng cụ"
                 className="rounded-lg border border-white/[0.09] bg-[#0b0d12] p-2.5 font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-[#ff7a00] focus:outline-none"
               />
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_PROMPTS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => setExtraPrompt(chip)}
-                    className="min-h-[34px] cursor-pointer rounded-md border border-white/[0.08] bg-[#0b0d12] px-2.5 py-1 font-sans text-[12px] text-text-secondary transition-colors hover:border-[#ff7a00]/60 hover:text-text-primary"
-                  >
-                    + {chip}
-                  </button>
-                ))}
-              </div>
             </div>
 
             {/* Anonymization guarantee */}
@@ -1490,7 +1471,7 @@ export function CoachAiRecommendationPage({
                 activeRec?.status === AI_RECOMMENDATION_STATUS.Pending
               }
             >
-              GỬI YÊU CẦU GỢI Ý AI ({quota.remaining}/{quota.dailyLimit})
+              GỬI YÊU CẦU GỢI Ý AI
             </Button>
           </form>
           ) : (
@@ -1528,20 +1509,17 @@ export function CoachAiRecommendationPage({
                 }
               />
             ) : !activeRec ? (
-              <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/70 p-8 text-center backdrop-blur-md">
+              <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/70 p-8 text-center backdrop-blur-md">
                 <p className="font-display text-[19px] font-bold tracking-[-0.01em] text-text-primary">
-                  Chưa có kết quả gợi ý nào đang mở
+                  Gửi yêu cầu để xem bài tập gợi ý
                 </p>
-                <p className="max-w-[460px] font-sans text-[13px] leading-[1.6] text-text-secondary">
-                  Chọn lớp, phạm vi và bấm <strong>Gửi yêu cầu gợi ý AI</strong> ở cột bên trái, hoặc mở lại một lần gợi ý đã hoàn thành trong tab <strong>Lịch sử gợi ý</strong>.
-                </p>
-                {historyItems.some((item) => item.status === AI_RECOMMENDATION_STATUS.Completed) && (
+                {historyItems.some((item) => item.classId === selectedClassId && item.status === AI_RECOMMENDATION_STATUS.Completed) && (
                   <Button
                     type="button"
                     variant="secondary"
                     onClick={() => {
                       const latestCompleted = historyItems.find(
-                        (item) => item.status === AI_RECOMMENDATION_STATUS.Completed,
+                        (item) => item.classId === selectedClassId && item.status === AI_RECOMMENDATION_STATUS.Completed,
                       )
                       if (latestCompleted) openRecommendationForReview(latestCompleted)
                     }}
@@ -1566,6 +1544,41 @@ export function CoachAiRecommendationPage({
                   </Button>
                 </div>
               </div>
+            ) : activeRec.appliedPlanId ? (
+              <section className="min-w-0 space-y-3 rounded-lg border border-border-divider p-5">
+                <h3 data-testid="ai-already-applied" className="font-semibold">
+                  Đã áp dụng vào kế hoạch #{activeRec.appliedPlanId} · {activeRec.className}
+                </h3>
+                  {appliedResult && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-success/40 bg-status-success/10 p-3.5">
+                      <div className="flex flex-col gap-0.5">
+                        <p className="font-sans text-[13px] font-semibold text-status-success">
+                          Đã cập nhật kế hoạch tập lên phiên bản v{appliedResult.versionNo}
+                        </p>
+                        <p className="font-sans text-[12px] text-text-secondary">
+                          {appliedResult.title} · Xem nội dung và lịch sử phiên bản mới trong kế hoạch tập.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() =>
+                          onNavigate(ROUTES.COACH.PLANS, {
+                            classId: activeRec.classId,
+                            highlightPlanId: appliedResult.planId,
+                          })
+                        }
+                      >
+                        MỞ KẾ HOẠCH TẬP →
+                      </Button>
+                    </div>
+                  )}
+
+                <ol className="list-decimal space-y-2 pl-5">
+                  {editableExercises.map(ex => <li key={ex.id}>{ex.name} · {ex.setsOrDuration}</li>)}
+                </ol>
+                <Button type="button" variant="secondary" onClick={() => setActiveRec(null)}>Đóng</Button>
+              </section>
             ) : (
               <>
                 {/* Completed Recommendation Header */}
@@ -1610,31 +1623,6 @@ export function CoachAiRecommendationPage({
                       description="Chỉ dữ liệu đã ẩn danh của các học viên bật đồng ý AI được sử dụng để tạo danh sách bài tập này."
                     />
                   ) : null}
-
-                  {appliedResult && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-success/40 bg-status-success/10 p-3.5">
-                      <div className="flex flex-col gap-0.5">
-                        <p className="font-sans text-[13px] font-semibold text-status-success">
-                          Đã cập nhật kế hoạch tập lên phiên bản v{appliedResult.versionNo}
-                        </p>
-                        <p className="font-sans text-[12px] text-text-secondary">
-                          {appliedResult.title} · Xem kế hoạch tập để kiểm tra nội dung và lịch sử phiên bản mới.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="primary"
-                        onClick={() =>
-                          onNavigate(ROUTES.COACH.PLANS, {
-                            classId: activeRec.classId,
-                            highlightPlanId: appliedResult.planId,
-                          })
-                        }
-                      >
-                        MỞ KẾ HOẠCH TẬP →
-                      </Button>
-                    </div>
-                  )}
 
                   {/* Exercise Review Cards */}
                   <div className="flex flex-col gap-3">
@@ -2106,17 +2094,7 @@ export function CoachAiRecommendationPage({
                         rồi bấm lưu để xác nhận với dữ liệu mới.
                       </p>
                     )}
-                    {activeRec.appliedPlanId && (
-                      <p
-                        role="status"
-                        data-testid="ai-already-applied"
-                        className="basis-full font-sans text-[13px] text-status-success"
-                      >
-                        Gợi ý này đã được áp dụng vào kế hoạch #{activeRec.appliedPlanId}
-                        {activeRec.appliedAt ? ` lúc ${formatDateVn(activeRec.appliedAt)}` : ''}. Hãy tạo
-                        gợi ý mới nếu muốn áp dụng tiếp.
-                      </p>
-                    )}
+
                     <p className="font-sans text-[12px] text-text-muted">
                       Chỉ các bài đã chọn ở trên mới được ghi vào phiên bản kế hoạch tập mới.
                     </p>
@@ -2298,9 +2276,7 @@ export function CoachAiRecommendationPage({
                             })
                           }
                         >
-                          {item.appliedPlanVersion
-                            ? `Xem kế hoạch tập (v${item.appliedPlanVersion})`
-                            : 'Xem kế hoạch tập'}
+                          {item.appliedPlanVersion ? `Xem kế hoạch tập (v${item.appliedPlanVersion})` : 'Xem kế hoạch tập'}
                         </Button>
                       )}
                       {item.status === AI_RECOMMENDATION_STATUS.Completed && (
@@ -2339,7 +2315,7 @@ export function CoachAiRecommendationPage({
                   })
                 }
               >
-                {historyMoreError ? 'Thử tải lại trang tiếp theo' : `Tải thêm (${Math.max(historyTotal - historyItems.length, 0)} gợi ý nữa)`}
+                {`Tải thêm (${Math.max(historyTotal - historyItems.length, 0)} gợi ý nữa)`}
               </Button>
             </div>
           )}

@@ -33,7 +33,7 @@ const SHIFTS: readonly ShiftDefinition[] = [
   {
     id: 'morning',
     name: 'Sáng',
-    range: '05:30–12:00',
+    range: 'Trước 12:00',
     matches: (m) => m < 12 * 60,
   },
   {
@@ -45,7 +45,7 @@ const SHIFTS: readonly ShiftDefinition[] = [
   {
     id: 'evening',
     name: 'Tối',
-    range: '17:30–22:00',
+    range: 'Từ 17:30',
     matches: (m) => m >= 17 * 60 + 30,
   },
 ]
@@ -126,6 +126,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
     return (
       <button
         type="button"
+        data-testid={entry.key}
         aria-label={entry.label}
         aria-pressed={entry.selected}
         onClick={entry.onSelect}
@@ -140,7 +141,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
   }
 
   return (
-    <div aria-label={entry.label} className={cardClass}>
+    <div role="note" aria-label={entry.label} className={cardClass}>
       {inner}
     </div>
   )
@@ -260,6 +261,7 @@ export function WeekCalendar({
                 return (
                   <div
                     key={`${shift.id}-${day.iso}`}
+                    data-testid={`shift-${shift.id}-${day.iso}`}
                     className={cn(
                       'flex flex-col gap-2 border-r border-white/[0.05] p-2 last:border-r-0',
                       day.isToday && 'bg-brand-orange/[0.025]',

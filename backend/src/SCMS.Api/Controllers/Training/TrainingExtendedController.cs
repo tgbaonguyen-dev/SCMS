@@ -76,7 +76,7 @@ public class TrainingExtendedController : ControllerBase
 
     [HttpGet("reviews")]
     [Authorize(Roles = RoleCodes.Manager)]
-    public async Task<ActionResult<PagedResult<ClassReviewDto>>> GetReviews(
+    public async Task<ActionResult<ReviewPageDto>> GetReviews(
         [FromQuery] int? classId,
         [FromQuery] int? coachId,
         [FromQuery] int? page,
@@ -84,6 +84,13 @@ public class TrainingExtendedController : ControllerBase
         CancellationToken ct)
     {
         return Ok(await _extendedService.GetReviewsAsync(classId, coachId, page, pageSize, ct));
+    }
+
+    [HttpGet("coaches/{id:int}/reviews/summary")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<CoachReviewSummaryDto>> GetCoachReviewSummary(int id, CancellationToken ct)
+    {
+        return Ok(await _extendedService.GetCoachReviewSummaryAsync(id, ct));
     }
 
     [HttpGet("coaches/me/reviews/summary")]

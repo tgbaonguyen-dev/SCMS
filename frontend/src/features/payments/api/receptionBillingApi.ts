@@ -18,13 +18,16 @@ import type {
   RecordRefundRequest,
   RefundHistoryItemDto,
   RefundHistoryQuery,
-  ResolveNeedsActionRequest,
   VoidInvoiceRequest,
 } from '../types/receptionBilling.types'
 
 type Order = BackendOrderDto & { memberId: number; memberName: string }
 type Invoice = BackendInvoiceDto & { memberId: number; originalId: number | null }
 type QueueItem = {
+  className?: string | null
+  earliestRefundDate?: string | null
+  expectedAmount: number | null
+  orderType: string | null
   id: number
   type: 'ORDER' | 'PAYMENT' | 'ENROLLMENT'
   orderCode: string | null
@@ -45,7 +48,7 @@ function orderView(o: Order): ReceptionOrderDto {
   return {
     ...o,
     id: Number(o.id),
-    memberCode: String(o.memberId),
+    memberCode: o.memberCode ?? '—',
     itemName: o.itemName ?? o.orderCode,
     status: o.status as ReceptionOrderDto['status'],
     orderType:
@@ -61,7 +64,7 @@ function invoiceView(i: Invoice): ReceptionInvoiceDto {
     ...i,
     id: Number(i.id),
     invoiceCode: i.receiptNo,
-    orderCode: String(i.orderId),
+    orderCode: i.orderCode,
     memberName: i.payerName,
     itemDescription: i.content,
     paymentMethod: i.method ?? '',
@@ -108,7 +111,11 @@ export async function getNeedsActionQueueApi(
 ): Promise<PagedNeedsActionResponse> {
   const page = await httpRequest<PagedResult<QueueItem>>('/api/billing/needs-action', {
     signal,
-    query: { ...query, type: query.type ? queueTypes[query.type] : undefined },
+    query: {
+      ...query,
+      type: query.type ? queueTypes[query.type] : undefined,
+      keyword: query.keyword?.trim() || undefined,
+    },
   })
   return {
     ...page,
@@ -119,22 +126,11 @@ export async function getNeedsActionQueueApi(
       type:
         q.type === 'ORDER' ? 'NEEDS_ACTION' : q.type === 'PAYMENT' ? 'DUPLICATE' : 'PENDING_REFUND',
       memberCode: q.email,
-      referenceCode: q.orderCode ?? String(q.id),
-      targetName: q.orderCode ?? '',
-      expectedAmount: null,
+      referenceCode: q.orderCode ?? `Đăng ký #${q.id}`,
+      targetName: q.type === 'ENROLLMENT' ? `Hoàn học phí · ${q.className ?? 'Lớp học'}${q.orderCode ? ` · Đăng ký #${q.id}` : ''}` : q.orderType === 'MEMBERSHIP'
+        ? 'Gói thành viên' : q.orderType === 'CLASS_DIFFERENCE' ? 'Chênh lệch chuyển lớp' : 'Học phí lớp',
     })),
   }
-}
-export function resolveNeedsActionApi(
-  id: number | string,
-  body: ResolveNeedsActionRequest,
-  signal?: AbortSignal,
-) {
-  return httpRequest<void>(`/api/billing/needs-action/${id}/resolve`, {
-    method: 'POST',
-    body,
-    signal,
-  })
 }
 export function recordRefundApi(payload: RecordRefundRequest, signal?: AbortSignal) {
   const { reason, ...fields } = payload
@@ -159,7 +155,10 @@ export async function getReceptionInvoicesApi(
 }
 export async function getReceptionInvoiceDetailApi(id: number | string, signal?: AbortSignal) {
   const detail = await httpRequest<{ invoice: Invoice }>(`/api/invoices/${id}`, { signal })
-  return invoiceView(detail.invoice)
+  const receipt = invoiceView(detail.invoice)
+  if (receipt.originalId == null) return receipt
+  const original = await httpRequest<{ invoice: Invoice }>(`/api/invoices/${receipt.originalId}`, { signal })
+  return { ...receipt, originalInvoiceCode: original.invoice.receiptNo }
 }
 export function downloadReceptionInvoicePdfApi(
   id: number | string,

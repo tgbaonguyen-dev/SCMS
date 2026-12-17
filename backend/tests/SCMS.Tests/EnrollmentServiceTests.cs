@@ -158,6 +158,21 @@ public class EnrollmentServiceTests
         Assert.False(EnrollmentService.CanCancelEnrollment(EnrollmentStatuses.AwaitingChoice, now.AddDays(5), now));
     }
 
+    [Theory]
+    [InlineData(EnrollmentStatuses.PendingPayment)]
+    [InlineData(EnrollmentStatuses.Enrolled)]
+    public async Task ReceptionistCannotCancelEnrollment(string status)
+    {
+        Enrollment enrollment = BuildEnrollment(status, memberId: 10);
+        var uow = new FakeUow();
+        var service = CreateService(new FakeEnrollmentRepo { Enrollment = enrollment }, uow, new FakeUser(3, RoleCodes.Receptionist));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.CancelAsync(1, new CancelEnrollmentRequest()));
+
+        Assert.Equal(status, enrollment.Status);
+        Assert.Equal(0, uow.SaveCalls);
+    }
+
     [Fact]
     public async Task CancelAsyncRejectsEnrolledAfterFirstActiveSessionStarted()
     {
@@ -392,6 +407,7 @@ public class EnrollmentServiceTests
             => Task.FromResult<IReadOnlyList<Enrollment>>(ExistingEnrollments);
         public Task<Enrollment?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult(Enrollment);
         public Task<bool> OrderCodeExistsAsync(string orderCode, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<Class>> GetUnreviewedClassesAsync(int memberId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Class>>([]);
         public Task<IReadOnlyList<Session>> GetMemberSessionsAsync(int memberId, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>(MemberSessions);
         public Task<IReadOnlyDictionary<int, DateTime>> GetFirstActiveSessionStartsAsync(IReadOnlyCollection<int> classIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyDictionary<int, DateTime>>(FirstSessionStarts);
@@ -418,6 +434,10 @@ public class EnrollmentServiceTests
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult<User?>(null);
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);

@@ -1,3 +1,4 @@
+import { openManagedCoachProfile } from '../../helpers/coach-profile.ts'
 import { expect, test } from '@playwright/test'
 import {
   E2E_API_BASE_URL,
@@ -7,9 +8,9 @@ import {
   trackPageErrors,
 } from '../../helpers/auth.ts'
 
-test.describe('C08 coach profile — real API', () => {
+test.describe('G03 coach profile — real API', () => {
 
-  test('profile card is a solid surface and the rating comes only from the backend summary', async ({
+  test('manager sees the selected coach rating from the backend summary', async ({
     page,
     request,
   }) => {
@@ -20,18 +21,16 @@ test.describe('C08 coach profile — real API', () => {
     })
     const summary = (await summaryRes.json()) as {
       reviewCount: number
-      minReviewsRequired?: number
-      meetsMinReviews?: boolean
       avgCoachRating?: number | null
+      meetsMinReviews?: boolean
       anonymousComments?: unknown[]
     }
 
-    await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.goto('/coach/profile')
+    await loginCached(page, SEEDED_ACCOUNTS.manager)
+    await openManagedCoachProfile(page)
     const rating = page.getByTestId('coach-rating')
     await expect(rating).toBeVisible()
-    // P0-02: the average is shown when meetsMinReviews is true from the backend summary.
-    if (summary.meetsMinReviews && summary.avgCoachRating != null) {
+    if ((summary.meetsMinReviews ?? ((summary.anonymousComments?.length ?? 0) > 0)) && summary.avgCoachRating != null) {
       await expect(rating).toContainText(`${summary.avgCoachRating.toFixed(1).replace('.', ',')} / 5,0`)
       await expect(rating).toContainText(`${summary.reviewCount} lượt đánh giá ẩn danh`)
     } else {
@@ -39,15 +38,6 @@ test.describe('C08 coach profile — real API', () => {
       await expect(rating).not.toContainText('/ 5,0')
     }
 
-    // The card no longer lets the page pattern show through (opaque background, no blur).
-    const card = rating.locator('xpath=..')
-    const style = await card.evaluate((el) => {
-      const cs = getComputedStyle(el)
-      return { bg: cs.backgroundColor, blur: cs.backdropFilter }
-    })
-    expect(style.bg).toMatch(/^rgb\(/)
-    expect(style.bg).not.toContain('rgba')
-    expect(style.blur === 'none' || style.blur === '').toBe(true)
     expect(pageErrors).toEqual([])
   })
 })

@@ -89,7 +89,8 @@ test.describe('DashboardLayout Sidebar & Mobile Drawer (PR #78)', () => {
 
     // Open and click a nav item -> navigates & closes drawer
     await menuBtn.click()
-    await page.getByRole('button', { name: 'Hồ sơ cá nhân' }).click()
+    await page.getByRole('button', { name: 'Mục Cá Nhân' }).click()
+    await page.getByRole('button', { name: 'Hồ Sơ Cá Nhân' }).click()
     await expect(page).toHaveURL(/\/member\/profile/)
     await expect(page.getByTestId('sidebar-backdrop')).toHaveCount(0)
 
@@ -133,7 +134,7 @@ test.describe('DashboardLayout Sidebar & Mobile Drawer (PR #78)', () => {
       await expect.poll(fitsHorizontally).toBe(true)
 
       // R01 Counter Lookup + R04 Counter Plan Sale
-      await page.getByRole('button', { name: 'Tìm học viên' }).click()
+      await page.goto('/reception/counter')
       await page.getByLabel(/Tên, mã học viên/).fill(SEEDED_ACCOUNTS.member.email)
       await page.getByRole('button', { name: 'Tra cứu' }).click()
       const memberRow = page.getByRole('button', { name: /member\.an@kinetra\.local/i })

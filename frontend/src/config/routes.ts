@@ -40,7 +40,6 @@ export const ROUTES = {
   RECEPTION: {
     HOME: '/reception',
     COUNTER: '/reception/counter',
-    ATTENDANCE: '/reception/attendance',
     ORDERS: '/reception/orders',
     NEEDS_ACTION: '/reception/needs-action',
     CASH_SUMMARY: '/reception/cash-summary',
@@ -54,7 +53,6 @@ export const ROUTES = {
     SESSIONS: '/coach/sessions',
     PLANS: '/coach/plans',
     MEMBER_PROFILE: '/coach/member-profile',
-    PROFILE: '/coach/profile',
     AI_RECOMMENDATIONS: '/coach/ai-recommendations',
     REPORTS: '/coach/reports',
   },

@@ -153,6 +153,21 @@ public partial class ControllerAuthorizationTests :
         string memberToken = await SeedAndLoginAsync("rbac.member@example.test", RoleCodes.Member, 3);
         string receptionistToken = await SeedAndLoginAsync("rbac.receptionist@example.test", RoleCodes.Receptionist, 4);
 
+        int coachId = await _pgFixture.CountAsync("SELECT id FROM users WHERE email = 'rbac.coach@example.test'");
+        string profile = $"/api/coaches/{coachId}/profile";
+        var changes = new { bio = "Manager update", yearsExperience = 7, certifications = new[] { "Yoga" } };
+        foreach (string token in new[] { coachToken, memberToken, receptionistToken })
+        {
+            await AssertStatusAsync(HttpMethod.Get, profile, token, HttpStatusCode.Forbidden);
+            await AssertStatusAsync(HttpMethod.Put, profile, token, HttpStatusCode.Forbidden, changes);
+        }
+
+        await AssertStatusAsync(HttpMethod.Get, profile, managerToken, HttpStatusCode.OK);
+        await AssertStatusAsync(HttpMethod.Put, profile, managerToken, HttpStatusCode.OK, changes);
+        Assert.Equal(1, await _pgFixture.CountAsync($"SELECT count(*) FROM coach_profiles WHERE user_id = {coachId} AND bio = 'Manager update'"));
+        await AssertStatusAsync(HttpMethod.Get, $"/api/coaches/{coachId}/reviews/summary", managerToken, HttpStatusCode.OK);
+        await AssertStatusAsync(HttpMethod.Get, $"/api/coaches/{coachId}/reviews/summary", coachToken, HttpStatusCode.Forbidden);
+
         // MEMBER cannot access Manager / Receptionist / Coach endpoints.
         await AssertStatusAsync(HttpMethod.Post, "/api/sports", memberToken, HttpStatusCode.Forbidden, new { name = "Golf" });
         await AssertStatusAsync(HttpMethod.Get, "/api/classes", memberToken, HttpStatusCode.Forbidden);
@@ -164,6 +179,8 @@ public partial class ControllerAuthorizationTests :
         await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/schedule", memberToken, HttpStatusCode.Forbidden);
 
         // RECEPTIONIST cannot access Manager-only, Health, Coach AI, or Member-self endpoints.
+        await AssertStatusAsync(HttpMethod.Get, "/api/sessions/1/attendances", receptionistToken, HttpStatusCode.Forbidden);
+        await AssertStatusAsync(HttpMethod.Put, "/api/sessions/1/attendances", receptionistToken, HttpStatusCode.Forbidden, new { items = Array.Empty<object>() });
         await AssertStatusAsync(HttpMethod.Post, "/api/sports", receptionistToken, HttpStatusCode.Forbidden, new { name = "Golf" });
         await AssertStatusAsync(HttpMethod.Get, "/api/ai/recommendations/quota", receptionistToken, HttpStatusCode.Forbidden);
         await AssertStatusAsync(HttpMethod.Get, "/api/members/1/body-measurements", receptionistToken, HttpStatusCode.Forbidden);
@@ -200,11 +217,14 @@ public partial class ControllerAuthorizationTests :
         using var response = await _pgFixture.Client.SendAsync(read);
         response.EnsureSuccessStatusCode();
         var matrix = await response.Content.ReadFromJsonAsync<List<PermissionMatrixRow>>();
-        Assert.Equal(35, matrix!.Count);
+        Assert.Equal(33, matrix!.Count);
+        Assert.DoesNotContain(matrix, row => row.Code == "attendance.on_behalf");
         Assert.True(matrix.Single(r => r.Code == "attendance.own").Roles["COACH"].IsCore);
         Assert.False(matrix.Single(r => r.Code == "member.view").Roles.ContainsKey("COACH"));
         var defaults = matrix.Where(r => r.Roles.TryGetValue("COACH", out var cell) && cell.IsDefault)
             .Select(r => r.Code).ToArray();
+        await AssertStatusAsync(HttpMethod.Put, path, manager, HttpStatusCode.BadRequest,
+            new { enabledPermissionCodes = defaults.Append("coach_profile.edit_own") });
         var update = new { enabledPermissionCodes = defaults.Append("report.class") };
         await AssertStatusAsync(HttpMethod.Put, path, coach, HttpStatusCode.Forbidden, update);
         await AssertStatusAsync(HttpMethod.Put, "/api/permissions/roles/MANAGER", manager, HttpStatusCode.BadRequest, update);
@@ -239,6 +259,7 @@ public partial class ControllerAuthorizationTests :
         matrixRes.EnsureSuccessStatusCode();
         List<PermissionMatrixRow> matrix = (await matrixRes.Content.ReadFromJsonAsync<List<PermissionMatrixRow>>())!;
 
+        Assert.DoesNotContain(matrix, row => row.Code == "coach_profile.edit_own");
         string[] coachDefaults = matrix
             .Where(r => r.Roles.TryGetValue(RoleCodes.Coach, out var cell) && cell.IsDefault)
             .Select(r => r.Code)
@@ -262,7 +283,7 @@ public partial class ControllerAuthorizationTests :
 
             // 2. Disable Coach permissions -> same active JWT immediately gets 403 (cache invalidated).
             string[] coachReduced = coachDefaults
-                .Where(c => c != "ai.recommend" && c != "schedule.view_all" && c != "review.view_own" && c != "coach_profile.edit_own")
+                .Where(c => c != "ai.recommend" && c != "schedule.view_all" && c != "review.view_own")
                 .ToArray();
             await AssertStatusAsync(HttpMethod.Put, "/api/permissions/roles/COACH", manager, HttpStatusCode.OK,
                 new { enabledPermissionCodes = coachReduced });
@@ -271,8 +292,6 @@ public partial class ControllerAuthorizationTests :
             // D04: Coach always views only their own schedule regardless of schedule.view_all.
             await AssertStatusAsync(HttpMethod.Get, "/api/sessions", coach, HttpStatusCode.OK);
             await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/reviews/summary", coach, HttpStatusCode.Forbidden);
-            // P1-15: Coach can always read their own profile; coach_profile.edit_own only gates PUT.
-            await AssertStatusAsync(HttpMethod.Get, "/api/coaches/me/profile", coach, HttpStatusCode.OK);
             await AssertStatusAsync(HttpMethod.Put, "/api/coaches/99999/profile", coach, HttpStatusCode.Forbidden,
                 new { bio = "Updated bio" });
 

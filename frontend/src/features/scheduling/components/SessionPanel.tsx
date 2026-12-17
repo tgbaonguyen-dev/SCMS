@@ -1,7 +1,8 @@
+import { AddSession } from './AddSession'
+import { SlotPicker } from './SlotPicker'
 import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementFilters } from '@/components/management/ManagementTable'
-import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { cancelAffectedSession, rescheduleAffectedSession } from '@/features/catalog/api/closureApi'
 import { CatalogField, CatalogFormActions, CatalogStaleRecord, CatalogWriteError } from '@/features/catalog/components/CatalogControls'
 import { useCatalogMutation } from '@/features/catalog/hooks/useCatalogMutation'
@@ -15,7 +16,7 @@ import {
 } from '@/features/scheduling/api/classManagementApi'
 import { DateTextField, TimeTextField } from '@/features/scheduling/components/ScheduleFields'
 import { RecordPanel } from '@/features/scheduling/components/SchedulingPanel'
-import { sessionDurationError } from '@/features/scheduling/schemas/classValidation'
+import { sessionDurationError, shiftedEndTime } from '@/features/scheduling/schemas/classValidation'
 import type { ClassDetail, ClassSession } from '@/features/scheduling/types/classManagement.types'
 import { formatSessionSlot } from '@/features/scheduling/utils/classSchedule'
 import {
@@ -29,7 +30,7 @@ import { getEnumMeta, SESSION_STATUS_META } from '@/utils/enumLabels'
 import { Select } from '@/components/ui/Select'
 import { Checkbox } from '@/components/ui/Checkbox'
 
-type Action = 'reschedule' | 'substitute' | 'cancel'
+type Action = 'makeup' | 'reschedule' | 'substitute' | 'cancel'
 
 interface SessionPanelProps {
   classId: number
@@ -57,7 +58,7 @@ export function SessionPanel(props: SessionPanelProps) {
         const session = record?.sessions.find((item) => item.id === props.sessionId)
         return record && session ? `${record.name} · Buổi ${session.seqNo}` : 'Buổi học'
       }}>
-      {(record, { reload, setBusy }) => <SessionActions {...props} record={record} onReload={reload} setBusy={setBusy} />}
+      {(record, { setBusy }) => <SessionActions {...props} record={record} setBusy={setBusy} />}
     </RecordPanel>
   )
 }
@@ -65,13 +66,11 @@ export function SessionPanel(props: SessionPanelProps) {
 interface ActionProps extends Omit<SessionPanelProps, 'onBusy'> {
   record: ClassDetail
   session: ClassSession
-  onReload: () => void
   setBusy: (busy: boolean) => void
 }
 
-function SessionActions({ record, onReload, setBusy, ...props }: Omit<SessionPanelProps, 'onBusy'> & {
+function SessionActions({ record, setBusy, ...props }: Omit<SessionPanelProps, 'onBusy'> & {
   record: ClassDetail
-  onReload: () => void
   setBusy: (busy: boolean) => void
 }) {
   const session = record.sessions.find((item) => item.id === props.sessionId)
@@ -89,7 +88,7 @@ function SessionActions({ record, onReload, setBusy, ...props }: Omit<SessionPan
 
   const status = getEnumMeta(SESSION_STATUS_META, session.status)
   const changeable = session.status === 'SCHEDULED' && Date.parse(session.startsAt) > openedAt
-  const common: ActionProps = { ...props, record, session, onReload, setBusy: report }
+  const common: ActionProps = { ...props, record, session, setBusy: report }
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,7 +99,7 @@ function SessionActions({ record, onReload, setBusy, ...props }: Omit<SessionPan
           ['Phòng', session.roomName],
           ['Huấn luyện viên', session.isSubstitute ? `${session.coachName} (dạy thay)` : session.coachName],
           ['Khóa học', record.courseName],
-          ['Học viên đã thanh toán', `${record.roster.length} / ${record.maxStudents}`],
+          ['Học viên đã đăng ký', `${record.roster.length} / ${record.maxStudents}`],
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-text-muted">{label}</dt>
@@ -118,9 +117,11 @@ function SessionActions({ record, onReload, setBusy, ...props }: Omit<SessionPan
               { value: 'reschedule', label: 'Dời buổi' },
               { value: 'substitute', label: 'Dạy thay' },
               { value: 'cancel', label: 'Hủy buổi' },
+              { value: 'makeup', label: 'Hủy và xếp lịch bù' },
             ]} />
           {action === 'reschedule' && <RescheduleForm {...common} />}
           {action === 'substitute' && <SubstituteForm {...common} />}
+          {action === 'makeup' && <AddSession record={record} original={session} coaches={props.coaches} onSaved={props.onSaved} onBusy={report} />}
           {action === 'cancel' && <CancelSessionForm {...common} />}
         </>
       )}
@@ -162,13 +163,13 @@ function EmergencyField({ checked, onChange }: { checked: boolean; onChange: (ch
     <label className="flex items-start gap-3 text-sm text-text-secondary">
       <Checkbox className="mt-1 size-4 accent-brand-orange" checked={checked}
  onChange={(event) => onChange(event.target.checked)} />
-      Khẩn cấp (khi buổi sắp diễn ra và không thể thay đổi theo cách thông thường)
+      Cho phép thay đổi sát giờ. Vẫn kiểm tra sức chứa, bộ môn và trùng lịch.
     </label>
   )
 }
 
 function RescheduleForm(props: ActionProps) {
-  const { record, session, onClose, onReload } = props
+  const { record, session, onClose } = props
   const initial = {
     date: formatDateVn(session.startsAt),
     start: formatTimeVn(session.startsAt),
@@ -181,11 +182,8 @@ function RescheduleForm(props: ActionProps) {
   const [errors, setErrors] = useState<Partial<Record<'date' | 'start' | 'end' | 'roomId' | 'reason' | 'form', string>>>({})
   const write = useSessionWrite(props)
 
-  // An emergency may use a room of another sport or a smaller one; the server decides.
-  const loadRooms = useCallback(async (signal: AbortSignal) => emergency
-    ? listAll((query, inner) => listRooms({ ...query, status: 'ACTIVE' }, inner), signal)
-    : getEligibleRooms(record.courseId, record.maxStudents, signal),
-  [emergency, record.courseId, record.maxStudents])
+  const loadRooms = useCallback((signal: AbortSignal) => getEligibleRooms(record.courseId, record.maxStudents, signal),
+    [record.courseId, record.maxStudents])
   const rooms = useManagementQuery(loadRooms, { auxiliary: true })
   const roomList = rooms.resource.status === 'ready' ? rooms.resource.data : undefined
   const room = roomList?.find((item) => String(item.id) === draft.roomId)
@@ -218,16 +216,19 @@ function RescheduleForm(props: ActionProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Dời buổi học">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       {errors.form && <p role="alert" className="text-xs text-status-danger">{errors.form}</p>}
       <div className="grid gap-4 sm:grid-cols-3">
         <DateTextField label="Ngày mới" required value={draft.date} error={errors.date}
-          onChange={(date) => setDraft({ ...draft, date })} />
+          onChange={(date) => setDraft({ ...draft, date, roomId: '' })} />
         <TimeTextField label="Giờ bắt đầu" required value={draft.start} error={errors.start}
-          onChange={(start) => setDraft({ ...draft, start })} />
+          onChange={(start) => setDraft({ ...draft, start, end: shiftedEndTime(start, session), roomId: '' })} />
         <TimeTextField label="Giờ kết thúc" required value={draft.end} error={errors.end}
-          onChange={(end) => setDraft({ ...draft, end })} />
+          onChange={(end) => setDraft({ ...draft, end, roomId: '' })} />
       </div>
+      {roomList && <SlotPicker classId={record.id} rooms={roomList} coachId={session.coachId} excludeId={session.id}
+        value={{...draft, date:vnDisplayToIsoDate(draft.date) ?? '', roomId:Number(draft.roomId)}}
+        onChange={slot => setDraft({...draft, date:formatDateVn(slot.date),roomId:String(slot.roomId)})} />}
       <CatalogField label="Phòng" required error={errors.roomId}>
         {(field) => (
           <Select {...field} value={room ? draft.roomId : ''} disabled={!roomList}
@@ -252,7 +253,7 @@ function RescheduleForm(props: ActionProps) {
 }
 
 function SubstituteForm(props: ActionProps) {
-  const { record, session, coaches, coachesError, onRetryCoaches, onClose, onReload } = props
+  const { record, session, coaches, coachesError, onRetryCoaches, onClose } = props
   const [coachId, setCoachId] = useState('')
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<{ coach?: string; reason?: string }>({})
@@ -266,23 +267,23 @@ function SubstituteForm(props: ActionProps) {
     }
     setErrors(next)
     if (next.coach || next.reason) return
-    write.save(() => substituteSessionCoach(session.id, Number(coachId), reason.trim()), 'Đã gán Huấn luyện viên dạy thay')
+    write.save(() => substituteSessionCoach(session.id, Number(coachId), reason.trim()), Number(coachId) === record.coachId ? 'Đã trả về HLV chính' : 'Đã gán Huấn luyện viên dạy thay')
   }
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Gán dạy thay">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       {coachesError && (
         <InlineBanner variant="error" title="Không tải được danh sách Huấn luyện viên" description={coachesError}
           actionLabel="Thử lại" onAction={onRetryCoaches} />
       )}
       <CatalogField label="Huấn luyện viên dạy thay" required error={errors.coach}
-        hint={`Chỉ áp dụng cho buổi này. Huấn luyện viên phụ trách lớp: ${record.coachName}.`}>
+        hint={`Chỉ hiển thị HLV chính và HLV đã được gán môn của lớp. Huấn luyện viên phụ trách lớp: ${record.coachName}.`}>
         {(field) => (
           <Select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
             <option value="">{coaches ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
-            {coaches?.filter((coach) => coach.id !== session.coachId && coach.id !== record.coachId)
+            {coaches?.filter((coach) => coach.id !== session.coachId && coach.sportIds.includes(record.sportId))
               .map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
           </Select>
         )}
@@ -291,13 +292,14 @@ function SubstituteForm(props: ActionProps) {
         {(field) => <textarea {...field} rows={2} maxLength={1000} value={reason}
           onChange={(event) => setReason(event.target.value)} />}
       </CatalogField>
-      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel="Gán dạy thay" onCancel={onClose} />
+      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel={Number(coachId) === record.coachId ? 'Trả về HLV chính' : 'Gán dạy thay'} onCancel={onClose} />
     </form>
   )
 }
 
 function CancelSessionForm(props: ActionProps) {
-  const { session, onClose, onReload } = props
+  const { session, onClose } = props
+  const last = props.record.sessions.every(s => s.id === session.id || s.status === 'CANCELLED' || s.status === 'COMPLETED')
   const [reason, setReason] = useState('')
   const [emergency, setEmergency] = useState(false)
   const [error, setError] = useState<string>()
@@ -314,7 +316,9 @@ function CancelSessionForm(props: ActionProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label="Hủy buổi học">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
+      {last && <InlineBanner variant="warning" title="Đây là buổi còn lại cuối cùng"
+        description="Lớp có thể kết thúc sau khi hủy. Chọn Hủy và xếp lịch bù ngay nếu cần tiếp tục học." />}
       <InlineBanner variant="warning" title="Chỉ hủy buổi này, không thể hoàn tác"
         description="Không có buổi học bù và không hoàn tiền. Học viên và Huấn luyện viên nhận thông báo kèm lý do." />
       <CatalogField label="Lý do hủy" required error={error}>
@@ -322,7 +326,7 @@ function CancelSessionForm(props: ActionProps) {
           onChange={(event) => setReason(event.target.value)} />}
       </CatalogField>
       <EmergencyField checked={emergency} onChange={setEmergency} />
-      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel="Xác nhận hủy buổi" onCancel={onClose} />
+      <CatalogFormActions pending={write.pending} blocked={write.stale} submitLabel={last ? 'Hủy và kết thúc lớp' : 'Xác nhận hủy buổi'} onCancel={onClose} />
     </form>
   )
 }

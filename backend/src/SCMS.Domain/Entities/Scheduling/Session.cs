@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SCMS.Domain.Enums;
 
 namespace SCMS.Domain.Entities;
 
@@ -8,6 +9,10 @@ public partial class Session
     public int Id { get; set; }
 
     public int ClassId { get; set; }
+
+    public string SessionType { get; set; } = SessionTypes.Regular;
+
+    public int? MakeupForSessionId { get; set; }
 
     public short SeqNo { get; set; }
 

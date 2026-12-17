@@ -27,13 +27,13 @@ Mỗi dòng yêu cầu của đề bài được ánh xạ tới yêu cầu ch�
 | Học viên | Xem lịch sử điểm danh và kết quả tập luyện | FR-4.10 | UC47 |
 | Học viên | Xem kế hoạch tập luyện và nhận xét của huấn luyện viên | FR-4.5, FR-4.10 | UC47 |
 | Học viên | Hỏi AI về lịch tập, bài tập, dịch vụ (Flow 6) | Ngoài phạm vi | — |
-| Học viên | Nhận thông báo về lịch học, thay đổi lịch, thời hạn gói | FR-1.13, FR-2.17, mục {{REF:thong-bao}} | — |
+| Học viên | Nhận thông báo về lịch học, thay đổi lịch, thời hạn gói | FR-1.13 (nhắc hạn gói), FR-2.17 (nhắc buổi học), mục {{REF:thong-bao}} (thay đổi lịch) | — |
 | Lễ tân | Tìm kiếm và xem thông tin thành viên | FR-1.11 | UC10 |
 | Lễ tân | Đăng ký thành viên mới tại quầy | FR-1.2 | UC09 |
 | Lễ tân | Quản lý đăng ký, gia hạn gói thành viên | FR-1.10, FR-1.12, FR-1.16 | UC15, UC16 |
 | Lễ tân | Kiểm tra trạng thái và thời hạn gói | FR-1.11 | UC10 |
-| Lễ tân | Điểm danh thành viên khi đến trung tâm | FR-1.17, FR-4.1 | UC10, UC42 |
-| Lễ tân | Đăng ký lớp hoặc hỗ trợ hủy lớp cho thành viên | FR-2.11, FR-2.12 | UC27, UC28 |
+| Lễ tân | Điểm danh thành viên khi đến trung tâm | FR-1.17 (ghi nhận lượt vào trung tâm) | UC10 |
+| Lễ tân | Đăng ký lớp cho thành viên | FR-2.11 | UC27 |
 | Lễ tân | Ghi nhận thanh toán và in, xuất hóa đơn | FR-3.3, FR-3.7, FR-3.8 | UC36, UC38 |
 | Lễ tân | Tiếp nhận và ghi nhận yêu cầu hỗ trợ | FR-1.14 | UC17 |
 
@@ -43,6 +43,8 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 
 # Phụ lục B – Danh mục cấu hình {.appendix #phu-luc-b}
 
+Quy ước: mọi con số gắn với khóa cấu hình trong bảng này (và khi được nhắc lại ở các chương khác) là **giá trị mặc định**; hệ thống áp dụng giá trị đang cấu hình tại UC41 (các quy tắc cố định không gắn khóa cấu hình vẫn giữ nguyên).
+
 | Nhóm | Cấu hình | Mặc định | Yêu cầu |
 |---|---|---|---|
 | Tài khoản | Thời hạn OTP | 5 phút | FR-1.3 |
@@ -50,7 +52,7 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 | Tài khoản | Thời gian chờ gửi lại OTP | 60 giây | FR-1.3 |
 | Tài khoản | Số lần sai mật khẩu trước khi tạm khóa (`auth.login_max_failed_attempts`) | 5 lần | FR-1.3 |
 | Tài khoản | Thời gian tạm khóa khi sai mật khẩu (`auth.login_lockout_minutes`) | 15 phút | FR-1.3 |
-| Gói | Trần tổng thời hạn gói còn lại khi mua | 180 ngày | BR-10 |
+| Gói | Trần tổng thời hạn gói còn lại khi mua | Mặc định 180 ngày, cho phép 30–730 ngày | BR-10 |
 | Gói | Nhắc gói sắp hết hạn trước | 7 ngày | FR-1.13 |
 | Thanh toán | Thời hạn đơn | 15 phút | BR-4 |
 | Thanh toán | Chu kỳ đối soát | 5 phút | FR-3.5 |
@@ -73,16 +75,16 @@ Ghi chú: đề bài dùng chữ "hóa đơn". Trong tài liệu này là "biên
 
 # Phụ lục C – Dữ liệu chính {.appendix #phu-luc-c}
 
-Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (42 bảng, 7 phân hệ, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.5-2026-12-09/scms.dbml`), mở bằng dbdiagram.io.
+Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (46 bảng, 7 phân hệ, cột, khóa, ràng buộc) ở thư mục phiên bản mới nhất trong `docs/db/` (hiện là `docs/db/v1.9-2026-12-17/scms.dbml`), mở bằng dbdiagram.io.
 
 | Nhóm | Thực thể | Mô tả |
 |---|---|---|
 | Tài khoản và phân quyền | `User`, `MemberProfile`, `CoachProfile` | Tài khoản, hồ sơ Học viên (kèm khai báo sức khỏe), hồ sơ Huấn luyện viên |
 | | `Role`, `Permission`, `RolePermission` | Vai trò, danh mục quyền (vai trò được phép, quyền lõi, quyền cha), quyền đang bật |
 | | `OtpCode`, `RefreshToken` | Mã OTP, phiên đăng nhập |
-| Danh mục | `Sport`, `Course` | Môn học, khóa học |
-| | `Room`, `RoomSport`, `Equipment`, `RoomEquipment` | Phòng (kèm danh sách ảnh), môn phù hợp của phòng, danh mục thiết bị, thiết bị theo phòng |
-| Lịch | `Class`, `Session` | Lớp, buổi (Huấn luyện viên phụ trách hoặc Huấn luyện viên dạy thay) |
+| Danh mục | `Sport`, `Course`, `CoachSport` | Môn học, khóa học và danh sách môn dạy chính và dạy thay được gán cho từng Huấn luyện viên |
+| | `Room`, `RoomType`, `RoomSport`, `Equipment`, `EquipmentUnit`, `RoomEquipment` | Phòng (kèm danh sách ảnh), môn phù hợp của phòng, danh mục thiết bị, thiết bị theo phòng |
+| Lịch | `Class`, `Session` | Lớp, buổi thường, bổ sung hoặc học bù. Buổi học bù tham chiếu buổi gốc đã hủy |
 | | `RoomClosure`, `HolidayClosure` | Chặn phòng, ngày nghỉ. Giờ mở cửa lưu trong `SystemSetting` |
 | Đăng ký | `Enrollment` | Đăng ký lớp |
 | Gói và lượt vào | `MembershipPlan`, `Membership`, `MembershipAdjustment`, `CheckIn` | Danh mục gói, gói của Học viên, cộng bù ngày, lượt vào |
@@ -91,7 +93,7 @@ Danh sách thực thể ở mức nghiệp vụ. ERD chi tiết (42 bảng, 7 ph
 | | `TrainingPlan`, `TrainingPlanVersion`, `ProgressNote` | Kế hoạch tập và phiên bản, nhận xét tiến độ |
 | | `CoachMessage`, `CoachMessageRecipient`, `ClassReview` | Tin của Huấn luyện viên và người nhận, đánh giá lớp |
 | AI | `AIRecommendation` | Lần gợi ý, ngữ cảnh đã ẩn danh, kết quả, trạng thái |
-| Hỗ trợ | `SupportTicket`, `SupportTicketReply` | Phiếu hỗ trợ và phản hồi |
+| Hỗ trợ | `SupportTicket`, `SupportTicketImage`, `SupportTicketReply` | Phiếu hỗ trợ và phản hồi |
 | Hệ thống | `Notification`, `AuditLog`, `SystemSetting` | Thông báo trong ứng dụng, nhật ký, cấu hình (gửi email kèm thử lại chạy qua Hangfire) |
 
 {{BANG:Danh sách thực thể chính}}

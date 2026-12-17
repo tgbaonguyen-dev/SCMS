@@ -105,7 +105,7 @@ export function NotificationBellDropdown({ onNavigate }: NotificationBellDropdow
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative print:hidden">
       <button
         type="button"
         aria-label="Thông báo"

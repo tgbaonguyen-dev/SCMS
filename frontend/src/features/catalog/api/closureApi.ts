@@ -82,7 +82,7 @@ export function previewRoomClosureConflicts(
 export function createRoomClosure(body: CreateRoomClosureRequest) {
   return httpRequest<RoomClosureDto>(ROOM_CLOSURES, {
     method: 'POST',
-    body: { ...body, sessionActions: [] },
+    body,
   })
 }
 
@@ -129,7 +129,7 @@ export function previewHolidayClosureConflicts(
 export function createHolidayClosure(body: CreateHolidayClosureRequest) {
   return httpRequest<HolidayClosureDto>(HOLIDAY_CLOSURES, {
     method: 'POST',
-    body: { ...body, sessionActions: [] },
+    body,
   })
 }
 

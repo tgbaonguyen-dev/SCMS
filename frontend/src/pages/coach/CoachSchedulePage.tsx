@@ -1,3 +1,4 @@
+import { HolidayNotice } from '@/features/scheduling/components/HolidayNotice'
 import { useCallback, useState } from 'react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -64,6 +65,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
     <CoachPortalLayout activeNav="schedule" title="Lịch Dạy"
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
       <div className="flex flex-col gap-4">
+        <HolidayNotice from={fromDate} to={toDate} />
         <section
           aria-label="Điều hướng và chế độ xem lịch"
           className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
@@ -77,11 +79,6 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
             <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
               options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
-            {sessions && inPeriod && entries.length > 0 && (
-              <p className="font-sans text-xs font-medium tabular-nums text-text-muted">
-                {summarize(inPeriod, view)}
-              </p>
-            )}
           </div>
         </section>
         {resource.status === 'loading' && (
@@ -113,14 +110,4 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
       </div>
     </CoachPortalLayout>
   )
-}
-
-function summarize(sessions: CalendarSession[], view: View): string {
-  const taught = sessions.filter((session) => session.status !== 'CANCELLED')
-  const cancelled = sessions.length - taught.length
-  return [
-    `${taught.length} buổi dạy trong ${view === 'week' ? 'tuần' : 'tháng'}`,
-    `${taught.filter((session) => session.isSubstitute).length} buổi dạy thay`,
-    cancelled ? `${cancelled} buổi đã hủy` : undefined,
-  ].filter(Boolean).join(' · ')
 }

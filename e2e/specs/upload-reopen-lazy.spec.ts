@@ -1,3 +1,4 @@
+import { openManagedCoachProfile } from '../helpers/coach-profile.ts'
 import { expect, test, type Locator } from '@playwright/test'
 import {
   E2E_API_BASE_URL,
@@ -78,7 +79,7 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
     expect(pageErrors).toEqual([])
   })
 
-  test('C08 Coach uploads profile photo, saves profile, and reloads with rendered image', async ({
+  test('G03 Manager uploads coach profile photo, saves profile, and reloads with rendered image', async ({
     page,
     request,
   }) => {
@@ -86,8 +87,8 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
     test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
     const pageErrors = trackPageErrors(page)
 
-    await loginViaUi(page, SEEDED_ACCOUNTS.coach)
-    await page.goto('/coach/profile')
+    await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+    await openManagedCoachProfile(page)
     await page.getByRole('button', { name: 'Sửa hồ sơ' }).click()
 
     const uploadResponsePromise = page.waitForResponse(
@@ -113,7 +114,7 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
     const saveRes = await savePromise
     expect(saveRes.ok()).toBeTruthy()
 
-    await page.reload()
+    await openManagedCoachProfile(page)
     const coachImg = page.locator(`img[src*="${body.url}"]`).first()
     await expectImageLoaded(coachImg)
     expect(pageErrors).toEqual([])
@@ -164,7 +165,7 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
     expect(roomUploadRes.status()).toBe(201)
     const roomBody = (await roomUploadRes.json()) as { url: string }
     expect(roomBody.url).toMatch(/^\/uploads\/rooms\/.+\.png$/)
-    await expect(page.getByLabel('Đường dẫn ảnh')).toHaveValue(roomBody.url)
+    await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', new RegExp(roomBody.url + '$'))
 
     // Verify uploaded room asset is served with 200 image/png
     const assetRes = await request.get(`${E2E_API_BASE_URL}${roomBody.url}`)
@@ -204,7 +205,6 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
         minStudents: 4,
         learningOutcomes: 'Kiểm thử mở lại khóa học E2E',
         syllabus: 'Buổi 1-8 kiểm thử',
-        suggestedPrice: 500000,
       },
     })
     expect(createRes.status()).toBe(201)
@@ -263,7 +263,6 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
                 minStudents: 5,
                 learningOutcomes: 'Kiểm thử lỗi mở lại',
                 syllabus: 'Tuần 1-4',
-                suggestedPrice: 1200000,
                 status: 'DISCONTINUED',
                 classCount: 1,
                 createdAt: '2026-12-01T00:00:00Z',

@@ -206,9 +206,9 @@ public class PaymentService : IPaymentService
                     throw new ForbiddenException();
                 }
             }
-            else
+            else if (_currentUser.RoleCode != RoleCodes.Manager)
             {
-                await EnsureStaffPermissionAsync("membership.sell", innerCt);
+                throw new ForbiddenException();
             }
             if (order.OrderType != OrderTypes.Membership)
             {
@@ -356,9 +356,18 @@ public class PaymentService : IPaymentService
 
     public async Task<bool> HandleWebhookAsync(JsonElement payload, CancellationToken ct = default)
     {
+        if (PayOsWebhook.IsVerificationProbe(payload))
+        {
+            _logger.LogInformation("Accepted payOS webhook verification probe");
+            return true;
+        }
+
         if (!_gateway.TryReadWebhook(payload, out IncomingPayment? incoming) || incoming == null)
         {
-            _logger.LogWarning("Rejected payment webhook with invalid signature or payload");
+            string shape = payload.ValueKind == JsonValueKind.Object
+                ? $"code={GetSummaryProp(payload, "code")},success={GetSummaryProp(payload, "success")},hasData={payload.TryGetProperty("data", out _)},hasSig={payload.TryGetProperty("signature", out _)}"
+                : $"kind={payload.ValueKind}";
+            _logger.LogWarning("Rejected payment webhook with invalid signature or payload ({Shape})", shape);
             return false;
         }
 
@@ -715,7 +724,7 @@ public class PaymentService : IPaymentService
 
     public async Task<PagedResult<TransactionHistoryDto>> GetTransactionHistoryAsync(
         int? memberId, string? keyword, string? status, string? method, DateOnly? fromDate, DateOnly? toDate,
-        int? page, int? pageSize, CancellationToken ct)
+        int? page, int? pageSize, string? sortBy = null, string? sortDir = null, CancellationToken ct = default)
     {
         if (_currentUser.RoleCode == RoleCodes.Member)
         {
@@ -729,9 +738,13 @@ public class PaymentService : IPaymentService
         {
             throw new BusinessException("Khoảng ngày không hợp lệ.");
         }
+        string? normalizedSortBy = string.IsNullOrWhiteSpace(sortBy) ? null : sortBy.Trim();
+        string? normalizedSortDir = string.IsNullOrWhiteSpace(sortDir) ? null : sortDir.Trim().ToLowerInvariant();
         if (keyword?.Length > 100 || method is not (null or "CASH" or "VIETQR") ||
             status is not (null or "DUPLICATE" or "REFUNDED" or OrderStatuses.Pending or OrderStatuses.Paid or
-                OrderStatuses.Expired or OrderStatuses.Cancelled or OrderStatuses.NeedsReview or OrderStatuses.Resolved))
+                OrderStatuses.Expired or OrderStatuses.Cancelled or OrderStatuses.NeedsReview or OrderStatuses.Resolved) ||
+            normalizedSortBy is not (null or "date" or "amount" or "orderCode") ||
+            normalizedSortDir is not (null or "asc" or "desc"))
         {
             throw new BusinessException("Bộ lọc giao dịch không hợp lệ.");
         }
@@ -739,12 +752,13 @@ public class PaymentService : IPaymentService
         DateTime? fromUtc = fromDate.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(fromDate.Value) : null;
         DateTime? toUtc = toDate.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(toDate.Value) : null;
         var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
-        var (items, count) = await _payments.GetTransactionHistoryAsync(memberId, keyword, status, method, fromUtc, toUtc, safePage, safeSize, ct);
+        var (items, count) = await _payments.GetTransactionHistoryAsync(
+            memberId, keyword, status, method, fromUtc, toUtc, safePage, safeSize, normalizedSortBy, normalizedSortDir, ct);
         return new PagedResult<TransactionHistoryDto>(items.Select(TransactionHistoryDto.From).ToList(), safePage, safeSize, count);
     }
 
     public async Task<PagedResult<OrderDto>> GetOrdersAsync(DateOnly? date, string? status,
-        string? orderType, int? memberId, int? page, int? pageSize, CancellationToken ct = default)
+        string? orderType, int? memberId, string? keyword, int? page, int? pageSize, CancellationToken ct = default)
     {
         if (_currentUser.RoleCode == RoleCodes.Member)
         {
@@ -758,6 +772,11 @@ public class PaymentService : IPaymentService
         else
         {
             await EnsureAnyStaffPermissionAsync(["payment.cash", "payment.qr", "payment.resolve", "refund.record", "receipt.print", "membership.sell"], ct);
+        }
+
+        if (keyword?.Length > 50)
+        {
+            throw new BusinessException("Từ khóa tối đa 50 ký tự.");
         }
 
         if (status != null && status is not (OrderStatuses.Pending or OrderStatuses.Paid or
@@ -776,7 +795,7 @@ public class PaymentService : IPaymentService
         DateTime? fromUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayStartUtc(date.Value) : null;
         DateTime? toUtc = date.HasValue ? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(date.Value) : null;
         var (items, count) = await _payments.GetOrdersAsync(memberId, fromUtc, toUtc,
-            status, orderType, safePage, safeSize, ct);
+            status, orderType, keyword, safePage, safeSize, ct);
         return new PagedResult<OrderDto>(items.Select(OrderDto.From).ToList(), safePage, safeSize, count);
     }
 
@@ -893,13 +912,19 @@ public class PaymentService : IPaymentService
         return InvoicePdfRenderer.Render(detail);
     }
 
-    public async Task<PagedResult<ReviewItemDto>> GetReviewItemsAsync(string? type, int? page,
-        int? pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<ReviewItemDto>> GetReviewItemsAsync(string? type, string? keyword,
+        string? sortBy, string? sortDir, int? page, int? pageSize, CancellationToken ct = default)
     {
         await EnsureAnyStaffPermissionAsync(["payment.resolve", "refund.record"], ct);
-        if (type != null && type is not ("ORDER" or "PAYMENT" or "ENROLLMENT"))
+        string? normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        string? normalizedSortBy = string.IsNullOrWhiteSpace(sortBy) ? null : sortBy.Trim();
+        string? normalizedSortDir = string.IsNullOrWhiteSpace(sortDir) ? null : sortDir.Trim().ToLowerInvariant();
+        if ((type != null && type is not ("ORDER" or "PAYMENT" or "ENROLLMENT")) ||
+            normalizedKeyword?.Length > 100 ||
+            normalizedSortBy is not (null or "createdAt" or "receivedAmount" or "expectedAmount" or "orderCode" or "memberName") ||
+            normalizedSortDir is not (null or "asc" or "desc"))
         {
-            throw new BusinessException("Loại mục cần xử lý không hợp lệ.");
+            throw new BusinessException("Bộ lọc đối soát không hợp lệ.");
         }
 
         IReadOnlyList<ReviewItemRow> rows = await _payments.GetReviewItemsAsync(ct);
@@ -907,195 +932,46 @@ public class PaymentService : IPaymentService
         {
             rows = rows.Where(row => row.Type == type).ToList();
         }
+        if (normalizedKeyword != null)
+        {
+            rows = rows.Where(row =>
+                (row.OrderCode ?? row.Id.ToString()).Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                row.MemberName.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                row.Email.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                (row.Phone != null && row.Phone.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase)) ||
+                row.Reason.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        bool asc = normalizedSortDir == "asc";
+        IOrderedEnumerable<ReviewItemRow> ordered = normalizedSortBy switch
+        {
+            "receivedAmount" => asc
+                ? rows.OrderBy(row => row.ReceivedAmount)
+                : rows.OrderByDescending(row => row.ReceivedAmount),
+            "expectedAmount" => asc
+                ? rows.OrderBy(row => row.ExpectedAmount ?? 0L)
+                : rows.OrderByDescending(row => row.ExpectedAmount ?? 0L),
+            "orderCode" => asc
+                ? rows.OrderBy(row => row.OrderCode ?? row.Id.ToString(), StringComparer.OrdinalIgnoreCase)
+                : rows.OrderByDescending(row => row.OrderCode ?? row.Id.ToString(), StringComparer.OrdinalIgnoreCase),
+            "memberName" => asc
+                ? rows.OrderBy(row => row.MemberName, StringComparer.OrdinalIgnoreCase)
+                : rows.OrderByDescending(row => row.MemberName, StringComparer.OrdinalIgnoreCase),
+            _ => asc
+                ? rows.OrderBy(row => row.CreatedAt)
+                : rows.OrderByDescending(row => row.CreatedAt),
+        };
+        ordered = asc
+            ? ordered.ThenBy(row => row.CreatedAt).ThenBy(row => row.Id)
+            : ordered.ThenByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id);
 
         var (safePage, safeSize) = PaginationParams.Normalize(page, pageSize);
-        return new PagedResult<ReviewItemDto>(rows.Skip((safePage - 1) * safeSize)
-            .Take(safeSize).Select(ReviewItemDto.From).ToList(), safePage, safeSize, rows.Count);
-    }
-
-    public async Task<ResolveOrderDto> ResolveOrderAsync(int id, ResolveOrderRequest request,
-        CancellationToken ct = default)
-    {
-        await EnsureStaffPermissionAsync("payment.resolve", ct);
-        if (request.Action is not ("ACCEPT" or "TRANSFER_CLASS") || request.Note?.Length > 2000)
-        {
-            throw new BusinessException("Cách xử lý hoặc ghi chú không hợp lệ.");
-        }
-
-        Order? order = await _payments.GetOrderForUpdateAsync(id, ct);
-        if (order == null)
-        {
-            throw new NotFoundException($"Không tìm thấy đơn hàng với mã {id}.");
-        }
-
-        if (order.Status != OrderStatuses.NeedsReview)
-        {
-            throw new ConflictException("Mục này đã được xử lý.");
-        }
-
-        if (await _payments.HasPendingDifferenceAsync(id, ct))
-        {
-            throw new ConflictException("Đơn đang chờ thanh toán chênh lệch.");
-        }
-
-        Payment? payment = await _payments.GetFirstUnresolvedPaymentAsync(id, ct);
-        if (payment == null)
-        {
-            throw new ConflictException("Đơn chưa có giao dịch thực nhận.");
-        }
-
-        DateTime now = DateTime.UtcNow;
-        Invoice? issuedReceipt = null;
-        Invoice? sourceInvoice = null;
-        if (request.Action == "ACCEPT")
-        {
-            if (order.OrderType == OrderTypes.Membership)
-            {
-                await ActivateProductAsync(order, now, true, ct);
-            }
-            else
-            {
-                bool isDifference = order.OrderType == OrderTypes.ClassDifference;
-                if (isDifference && !CanCompleteDifference(order))
-                {
-                    throw new ConflictException("Đơn hoặc đăng ký gốc không còn chờ chuyển lớp.");
-                }
-                Enrollment? transferSource = isDifference ? order.SourceEnrollment : null;
-                Class target = await ValidateClassForResolutionAsync(order.MemberId,
-                    order.Enrollment?.ClassId, ct);
-                Enrollment? previous = order.Enrollment;
-                var replacement = new Enrollment
-                {
-                    Class = target,
-                    MemberId = order.MemberId,
-                    Status = EnrollmentStatuses.Enrolled,
-                    EnrolledAt = now,
-                    CreatedBy = _currentUser.UserId,
-                    CreatedAt = now
-                };
-                _enrollments.Add(replacement);
-                order.SourceEnrollment ??= previous;
-                order.Enrollment = replacement;
-                target.UpdatedAt = now;
-                if (transferSource != null)
-                {
-                    transferSource.Status = EnrollmentStatuses.Transferred;
-                    transferSource.TransferredTo = replacement;
-                }
-                if (isDifference && order.SourceOrderId.HasValue)
-                {
-                    sourceInvoice = await FinalizeSourceOrderAsync(order, now, ct)
-                        ?? throw new ConflictException("Không thể tất toán giao dịch của đơn gốc.");
-                }
-            }
-            order.Resolution = "ACCEPTED";
-            order.PaidAt = payment.ReceivedAt;
-            issuedReceipt = await MakeReceiptAsync(order, payment, now, ct);
-        }
-        else
-        {
-            if (order.OrderType == OrderTypes.ClassDifference)
-            {
-                throw new BusinessException("Không thể chuyển lớp lần nữa từ đơn chênh lệch.");
-            }
-            if (order.OrderType == OrderTypes.Membership || !request.TargetClassId.HasValue)
-            {
-                throw new BusinessException("Cần chọn lớp đích cho đơn lớp.");
-            }
-
-            Class target = await ValidateClassForResolutionAsync(order.MemberId,
-                request.TargetClassId.Value, ct);
-            target.UpdatedAt = now;
-            var replacement = new Enrollment
-            {
-                Class = target,
-                MemberId = order.MemberId,
-                CreatedBy = _currentUser.UserId,
-                CreatedAt = now
-            };
-            _enrollments.Add(replacement);
-            if (target.Price > payment.Amount)
-            {
-                string orderCode = await GenerateUniqueOrderCodeAsync(ct);
-                int orderExpiryMinutes = await GetOrderExpiryMinutesAsync(ct);
-                replacement.Status = EnrollmentStatuses.PendingPayment;
-                var difference = new Order
-                {
-                    OrderCode = orderCode,
-                    MemberId = order.MemberId,
-                    Member = order.Member,
-                    OrderType = OrderTypes.ClassDifference,
-                    Enrollment = replacement,
-                    SourceOrder = order,
-                    Amount = target.Price - payment.Amount,
-                    Status = OrderStatuses.Pending,
-                    ExpiresAt = now.AddMinutes(orderExpiryMinutes),
-                    CreatedBy = _currentUser.UserId,
-                    CreatedAt = now
-                };
-                _enrollments.AddOrder(difference);
-                order.ResolutionNote = "Chờ thanh toán chênh lệch để chuyển lớp.";
-                order.ResolvedBy = _currentUser.UserId;
-                _payments.AddAuditLog(new AuditLog
-                {
-                    ActorId = _currentUser.UserId,
-                    Action = "PAYMENT_TRANSFER_PENDING",
-                    EntityType = "ORDER",
-                    EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
-                    EntityCode = order.OrderCode,
-                    Reason = string.IsNullOrWhiteSpace(request.Note) ? order.ReviewReason : request.Note.Trim(),
-                    NewValues = JsonSerializer.Serialize(new { difference.OrderCode, targetClassId = target.Id }, ScmsJsonOptions.Default),
-                    CreatedAt = now
-                });
-                await _unitOfWork.SaveChangesAsync(ct);
-                return new ResolveOrderDto(OrderDto.From(order), OrderDto.From(difference));
-            }
-
-            replacement.Status = EnrollmentStatuses.Enrolled;
-            replacement.EnrolledAt = now;
-            order.SourceEnrollment ??= order.Enrollment;
-            order.Enrollment = replacement;
-            order.Resolution = "TRANSFERRED";
-            order.PaidAt = payment.ReceivedAt;
-            Invoice invoice = await MakeReceiptAsync(order, payment, now, ct);
-            invoice.Content = $"Học phí lớp {target.Name}";
-            issuedReceipt = invoice;
-        }
-
-        order.Status = OrderStatuses.Resolved;
-        order.ResolvedBy = _currentUser.UserId;
-        order.ResolvedAt = now;
-        order.ResolutionNote = request.Note?.Trim();
-        _payments.AddAuditLog(new AuditLog
-        {
-            ActorId = _currentUser.UserId,
-            Action = "PAYMENT_RESOLVE",
-            EntityType = "ORDER",
-            EntityId = order.Id.ToString(CultureInfo.InvariantCulture),
-            EntityCode = order.OrderCode,
-            Reason = string.IsNullOrWhiteSpace(request.Note) ? order.ReviewReason : request.Note.Trim(),
-            NewValues = JsonSerializer.Serialize(new { order.Resolution, order.ResolutionNote }, ScmsJsonOptions.Default),
-            CreatedAt = now
-        });
-        _payments.AddNotification(new Notification
-        {
-            UserId = order.MemberId,
-            EventType = "PAYMENT_SUCCESS",
-            Title = "Thanh toán đã xử lý",
-            Content = $"Đơn {order.OrderCode} đã được xử lý và hoàn tất.",
-            Link = "/member/receipts",
-            CreatedAt = now
-        });
-        await _unitOfWork.SaveChangesAsync(ct);
-        if (issuedReceipt != null)
-        {
-            await QueueReceiptSafelyAsync(issuedReceipt.Id, ct);
-        }
-        if (sourceInvoice != null)
-        {
-            await QueueReceiptSafelyAsync(sourceInvoice.Id, ct);
-        }
-        return new ResolveOrderDto(OrderDto.From(order), null);
+        List<ReviewItemDto> pageItems = ordered
+            .Skip((safePage - 1) * safeSize)
+            .Take(safeSize)
+            .Select(ReviewItemDto.From)
+            .ToList();
+        return new PagedResult<ReviewItemDto>(pageItems, safePage, safeSize, rows.Count);
     }
 
     public async Task<RefundDto> RecordRefundAsync(RefundRequest request, CancellationToken ct = default)
@@ -1111,6 +987,24 @@ public class PaymentService : IPaymentService
             throw new BusinessException("Thông tin hoàn tiền không hợp lệ.");
         }
 
+        RefundDto? result = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            string reference = request.ReferenceCode.Trim();
+            await _unitOfWork.AcquireAdvisoryLockAsync($"refund:{request.SourceType}:{request.SourceId}", token);
+            await _unitOfWork.AcquireAdvisoryLockAsync($"refund-reference:{request.TransferDate:yyyyMMdd}:{reference.ToUpperInvariant()}", token);
+            if (await _payments.HasRefundReferenceAsync(request.TransferDate, reference, token))
+            {
+                throw new ConflictException("Mã tham chiếu này đã được ghi nhận trong ngày chuyển tiền.");
+            }
+            result = await SaveRefundAsync(request, token);
+        }, ct);
+        return result!;
+    }
+
+    private async Task<RefundDto> SaveRefundAsync(RefundRequest request, CancellationToken ct)
+    {
+        DateTime? lastReceivedAt;
         long received;
         Order? order = null;
         Payment? duplicate = null;
@@ -1134,6 +1028,7 @@ public class PaymentService : IPaymentService
             }
 
             received = await _payments.GetReceivedAmountAsync(order.Id, ct);
+            lastReceivedAt = await _payments.GetLastReceivedAtAsync(order.Id, ct);
         }
         else if (request.SourceType == "PAYMENT")
         {
@@ -1149,6 +1044,7 @@ public class PaymentService : IPaymentService
             }
 
             received = duplicate.Amount;
+            lastReceivedAt = duplicate.ReceivedAt;
         }
         else
         {
@@ -1158,7 +1054,9 @@ public class PaymentService : IPaymentService
                 throw new NotFoundException("Không tìm thấy đăng ký chờ hoàn tiền.");
             }
 
-            received = await _payments.GetEnrollmentReceivedAmountAsync(enrollment.Id, ct);
+            EnrollmentRefund source = await _payments.GetEnrollmentRefundAsync(enrollment.Id, ct);
+            received = source.Amount;
+            lastReceivedAt = source.LastReceivedAt;
         }
 
         if (received <= 0 || request.Amount != received ||
@@ -1168,6 +1066,10 @@ public class PaymentService : IPaymentService
         }
 
         DateTime now = DateTime.UtcNow;
+        if (!lastReceivedAt.HasValue || request.TransferDate < ScheduleTimeHelper.ToVietnamDate(lastReceivedAt.Value))
+        {
+            throw new BusinessException("Ngày hoàn tiền không được trước ngày nhận khoản thanh toán liên quan cuối cùng.");
+        }
         var refund = new RefundRecord
         {
             OrderId = order?.Id,
@@ -1253,38 +1155,6 @@ public class PaymentService : IPaymentService
             totalCount);
     }
 
-    private async Task<int> GetOrderExpiryMinutesAsync(CancellationToken ct)
-    {
-        Dictionary<string, string> settings = await _accounts.GetSettingsAsync(ct);
-        return settings.TryGetValue("payment.order_expiry_minutes", out string? raw) &&
-               int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes) &&
-               minutes >= 1
-            ? minutes
-            : 15;
-    }
-
-    private async Task<Class> ValidateClassForResolutionAsync(int memberId, int? classId,
-        CancellationToken ct)
-    {
-        if (!classId.HasValue)
-        {
-            throw new ConflictException("Đơn không có đăng ký lớp.");
-        }
-
-        Class? target = await _enrollments.GetClassForEnrollmentAsync(classId.Value, ct);
-        if (target == null || target.Status != ClassStatuses.Open)
-        {
-            throw new ConflictException("Lớp không còn mở đăng ký.");
-        }
-
-        string? conflict = await GetClassConflictAsync(memberId, target, ct);
-        if (conflict != null)
-        {
-            throw new ConflictException(conflict);
-        }
-        return target;
-    }
-
     private async Task<string?> GetClassConflictAsync(int memberId, Class target, CancellationToken ct, IReadOnlyCollection<int>? excludeEnrollmentIds = null)
     {
         // I02: Reject enrolling or transferring into a class with no active sessions or whose first session already started.
@@ -1333,20 +1203,6 @@ public class PaymentService : IPaymentService
         }
 
         return null;
-    }
-
-    private async Task<string> GenerateUniqueOrderCodeAsync(CancellationToken ct)
-    {
-        for (int attempt = 0; attempt < 10; attempt++)
-        {
-            string code = OrderCodeGenerator.Generate();
-            if (!await _enrollments.OrderCodeExistsAsync(code, ct))
-            {
-                return code;
-            }
-        }
-
-        throw new ConflictException("Không thể tạo mã đơn mới.");
     }
 
     private async Task EnsureAnyStaffPermissionAsync(string[] codes, CancellationToken ct)
@@ -1561,5 +1417,22 @@ public class PaymentService : IPaymentService
         return order.OrderType == OrderTypes.ClassDifference
             ? $"Chênh lệch học phí lớp {order.Enrollment?.Class.Name}"
             : $"Học phí lớp {order.Enrollment?.Class.Name}";
+    }
+
+    private static string GetSummaryProp(JsonElement payload, string name)
+    {
+        if (!payload.TryGetProperty(name, out JsonElement value))
+        {
+            return "missing";
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? string.Empty,
+            JsonValueKind.True => "true",
+            JsonValueKind.False => "false",
+            JsonValueKind.Null => "null",
+            _ => value.ValueKind.ToString()
+        };
     }
 }

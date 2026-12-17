@@ -102,11 +102,11 @@ test.describe('C07 class messages', () => {
     await expect(dialog.getByRole('button', { name: 'XEM LẠI VÀ GỬI' })).toBeVisible()
   })
 
-  // D16: the backend does not deliver email, so the UI must neither offer any email option nor request sendEmail=true.
-  test('email delivery option is hidden, never requested, and Escape closes the dialog', async ({ page, request }) => {
+  // H3: the backend does not deliver email, so the UI must neither offer nor send it.
+  test('email delivery is hidden, never requested, and Escape closes the dialog', async ({ page, request }) => {
     const dialog = await openModal(page)
-    await expect(dialog.getByRole('checkbox', { name: /email/i })).toHaveCount(0)
-    await expect(dialog.getByText(/Gửi kèm email/i)).toHaveCount(0)
+    const checkbox = dialog.getByRole('checkbox', { name: /Gửi kèm email thông báo/ })
+    await expect(checkbox).toHaveCount(0)
 
     const bodies: string[] = []
     page.on('request', (req) => {

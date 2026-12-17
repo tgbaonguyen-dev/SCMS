@@ -6,6 +6,7 @@ namespace SCMS.Business.Services.Scheduling.Classes;
 public class ClassDetailDto
 {
     public int Id { get; init; }
+    public short StandardSessions { get; init; }
     public int CourseId { get; init; }
     public string CourseName { get; init; } = string.Empty;
     public int SportId { get; init; }
@@ -47,6 +48,7 @@ public class ClassDetailDto
         {
             Id = c.Id,
             CourseId = c.CourseId,
+            StandardSessions = c.Course?.StandardSessions ?? 0,
             CourseName = c.Course?.Name ?? string.Empty,
             SportId = c.Course?.SportId ?? 0,
             SportName = c.Course?.Sport?.Name ?? string.Empty,
@@ -69,7 +71,7 @@ public class ClassDetailDto
             EndTime = c.EndTime,
             Status = c.Status,
             CancelReason = c.CancelReason,
-            Sessions = c.Sessions.OrderBy(s => s.SeqNo).Select(ClassSessionItemDto.From).ToList(),
+            Sessions = c.Sessions.OrderBy(s => s.StartsAt).Select(ClassSessionItemDto.From).ToList(),
             Roster = c.Enrollments
                 .Where(e => e.Status == EnrollmentStatuses.Enrolled)
                 .OrderBy(e => e.Member?.FullName)

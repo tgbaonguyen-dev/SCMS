@@ -46,7 +46,7 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
         <TextField
           label="Ngày sinh"
           required
-          type="date"
+          type="date" id="registration-birth"
           min={dobBounds.min}
           max={dobBounds.max}
           value={values.dateOfBirth}
@@ -68,7 +68,7 @@ export function RegistrationFields({ values, errors, disabled, onChange }: Regis
             </span>
           </label>
           <Select
-            id={genderId}
+            id={genderId} data-testid="registration-gender"
             required
             value={values.gender}
             disabled={disabled}

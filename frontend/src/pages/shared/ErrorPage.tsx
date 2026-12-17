@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ArrowLeft, LifeBuoy, RotateCw } from 'lucide-react'
+import { ArrowLeft, LifeBuoy } from 'lucide-react'
 import kinetraBoltIcon from '@/assets/icons/kinetra-bolt.svg'
 import errorPattern from '@/assets/images/error-pattern-bg.png'
 import { Button } from '@/components/ui/Button'
@@ -25,7 +25,7 @@ const messages = {
   },
   500: {
     title: 'Sự cố hệ thống tạm thời',
-    description: 'Đã xảy ra lỗi khi mở trang. Vui lòng thử tải lại hoặc quay về trang chính.',
+    description: 'Đã xảy ra lỗi khi mở trang. Vui lòng quay về trang chính hoặc liên hệ hỗ trợ.',
     color: 'text-status-danger',
     accentBar: 'bg-status-danger',
   },
@@ -53,10 +53,9 @@ interface ErrorPageProps {
   status: ErrorStatus
   onNavigate: (path: string) => void
   home?: string
-  onRetry?: () => void
 }
 
-export function ErrorPage({ status, onNavigate, home, onRetry }: ErrorPageProps) {
+export function ErrorPage({ status, onNavigate, home }: ErrorPageProps) {
   const { session } = useAuth()
   const resolvedHome = home ?? getPortalHomeByRole(session?.user.role)
   const message = messages[status]
@@ -98,21 +97,12 @@ export function ErrorPage({ status, onNavigate, home, onRetry }: ErrorPageProps)
               Kinetra
             </span>
           </a>
-          {onRetry && (
-            <button
-              type="button"
-              onClick={() => onNavigate(ROUTES.PUBLIC.SUPPORT)}
-              className="inline-flex cursor-pointer items-center gap-1.5 font-sans text-[12px] font-medium text-text-muted transition-colors hover:text-text-primary"
-            >
-              <LifeBuoy aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Hỗ trợ</span>
-            </button>
-          )}
         </div>
 
         {/* Core error content */}
         <div className="flex flex-col items-center px-6 py-10 text-center sm:px-10 sm:py-12">
           <p
+            data-testid={`error-status-${status}`}
             aria-hidden="true"
             className={`font-display text-[72px] font-bold leading-none tracking-[-0.02em] tabular-nums sm:text-[88px] ${message.color}`}
           >
@@ -132,29 +122,14 @@ export function ErrorPage({ status, onNavigate, home, onRetry }: ErrorPageProps)
           </p>
 
           <div className="mt-8 flex w-full flex-wrap items-center justify-center gap-3">
-            {onRetry ? (
-              <>
-                <Button variant="primary" onClick={onRetry}>
-                  <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>TẢI LẠI TRANG</span>
-                </Button>
-                <Button variant="secondary" onClick={() => onNavigate(resolvedHome)}>
-                  <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>{homeLabel}</span>
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="primary" onClick={() => onNavigate(resolvedHome)}>
-                  <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>{homeLabel}</span>
-                </Button>
-                <Button variant="secondary" onClick={() => onNavigate(ROUTES.PUBLIC.SUPPORT)}>
-                  <LifeBuoy aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>LIÊN HỆ HỖ TRỢ</span>
-                </Button>
-              </>
-            )}
+            <Button variant="primary" onClick={() => onNavigate(resolvedHome)}>
+              <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>{homeLabel}</span>
+            </Button>
+            <Button variant="secondary" onClick={() => onNavigate(ROUTES.PUBLIC.SUPPORT)}>
+              <LifeBuoy aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>LIÊN HỆ HỖ TRỢ</span>
+            </Button>
           </div>
         </div>
       </section>

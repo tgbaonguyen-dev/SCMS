@@ -1,3 +1,4 @@
+import { EQUIPMENT_GROUPS } from '@/utils/enumLabels'
 import { useCallback, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -34,22 +35,22 @@ const signature = (equipments: RoomEquipmentDto[]) => JSON.stringify(equipments
   .map((item) => [item.equipmentId, item.totalQty, item.brokenQty])
   .sort((a, b) => a[0] - b[0]))
 
-function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
+function EquipmentEditor({ room, catalog, onSaved, onBusy }: {
   room: RoomDetailDto
   catalog: EquipmentDto[]
   onSaved: () => void
-  onReload: () => void
   onBusy: (busy: boolean) => void
 }) {
   const [stored, setStored] = useState(room.equipments)
   const [lines, setLines] = useState(() => toLines(room.equipments))
-  const [choice, setChoice] = useState('')
+  const [search, setSearch] = useState('')
+  const [group, setGroup] = useState('')
   const [errors, setErrors] = useState<Record<number, EquipmentLineErrors>>({})
   const [confirmingRemoval, setConfirmingRemoval] = useState(false)
   const [stale, setStale] = useState(false)
   const { pending, error, run } = useCatalogMutation()
 
-  const available = catalog.filter((item) => !lines.some((line) => line.equipmentId === item.id))
+  const available = catalog.filter((item) => (!group || item.category === group) && item.name.toLowerCase().includes(search.trim().toLowerCase()) && !lines.some((line) => line.equipmentId === item.id))
   const removed = stored.filter((item) => !lines.some((line) => line.equipmentId === item.equipmentId))
   const changed = JSON.stringify(lines) !== JSON.stringify(toLines(stored))
 
@@ -58,11 +59,10 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
     setConfirmingRemoval(false)
   }
 
-  function add() {
+  function add(choice: string) {
     const item = available.find((entry) => String(entry.id) === choice)
     if (!item) return
     edit([...lines, { equipmentId: item.id, name: item.name, unit: item.unit, totalQty: '1', brokenQty: '0' }])
-    setChoice('')
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -93,13 +93,13 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
 
   if (stale) {
     return <InlineBanner variant="warning" title="Thiết bị của phòng vừa được thay đổi ở nơi khác"
-      description="Chưa lưu gì. Tải lại danh sách rồi nhập lại thay đổi của bạn."
-      actionLabel="Tải lại" onAction={onReload} />
+      description="Thay đổi chưa được lưu. Đóng và mở lại chi tiết phòng để xem danh sách thiết bị mới nhất." />
   }
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-3">
       <CatalogWriteError message={error} />
+      {lines.length > 0 && <h3 className="font-semibold">Thiết bị đã lắp</h3>}
       {!lines.length && <p className="text-sm text-text-muted">Phòng chưa có thiết bị.</p>}
       <ul className="flex flex-col gap-3">
         {lines.map((line) => (
@@ -122,13 +122,19 @@ function EquipmentEditor({ room, catalog, onSaved, onReload, onBusy }: {
           </li>
         ))}
       </ul>
+      <h3 className="font-semibold">Thêm thiết bị</h3>
       <div className="flex flex-wrap gap-2">
-        <Select aria-label="Thiết bị cần thêm" className={`${managementControl} grow basis-[220px]`} value={choice}
-          disabled={pending} onChange={(event) => setChoice(event.target.value)}>
-          <option value="">{available.length ? 'Chọn thiết bị trong danh mục…' : 'Không còn thiết bị để thêm'}</option>
-          {available.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.category}</option>)}
+        <input aria-label="Tìm thiết bị để thêm" className={managementControl} placeholder="Tìm thiết bị để thêm" value={search} onChange={event => setSearch(event.target.value)} />
+        <Select aria-label="Lọc nhóm thiết bị" className={managementControl} value={group} onChange={event => setGroup(event.target.value)}>
+          <option value="">Tất cả nhóm</option>
+          {Object.entries(EQUIPMENT_GROUPS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </Select>
-        <Button variant="secondary" disabled={!choice || pending} onClick={add}>Thêm vào phòng</Button>
+        <div className="flex max-h-48 w-full flex-col gap-1 overflow-y-auto">
+          {available.map(item => <button key={item.id} type="button" disabled={pending}
+            className="rounded border border-border-divider px-3 py-2 text-left text-sm hover:border-brand-orange"
+            onClick={() => add(String(item.id))}>+ {item.name} · {EQUIPMENT_GROUPS[item.category]}</button>)}
+          {!available.length && <p>Không còn thiết bị phù hợp để thêm.</p>}
+        </div>
       </div>
       {confirmingRemoval && (
         <InlineBanner variant="warning" title="Xác nhận bỏ thiết bị khỏi phòng"
@@ -198,11 +204,11 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
           )}
           <section aria-labelledby="scms-room-equipment" className="flex flex-col gap-3">
             <h3 id="scms-room-equipment" className="font-display text-lg font-bold">Thiết bị của phòng</h3>
-            <EquipmentEditor key={signature(room.equipments)} room={room} catalog={data.catalog} onReload={retry}
+            <EquipmentEditor key={signature(room.equipments)} room={room} catalog={data.catalog}
               onBusy={setSaving} onSaved={() => onChanged('Đã cập nhật thiết bị của phòng')} />
           </section>
           <section aria-labelledby="scms-room-closures" className="flex flex-col gap-2">
-            <h3 id="scms-room-closures" className="font-display text-lg font-bold">Lịch chặn phòng</h3>
+            <h3 id="scms-room-closures" className="font-display text-lg font-bold">Lịch khóa phòng</h3>
             {room.closures.length ? (
               <ul className="flex flex-col gap-2 text-sm text-text-secondary">
                 {room.closures.map((closure) => (
@@ -213,8 +219,8 @@ export function RoomDetailDialog({ roomId, onClose, onChanged }: {
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-text-muted">Không có lịch chặn đang hiệu lực.</p>}
-            <p className="text-xs text-text-muted">Chỉ xem. Tạo và xử lý lịch chặn chưa được triển khai.</p>
+            ) : <p className="text-sm text-text-muted">Không có lịch khóa đang hiệu lực.</p>}
+            <p className="text-xs text-text-muted">Quản lý lịch khóa tại mục Khóa phòng.</p>
           </section>
         </div>
       )}

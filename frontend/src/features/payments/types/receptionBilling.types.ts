@@ -20,6 +20,7 @@ export interface ReceptionOrderDto {
   itemName: string
   amount: number
   status: ReceptionOrderStatus
+  receivedAmount?: number
   paymentMethod?: 'VIETQR' | 'CASH' | null
   qrContent?: string | null
   accountNumber?: string | null
@@ -34,6 +35,7 @@ export interface ReceptionOrderDto {
 }
 
 export interface ReceptionOrdersQuery extends PaginationQuery {
+  keyword?: string
   date?: string
   status?: string
   orderType?: string
@@ -75,6 +77,7 @@ export interface ReceptionInvoiceDto {
 }
 
 export interface ReceptionInvoicesQuery extends PaginationQuery {
+  keyword?: string
   fromDate?: string
   toDate?: string
   memberId?: string
@@ -104,23 +107,26 @@ export interface NeedsActionItemDto {
   memberName: string
   memberCode: string
   targetName: string
+  className?: string | null
+  earliestRefundDate?: string | null
   expectedAmount: number | null
   receivedAmount: number
   reason: string
   createdAt: string
-  availableTargetClasses?: Array<{ id: number; name: string; seatsLeft: number }>
 }
+
+export type NeedsActionSortField =
+  | 'createdAt'
+  | 'receivedAmount'
+  | 'expectedAmount'
+  | 'orderCode'
+  | 'memberName'
 
 export interface NeedsActionQuery extends PaginationQuery {
   type?: NeedsActionItemType | ''
-}
-
-export type ResolveNeedsActionType = 'ACCEPT' | 'TRANSFER_CLASS' | 'REFUND'
-
-export interface ResolveNeedsActionRequest {
-  action: ResolveNeedsActionType
-  targetClassId?: number
-  note?: string
+  keyword?: string
+  sortBy?: NeedsActionSortField
+  sortDir?: 'asc' | 'desc'
 }
 
 export interface RecordRefundRequest {

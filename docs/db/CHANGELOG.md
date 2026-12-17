@@ -4,6 +4,23 @@ Ghi lại toàn bộ các phiên bản thiết kế cơ sở dữ liệu trong `
 
 ---
 
+## `v1.9-2026-12-17` (46 bảng, 7 module)
+
+UC42 chỉ dành cho HLV và Quản lý. Migration 009 bỏ quyền điểm danh hộ và các liên kết vai trò tương ứng. Giữ nguyên ID các quyền khác, dữ liệu điểm danh và check-in.
+
+## `v1.8-2026-12-17` (46 bảng, 7 module)
+
+[Migration 008](migrations/008_v1.7_to_v1.8_catalogs.sql) tách loại phòng và đơn vị tính thiết bị thành `room_types` và `equipment_units` theo UC21. Sao lưu DB v1.7 trước khi chạy. Giữ tên hiện có, gộp các tên chỉ khác hoa thường hoặc khoảng trắng hai đầu, bổ sung các lựa chọn cũ và tạo khóa ngoại. Đổi tên cập nhật toàn bộ liên kết. Xóa mục đang được dùng bị chặn. Nhóm thiết bị giữ nguyên.
+
+## `v1.7-2026-12-17` (44 bảng, 7 module)
+
+- UC17 lưu ảnh riêng trong `support_ticket_images`, tối đa ba vị trí mỗi phiếu. Chỉ trả nội dung trong chi tiết phiếu đã kiểm tra quyền.
+- UC37 có chỉ mục duy nhất theo ngày chuyển và mã tham chiếu đã cắt khoảng trắng hai đầu, không phân biệt hoa thường. Sao lưu DB v1.6 trước khi chạy [migration 007](migrations/007_v1.6_to_v1.7_ticket_images_refunds.sql). Nếu có mã cũ trùng trong ngày, giao dịch nâng cấp thất bại. Đối chiếu chứng từ thực tế trước khi chạy lại.
+
+## `v1.6-2026-12-15` (43 bảng, 7 module)
+
+UC12 và UC31 dùng bảng liên kết `coach_sports` cho phân công dạy thay. Sau khi chạy [migration 006](migrations/006_v1.5_to_v1.6_manager_workflows.sql), Quản lý cần gán môn trong Nhân sự. Không tự suy ra môn từ hồ sơ tự nhập. UC30 bổ sung loại buổi và liên kết đến buổi gốc với chỉ mục duy nhất cho buổi bù chưa hủy. UC21 chuẩn hóa mã nhóm thiết bị. Script dừng và báo nhóm cũ cần ánh xạ nếu chưa nhận diện được. UC22 bỏ cột `courses.suggested_price`. Học phí hiện có ở lớp được giữ nguyên. Sao lưu DB trước khi nâng cấp.
+
 ## `v1.5-2026-12-09` (42 bảng, 7 module)
 
 UC42 lưu dòng Vắng do hệ thống chốt với `attendances.recorded_by = NULL`. Ràng buộc `ck_attendances_automatic_absence` bắt buộc có người ghi cho các trạng thái khác. Đơn hết hạn có QR lưu cờ `orders.qr_cancel_pending` cùng giao dịch nhả chỗ. Hangfire dùng chỉ mục riêng để tìm và thử lại các lần hủy QR đang chờ. Máy đang dùng v1.4 chạy migration 004 trước khi bật job.

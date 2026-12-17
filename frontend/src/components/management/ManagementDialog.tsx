@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { Drawer as BaseDrawer } from '@base-ui/react/drawer'
 import { X } from 'lucide-react'
@@ -23,6 +23,7 @@ export function ManagementDialog({
   compact?: boolean
   size?: 'compact' | 'wide'
 }) {
+  const drawerTitle = useRef<HTMLHeadingElement>(null)
   const modalMode = size ?? (compact ? 'compact' : undefined)
 
   if (modalMode) {
@@ -74,13 +75,13 @@ export function ManagementDialog({
         <BaseDrawer.Backdrop className="kinetra-drawer-backdrop fixed inset-0 z-40 bg-[#05060a]/68 backdrop-blur-[8px]" />
         <BaseDrawer.Viewport className="fixed inset-0 z-40 flex justify-end">
           <BaseDrawer.Popup
-            initialFocus={false}
+            initialFocus={drawerTitle}
             className={cn(
               'kinetra-drawer-right relative flex h-full w-full max-w-[600px] flex-col overflow-hidden border-l border-white/[0.12] bg-[#14161d] text-text-primary shadow-[-24px_0_80px_-16px_rgba(0,0,0,0.88),inset_1px_0_0_rgba(255,255,255,0.06)] outline-none',
             )}
           >
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] bg-gradient-to-b from-[#1b1e28] to-[#161822] px-6 py-5">
-              <BaseDrawer.Title className="font-display text-[22px] font-bold leading-tight tracking-[-0.01em] text-text-primary">
+              <BaseDrawer.Title ref={drawerTitle} tabIndex={-1} className="font-display text-[22px] font-bold leading-tight tracking-[-0.01em] text-text-primary">
                 {title}
               </BaseDrawer.Title>
               <BaseDrawer.Close

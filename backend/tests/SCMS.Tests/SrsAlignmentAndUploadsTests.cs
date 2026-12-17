@@ -46,7 +46,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
     // -------------------------------------------------------------------------
 
     [Fact]
-    public async Task RoomClosureTwoStepCreateAndEditKeepPendingQueueAndWriteAuditLogs()
+    public async Task RoomClosureRequiresResolutionBeforeCreateOrEditAndAuditsWrites()
     {
         DateTime futureStart = DateTime.UtcNow.AddDays(3);
         DateTime futureEnd = futureStart.AddHours(4);
@@ -57,23 +57,29 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         var uow = new FakeUow();
         var service = BuildRoomClosureService(closureRepo, roomRepo, new FakeHolidayRepo(), uow);
 
-        RoomClosureDto created = await service.CreateAsync(new CreateRoomClosureRequest
+        var request = new CreateRoomClosureRequest
         {
             RoomId = 1,
             ClosureType = ClosureTypes.Maintenance,
             StartsAt = futureStart,
             EndsAt = futureEnd,
             Reason = "Sửa máy lạnh"
-        });
-
-        Assert.Equal(ClosureStatuses.Active, created.Status);
-        Assert.Equal(1, created.PendingAffectedSessionCount);
-        Assert.Equal(SessionStatuses.Scheduled, affected.Status); // still queued for UC30 handling
+        };
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(request));
+        Assert.Empty(closureRepo.AuditLogs);
+        Assert.Equal(SessionStatuses.Scheduled, affected.Status);
+        closureRepo.Affected = [];
+        RoomClosureDto created = await service.CreateAsync(request);
+        Assert.Equal(0, created.PendingAffectedSessionCount);
         Assert.Contains(closureRepo.AuditLogs, a => a.Action == "ROOM_CLOSURE_CREATED");
-
-        ClosureConflictPreviewDto queue = await service.GetAffectedSessionsAsync(created.Id);
-        Assert.Single(queue.AffectedSessions);
-        Assert.Equal(51, queue.AffectedSessions[0].SessionId);
+        closureRepo.Affected = [affected];
+        await Assert.ThrowsAsync<ConflictException>(() => service.UpdateAsync(created.Id, new UpdateRoomClosureRequest
+        {
+            ClosureType = ClosureTypes.Event,
+            StartsAt = futureStart,
+            EndsAt = futureEnd.AddHours(2)
+        }));
+        closureRepo.Affected = [];
 
         RoomClosureDto updated = await service.UpdateAsync(created.Id, new UpdateRoomClosureRequest
         {
@@ -84,7 +90,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         });
 
         Assert.Equal(ClosureTypes.Event, updated.ClosureType);
-        Assert.Equal(1, updated.PendingAffectedSessionCount);
+        Assert.Equal(0, updated.PendingAffectedSessionCount);
         Assert.Contains(closureRepo.AuditLogs, a => a.Action == "ROOM_CLOSURE_UPDATED");
 
         await service.CancelAsync(created.Id);
@@ -181,7 +187,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
     // -------------------------------------------------------------------------
 
     [Fact]
-    public async Task HolidayClosureTwoStepEditAndPushToEndRespect12HourPolicy()
+    public async Task HolidayClosureRequiresResolutionAndLegacyPushRespectsNotice()
     {
         DateOnly targetDate = ScheduleTimeHelper.TodayVietnam().AddDays(4);
         DateTime soonStart = DateTime.UtcNow.AddHours(3); // inside 12h window
@@ -221,19 +227,22 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         {
             RoomsById =
             {
+                [1] = new Room { Id = 1, Name = "Hồ bơi 1", Capacity = 10, Status = ActiveStatuses.Active, Sports = [new Sport { Id = 10 }] },
                 [2] = new Room { Id = 2, Name = "Sân Cầu Lông", Capacity = 10, Status = ActiveStatuses.Active, Sports = [new Sport { Id = 88, Name = "Cầu lông" }] }
             }
         };
         var service = BuildHolidayClosureService(holidayRepo, new FakeRoomClosureRepo(), roomRepo, new FakeUow());
 
-        // Save-first without SessionActions.
-        HolidayClosureDto created = await service.CreateAsync(new CreateHolidayClosureRequest
+        var request = new CreateHolidayClosureRequest
         {
             Name = "Nghỉ đột xuất",
             StartDate = soonDate,
             EndDate = soonDate
-        });
-        Assert.Equal(1, created.PendingAffectedSessionCount);
+        };
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(request));
+        holidayRepo.Affected = [];
+        HolidayClosureDto created = await service.CreateAsync(request);
+        Assert.Equal(0, created.PendingAffectedSessionCount);
         Assert.Contains(holidayRepo.AuditLogs, a => a.Action == "HOLIDAY_CLOSURE_CREATED");
 
         // Update holiday dates + audit log.
@@ -353,6 +362,13 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
 
             var memberUpload = new LocalImageUploadService(env, new FakeUser(5, RoleCodes.Member), NullLogger<LocalImageUploadService>.Instance);
 
+            var coachUpload = new LocalImageUploadService(env, new FakeUser(6, RoleCodes.Coach), NullLogger<LocalImageUploadService>.Instance);
+            using (var photo = new MemoryStream(validPng))
+            {
+                await Assert.ThrowsAsync<ForbiddenException>(() =>
+                    coachUpload.SaveImageAsync(photo, "coach.png", validPng.Length, "coaches"));
+            }
+
             // Member can upload avatar PNG.
             using (var ms = new MemoryStream(validPng))
             {
@@ -446,7 +462,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
     }
 
     [Fact]
-    public async Task CheckInAllowsLockedAndPendingActivationMembersAndExcludesOverdueActivePlan()
+    public async Task CheckInRejectsLockedButAllowsPendingActivationAndExcludesOverdueActivePlan()
     {
         var member = new User { Id = 55, FullName = "Trần Văn Khóa", Status = AccountStatusCodes.Locked };
         var overduePlan = new SCMS.Domain.Entities.Membership
@@ -467,6 +483,9 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
             new CreateCheckInRequestValidator(),
             NullLogger<CheckInService>.Instance);
 
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(new CreateCheckInRequest { MemberId = 55 }));
+        Assert.Empty(checkInRepo.Added);
+        member.Status = AccountStatusCodes.PendingActivation;
         CheckInResultDto result = await service.CreateAsync(new CreateCheckInRequest { MemberId = 55 });
 
         Assert.Equal(55, result.MemberId);
@@ -514,7 +533,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         db.Users.AddRange(coach, manager);
         await db.SaveChangesAsync();
 
-        var course = new Course { SportId = sport.Id, Name = "Khóa bơi test", StandardSessions = 4, LearningOutcome = "Bơi tốt", Syllabus = "4 buổi", SuggestedPrice = 500000, Status = CourseStatuses.Active, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
+        var course = new Course { SportId = sport.Id, Name = "Khóa bơi test", StandardSessions = 4, LearningOutcome = "Bơi tốt", Syllabus = "4 buổi", Status = CourseStatuses.Active, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
         db.Courses.Add(course);
         await db.SaveChangesAsync();
 
@@ -693,7 +712,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);
     }
 
-    private sealed class FakeWebHostEnvironment : IWebHostEnvironment
+    internal sealed class FakeWebHostEnvironment : IWebHostEnvironment
     {
         public FakeWebHostEnvironment(string webRootPath)
         {
@@ -735,6 +754,8 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         public HolidayClosure? Stored { get; set; }
         public List<AuditLog> AuditLogs { get; } = [];
 
+        public Task<bool> HasStartedSessionAsync(DateTime dayStart, DateTime now, CancellationToken ct) => Task.FromResult(false);
+
         public Task<IReadOnlyList<HolidayClosure>> GetByYearAsync(int? year, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<HolidayClosure>>(Holidays);
         public Task<IReadOnlyList<HolidayClosure>> GetFromDateAsync(DateOnly fromDate, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<HolidayClosure>>(Holidays);
         public Task<HolidayClosure?> GetByIdAsync(int id, CancellationToken ct = default) => Task.FromResult(Stored != null && Stored.Id == id ? Stored : null);
@@ -766,6 +787,10 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult<User?>(null);
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);

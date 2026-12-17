@@ -767,17 +767,23 @@ export function CoachTrainingPlansPage({
     setCreateOpen(true)
   }
 
+  const resetPlanTarget = (content: string) => {
+    if ((createTitle.trim() || createContentTouched) &&
+        !window.confirm('Đổi đối tượng sẽ xóa bản nháp hiện tại. Tiếp tục?')) return false
+    const editor = initEditorFromContent(content, true)
+    setCreateTitle('')
+    setCreateContent(content)
+    setCreateEditorMode(editor.mode)
+    setCreateSteps(editor.steps)
+    setCreateContentTouched(false)
+    return true
+  }
+
   const handleCreateClassChange = (nextClassId: string) => {
-    setCreateClassId(nextClassId)
     const cls = coachClasses.find((c) => c.id === nextClassId)
+    if (!resetPlanTarget(createScope === 'CLASS' ? cls?.syllabus ?? '' : '')) return
+    setCreateClassId(nextClassId)
     setCreateMemberId(cls?.members[0]?.memberId ?? '')
-    if (!createContentTouched && createScope === 'CLASS') {
-      const nextContent = cls?.syllabus ?? ''
-      const editorInit = initEditorFromContent(nextContent, true)
-      setCreateContent(nextContent)
-      setCreateEditorMode(editorInit.mode)
-      setCreateSteps(editorInit.steps)
-    }
     setCreateEffectiveDate(clampDateToClass(todayIso(), cls))
     setCreateEffectiveTo(cls?.endDate?.slice(0, 10) ?? '')
   }
@@ -1129,6 +1135,7 @@ export function CoachTrainingPlansPage({
               type="button"
               variant="primary"
               disabled={coachClasses.length === 0}
+              data-testid="create-training-plan"
               onClick={openCreateModal}
             >
               + TẠO KẾ HOẠCH MỚI
@@ -1172,12 +1179,6 @@ export function CoachTrainingPlansPage({
             ))}
           </Select>
         </div>
-        <span className="font-sans text-[12px] text-text-muted">
-          Tổng số kế hoạch:{' '}
-          <strong className="font-display text-[14px] tabular-nums text-text-primary">
-            {totalCount}
-          </strong>
-        </span>
       </div>
 
       {classesError && (
@@ -1217,6 +1218,7 @@ export function CoachTrainingPlansPage({
               key={value}
               type="button"
               role="tab"
+              data-testid={`plan-scope-${value}`}
               aria-selected={scopeTab === value}
               onClick={() => setScopeTab(value)}
               className={[
@@ -1283,11 +1285,7 @@ export function CoachTrainingPlansPage({
               XÓA BỘ LỌC
             </Button>
           )}
-          {canManagePlans && coachClasses.length > 0 && (
-            <Button type="button" variant="primary" onClick={openCreateModal}>
-              + TẠO KẾ HOẠCH ĐẦU TIÊN
-            </Button>
-          )}
+
         </div>
       ) : (
         <motion.div
@@ -1297,13 +1295,13 @@ export function CoachTrainingPlansPage({
           transition={{ duration: 0.2 }}
           className="flex flex-col gap-7"
         >
-          {scopeTab !== 'MEMBER' && (
+          {(scopeTab === 'CLASS' || (scopeTab === 'ALL' && classPlans.length > 0)) && (
             <section aria-labelledby="plans-class-heading" className="flex flex-col gap-4">
               <h2
                 id="plans-class-heading"
                 className="font-display text-[16px] font-bold tracking-[-0.01em] text-text-secondary"
               >
-                Kế hoạch chung của lớp ({classPlans.length})
+                Kế hoạch chung của lớp
               </h2>
               {classPlans.length === 0 ? (
                 <p className="font-sans text-[13px] text-text-muted">
@@ -1314,13 +1312,13 @@ export function CoachTrainingPlansPage({
               )}
             </section>
           )}
-          {scopeTab !== 'CLASS' && (
+          {(scopeTab === 'MEMBER' || (scopeTab === 'ALL' && memberPlans.length > 0)) && (
             <section aria-labelledby="plans-member-heading" className="flex flex-col gap-4">
               <h2
                 id="plans-member-heading"
                 className="font-display text-[16px] font-bold tracking-[-0.01em] text-text-secondary"
               >
-                Kế hoạch riêng theo học viên ({memberPlans.length})
+                Kế hoạch riêng theo học viên
               </h2>
               {memberPlans.length === 0 ? (
                 <p className="font-sans text-[13px] text-text-muted">
@@ -1392,12 +1390,16 @@ export function CoachTrainingPlansPage({
                     Phạm vi áp dụng *
                   </span>
                   <Select
+                    data-testid="plan-create-scope"
                     value={createScope}
-                    onChange={(e) => setCreateScope(e.target.value as 'CLASS' | 'MEMBER')}
+                    onChange={(e) => {
+                      const scope = e.target.value === 'MEMBER' ? 'MEMBER' : 'CLASS'
+                      if (resetPlanTarget(scope === 'CLASS' ? coachClasses.find(c => c.id === createClassId)?.syllabus ?? '' : '')) setCreateScope(scope)
+                    }}
                     className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                   >
-                    <option value="CLASS">Cả lớp (CLASS)</option>
-                    <option value="MEMBER">Cá nhân học viên (MEMBER)</option>
+                    <option value="CLASS">Cả lớp</option>
+                    <option value="MEMBER">Cá nhân học viên</option>
                   </Select>
                 </label>
               </div>
@@ -1409,7 +1411,7 @@ export function CoachTrainingPlansPage({
                   </span>
                   <Select
                     value={createMemberId}
-                    onChange={(e) => setCreateMemberId(e.target.value)}
+                    onChange={(e) => { if (resetPlanTarget('')) setCreateMemberId(e.target.value) }}
                     className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
                   >
                     {createClassObj?.members.length ? (
@@ -1454,6 +1456,7 @@ export function CoachTrainingPlansPage({
                 </span>
                 <input
                   type="text"
+                  data-testid="plan-create-title"
                   value={createTitle}
                   maxLength={TITLE_MAX_LENGTH}
                   onChange={(e) => setCreateTitle(e.target.value)}

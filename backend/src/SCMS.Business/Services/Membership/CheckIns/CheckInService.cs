@@ -48,38 +48,57 @@ public class CheckInService : ICheckInService
             throw new NotFoundException($"Không tìm thấy học viên với mã {request.MemberId}.");
         }
 
-        // BR-13: check-in is NEVER blocked even if the member's membership is expired/absent or account is locked.
+        if (member.Status == AccountStatusCodes.Locked)
+        {
+            throw new BusinessException("Tài khoản đang bị khóa, không thể ghi nhận lượt vào.");
+        }
+
         IReadOnlyList<SCMS.Domain.Entities.Membership> memberships = await _membershipRepository.GetByMemberAsync(
             request.MemberId, ct);
 
         DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
         SCMS.Domain.Entities.Membership? active = memberships.FirstOrDefault(m =>
-            m.Status == MembershipStatuses.Active && m.EndDate >= todayVn);
+            m.Status == MembershipStatuses.Active && m.StartDate <= todayVn && m.EndDate >= todayVn);
         SCMS.Domain.Entities.Membership? latest = active ?? memberships.FirstOrDefault();
 
-        DateTime now = DateTime.UtcNow;
-
-        // UC10: Ask for confirmation if the member already checked in within the last 30 minutes.
-        if (!request.Force)
+        DateOnly? expiresOn = latest?.EndDate;
+        if (active != null)
         {
-            DateTime? latestCheckIn = await _checkInRepository.GetLatestCheckedInAtAsync(request.MemberId, ct);
-            if (latestCheckIn.HasValue && latestCheckIn.Value >= now.AddMinutes(-30))
+            DateOnly chainEnd = active.EndDate;
+            foreach (var period in memberships.Where(m => m.Status == MembershipStatuses.PendingStart)
+                .OrderBy(m => m.StartDate))
             {
-                string timeVn = ScheduleTimeHelper.FormatVietnamDateTime(latestCheckIn.Value);
-                throw new ConflictException(
-                    $"Thành viên đã được ghi nhận lượt vào gần đây lúc {timeVn} (trong vòng 30 phút). Xác nhận nếu vẫn muốn ghi thêm.");
+                if (period.StartDate > chainEnd.AddDays(1))
+                {
+                    break;
+                }
+                if (period.EndDate > chainEnd)
+                {
+                    chainEnd = period.EndDate;
+                }
             }
+            expiresOn = chainEnd;
         }
 
-        var checkIn = new CheckIn
+        var checkIn = new CheckIn { MemberId = member.Id, RecordedBy = _currentUser.UserId };
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
         {
-            MemberId = request.MemberId,
-            CheckedInAt = now,
-            RecordedBy = _currentUser.UserId
-        };
+            await _unitOfWork.AcquireAdvisoryLockAsync($"check-in:{member.Id}", token);
+            DateTime now = DateTime.UtcNow;
+            if (!request.Force)
+            {
+                DateTime? previous = await _checkInRepository.GetLatestCheckedInAtAsync(member.Id, token);
+                if (previous.HasValue && previous.Value >= now.AddMinutes(-30))
+                {
+                    string time = ScheduleTimeHelper.FormatVietnamDateTime(previous.Value);
+                    throw new ConflictException($"Học viên đã check-in lúc {time} trong vòng 30 phút qua.", "RECENT_CHECK_IN");
+                }
+            }
 
-        _checkInRepository.Add(checkIn);
-        await _unitOfWork.SaveChangesAsync(ct);
+            checkIn.CheckedInAt = now;
+            _checkInRepository.Add(checkIn);
+            await _unitOfWork.SaveChangesAsync(token);
+        }, ct);
 
         _logger.LogInformation("Recorded check-in {CheckInId} for member {MemberId}", checkIn.Id, member.Id);
 
@@ -90,7 +109,7 @@ public class CheckInService : ICheckInService
             MemberName = member.FullName,
             CheckedInAt = checkIn.CheckedInAt,
             MembershipStatus = active != null ? MembershipStatuses.Active : (latest?.Status ?? "NONE"),
-            ExpiresOn = active?.EndDate ?? latest?.EndDate
+            ExpiresOn = expiresOn
         };
     }
 

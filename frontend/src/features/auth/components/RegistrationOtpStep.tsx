@@ -4,6 +4,7 @@ import { useOtpStep, type RegisterOtpProfile } from '../hooks/useOtpStep'
 import { OTP_PURPOSE, type SendOtpResponse } from '../types/auth.types'
 
 interface RegistrationOtpStepProps {
+  totalSteps?: 3 | 4
   email: string
   otpMeta: SendOtpResponse
   registerProfile: RegisterOtpProfile
@@ -18,6 +19,7 @@ export function RegistrationOtpStep({
   registerProfile,
   onVerified,
   showDevHint = false,
+  totalSteps,
   onBack,
 }: RegistrationOtpStepProps) {
   const otpState = useOtpStep({
@@ -32,6 +34,7 @@ export function RegistrationOtpStep({
     <>
       <OtpVerificationStep
         {...otpState}
+        totalSteps={totalSteps}
         email={email}
         devOtpHint={showDevHint ? otpState.devOtpHint : undefined}
         onOtpChange={otpState.handleOtpChange}

@@ -4,6 +4,8 @@ namespace SCMS.Data.Repositories.Catalog;
 
 public interface IHolidayClosureRepository
 {
+    Task<bool> HasStartedSessionAsync(DateTime dayStart, DateTime now, CancellationToken ct);
+
     Task<IReadOnlyList<HolidayClosure>> GetByYearAsync(int? year, CancellationToken ct = default);
 
     Task<IReadOnlyList<HolidayClosure>> GetFromDateAsync(DateOnly fromDate, CancellationToken ct = default);

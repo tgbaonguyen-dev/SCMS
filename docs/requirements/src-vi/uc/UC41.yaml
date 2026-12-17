@@ -25,7 +25,7 @@ main:
   - actor: Chọn "Sửa" trên một nhóm.
     system: Chuyển các giá trị của nhóm sang ô nhập, mỗi ô ghi rõ đơn vị và khoảng giá trị hợp lệ.
   - actor: Nhập giá trị mới và chọn "Lưu".
-    system: Kiểm tra từng giá trị theo bảng dữ liệu đầu vào. Hiển thị hộp xác nhận liệt kê giá trị cũ và mới, kèm lưu ý "Giá trị mới không áp ngược cho đơn, gói, lớp đã tạo".
+    system: Kiểm tra từng giá trị theo bảng dữ liệu đầu vào. Hiển thị hộp xác nhận liệt kê giá trị cũ và mới, kèm lưu ý về phạm vi áp dụng theo nhóm cấu hình.
   - actor: Chọn "Xác nhận".
     system: Lưu giá trị mới, áp dụng ngay cho thao tác sau thời điểm lưu. Ghi nhật ký "Đổi giá trị cấu hình" với giá trị cũ và mới của từng mục. Báo "Đã lưu cấu hình".
 alt:
@@ -47,7 +47,7 @@ exc:
     system: Khi Quản lý xác nhận lưu, một Quản lý khác vừa lưu cùng nhóm cấu hình. Báo "Cấu hình đã được người khác thay đổi, vui lòng tải lại", không lưu. Quay lại bước 1 của luồng cơ bản.
 rules:
   - Các giá trị ở Phụ lục B đổi được trong hệ thống mà không cần sửa mã nguồn (NFR-6).
-  - Giá trị mới chỉ áp dụng cho thao tác sau thời điểm lưu. Đơn, OTP, gói, lớp, buổi đã tạo giữ giá trị lúc tạo.
+  - "Phạm vi áp dụng giá trị mới: hạn đã lưu sẵn trên OTP, đơn thanh toán, gói thành viên, hạn chọn phương án khi lớp bị hủy giữ nguyên giá trị lúc tạo; các cấu hình kiểm tra theo thời điểm thao tác (giờ chốt điểm danh/kết quả cho buổi chưa khóa, ngưỡng hoàn tiền khi hủy lớp, giờ mở cửa, hạn mức AI, ngưỡng hiển thị điểm đánh giá) đọc giá trị đang cấu hình tại thời điểm kiểm tra (buổi đã khóa điểm danh trước khi đổi giờ chốt vẫn giữ nguyên trạng thái đã khóa)."
   - Mọi lần đổi giá trị cấu hình đều được ghi nhật ký giá trị cũ và mới.
   - Giờ mở cửa hiển thị công khai và được hệ thống bắt buộc kiểm tra khi xem trước lịch, tạo/cập nhật/mở lớp hoặc dời buổi học (FR-2.9).
   - Chỉ Quản lý cấu hình hệ thống. Quyền này không cấp được cho Huấn luyện viên hay Lễ tân.

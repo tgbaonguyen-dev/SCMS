@@ -12,7 +12,7 @@ post:
 refs: FR-1.15, FR-1.5, NFR-11, NFR-14
 main:
   - actor: Mở "Thành viên > Danh sách".
-    system: Hiển thị danh sách gồm mã, họ tên, Email, SĐT (nếu có), trạng thái tài khoản, trạng thái gói, ngày hết hạn, số lớp đang học. Có ô tìm kiếm, bộ lọc và phân trang 20 dòng.
+    system: Hiển thị danh sách gồm mã, họ tên, Email, SĐT (nếu có), trạng thái tài khoản, trạng thái gói, ngày hết hạn, số lớp đang học. Có ô tìm kiếm, bộ lọc và phân trang 5 dòng.
   - actor: Chọn bộ lọc trạng thái gói, lớp đang học hoặc trạng thái tài khoản.
     system: Hiển thị danh sách đã lọc.
   - actor: Chọn một thành viên và chọn "Sửa hồ sơ".
@@ -40,7 +40,7 @@ exc:
     system: Khi lọc danh sách, không có thành viên nào phù hợp. Hệ thống báo "Không có thành viên phù hợp với bộ lọc" kèm nút "Xóa bộ lọc". Quay lại bước 2 của luồng cơ bản.
   - from: 3
     actor: Khi khóa hoặc mở khóa, người dùng không nhập lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không đổi trạng thái. Người dùng nhập lại lý do.
+    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không đổi trạng thái. Quay lại bước 3 của luồng cơ bản.
   - from: 3
     actor: Khi được hỏi xác nhận khóa tài khoản, người dùng chọn "Hủy".
     system: Đóng hộp xác nhận, trạng thái tài khoản giữ nguyên. Use case kết thúc.
@@ -51,6 +51,7 @@ exc:
     actor: Khi sửa hồ sơ của thành viên dưới 16 tuổi, người dùng để trống người liên hệ khẩn cấp.
     system: Báo "Thành viên dưới 16 tuổi cần có người liên hệ khẩn cấp", không lưu. Quay lại bước 4 của luồng cơ bản.
 rules:
+  - Quản lý xem lịch sử và khai báo PAR-Q+ đã có kể cả khi tài khoản bị khóa hoặc chưa kích hoạt. Danh sách hội viên không hiển thị tình trạng khai báo và tách ngày hết hạn thành cột riêng bên cạnh trạng thái gói. Phân biệt chưa khai báo, chưa đo và lỗi tải. Không mở thêm quyền chỉnh sửa (NFR-21).
   - Khóa hoặc mở khóa tài khoản Học viên bắt buộc nhập lý do (FR-1.15).
   - Học viên bị khóa không đăng nhập được. Gói và lớp đã trả giữ nguyên (FR-1.15). Khóa thu hồi mọi phiên (NFR-14).
   - Chỉ khóa được tài khoản Hoạt động, chỉ mở khóa được tài khoản Đã khóa. Khóa tài khoản có bước xác nhận (NFR-11).
@@ -59,7 +60,7 @@ rules:
   - Lễ tân thiếu quyền `member.edit` hoặc `member.lock` thì nút tương ứng bị ẩn, API trả mã lỗi 403.
   - Sửa hồ sơ, khóa, mở khóa Học viên được ghi nhật ký.
 data:
-  - [Trạng thái gói, Bộ lọc, Không, "Đang hiệu lực, Chờ hiệu lực, Hết hạn hoặc Chưa có gói", Đang hiệu lực]
+  - [Trạng thái gói, Bộ lọc, Không, "Đang sử dụng, Đã hết hạn hoặc Chưa có gói", Đang sử dụng]
   - [Lớp đang học, Bộ lọc theo lớp, Không, Một lớp trong danh sách lớp Mở đăng ký hoặc Đang diễn ra, Bơi cơ bản 12 buổi – tối 2-4-6]
   - [Trạng thái tài khoản, Bộ lọc, Không, "Chưa kích hoạt, Hoạt động hoặc Đã khóa", Hoạt động]
   - [Các trường hồ sơ, "Họ tên, ngày sinh, giới tính, số điện thoại (tùy chọn), ảnh, mục tiêu, ghi chú chấn thương, người liên hệ khẩn cấp", Như UC07, Như bảng dữ liệu của UC07, ""]

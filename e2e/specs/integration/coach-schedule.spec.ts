@@ -11,7 +11,6 @@ import {
   SUB_LATER_CLASS,
   SUB_TODAY_CLASS,
   type CoachScheduleIds,
-  withoutCoachPermissions,
 } from '../../helpers/integration/coach-schedule-data.ts'
 
 let ids: CoachScheduleIds
@@ -56,7 +55,6 @@ test.describe('C01 Coach schedule', () => {
     await expectSessionOnDay(grid, '09', new RegExp(`${SUB_LATER_CLASS}.*Dạy thay`))
     await expectNoSessionOnDay(grid, '10')
     await expectSessionOnDay(grid, '12', new RegExp(`${OWN_CLASS}.*Đã hủy`))
-    await expect(page.getByText('2 buổi dạy trong tuần · 1 buổi dạy thay · 1 buổi đã hủy')).toBeVisible()
 
     await page.getByRole('button', { name: 'Tuần sau' }).click()
     await expect(period(page, '15/03/2032 – 21/03/2032')).toBeVisible()
@@ -78,11 +76,10 @@ test.describe('C01 Coach schedule', () => {
     await expect(day('09/03/2032').getByRole('button', { name: /Dạy thay/ })).toContainText('Dạy thay')
     await expect(day('12/03/2032').getByRole('button', { name: /Đã hủy/ })).toBeVisible()
     await expect(day('01/04/2032').getByRole('button')).toHaveCount(1)
-    await expect(page.getByText('2 buổi dạy trong tháng · 1 buổi dạy thay · 1 buổi đã hủy')).toBeVisible()
 
     await page.getByRole('button', { name: 'Tháng sau' }).click()
     await expect(period(page, 'Tháng 04/2032')).toBeVisible()
-    await expect(page.getByText('1 buổi dạy trong tháng · 0 buổi dạy thay')).toBeVisible()
+    await expect(day('01/04/2032').getByRole('button')).toHaveCount(1)
 
     await jumpTo(page, '10/06/2032')
     await expect(page.getByText(EMPTY)).toBeVisible()
@@ -136,20 +133,19 @@ test.describe('C01 Coach schedule', () => {
     await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
   })
 
-  test('never offers a center-wide schedule toggle or unavailable banner, with or without schedule.view_all', async ({ page, request }) => {
-    await openSchedule(page)
-    await expect(page.getByRole('button', { name: 'Xem lịch toàn trung tâm' })).toHaveCount(0)
-    await expect(page.getByText('Lịch toàn trung tâm chưa khả dụng')).toHaveCount(0)
-    await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
-
-    await withoutCoachPermissions(request, ['schedule.view_all'], async () => {
-      const me = page.waitForResponse((response) => response.url().includes('/api/auth/me'))
-      await page.goto('/coach/schedule')
-      await me
-      await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Xem lịch toàn trung tâm' })).toHaveCount(0)
-      await expect(page.getByText('Lịch toàn trung tâm chưa khả dụng')).toHaveCount(0)
+  test('the coach sees personal sessions and public holidays without a center schedule', async ({ page }) => {
+    const centerRequests: string[] = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/sessions') centerRequests.push(request.url())
     })
+    const schedule = page.waitForResponse(SCHEDULE_API)
+    const holidays = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/holiday-closures')
+    await openSchedule(page)
+    expect((await schedule).status()).toBe(200)
+    expect((await holidays).status()).toBe(200)
+    await expect(page.getByTestId('coach-center-schedule')).toHaveCount(0)
+    expect(centerRequests).toEqual([])
   })
 
   test('on a phone the week and the month are lists without sideways scrolling', async ({ page }) => {

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import coachPattern from '@/assets/images/coach-pattern-bg.png'
 import managerPattern from '@/assets/images/manager-pattern-bg.png'
 import receptionPattern from '@/assets/images/reception-pattern-bg.png'
-import { canAccessPortalRoute, internalRoutes, type StaffRole } from '@/config/portalAccess'
+import { canAccessPortalRoute, hasPermissionCode, internalRoutes, type StaffRole } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
 import { useLogout } from '@/features/auth/hooks/useLogout'
 import { USER_ROLE, type AuthUser, type LogoutReason } from '@/features/auth/types/auth.types'
@@ -40,10 +40,29 @@ export function InternalPortalLayout({ role, user, permissions, path, onNavigate
   const brand = portalBrand[role]
   const groups = new Map<string, DashboardNavGroup>()
   for (const route of internalRoutes) {
-    if (route.role !== role || !canAccessPortalRoute(route, user.role, permissions)) continue
+    if (route.role !== role || route.hideInSidebar || !canAccessPortalRoute(route, user.role, permissions)) continue
     const group = groups.get(route.group) ?? { label: route.group, items: [] }
-    group.items.push({ id: route.path, label: route.label, active: path === route.path,
-      onClick: () => onNavigate(route.path) })
+    if (route.path === ROUTES.RECEPTION.COUNTER) {
+      const canLookup = hasPermissionCode(permissions, 'member.view')
+      const canRegister = hasPermissionCode(permissions, 'member.register')
+      const registering = canRegister && (!canLookup || new URLSearchParams(window.location.search).get('register') === '1')
+      if (canLookup) {
+        group.items.push({
+          id: route.path, label: 'Tìm Học Viên', active: path === route.path && !registering,
+          onClick: () => onNavigate(route.path),
+        })
+      }
+      if (canRegister) {
+        const registrationPath = `${route.path}?register=1`
+        group.items.push({
+          id: registrationPath, label: 'Đăng Ký Học Viên Mới', active: path === route.path && registering,
+          onClick: () => onNavigate(registrationPath),
+        })
+      }
+    } else {
+      const active = path === route.path || (route.path === '/coach/schedule' && path === ROUTES.COACH.SESSIONS)
+      group.items.push({ id: route.path, label: route.label, active, onClick: () => onNavigate(route.path) })
+    }
     groups.set(route.group, group)
   }
   if (canReportFacility) {

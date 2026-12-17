@@ -55,10 +55,11 @@ public class ClassRepository : IClassRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            string lower = search.Trim().ToLower();
+            string lower = search.Trim().ToLowerInvariant();
+            string folded = AppDbContext.Translate(lower, AppDbContext.Accents, AppDbContext.Letters);
             query = query.Where(c =>
-                c.Name.ToLower().Contains(lower) ||
-                c.Course.Name.ToLower().Contains(lower));
+                AppDbContext.Translate(c.Name.ToLower(), AppDbContext.Accents, AppDbContext.Letters).Contains(folded) ||
+                AppDbContext.Translate(c.Course.Name.ToLower(), AppDbContext.Accents, AppDbContext.Letters).Contains(folded));
         }
 
         int totalCount = await query.CountAsync(ct);
@@ -124,11 +125,49 @@ public class ClassRepository : IClassRepository
             .ToListAsync(ct);
     }
 
+    private IQueryable<Enrollment> SharedEnrollments(int classId)
+    {
+        DateTime now = DateTime.UtcNow;
+        var seats = _db.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled ||
+            (e.Status == EnrollmentStatuses.PendingPayment &&
+             e.OrderEnrollments.Any(o => o.Status == OrderStatuses.Pending && o.ExpiresAt > now)));
+        var members = seats.Where(e => e.ClassId == classId).Select(e => e.MemberId);
+        return seats.Where(e => e.ClassId != classId && members.Contains(e.MemberId));
+    }
+
+    public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct)
+    {
+        return SharedEnrollments(classId).Select(e => e.ClassId).Distinct().ToListAsync(ct);
+    }
+
+    public async Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct)
+    {
+        var slots = _db.Sessions.Where(s => s.Id != excludeId && s.Status == SessionStatuses.Scheduled &&
+            s.StartsAt < end && s.EndsAt > start && s.Class.DeletedAt == null);
+        if (await slots.AnyAsync(s => s.ClassId == classId, ct))
+        {
+            return "Lớp đã có một buổi học khác trong khung giờ này.";
+        }
+
+        var conflicts = await SharedEnrollments(classId).Where(e => slots.Any(s => s.ClassId == e.ClassId))
+            .GroupBy(e => new { e.ClassId, e.Class.Name })
+            .Select(group => new { group.Key.Name, Count = group.Count() })
+            .ToListAsync(ct);
+        if (conflicts.Count == 0)
+        {
+            return null;
+        }
+
+        string details = string.Join(", ", conflicts.Select(c => $"{c.Name} ({c.Count} học viên)"));
+        return $"Trùng lịch với lớp {details}. Vui lòng chọn giờ khác.";
+    }
+
     public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default)
     {
         return _db.Users
             .AsNoTracking()
             .Include(u => u.Role)
+            .Include(u => u.TeachingSports)
             .FirstOrDefaultAsync(u =>
                 u.Id == coachId &&
                 u.Status == ActiveStatuses.Active &&

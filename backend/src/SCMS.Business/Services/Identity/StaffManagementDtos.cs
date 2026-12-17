@@ -10,6 +10,7 @@ public sealed record StaffDirectoryItemDto(
     bool MustChangePassword,
     string? LockReason,
     string? Specialty,
+    int[] SportIds,
     string? Assignment,
     DateTime CreatedAt);
 
@@ -17,11 +18,17 @@ public sealed record CreateStaffRequest(
     string? FullName,
     string? Email,
     string? Phone,
-    string? RoleCode);
+    string? RoleCode)
+{
+    public int[]? SportIds { get; init; }
+}
 
 public sealed record UpdateStaffRequest(
     string? FullName,
-    string? Phone);
+    string? Phone)
+{
+    public int[]? SportIds { get; init; }
+}
 
 public sealed record AccountReasonRequest(string? Reason);
 

@@ -12,7 +12,7 @@ post:
 refs: FR-1.14, FR-2.24
 main:
   - actor: Mở "Hỗ trợ" và chọn "Tạo phiếu".
-    system: Hiển thị biểu mẫu Loại, Tiêu đề, Nội dung. Khi chọn loại Cơ sở vật chất thì hiện thêm Phòng và Thiết bị.
+    system: Hiển thị biểu mẫu Loại, Tiêu đề, Nội dung và tùy chọn đính kèm ảnh. Khi chọn loại Cơ sở vật chất thì hiện thêm Phòng và Thiết bị.
   - actor: Chọn loại, nhập thông tin và chọn "Gửi".
     system: Kiểm tra dữ liệu theo bảng dữ liệu đầu vào.
   - actor: ""
@@ -53,17 +53,19 @@ exc:
     actor: Khi đóng phiếu (chuyển sang Đã xong), người xử lý chọn "Lưu" mà phiếu chưa có phản hồi nào.
     system: Báo "Vui lòng nhập nội dung phản hồi", không lưu. Quay lại bước 5 của luồng cơ bản.
 rules:
+  - Chỉ đính kèm ảnh khi tạo phiếu. Chỉ người có quyền xem chi tiết phiếu mới xem được ảnh.
   - Loại phiếu gồm Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác (FR-1.14).
   - Loại Cơ sở vật chất dùng để báo hỏng thiết bị, bắt buộc chọn phòng và thiết bị (FR-1.14, FR-2.24).
   - Huấn luyện viên chỉ tạo được phiếu Cơ sở vật chất. Lễ tân hoặc Quản lý xử lý phiếu.
   - Học viên chỉ xem phiếu của mình.
-  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong (cho phép nhận phiếu sang Đang xử lý trước khi gửi phản hồi; chuyển sang Đã xong bắt buộc có ít nhất một phản hồi). Phiếu Đã xong không sửa được, người tạo có thể tạo phiếu mới.
+  - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong, cho phép bỏ qua Đang xử lý để đóng trực tiếp Mới → Đã xong nếu phiếu đã có (hoặc nhập kèm) ít nhất một phản hồi; không bắt buộc nhập thêm phản hồi mới nếu phiếu đã có phản hồi trước đó. Đã xong là trạng thái cuối, không sửa được, người tạo có thể tạo phiếu mới.
   - Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.
 data:
+  - [Ảnh minh chứng, Khi tạo phiếu, Không, "Tối đa 3 ảnh JPG, PNG hoặc WebP, 5 MB mỗi ảnh", may-tap.jpg]
   - [Loại, "", Có, "Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất hoặc Khác", Cơ sở vật chất]
   - [Tiêu đề, "", Có, 1–150 ký tự, Máy chạy bộ số 3 không khởi động]
   - [Nội dung, Mô tả chi tiết vấn đề, Có, "1–2.000 ký tự", Máy báo lỗi E02 khi bật nguồn từ sáng nay]
   - [Phòng, Phòng có thiết bị hỏng, Có nếu loại Cơ sở vật chất, Phòng đang có trong danh mục, Phòng Gym 1]
   - [Thiết bị, Thiết bị bị hỏng, Có nếu loại Cơ sở vật chất, Thiết bị có trong danh sách thiết bị của phòng đã chọn, Máy chạy bộ]
-  - [Phản hồi, Nội dung trả lời của người xử lý, Có khi đóng phiếu (tùy chọn khi nhận sang Đang xử lý), "1–2.000 ký tự", Đã báo kỹ thuật kiểm tra trong chiều nay]
-  - [Trạng thái, "", Có khi xử lý phiếu, Đang xử lý hoặc Đã xong theo thứ tự, Đang xử lý]
+  - [Phản hồi, Nội dung trả lời của người xử lý, Có khi đóng phiếu chưa có phản hồi (tùy chọn khi nhận sang Đang xử lý hoặc khi đã có phản hồi trước đó), "1–2.000 ký tự", Đã báo kỹ thuật kiểm tra trong chiều nay]
+  - [Trạng thái, "", Có khi xử lý phiếu, Đang xử lý hoặc Đã xong (cho phép Mới → Đã xong trực tiếp), Đang xử lý]

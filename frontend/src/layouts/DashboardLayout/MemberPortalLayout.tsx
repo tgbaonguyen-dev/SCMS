@@ -362,7 +362,11 @@ export function MemberPortalLayout({
       <MemberPageHeader
         title={title}
         subtitle={subtitle}
-        onExploreClassesClick={() => onNavigate(ROUTES.PUBLIC.CLASSES)}
+        onExploreClassesClick={
+          activeNav === 'home' || activeNav === 'my-classes'
+            ? () => onNavigate(ROUTES.PUBLIC.CLASSES)
+            : undefined
+        }
       />
 
       {children}

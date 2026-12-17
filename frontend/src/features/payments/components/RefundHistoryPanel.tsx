@@ -1,3 +1,5 @@
+import { filterRow } from '@/components/ui/PortalFilters'
+import { TableDetails } from '@/components/management/TableDetails'
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import {
@@ -43,6 +45,7 @@ const TONE_CLASS: Record<string, string> = {
 }
 
 export interface RefundHistoryPanelProps {
+  portal: 'manager' | 'reception'
   /** Change this value (for example after a refund was recorded) to reload the list from page 1. */
   refreshKey?: number
   /** Short line under the title that explains what this list is (and what it is not). */
@@ -51,16 +54,20 @@ export interface RefundHistoryPanelProps {
 }
 
 /**
- * Refund transaction history shared by the Receptionist "Cần Xử Lý" screen and the Manager report screen.
+ * Recorded refunds for reception reconciliation, manager transactions and revenue reports.
  * Reads the recorded refunds from the server with date and source filters and server-side pagination.
  * It never shows the queue of refunds that are still waiting to be recorded.
  */
 export function RefundHistoryPanel({
+  portal,
   refreshKey = 0,
   description = 'Các khoản hoàn tiền đã được ghi nhận, khoản mới nhất ở trên cùng.',
   className,
 }: RefundHistoryPanelProps) {
   const { hasPermission } = usePortalPermissionCheck()
+  const headers = portal === 'reception'
+    ? ['Nguồn hoàn tiền', 'Học viên', 'Số tiền hoàn', 'Ngày chuyển tiền', 'Mã giao dịch hoàn', 'Người ghi nhận']
+    : HEADERS
   const canView = hasPermission('refund.record')
 
   const [draft, setDraft] = useState<RefundHistoryFilters>(NO_FILTERS)
@@ -121,7 +128,7 @@ export function RefundHistoryPanel({
         </p>
       ) : (
         <>
-          <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilters} aria-label="Bộ lọc lịch sử hoàn tiền">
+          <form className={filterRow} onSubmit={applyFilters} aria-label="Bộ lọc lịch sử hoàn tiền">
             <label className="grid gap-1 text-sm">
               Từ ngày
               <DatePicker
@@ -164,7 +171,8 @@ export function RefundHistoryPanel({
 
           <ManagementTable
             label="Danh sách khoản hoàn tiền"
-            headers={HEADERS}
+            headers={headers}
+            numericHeaders={['Số tiền hoàn']}
             busy={resource.status === 'loading'}
             footer={
               <ManagementPagination
@@ -175,10 +183,10 @@ export function RefundHistoryPanel({
             }
           >
             {resource.status === 'ready' && items.length > 0 ? (
-              items.map((item) => <RefundHistoryRow key={item.id} item={item} />)
+              items.map((item) => <RefundHistoryRow key={item.id} item={item} portal={portal} />)
             ) : (
               <ManagementTableState
-                columns={HEADERS.length}
+                columns={headers.length}
                 resource={resource}
                 unavailable="Chưa thể tải lịch sử hoàn tiền."
                 empty={hasActiveFilters
@@ -195,8 +203,26 @@ export function RefundHistoryPanel({
   )
 }
 
-function RefundHistoryRow({ item }: { item: RefundHistoryItemDto }) {
+function RefundHistoryRow({ item, portal }: { item: RefundHistoryItemDto; portal: RefundHistoryPanelProps['portal'] }) {
   const source = getEnumMeta(REFUND_SOURCE_META, item.sourceType)
+  if (portal === 'reception') {
+    return (
+      <tr className={managementRow}>
+        <td className={managementCell}>
+          <TableDetails label={item.sourceCode || source.label}>
+            <p>{source.label}</p>
+            {item.memberCode && <p>Mã học viên: {item.memberCode}</p>}
+            <p>Ghi chú: {item.note || '—'}</p>
+          </TableDetails>
+        </td>
+        <td className="whitespace-nowrap">{item.memberName ?? item.memberCode ?? '—'}</td>
+        <td className="whitespace-nowrap text-right">{formatVnd(item.amount)}</td>
+        <td className="whitespace-nowrap">{formatDateVn(item.transferDate)}</td>
+        <td className="max-w-52 wrap-anywhere">{item.referenceCode}</td>
+        <td>{item.recordedByName}</td>
+      </tr>
+    )
+  }
   return (
     <tr className={managementRow}>
       <td className={managementCell}>
@@ -221,7 +247,7 @@ function RefundHistoryRow({ item }: { item: RefundHistoryItemDto }) {
           <span className="text-text-muted">—</span>
         )}
       </td>
-      <td className={`${managementCell} whitespace-nowrap font-semibold tabular-nums text-rose-300`}>
+      <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-rose-300`}>
         {formatVnd(item.amount)}
       </td>
       <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(item.transferDate)}</td>

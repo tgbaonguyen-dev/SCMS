@@ -21,11 +21,8 @@ public sealed class BillingReviewController : ControllerBase
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<ReviewItemDto>>> GetList(
-        [FromQuery] string? type, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
-        => Ok(await _payments.GetReviewItemsAsync(type, page, pageSize, ct));
-
-    [HttpPost("{id:int}/resolve")]
-    public async Task<ActionResult<ResolveOrderDto>> Resolve(int id, [FromBody] ResolveOrderRequest request,
-        CancellationToken ct)
-        => Ok(await _payments.ResolveOrderAsync(id, request, ct));
+        [FromQuery] string? type, [FromQuery] string? keyword,
+        [FromQuery] string? sortBy, [FromQuery] string? sortDir,
+        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+        => Ok(await _payments.GetReviewItemsAsync(type, keyword, sortBy, sortDir, page, pageSize, ct));
 }

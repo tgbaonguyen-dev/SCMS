@@ -16,8 +16,9 @@ public interface ITrainingExtendedService
 
     Task<ClassReviewDto> CreateReviewAsync(int classId, CreateClassReviewRequest request, CancellationToken ct = default);
 
-    Task<PagedResult<ClassReviewDto>> GetReviewsAsync(int? classId, int? coachId, int? page, int? pageSize, CancellationToken ct = default);
+    Task<ReviewPageDto> GetReviewsAsync(int? classId, int? coachId, int? page, int? pageSize, CancellationToken ct = default);
 
+    Task<CoachReviewSummaryDto> GetCoachReviewSummaryAsync(int coachId, CancellationToken ct = default);
     Task<CoachReviewSummaryDto> GetMyCoachReviewSummaryAsync(int? classId, CancellationToken ct = default);
 
     Task<IReadOnlyList<BodyMeasurementDto>> GetBodyMeasurementsAsync(int memberId, DateOnly? fromDate, DateOnly? toDate, CancellationToken ct = default);

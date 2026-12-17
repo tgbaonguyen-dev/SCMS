@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, ListFilter, MapPin } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -61,7 +62,6 @@ import {
 } from '@/utils/date'
 
 export interface SessionTrainingWorkspacePageProps {
-  mode?: 'coach' | 'reception'
   initialClassId?: string
   /** Session to open first, when it belongs to the initial class. */
   initialSessionId?: string
@@ -180,7 +180,7 @@ function buildResultRows(
 }
 
 /**
- * Screen: C03 (Coach/Manager) & R09 (Receptionist on-behalf)
+ * Screen: C03 (Coach/Manager)
  * UC42, UC43, UC46 — Seamless 1-screen session workflow:
  * Attendance -> Session Results (1-5 + dynamic metrics) -> Send Homework/Message (C07 modal).
  */
@@ -198,40 +198,30 @@ function describeAttendanceSaveError(err: unknown, rows: ReadonlyArray<{ memberI
 }
 
 export function SessionTrainingWorkspacePage({
-  mode = 'coach',
   initialClassId,
   initialSessionId,
   onNavigate,
   onLoggedOut,
 }: SessionTrainingWorkspacePageProps) {
   const { session } = useAuth()
-  const { showToast } = useToast()
+  const { showToast, dismissToast } = useToast()
   const { hasPermission } = usePortalPermissionCheck()
 
   const role = session?.user.role ?? USER_ROLE.Coach
-  const isReceptionOnly = mode === 'reception' || role === USER_ROLE.Receptionist
   const isManager = role === USER_ROLE.Manager
-  /** FR-4.11: only the Coach with message.send may send class messages/homework. Manager/Receptionist keep attendance & results. */
-  const canSendMessage = role === USER_ROLE.Coach && !isReceptionOnly && hasPermission('message.send')
+  const canSendMessage = role === USER_ROLE.Coach && hasPermission('message.send')
   const canViewOwnReview = role === USER_ROLE.Coach && hasPermission('review.view_own')
   const viewerCoachId =
     role === USER_ROLE.Coach && session ? Number(session.user.id) : undefined
-  /**
-   * The workspace finds a class, its sessions and its roster through the class detail API. For a Receptionist that API
-   * needs class.roster_all; without it no class request is sent and the page says so instead of showing an empty list.
-   */
-  const canLoadClasses = role !== USER_ROLE.Receptionist || hasPermission('class.roster_all')
 
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
   const [selectedSessionId, setSelectedSessionId] = useState<string>('')
   const [activeStep, setActiveStep] = useState<SessionStepTab>('attendance')
 
-  // Weekly calendar picker state (defaults to calendar unless navigated with a specific class or in reception mode)
+  // Default to class-first quick picker so /coach/sessions doesn't duplicate the weekly calendar on /coach/schedule.
   const todayIso = useMemo(() => todayIsoVn(), [])
-  const [pickerView, setPickerView] = useState<PickerViewMode>(
-    initialClassId || mode === 'reception' ? 'quick' : 'calendar',
-  )
+  const [pickerView, setPickerView] = useState<PickerViewMode>('quick')
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
   const [weekStart, setWeekStart] = useState<string>(() => startOfWeekIso(todayIsoVn()))
   const [calendarClassFilter, setCalendarClassFilter] = useState<string>(initialClassId ?? '')
@@ -239,6 +229,12 @@ export function SessionTrainingWorkspacePage({
 
   // Step 1: Attendance state
   const [attendanceEditable, setAttendanceEditable] = useState(true)
+  const [dirtyAttendance, setDirtyAttendance] = useState(false)
+  const discardAttendance = useCallback(() => {
+    if (dirtyAttendance && !window.confirm('Điểm danh chưa lưu. Bỏ thay đổi và chuyển buổi?')) return false
+    setDirtyAttendance(false)
+    return true
+  }, [dirtyAttendance])
   const [attendanceRows, setAttendanceRows] = useState<AttendanceDraftRow[]>([])
   const [attendanceOverrideReason, setAttendanceOverrideReason] = useState('')
   /** Session whose attendance save is in flight (null = none). Scoped per session so it never blocks or labels another one. */
@@ -310,12 +306,6 @@ export function SessionTrainingWorkspacePage({
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      if (!canLoadClasses) {
-        setClasses([])
-        setIsLoading(false)
-        setErrorMsg('Tài khoản của bạn chưa được cấp quyền xem danh sách lớp và học viên nên chưa thể mở phiên điểm danh hộ.')
-        return
-      }
       setIsLoading(true)
       const coachId = role === USER_ROLE.Coach ? session?.user.id : undefined
       void listStaffClassesWithDetailsApi(coachId, controller.signal)
@@ -356,7 +346,7 @@ export function SessionTrainingWorkspacePage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [canLoadClasses, commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
+  }, [commitSelection, initialClassId, initialSessionId, role, session, viewerCoachId])
 
   useEffect(() => {
     attendanceRowsRef.current = attendanceRows
@@ -407,15 +397,11 @@ export function SessionTrainingWorkspacePage({
               : null,
         }))
 
-        let results: Awaited<ReturnType<typeof getSessionResultsApi>> | null = null
-        let messagesPage: Awaited<ReturnType<typeof getClassMessagesApi>> | null = null
-        if (!isReceptionOnly) {
-          ;[results, messagesPage] = await Promise.all([
-            getSessionResultsApi(requestedSessionId, signal),
-            getClassMessagesApi(selectedClassId, { page: 1, pageSize: 20 }, signal),
-          ])
-          if (!isCurrent()) return
-        }
+        const [results, messagesPage] = await Promise.all([
+          getSessionResultsApi(requestedSessionId, signal),
+          getClassMessagesApi(selectedClassId, { page: 1, pageSize: 20 }, signal),
+        ])
+        if (!isCurrent()) return
 
         // COMMIT: attendance, results, editability and the owning session id are applied together, only once the
         // complete dataset of THIS session is available. A partial/failed load never leaves rows behind.
@@ -426,21 +412,19 @@ export function SessionTrainingWorkspacePage({
         setAttendanceRows(attendance)
         attendanceRowsRef.current = attendance
         setConfirmIncomplete(false)
-        if (results && messagesPage) {
-          setResultsEditable(Boolean(results.isEditable))
-          const stored = Array.isArray(results.items) ? results.items : []
-          setResultRows((prev) => buildResultRows(attendance, stored, inheritDrafts ? prev : []))
-          setMessages(Array.isArray(messagesPage.items) ? messagesPage.items : [])
+        setResultsEditable(Boolean(results.isEditable))
+        const stored = Array.isArray(results.items) ? results.items : []
+        setResultRows((prev) => buildResultRows(attendance, stored, inheritDrafts ? prev : []))
+        setMessages(Array.isArray(messagesPage.items) ? messagesPage.items : [])
 
-          if (role === USER_ROLE.Coach) {
-            void getCoachReviewSummaryApi(selectedClassId, signal)
-              .then((summary) => {
-                if (!signal?.aborted) setReviewSummary(summary ?? null)
-              })
-              .catch(() => {
-                // ignore if no reviews yet
-              })
-          }
+        if (role === USER_ROLE.Coach) {
+          void getCoachReviewSummaryApi(selectedClassId, signal)
+            .then((summary) => {
+              if (!signal?.aborted) setReviewSummary(summary ?? null)
+            })
+            .catch(() => {
+              // ignore if no reviews yet
+            })
         }
         loadedSessionIdRef.current = requestedSessionId
         setLoadedSessionId(requestedSessionId)
@@ -452,7 +436,7 @@ export function SessionTrainingWorkspacePage({
         }
       }
     },
-    [isReceptionOnly, role, selectedClassId, selectedSessionId],
+    [role, selectedClassId, selectedSessionId],
   )
 
   useEffect(() => {
@@ -467,6 +451,7 @@ export function SessionTrainingWorkspacePage({
   }, [loadSessionData])
 
   const handleClassSelect = (nextClassId: string) => {
+    if (nextClassId === selectedClassId || !discardAttendance()) return
     setSelectedClassId(nextClassId)
     const cls = classes.find((c) => String(c.id) === nextClassId)
     const clsSessions = Array.isArray(cls?.sessions) ? cls.sessions : []
@@ -480,6 +465,7 @@ export function SessionTrainingWorkspacePage({
   }
 
   const handleSessionDropdownChange = (nextSessionId: string) => {
+    if (nextSessionId === selectedSessionId || !discardAttendance()) return
     selectSession(nextSessionId)
     const ses = selectedClassSessions.find((s) => String(s.id) === nextSessionId)
     const dateIso = toVnDateIso(ses?.startsAt)
@@ -488,13 +474,12 @@ export function SessionTrainingWorkspacePage({
 
   const handleCalendarSessionSelect = useCallback(
     (classId: number, sessionId: number) => {
+      if (latestSessionRef.current !== String(sessionId) && !discardAttendance()) return
       setSelectedClassId(String(classId))
       commitSelection(String(sessionId))
-      if (mode !== 'reception') {
-        setSessionModalOpen(true)
-      }
+      setSessionModalOpen(true)
     },
-    [commitSelection, mode],
+    [commitSelection, discardAttendance],
   )
 
   const calendarSessionItems = useMemo(() => {
@@ -594,6 +579,8 @@ export function SessionTrainingWorkspacePage({
     const rowsAtSubmit = markedRows
     const overrideAtSubmit = !attendanceEditable ? attendanceOverrideReason.trim() : undefined
     const sessionLabel = selectedSessionInfo ? `buổi #${selectedSessionInfo.seqNo}` : 'buổi học'
+    const toastId = `attendance-${sessionIdAtSubmit}`
+    dismissToast(toastId)
     setSavingAttendanceFor(sessionIdAtSubmit)
     setErrorMsg(null)
     setConfirmIncomplete(false)
@@ -604,11 +591,15 @@ export function SessionTrainingWorkspacePage({
       })
       showToast({
         variant: 'success',
+        id: toastId,
         title: 'Đã lưu điểm danh buổi học',
         description: `Đã ghi nhận điểm danh cho ${rowsAtSubmit.length} học viên (${sessionLabel}).`,
       })
       // Re-read the authoritative state; ignore it if the coach already switched sessions.
-      if (latestSessionRef.current === sessionIdAtSubmit) await loadSessionData()
+      if (latestSessionRef.current === sessionIdAtSubmit) {
+        setDirtyAttendance(false)
+        await loadSessionData()
+      }
     } catch (err) {
       // Draft rows stay as they are so the coach can retry without re-entering anything.
       if (latestSessionRef.current === sessionIdAtSubmit) {
@@ -639,6 +630,7 @@ export function SessionTrainingWorkspacePage({
   /** Only fills rows that are still unmarked; Absent/Late (or Present) choices already made are kept. */
   const handleMarkAllPresent = () => {
     if (!datasetIsCurrent() || !canSaveAttendance) return
+    setDirtyAttendance(true)
     setAttendanceRows((prev) =>
       prev.map((r) => (r.status === null ? { ...r, status: 'PRESENT' as const } : r)),
     )
@@ -734,7 +726,7 @@ export function SessionTrainingWorkspacePage({
     lockReason === 'NOT_SCHEDULED' ||
     lockReason === 'NOT_STARTED' ||
     lockReason === 'NOT_OWNED'
-  // Backend rule: Coach/Receptionist edit before the cutoff, Manager only after it (with a reason).
+  // Backend rule: Coach edit before the cutoff, Manager only after it (with a reason).
   /** Present members with a note/metrics but no score: they cannot be saved (the backend requires 1–5) and stay as drafts. */
   const unsavedDraftNames = resultRows
     .filter((r) => r.completionLevel === null && (r.notes.trim() || sanitizeMetrics(r.metrics).length > 0))
@@ -749,7 +741,7 @@ export function SessionTrainingWorkspacePage({
     selectedSessionWeekIso !== null &&
     (selectedSessionWeekIso < weekStart || selectedSessionWeekIso > weekEnd)
 
-  const showInlineWorkspace = pickerView === 'quick' || mode === 'reception'
+  const showInlineWorkspace = pickerView === 'quick'
   const sessionDialogTitle =
     selectedClass && selectedSessionInfo
       ? `${selectedClass.name} · Buổi #${selectedSessionInfo.seqNo}`
@@ -773,43 +765,40 @@ export function SessionTrainingWorkspacePage({
       >
         1. Điểm danh ({markedRows.length}/{attendanceRows.length})
       </button>
-      {!isReceptionOnly && (
-        <>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeStep === 'results'}
-            onClick={() => setActiveStep('results')}
-            className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-              activeStep === 'results'
-                ? 'bg-brand-orange text-text-inverse'
-                : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
-            }`}
-          >
-            2. Kết quả buổi ({resultRows.filter((r) => r.completionLevel !== null).length}/{resultRows.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeStep === 'messages'}
-            onClick={() => setActiveStep('messages')}
-            className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-              activeStep === 'messages'
-                ? 'bg-brand-orange text-text-inverse'
-                : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
-            }`}
-          >
-            3. Tin &amp; BTVN ({messages.length})
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeStep === 'results'}
+        data-testid="attendance-results-tab" disabled={dirtyAttendance}
+              onClick={() => setActiveStep('results')}
+        className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+          activeStep === 'results'
+            ? 'bg-brand-orange text-text-inverse'
+            : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+        }`}
+      >
+        2. Kết quả buổi ({resultRows.filter((r) => r.completionLevel !== null).length}/{resultRows.length})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeStep === 'messages'}
+        onClick={() => setActiveStep('messages')}
+        className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
+          activeStep === 'messages'
+            ? 'bg-brand-orange text-text-inverse'
+            : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
+        }`}
+      >
+        3. Tin &amp; BTVN ({messages.length})
+      </button>
     </div>
   )
 
   const stepPanelsNode: ReactNode = (
     <>
 
-      {/* STEP 1: ATTENDANCE (C03 / R09) */}
+      {/* STEP 1: ATTENDANCE (C03) */}
       {activeStep === 'attendance' && (
         <motion.section
           key="attendance"
@@ -828,21 +817,20 @@ export function SessionTrainingWorkspacePage({
                 role={lockMessage ? 'status' : undefined}
                 data-testid="session-lock-reason"
               >
-                {lockMessage ??
+                {!selectedSessionInfo ? 'Chọn buổi học để điểm danh.' : lockMessage ??
                   (isManager
                     ? 'Quản lý chỉ được chỉnh sửa sau hạn chốt điểm danh và kết quả.'
                     : 'Đang trong thời gian điểm danh hợp lệ.')}
               </p>
             </div>
-            {!isReceptionOnly && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setActiveStep('results')}
-              >
-                Tiếp sang Bước 2: Ghi kết quả →
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={dirtyAttendance}
+              onClick={() => { setActiveStep('results') }}
+            >
+              {dirtyAttendance ? 'Chưa thể ghi kết quả · Điểm danh chưa lưu' : 'Tiếp sang Bước 2: Ghi kết quả →'}
+            </Button>
           </div>
 
           {isLoading || (selectedSessionId !== '' && !datasetReady && !loadFailed) ? (
@@ -869,97 +857,102 @@ export function SessionTrainingWorkspacePage({
                   Đã đánh dấu {markedRows.length}/{attendanceRows.length} học viên
                   {unmarkedCount > 0 ? ` · ${unmarkedCount} học viên chưa điểm danh` : ''}
                 </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={!canSaveAttendance || unmarkedCount === 0}
-                  onClick={handleMarkAllPresent}
-                >
-                  {markedRows.length === 0 ? 'Tất cả có mặt' : `Số còn lại có mặt (${unmarkedCount})`}
-                </Button>
+                {canSaveAttendance && unmarkedCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    data-testid="mark-all-present" onClick={handleMarkAllPresent}
+                  >
+                    {markedRows.length === 0 ? 'Tất cả có mặt' : `Số còn lại có mặt (${unmarkedCount})`}
+                  </Button>
+                )}
               </div>
               <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
-                    <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
-                      <tr>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái điểm danh</th>
-                        {!isReceptionOnly && (
-                          <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Hồ sơ</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {attendanceRows.map((row, idx) => (
-                        <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3">
-                              <AttendanceMemberAvatar name={row.memberName} avatarUrl={row.avatarUrl} />
-                              <div className="min-w-0">
-                                <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
-                                <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
-                                {(
-                                  [
-                                    { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
-                                    { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
-                                    { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
-                                  ] as const
-                                ).map((opt) => (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    disabled={!canSaveAttendance}
-                                    aria-pressed={row.status === opt.id}
-                                    onClick={() => {
-                                      setAttendanceRows((prev) =>
-                                        prev.map((r, i) => (i === idx ? { ...r, status: opt.id } : r)),
-                                      )
-                                    }}
-                                    className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
-                                      row.status === opt.id
-                                        ? opt.activeCls
-                                        : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
-                                    }`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                ))}
-                              </div>
-                              {row.status === null && (
-                                <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-                                  Chưa điểm danh
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          {!isReceptionOnly && (
-                            <td className="whitespace-nowrap px-4 py-3 text-right">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() =>
-                                  onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
-                                    classId: selectedClassId,
-                                    memberId: String(row.memberId),
-                                  })
-                                }
-                              >
-                                Hồ sơ HV
-                              </Button>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedRows key={selectedSessionId} rows={attendanceRows}>
+                  {(pageRows) => (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-sans text-[13px]">
+                        <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
+                          <tr>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái điểm danh</th>
+                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Hồ sơ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {pageRows.map((row) => (
+                            <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                  <AttendanceMemberAvatar name={row.memberName} avatarUrl={row.avatarUrl} />
+                                  <div className="min-w-0">
+                                    <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
+                                    <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  {canSaveAttendance ? (
+                                    <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
+                                      {(
+                                        [
+                                          { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
+                                          { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
+                                          { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
+                                        ] as const
+                                      ).map((opt) => (
+                                        <button
+                                          key={opt.id}
+                                          type="button"
+                                          aria-pressed={row.status === opt.id}
+                                          onClick={() => {
+                                            setDirtyAttendance(true)
+                                            setAttendanceRows((prev) =>
+                                              prev.map((r) => (r.memberId === row.memberId ? { ...r, status: opt.id } : r)),
+                                            )
+                                          }}
+                                          className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                                            row.status === opt.id
+                                              ? opt.activeCls
+                                              : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+                                          }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span>{row.status ? { PRESENT: 'Có mặt', LATE: 'Đi trễ', ABSENT: 'Vắng' }[row.status] : 'Chưa điểm danh'}</span>
+                                  )}
+                                  {row.status === null && (
+                                    <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                                      Chưa điểm danh
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  onClick={() =>
+                                    onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
+                                      classId: selectedClassId,
+                                      memberId: String(row.memberId),
+                                    })
+                                  }
+                                >
+                                  Hồ sơ HV
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedRows>
               </div>
             </div>
           )}
@@ -1024,7 +1017,7 @@ export function SessionTrainingWorkspacePage({
       )}
 
       {/* STEP 2: SESSION RESULTS (C03 — Completion 1-5 + Dynamic Metrics) */}
-      {!isReceptionOnly && activeStep === 'results' && (
+      {activeStep === 'results' && (
         <motion.section
           key="results"
           initial={{ opacity: 0, y: 6 }}
@@ -1079,207 +1072,211 @@ export function SessionTrainingWorkspacePage({
               Chưa có học viên có mặt hoặc đi trễ trong buổi này. Hãy lưu điểm danh ở Bước 1 trước.
             </p>
           ) : (
-            <div className="flex flex-col gap-3.5">
-              {resultRows.map((row, rowIdx) => (
-                <div
-                  key={row.memberId}
-                  className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-[#121318]/90 p-4 transition-colors hover:border-white/[0.12]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <strong className="font-sans text-[15px] text-text-primary">
-                        {row.memberName}
-                      </strong>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() =>
-                          onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
-                            classId: selectedClassId,
-                            memberId: String(row.memberId),
-                          })
-                        }
-                      >
-                        Xem hồ sơ học viên
-                      </Button>
-                    </div>
+            <PaginatedRows key={selectedSessionId} rows={resultRows}>
+              {(pageRows) => (
+                <div className="flex flex-col gap-3.5">
+                  {pageRows.map((row) => (
+                    <div
+                      key={row.memberId}
+                      className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-[#121318]/90 p-4 transition-colors hover:border-white/[0.12]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <strong className="font-sans text-[15px] text-text-primary">
+                            {row.memberName}
+                          </strong>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() =>
+                              onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
+                                classId: selectedClassId,
+                                memberId: String(row.memberId),
+                              })
+                            }
+                          >
+                            Xem hồ sơ học viên
+                          </Button>
+                        </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-                        Mức hoàn thành:
-                      </span>
-                      {Array.from(
-                        { length: COMPLETION_LEVEL_MAX - COMPLETION_LEVEL_MIN + 1 },
-                        (_, i) => COMPLETION_LEVEL_MIN + i,
-                      ).map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          aria-pressed={row.completionLevel === lvl}
-                          aria-label={`Mức hoàn thành ${lvl} cho ${row.memberName}`}
-                          disabled={!canSaveResults}
-                          onClick={() =>
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx ? { ...r, completionLevel: lvl } : r,
-                              ),
-                            )
-                          }
-                          className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
-                            row.completionLevel === lvl
-                              ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                              : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
-                          }`}
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <input
-                    type="text"
-                    value={row.notes}
-                    disabled={!canSaveResults}
-                    placeholder="Nhận xét nhanh về buổi tập của học viên..."
-                    maxLength={RESULT_NOTES_MAX}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setResultRows((prev) =>
-                        prev.map((r, i) => (i === rowIdx ? { ...r, notes: val } : r)),
-                      )
-                    }}
-                    className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
-                  />
-
-                  {/* Dynamic metrics */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-text-muted">
-                        Chỉ số buổi tập ({row.metrics.length})
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!canSaveResults || row.metrics.length >= METRICS_PER_MEMBER_MAX}
-                        onClick={() =>
-                          setResultRows((prev) =>
-                            prev.map((r, i) =>
-                              i === rowIdx
-                                ? {
-                                    ...r,
-                                    metrics: [...r.metrics, { name: '', value: '', unit: '' }],
-                                  }
-                                : r,
-                            ),
-                          )
-                        }
-                        className="cursor-pointer font-sans text-[12px] font-semibold text-[#ff7a00] hover:underline disabled:opacity-50"
-                      >
-                        + Thêm chỉ số
-                      </button>
-                    </div>
-
-                    {row.metrics.map((metric, mIdx) => (
-                      <div key={mIdx} className="grid grid-cols-12 gap-2">
-                        <input
-                          type="text"
-                          placeholder="Tên chỉ số (VD: Plank)"
-                          maxLength={METRIC_NAME_MAX}
-                          aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
-                          value={metric.name}
-                          disabled={!canSaveResults}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? {
-                                      ...r,
-                                      metrics: r.metrics.map((m, j) =>
-                                        j === mIdx ? { ...m, name: val } : m,
-                                      ),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }}
-                          className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Giá trị (VD: 90)"
-                          inputMode="decimal"
-                          aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
-                          value={metric.value}
-                          disabled={!canSaveResults}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? {
-                                      ...r,
-                                      metrics: r.metrics.map((m, j) =>
-                                        j === mIdx ? { ...m, value: val } : m,
-                                      ),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }}
-                          className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-mono text-[12px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Đơn vị (VD: giây)"
-                          maxLength={METRIC_UNIT_MAX}
-                          aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
-                          value={metric.unit ?? ''}
-                          disabled={!canSaveResults}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? {
-                                      ...r,
-                                      metrics: r.metrics.map((m, j) =>
-                                        j === mIdx ? { ...m, unit: val } : m,
-                                      ),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }}
-                          className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          disabled={!canSaveResults}
-                          onClick={() =>
-                            setResultRows((prev) =>
-                              prev.map((r, i) =>
-                                i === rowIdx
-                                  ? { ...r, metrics: r.metrics.filter((_, j) => j !== mIdx) }
-                                  : r,
-                              ),
-                            )
-                          }
-                          className="col-span-1 cursor-pointer rounded-md border border-rose-500/30 bg-[#0b0d12] text-[12px] text-rose-400 transition-colors hover:bg-rose-500/10"
-                        >
-                          ×
-                        </button>
-                        {metricErrors[row.memberId]?.[mIdx] && (
-                          <p role="alert" className="col-span-12 font-sans text-[12px] text-status-danger">
-                            {metricErrors[row.memberId][mIdx]}
-                          </p>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                            Mức hoàn thành:
+                          </span>
+                          {Array.from(
+                            { length: COMPLETION_LEVEL_MAX - COMPLETION_LEVEL_MIN + 1 },
+                            (_, i) => COMPLETION_LEVEL_MIN + i,
+                          ).map((lvl) => (
+                            <button
+                              key={lvl}
+                              type="button"
+                              aria-pressed={row.completionLevel === lvl}
+                              aria-label={`Mức hoàn thành ${lvl} cho ${row.memberName}`}
+                              disabled={!canSaveResults}
+                              onClick={() =>
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId ? { ...r, completionLevel: lvl } : r,
+                                  ),
+                                )
+                              }
+                              className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
+                                row.completionLevel === lvl
+                                  ? 'border-brand-orange bg-brand-orange text-text-inverse'
+                                  : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
+                              }`}
+                            >
+                              {lvl}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    ))}
-                  </div>
+
+                      <input
+                        type="text"
+                        value={row.notes}
+                        disabled={!canSaveResults}
+                        placeholder="Nhận xét nhanh về buổi tập của học viên..."
+                        maxLength={RESULT_NOTES_MAX}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setResultRows((prev) =>
+                            prev.map((r) => (r.memberId === row.memberId ? { ...r, notes: val } : r)),
+                          )
+                        }}
+                        className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
+                      />
+
+                      {/* Dynamic metrics */}
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-text-muted">
+                            Chỉ số buổi tập ({row.metrics.length})
+                          </span>
+                          {canSaveResults && <button
+                            type="button"
+                            disabled={row.metrics.length >= METRICS_PER_MEMBER_MAX}
+                            onClick={() =>
+                              setResultRows((prev) =>
+                                prev.map((r) =>
+                                  r.memberId === row.memberId
+                                    ? {
+                                        ...r,
+                                        metrics: [...r.metrics, { name: '', value: '', unit: '' }],
+                                      }
+                                    : r,
+                                ),
+                              )
+                            }
+                            className="cursor-pointer font-sans text-[12px] font-semibold text-[#ff7a00] hover:underline disabled:opacity-50"
+                          >
+                            + Thêm chỉ số
+                          </button>}
+                        </div>
+
+                        {row.metrics.map((metric, mIdx) => (
+                          <div key={mIdx} className="grid grid-cols-12 gap-2">
+                            <input
+                              type="text"
+                              placeholder="Tên chỉ số (VD: Plank)"
+                              maxLength={METRIC_NAME_MAX}
+                              aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
+                              value={metric.name}
+                              disabled={!canSaveResults}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? {
+                                          ...r,
+                                          metrics: r.metrics.map((m, j) =>
+                                            j === mIdx ? { ...m, name: val } : m,
+                                          ),
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }}
+                              className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Giá trị (VD: 90)"
+                              inputMode="decimal"
+                              aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
+                              value={metric.value}
+                              disabled={!canSaveResults}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? {
+                                          ...r,
+                                          metrics: r.metrics.map((m, j) =>
+                                            j === mIdx ? { ...m, value: val } : m,
+                                          ),
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }}
+                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-mono text-[12px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Đơn vị (VD: giây)"
+                              maxLength={METRIC_UNIT_MAX}
+                              aria-invalid={Boolean(metricErrors[row.memberId]?.[mIdx])}
+                              value={metric.unit ?? ''}
+                              disabled={!canSaveResults}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? {
+                                          ...r,
+                                          metrics: r.metrics.map((m, j) =>
+                                            j === mIdx ? { ...m, unit: val } : m,
+                                          ),
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }}
+                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                            />
+                            {canSaveResults && <button
+                              type="button"
+                              disabled={!canSaveResults}
+                              onClick={() =>
+                                setResultRows((prev) =>
+                                  prev.map((r) =>
+                                    r.memberId === row.memberId
+                                      ? { ...r, metrics: r.metrics.filter((_, j) => j !== mIdx) }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="col-span-1 cursor-pointer rounded-md border border-rose-500/30 bg-[#0b0d12] text-[12px] text-rose-400 transition-colors hover:bg-rose-500/10"
+                            >
+                              ×
+                            </button>}
+                            {metricErrors[row.memberId]?.[mIdx] && (
+                              <p role="alert" className="col-span-12 font-sans text-[12px] text-status-danger">
+                                {metricErrors[row.memberId][mIdx]}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </PaginatedRows>
           )}
 
           {unsavedDraftNames.length > 0 && (
@@ -1338,7 +1335,7 @@ export function SessionTrainingWorkspacePage({
       )}
 
       {/* STEP 3: MESSAGES & HOMEWORK (C07) */}
-      {!isReceptionOnly && activeStep === 'messages' && (
+      {activeStep === 'messages' && (
         <motion.section
           key="messages"
           initial={{ opacity: 0, y: 6 }}
@@ -1403,8 +1400,9 @@ export function SessionTrainingWorkspacePage({
                     {msg.content}
                   </p>
                   <p className="font-sans text-[11px] text-text-muted">
-                    {msg.isClassWide ? 'Gửi cả lớp' : 'Gửi riêng học viên'}
-                    {msg.dueDate ? ` · Hạn nộp: ${formatDateVn(msg.dueDate)}` : ''}
+                    {msg.isClassWide ? 'Gửi cả lớp' : 'Gửi riêng ' + msg.recipientNames.join(', ')}
+                    {' · Đã đọc '}{msg.readCount}/{msg.totalRecipients}
+                    {msg.dueDate ? ` · Hạn hoàn thành: ${formatDateVn(msg.dueDate)}` : ''}
                     {msg.sendEmail ? ' · Có gửi kèm email' : ''}
                   </p>
                 </li>
@@ -1553,7 +1551,7 @@ export function SessionTrainingWorkspacePage({
         )}
       </section>
 
-      {/* Inline Selected-Session Header Bar + Quick Selectors + 3-Step Tabs (Quick / Reception mode) */}
+      {/* Inline Selected-Session Header Bar + Quick Selectors + 3-Step Tabs (Quick mode) */}
       {showInlineWorkspace && (
         <div id="session-workspace-anchor" className="scroll-mt-4">
           <section className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
@@ -1734,6 +1732,7 @@ export function SessionTrainingWorkspacePage({
         <SendClassMessageModal
           classId={selectedClass.id}
           className={selectedClass.name}
+          classStatus={selectedClass.status}
           roster={selectedClassRoster}
           onClose={() => setIsMessageModalOpen(false)}
           onSent={(sent) => setMessages((prev) => [sent, ...prev])}
@@ -1742,23 +1741,32 @@ export function SessionTrainingWorkspacePage({
     </div>
   )
 
-  if (role === USER_ROLE.Coach && !isReceptionOnly) {
+  if (role === USER_ROLE.Coach) {
     return (
       <CoachPortalLayout
-        activeNav="sessions"
+        activeNav="schedule"
         title="Điểm Danh & Kết Quả"
         onNavigate={onNavigate}
         onLoggedOut={onLoggedOut}
         headerAction={
-          canSendMessage && selectedClass ? (
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
-              variant="primary"
-              onClick={() => openMessageModal()}
+              variant="secondary"
+              onClick={() => onNavigate('/coach/schedule')}
             >
-              + GỬI BTVN / TIN NHẮN
+              ← Lịch dạy
             </Button>
-          ) : undefined
+            {canSendMessage && selectedClass && (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => openMessageModal()}
+              >
+                + GỬI BTVN / TIN NHẮN
+              </Button>
+            )}
+          </div>
         }
       >
         {workspaceContent}
@@ -1770,7 +1778,7 @@ export function SessionTrainingWorkspacePage({
     <>
       <div className="mb-5 flex flex-col gap-1.5 border-b border-white/[0.08] pb-4">
         <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
-          {isReceptionOnly ? 'Điểm Danh Hộ Buổi Học' : 'Điểm Danh & Kết Quả'}
+          Điểm Danh &amp; Kết Quả
         </h1>
       </div>
       {workspaceContent}

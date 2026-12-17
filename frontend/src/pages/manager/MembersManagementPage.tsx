@@ -38,24 +38,21 @@ import { Select } from '@/components/ui/Select'
 
 const membershipFilters = [
   { value: '', label: 'Tất cả gói' },
-  { value: 'ACTIVE', label: 'Còn gói' },
-  { value: 'PENDING_START', label: 'Chờ hiệu lực' },
-  { value: 'EXPIRED', label: 'Hết gói' },
+  { value: 'ACTIVE', label: 'Đang sử dụng' },
+  { value: 'EXPIRED', label: 'Đã hết hạn' },
   { value: 'NONE', label: 'Chưa có gói' },
 ]
 
 const initialFilters: MemberFilters = { search: '', membershipStatus: '', status: '', page: 1 }
-const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Lớp đang học', 'Sức khỏe & PAR-Q+', 'Trạng thái', 'Thao tác']
+const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Lớp đang học', 'Trạng thái', 'Thao tác']
 
 async function loadDirectory(filters: MemberFilters, signal: AbortSignal) {
   const data = await listManagedMembers(filters, signal)
   return { ...data, items: data.items.map(member => ({
     ...member,
     phone: member.phone ?? undefined,
-    membership: [
-      getEnumMeta(MEMBERSHIP_STATUS_META, member.membershipStatus, 'Chưa có gói').label,
-      member.membershipEndDate && formatDateVn(member.membershipEndDate),
-    ].filter(Boolean).join(' · '),
+    membership: getEnumMeta(MEMBERSHIP_STATUS_META, member.membershipStatus, 'Chưa có gói').label,
+    membershipExpiry: member.membershipEndDate ? formatDateVn(member.membershipEndDate) : undefined,
     classNames: member.activeClassCount == null ? undefined : String(member.activeClassCount),
   })) }
 }
@@ -83,7 +80,8 @@ export function MembersManagementPage({
   const load = useCallback((signal: AbortSignal) => loadMembers(filters, signal), [loadMembers, filters])
   const directory = useManagementQuery(load)
   const classes = useManagementQuery(listMemberClassOptions, { auxiliary: true })
-  const data = directory.resource.status === 'ready' ? directory.resource.data : undefined
+  const searchChanged = search.trim() !== filters.search
+  const data = !searchChanged && directory.resource.status === 'ready' ? directory.resource.data : undefined
   const options = classes.resource.status === 'ready' ? classes.resource.data : undefined
 
   const canLockMember = hasPermission('member.lock')
@@ -176,15 +174,15 @@ export function MembersManagementPage({
         footer={<ManagementPagination page={filters.page} totalCount={data?.totalCount} onPage={(page) => setFilters((previous) => ({ ...previous, page }))} />}
       >
         {data?.items.length ? data.items.map((member) => (
-          <tr key={member.id} className={managementRow}>
+          <tr key={member.id} data-testid={`member-${member.id}`} className={managementRow}>
             <td className={`${managementCell} whitespace-nowrap`}>
               <span className="block font-semibold text-text-primary">{member.fullName}</span>
               <span className="block text-xs tabular-nums text-text-muted">{member.memberCode}{member.phone && ` · ${member.phone}`}</span>
             </td>
             <td className={`${managementCell} whitespace-nowrap`}>{member.email}</td>
-            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membershipExpiry ?? '—'}</td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.classNames || '—'}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>—</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={member.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>
               <TableActionGroup>
@@ -222,8 +220,8 @@ export function MembersManagementPage({
             columns={columns.length}
             resource={directory.resource}
             unavailable="Danh sách thành viên chưa khả dụng."
-            empty="Không có thành viên phù hợp với bộ lọc."
-            onClear={clearFilters}
+            empty={searchChanged ? 'Nhấn Tìm để xem kết quả mới.' : 'Không có thành viên phù hợp với bộ lọc.'}
+
             onRetry={directory.retry}
           />
         )}

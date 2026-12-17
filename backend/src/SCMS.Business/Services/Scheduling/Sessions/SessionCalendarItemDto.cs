@@ -1,4 +1,5 @@
 using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Services.Scheduling.Sessions;
 
@@ -9,6 +10,8 @@ public class SessionCalendarItemDto
     public string ClassName { get; init; } = string.Empty;
     public string CourseName { get; init; } = string.Empty;
     public string SportName { get; init; } = string.Empty;
+    public string SessionType { get; init; } = SessionTypes.Regular;
+    public int? MakeupForSessionId { get; init; }
     public short SeqNo { get; init; }
     public DateTime StartsAt { get; init; }
     public DateTime EndsAt { get; init; }
@@ -30,6 +33,8 @@ public class SessionCalendarItemDto
             CourseName = s.Class?.Course?.Name ?? string.Empty,
             SportName = s.Class?.Course?.Sport?.Name ?? string.Empty,
             SeqNo = s.SeqNo,
+            SessionType = s.SessionType,
+            MakeupForSessionId = s.MakeupForSessionId,
             StartsAt = s.StartsAt,
             EndsAt = s.EndsAt,
             RoomId = s.RoomId,

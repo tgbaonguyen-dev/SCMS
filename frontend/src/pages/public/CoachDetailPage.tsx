@@ -138,16 +138,13 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
 
               <div className="flex flex-1 flex-col gap-[10px]">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="whitespace-nowrap font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
-                    {coach.indexTag}
-                  </span>
                   {showRating ? (
                     <span className="whitespace-nowrap rounded-[3px] border border-brand-orange/40 bg-brand-orange/15 px-3 py-1 font-sans text-[12px] font-semibold text-brand-orange">
                       ★ {coach.avgRating?.toFixed(1)} / 5.0 ({coach.reviewCount} lượt đánh giá ẩn danh)
                     </span>
                   ) : (
                     <span className="whitespace-nowrap rounded-[3px] border border-border-subtle bg-bg-surface px-3 py-1 font-sans text-[12px] text-text-muted">
-                      Điểm đánh giá ẩn đến khi đủ 3 lượt
+                      Chưa đủ đánh giá để hiển thị điểm
                     </span>
                   )}
                 </div>
@@ -198,7 +195,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
           {coachOpenClasses.length === 0 ? (
             <div className="rounded-[4px] border border-border-divider bg-[#0d0d0d] p-[28px]">
               <p className="font-sans text-[14px] text-text-secondary">
-                Hiện huấn luyện viên chưa có lớp mở đăng ký mới trong tuần này. Bạn có thể xem các
+                Hiện huấn luyện viên chưa có lớp mở đăng ký mới. Bạn có thể xem các
                 lớp đang mở khác của trung tâm.
               </p>
             </div>

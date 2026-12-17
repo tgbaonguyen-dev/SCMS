@@ -12,6 +12,7 @@ public class UpdateHolidayClosureRequestValidator : AbstractValidator<UpdateHoli
             .MaximumLength(150).WithMessage("Tên ngày nghỉ lễ không được vượt quá 150 ký tự.");
 
         RuleFor(x => x.StartDate)
+            .Must(d => d >= ScheduleTimeHelper.TodayVietnam()).WithMessage("Ngày bắt đầu nghỉ không được ở quá khứ.")
             .Must(d => d >= ScheduleTimeHelper.MinSupportedDate && d <= ScheduleTimeHelper.MaxSupportedDate)
             .WithMessage("Ngày bắt đầu không hợp lệ.");
 

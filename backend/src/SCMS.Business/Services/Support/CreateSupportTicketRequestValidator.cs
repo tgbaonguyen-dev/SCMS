@@ -21,13 +21,15 @@ public class CreateSupportTicketRequestValidator : AbstractValidator<CreateSuppo
             .MaximumLength(2000).WithMessage("Nội dung không được vượt quá 2.000 ký tự.");
 
         RuleFor(x => x.RoomId)
-            .NotNull().GreaterThan(0)
+            .NotNull().WithMessage("Vui lòng chọn phòng.")
+            .GreaterThan(0)
             .WithMessage("Phiếu báo hỏng cơ sở vật chất (FACILITY) bắt buộc chọn phòng.")
             .When(x => !string.IsNullOrWhiteSpace(x.Category) &&
                        x.Category.Trim().Equals(TicketCategories.Facility, StringComparison.OrdinalIgnoreCase));
 
         RuleFor(x => x.EquipmentId)
-            .NotNull().GreaterThan(0)
+            .NotNull().WithMessage("Vui lòng chọn thiết bị.")
+            .GreaterThan(0)
             .WithMessage("Phiếu báo hỏng cơ sở vật chất (FACILITY) bắt buộc chọn thiết bị.")
             .When(x => !string.IsNullOrWhiteSpace(x.Category) &&
                        x.Category.Trim().Equals(TicketCategories.Facility, StringComparison.OrdinalIgnoreCase));

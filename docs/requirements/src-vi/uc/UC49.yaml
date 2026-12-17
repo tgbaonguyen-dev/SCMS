@@ -23,10 +23,10 @@ main:
     system: Dịch vụ AI trả danh sách bài tập, mỗi bài gồm tên, số hiệp hoặc thời lượng, mức độ, lý do gợi ý, nhãn đối tượng phù hợp (`targetAudience`), giải thích mức độ phù hợp (`suitabilityReason`) và nguồn giáo trình (`sourceReference`).
   - actor: ""
     system: Kiểm tra kết quả đúng cấu trúc, lưu kết quả, chuyển trạng thái Xong, ghi nhật ký `AI_RECOMMENDATION_CREATED` (không PII) và gửi thông báo "Gợi ý bài tập đã xong" cho Huấn luyện viên qua ứng dụng.
-  - actor: Mở kết quả, xem từng bài (kèm nút giải thích đối tượng phù hợp), sửa hoặc bỏ bài không phù hợp, rồi chọn "Đưa vào kế hoạch".
-    system: Kiểm tra còn ít nhất một bài được giữ lại. Lưu danh sách bài đã duyệt vào lần gợi ý.
-  - actor: ""
-    system: Tạo kế hoạch mới hoặc cập nhật kế hoạch đích của lớp/học viên (tạo phiên bản mới lưu lịch sử theo UC44) với các bài tập đã duyệt, ghi nhật ký `AI_RECOMMENDATION_APPLIED`. Huấn luyện viên xác nhận và lưu kế hoạch.
+  - actor: Mở kết quả, xem từng bài (kèm nút giải thích đối tượng phù hợp), sửa hoặc bỏ bài không phù hợp, chọn kế hoạch đích (tạo mới hoặc cập nhật kế hoạch sẵn có), nhập/xác nhận tiêu đề và ngày hiệu lực (từ ngày, đến ngày theo UC44) rồi chọn "Đưa vào kế hoạch".
+    system: Kiểm tra còn ít nhất một bài được giữ lại và thông tin kế hoạch (gồm ngày kết thúc bắt buộc) hợp lệ.
+  - actor: Chọn "Xác nhận áp dụng".
+    system: Định dạng các bài đã chọn thành nội dung kế hoạch, tạo kế hoạch mới hoặc phiên bản mới cho kế hoạch đích (lưu lịch sử theo UC44), cập nhật mã kế hoạch và thời điểm áp dụng lên bản ghi lần gợi ý, rồi ghi nhật ký `AI_RECOMMENDATION_APPLIED`. Báo "Đã áp dụng gợi ý vào kế hoạch".
 alt:
   - from: 3
     actor: ""
@@ -72,3 +72,4 @@ data:
   - [Số hiệp hoặc thời lượng, Trong kết quả AI trả về, Có, Tối đa 50 ký tự, 4 hiệp]
   - [Mức độ, Trong kết quả AI trả về, Có, "Dễ, Trung bình hoặc Khó", Trung bình]
   - [Đối tượng & Giải thích phù hợp, Trong kết quả AI trả về, Không, "`targetAudience`, `suitabilityReason`, `sourceReference`", "Cơ bản · Ca tối — Giảm tải khớp gối"]
+  - [Ngày hiệu lực (từ – đến), "Áp dụng khi đưa vào kế hoạch (UC44)", "Có (khi tạo mới; cập nhật lấy ngày hiện có hoặc nhập lại)", "dd/mm/yyyy, Đến ngày bắt buộc và không trước Từ ngày", "01/12/2026 – 31/12/2026"]

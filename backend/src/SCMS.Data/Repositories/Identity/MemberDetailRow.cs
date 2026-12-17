@@ -1,6 +1,6 @@
 namespace SCMS.Data.Repositories.Identity;
 
-public sealed record MemberActiveClassRow(int Id, string Name);
+public sealed record MemberActiveClassRow(int Id, string Name, int EnrollmentId, DateTime? FirstStart, bool PaidClass);
 
 public sealed record MemberDetailRow(
     int Id,

@@ -53,6 +53,7 @@ export interface BackendPublicClassDto {
   seatsLeft: number
   seatBadge: 'AVAILABLE' | 'ALMOST_FULL' | 'FULL' | string
   price: number
+  refundDeadline?: string | null
   startDate: string
   endDate: string
   daysOfWeek: number[]
@@ -64,6 +65,8 @@ export interface BackendPublicClassDto {
 
 /** Matches MemberScheduleSessionDto */
 export interface BackendMemberScheduleSessionDto {
+  recognizedAmount?: number | null
+  classStatus?: string
   sessionId: number
   classId: number
   className: string
@@ -76,10 +79,12 @@ export interface BackendMemberScheduleSessionDto {
   status: string
   enrollmentId?: number | null
   canCancel: boolean
+  refundDeadline?: string | null
 }
 
 /** Matches MemberPendingOrderDto */
 export interface BackendMemberPendingOrderDto {
+  enrollmentId?: number | null
   orderId: number
   orderCode: string
   orderType: string
@@ -242,7 +247,7 @@ export function mapPublicClassDtoToUi(dto: BackendPublicClassDto): OpenClassItem
       ? [{ label: 'Đề cương khóa học', content: dto.syllabus }]
       : []
 
-  const previewSessions = (dto.sessions ?? []).slice(0, 6).map((s, idx) => {
+  const previewSessions = (dto.sessions ?? []).map((s, idx) => {
     const dateIso = extractIsoDate(s.startsAt)
     const isoDay = getIsoDayOfWeek(dateIso)
     return {
@@ -264,6 +269,7 @@ export function mapPublicClassDtoToUi(dto: BackendPublicClassDto): OpenClassItem
     level: normalizeClassLevel(dto.level),
     totalSessions: dto.sessions?.length ?? 0,
     priceVnd: dto.price,
+    refundDeadline: dto.refundDeadline,
     capacity,
     enrolledCount,
     seatBadge: dto.seatBadge,
@@ -275,12 +281,12 @@ export function mapPublicClassDtoToUi(dto: BackendPublicClassDto): OpenClassItem
     roomName: dto.roomName || 'Phòng tập Kinetra',
     roomLocation: 'Kinetra Sports Center',
     roomCapacity: undefined,
-    roomEquipmentSummary: 'Trang thiết bị tiêu chuẩn theo bộ môn',
+    roomEquipmentSummary: '',
     coachId: dto.coachId ? String(dto.coachId) : undefined,
     coachName: dto.coachName || 'Huấn luyện viên Kinetra',
     coachRating: null,
     coachReviewCount: 0,
-    coachBio: 'Huấn luyện viên chuyên môn tại Kinetra Sports Center',
+    coachBio: '',
     outcome:
       dto.learningOutcomes || 'Hoàn thiện kỹ thuật nền tảng và nâng cao thể lực theo giáo trình.',
     syllabus,
@@ -345,14 +351,16 @@ export function deriveEnrollmentsFromSessions(
     results.push({
       id: enrollmentKey,
       classId: String(first.classId),
+      classStatus: first.classStatus,
       className: first.className,
       sportName: first.sportName,
       coachName: first.coachName,
       roomName: first.roomName,
       scheduleRuleLabel: formatDaysLabel(uniqueDays, startTime, endTime),
       startDateIso,
-      pricePaidVnd: 0,
+      pricePaidVnd: first.recognizedAmount ?? 0,
       hasStarted: !first.canCancel,
+      refundDeadline: first.refundDeadline,
       status: 'Enrolled',
     })
   }
@@ -370,6 +378,7 @@ export function mapPendingOrderDtoToUi(dto: BackendMemberPendingOrderDto): Payme
 
   return {
     id: String(dto.orderId),
+    enrollmentId: dto.enrollmentId?.toString(),
     orderCode: dto.orderCode,
     transferContent: dto.orderCode,
     orderType,

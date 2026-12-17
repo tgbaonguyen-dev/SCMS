@@ -19,6 +19,25 @@ public class SessionsController : ControllerBase
         _sessionService = sessionService;
     }
 
+    [HttpPost]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<SessionCalendarItemDto>> Create(
+        [FromBody] CreateSessionRequest request, CancellationToken ct)
+    {
+        return Ok(await _sessionService.CreateAsync(request, ct));
+    }
+
+    [HttpGet("shared-classes")]
+    [Authorize(Roles = RoleCodes.Manager)]
+    public async Task<ActionResult<List<int>>> GetSharedClasses([FromQuery] int classId, CancellationToken ct)
+    {
+        if (classId <= 0)
+        {
+            return BadRequest("Cần mã lớp hợp lệ để đối chiếu lịch học viên.");
+        }
+        return Ok(await _sessionService.GetSharedClassIdsAsync(classId, ct));
+    }
+
     [HttpGet]
     [Authorize(Roles = RoleCodes.Manager + "," + RoleCodes.Coach + "," + RoleCodes.Receptionist)]
     public async Task<ActionResult<IReadOnlyList<SessionCalendarItemDto>>> GetCalendar(

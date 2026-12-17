@@ -68,13 +68,13 @@ public class ClosureServiceTests
             StartsAt = closureStart,
             EndsAt = closureEnd,
             Reason = "Bảo trì điều hòa",
-            SessionActions = [new SessionClosureActionInput { SessionId = 50, Action = "CANCEL" }]
+            SessionActions = [new SessionClosureActionInput { SessionId = 50, Action = "CANCEL", Reason = "Bảo trì điều hòa" }]
         });
 
         Assert.Equal(ClosureStatuses.Active, dto.Status);
         Assert.Equal(SessionStatuses.Cancelled, session.Status);
         Assert.Equal(2, closureRepo.Notifications.Count); // 1 member + 1 coach
-        Assert.Equal(2, uow.SaveCalls);
+        Assert.Equal(3, uow.SaveCalls);
     }
 
     [Fact]
@@ -91,6 +91,7 @@ public class ClosureServiceTests
         {
             Id = 11,
             Name = "Bơi T2-4-6",
+            Course = new Course { SportId = 1 },
             DaysOfWeek = [1, 3, 5],
             StartTime = new TimeOnly(8, 0),
             EndTime = new TimeOnly(9, 0),
@@ -120,7 +121,7 @@ public class ClosureServiceTests
         var service = new HolidayClosureService(
             holidayRepo,
             roomClosureRepo,
-            new FakeRoomRepo(),
+            new FakeRoomRepo { Room = new Room { Id = 1, Status = ActiveStatuses.Active, Capacity = 20, Sports = [new Sport { Id = 1 }] } },
             new FakeClassRepo(),
             uow,
             new FakeCurrentUser(),
@@ -141,7 +142,7 @@ public class ClosureServiceTests
         // Next Mon/Wed/Fri after Friday is the following Monday (UTC+7 08:00 -> UTC 01:00)
         Assert.Equal(nextMonday, cls.EndDate);
         Assert.Equal(nextMonday.ToDateTime(new TimeOnly(1, 0), DateTimeKind.Utc), affected.StartsAt);
-        Assert.Equal(2, uow.SaveCalls);
+        Assert.Equal(3, uow.SaveCalls);
     }
 
     private static RoomClosureService CreateRoomClosureService(
@@ -209,6 +210,8 @@ public class ClosureServiceTests
         public List<Session> Affected { get; set; } = [];
         public List<Notification> Notifications { get; } = [];
 
+        public Task<bool> HasStartedSessionAsync(DateTime dayStart, DateTime now, CancellationToken ct) => Task.FromResult(false);
+
         public Task<IReadOnlyList<HolidayClosure>> GetByYearAsync(int? year, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<HolidayClosure>>([]);
 
@@ -254,6 +257,10 @@ public class ClosureServiceTests
         public Task<Class?> GetByIdDetailAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<Class?> GetByIdForUpdateAsync(int id, CancellationToken ct = default) => Task.FromResult<Class?>(null);
         public Task<IReadOnlyList<Room>> GetEligibleRoomsAsync(int sportId, short minCapacity, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Room>>([]);
+        public Task<List<int>> GetSharedClassIdsAsync(int classId, CancellationToken ct) => Task.FromResult<List<int>>([]);
+
+        public Task<string?> FindScheduleConflictAsync(int classId, DateTime start, DateTime end, int excludeId, CancellationToken ct) => Task.FromResult<string?>(null);
+
         public Task<User?> GetActiveCoachAsync(int coachId, CancellationToken ct = default) => Task.FromResult<User?>(null);
         public Task<IReadOnlyList<Session>> GetOccupiedSessionsInRangeAsync(int? roomId, int? coachId, DateTime fromUtc, DateTime toUtc, int? excludeClassId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Session>>([]);
         public Task<int> GetSettingIntAsync(string key, int defaultValue, CancellationToken ct = default) => Task.FromResult(defaultValue);

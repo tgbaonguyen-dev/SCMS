@@ -60,10 +60,10 @@ export function DeskRegistrationForm({ initialSearch = '', busy, setBusy, onCrea
 
   return <>
     {error && <p role="alert" className="text-status-danger">{error}</p>}
-    <form noValidate className="grid min-w-0 max-w-full gap-4" onSubmit={register}>
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl font-bold tracking-[-0.01em] text-text-primary">Tạo tài khoản học viên</h2>
-        <p className="text-[13px] text-text-muted">
+    <form noValidate className="grid min-w-0 gap-4" onSubmit={register}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">Tạo tài khoản học viên</h2>
+        <p className="whitespace-nowrap text-[13px] text-text-muted">
           <span className="text-brand-orange">*</span> Thông tin bắt buộc
         </p>
       </div>
@@ -79,8 +79,8 @@ export function DeskRegistrationForm({ initialSearch = '', busy, setBusy, onCrea
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
         >
-          <fieldset className="grid min-w-0 max-w-full gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-2">
-            <legend className="max-w-full whitespace-normal px-1 text-sm font-semibold text-text-primary">
+          <fieldset className="grid min-w-0 gap-4 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-semibold text-text-primary">
               Người liên hệ khẩn cấp cho học viên dưới 16 tuổi
             </legend>
             <TextField label="Họ tên người liên hệ" required disabled={busy} value={contact.emergencyContactName}
@@ -96,7 +96,7 @@ export function DeskRegistrationForm({ initialSearch = '', busy, setBusy, onCrea
           </fieldset>
         </motion.div>
       )}
-      <Button type="submit" className="max-w-full" isLoading={busy} loadingText="Đang lưu…">
+      <Button type="submit" className="whitespace-nowrap" isLoading={busy} loadingText="Đang lưu…">
         Tạo tài khoản học viên
       </Button>
     </form>

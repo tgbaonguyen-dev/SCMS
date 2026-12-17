@@ -1,3 +1,4 @@
+using SCMS.Business.Common.Pagination;
 using SCMS.Business.Services.Reporting;
 
 namespace SCMS.Business.Services.Interfaces;
@@ -5,6 +6,8 @@ namespace SCMS.Business.Services.Interfaces;
 public interface IReportService
 {
     Task<DashboardDto> GetDashboardAsync(CancellationToken ct = default);
+    Task<PagedResult<ActiveMembershipDto>> GetActiveMembershipsAsync(int page, CancellationToken ct = default);
+    Task<PagedResult<PurchasedMembershipDto>> GetPurchasedMembershipsAsync(int page, CancellationToken ct = default);
     Task<CashSummaryDto> GetMyCashAsync(CancellationToken ct = default);
     Task<MembersReportDto> GetMembersAsync(DateOnly? fromDate, DateOnly? toDate,
         string? status, CancellationToken ct = default);

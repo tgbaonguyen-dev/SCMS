@@ -19,7 +19,7 @@ import type {
   RevenueReportDto,
 } from '@/features/reporting/types/manager.types'
 import { addDaysIso } from '@/utils/date'
-import { formatVnd } from '@/utils/currency'
+import { formatSignedVnd } from '@/utils/currency'
 
 function formatShortDate(isoDate: string): string {
   const parts = isoDate.split('-')
@@ -44,11 +44,9 @@ function buildDateAxis(fromDate: string, toDate: string): string[] {
   }
   const dates: string[] = []
   let cursor = fromDate
-  let guard = 0
-  while (cursor <= toDate && guard < 90) {
+  while (cursor <= toDate) {
     dates.push(cursor)
     cursor = addDaysIso(cursor, 1)
-    guard += 1
   }
   return dates
 }
@@ -59,7 +57,8 @@ export interface RevenueActivityChartProps {
   revenue: RevenueReportDto | null
   members: MembersReportDto | null
   mode: 'revenue' | 'activity'
-  onModeChange: (mode: 'revenue' | 'activity') => void
+  groupBy?: string
+  onModeChange?: (mode: 'revenue' | 'activity') => void
 }
 
 export function RevenueActivityChart({
@@ -68,12 +67,15 @@ export function RevenueActivityChart({
   revenue,
   members,
   mode,
+  groupBy,
   onModeChange,
 }: RevenueActivityChartProps) {
   const chartData = useMemo(() => {
-    const axis = buildDateAxis(fromDate, toDate)
+    const monthly = mode === 'revenue' && groupBy === 'month'
+    const days = buildDateAxis(fromDate, toDate)
+    const axis = monthly ? [...new Set(days.map(day => day.slice(0, 7)))] : days
     const revMap = new Map(
-      (revenue?.series ?? []).map((item) => [item.label.slice(0, 10), item]),
+      (revenue?.series ?? []).map((item) => [item.label.slice(0, monthly ? 7 : 10), item]),
     )
     const memMap = new Map(
       (members?.dailyTrend ?? []).map((item) => [item.date.slice(0, 10), item]),
@@ -84,7 +86,7 @@ export function RevenueActivityChart({
       const m = memMap.get(iso)
       return {
         iso,
-        label: formatShortDate(iso),
+        label: monthly ? iso.split('-').reverse().join('/') : formatShortDate(iso),
         netVnd: r?.netVnd ?? 0,
         grossVnd: r?.grossVnd ?? 0,
         refundedVnd: r?.refundedVnd ?? 0,
@@ -92,70 +94,61 @@ export function RevenueActivityChart({
         newMembers: m?.newMembers ?? 0,
       }
     })
-  }, [fromDate, toDate, revenue, members])
-
-  const totalRangeRevenue = revenue?.netRevenueVnd ?? 0
-  const totalRangeCheckIns = members?.totalCheckIns ?? 0
-  const totalRangeNewMembers = members?.totalNewMembers ?? 0
+  }, [fromDate, toDate, revenue, members, mode, groupBy])
 
   return (
     <section className="flex min-w-0 flex-col rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.07] pb-[16px]">
         <div className="min-w-0">
           <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
-            {mode === 'revenue' ? 'Doanh thu theo ngày' : 'Lượt vào & hội viên mới'}
+            {mode === 'revenue' ? `Doanh thu thuần theo ${groupBy === 'month' ? 'tháng' : 'ngày'}` : 'Lượt vào & hội viên mới'}
           </h2>
-          <p className="mt-1 font-sans text-[13px] tabular-nums text-text-muted">
-            {mode === 'revenue' ? (
-              <>
-                Tổng thu:{' '}
-                <span className="font-semibold text-text-primary">
-                  {formatVnd(totalRangeRevenue)}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-text-primary">{totalRangeCheckIns}</span> lượt
-                vào ·{' '}
-                <span className="font-semibold text-brand-orange">{totalRangeNewMembers}</span> hội
-                viên mới
-              </>
-            )}
-          </p>
+          {onModeChange && mode === 'revenue' && revenue && (
+            <p className="mt-1 text-sm tabular-nums text-text-secondary">
+              {formatSignedVnd(revenue.netRevenueVnd)}
+            </p>
+          )}
+          {onModeChange && mode === 'activity' && members && (
+            <p className="mt-1 text-sm tabular-nums text-text-secondary">
+              {members.totalCheckIns} lượt vào · {members.totalNewMembers} hội viên mới
+            </p>
+          )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Chế độ biểu đồ chính"
-          className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#08080a] p-[3px]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'revenue'}
-            onClick={() => onModeChange('revenue')}
-            className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              mode === 'revenue'
-                ? 'bg-brand-orange text-[#09090b]'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
+        {onModeChange && (
+          <div
+            role="tablist"
+            aria-label="Chế độ biểu đồ chính"
+            className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#08080a] p-[3px]"
           >
-            Doanh thu
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'activity'}
-            onClick={() => onModeChange('activity')}
-            className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-              mode === 'activity'
-                ? 'bg-brand-orange text-[#09090b]'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
-          >
-            Hoạt động
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'revenue'}
+              onClick={() => onModeChange('revenue')}
+              className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+                mode === 'revenue'
+                  ? 'bg-brand-orange text-[#09090b]'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Doanh thu
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'activity'}
+              onClick={() => onModeChange('activity')}
+              className={`cursor-pointer rounded-[3px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
+                mode === 'activity'
+                  ? 'bg-brand-orange text-[#09090b]'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Hoạt động
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="mt-[18px] h-[270px] w-full min-w-0">
@@ -200,13 +193,13 @@ export function RevenueActivityChart({
                         <p className="flex items-center justify-between gap-5 text-text-secondary">
                           <span>Doanh thu thuần</span>
                           <span className="font-semibold text-brand-orange">
-                            {formatVnd(row.netVnd)}
+                            {formatSignedVnd(row.netVnd)}
                           </span>
                         </p>
                         {row.refundedVnd > 0 && (
                           <p className="flex items-center justify-between gap-5 text-text-muted">
                             <span>Hoàn tiền</span>
-                            <span className="text-rose-400">-{formatVnd(row.refundedVnd)}</span>
+                            <span className="text-rose-400">-{formatSignedVnd(row.refundedVnd)}</span>
                           </p>
                         )}
                       </div>
@@ -294,34 +287,36 @@ export interface RevenueMixDonutProps {
 }
 
 export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
-  const membershipVnd = revenue?.membershipRevenueVnd ?? 0
-  const classVnd = revenue?.classRevenueVnd ?? 0
-  const totalByType = membershipVnd + classVnd
-
-  const vietQrVnd = revenue?.vietQrRevenueVnd ?? 0
-  const cashVnd = revenue?.cashRevenueVnd ?? 0
-  const totalByMethod = vietQrVnd + cashVnd
+  const sources = revenue?.netBySource
+  const membershipVnd = sources?.membership ?? 0
+  const classVnd = sources?.classes ?? 0
+  const vietQrVnd = sources?.vietQr ?? 0
+  const cashVnd = sources?.cash ?? 0
+  const total = revenue?.netRevenueVnd ?? 0
+  // Negative balances cannot be represented as shares of a circle.
+  const showPie = total > 0 && membershipVnd >= 0 && classVnd >= 0 && membershipVnd + classVnd === total
+  const showMethod = total > 0 && cashVnd >= 0 && vietQrVnd >= 0 && cashVnd + vietQrVnd === total
 
   const pieData = useMemo(() => {
-    if (totalByType <= 0) {
+    if (!showPie) {
       return [{ name: 'Chưa có dữ liệu', value: 1, color: '#27272a' }]
     }
     return [
       { name: 'Gói hội viên', value: membershipVnd, color: '#ff7a00' },
       { name: 'Lớp học trọn khóa', value: classVnd, color: '#e4e4e7' },
     ]
-  }, [membershipVnd, classVnd, totalByType])
+  }, [membershipVnd, classVnd, showPie])
 
-  const membershipPct = totalByType > 0 ? Math.round((membershipVnd / totalByType) * 100) : 0
-  const classPct = totalByType > 0 ? 100 - membershipPct : 0
-  const vietQrPct = totalByMethod > 0 ? Math.round((vietQrVnd / totalByMethod) * 100) : 0
-  const cashPct = totalByMethod > 0 ? 100 - vietQrPct : 0
+  const membershipPct = showPie ? Math.round((membershipVnd / total) * 100) : 0
+  const classPct = showPie ? 100 - membershipPct : 0
+  const vietQrPct = showMethod ? Math.round((vietQrVnd / total) * 100) : 0
+  const cashPct = showMethod ? 100 - vietQrPct : 0
 
   return (
     <section className="flex min-w-0 flex-col justify-between rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
       <div className="border-b border-white/[0.07] pb-[14px]">
         <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
-          Nguồn doanh thu
+          Nguồn doanh thu thuần
         </h2>
       </div>
 
@@ -336,9 +331,9 @@ export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
               cy="50%"
               startAngle={90}
               endAngle={-270}
-              innerRadius={54}
+              innerRadius={58}
               outerRadius={74}
-              paddingAngle={totalByType > 0 ? 3 : 0}
+              paddingAngle={showPie ? 3 : 0}
               animationDuration={650}
               stroke="none"
             >
@@ -346,7 +341,7 @@ export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
                 <Cell key={entry.name} fill={entry.color} />
               ))}
             </Pie>
-            {totalByType > 0 && (
+            {showPie && (
               <Tooltip
                 content={({ active, payload }) => {
                   if (!active || !payload || payload.length === 0) return null
@@ -355,7 +350,7 @@ export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
                     <div className="rounded-[6px] border border-white/[0.12] bg-[#111116]/95 px-3 py-2 font-sans text-[12px] shadow-2xl">
                       <p className="text-text-secondary">{item.name}</p>
                       <p className="mt-0.5 font-semibold tabular-nums text-text-primary">
-                        {formatVnd(item.value)}
+                        {formatSignedVnd(item.value)}
                       </p>
                     </div>
                   )
@@ -365,9 +360,9 @@ export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-sans text-[11px] text-text-muted">Tổng thu</span>
-          <span className="mt-0.5 font-display text-[18px] font-bold tabular-nums text-text-primary">
-            {formatCompactVnd(totalByType)}
+          <span className="font-sans text-[11px] text-text-muted">Thu thuần</span>
+          <span className="mt-0.5 max-w-[110px] font-display text-[13px] font-bold tabular-nums text-text-primary">
+            {revenue ? formatSignedVnd(total) : '—'}
           </span>
         </div>
       </div>
@@ -380,8 +375,8 @@ export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
               Gói hội viên
             </span>
             <span className="font-semibold tabular-nums text-text-primary">
-              {formatVnd(membershipVnd)}{' '}
-              <span className="font-normal text-text-muted">({membershipPct}%)</span>
+              {sources ? formatSignedVnd(membershipVnd) : '—'}{' '}
+              {showPie && <span className="font-normal text-text-muted">({membershipPct}%)</span>}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -390,19 +385,19 @@ export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
               Lớp học trọn khóa
             </span>
             <span className="font-semibold tabular-nums text-text-primary">
-              {formatVnd(classVnd)}{' '}
-              <span className="font-normal text-text-muted">({classPct}%)</span>
+              {sources ? formatSignedVnd(classVnd) : '—'}{' '}
+              {showPie && <span className="font-normal text-text-muted">({classPct}%)</span>}
             </span>
           </div>
         </div>
 
         <div className="border-t border-white/[0.06] pt-3">
           <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
-            <span>VietQR {vietQrPct}%</span>
-            <span>Tiền mặt {cashPct}%</span>
+            <span>VietQR {showMethod ? `${vietQrPct}%` : sources ? formatSignedVnd(vietQrVnd) : '—'}</span>
+            <span>Tiền mặt {showMethod ? `${cashPct}%` : sources ? formatSignedVnd(cashVnd) : '—'}</span>
           </div>
           <div className="mt-1.5 flex h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
-            {totalByMethod > 0 ? (
+            {showMethod ? (
               <>
                 <div
                   className="h-full bg-brand-orange transition-all duration-500"

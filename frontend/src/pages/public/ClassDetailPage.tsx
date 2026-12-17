@@ -1,5 +1,7 @@
+import { paidClassRefundPolicy } from '@/features/scheduling/utils/enrollmentCancelPolicy'
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect, useState } from 'react'
-import { Calendar, ChevronDown, Clock, Dumbbell, MapPin, Star, Users } from 'lucide-react'
+import { Calendar, Clock, Dumbbell, MapPin, Star, Users } from 'lucide-react'
 import { motion } from 'motion/react'
 import boltIcon from '@/assets/icons/kinetra-bolt.svg'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -93,7 +95,6 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
   const [reloadKey, setReloadKey] = useState(0)
   const [confirmEnrollOpen, setConfirmEnrollOpen] = useState(false)
   const [isBooking, setIsBooking] = useState(false)
-  const [showAllSessions, setShowAllSessions] = useState(false)
   const [preCheck, setPreCheck] = useState<{ classId: string; reasons: string[] } | null>(null)
 
   // The class comes from the route only; no other class is ever opened in its place.
@@ -276,7 +277,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         showToast({
           variant: 'info',
           title: `Đã tạo đơn ${result.data.order.orderCode}`,
-          description: 'Hoàn tất thanh toán VietQR trong 15 phút để giữ chỗ chính thức.',
+          description: 'Hoàn tất thanh toán VietQR trước khi đơn hết hạn để giữ chỗ chính thức.',
         })
         onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: result.data.order.id })
       }
@@ -287,7 +288,6 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
 
   const coachDisplayName = normalizeCoachName(cls.coachName)
   const syllabusModules = expandSyllabusModules(cls.syllabus)
-  const visibleSessions = showAllSessions ? cls.previewSessions : cls.previewSessions.slice(0, 6)
 
   const body = isFull ? (
     /* FULL CAPACITY STATE — Figma 80:4 (P03 · Chi tiết lớp — Đã đầy chỗ) */
@@ -621,45 +621,32 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               </p>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {visibleSessions.map((ses) => (
-                    <div
-                      key={ses.index}
-                      className="flex items-center justify-between gap-3 rounded-[3px] border border-border-divider bg-[#0c0c0e] px-4 py-3 font-sans text-[13px]"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-display text-[14px] font-bold tabular-nums text-brand-orange">
-                          {String(ses.index).padStart(2, '0')}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-text-primary">{ses.dayLabel}</p>
-                          <p className="truncate text-[12px] text-text-muted">{ses.roomName}</p>
+                <PaginatedRows rows={cls.previewSessions}>
+                  {(pageRows) => (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {pageRows.map((ses) => (
+                        <div
+                          key={ses.index}
+                          className="flex items-center justify-between gap-3 rounded-[3px] border border-border-divider bg-[#0c0c0e] px-4 py-3 font-sans text-[13px]"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="font-display text-[14px] font-bold tabular-nums text-brand-orange">
+                              {String(ses.index).padStart(2, '0')}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-text-primary">{ses.dayLabel}</p>
+                              <p className="truncate text-[12px] text-text-muted">{ses.roomName}</p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-medium tabular-nums text-text-secondary">
+                            {ses.timeRange}
+                          </span>
                         </div>
-                      </div>
-                      <span className="shrink-0 font-medium tabular-nums text-text-secondary">
-                        {ses.timeRange}
-                      </span>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )}
+                </PaginatedRows>
 
-                {cls.previewSessions.length > 6 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllSessions((prev) => !prev)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 self-start font-sans text-[13px] font-medium text-brand-orange transition-opacity hover:opacity-80"
-                  >
-                    <span>
-                      {showAllSessions
-                        ? 'Thu gọn lịch buổi học'
-                        : `Xem toàn bộ ${cls.previewSessions.length} buổi`}
-                    </span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`h-4 w-4 transition-transform ${showAllSessions ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                )}
               </>
             )}
           </section>
@@ -705,9 +692,9 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     </div>
                   )}
 
-                  <p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary">
+                  {cls.coachBio && (<p className="font-sans text-[13.5px] leading-[1.65] text-text-secondary">
                     {cls.coachBio}
-                  </p>
+                  </p>)}
                 </div>
 
                 <div>
@@ -807,7 +794,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     </dd>
                   </div>
                 </div>
-                <div className="flex items-start gap-2.5">
+                {cls.roomEquipmentSummary && (<div className="flex items-start gap-2.5">
                   <Dumbbell aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
                   <div>
                     <dt className="text-[11px] font-semibold tracking-[0.06em] text-text-muted uppercase">
@@ -815,7 +802,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     </dt>
                     <dd className="font-medium text-text-primary">{cls.roomEquipmentSummary}</dd>
                   </div>
-                </div>
+                </div>)}
               </dl>
 
               {!bookingError && !isAlreadyEnrolled && preCheckReasons.length > 0 ? (
@@ -874,7 +861,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                 Không cần mua gói thành viên.{' '}
                 {cls.priceVnd === 0
                   ? 'Lớp 0 ₫ được xác nhận ghi danh ngay.'
-                  : 'Giữ chỗ 15 phút khi thanh toán. Không hoàn tiền nếu tự hủy.'}
+                  : paidClassRefundPolicy(cls.refundDeadline)}
               </p>
             </div>
           </SpotlightCard>
@@ -914,7 +901,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             <p className="font-sans text-[12px] leading-[1.55] text-text-muted">
               {cls.priceVnd === 0
                 ? 'Bạn sẽ được ghi danh chính thức ngay sau khi xác nhận.'
-                : 'Hệ thống sẽ tạo đơn thanh toán giữ chỗ trong 15 phút. Lưu ý: không hoàn tiền khi học viên tự hủy sau khi đã thanh toán.'}
+                : paidClassRefundPolicy(cls.refundDeadline)}
             </p>
 
             <div className="flex items-center justify-end gap-[10px] border-t border-border-divider pt-[12px]">

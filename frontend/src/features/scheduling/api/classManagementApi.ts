@@ -62,6 +62,9 @@ export const deleteDraftClass = (id: number) =>
   httpRequest<void>(classPath(id), { method: 'DELETE' })
 
 /** Dates are Vietnam calendar days, both inclusive. Draft sessions are not returned. */
+export const listSharedClasses = (classId: number, signal: AbortSignal) =>
+  httpRequest<number[]>(`${SESSIONS}/shared-classes`, { query: { classId }, signal })
+
 export const listSessions = (query: SessionCalendarQuery, signal?: AbortSignal) =>
   httpRequest<CalendarSession[]>(SESSIONS, { query: { ...query }, signal })
 
@@ -72,7 +75,7 @@ export const listMyCoachSchedule = (query: Pick<SessionCalendarQuery, 'fromDate'
 export const substituteSessionCoach = (id: number, substituteCoachId: number, reason: string) =>
   httpRequest<unknown>(`${sessionPath(id)}/substitute-coach`, { method: 'POST', body: { substituteCoachId, reason } })
 
-export type CoachOption = Pick<StaffDirectoryEntry, 'id' | 'fullName'>
+export type CoachOption = Pick<StaffDirectoryEntry, 'id' | 'fullName' | 'sportIds'>
 
 /** Every active Coach, for pickers. */
 export function listActiveCoaches(signal?: AbortSignal): Promise<CoachOption[]> {

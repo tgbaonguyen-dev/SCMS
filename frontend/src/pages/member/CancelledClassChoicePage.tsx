@@ -201,7 +201,7 @@ export function CancelledClassChoicePage({
       showToast({
         variant: 'success',
         title: 'Đã gửi yêu cầu hoàn tiền 100%',
-        description: `Trung tâm sẽ hoàn ${formatVnd(paidAmountVnd)} ngoài hệ thống trong 3–5 ngày làm việc.`,
+        description: `Trung tâm sẽ hoàn ${formatVnd(paidAmountVnd)} ngoài hệ thống.`,
       })
     } finally {
       submitLock.current = false
@@ -287,10 +287,10 @@ export function CancelledClassChoicePage({
       </p>
       <div className="flex flex-wrap gap-3 pt-1">
         <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}>
-          XEM LỊCH HỌC CỦA TÔI
+          Xem lịch học của tôi
         </Button>
         <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.MEMBER.HOME)}>
-          VỀ TRANG CHỦ
+          Về trang chủ
         </Button>
       </div>
     </section>
@@ -327,7 +327,7 @@ export function CancelledClassChoicePage({
             className: completion.className,
             body:
               completion.kind === 'refund'
-                ? `Yêu cầu hoàn tiền${completion.amountVnd !== null ? ` ${formatVnd(completion.amountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
+                ? `Yêu cầu hoàn tiền${completion.amountVnd !== null ? ` ${formatVnd(completion.amountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu.`
                 : `Bạn đã chuyển sang lớp ${completion.targetName ?? 'mới'}.`,
           })}
         </div>
@@ -340,10 +340,10 @@ export function CancelledClassChoicePage({
           </p>
           <div className="flex flex-wrap gap-3">
             <Button type="button" variant="primary" onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}>
-              XEM LỊCH HỌC CỦA TÔI
+              Xem lịch học của tôi
             </Button>
             <Button type="button" variant="secondary" onClick={() => onNavigate(ROUTES.MEMBER.HOME)}>
-              VỀ TRANG CHỦ
+              Về trang chủ
             </Button>
           </div>
         </div>
@@ -382,7 +382,7 @@ export function CancelledClassChoicePage({
                 variant="primary"
                 onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}
               >
-                QUAY LẠI LỊCH HỌC CỦA TÔI
+                Quay lại lịch học của tôi
               </Button>
             </div>
           )}
@@ -393,7 +393,7 @@ export function CancelledClassChoicePage({
           className: notice.className,
           body:
             notice.status === 'PendingRefund'
-              ? `Yêu cầu hoàn tiền${notice.paidAmountVnd !== null ? ` ${formatVnd(notice.paidAmountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu trong 3–5 ngày làm việc.`
+              ? `Yêu cầu hoàn tiền${notice.paidAmountVnd !== null ? ` ${formatVnd(notice.paidAmountVnd)}` : ''} của bạn đã được ghi nhận ở trạng thái Chờ hoàn tiền. Quản lý sẽ chuyển khoản ngoài hệ thống và cập nhật mã tham chiếu.`
               : `Bạn đã chuyển sang lớp ${notice.transferredToClassName ?? 'mới'}. Bạn có thể kiểm tra lịch buổi học mới trong Lịch học của tôi.`,
         })
       ) : (
@@ -435,10 +435,10 @@ export function CancelledClassChoicePage({
                   variant="primary"
                   onClick={() => onNavigate(ROUTES.MEMBER.PAYMENT_QR, { orderId: pendingDifferenceOrder.id })}
                 >
-                  TIẾP TỤC THANH TOÁN
+                  Tiếp tục thanh toán
                 </Button>
                 <Button type="button" variant="secondary" disabled={isLoadingPortalData} onClick={() => void refreshPortalData()}>
-                  {isLoadingPortalData ? 'Đang kiểm tra...' : 'KIỂM TRA LẠI'}
+                  {isLoadingPortalData ? 'Đang kiểm tra...' : 'Kiểm tra lại'}
                 </Button>
               </div>
             </div>
@@ -498,7 +498,7 @@ export function CancelledClassChoicePage({
                     </p>
                     <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
                       Trung tâm sẽ chuyển khoản hoàn tiền ngoài hệ thống và cập nhật mã tham chiếu biên
-                      nhận hoàn trong 3–5 ngày làm việc.
+                      nhận hoàn.
                     </p>
                   </div>
 
@@ -516,7 +516,7 @@ export function CancelledClassChoicePage({
                           aria-busy={submitting === 'refund'}
                           onClick={() => void handleConfirmRefund()}
                         >
-                          {submitting === 'refund' ? 'ĐANG GỬI...' : 'XÁC NHẬN HOÀN TIỀN'}
+                          {submitting === 'refund' ? 'Đang gửi...' : 'Xác nhận hoàn tiền'}
                         </Button>
                         <Button
                           type="button"
@@ -524,7 +524,7 @@ export function CancelledClassChoicePage({
                           disabled={isSubmitting}
                           onClick={() => setConfirmRefundStep(false)}
                         >
-                          QUAY LẠI
+                          Quay lại
                         </Button>
                       </div>
                     </div>
@@ -539,7 +539,7 @@ export function CancelledClassChoicePage({
                           setConfirmRefundStep(true)
                         }}
                       >
-                        CHỌN HOÀN TIỀN
+                        Chọn hoàn tiền
                       </Button>
                     </div>
                   )}
@@ -557,7 +557,7 @@ export function CancelledClassChoicePage({
                 <div className="flex h-full flex-col justify-between gap-5">
                   <div className="flex flex-col gap-3">
                     <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
-                      Phương án 02 · Khuyến nghị
+                      Phương án 02
                     </span>
                     <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
                       Chuyển sang lớp khác
@@ -646,14 +646,14 @@ export function CancelledClassChoicePage({
                         ? Lựa chọn này không thể hoàn tác.
                       </p>
                       <div className="flex flex-wrap gap-2.5">
-                        <Button
+                        <Button data-testid="confirm-transfer"
                           type="button"
                           variant="primary"
                           disabled={controlsLocked}
                           aria-busy={submitting === 'transfer'}
                           onClick={() => void handleConfirmTransfer()}
                         >
-                          {submitting === 'transfer' ? 'ĐANG GỬI...' : 'ĐỒNG Ý CHUYỂN LỚP'}
+                          {submitting === 'transfer' ? 'Đang gửi...' : 'Đồng ý chuyển lớp'}
                         </Button>
                         <Button
                           type="button"
@@ -661,13 +661,13 @@ export function CancelledClassChoicePage({
                           disabled={isSubmitting}
                           onClick={() => setConfirmTransferStep(false)}
                         >
-                          QUAY LẠI
+                          Quay lại
                         </Button>
                       </div>
                     </div>
                   ) : (
                     <div>
-                      <Button
+                      <Button data-testid="choose-transfer"
                         type="button"
                         variant="primary"
                         disabled={!selectedTarget || controlsLocked}
@@ -677,8 +677,8 @@ export function CancelledClassChoicePage({
                         }}
                       >
                         {priceDifference > 0
-                          ? `CHUYỂN LỚP & TRẢ THÊM ${formatVnd(priceDifference)}`
-                          : 'CHỌN CHUYỂN LỚP MIỄN PHÍ'}
+                          ? `Chuyển lớp & trả thêm ${formatVnd(priceDifference)}`
+                          : 'Chọn chuyển lớp miễn phí'}
                       </Button>
                     </div>
                   )}

@@ -83,6 +83,7 @@ export function ConfirmDestructiveModal({
               ) : (
                 <button
                   type="button"
+                  data-testid="confirm-destructive"
                   onClick={onConfirm}
                   disabled={busy}
                   aria-busy={busy}

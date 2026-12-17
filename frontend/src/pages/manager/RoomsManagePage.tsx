@@ -1,3 +1,4 @@
+import { CatalogButton } from '@/features/catalog/components/CatalogOptions'
 import { useCallback, useState } from 'react'
 import { Eye, PauseCircle, Pencil, PlayCircle } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -47,7 +48,9 @@ function RoomCard({ room, index, busy, onDetail, onEdit, onStatus }: {
       className="h-full min-w-0"
     >
       <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md transition-colors hover:border-white/[0.16]">
-        <RoomImage src={room.imageUrls[0]} alt="" className="aspect-[16/10] w-full shrink-0" />
+        {room.imageUrls[0] && (
+          <RoomImage src={room.imageUrls[0]} alt="" className="aspect-[16/10] w-full shrink-0" />
+        )}
         <div className="flex min-w-0 grow flex-col gap-2.5 p-4 text-xs">
           <div className="flex items-start justify-between gap-2">
             <h2 className="min-w-0 break-words font-display text-[15px] font-bold leading-snug text-text-primary">
@@ -60,11 +63,13 @@ function RoomCard({ room, index, busy, onDetail, onEdit, onStatus }: {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <p className="truncate text-text-secondary">
+            <p className="break-words text-text-secondary">
               Môn: {room.sports.map((sport) => sport.name).join(', ') || '—'}
             </p>
             <p className="tabular-nums text-text-muted">
-              Sức chứa: {room.capacity} người · {total} thiết bị{broken > 0 && ` (${broken} đang hỏng)`}
+              Sức chứa: {room.capacity} người
+              {total > 0 && ` · ${total} thiết bị`}
+              {broken > 0 && ` (${broken} đang hỏng)`}
             </p>
           </div>
           <div className="mt-auto flex items-center justify-end border-t border-white/[0.07] pt-3">
@@ -140,7 +145,10 @@ export function RoomsManagePage() {
   return (
     <>
       <ManagementHeading title="Phòng Tập"
-        action={<Button onClick={() => form.open({})}>Thêm phòng mới</Button>} />
+        action={<div className="flex flex-wrap gap-2">
+          <CatalogButton catalog="room-types" onChanged={list.reload} />
+          <Button data-testid="create-room" onClick={() => form.open({})}>Thêm phòng mới</Button>
+        </div>} />
       <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
         <CatalogFilterBar label="Tìm phòng" placeholder="Tìm theo tên, loại hoặc vị trí…" searchText={list.searchText}
           onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>

@@ -120,9 +120,14 @@ public class TrainingExtendedService : ITrainingExtendedService
         // D16 (UC46): Class messages & homework are delivered via in-app notifications only (no email fan-out).
         bool sendEmail = false;
 
-        if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft)
+        if (cls.Status == ClassStatuses.Cancelled || cls.Status == ClassStatuses.Draft || cls.Status == ClassStatuses.Finished)
         {
-            throw new BusinessException("Không thể gửi tin nhắn cho lớp ở trạng thái Nháp hoặc Đã hủy.");
+            throw new BusinessException("Không thể gửi tin nhắn cho lớp ở trạng thái Nháp, Đã kết thúc hoặc Đã hủy.");
+        }
+
+        if (cls.Status == ClassStatuses.Open && request.IsHomework)
+        {
+            throw new BusinessException("Chỉ có thể giao bài tập về nhà khi lớp đang diễn ra.");
         }
 
         // UC46 exception 3: the class must have at least one paid (ENROLLED) member.
@@ -233,8 +238,19 @@ public class TrainingExtendedService : ITrainingExtendedService
         PagedResult<CoachMessageDto> messages = await GetClassMessagesAsync(classId, 1, 50, ct);
         ClassReview? myReview = await _extendedRepository.GetMemberClassReviewAsync(classId, memberId, ct);
 
+        Class? courseClass = await _extendedRepository.GetClassForReviewAsync(classId, ct);
+        DateTime? reviewDeadline = null;
+        if (courseClass?.Status == ClassStatuses.Finished)
+        {
+            int days = await _classRepository.GetSettingIntAsync("training.review_window_days", 14, ct);
+            reviewDeadline = ScheduleTimeHelper.ReviewDeadline(courseClass, days);
+        }
+
         return new MemberClassTrainingSummaryDto
         {
+            Syllabus = courseClass?.Course?.Syllabus,
+            ClassStatus = courseClass?.Status,
+            ReviewDeadline = reviewDeadline,
             ClassId = classId,
             Attendances = attendances.Select(a => new MemberSessionAttendanceSummaryDto
             {
@@ -294,8 +310,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         }
 
         int reviewWindowDays = await _classRepository.GetSettingIntAsync("training.review_window_days", 14, ct);
-        DateTime finishedAnchor = cls.FinishedAt ?? ScheduleTimeHelper.VietnamDayEndExclusiveUtc(cls.EndDate);
-        if (DateTime.UtcNow > finishedAnchor.AddDays(reviewWindowDays))
+        if (DateTime.UtcNow > ScheduleTimeHelper.ReviewDeadline(cls, reviewWindowDays))
         {
             throw new BusinessException($"Đã quá thời hạn {reviewWindowDays} ngày đánh giá sau khi lớp kết thúc.");
         }
@@ -323,7 +338,7 @@ public class TrainingExtendedService : ITrainingExtendedService
         return ClassReviewDto.From(detail ?? review);
     }
 
-    public async Task<PagedResult<ClassReviewDto>> GetReviewsAsync(
+    public async Task<ReviewPageDto> GetReviewsAsync(
         int? classId,
         int? coachId,
         int? page,
@@ -331,22 +346,32 @@ public class TrainingExtendedService : ITrainingExtendedService
         CancellationToken ct = default)
     {
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
-        var (items, totalCount) = await _extendedRepository.GetReviewsPagedAsync(
+        var reviews = await _extendedRepository.GetReviewsPagedAsync(
             classId, coachId, safePage, safePageSize, ct);
 
-        return new PagedResult<ClassReviewDto>(
-            items.Select(ClassReviewDto.From).ToList(),
-            safePage,
-            safePageSize,
-            totalCount);
+        return new ReviewPageDto(reviews.Items.Select(ClassReviewDto.From).ToList(), safePage, safePageSize, reviews.TotalCount)
+        {
+            AverageClassRating = reviews.AverageClassRating,
+            AverageCoachRating = reviews.AverageCoachRating
+        };
     }
 
-    public async Task<CoachReviewSummaryDto> GetMyCoachReviewSummaryAsync(
-        int? classId,
-        CancellationToken ct = default)
+    public Task<CoachReviewSummaryDto> GetMyCoachReviewSummaryAsync(int? classId, CancellationToken ct = default)
+        => BuildCoachReviewSummaryAsync(_currentUser.UserId, classId, ct);
+
+    public Task<CoachReviewSummaryDto> GetCoachReviewSummaryAsync(int coachId, CancellationToken ct = default)
     {
-        IReadOnlyList<ClassReview> reviews = await _extendedRepository.GetCoachReviewsAsync(
-            _currentUser.UserId, classId, ct);
+        if (_currentUser.RoleCode != RoleCodes.Manager)
+        {
+            throw new ForbiddenException("Chỉ Quản lý được xem tổng hợp đánh giá của huấn luyện viên khác.");
+        }
+
+        return BuildCoachReviewSummaryAsync(coachId, null, ct);
+    }
+
+    private async Task<CoachReviewSummaryDto> BuildCoachReviewSummaryAsync(int coachId, int? classId, CancellationToken ct)
+    {
+        IReadOnlyList<ClassReview> reviews = await _extendedRepository.GetCoachReviewsAsync(coachId, classId, ct);
 
         int minReviews = await _classRepository.GetSettingIntAsync("training.coach_rating_min_reviews", 3, ct);
         if (reviews.Count == 0)
@@ -1149,10 +1174,10 @@ public class TrainingExtendedService : ITrainingExtendedService
                 throw new ForbiddenException("Quản lý chỉ có quyền xem chỉ số cơ thể, không được tạo hoặc chỉnh sửa.");
             }
 
-            bool memberExists = await _extendedRepository.ActiveMemberExistsAsync(memberId, ct);
+            bool memberExists = await _extendedRepository.MemberExistsAsync(memberId, ct);
             if (!memberExists)
             {
-                throw new NotFoundException($"Không tìm thấy học viên đang hoạt động với mã {memberId}.");
+                throw new NotFoundException($"Không tìm thấy học viên với mã {memberId}.");
             }
 
             return;

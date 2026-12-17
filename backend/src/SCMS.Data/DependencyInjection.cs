@@ -39,6 +39,7 @@ public static class DependencyInjection
 
         // Catalog repositories
         services.AddScoped<ISportRepository, SportRepository>();
+        services.AddScoped(typeof(ICatalogOptionRepository<>), typeof(CatalogOptionRepository<>));
         services.AddScoped<IEquipmentRepository, EquipmentRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();

@@ -24,9 +24,9 @@ public class OrdersController : ControllerBase
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
     public async Task<ActionResult<SCMS.Business.Common.Pagination.PagedResult<OrderDto>>> GetList(
         [FromQuery] DateOnly? date, [FromQuery] string? status,
-        [FromQuery] string? orderType, [FromQuery] int? memberId,
+        [FromQuery] string? orderType, [FromQuery] int? memberId, [FromQuery] string? keyword,
         [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
-        => Ok(await _payments.GetOrdersAsync(date, status, orderType, memberId, page, pageSize, ct));
+        => Ok(await _payments.GetOrdersAsync(date, status, orderType, memberId, keyword, page, pageSize, ct));
 
     [HttpGet("{id:int}")]
     [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
@@ -46,7 +46,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPost("{id:int}/cancel")]
-    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Manager)]
     public async Task<IActionResult> CancelMembershipOrder(int id, CancellationToken ct)
     {
         await _payments.CancelMembershipOrderAsync(id, ct);

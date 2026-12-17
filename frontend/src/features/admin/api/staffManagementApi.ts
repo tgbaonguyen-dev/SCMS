@@ -29,12 +29,14 @@ export interface StaffDirectoryEntry {
   status: string
   mustChangePassword?: boolean
   lockReason?: string | null
+  sportIds: number[]
   specialty?: string | null
   assignment?: string | null
   createdAt?: string
 }
 
 export interface CreateStaffRequest {
+  sportIds?: number[]
   email: string
   fullName: string
   phone?: string
@@ -42,6 +44,7 @@ export interface CreateStaffRequest {
 }
 
 export interface UpdateStaffRequest {
+  sportIds?: number[]
   fullName: string
   phone?: string
 }

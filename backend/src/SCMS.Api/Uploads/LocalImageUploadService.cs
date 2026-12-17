@@ -59,6 +59,12 @@ public class LocalImageUploadService : IImageUploadService
         return Path.Combine(webRoot, "uploads");
     }
 
+    public bool RoomImageExists(string fileName)
+    {
+        string root = ResolveUploadsRoot(_environment, _configuration);
+        return File.Exists(Path.Combine(root, "rooms", Path.GetFileName(fileName)));
+    }
+
     public async Task<UploadedImageDto> SaveImageAsync(
         Stream fileStream,
         string originalFileName,
@@ -95,7 +101,7 @@ public class LocalImageUploadService : IImageUploadService
         // Verify the actual file header (magic bytes) matches the declared extension.
         byte[] header = new byte[12];
         int bytesRead = await ReadHeaderAsync(fileStream, header, ct);
-        if (!MatchesMagicBytes(extension, header, bytesRead))
+        if (!ImageHeader.MatchesMagicBytes(extension, header, bytesRead))
         {
             throw new BusinessException("Nội dung tệp không khớp với định dạng ảnh JPG, PNG hoặc WEBP.");
         }
@@ -140,11 +146,9 @@ public class LocalImageUploadService : IImageUploadService
             throw new ForbiddenException("Chỉ Quản lý mới có quyền tải ảnh cho môn học hoặc phòng.");
         }
 
-        if (category == "coaches" &&
-            _currentUser.RoleCode != RoleCodes.Coach &&
-            _currentUser.RoleCode != RoleCodes.Manager)
+        if (category == "coaches" && _currentUser.RoleCode != RoleCodes.Manager)
         {
-            throw new ForbiddenException("Chỉ Huấn luyện viên hoặc Quản lý mới có quyền tải ảnh hồ sơ HLV.");
+            throw new ForbiddenException("Chỉ Quản lý mới có quyền tải ảnh hồ sơ HLV.");
         }
     }
 
@@ -163,29 +167,5 @@ public class LocalImageUploadService : IImageUploadService
         }
 
         return total;
-    }
-
-    private static bool MatchesMagicBytes(string extension, byte[] header, int length)
-    {
-        if (extension == ".jpg" || extension == ".jpeg")
-        {
-            return length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
-        }
-
-        if (extension == ".png")
-        {
-            return length >= 8 &&
-                   header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47 &&
-                   header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
-        }
-
-        if (extension == ".webp")
-        {
-            return length >= 12 &&
-                   header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46 &&
-                   header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
-        }
-
-        return false;
     }
 }

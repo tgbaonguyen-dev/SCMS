@@ -1,3 +1,5 @@
+import { DatePicker } from '@/components/ui/DatePicker'
+import { addDaysIso, todayIsoVn } from '@/utils/date'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { TextField } from '@/components/ui/TextField'
@@ -22,7 +24,7 @@ export interface ClassPanelProps {
   onBusy: (busy: boolean) => void
 }
 
-type FormProps = Omit<ClassPanelProps, 'onBusy'> & { setBusy: (busy: boolean) => void; onReload: () => void }
+type FormProps = Omit<ClassPanelProps, 'onBusy'> & { setBusy: (busy: boolean) => void }
 
 /** Sends one write, but only if the fields the form was built from are still current. */
 function useClassWrite(record: ClassDetail, watched: readonly (keyof ClassDetail)[], onOutdated: () => void,
@@ -65,24 +67,28 @@ export function EditClassPanel(props: ClassPanelProps) {
   return (
     <RecordPanel load={load} onClose={props.onClose} onBusy={props.onBusy} onOutdated={props.onOutdated}
       title={(data) => !data ? 'Sửa lớp học' : data.record.status === 'DRAFT' ? 'Sửa lớp nháp' : 'Tăng sức chứa'}>
-      {({ record, room }, { reload, setBusy }) => (
-        <EditClassForm {...props} record={record} roomCapacity={room.capacity} onReload={reload} setBusy={setBusy} />
+      {({ record, room }, { setBusy }) => (
+        <EditClassForm {...props} record={record} roomCapacity={room.capacity} setBusy={setBusy} />
       )}
     </RecordPanel>
   )
 }
 
-function EditClassForm({ record, roomCapacity, onReload, onClose, onSaved, onOutdated, setBusy }: FormProps & {
+function EditClassForm({ record, roomCapacity, onClose, onSaved, onOutdated, setBusy }: FormProps & {
   record: ClassDetail
   roomCapacity: number
 }) {
   const draft = record.status === 'DRAFT'
+  const draftCount = record.sessions.filter(session => session.status === 'DRAFT').length
+  const incomplete = draft && draftCount !== record.standardSessions
+  const [regenerate, setRegenerate] = useState(incomplete)
+  const [startDate, setStartDate] = useState(record.startDate)
   const editable = draft || record.status === 'OPEN'
   const [name, setName] = useState(record.name)
   const [price, setPrice] = useState(formatVndInput(String(record.price)))
   const [size, setSize] = useState(String(record.maxStudents))
   const [errors, setErrors] = useState<{ name?: string; price?: string; size?: string }>({})
-  const write = useClassWrite(record, ['name', 'price', 'maxStudents', 'status'], onOutdated, setBusy)
+  const write = useClassWrite(record, ['name', 'price', 'maxStudents', 'status', 'updatedAt'], onOutdated, setBusy)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -98,7 +104,7 @@ function EditClassForm({ record, roomCapacity, onReload, onClose, onSaved, onOut
     setErrors(next)
     if (next.name || next.price || next.size || maxStudents === null) return
     write.save(
-      () => updateClass(record.id, draft ? { name: name.trim(), price: amount, maxStudents } : { maxStudents }),
+      () => updateClass(record.id, draft ? { name: name.trim(), price: amount, maxStudents, startDate: regenerate ? startDate : undefined } : { maxStudents }),
       () => onSaved(draft ? 'Đã cập nhật lớp' : 'Đã tăng sức chứa lớp'),
     )
   }
@@ -111,9 +117,25 @@ function EditClassForm({ record, roomCapacity, onReload, onClose, onSaved, onOut
       ) : (
         <form noValidate onSubmit={submit} className="flex flex-col gap-4">
           <CatalogWriteError message={write.error} />
-          {write.stale && <CatalogStaleRecord onReload={onReload} />}
+          {write.stale && <CatalogStaleRecord />}
           {draft && (
             <>
+              <p className="text-sm text-text-secondary">
+                Lịch nháp có {draftCount}/{record.standardSessions} buổi.
+                {incomplete && ' Cần tạo lại lịch trước khi mở đăng ký.'}
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={regenerate} disabled={incomplete} onChange={event => setRegenerate(event.target.checked)} />
+                Tạo lại lịch theo thứ và giờ hiện tại
+              </label>
+              {regenerate && (
+                <label className="grid gap-2 text-sm">
+                  Ngày bắt đầu xếp lịch
+                  <DatePicker required value={startDate} min={addDaysIso(todayIsoVn(), 1)}
+                    onChange={event => setStartDate(event.target.value)} />
+                  <span className="text-text-secondary">Khi lưu, lịch mới thay thế toàn bộ buổi nháp và các thay đổi riêng từng buổi.</span>
+                </label>
+              )}
               <TextField label="Tên lớp" required maxLength={150} value={name} error={errors.name}
                 onChange={(event) => setName(event.target.value)} />
               <TextField label="Học phí (₫)" required inputMode="numeric" value={price} error={errors.price}
@@ -142,15 +164,15 @@ export function ChangeCoachPanel({ coaches, coachesError, onRetryCoaches, ...pro
   return (
     <RecordPanel load={load} onClose={props.onClose} onBusy={props.onBusy} onOutdated={props.onOutdated}
       title={() => 'Đổi Huấn luyện viên'}>
-      {(record, { reload, setBusy }) => (
-        <ChangeCoachForm {...props} record={record} onReload={reload} setBusy={setBusy} coaches={coaches}
+      {(record, { setBusy }) => (
+        <ChangeCoachForm {...props} record={record} setBusy={setBusy} coaches={coaches}
           coachesError={coachesError} onRetryCoaches={onRetryCoaches} />
       )}
     </RecordPanel>
   )
 }
 
-function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onReload, onClose, onSaved, onOutdated, setBusy }: FormProps & {
+function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onClose, onSaved, onOutdated, setBusy }: FormProps & {
   record: ClassDetail
   coaches?: CoachOption[]
   coachesError?: string
@@ -160,6 +182,9 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onRelo
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<{ coach?: string; reason?: string }>({})
   const write = useClassWrite(record, ['coachId', 'status'], onOutdated, setBusy)
+  if (coaches && !coaches.some(c => c.id !== record.coachId && c.sportIds.includes(record.sportId))) {
+    return <p role="status">Chưa có HLV khác được phân công dạy bộ môn này.</p>
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -169,6 +194,9 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onRelo
     }
     setErrors(next)
     if (next.coach || next.reason) return
+    const replacement = coaches?.find(c => c.id === Number(coachId))
+    const count = record.sessions.filter(s => s.coachId === record.coachId && s.status === 'SCHEDULED' && Date.parse(s.startsAt) > Date.now()).length
+    if (!replacement || !window.confirm(`Đổi từ ${record.coachName} sang ${replacement.fullName} cho ${count} buổi đã xếp lịch chưa diễn ra?`)) return
     write.save(() => changeClassCoach(record.id, Number(coachId), reason.trim()),
       () => onSaved('Đã đổi Huấn luyện viên'))
   }
@@ -176,7 +204,7 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onRelo
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       {coachesError && (
         <InlineBanner variant="error" title="Không tải được danh sách Huấn luyện viên" description={coachesError}
           actionLabel="Thử lại" onAction={onRetryCoaches} />
@@ -186,7 +214,7 @@ function ChangeCoachForm({ record, coaches, coachesError, onRetryCoaches, onRelo
         {(field) => (
           <Select {...field} value={coachId} onChange={(event) => setCoachId(event.target.value)}>
             <option value="">{coaches ? 'Chọn Huấn luyện viên' : 'Đang tải…'}</option>
-            {coaches?.filter((coach) => coach.id !== record.coachId)
+            {coaches?.filter((coach) => coach.id !== record.coachId && coach.sportIds.includes(record.sportId))
               .map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
           </Select>
         )}
@@ -206,12 +234,12 @@ export function CancelClassPanel(props: ClassPanelProps) {
   return (
     <RecordPanel load={load} onClose={props.onClose} onBusy={props.onBusy} onOutdated={props.onOutdated}
       title={(record) => record ? `Hủy lớp ${record.name}` : 'Hủy lớp'}>
-      {(record, { reload, setBusy }) => <CancelClassForm {...props} record={record} onReload={reload} setBusy={setBusy} />}
+      {(record, { setBusy }) => <CancelClassForm {...props} record={record} setBusy={setBusy} />}
     </RecordPanel>
   )
 }
 
-function CancelClassForm({ record, onReload, onClose, onSaved, onOutdated, setBusy }: FormProps & {
+function CancelClassForm({ record, onClose, onSaved, onOutdated, setBusy }: FormProps & {
   record: ClassDetail
 }) {
   const [reason, setReason] = useState('')
@@ -236,7 +264,7 @@ function CancelClassForm({ record, onReload, onClose, onSaved, onOutdated, setBu
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <CatalogWriteError message={write.error} />
-      {write.stale && <CatalogStaleRecord onReload={onReload} />}
+      {write.stale && <CatalogStaleRecord />}
       <InlineBanner variant="warning" title={`${paid} học viên đã đăng ký · ${pendingPayment} đang chờ thanh toán`}
         description={record.price === 0
           ? 'Toàn bộ buổi học và đăng ký sẽ bị hủy. Học viên nhận thông báo. Không thể hoàn tác.'

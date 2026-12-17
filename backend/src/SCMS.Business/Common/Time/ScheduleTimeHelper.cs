@@ -1,5 +1,7 @@
 using System.Globalization;
 using SCMS.Business.Common.Exceptions;
+using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Common.Time;
 
@@ -12,6 +14,17 @@ public static class ScheduleTimeHelper
     public static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
     public static readonly DateOnly MinSupportedDate = new DateOnly(1900, 1, 1);
     public static readonly DateOnly MaxSupportedDate = new DateOnly(9998, 12, 31);
+
+    public static string DescribeSlot(DateTime start, DateTime end, string roomName)
+    {
+        return $"{start + VietnamOffset:dd/MM/yyyy HH:mm}–{end + VietnamOffset:HH:mm} tại {roomName}";
+    }
+
+    public static string DescribeMove(DateTime oldStart, DateTime oldEnd, string oldRoom,
+        DateTime newStart, DateTime newEnd, string newRoom)
+    {
+        return $"Lịch cũ: {DescribeSlot(oldStart, oldEnd, oldRoom)}. Lịch mới: {DescribeSlot(newStart, newEnd, newRoom)}.";
+    }
 
     public static short ToIsoDayOfWeek(DateOnly date)
     {
@@ -82,5 +95,17 @@ public static class ScheduleTimeHelper
             DateTimeKind.Local => dt.ToUniversalTime(),
             _ => DateTime.SpecifyKind(dt, DateTimeKind.Utc)
         };
+    }
+
+    public static DateTime? GetFirstActiveSessionStart(IEnumerable<Session> sessions)
+    {
+        return sessions.Where(s => s.Status != SessionStatuses.Cancelled)
+            .Min(s => (DateTime?)s.StartsAt);
+    }
+
+    public static DateTime ReviewDeadline(Class courseClass, int days)
+    {
+        DateTime end = courseClass.FinishedAt ?? VietnamDayEndExclusiveUtc(courseClass.EndDate);
+        return end.AddDays(days);
     }
 }

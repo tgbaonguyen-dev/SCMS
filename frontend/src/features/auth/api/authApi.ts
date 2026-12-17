@@ -223,7 +223,7 @@ export async function sendOtpApi(
 }
 
 /**
- * UC01 / UC02 / UC05 — Verify Email OTP (3-step flow for ALL purposes -> returns { verificationToken })
+ * UC01 / UC02 / UC05 — Verify Email OTP (returns { verificationToken })
  * - Register:       POST /api/auth/register/verify-otp
  * - Activate:       POST /api/auth/activate/verify-otp
  * - ForgotPassword: POST /api/auth/forgot-password/verify-otp
@@ -268,6 +268,8 @@ export async function completeRegisterApi(
       password: payload.password,
       confirmPassword: payload.confirmPassword,
       aiConsent: payload.aiConsent,
+      healthDeclaration: payload.healthDeclaration,
+      healthNote: payload.healthNote,
     },
     auth: false,
     signal,

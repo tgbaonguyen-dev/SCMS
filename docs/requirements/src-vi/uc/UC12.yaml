@@ -35,7 +35,7 @@ alt:
     actor: Khi xem danh sách nhân sự, Quản lý chọn một nhân sự và chọn "Đặt lại mật khẩu".
     system: Hỏi xác nhận. Sinh mật khẩu tạm mới như bước 4 và 5, thu hồi mọi phiên của nhân sự đó, ghi nhật ký. Use case kết thúc.
   - from: 1
-    actor: Khi xem danh sách nhân sự, Quản lý chọn một Huấn luyện viên và chọn "Hồ sơ Huấn luyện viên".
+    actor: Khi xem danh sách nhân sự, Quản lý chọn một Huấn luyện viên và chọn "Hồ sơ HLV".
     system: Chuyển sang UC18 để Quản lý sửa hồ sơ công khai của Huấn luyện viên. Use case kết thúc.
 exc:
   - from: 1
@@ -49,7 +49,7 @@ exc:
     system: Báo "Huấn luyện viên còn buổi chưa diễn ra" kèm danh sách buổi và liên kết đổi Huấn luyện viên, gán dạy thay (UC31). Không khóa. Use case kết thúc.
   - from: 1
     actor: Khi khóa tài khoản, Quản lý không nhập lý do hoặc nhập lý do dưới 5 ký tự.
-    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không khóa. Quản lý nhập lại lý do.
+    system: Báo "Vui lòng nhập lý do (5–500 ký tự)", không khóa. Quay lại bước 1 của luồng cơ bản.
   - from: 1
     actor: Khi được hỏi xác nhận khóa tài khoản hoặc đặt lại mật khẩu, Quản lý chọn "Hủy".
     system: Đóng hộp xác nhận, tài khoản giữ nguyên. Use case kết thúc.
@@ -60,14 +60,16 @@ exc:
     actor: Khi thêm nhân sự, Quản lý nhập Email đã thuộc một tài khoản.
     system: Báo "Email đã được đăng ký", không tạo tài khoản. Quay lại bước 3 của luồng cơ bản.
 rules:
+  - Quản lý gán một hoặc nhiều bộ môn đang hoạt động khi tạo hoặc sửa Huấn luyện viên. Có thể để trống nếu chưa phân công giảng dạy. Chỉ danh sách này xác định điều kiện dạy chính và dạy thay tại UC23, UC24 và UC31. Không bỏ môn khi còn phụ trách lớp Nháp, Mở đăng ký, Đang học hoặc còn buổi được phân công chưa kết thúc. Nội dung chuyên môn do Huấn luyện viên tự giới thiệu không thay đổi danh sách.
   - Tài khoản mới có mật khẩu tạm, bắt đổi ở lần đăng nhập đầu (FR-1.7). Mật khẩu tạm chỉ hiển thị một lần.
   - Quản lý đầu tiên được tạo sẵn bằng dữ liệu khởi tạo (FR-1.7).
   - Không ai tự khóa được tài khoản của mình. Hệ thống luôn còn ít nhất một Quản lý hoạt động (FR-1.7).
   - Không khóa được Huấn luyện viên còn buổi chưa diễn ra, kể cả buổi dạy thay. Quản lý phải đổi Huấn luyện viên hoặc gán dạy thay trước (FR-1.7, FR-2.20, FR-2.21).
   - Khóa tài khoản và đặt lại mật khẩu thu hồi mọi phiên của người đó (NFR-14). Khóa có bước xác nhận (NFR-11).
-  - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Huấn luyện viên tự điền (FR-1.19).
+  - Tạo Huấn luyện viên thì tạo kèm hồ sơ Huấn luyện viên trống để Quản lý cập nhật (FR-1.19).
   - Mỗi tài khoản có đúng một vai trò. Vai trò và Email đăng nhập không sửa ở luồng "Sửa".
 data:
+  - [Bộ môn giảng dạy, Chỉ dành cho Huấn luyện viên, Không, "Chọn các môn hoạt động, không trùng", Bơi lội]
   - [Họ tên, "", Có, "2–100 ký tự, chữ cái có dấu và khoảng trắng", Lê Minh Tuấn]
   - [Email, Định danh đăng nhập, Có, "Đúng định dạng email, tối đa 254 ký tự, chưa được dùng", coach.an@kinetra.vn]
   - [Số điện thoại, Thông tin liên hệ tùy chọn, Không, "10 chữ số, bắt đầu bằng 0", "0903456789"]

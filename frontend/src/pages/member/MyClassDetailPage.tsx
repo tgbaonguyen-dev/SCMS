@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { PaginatedRows } from '@/components/management/PaginatedRows'
+import { managementCell, managementRow } from '@/components/management/managementPresentation'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Calendar, User } from 'lucide-react'
 import { motion } from 'motion/react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
@@ -24,7 +28,7 @@ import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateVn } from '@/utils/date'
+import { formatDateVn, formatTimeVn, formatWeekdayVn, todayIsoVn } from '@/utils/date'
 import { formatCoachLabel } from '@/utils/format'
 import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
 
@@ -270,7 +274,6 @@ function mapCompletionLevelLabel(level: number): SessionResultRow['completionLev
   return 'Cần cải thiện'
 }
 
-const VN_TZ = 'Asia/Ho_Chi_Minh'
 const VN_WEEKDAY_LABELS: Record<number, string> = {
   1: 'Thứ 2',
   2: 'Thứ 3',
@@ -285,41 +288,14 @@ function toVnIsoDate(raw?: string | null): string {
   if (!raw) return ''
   if (!raw.includes('T')) return raw.slice(0, 10)
   const d = new Date(raw)
-  if (Number.isNaN(d.getTime())) return raw.slice(0, 10)
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: VN_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(d)
-  const y = parts.find((p) => p.type === 'year')?.value
-  const m = parts.find((p) => p.type === 'month')?.value
-  const day = parts.find((p) => p.type === 'day')?.value
-  return y && m && day ? `${y}-${m}-${day}` : raw.slice(0, 10)
+  return Number.isNaN(d.getTime()) ? raw.slice(0, 10) : todayIsoVn(d)
 }
 
 function toVnTimeHhmm(raw?: string | null): string {
   if (!raw) return ''
   if (!raw.includes('T')) return raw.slice(0, 5)
-  const d = new Date(raw)
-  if (Number.isNaN(d.getTime())) return raw.slice(11, 16)
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: VN_TZ,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d)
-  const h = parts.find((p) => p.type === 'hour')?.value ?? '00'
-  const m = parts.find((p) => p.type === 'minute')?.value ?? '00'
-  return `${h === '24' ? '00' : h}:${m}`
-}
-
-function getVnWeekdayLabel(dateIso: string): string {
-  const [y, m, d] = dateIso.split('-').map(Number)
-  if (!y || !m || !d) return ''
-  const raw = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
-  const isoDay = raw === 0 ? 7 : raw
-  return VN_WEEKDAY_LABELS[isoDay] ?? ''
+  const formatted = formatTimeVn(raw)
+  return formatted === '—' ? raw.slice(11, 16) : formatted
 }
 
 function isFinishedClassStatus(status?: string | null): boolean {
@@ -327,13 +303,9 @@ function isFinishedClassStatus(status?: string | null): boolean {
   return upper === 'FINISHED' || upper === 'COMPLETED'
 }
 
-function computeDaysLeftToReview(endDateIso?: string | null): number {
-  if (!endDateIso) return 14
-  const end = new Date(`${endDateIso.slice(0, 10)}T23:59:59+07:00`)
-  if (Number.isNaN(end.getTime())) return 14
-  const deadlineMs = end.getTime() + 14 * 24 * 60 * 60 * 1000
-  const diffDays = Math.ceil((deadlineMs - Date.now()) / (24 * 60 * 60 * 1000))
-  return Math.max(0, diffDays)
+function computeDaysLeftToReview(deadline?: string | null): number {
+  if (!deadline) return 0
+  return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now()) / 86_400_000))
 }
 
 function mapSummaryToTrainingPatch(
@@ -416,6 +388,11 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
     [enrollments],
   )
   const isNotStarted = (cls: MemberTrainingClass) => cls.status !== 'COMPLETED' && notStartedClassIds.has(cls.id)
+  const getClassBucket = useCallback(
+    (cls: MemberTrainingClass): 'COMPLETED' | 'UPCOMING' | 'IN_PROGRESS' =>
+      cls.status === 'COMPLETED' ? 'COMPLETED' : notStartedClassIds.has(cls.id) ? 'UPCOMING' : 'IN_PROGRESS',
+    [notStartedClassIds],
+  )
   const { showToast } = useToast()
 
   const [classes, setClasses] = useState<MemberTrainingClass[]>(() =>
@@ -428,7 +405,11 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         : INITIAL_MY_CLASSES[0].id
       : (classId ?? ''),
   )
-  const [activeTab, setActiveTab] = useState<TrainingTabId>('attendance')
+  const [outline, setOutline] = useState<{ id: string; text: string }>()
+  const [selectedTab, setSelectedTab] = useState<{ classId: string; id: TrainingTabId }>()
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'IN_PROGRESS' | 'UPCOMING' | 'COMPLETED'>(() =>
+    classId ? 'ALL' : 'IN_PROGRESS',
+  )
   const [reviewsByClass, setReviewsByClass] = useState<Record<string, SubmittedReviewData>>({})
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
   // Outcome of the training-summary read per class: a failed read is an error with a retry, never an empty class.
@@ -457,8 +438,8 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           coachName: e.coachName,
           scheduleLabel: e.scheduleRuleLabel,
           roomName: e.roomName,
-          status: hasReviewTodo ? 'COMPLETED' : 'IN_PROGRESS',
-          daysLeftToReview: hasReviewTodo ? 14 : 0,
+          status: hasReviewTodo || isFinishedClassStatus(e.classStatus) ? 'COMPLETED' : 'IN_PROGRESS',
+          daysLeftToReview: computeDaysLeftToReview(reviewTodosByClass.get(e.classId)),
           attendances: [],
           plans: [],
           results: [],
@@ -470,25 +451,28 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         const mappedIds = new Set(mapped.map((m) => m.id))
         const mergedMapped = mapped.map((m) => {
           const existing = prev.find((p) => p.id === m.id)
-          return existing ? { ...m, ...existing } : m
+          return existing ? { ...existing, ...m, attendances: existing.attendances, results: existing.results, plans: existing.plans, progressNotes: existing.progressNotes, messages: existing.messages } : m
         })
         const extraLoaded = prev.filter((p) => !mappedIds.has(p.id))
         return [...mergedMapped, ...extraLoaded]
       })
-      setSelectedClassId((prev) => prev || classId || mapped[0]?.id || '')
+      const firstInProgress = mapped.find((m) => m.status !== 'COMPLETED' && !notStartedClassIds.has(m.id))
+      setSelectedClassId((prev) => prev || classId || firstInProgress?.id || mapped[0]?.id || '')
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [classId, enrollments, todoItems])
+  }, [classId, enrollments, notStartedClassIds, todoItems])
 
   // Fetch real GET /api/members/me/classes/{classId}/training-summary + class status for selected class
   useEffect(() => {
-    if (env.useMockApi || !selectedClassId) return
+    if (env.useMockApi || !selectedClassId || portalReadStatus.schedule === 'loading') return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setSummaryRead({ classId: selectedClassId, status: 'loading' })
       void Promise.allSettled([
         getMyClassTrainingSummaryApi(selectedClassId, controller.signal),
-        getPublicClassDetailApi(selectedClassId, controller.signal),
+        enrollments.some(item => item.classId === selectedClassId)
+          ? Promise.resolve(null)
+          : getPublicClassDetailApi(selectedClassId, controller.signal),
       ]).then(([summaryRes, classDetailRes]) => {
         if (controller.signal.aborted) return
         if (summaryRes.status === 'rejected' && reportAccessDenied(summaryRes.reason)) return
@@ -501,6 +485,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           // A class the member cannot open (404/403) is not added from its public data.
           if (failure.kind === 'not-found' || failure.kind === 'forbidden') return
         } else {
+          setOutline({ id: selectedClassId, text: summary?.syllabus?.trim() ?? '' })
           setSummaryRead({ classId: selectedClassId, status: 'ready' })
         }
         if (!summary && !detail) return
@@ -521,9 +506,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
 
         const patch = summary ? mapSummaryToTrainingPatch(summary) : null
         const detailCompleted =
-          isFinishedClassStatus(detail?.status) || Boolean(summary?.myReview)
+          isFinishedClassStatus(summary?.classStatus ?? detail?.status) || Boolean(summary?.myReview)
         const daysLeft = detailCompleted
-          ? computeDaysLeftToReview(detail?.endDate)
+          ? computeDaysLeftToReview(summary?.reviewDeadline)
           : 0
 
         setClasses((prev) => {
@@ -574,13 +559,32 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [selectedClassId, summaryReload])
+  }, [selectedClassId, summaryReload, enrollments, portalReadStatus.schedule])
 
   // The class named by the route is the class shown; no other class is substituted for it.
   const currentClass =
     classes.find((item) => item.id === selectedClassId) ?? (selectedClassId ? null : classes[0]) ?? null
   const currentSummary = summaryRead && summaryRead.classId === selectedClassId ? summaryRead : null
   const trainingReady = env.useMockApi || currentSummary?.status === 'ready'
+
+  const distinctBuckets = useMemo(() => new Set(classes.map(getClassBucket)), [classes, getClassBucket])
+  const showStatusFilter = distinctBuckets.size >= 2
+  const activeFilter =
+    statusFilter !== 'ALL' && distinctBuckets.size > 0 && !distinctBuckets.has(statusFilter)
+      ? 'ALL'
+      : statusFilter
+  const visibleClasses = useMemo(
+    () => (activeFilter === 'ALL' ? classes : classes.filter((cls) => getClassBucket(cls) === activeFilter)),
+    [activeFilter, classes, getClassBucket],
+  )
+
+  useEffect(() => {
+    if (classId || activeFilter === 'ALL' || !currentClass) return
+    if (visibleClasses.length > 0 && !visibleClasses.some((cls) => cls.id === currentClass.id)) {
+      const timer = window.setTimeout(() => setSelectedClassId(visibleClasses[0].id), 0)
+      return () => window.clearTimeout(timer)
+    }
+  }, [activeFilter, classId, currentClass, visibleClasses])
 
   const unreadCount = useMemo(
     () => (currentClass ? currentClass.messages.filter((m) => !m.isRead).length : 0),
@@ -687,7 +691,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             title="Không thể tải dữ liệu lớp học"
             message={summaryFailure.message}
             onRetry={() => setSummaryReload((key) => key + 1)}
-            secondaryActionLabel="XEM LỊCH HỌC CỦA TÔI"
+            secondaryActionLabel="Xem lịch học của tôi"
             onSecondaryAction={() => onNavigate(ROUTES.MEMBER.SCHEDULE)}
           />
         ) : !selectedClassId && portalReadStatus.schedule === 'error' ? (
@@ -714,7 +718,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
               variant="primary"
               onClick={() => onNavigate(isRouteClassUnavailable ? ROUTES.MEMBER.SCHEDULE : ROUTES.PUBLIC.CLASSES)}
             >
-              {isRouteClassUnavailable ? 'XEM LỊCH HỌC CỦA TÔI' : 'KHÁM PHÁ & ĐĂNG KÝ LỚP'}
+              {isRouteClassUnavailable ? 'Xem lịch học của tôi' : 'KHÁM PHÁ & Đăng ký lớp'}
             </Button>
           </div>
         )}
@@ -723,6 +727,17 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
   }
 
   const existingReview = reviewsByClass[currentClass.id]
+  const currentBucket = getClassBucket(currentClass)
+  const activeTab = selectedTab?.classId === currentClass.id ? selectedTab.id : !currentClass.attendances.length && unreadCount ? 'messages' : 'attendance'
+
+  const handleSelectStatusFilter = (nextFilter: 'ALL' | 'IN_PROGRESS' | 'UPCOMING' | 'COMPLETED') => {
+    setStatusFilter(nextFilter)
+    if (nextFilter === 'ALL') return
+    const nextVisible = classes.filter((cls) => getClassBucket(cls) === nextFilter)
+    if (nextVisible.length > 0 && !nextVisible.some((cls) => cls.id === currentClass.id)) {
+      onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId: nextVisible[0].id })
+    }
+  }
 
   return (
     <MemberPortalLayout
@@ -732,191 +747,345 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      {/* Class Switcher Row (UC47 Step 1) */}
-      <section className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-        {classes.map((cls, idx) => {
-          const isSelected = cls.id === currentClass.id
-          const clsUnread = cls.messages.filter((m) => !m.isRead).length
-          const isCompleted = cls.status === 'COMPLETED'
-          const hasReview = Boolean(reviewsByClass[cls.id])
-
-          return (
-            <motion.div
-              key={cls.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
-              onClick={() => setSelectedClassId(cls.id)}
-              className={`flex h-full cursor-pointer flex-col justify-between gap-2.5 rounded-[8px] border p-4 backdrop-blur-md transition-colors ${
-                isSelected
-                  ? 'border-[#ff7a00]/60 bg-[#121318]/90 ring-1 ring-[#ff7a00]/20'
-                  : 'border-white/[0.08] bg-[#0e0e12]/90 hover:border-white/[0.16]'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <StatusDot
-                  tone={isCompleted ? 'muted' : isNotStarted(cls) ? 'info' : 'success'}
-                  label={isCompleted ? 'Đã kết thúc' : isNotStarted(cls) ? 'Chưa khai giảng' : 'Đang học'}
-                  className="shrink-0 whitespace-nowrap"
-                />
-                <div className="flex shrink-0 items-center gap-2">
-                  {clsUnread > 0 ? (
-                    <span className="whitespace-nowrap rounded-md border border-[#ff7a00]/30 bg-[#ff7a00]/15 px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-[#ff7a00]">
-                      {clsUnread} tin chưa xem
-                    </span>
-                  ) : null}
-                  {isCompleted ? (
-                    <Button
-                      type="button"
-                      variant={hasReview ? 'secondary' : 'primary'}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setSelectedClassId(cls.id)
-                        setIsReviewModalOpen(true)
-                      }}
-                    >
-                      {hasReview ? 'XEM ĐÁNH GIÁ' : 'ĐÁNH GIÁ LỚP'}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-
-              <div>
-                <h2 className="font-display text-[18px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
-                  {cls.name}
-                </h2>
-                <p className="mt-1 font-sans text-[12.5px] tabular-nums text-text-secondary">
-                  {formatCoachLabel(cls.coachName)} · {cls.scheduleLabel} · {cls.roomName}
-                </p>
-                {isNotStarted(cls) ? (
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-sans text-[12px] leading-[1.5] text-text-muted">
-                      Lớp chưa khai giảng nên vẫn hủy được. Đăng ký đã thanh toán và hủy đủ sớm (theo thời hạn
-                      trung tâm cấu hình, mặc định 24 giờ trước buổi đầu tiên) được hoàn 100%.
-                    </p>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onNavigate(ROUTES.MEMBER.SCHEDULE)
-                      }}
-                    >
-                      HỦY ĐĂNG KÝ TẠI LỊCH HỌC
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </motion.div>
-          )
-        })}
-      </section>
-
-      {/* 5 Training Tabs (UC47 Step 2) */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'attendance', label: 'Điểm danh' },
-                { id: 'plans', label: `Kế hoạch${trainingReady ? ` (${currentClass.plans.length})` : ''}` },
-                { id: 'results', label: `Kết quả${trainingReady ? ` (${currentClass.results.length})` : ''}` },
-                { id: 'notes', label: `Nhận xét${trainingReady ? ` (${currentClass.progressNotes.length})` : ''}` },
-                {
-                  id: 'messages',
-                  label: `Tin & BTVN${trainingReady ? ` (${currentClass.messages.length})` : ''}${unreadCount > 0 ? ` · ${unreadCount} mới` : ''}`,
-                },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`cursor-pointer whitespace-nowrap rounded-[6px] border px-3 py-1.5 font-sans text-[13px] tabular-nums transition-colors ${
-                    active
-                      ? 'border-[#ff7a00] bg-[#ff7a00] font-semibold text-text-inverse'
-                      : 'border-white/[0.08] bg-[#0b0d12]/80 font-medium text-text-secondary hover:border-white/[0.16] hover:text-text-primary'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
+      {/* Master-Detail 2-Column Workspace (UC47) */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Left Sidebar: Compact Uniform Class Switcher */}
+        <aside
+          aria-label="Danh sách lớp đã đăng ký"
+          className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md xl:sticky xl:top-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              Lớp của tôi
+            </h2>
+            <span className="whitespace-nowrap rounded-md border border-white/[0.08] bg-[#14161f] px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-text-secondary">
+              {visibleClasses.length} lớp
+            </span>
           </div>
 
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: currentClass.id })}
+          {showStatusFilter ? (
+            <div role="group" aria-label="Lọc lớp theo trạng thái" className={filterTabs}>
+              {(
+                [
+                  { id: 'IN_PROGRESS', label: 'Đang học' },
+                  { id: 'UPCOMING', label: 'Chưa khai giảng' },
+                  { id: 'COMPLETED', label: 'Đã kết thúc' },
+                  { id: 'ALL', label: 'Tất cả' },
+                ] as const
+              )
+                .filter((opt) => opt.id === 'ALL' || distinctBuckets.has(opt.id))
+                .map((opt) => {
+                  const active = activeFilter === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectStatusFilter(opt.id)}
+                      className={filterTab}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-2">
+            {visibleClasses.length === 0 ? (
+              <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-center">
+                <p className="font-sans text-xs text-text-secondary">Không có lớp thuộc trạng thái này.</p>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('ALL')}
+                  className="mt-2 cursor-pointer font-sans text-xs font-semibold text-brand-orange"
+                >
+                  Xem tất cả
+                </button>
+              </div>
+            ) : (
+              visibleClasses.map((cls) => {
+                const isSelected = cls.id === currentClass.id
+                const clsUnread = cls.messages.filter((m) => !m.isRead).length
+                const bucket = getClassBucket(cls)
+                return (
+                  <button
+                    key={cls.id}
+                    data-testid={`training-class-${cls.id}`}
+                    type="button"
+                    aria-current={isSelected ? 'true' : undefined}
+                    onClick={() => onNavigate(ROUTES.MEMBER.MY_CLASS_DETAIL, { classId: cls.id })}
+                    className={`group relative flex w-full cursor-pointer flex-col gap-1.5 rounded-lg border px-3.5 py-3 pl-4 text-left transition-colors ${
+                      isSelected
+                        ? 'border-[#ff7a00]/60 bg-[#151722] ring-1 ring-[#ff7a00]/20'
+                        : 'border-white/[0.07] bg-[#101219]/80 hover:border-white/[0.18] hover:bg-[#141722]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute bottom-2.5 left-1.5 top-2.5 w-[3px] rounded-full transition-colors ${
+                        isSelected ? 'bg-brand-orange' : 'bg-white/[0.12] group-hover:bg-white/[0.25]'
+                      }`}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <StatusDot
+                        tone={bucket === 'COMPLETED' ? 'muted' : bucket === 'UPCOMING' ? 'info' : 'success'}
+                        label={
+                          bucket === 'COMPLETED'
+                            ? 'Đã kết thúc'
+                            : bucket === 'UPCOMING'
+                              ? 'Chưa khai giảng'
+                              : 'Đang học'
+                        }
+                        className="whitespace-nowrap"
+                      />
+                      {clsUnread > 0 ? (
+                        <span className="whitespace-nowrap rounded border border-[#ff7a00]/30 bg-[#ff7a00]/15 px-1.5 py-0.5 font-sans text-xs font-semibold tabular-nums text-[#ff7a00]">
+                          {clsUnread} mới
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="font-display text-[15px] font-bold leading-snug text-text-primary">
+                      {cls.name}
+                    </span>
+                    <span className="truncate font-sans text-xs text-text-muted">
+                      {formatCoachLabel(cls.coachName)} · {cls.roomName}
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* Right Workspace: Selected Class Hero + 5 Training Tabs */}
+        <div className="flex min-w-0 flex-col gap-5">
+          {/* Selected Class Hero Summary */}
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
           >
-            XEM ĐỀ CƯƠNG LỚP
-          </Button>
-        </div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusDot
+                    tone={
+                      currentBucket === 'COMPLETED'
+                        ? 'muted'
+                        : currentBucket === 'UPCOMING'
+                          ? 'info'
+                          : 'success'
+                    }
+                    label={
+                      currentBucket === 'COMPLETED'
+                        ? 'Đã kết thúc'
+                        : currentBucket === 'UPCOMING'
+                          ? 'Chưa khai giảng'
+                          : 'Đang học'
+                    }
+                    className="whitespace-nowrap"
+                  />
+                  {currentClass.sportName ? (
+                    <>
+                      <span aria-hidden="true" className="text-white/20">
+                        ·
+                      </span>
+                      <span className="font-sans text-xs font-medium text-text-muted">
+                        {currentClass.sportName}
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+                <h2 className="font-display text-[22px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
+                  {currentClass.name}
+                </h2>
+              </div>
 
-        {currentSummary?.status === 'error' ? (
-          <LoadErrorState
-            title="Không thể tải dữ liệu đào tạo của lớp"
-            message={currentSummary.failure.message}
-            onRetry={() => setSummaryReload((key) => key + 1)}
-          />
-        ) : !trainingReady ? (
-          <p role="status" className="font-sans text-[14px] text-text-secondary">
-            Đang tải dữ liệu đào tạo của lớp...
-          </p>
-        ) : null}
-
-        {/* TAB 1: ATTENDANCE */}
-        {trainingReady && activeTab === 'attendance' && (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-5 py-3.5">
-              <span className="font-sans text-[13px] text-text-secondary">
-                Tỷ lệ tham gia các buổi đã chốt của lớp{' '}
-                <strong className="text-text-primary">{currentClass.name}</strong>
-              </span>
-              <span className="whitespace-nowrap font-display text-[22px] font-bold tabular-nums text-status-success">
-                {attendanceRate !== null ? (
-                  <>
-                    <AnimatedNumber value={attendanceRate} suffix="%" /> Có mặt
-                  </>
-                ) : (
-                  'Chưa có buổi điểm danh'
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {trainingReady && outline?.id === currentClass.id && outline.text && (
+                  <details data-testid="member-syllabus" key={currentClass.id} className="max-w-lg">
+                    <summary className="cursor-pointer text-sm text-brand-orange">Xem đề cương lớp</summary>
+                    <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm">{outline.text}</p>
+                  </details>
                 )}
+                {currentClass.status === 'COMPLETED' ? (
+                  <Button
+                    type="button"
+                    data-testid="member-review-class"
+                    variant={existingReview ? 'secondary' : 'primary'}
+                    onClick={() => setIsReviewModalOpen(true)}
+                  >
+                    {existingReview ? 'Xem đánh giá' : 'Đánh giá lớp'}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/[0.06] pt-3.5 font-sans text-[13px] text-text-secondary">
+              <span className="inline-flex items-center gap-1.5">
+                <User className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                <span>{formatCoachLabel(currentClass.coachName)}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Calendar className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                <span>{currentClass.scheduleLabel}</span>
               </span>
             </div>
 
-            <div className="flex flex-col divide-y divide-white/[0.06]">
-              {currentClass.attendances.map((row) => {
-                const badge = getAttendanceBadge(row.status)
+            {isNotStarted(currentClass) ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-info/25 bg-status-info/[0.06] px-4 py-3">
+                <p className="min-w-0 flex-1 font-sans text-xs leading-[1.55] text-text-secondary">
+                  Lớp chưa khai giảng nên vẫn hủy được. Đăng ký đã thanh toán và hủy đủ sớm (theo thời hạn
+                  trung tâm cấu hình, mặc định 24 giờ trước buổi đầu tiên) được hoàn 100%.
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="shrink-0"
+                  onClick={() => onNavigate(ROUTES.MEMBER.SCHEDULE, { tab: 'list', classId: currentClass.id })}
+                >
+                  Hủy đăng ký tại lịch học
+                </Button>
+              </div>
+            ) : null}
+          </motion.section>
+
+          {/* 5 Training Tabs (UC47 Step 2) */}
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+          >
+            <div className={`${filterTabs} border-b border-white/[0.07] pb-3.5`}>
+              {(
+                [
+                  { id: 'attendance', label: 'Điểm danh' },
+                  { id: 'plans', label: `Kế hoạch${trainingReady ? ` (${currentClass.plans.length})` : ''}` },
+                  { id: 'results', label: `Kết quả${trainingReady ? ` (${currentClass.results.length})` : ''}` },
+                  { id: 'notes', label: `Nhận xét${trainingReady ? ` (${currentClass.progressNotes.length})` : ''}` },
+                  {
+                    id: 'messages',
+                    label: `Tin & BTVN${trainingReady ? ` (${currentClass.messages.length})` : ''}${unreadCount > 0 ? ` · ${unreadCount} mới` : ''}`,
+                  },
+                ] as const
+              ).filter(tab => currentBucket !== 'UPCOMING' ||
+                (tab.id !== 'results' || currentClass.results.length > 0) &&
+                (tab.id !== 'notes' || currentClass.progressNotes.length > 0)
+              ).map((tab) => {
+                const active = activeTab === tab.id
                 return (
-                  <div
-                    key={row.sessionNumber}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 font-sans text-[13px]"
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedTab({ classId: currentClass.id, id: tab.id })}
+                    className={filterTab}
                   >
-                    <div className="flex items-center gap-4">
-                      <span className="w-[74px] font-semibold tabular-nums text-brand-orange">
-                        Buổi {String(row.sessionNumber).padStart(2, '0')}
-                      </span>
-                      <span className="tabular-nums text-text-primary">
-                        {getVnWeekdayLabel(row.dateIso)
-                          ? `${getVnWeekdayLabel(row.dateIso)}, ${formatDateVn(row.dateIso)}`
-                          : formatDateVn(row.dateIso)}
-                      </span>
-                      <span className="tabular-nums text-text-muted">{row.timeRange}</span>
-                    </div>
-                    <StatusDot tone={badge.tone} label={badge.label} />
-                  </div>
+                    {tab.label}
+                  </button>
                 )
               })}
             </div>
-          </div>
-        )}
+
+            {currentSummary?.status === 'error' ? (
+              <LoadErrorState
+                title="Không thể tải dữ liệu đào tạo của lớp"
+                message={currentSummary.failure.message}
+                onRetry={() => setSummaryReload((key) => key + 1)}
+              />
+            ) : !trainingReady ? (
+              <p role="status" className="font-sans text-[14px] text-text-secondary">
+                Đang tải dữ liệu đào tạo của lớp...
+              </p>
+            ) : null}
+
+            {/* TAB 1: ATTENDANCE */}
+            {trainingReady && activeTab === 'attendance' && (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] px-5 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-sans text-[13px] text-text-secondary">
+                      Tỷ lệ tham gia các buổi đã chốt của lớp{' '}
+                      <strong className="text-text-primary">{currentClass.name}</strong>
+                    </span>
+                    <span className="whitespace-nowrap font-display text-[22px] font-bold tabular-nums text-status-success">
+                      {attendanceRate !== null ? (
+                        <>
+                          <AnimatedNumber value={attendanceRate} suffix="%" /> Có mặt
+                        </>
+                      ) : (
+                        'Chưa có buổi điểm danh'
+                      )}
+                    </span>
+                  </div>
+                  {attendanceRate !== null ? (
+                    <div
+                      aria-hidden="true"
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]"
+                    >
+                      <div
+                        className="h-full rounded-full bg-status-success transition-[width] duration-300"
+                        style={{ width: `${Math.max(0, Math.min(100, attendanceRate))}%` }}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                <PaginatedRows key={currentClass.id} rows={currentClass.attendances}>
+                  {(pageRows) => (
+                    <div className="overflow-x-auto rounded-lg border border-white/[0.07] bg-[#0b0d12]/60">
+                      <table className="w-full border-collapse text-left text-[13px]">
+                        <thead className="border-b border-white/[0.08] bg-[#141414] text-xs font-medium text-[#8a8a8a]">
+                          <tr>
+                            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                              Buổi
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                              Ngày học
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                              Giờ học
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-4 py-3 text-right font-medium">
+                              Trạng thái
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageRows.map((row) => {
+                            const badge = getAttendanceBadge(row.status)
+                            return (
+                              <tr key={row.sessionNumber} className={managementRow}>
+                                <th
+                                  scope="row"
+                                  className={`${managementCell} whitespace-nowrap font-semibold tabular-nums text-brand-orange`}
+                                >
+                                  Buổi {String(row.sessionNumber).padStart(2, '0')}
+                                </th>
+                                <td className={`${managementCell} whitespace-nowrap tabular-nums text-text-primary`}>
+                                  {formatWeekdayVn(row.dateIso) !== '—'
+                                    ? `${formatWeekdayVn(row.dateIso)}, ${formatDateVn(row.dateIso)}`
+                                    : formatDateVn(row.dateIso)}
+                                </td>
+                                <td className={`${managementCell} whitespace-nowrap tabular-nums text-text-muted`}>
+                                  {row.timeRange}
+                                </td>
+                                <td className={`${managementCell} whitespace-nowrap text-right`}>
+                                  <StatusDot tone={badge.tone} label={badge.label} />
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedRows>
+              </div>
+            )}
 
         {/* TAB 2: TRAINING PLANS */}
         {trainingReady && activeTab === 'plans' && (
@@ -944,17 +1113,17 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         <span aria-hidden="true" className="text-white/20">
                           ·
                         </span>
-                        <span className="inline-flex items-center rounded-md border border-[#ff7a00]/30 bg-[#ff7a00]/12 px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tabular-nums text-[#ff7a00]">
+                        <span className="inline-flex items-center rounded-md border border-[#ff7a00]/30 bg-[#ff7a00]/12 px-1.5 py-0.5 font-sans text-xs font-bold uppercase tabular-nums text-[#ff7a00]">
                           V{plan.versionNo}
                         </span>
                         <span aria-hidden="true" className="text-white/20">
                           ·
                         </span>
-                        <span className="font-sans text-[12px] tabular-nums text-text-muted">
+                        <span className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                           Hiệu lực {formatDateVn(plan.effectiveDateIso)}
                         </span>
                       </div>
-                      <span className="font-sans text-[11.5px] tabular-nums text-text-muted">
+                      <span className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                         Cập nhật {formatDateVn(plan.updatedAtIso)}
                       </span>
                     </div>
@@ -976,31 +1145,35 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             {currentClass.results.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có dữ liệu kết quả buổi.</p>
             ) : (
-              currentClass.results.map((res) => (
-                <article
-                  key={res.sessionNumber}
-                  className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
-                      Buổi {String(res.sessionNumber).padStart(2, '0')}
-                      {res.dateIso ? ` · ${formatDateVn(res.dateIso)}` : ''}
-                    </span>
-                    <StatusDot tone="success" label={res.completionLevel} />
-                  </div>
-                  <p className="font-sans text-[14px] text-text-secondary">{res.note}</p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {res.metrics.map((m) => (
-                      <span
-                        key={m.name}
-                        className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-3 py-1 font-sans text-[12px] tabular-nums text-text-primary"
-                      >
-                        {m.name}: <strong className="text-brand-orange">{m.value}</strong> {m.unit}
-                      </span>
-                    ))}
-                  </div>
-                </article>
-              ))
+              <PaginatedRows key={currentClass.id} rows={currentClass.results}>
+                {(pageRows) =>
+                  pageRows.map((res) => (
+                    <article
+                      key={res.sessionNumber}
+                      className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
+                          Buổi {String(res.sessionNumber).padStart(2, '0')}
+                          {res.dateIso ? ` · ${formatDateVn(res.dateIso)}` : ''}
+                        </span>
+                        <StatusDot tone="success" label={res.completionLevel} />
+                      </div>
+                      <p className="font-sans text-[14px] text-text-secondary">{res.note}</p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {res.metrics.map((m) => (
+                          <span
+                            key={m.name}
+                            className="rounded-md border border-white/[0.08] bg-[#0b0d12] px-3 py-1 font-sans text-[12px] tabular-nums text-text-primary"
+                          >
+                            {m.name}: <strong className="text-brand-orange">{m.value}</strong> {m.unit}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))
+                }
+              </PaginatedRows>
             )}
           </div>
         )}
@@ -1011,20 +1184,24 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             {currentClass.progressNotes.length === 0 ? (
               <p className="font-sans text-[14px] text-text-secondary">Chưa có nhận xét tiến độ.</p>
             ) : (
-              currentClass.progressNotes.map((note) => (
-                <article
-                  key={note.id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4"
-                >
-                  <div className="flex items-center justify-between font-sans text-[12px]">
-                    <span className="font-semibold text-brand-orange">{formatCoachLabel(note.coachName)}</span>
-                    <span className="tabular-nums text-text-muted">{formatDateVn(note.dateIso)}</span>
-                  </div>
-                  <p className="font-sans text-[14px] leading-[1.6] text-text-primary">
-                    {note.content}
-                  </p>
-                </article>
-              ))
+              <PaginatedRows key={currentClass.id} rows={currentClass.progressNotes}>
+                {(pageRows) =>
+                  pageRows.map((note) => (
+                    <article
+                      key={note.id}
+                      className="flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-4"
+                    >
+                      <div className="flex items-center justify-between font-sans text-xs">
+                        <span className="font-semibold text-brand-orange">{formatCoachLabel(note.coachName)}</span>
+                        <span className="whitespace-nowrap tabular-nums text-text-muted">{formatDateVn(note.dateIso)}</span>
+                      </div>
+                      <p className="font-sans text-[14px] leading-[1.6] text-text-primary">
+                        {note.content}
+                      </p>
+                    </article>
+                  ))
+                }
+              </PaginatedRows>
             )}
           </div>
         )}
@@ -1049,21 +1226,21 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {msg.isHomework ? (
-                        <span className="rounded-md bg-brand-orange px-2.5 py-0.5 font-sans text-[11px] font-bold text-text-inverse uppercase">
+                        <span className="rounded-md bg-brand-orange px-2.5 py-0.5 font-sans text-xs font-bold text-text-inverse uppercase">
                           BÀI TẬP VỀ NHÀ
                         </span>
                       ) : (
-                        <span className="rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 py-0.5 font-sans text-[11px] font-semibold text-text-secondary uppercase">
+                        <span className="rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 py-0.5 font-sans text-xs font-semibold text-text-secondary uppercase">
                           THÔNG BÁO LỚP
                         </span>
                       )}
                       {msg.dueDateIso ? (
-                        <span className="font-sans text-[12px] font-medium tabular-nums text-brand-orange">
+                        <span className="whitespace-nowrap font-sans text-xs font-medium tabular-nums text-brand-orange">
                           Hạn: {formatDateVn(msg.dueDateIso)}
                         </span>
                       ) : null}
                     </div>
-                    <span className="font-sans text-[12px] tabular-nums text-text-muted">
+                    <span className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                       {formatDateVn(msg.sentAtIso)} · {formatCoachLabel(msg.coachName)}
                     </span>
                   </div>
@@ -1086,7 +1263,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         variant="primary"
                         onClick={() => handleMarkMessageRead(msg.id)}
                       >
-                        ĐÁNH DẤU ĐÃ XEM
+                        Đánh dấu đã xem
                       </Button>
                     ) : null}
                   </div>
@@ -1095,7 +1272,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             )}
           </div>
         )}
-      </motion.section>
+          </motion.section>
+        </div>
+      </div>
 
       <ClassReviewModal
         key={`${currentClass.id}:${existingReview?.submittedAtIso ?? 'new'}`}

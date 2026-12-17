@@ -1,3 +1,6 @@
+import { CatalogButton, CatalogSelect } from '@/features/catalog/components/CatalogOptions'
+import { Select } from '@/components/ui/Select'
+import { EQUIPMENT_GROUPS } from '@/utils/enumLabels'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -26,7 +29,7 @@ import type { EquipmentDto, EquipmentInput } from '@/features/catalog/types/cata
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 
-const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Phòng lắp đặt', 'Tổng / đang tốt', 'Thao tác']
+const columns = ['Tên thiết bị', 'Nhóm', 'Đơn vị', 'Đã lắp', 'Hư hỏng', 'Tên phòng', 'Thao tác']
 
 interface EquipmentFormProps {
   onClose: () => void
@@ -46,14 +49,13 @@ function EquipmentEditDialog({ equipmentId, ...props }: EquipmentFormProps & { e
   const load = useCallback((signal: AbortSignal) => getEquipment(equipmentId, signal), [equipmentId])
   return (
     <CatalogRecordDialog title="Sửa thiết bị" load={load} onClose={props.onClose} onOutdated={props.onOutdated}>
-      {(equipment, reload) => <EquipmentForm equipment={equipment} onReload={reload} {...props} />}
+      {(equipment) => <EquipmentForm equipment={equipment} {...props} />}
     </CatalogRecordDialog>
   )
 }
 
-function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: EquipmentFormProps & {
+function EquipmentForm({ equipment, onClose, onSaved, onOutdated }: EquipmentFormProps & {
   equipment?: EquipmentDto
-  onReload?: () => void
 }) {
   const [stale, setStale] = useState(false)
   const [draft, setDraft] = useState<EquipmentInput>({
@@ -98,13 +100,24 @@ function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: Eq
     <ManagementDialog title={equipment ? 'Sửa thiết bị' : 'Thêm thiết bị'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
-        {stale && onReload && <CatalogStaleRecord onReload={onReload} />}
-        <TextField label="Tên thiết bị" required value={draft.name} maxLength={150} error={errors.name}
-          onChange={(event) => set({ name: event.target.value })} />
-        <TextField label="Nhóm thiết bị" required value={draft.category} maxLength={150} error={errors.category}
-          onChange={(event) => set({ category: event.target.value })} />
-        <TextField label="Đơn vị tính" required value={draft.unit} maxLength={50} error={errors.unit}
-          onChange={(event) => set({ unit: event.target.value })} />
+        {stale && <CatalogStaleRecord />}
+        <TextField
+          label="Tên thiết bị"
+          required
+          value={draft.name}
+          maxLength={150}
+          placeholder="VD: Máy chạy bộ, Tạ đơn 5kg, Vợt cầu lông..."
+          error={errors.name}
+          onChange={event => set({ name: event.target.value })}
+        />
+        <label className="grid gap-2 text-sm">Nhóm thiết bị *
+          <Select data-testid="equipment-category" aria-label="Nhóm thiết bị" value={draft.category} onChange={event => set({ category: event.target.value })}>
+            <option value="">Chọn nhóm thiết bị</option>
+            {Object.entries(EQUIPMENT_GROUPS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          </Select>
+          {errors.category && <span role="alert" className="text-status-danger">{errors.category}</span>}
+        </label>
+        <CatalogSelect catalog="equipment-units" value={draft.unit} error={errors.unit} onChange={unit => set({ unit })} />
         <CatalogFormActions pending={pending} blocked={stale} submitLabel="Lưu" onCancel={close} />
       </form>
     </ManagementDialog>
@@ -113,7 +126,7 @@ function EquipmentForm({ equipment, onReload, onClose, onSaved, onOutdated }: Eq
 
 export function EquipmentCatalogPage() {
   const { showToast } = useToast()
-  const list = useCatalogList(listEquipment, {})
+  const list = useCatalogList(listEquipment, { category: '' })
   const form = useFormInstance<{ equipmentId?: number }>()
   const [confirmDelete, setConfirmDelete] = useState<EquipmentDto>()
   const write = useCatalogMutation()
@@ -125,7 +138,7 @@ export function EquipmentCatalogPage() {
     if (rooms.resource.status !== 'ready') return
     return rooms.resource.data.flatMap((room) => room.equipments
       .filter((line) => line.equipmentId === equipmentId)
-      .map((line) => ({ room: room.name, total: line.totalQty, good: line.totalQty - line.brokenQty })))
+      .map((line) => ({ roomId: room.id, room: room.name, total: line.totalQty, broken: line.brokenQty })))
   }
 
   function saved(title: string) {
@@ -147,9 +160,17 @@ export function EquipmentCatalogPage() {
   return (
     <>
       <ManagementHeading title="Thiết Bị"
-        action={<Button onClick={() => form.open({})}>Thêm thiết bị</Button>} />
+        action={<div className="flex flex-wrap gap-2">
+          <CatalogButton catalog="equipment-units" onChanged={list.reload} />
+          <Button onClick={() => form.open({})}>Thêm thiết bị</Button>
+        </div>} />
       <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
-        <CatalogFilterBar label="Tìm thiết bị" placeholder="Tìm theo tên hoặc nhóm…" searchText={list.searchText}
+        <Select aria-label="Lọc nhóm thiết bị" value={list.query.category}
+          onChange={event => list.setFilter({ category: event.target.value })}>
+          <option value="">Tất cả nhóm thiết bị</option>
+          {Object.entries(EQUIPMENT_GROUPS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        </Select>
+        <CatalogFilterBar label="Tìm thiết bị" placeholder="Tìm theo tên…" searchText={list.searchText}
           onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} />
       </div>
       {rooms.resource.status === 'error' && (
@@ -161,19 +182,19 @@ export function EquipmentCatalogPage() {
         footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
         {list.data?.items.length ? list.data.items.map((equipment) => {
           const lines = allocation(equipment.id)
+          const total = lines?.reduce((sum, item) => sum + item.total, 0)
+          const broken = lines?.reduce((sum, item) => sum + item.broken, 0)
           return (
             <tr key={equipment.id} className={managementRow}>
               <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{equipment.name}</td>
-              <td className={`${managementCell} whitespace-nowrap`}>{equipment.category}</td>
+              <td className={`${managementCell} whitespace-nowrap`}>{EQUIPMENT_GROUPS[equipment.category]}</td>
               <td className={`${managementCell} whitespace-nowrap`}>{equipment.unit}</td>
-              <td className={`${managementCell} whitespace-nowrap`}>
-                {!lines ? '—' : !lines.length ? 'Chưa phân bổ'
-                  : lines.map((line) => <span key={line.room} className="block">{line.room}</span>)}
-              </td>
-              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
-                {lines?.length
-                  ? lines.map((line) => <span key={line.room} className="block">{line.total} / {line.good} {equipment.unit}</span>)
-                  : '—'}
+              <td className={managementCell}>{total ?? '—'}</td>
+              <td className={managementCell}>{broken ?? '—'}</td>
+              <td className={managementCell}>
+                {lines?.length ? lines.map(line => (
+                  <div key={line.roomId} className="min-w-44 max-w-72 wrap-anywhere">{line.room}</div>
+                )) : lines ? 'Chưa lắp' : '—'}
               </td>
               <td className={`${managementCell} whitespace-nowrap text-right`}>
                 <TableActionGroup>

@@ -1,10 +1,13 @@
 using SCMS.Domain.Entities;
+using SCMS.Domain.Enums;
 
 namespace SCMS.Business.Services.Scheduling.Classes;
 
 public class ClassSessionItemDto
 {
     public int Id { get; init; }
+    public string SessionType { get; init; } = SessionTypes.Regular;
+    public int? MakeupForSessionId { get; init; }
     public short SeqNo { get; init; }
     public DateTime StartsAt { get; init; }
     public DateTime EndsAt { get; init; }
@@ -22,6 +25,8 @@ public class ClassSessionItemDto
         {
             Id = s.Id,
             SeqNo = s.SeqNo,
+            SessionType = s.SessionType,
+            MakeupForSessionId = s.MakeupForSessionId,
             StartsAt = s.StartsAt,
             EndsAt = s.EndsAt,
             RoomId = s.RoomId,

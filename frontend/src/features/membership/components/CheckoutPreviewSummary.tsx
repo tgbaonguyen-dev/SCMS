@@ -2,7 +2,7 @@ import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { formatDateVn } from '@/utils/date'
 import type { MembershipCheckoutPreview } from '../types/membership.types'
 
-/** Effective dates and the 180-day ceiling of a plan purchase, from the server's preview. */
+/** Effective dates and the configured ceiling of a plan purchase, from the server's preview. */
 export function CheckoutPreviewSummary({ preview }: { preview: MembershipCheckoutPreview }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -15,7 +15,7 @@ export function CheckoutPreviewSummary({ preview }: { preview: MembershipCheckou
           <dt className="text-text-muted">Ngày hết hạn mới</dt>
           <dd className="text-right tabular-nums text-text-primary">
             {formatDateVn(preview.endDateIso)}{' '}
-            <span className={preview.exceedsCap ? 'text-status-danger' : 'text-text-secondary'}>
+            <span data-testid="checkout-remaining-days" className={preview.exceedsCap ? 'text-status-danger' : 'text-text-secondary'}>
               (Tổng còn lại: {preview.totalRemainingDaysAfter} / {preview.capDays} ngày)
             </span>
           </dd>

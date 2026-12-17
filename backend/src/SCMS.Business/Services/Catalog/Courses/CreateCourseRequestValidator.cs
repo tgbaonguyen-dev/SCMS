@@ -36,8 +36,5 @@ public class CreateCourseRequestValidator : AbstractValidator<CreateCourseReques
             .NotEmpty().WithMessage("Đề cương không được để trống.")
             .MaximumLength(10000).WithMessage("Đề cương không được vượt quá 10.000 ký tự.");
 
-        RuleFor(x => x.SuggestedPrice)
-            .GreaterThanOrEqualTo(0L)
-            .WithMessage("Giá gợi ý không được âm.");
     }
 }

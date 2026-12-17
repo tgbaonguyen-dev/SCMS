@@ -1,3 +1,4 @@
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useState } from 'react'
 import { Lock, RotateCcw } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -97,6 +98,7 @@ export function RbacPermissionsPage({
 
   const groups = new Map<string, PermissionRow[]>()
   for (const row of rows ?? []) {
+    if (row.code === 'message.email') continue
     const group = groups.get(row.group)
     if (group) group.push(row)
     else groups.set(row.group, [row])
@@ -348,16 +350,20 @@ export function RbacPermissionsPage({
         >
           <div className="flex flex-col gap-4">
             {previewChanges.length ? (
-              <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
-                {previewChanges.map(({ code, name, role, enabled }) => (
-                  <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
-                    <span className="text-text-primary">
-                      <span className="text-text-muted">{STAFF_ROLES[role]}</span> · {name}
-                    </span>
-                    <StatusDot label={enabled ? 'Bật' : 'Tắt'} tone={enabled ? 'success' : 'muted'} />
-                  </li>
-                ))}
-              </ul>
+              <PaginatedRows rows={previewChanges}>
+                {(pageRows) => (
+                  <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
+                    {pageRows.map(({ code, name, role, enabled }) => (
+                      <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
+                        <span className="text-text-primary">
+                          <span className="text-text-muted">{STAFF_ROLES[role]}</span> · {name}
+                        </span>
+                        <StatusDot label={enabled ? 'Bật' : 'Tắt'} tone={enabled ? 'success' : 'muted'} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PaginatedRows>
             ) : (
               <p className="text-sm text-text-secondary">Không có thay đổi để lưu.</p>
             )}

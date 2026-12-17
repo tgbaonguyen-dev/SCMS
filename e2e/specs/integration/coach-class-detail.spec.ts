@@ -40,14 +40,19 @@ test.describe('C02 My classes', () => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await (await navEntry(page, 'Huấn Luyện', 'Lớp Phụ Trách')).click()
     await expect(page).toHaveURL('/coach/classes')
+    const searchField = page.getByLabel('Tìm lớp', { exact: true })
+    await searchField.fill('Bơi Ếch Cơ Bản K01')
+    await searchField.press('Enter')
     const table = page.getByRole('region', { name: 'Danh sách lớp của tôi' })
-    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).toContainText('Phụ trách')
+    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).toBeVisible()
+    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).not.toContainText('Dạy thay')
     await expect(table.getByText('Yoga Căn Bản K01')).toHaveCount(0)
 
     await page.getByLabel('Tìm lớp').fill('E2E84')
     await page.getByLabel('Tìm lớp').press('Enter')
     await expect(table.getByRole('row')).toHaveCount(4)
-    await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).toContainText('Phụ trách')
+    await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).toBeVisible()
+    await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).not.toContainText('Dạy thay')
     await expect(table.getByRole('row').filter({ hasText: SUB_LATER_CLASS })).toContainText('Dạy thay')
 
     await page.getByRole('button', { name: `Chi tiết lớp ${OWN_CLASS}` }).click()
@@ -58,7 +63,7 @@ test.describe('C02 My classes', () => {
 
   test('the owner reads goals, injury notes and warnings without ever being told someone is healthy', async ({ page }) => {
     await openClass(page, ids.ownClass, OWN_CLASS)
-    await expect(page.getByText(/2 học viên đã thanh toán · Đã học 0\/3 buổi/)).toBeVisible()
+    await expect(page.getByText(/2 học viên đã thanh toán · Đã hoàn thành 0\/3 buổi/)).toBeVisible()
     await expect(row(page, FLAGGED_MEMBER)).toContainText(GOAL)
     await expect(row(page, FLAGGED_MEMBER)).toContainText(INJURY)
     await expect(row(page, FLAGGED_MEMBER)).toContainText('Có cảnh báo PAR-Q+')

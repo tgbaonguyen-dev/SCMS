@@ -2,8 +2,8 @@ id: UC22
 name: Quản lý khóa học
 priority: Must Have
 actors: Quản lý
-summary: Quản lý tạo, sửa, ngừng mở, mở lại hoặc xóa khóa học. Khóa học là khuôn để mở lớp, gồm mục tiêu đầu ra, đề cương, số buổi chuẩn và giá gợi ý.
-trigger: Trung tâm thiết kế một chương trình học mới, cập nhật đề cương hoặc giá gợi ý, hoặc thôi mở một chương trình.
+summary: Quản lý tạo, sửa, ngừng mở, mở lại hoặc xóa khóa học. Khóa học là khuôn để mở lớp, gồm mục tiêu đầu ra, đề cương, số buổi chuẩn.
+trigger: Trung tâm thiết kế một chương trình học mới, cập nhật đề cương, hoặc thôi mở một chương trình.
 pre:
   - Quản lý đã đăng nhập.
   - Có ít nhất một môn ở trạng thái Đang sử dụng (UC20).
@@ -13,7 +13,7 @@ post:
 refs: FR-2.18, FR-2.19, FR-2.3, FR-2.22
 main:
   - actor: Mở "Danh mục > Khóa học".
-    system: Hiển thị danh sách khóa gồm tên, môn, cấp độ, số buổi chuẩn, giá gợi ý, số lớp, trạng thái. Kèm bộ lọc theo môn và nút "Thêm khóa học".
+    system: Hiển thị danh sách khóa gồm tên, môn, cấp độ, số buổi chuẩn, sĩ số tối thiểu, số lớp, trạng thái. Kèm bộ lọc theo môn và nút "Thêm khóa học".
   - actor: Chọn "Thêm khóa học".
     system: Hiển thị biểu mẫu theo bảng dữ liệu đầu vào. Danh sách Môn học chỉ gồm môn Đang sử dụng.
   - actor: Nhập thông tin và chọn "Lưu".
@@ -54,7 +54,7 @@ rules:
   - Không sửa được khóa khi đang có lớp của khóa ở trạng thái Mở đăng ký hoặc Đang diễn ra (FR-2.19).
   - Khóa đã từng có lớp thì không xóa được, chỉ chuyển Ngừng mở (FR-2.19). Vòng đời là Hoạt động ⇄ Ngừng mở.
   - Khóa Ngừng mở không tạo được lớp mới. Các lớp đã có của khóa vẫn chạy bình thường.
-  - Giá gợi ý là giá mặc định khi tạo lớp. Quản lý vẫn đặt giá riêng cho từng lớp (FR-2.3).
+  - Đề cương lưu dưới dạng văn bản, hỗ trợ xem trước Markdown gồm tiêu đề, danh sách, chữ đậm và xuống dòng. Không thực thi HTML. Xem mục tiêu và đề cương ở chi tiết. Chỉ nhập học phí khi tạo lớp (FR-2.3).
   - Sĩ số tối thiểu dùng cho cảnh báo thiếu sĩ số trước buổi đầu 48 giờ (FR-2.22).
   - Thêm, sửa, ngừng mở, mở lại và xóa khóa học đều được ghi nhật ký, gồm giá trị cũ và mới (mục {{REF:nhat-ky}}).
 data:
@@ -65,4 +65,3 @@ data:
   - [Sĩ số tối thiểu, "Dùng cho cảnh báo thiếu sĩ số (FR-2.22)", Không, "Số nguyên ≥ 1", "5"]
   - [Mục tiêu đầu ra, Kết quả học viên đạt được sau khóa, Có, Tối đa 2.000 ký tự, Bơi ếch liên tục 25 m]
   - [Đề cương, Theo buổi hoặc theo tuần, Có, Tối đa 10.000 ký tự, "Buổi 1–3: làm quen nước, thở"]
-  - [Giá gợi ý, Giá mặc định khi tạo lớp, Có, "VND, số nguyên, không âm", 1.200.000]

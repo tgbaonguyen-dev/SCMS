@@ -1,5 +1,6 @@
+import { useListState } from '@/hooks/useListState'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Calendar, Clock, Eye, MapPin, UserCheck, UserRound } from 'lucide-react'
+import { Calendar, Clock, MapPin, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import heroClassesPhoto from '@/assets/images/hero-classes.jpg'
 import { resolveSportBanner } from '@/features/catalog/utils/sportBanner'
@@ -7,7 +8,7 @@ import { MembershipPlanCards } from '@/components/domain/MembershipPlanCards'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { AnimatedVnd } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
-import { Drawer } from '@/components/ui/Drawer'
+
 import { CardGridSkeleton } from '@/components/ui/Skeleton'
 import { AthleticPageHero, ScrollProgressBar } from '@/components/ui/motion/ScrollCraft'
 import { env } from '@/config/env'
@@ -23,9 +24,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
 import { PublicLayout } from '@/layouts/PublicLayout/PublicLayout'
-import { formatVnd } from '@/utils/currency'
 import { formatDateVn } from '@/utils/date'
-import { formatCoachLabel } from '@/utils/format'
 import { isAbortError, toLoadFailure, type LoadFailure } from '@/utils/loadError'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
@@ -114,20 +113,29 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
   const isMember = isAuthenticated && session?.user.role === USER_ROLE.Member
   const isStaff = isAuthenticated && session?.user.role !== USER_ROLE.Member
 
-  const [activeTab, setActiveTab] = useState<'classes' | 'plans'>('classes')
-  const [selectedSport, setSelectedSport] = useState<string>(initialSport)
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('')
-  const [selectedLevel, setSelectedLevel] = useState<string>('all')
-  const [fromDate, setFromDate] = useState<string>('')
-  const [toDate, setToDate] = useState<string>('')
-  const [page, setPage] = useState(1)
+  const [saved, saveFilters] = useListState({
+    activeTab: 'classes' as 'classes' | 'plans', selectedSport: initialSport, selectedCourseId: '',
+    selectedLevel: 'all', fromDate: '', toDate: '', page: 1,
+  })
+  const [activeTab, setActiveTab] = useState(saved.activeTab)
+  const [selectedSport, setSelectedSport] = useState<string>(saved.selectedSport)
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(saved.selectedCourseId)
+  const [selectedLevel, setSelectedLevel] = useState<string>(saved.selectedLevel)
+  const [invalidFrom, setInvalidFrom] = useState(false)
+  const [invalidTo, setInvalidTo] = useState(false)
+  const [fromDate, setFromDate] = useState<string>(saved.fromDate)
+  const [toDate, setToDate] = useState<string>(saved.toDate)
+  const [page, setPage] = useState(saved.page)
   const pageSize = PAGE_SIZE
 
-  const [sportOptions, setSportOptions] = useState<Array<{ id?: string; name: string }>>([])
+  useEffect(() => {
+    saveFilters({ activeTab, selectedSport, selectedCourseId, selectedLevel, fromDate, toDate, page })
+  }, [activeTab, selectedSport, selectedCourseId, selectedLevel, fromDate, toDate, page, saveFilters])
+  const [sportOptions, setSportOptions] = useState<Array<{ id?: string; name: string; openClassCount?: number }>>([])
   const [sportsStatus, setSportsStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [classRead, setClassRead] = useState<ClassRead | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [previewClass, setPreviewClass] = useState<OpenClassItem | null>(null)
+
 
   // Load dynamic sports from /api/public/landing
   useEffect(() => {
@@ -138,7 +146,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
         .then((landing) => {
           if (controller.signal.aborted) return
           if (landing.featuredSports.length > 0) {
-            setSportOptions(landing.featuredSports.map((s) => ({ id: s.id, name: s.name })))
+            setSportOptions(landing.featuredSports.map((s) => ({ id: s.id, name: s.name, openClassCount: s.openClassCount })))
           }
           setSportsStatus('ready')
         })
@@ -155,7 +163,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
 
   // Merge dynamic sports from landing API and loaded classes
   const dynamicSports = useMemo(() => {
-    const byName = new Map<string, { id?: string; name: string }>()
+    const byName = new Map<string, { id?: string; name: string; openClassCount?: number }>()
     for (const s of sportOptions) {
       byName.set(s.name.toLowerCase(), s)
     }
@@ -216,9 +224,10 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
     [fromDate, page, pageSize, selectedCourseId, selectedLevel, selectedSportObj?.id, toDate],
   )
   const queryKey = JSON.stringify(apiQuery)
+  const invalidRange = invalidFrom || invalidTo || Boolean(fromDate && toDate && fromDate > toDate)
 
   useEffect(() => {
-    if (env.useMockApi || sportUnresolved) return
+    if (env.useMockApi || sportUnresolved || invalidRange) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setClassRead({ key: queryKey, status: 'loading' })
@@ -244,7 +253,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [apiQuery, queryKey, reloadKey, sportUnresolved])
+  }, [apiQuery, queryKey, reloadKey, sportUnresolved, invalidRange])
 
   const enrolledClassIds = useMemo(
     () => new Set(enrollments.filter((e) => e.status === 'Enrolled').map((e) => e.classId)),
@@ -295,15 +304,14 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
 
   const retryClasses = useCallback(() => setReloadKey((key) => key + 1), [])
 
-  const previewCap = previewClass ? getCapacityStatus(previewClass) : null
-  const previewSeatsLeft = previewClass
-    ? Math.max(0, previewClass.capacity - previewClass.enrolledCount)
-    : 0
+
 
   const resetFilters = () => {
     setSelectedSport('Tất cả')
     setSelectedCourseId('')
     setSelectedLevel('all')
+    setInvalidFrom(false)
+    setInvalidTo(false)
     setFromDate('')
     setToDate('')
     setPage(1)
@@ -312,37 +320,43 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
   const content = (
     <div className="flex flex-col gap-[24px]">
       {/* Mode Tabs */}
-      <div className="flex flex-wrap items-center gap-[8px]" role="tablist" aria-label="Danh mục dịch vụ">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'classes'}
-          onClick={() => setActiveTab('classes')}
-          className={`cursor-pointer rounded-[4px] border px-[16px] py-[9px] font-sans text-[12px] tracking-[0.36px] uppercase transition-colors ${
-            activeTab === 'classes'
-              ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
-              : 'border-border-subtle bg-bg-elevated font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary'
-          }`}
-        >
-          LỚP HỌC THEO KHÓA{readyRead ? ` (${totalClassesCount})` : ''}
-        </button>
+      {!isMember && (
+        <div className="flex flex-wrap items-center gap-[8px]" role="tablist" aria-label="Danh mục dịch vụ">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'classes'}
+            onClick={() => setActiveTab('classes')}
+            className={`cursor-pointer rounded-[4px] border px-[16px] py-[9px] font-sans text-[12px] tracking-[0.36px] uppercase transition-colors ${
+              activeTab === 'classes'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
+                : 'border-border-subtle bg-bg-elevated font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary'
+            }`}
+          >
+            LỚP HỌC THEO KHÓA{readyRead && !invalidRange ? ` (${totalClassesCount})` : ''}
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'plans'}
-          onClick={() => setActiveTab('plans')}
-          className={`cursor-pointer rounded-[4px] border px-[16px] py-[9px] font-sans text-[12px] tracking-[0.36px] uppercase transition-colors ${
-            activeTab === 'plans'
-              ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
-              : 'border-border-subtle bg-bg-elevated font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary'
-          }`}
-        >
-          GÓI THÀNH VIÊN ({plans.length})
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'plans'}
+            onClick={() => {
+              setInvalidFrom(false)
+              setInvalidTo(false)
+              setActiveTab('plans')
+            }}
+            className={`cursor-pointer rounded-[4px] border px-[16px] py-[9px] font-sans text-[12px] tracking-[0.36px] uppercase transition-colors ${
+              activeTab === 'plans'
+                ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
+                : 'border-border-subtle bg-bg-elevated font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary'
+            }`}
+          >
+            GÓI THÀNH VIÊN ({plans.length})
+          </button>
+        </div>
+      )}
 
-      {activeTab === 'classes' ? (
+      {isMember || activeTab === 'classes' ? (
         <>
           {/* Filter Bar */}
           <div className="flex flex-col gap-[14px] rounded-[4px] border border-border-strong bg-[#0a0a0a] px-[18px] py-[16px]">
@@ -367,6 +381,10 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                 return (
                   <button
                     key={sport.name}
+                    data-testid={`catalog-sport-${sport.id}`}
+                    aria-label={sport.name}
+                    aria-pressed={active}
+                    aria-description={sport.openClassCount === undefined ? undefined : `${sport.openClassCount} lớp đang mở`}
                     type="button"
                     onClick={() => {
                       setSelectedSport(sport.name)
@@ -379,7 +397,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                         : 'border-border-subtle bg-bg-elevated font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary'
                     }`}
                   >
-                    {sport.name}
+                    {sport.name}{sport.openClassCount !== undefined && ` (${sport.openClassCount})`}
                   </button>
                 )
               })}
@@ -419,34 +437,35 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
               </Select>
 
               <DatePicker
- 
- aria-label="Khai giảng từ ngày"
- title="Khai giảng từ ngày"
- value={fromDate}
- onChange={(e) => {
- setFromDate(e.target.value)
- setPage(1)
- }}
- className="h-[38px] rounded-[4px] border border-border-strong bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary [color-scheme:dark] focus:border-brand-orange focus:outline-none"
- />
-
+                aria-label="Khai giảng từ ngày"
+                title="Khai giảng từ ngày"
+                onInvalidChange={setInvalidFrom}
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value)
+                  setPage(1)
+                }}
+                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary [color-scheme:dark] focus:border-brand-orange focus:outline-none"
+              />
               <DatePicker
- 
- aria-label="Khai giảng đến ngày"
- title="Khai giảng đến ngày"
- value={toDate}
- min={fromDate || undefined}
- onChange={(e) => {
- setToDate(e.target.value)
- setPage(1)
- }}
- className="h-[38px] rounded-[4px] border border-border-strong bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary [color-scheme:dark] focus:border-brand-orange focus:outline-none"
- />
+                aria-label="Khai giảng đến ngày"
+                title="Khai giảng đến ngày"
+                onInvalidChange={setInvalidTo}
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(e) => {
+                  setToDate(e.target.value)
+                  setPage(1)
+                }}
+                className="h-[38px] rounded-[4px] border border-border-strong bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary [color-scheme:dark] focus:border-brand-orange focus:outline-none"
+              />
             </div>
           </div>
 
           {/* Class Grid */}
-          {sportFailure ? (
+          {invalidRange ? (
+            <p role="alert">Nhập khoảng ngày hợp lệ để xem lớp.</p>
+          ) : sportFailure ? (
             <LoadErrorState
               title="Không thể tải danh sách môn học"
               message="Chưa xác định được môn học đã chọn nên chưa thể lọc lớp. Hãy thử lại."
@@ -613,24 +632,17 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                               </div>
 
                               <div className="flex shrink-0 items-center gap-2">
-                                <button
-                                  type="button"
-                                  aria-label={`Xem nhanh lớp ${cls.name}`}
-                                  onClick={() => setPreviewClass(cls)}
-                                  className="inline-flex h-[39px] w-[39px] cursor-pointer items-center justify-center rounded-[3px] border border-border-strong bg-bg-surface text-text-secondary transition-colors hover:border-text-secondary hover:text-text-primary"
-                                  title="Xem nhanh"
-                                >
-                                  <Eye className="h-4 w-4" aria-hidden="true" />
-                                </button>
+
                                 <Button
                                   type="button"
+                                  data-testid={`catalog-class-${cls.id}`}
                                   variant={cap.isFull ? 'secondary' : 'primary'}
                                   className="px-4"
                                   onClick={() =>
-                                    onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: cls.id })
+                                    onNavigate(isEnrolled ? ROUTES.MEMBER.MY_CLASS_DETAIL : ROUTES.PUBLIC.CLASS_DETAIL, { classId: cls.id })
                                   }
                                 >
-                                  {cap.isFull ? 'XEM GỢI Ý' : 'XEM CHI TIẾT'}
+                                  {isEnrolled ? 'VÀO LỚP CỦA TÔI' : 'XEM CHI TIẾT'}
                                 </Button>
                               </div>
                             </div>
@@ -674,7 +686,6 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
           plans={plans}
           isStaff={isStaff}
           staffNotice="Nhân sự chỉ xem bảng giá"
-          notchBgClass="bg-bg-canvas"
           showPolicyNote
           onSelectPlan={(plan) =>
             isMember
@@ -686,111 +697,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
         />
       )}
 
-      {/* Swipe-to-Dismiss Quick Preview Drawer for Classes */}
-      <Drawer
-        open={Boolean(previewClass)}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setPreviewClass(null)
-        }}
-        side="bottom"
-        eyebrow={previewClass ? `${previewClass.sportName} · ${previewClass.level}` : undefined}
-        title={previewClass?.name ?? ''}
-        description={
-          previewClass
-            ? `Khai giảng ${formatDateVn(previewClass.startDateIso)}${previewClass.totalSessions > 0 ? ` · ${previewClass.totalSessions} buổi theo đề cương` : ''}`
-            : undefined
-        }
-        footer={
-          previewClass && previewCap && (
-            <>
-              <Button type="button" variant="secondary" onClick={() => setPreviewClass(null)}>
-                ĐÓNG
-              </Button>
-              <Button
-                type="button"
-                variant={previewCap.isFull ? 'secondary' : 'primary'}
-                onClick={() => {
-                  const id = previewClass.id
-                  setPreviewClass(null)
-                  onNavigate(ROUTES.PUBLIC.CLASS_DETAIL, { classId: id })
-                }}
-              >
-                {previewCap.isFull || isStaff ? 'XEM CHI TIẾT' : 'ĐĂNG KÝ LỚP'}
-              </Button>
-            </>
-          )
-        }
-      >
-        {previewClass && previewCap && (
-          <div className="flex flex-col gap-5">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
-                <p className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.4px] text-text-muted">
-                  <UserCheck className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                  <span>Huấn luyện viên</span>
-                </p>
-                <p className="mt-1 font-sans text-[14px] font-semibold text-text-primary">
-                  {formatCoachLabel(previewClass.coachName)}
-                </p>
-              </div>
 
-              <div className="rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
-                <p className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.4px] text-text-muted">
-                  <Calendar className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                  <span>Lịch học</span>
-                </p>
-                <p className="mt-1 font-sans text-[14px] font-semibold text-text-primary">
-                  {previewClass.scheduleRuleLabel}
-                </p>
-              </div>
-
-              <div className="rounded-[6px] border border-border-default bg-bg-elevated p-3.5">
-                <p className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.4px] text-text-muted">
-                  <MapPin className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                  <span>Phòng tập</span>
-                </p>
-                <p className="mt-1 font-sans text-[14px] font-semibold text-text-primary">
-                  {previewClass.roomName}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-[6px] border border-border-default bg-bg-sidebar p-4">
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.4px] text-brand-orange">
-                Mục tiêu đầu ra
-              </p>
-              <p className="mt-1.5 font-sans text-[14px] leading-[1.6] text-text-secondary">
-                {previewClass.outcome || previewClass.courseName}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border-default bg-bg-elevated px-4 py-3.5">
-              <div>
-                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.4px] text-text-muted">
-                  Học phí trọn khóa
-                  {previewClass.totalSessions > 0 ? ` (${previewClass.totalSessions} buổi)` : ''}
-                </p>
-                <p className="font-display text-[26px] font-bold text-text-primary">
-                  {previewClass.priceVnd === 0 ? '0 ₫' : formatVnd(previewClass.priceVnd)}
-                </p>
-              </div>
-              <span
-                className={`font-sans text-[12.5px] font-medium tabular-nums ${
-                  previewCap.tone === 'warning'
-                    ? 'text-brand-orange'
-                    : previewCap.tone === 'danger'
-                      ? 'text-status-danger'
-                      : 'text-text-secondary'
-                }`}
-              >
-                {previewCap.isFull
-                  ? `Đã đầy ${previewClass.enrolledCount}/${previewClass.capacity}`
-                  : `Còn ${previewSeatsLeft}/${previewClass.capacity} chỗ trống`}
-              </span>
-            </div>
-          </div>
-        )}
-      </Drawer>
     </div>
   )
 

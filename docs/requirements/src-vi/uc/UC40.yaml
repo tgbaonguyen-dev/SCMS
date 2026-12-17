@@ -12,7 +12,7 @@ post:
 refs: FR-3.12, NFR-3, NFR-16
 main:
   - actor: Mở "Hệ thống > Nhật ký thao tác".
-    system: Hiển thị nhật ký 7 ngày gần nhất, mới nhất trước, 50 dòng mỗi trang. Mỗi dòng gồm thời điểm, người thao tác và vai trò, loại thao tác, đối tượng, tóm tắt.
+    system: Hiển thị nhật ký 7 ngày gần nhất, mới nhất trước, 5 dòng mỗi trang. Mỗi dòng gồm thời điểm, người thao tác và vai trò, loại thao tác, đối tượng, tóm tắt.
   - actor: Đặt bộ lọc khoảng thời gian, người thao tác, nhóm và loại thao tác, loại và mã đối tượng, rồi chọn "Lọc".
     system: Kiểm tra bộ lọc hợp lệ. Hiển thị các bản ghi phù hợp và tổng số bản ghi.
   - actor: Chọn một dòng nhật ký.

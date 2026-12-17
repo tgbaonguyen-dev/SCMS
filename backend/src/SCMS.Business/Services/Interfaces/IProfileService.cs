@@ -8,7 +8,7 @@ public interface IProfileService
 
     Task<MemberProfileDto> UpdateMyMemberProfileAsync(UpdateMemberProfileRequest request, CancellationToken ct = default);
 
-    Task<CoachProfileDto> GetMyCoachProfileAsync(CancellationToken ct = default);
+    Task<CoachProfileDto> GetCoachProfileAsync(int coachId, CancellationToken ct = default);
 
     Task<CoachProfileDto> UpdateCoachProfileAsync(int coachId, UpdateCoachProfileRequest request, CancellationToken ct = default);
 }

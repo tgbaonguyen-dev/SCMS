@@ -82,16 +82,31 @@ function MonthChip({ entry }: { entry: CalendarEntry }) {
   const tone = entry.cancelled ? 'bg-status-danger/10' : entry.theme.bg
   const border = entry.selected ? 'border-brand-orange ring-1 ring-brand-orange'
     : entry.cancelled ? 'border-dashed border-status-danger/40' : 'border-border-default'
-  return (
-    <button type="button" onClick={entry.onSelect} aria-label={entry.label} title={entry.label}
-      aria-pressed={entry.selected}
-      className={`flex min-w-0 cursor-pointer flex-col rounded-[3px] border px-1.5 py-1 text-left text-xs leading-[1.5] transition-colors hover:border-brand-orange focus-visible:outline-2 focus-visible:outline-brand-orange ${tone} ${border}`}>
+  const baseClass = `flex min-w-0 flex-col rounded-[3px] border px-1.5 py-1 text-left text-xs leading-[1.5] ${tone} ${border}`
+  const content = (
+    <>
       <span className={`truncate ${entry.cancelled ? 'text-status-danger line-through' : 'text-text-primary'}`}>
         <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full align-middle"
           style={{ backgroundColor: entry.cancelled ? '#f05959' : entry.theme.dotColor }} />
         {clock(entry.startMinutes)} {entry.title}
       </span>
       {entry.note && <span className="truncate text-text-secondary">{entry.note}</span>}
-    </button>
+    </>
+  )
+
+  if (entry.onSelect) {
+    return (
+      <button type="button" onClick={entry.onSelect} aria-label={entry.label} title={entry.label}
+        aria-pressed={entry.selected}
+        className={`${baseClass} cursor-pointer transition-colors hover:border-brand-orange focus-visible:outline-2 focus-visible:outline-brand-orange`}>
+        {content}
+      </button>
+    )
+  }
+
+  return (
+    <div role="note" aria-label={entry.label} title={entry.label} className={baseClass}>
+      {content}
+    </div>
   )
 }

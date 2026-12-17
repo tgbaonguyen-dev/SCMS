@@ -1,6 +1,6 @@
 -- =============================================================================
 -- SCMS (Kinetra) – Detailed & Realistic Development Seed Data (PostgreSQL 17)
--- Target schema: docs/db/v1.5-2026-12-09/schema.sql (42 tables, 7 modules)
+-- Target schema: docs/db/v1.6-2026-12-15/schema.sql (43 tables, 7 modules)
 --
 -- Design principles:
 --   - Course names & syllabi are structured by training stages (Giai đoạn 1-3),
@@ -16,6 +16,7 @@
 -- =============================================================================
 
 BEGIN;
+SET LOCAL TIME ZONE 'Asia/Ho_Chi_Minh';
 
 -- -----------------------------------------------------------------------------
 -- 0. Additional AI governance settings (idempotent, compatible with v1.5 schema)
@@ -197,20 +198,21 @@ WHERE NOT EXISTS (
 -- 3. Equipment (10 realistic items)
 -- -----------------------------------------------------------------------------
 INSERT INTO equipment (name, group_name, unit)
-SELECT v.name, v.group_name, v.unit
+SELECT v.name, v.group_name, u.name
 FROM (VALUES
-    ('Thảm tập Yoga TPE 6mm chống trượt', 'Dụng cụ Yoga',     'Tấm'),
-    ('Gạch hỗ trợ định tuyến Yoga EVA',   'Dụng cụ Yoga',     'Cặp'),
-    ('Phao lưng & ván tập bơi EVA',       'Dụng cụ Bơi lội',  'Bộ'),
-    ('Bóng rổ da tổng hợp chuẩn số 7',    'Bóng thi đấu',     'Quả'),
-    ('Bóng chuyền da mềm tiêu chuẩn',     'Bóng thi đấu',     'Quả'),
-    ('Vợt tập & ống cầu lông tiêu chuẩn', 'Dụng cụ Cầu lông', 'Bộ'),
-    ('Bàn & bộ lưới bóng bàn thi đấu',    'Dụng cụ Bóng bàn', 'Bộ'),
-    ('Vợt Tennis tập & giỏ bóng áp suất', 'Dụng cụ Tennis',   'Bộ'),
-    ('Dây kháng lực tập bổ trợ (Mini Band)', 'Dụng cụ bổ trợ', 'Sợi'),
-    ('Thanh đòn Olympic 20kg & bánh tạ',  'Thiết bị Gym',     'Bộ'),
-    ('Tạ đơn lục giác bọc cao su 2–30kg', 'Thiết bị Gym',     'Cặp')
+    ('Thảm tập Yoga TPE 6mm chống trượt', 'TRAINING_ACCESSORY',     'Tấm'),
+    ('Gạch hỗ trợ định tuyến Yoga EVA',   'TRAINING_ACCESSORY',     'Cặp'),
+    ('Phao lưng & ván tập bơi EVA',       'AQUATIC_EQUIPMENT',  'Bộ'),
+    ('Bóng rổ da tổng hợp chuẩn số 7',    'SPORT_EQUIPMENT',     'Quả'),
+    ('Bóng chuyền da mềm tiêu chuẩn',     'SPORT_EQUIPMENT',     'Quả'),
+    ('Vợt tập & ống cầu lông tiêu chuẩn', 'SPORT_EQUIPMENT', 'Bộ'),
+    ('Bàn & bộ lưới bóng bàn thi đấu',    'SPORT_EQUIPMENT', 'Bộ'),
+    ('Vợt Tennis tập & giỏ bóng áp suất', 'SPORT_EQUIPMENT',   'Bộ'),
+    ('Dây kháng lực tập bổ trợ (Mini Band)', 'TRAINING_ACCESSORY', 'Sợi'),
+    ('Thanh đòn Olympic 20kg & bánh tạ',  'WEIGHT',     'Bộ'),
+    ('Tạ đơn lục giác bọc cao su 2–30kg', 'WEIGHT',     'Cặp')
 ) AS v(name, group_name, unit)
+JOIN equipment_units u ON lower(u.name) = lower(v.unit)
 WHERE NOT EXISTS (
     SELECT 1 FROM equipment e WHERE LOWER(BTRIM(e.name)) = LOWER(BTRIM(v.name)) AND e.deleted_at IS NULL
 );
@@ -231,6 +233,24 @@ FROM (VALUES
 WHERE NOT EXISTS (
     SELECT 1 FROM rooms r WHERE LOWER(BTRIM(r.name)) = LOWER(BTRIM(v.name))
 );
+
+INSERT INTO coach_sports (coach_id, sport_id)
+SELECT u.id, s.id
+FROM (VALUES
+    ('coach.minh@kinetra.local', 'Bơi lội'),
+    ('coach.minh@kinetra.local', 'Cầu lông'),
+    ('coach.minh@kinetra.local', 'Bóng chuyền'),
+    ('coach.hoa@kinetra.local', 'Yoga'),
+    ('coach.nam@kinetra.local', 'Gym & Thể hình'),
+    ('coach.nam@kinetra.local', 'Bóng rổ'),
+    ('coach.nam@kinetra.local', 'Bơi lội'),
+    ('coach.nam@kinetra.local', 'Bóng chuyền'),
+    ('coach.thao@kinetra.local', 'Tennis'),
+    ('coach.thao@kinetra.local', 'Bóng bàn')
+) AS m(email, sport_name)
+JOIN users u ON u.email = m.email
+JOIN sports s ON s.name = m.sport_name AND s.deleted_at IS NULL
+ON CONFLICT DO NOTHING;
 
 INSERT INTO room_sports (room_id, sport_id)
 SELECT r.id, s.id
@@ -270,50 +290,40 @@ ON CONFLICT (room_id, equipment_id) DO NOTHING;
 -- 5. Courses (10 detailed courses — structured by Giai đoạn 1-3, NO hardcoded
 --    session numbers in names or syllabi so standard_sessions can be edited freely!)
 -- -----------------------------------------------------------------------------
-INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, suggested_price, status)
-SELECT s.id, v.course_name, v.level, v.sessions, v.min_cap, v.outcome, v.syllabus, v.price, 'ACTIVE'
+INSERT INTO courses (sport_id, name, level, standard_sessions, min_capacity, learning_outcome, syllabus, status)
+SELECT s.id, v.course_name, v.level, v.sessions, v.min_cap, v.outcome, v.syllabus, 'ACTIVE'
 FROM (VALUES
     ('Yoga', 'Yoga Căn Bản', 'BASIC', 12, 5,
      'Thực hiện đúng định tuyến nhóm tư thế đứng, ngồi, thăng bằng cơ bản; làm chủ kỹ thuật hít thở bụng sâu (Pranayama) và tự tập chuỗi khởi động – giãn cơ an toàn.',
-     E'Giai đoạn 1 – Nền tảng hơi thở & mở khớp: Làm quen hơi thở bụng 3 phần, giải phóng khớp cổ – vai – cột sống – hông và nắm nguyên tắc bảo vệ khớp gối, cổ tay.\nGiai đoạn 2 – Chuỗi tư thế đứng & thăng bằng: Thực hành chuỗi Chào Mặt Trời biến thể, nhóm tư thế Chiến Binh, Tam Giác, Cái Cây giúp tăng sức mạnh thân dưới và sự tập trung.\nGiai đoạn 3 – Tư thế ngồi, giãn sâu & hoàn thiện chuỗi: Kết hợp vặn xoắn nhẹ, gập người an toàn, thư giãn sâu Savasana và ghép thành chuỗi thực hành liền mạch.',
-     1200000),
+     E'Giai đoạn 1 – Nền tảng hơi thở & mở khớp: Làm quen hơi thở bụng 3 phần, giải phóng khớp cổ – vai – cột sống – hông và nắm nguyên tắc bảo vệ khớp gối, cổ tay.\nGiai đoạn 2 – Chuỗi tư thế đứng & thăng bằng: Thực hành chuỗi Chào Mặt Trời biến thể, nhóm tư thế Chiến Binh, Tam Giác, Cái Cây giúp tăng sức mạnh thân dưới và sự tập trung.\nGiai đoạn 3 – Tư thế ngồi, giãn sâu & hoàn thiện chuỗi: Kết hợp vặn xoắn nhẹ, gập người an toàn, thư giãn sâu Savasana và ghép thành chuỗi thực hành liền mạch.'),
     ('Yoga', 'Yoga Thư Giãn & Phục Hồi Cột Sống', 'BASIC', 8, 4,
      'Giải tỏa tình trạng co cứng cổ vai gáy, giảm áp lực vùng thắt lưng do ngồi lâu và nắm vững kỹ thuật thả lỏng hệ thần kinh kết hợp dụng cụ hỗ trợ (gạch, dây).',
-     E'Giai đoạn 1 – Giải phóng vùng cổ vai gáy: Tập trung các động tác mở lồng ngực, xoay khớp vai chậm kết hợp hơi thở kéo dài thì thở ra.\nGiai đoạn 2 – Ổn định lõi & giải áp thắt lưng: Kích hoạt nhóm cơ bụng sâu, mở cơ gập hông và kéo giãn chuỗi cơ mặt sau đùi với gạch Yoga.\nGiai đoạn 3 – Phục hồi sâu (Restorative): Thực hành các tư thế giữ lâu có điểm tựa giúp điều hòa nhịp tim, cải thiện giấc ngủ và phục hồi cơ bắp.',
-     950000),
+     E'Giai đoạn 1 – Giải phóng vùng cổ vai gáy: Tập trung các động tác mở lồng ngực, xoay khớp vai chậm kết hợp hơi thở kéo dài thì thở ra.\nGiai đoạn 2 – Ổn định lõi & giải áp thắt lưng: Kích hoạt nhóm cơ bụng sâu, mở cơ gập hông và kéo giãn chuỗi cơ mặt sau đùi với gạch Yoga.\nGiai đoạn 3 – Phục hồi sâu (Restorative): Thực hành các tư thế giữ lâu có điểm tựa giúp điều hòa nhịp tim, cải thiện giấc ngủ và phục hồi cơ bắp.'),
     ('Bơi lội', 'Bơi Ếch Cơ Bản', 'BASIC', 12, 4,
      'Hết sợ nước, kiểm soát nhịp thở dưới nước tự nhiên, nổi thả lỏng cân bằng và bơi ếch liên tục tối thiểu 25m đúng kỹ thuật phối hợp tay – chân – thở.',
-     E'Giai đoạn 1 – Làm quen nước & kiểm soát hơi thở: Tập thở bong bóng bằng mũi dưới nước, nổi sấp/ngửa thả lỏng, đứng dậy an toàn và kỹ thuật đạp thành hồ lướt nước thẳng thân.\nGiai đoạn 2 – Kỹ thuật chân ếch & quạt tay độc lập: Rèn động tác co gót – bẻ bàn chân – đạp vòng cung với ván bơi; tập động tác quạt tay trái tim kết hợp nhô đầu lấy hơi.\nGiai đoạn 3 – Phối hợp toàn diện & lướt nước: Ghép chuẩn nhịp Quạt tay hít vào → Co chân → Đạp chân lướt nước 2 giây, nâng dần quãng đường bơi liên tục và kỹ năng xoay đầu hồ.',
-     1800000),
+     E'Giai đoạn 1 – Làm quen nước & kiểm soát hơi thở: Tập thở bong bóng bằng mũi dưới nước, nổi sấp/ngửa thả lỏng, đứng dậy an toàn và kỹ thuật đạp thành hồ lướt nước thẳng thân.\nGiai đoạn 2 – Kỹ thuật chân ếch & quạt tay độc lập: Rèn động tác co gót – bẻ bàn chân – đạp vòng cung với ván bơi; tập động tác quạt tay trái tim kết hợp nhô đầu lấy hơi.\nGiai đoạn 3 – Phối hợp toàn diện & lướt nước: Ghép chuẩn nhịp Quạt tay hít vào → Co chân → Đạp chân lướt nước 2 giây, nâng dần quãng đường bơi liên tục và kỹ năng xoay đầu hồ.'),
     ('Bóng rổ', 'Bóng Rổ Nền Tảng', 'BASIC', 12, 6,
      'Nắm vững tư thế phòng thủ ba đe dọa (Triple Threat), dẫn bóng kiểm soát bằng cả hai tay, chuyền ngực – chuyền đập đất chuẩn xác và lên rổ 2 bước đúng luật.',
-     E'Giai đoạn 1 – Bộ chân & cảm giác bóng: Rèn tư thế đứng chuẩn, bước trượt phòng thủ, dẫn bóng tại chỗ và di chuyển đổi hướng không nhìn bóng.\nGiai đoạn 2 – Chuyền bắt & kỹ thuật ném rổ cơ bản: Thực hành chuyền ngực, chuyền đập đất, kỹ thuật đặt tay ném bảng tầm gần và lên rổ 2 bước thuận tay.\nGiai đoạn 3 – Phối hợp nhóm & đấu tập thực chiến: Áp dụng chạy chỗ không bóng, yểm trợ đơn giản (Screen) và thi đấu nửa sân 3v3 có chỉnh sửa chiến thuật.',
-     1500000),
+     E'Giai đoạn 1 – Bộ chân & cảm giác bóng: Rèn tư thế đứng chuẩn, bước trượt phòng thủ, dẫn bóng tại chỗ và di chuyển đổi hướng không nhìn bóng.\nGiai đoạn 2 – Chuyền bắt & kỹ thuật ném rổ cơ bản: Thực hành chuyền ngực, chuyền đập đất, kỹ thuật đặt tay ném bảng tầm gần và lên rổ 2 bước thuận tay.\nGiai đoạn 3 – Phối hợp nhóm & đấu tập thực chiến: Áp dụng chạy chỗ không bóng, yểm trợ đơn giản (Screen) và thi đấu nửa sân 3v3 có chỉnh sửa chiến thuật.'),
     ('Bóng chuyền', 'Bóng Chuyền Cơ Bản', 'BASIC', 12, 6,
      'Thực hiện ổn định kỹ thuật đệm bóng bước 1, chuyền bóng cao tay đúng điểm tiếp xúc, phát bóng thấp tay qua lưới và hiểu rõ vị trí xoay vòng đội hình.',
-     E'Giai đoạn 1 – Tư thế chuẩn bị & đệm bóng: Luyện bộ chân di chuyển ngắn, khóa khớp khuỷu và đệm bóng ổn định về đúng mục tiêu chuyền hai.\nGiai đoạn 2 – Chuyền cao tay & phát bóng: Rèn hình bàn tay chuyền bóng mềm mại, phát bóng thấp tay qua lưới đều đặn và xử lý bóng sát lưới.\nGiai đoạn 3 – Phối hợp bước 1–2–3 & thi đấu tập: Ghép chuỗi đỡ bước 1 – chuyền hai – đưa bóng qua sân, nắm luật xoay vòng 6 vị trí và đấu tập nội bộ.',
-     1400000),
+     E'Giai đoạn 1 – Tư thế chuẩn bị & đệm bóng: Luyện bộ chân di chuyển ngắn, khóa khớp khuỷu và đệm bóng ổn định về đúng mục tiêu chuyền hai.\nGiai đoạn 2 – Chuyền cao tay & phát bóng: Rèn hình bàn tay chuyền bóng mềm mại, phát bóng thấp tay qua lưới đều đặn và xử lý bóng sát lưới.\nGiai đoạn 3 – Phối hợp bước 1–2–3 & thi đấu tập: Ghép chuỗi đỡ bước 1 – chuyền hai – đưa bóng qua sân, nắm luật xoay vòng 6 vị trí và đấu tập nội bộ.'),
     ('Bóng bàn', 'Bóng Bàn Nhập Môn', 'BASIC', 12, 4,
      'Cầm vợt đúng chuẩn sinh cơ học, thực hiện đôi công thuận tay – trái tay liên tục ổn định, giao bóng đúng luật và di chuyển bước ngang linh hoạt quanh bàn.',
-     E'Giai đoạn 1 – Cầm vợt & cảm giác bóng: Làm quen cách cầm vợt ngang (Shakehand), tư thế đứng hạ trọng tâm, tâng bóng kiểm soát mặt vợt và góc tiếp xúc.\nGiai đoạn 2 – Đôi công thuận tay & trái tay: Xây dựng quỹ đạo vung tay ổn định, rèn đánh đều thuận tay (Forehand Drive), đẩy trái tay (Backhand Push/Drive) và bước di chuyển ngang.\nGiai đoạn 3 – Giao bóng cơ bản & thi đấu tính điểm: Tập giao bóng xoáy xuống/xoáy ngang hợp lệ, đỡ giao bóng cơ bản và đánh set 11 điểm theo luật chuẩn.',
-     1300000),
+     E'Giai đoạn 1 – Cầm vợt & cảm giác bóng: Làm quen cách cầm vợt ngang (Shakehand), tư thế đứng hạ trọng tâm, tâng bóng kiểm soát mặt vợt và góc tiếp xúc.\nGiai đoạn 2 – Đôi công thuận tay & trái tay: Xây dựng quỹ đạo vung tay ổn định, rèn đánh đều thuận tay (Forehand Drive), đẩy trái tay (Backhand Push/Drive) và bước di chuyển ngang.\nGiai đoạn 3 – Giao bóng cơ bản & thi đấu tính điểm: Tập giao bóng xoáy xuống/xoáy ngang hợp lệ, đỡ giao bóng cơ bản và đánh set 11 điểm theo luật chuẩn.'),
     ('Tennis', 'Tennis Cơ Bản', 'BASIC', 12, 4,
      'Thực hiện đúng kỹ thuật đánh thuận tay (Forehand), trái tay (Backhand), bắt lưới (Volley), giao bóng cơ bản vào ô và duy trì loạt đánh qua lại (Rally) cuối sân.',
-     E'Giai đoạn 1 – Cầm vợt, cảm giác bóng & Forehand: Nắm cách cầm vợt Eastern/Semi-Western, tư thế sẵn sàng tách bước (Split Step) và hoàn thiện động tác vung vợt Forehand.\nGiai đoạn 2 – Backhand & di chuyển cuối sân: Rèn cú đánh trái tay hai tay chắc chắn, điều chỉnh khoảng cách đón bóng và đánh luân phiên hai biên.\nGiai đoạn 3 – Volley, giao bóng & áp dụng trận đấu: Học động tác bắt lưới gọn gàng, giao bóng cơ bản ổn định tỷ lệ vào sân và hiểu cách tính điểm game/set.',
-     2200000),
+     E'Giai đoạn 1 – Cầm vợt, cảm giác bóng & Forehand: Nắm cách cầm vợt Eastern/Semi-Western, tư thế sẵn sàng tách bước (Split Step) và hoàn thiện động tác vung vợt Forehand.\nGiai đoạn 2 – Backhand & di chuyển cuối sân: Rèn cú đánh trái tay hai tay chắc chắn, điều chỉnh khoảng cách đón bóng và đánh luân phiên hai biên.\nGiai đoạn 3 – Volley, giao bóng & áp dụng trận đấu: Học động tác bắt lưới gọn gàng, giao bóng cơ bản ổn định tỷ lệ vào sân và hiểu cách tính điểm game/set.'),
     ('Gym & Thể hình', 'Sức Mạnh Nền Tảng', 'BASIC', 12, 4,
      'Thực hiện chuẩn kỹ thuật các bài tập đa khớp cốt lõi (Squat, Hinge/Deadlift, Push, Pull), biết khởi động chuyên biệt, hít thở gồng lõi (Bracing) và tự kiểm soát mức tạ an toàn.',
-     E'Giai đoạn 1 – Khởi động khớp, gồng lõi & chuyển động cơ bản: Kiểm tra biên độ vận động, học kỹ thuật hít thở siết Core, Bodyweight Squat, Hip Hinge và kiểm soát xương bả vai.\nGiai đoạn 2 – Kỹ thuật tạ tự do với thanh đòn & tạ đơn: Hướng dẫn chi tiết Goblet/Back Squat, Dumbbell/Barbell Bench Press, Romanian Deadlift và bài kéo lưng cân bằng.\nGiai đoạn 3 – Tăng tiến tải trọng & tự lập lịch tập: Áp dụng nguyên tắc tăng tải an toàn (Progressive Overload), cách đánh giá mức gắng sức RPE và tự xây dựng lịch tập tuần cá nhân.',
-     1600000),
+     E'Giai đoạn 1 – Khởi động khớp, gồng lõi & chuyển động cơ bản: Kiểm tra biên độ vận động, học kỹ thuật hít thở siết Core, Bodyweight Squat, Hip Hinge và kiểm soát xương bả vai.\nGiai đoạn 2 – Kỹ thuật tạ tự do với thanh đòn & tạ đơn: Hướng dẫn chi tiết Goblet/Back Squat, Dumbbell/Barbell Bench Press, Romanian Deadlift và bài kéo lưng cân bằng.\nGiai đoạn 3 – Tăng tiến tải trọng & tự lập lịch tập: Áp dụng nguyên tắc tăng tải an toàn (Progressive Overload), cách đánh giá mức gắng sức RPE và tự xây dựng lịch tập tuần cá nhân.'),
     ('Cầu lông', 'Cầu Lông Cơ Bản', 'BASIC', 12, 4,
      'Cầm vợt chuẩn thuận tay – trái tay, giao cầu thấp/cao tay đúng luật, di chuyển 6 góc sân nhẹ nhàng và đánh phông cầu sâu cuối sân không mỏi cổ tay.',
-     E'Giai đoạn 1 – Cầm vợt, cảm giác cầu & bộ chân cơ bản: Tập chuyển đổi nhanh cách cầm vợt Forehand/Backhand, tâng cầu kiểm soát lực và bước di chuyển ngang – tiến – lùi.\nGiai đoạn 2 – Phông cầu, giao cầu & bỏ nhỏ: Hoàn thiện kỹ thuật xoay vai phông cầu cao sâu, giao cầu thuận/trái tay chính xác và cảm giác bỏ nhỏ sát lưới.\nGiai đoạn 3 – Đập cầu cơ bản & đánh đôi nhập môn: Học tư thế bật nhảy nhẹ đập cầu, phòng thủ đẩy cầu dài và hiểu cách đứng công – thủ cơ bản trong đánh đôi.',
-     1350000),
+     E'Giai đoạn 1 – Cầm vợt, cảm giác cầu & bộ chân cơ bản: Tập chuyển đổi nhanh cách cầm vợt Forehand/Backhand, tâng cầu kiểm soát lực và bước di chuyển ngang – tiến – lùi.\nGiai đoạn 2 – Phông cầu, giao cầu & bỏ nhỏ: Hoàn thiện kỹ thuật xoay vai phông cầu cao sâu, giao cầu thuận/trái tay chính xác và cảm giác bỏ nhỏ sát lưới.\nGiai đoạn 3 – Đập cầu cơ bản & đánh đôi nhập môn: Học tư thế bật nhảy nhẹ đập cầu, phòng thủ đẩy cầu dài và hiểu cách đứng công – thủ cơ bản trong đánh đôi.'),
     ('Cầu lông', 'Cầu Lông Nâng Cao', 'INTERMEDIATE', 12, 4,
      'Làm chủ kỹ thuật chém cầu, đập cầu có điểm rơi, phòng thủ phản tạt nhanh và vận hành nhịp nhàng chiến thuật xoay vòng công – thủ trong thi đấu đánh đôi.',
-     E'Giai đoạn 1 – Tốc độ bộ chân & phòng thủ phản tạt: Nâng tốc độ xuất phát bước tách, cải thiện phản xạ đỡ đập cầu chéo sân và điều cầu thoát thế bị động.\nGiai đoạn 2 – Tấn công đa dạng & kiểm soát lưới: Kết hợp phông – chém – đập tạo đột biến, kỹ thuật gài lưới xoáy và bắt cầu trên lưới dứt điểm.\nGiai đoạn 3 – Chiến thuật đánh đôi & đấu giải nội bộ: Thực hành xoay vòng chuyển trạng thái công – thủ, đọc hướng đánh của đối thủ và thi đấu tính điểm 21.',
-     1650000)
-) AS v(sport_name, course_name, level, sessions, min_cap, outcome, syllabus, price)
+     E'Giai đoạn 1 – Tốc độ bộ chân & phòng thủ phản tạt: Nâng tốc độ xuất phát bước tách, cải thiện phản xạ đỡ đập cầu chéo sân và điều cầu thoát thế bị động.\nGiai đoạn 2 – Tấn công đa dạng & kiểm soát lưới: Kết hợp phông – chém – đập tạo đột biến, kỹ thuật gài lưới xoáy và bắt cầu trên lưới dứt điểm.\nGiai đoạn 3 – Chiến thuật đánh đôi & đấu giải nội bộ: Thực hành xoay vòng chuyển trạng thái công – thủ, đọc hướng đánh của đối thủ và thi đấu tính điểm 21.')
+) AS v(sport_name, course_name, level, sessions, min_cap, outcome, syllabus)
 JOIN sports s ON LOWER(BTRIM(s.name)) = LOWER(BTRIM(v.sport_name)) AND s.deleted_at IS NULL
 WHERE NOT EXISTS (
     SELECT 1 FROM courses c WHERE LOWER(BTRIM(c.name)) = LOWER(BTRIM(v.course_name)) AND c.deleted_at IS NULL
@@ -776,10 +786,22 @@ BEGIN
         TIME '14:00', TIME '15:30', 'DRAFT', v_mgr
     ) RETURNING id INTO v_cls_voll;
 
-    INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
-    VALUES
-        (v_cls_voll, 1, (v_mon + 14 + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 14 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT'),
-        (v_cls_voll, 2, (v_mon + 16 + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', (v_mon + 16 + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
+    DECLARE
+        v_d DATE := v_mon + 14;
+        v_seq INT := 1;
+    BEGIN
+        WHILE v_seq <= 12 LOOP
+            IF EXTRACT(ISODOW FROM v_d) IN (1, 3, 5)
+               AND NOT EXISTS (SELECT 1 FROM holiday_closures hc WHERE hc.deleted_at IS NULL AND v_d BETWEEN hc.start_date AND hc.end_date) THEN
+                INSERT INTO sessions (class_id, seq_no, starts_at, ends_at, room_id, coach_id, status)
+                VALUES (v_cls_voll, v_seq, (v_d + TIME '14:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+                    (v_d + TIME '15:30') AT TIME ZONE 'Asia/Ho_Chi_Minh', v_r_multi, v_coach_nam, 'DRAFT');
+                v_seq := v_seq + 1;
+            END IF;
+            v_d := v_d + 1;
+        END LOOP;
+        UPDATE classes SET end_date = v_d - 1 WHERE id = v_cls_voll;
+    END;
 
     -- [Class 11b - ONGOING] Bóng Chuyền Sáng K01 (Coach Minh, Room C1, Tue/Thu/Sat 07:00-10:00, live attendance demo today!)
     INSERT INTO classes (
@@ -1284,31 +1306,40 @@ BEGIN
         (v_s_ten_1,  v_m_mai,  'PRESENT', v_coach_thao, NOW() - INTERVAL '7 days'),
         (v_s_ten_1,  v_m_linh, 'PRESENT', v_coach_thao, NOW() - INTERVAL '7 days');
 
+    -- Match the automatic absence recorded when a session is locked.
+    INSERT INTO attendances (session_id, member_id, status, recorded_by, recorded_at)
+    SELECT s.id, e.member_id, 'ABSENT', NULL, s.attendance_locked_at
+    FROM sessions s JOIN enrollments e ON e.class_id = s.class_id AND e.status = 'ENROLLED'
+    WHERE s.class_id IN (v_cls_badm_fin, v_cls_yoga_fin, v_cls_swim, v_cls_yoga,
+                         v_cls_gym, v_cls_bask, v_cls_tennis, v_cls_vb_am)
+      AND s.status = 'COMPLETED' AND s.attendance_locked_at IS NOT NULL
+    ON CONFLICT (session_id, member_id) DO NOTHING;
+
     INSERT INTO session_results (session_id, member_id, completion_level, note, metrics, recorded_by, recorded_at) VALUES
-        (v_s_badm_6, v_m_an,   5, 'Phông cầu sâu cuối sân ổn định, di chuyển 6 góc gọn và không bị chùng gối.',
-         '[{"name":"Phát cầu chuẩn","value":"90","unit":"%"},{"name":"Phông cầu cuối sân","value":"Tốt","unit":null},{"name":"Thể lực","value":"Đạt","unit":null}]', v_coach_minh, NOW() - INTERVAL '10 days'),
-        (v_s_badm_6, v_m_linh, 4, 'Cổ tay linh hoạt, bỏ nhỏ sát lưới tốt; cần bổ sung thêm lực vung vai khi cầu về góc trái.',
-         '[{"name":"Phát cầu chuẩn","value":"85","unit":"%"},{"name":"Phông cầu cuối sân","value":"Khá","unit":null},{"name":"Thể lực","value":"Đạt","unit":null}]', v_coach_minh, NOW() - INTERVAL '10 days'),
-        (v_s_swim_2, v_m_an,   4, 'Thở dưới nước đều, đạp chân ếch với ván ổn định trọn 25m.',
-         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"36","unit":"giây"},{"name":"Nhịp thở","value":"Ổn định","unit":null}]', v_coach_minh, NOW() - INTERVAL '5 days'),
-        (v_s_swim_2, v_m_khoa, 5, 'Tiếp thu nhanh, tư thế lướt nước thẳng người và giữ nhịp đạp rất tốt.',
-         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"32","unit":"giây"},{"name":"Nhịp thở","value":"Tốt","unit":null}]', v_coach_minh, NOW() - INTERVAL '5 days'),
-        (v_s_swim_3, v_m_an,   5, 'Phối hợp tay – chân – thở mượt hơn rõ rệt, hoàn thành 50m liên tục không chạm đáy.',
-         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"74","unit":"giây"},{"name":"Nhịp thở","value":"Tốt","unit":null}]', v_coach_minh, NOW() - INTERVAL '3 days'),
-        (v_s_swim_3, v_m_duc,  4, 'Lực đạp chân mạnh, cần kéo dài nhịp lướt thêm 1 giây sau mỗi chu kỳ.',
-         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"68","unit":"giây"},{"name":"Nhịp thở","value":"Ổn định","unit":null}]', v_coach_minh, NOW() - INTERVAL '3 days'),
-        (v_s_yoga_2, v_m_linh, 5, 'Tư thế Chó Úp Mặt và Chiến Binh II chuẩn trục lưng, giữ hơi thở rất đều.',
-         '[{"name":"Biên độ khớp vai","value":"Tốt","unit":null},{"name":"Kiểm soát hơi thở","value":"Đều","unit":null}]', v_coach_hoa, NOW() - INTERVAL '4 days'),
-        (v_s_yoga_2, v_m_an,   4, 'Gân kheo còn hơi căng ở tư thế gập người, dùng gạch hỗ trợ giúp lưng thẳng hơn.',
-         '[{"name":"Biên độ khớp vai","value":"Khá","unit":null},{"name":"Kiểm soát hơi thở","value":"Ổn định","unit":null}]', v_coach_hoa, NOW() - INTERVAL '4 days'),
-        (v_s_gym_2,  v_m_tuan, 4, 'Thực hiện Box Squat góc 90 độ hoàn toàn không đau gối phải, siết lõi tốt.',
-         '[{"name":"Box Squat","value":"40","unit":"kg"},{"name":"Số hiệp x lần","value":"4x8","unit":null},{"name":"Cảm giác khớp gối","value":"An toàn","unit":null}]', v_coach_nam, NOW() - INTERVAL '5 days'),
-        (v_s_gym_2,  v_m_duc,  5, 'Form Barbell Squat 70kg vững, kiểm soát tốt tốc độ hạ tạ 2 giây.',
-         '[{"name":"Back Squat","value":"70","unit":"kg"},{"name":"Số hiệp x lần","value":"4x8","unit":null},{"name":"Mức gắng sức (RPE)","value":"7.5","unit":"/10"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
-        (v_s_bask_1, v_m_khoa, 5, 'Nhồi bóng tay không thuận tiến bộ nhanh, ném bảng cự ly gần đạt 8/10.',
-         '[{"name":"Ném bảng tầm gần","value":"8/10","unit":"quả"},{"name":"Dẫn bóng 2 tay","value":"Tốt","unit":null}]', v_coach_nam, NOW() - INTERVAL '6 days'),
-        (v_s_ten_1,  v_m_mai,  4, 'Đánh Forehand điểm tiếp xúc bóng ổn định trước thân người, rally được 10 chạm liên tiếp.',
-         '[{"name":"Rally liên tục","value":"10","unit":"chạm"},{"name":"Kỹ thuật Forehand","value":"Khá tốt","unit":null}]', v_coach_thao, NOW() - INTERVAL '7 days');
+        (v_s_badm_6, v_m_an,   5, 'Phông cầu sâu cuối sân ổn định, di chuyển 6 góc gọn và không bị chùng gối. Phông cầu cuối sân – Tốt. Thể lực – Đạt.',
+         '[{"name":"Phát cầu chuẩn","value":"90","unit":"%"}]', v_coach_minh, NOW() - INTERVAL '10 days'),
+        (v_s_badm_6, v_m_linh, 4, 'Cổ tay linh hoạt, bỏ nhỏ sát lưới tốt; cần bổ sung thêm lực vung vai khi cầu về góc trái. Phông cầu cuối sân – Khá. Thể lực – Đạt.',
+         '[{"name":"Phát cầu chuẩn","value":"85","unit":"%"}]', v_coach_minh, NOW() - INTERVAL '10 days'),
+        (v_s_swim_2, v_m_an,   4, 'Thở dưới nước đều, đạp chân ếch với ván ổn định trọn 25m. Nhịp thở – Ổn định.',
+         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"36","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '5 days'),
+        (v_s_swim_2, v_m_khoa, 5, 'Tiếp thu nhanh, tư thế lướt nước thẳng người và giữ nhịp đạp rất tốt. Nhịp thở – Tốt.',
+         '[{"name":"Quãng đường","value":"25","unit":"m"},{"name":"Thời gian","value":"32","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '5 days'),
+        (v_s_swim_3, v_m_an,   5, 'Phối hợp tay – chân – thở mượt hơn rõ rệt, hoàn thành 50m liên tục không chạm đáy. Nhịp thở – Tốt.',
+         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"74","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '3 days'),
+        (v_s_swim_3, v_m_duc,  4, 'Lực đạp chân mạnh, cần kéo dài nhịp lướt thêm 1 giây sau mỗi chu kỳ. Nhịp thở – Ổn định.',
+         '[{"name":"Quãng đường","value":"50","unit":"m"},{"name":"Thời gian","value":"68","unit":"giây"}]', v_coach_minh, NOW() - INTERVAL '3 days'),
+        (v_s_yoga_2, v_m_linh, 5, 'Tư thế Chó Úp Mặt và Chiến Binh II chuẩn trục lưng, giữ hơi thở rất đều. Biên độ khớp vai – Tốt. Kiểm soát hơi thở – Đều.',
+         '[]', v_coach_hoa, NOW() - INTERVAL '4 days'),
+        (v_s_yoga_2, v_m_an,   4, 'Gân kheo còn hơi căng ở tư thế gập người, dùng gạch hỗ trợ giúp lưng thẳng hơn. Biên độ khớp vai – Khá. Kiểm soát hơi thở – Ổn định.',
+         '[]', v_coach_hoa, NOW() - INTERVAL '4 days'),
+        (v_s_gym_2,  v_m_tuan, 4, 'Thực hiện Box Squat góc 90 độ hoàn toàn không đau gối phải, siết lõi tốt. Số hiệp x lần – 4x8. Cảm giác khớp gối – An toàn.',
+         '[{"name":"Box Squat","value":"40","unit":"kg"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
+        (v_s_gym_2,  v_m_duc,  5, 'Form Barbell Squat 70kg vững, kiểm soát tốt tốc độ hạ tạ 2 giây. Số hiệp x lần – 4x8.',
+         '[{"name":"Back Squat","value":"70","unit":"kg"},{"name":"Mức gắng sức (RPE)","value":"7.5","unit":"/10"}]', v_coach_nam, NOW() - INTERVAL '5 days'),
+        (v_s_bask_1, v_m_khoa, 5, 'Nhồi bóng tay không thuận tiến bộ nhanh, ném bảng cự ly gần đạt 8/10. Ném bảng tầm gần – 8/10. Dẫn bóng 2 tay – Tốt.',
+         '[]', v_coach_nam, NOW() - INTERVAL '6 days'),
+        (v_s_ten_1,  v_m_mai,  4, 'Đánh Forehand điểm tiếp xúc bóng ổn định trước thân người, rally được 10 chạm liên tiếp. Kỹ thuật Forehand – Khá tốt.',
+         '[{"name":"Rally liên tục","value":"10","unit":"chạm"}]', v_coach_thao, NOW() - INTERVAL '7 days');
 
     -- =========================================================================
     -- 8.5 TRAINING PLANS & MULTI-VERSION HISTORY (Stage-based, structured steps)
@@ -1545,15 +1576,15 @@ BEGIN
     -- 8.10 CHECK-INS (Last 7 days + 3 check-ins TODAY)
     -- =========================================================================
     INSERT INTO check_ins (member_id, checked_in_at, recorded_by) VALUES
-        (v_m_an,   NOW() - INTERVAL '6 days',     v_rec_lan),
-        (v_m_linh, NOW() - INTERVAL '5 days',     v_rec_lan),
-        (v_m_duc,  NOW() - INTERVAL '4 days',     v_rec_huy),
-        (v_m_an,   NOW() - INTERVAL '3 days',     v_rec_lan),
-        (v_m_tuan, NOW() - INTERVAL '2 days',     v_rec_huy),
-        (v_m_mai,  NOW() - INTERVAL '1 day',      v_rec_lan),
-        (v_m_an,   NOW() - INTERVAL '3 hours',    v_rec_lan),
-        (v_m_vy,   NOW() - INTERVAL '2 hours',    v_rec_lan),
-        (v_m_duc,  NOW() - INTERVAL '45 minutes', v_rec_lan);
+        (v_m_an,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_lan),
+        (v_m_linh, (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 5 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_lan),
+        (v_m_duc,  (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 4 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_huy),
+        (v_m_an,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 3 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_lan),
+        (v_m_tuan, (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 2 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),     v_rec_huy),
+        (v_m_mai,  (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),      v_rec_lan),
+        (v_m_an,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),    v_rec_lan),
+        (v_m_vy,   (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'),    v_rec_lan),
+        (v_m_duc,  (((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1 + TIME '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'), v_rec_lan);
 
     -- =========================================================================
     -- 8.11 NOTIFICATIONS (All 4 roles, unread + read, exact event_type & routes)
@@ -1635,6 +1666,10 @@ BEGIN
          '{"status":"PENDING"}'::jsonb, '{"status":"PAID","method":"CASH","amount":1650000}'::jsonb,
          'Thu tiền mặt học phí Cầu Lông Nâng Cao K02 tại quầy lễ tân', NOW() - INTERVAL '30 minutes');
 
+    UPDATE orders SET created_at = paid_at - INTERVAL '2 minutes',
+        expires_at = paid_at + INTERVAL '13 minutes'
+    WHERE status = 'PAID' AND created_at = paid_at AND expires_at = paid_at
+        AND order_code LIKE 'DH2026%';
 END $$;
 
 COMMIT;

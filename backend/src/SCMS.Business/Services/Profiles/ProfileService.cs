@@ -15,7 +15,7 @@ namespace SCMS.Business.Services.Profiles;
 public class ProfileService : IProfileService
 {
     // 0-based index of Q8 ("đang mang thai hoặc mới sinh", FR-1.24) in the 9-item PAR-Q+ array.
-    private const int _pregnancyQuestionIndex = 7;
+    private const int _pregnancyQuestionIndex = HealthDeclaration.PregnancyQuestionIndex;
 
     private readonly IProfileRepository _profileRepository;
     private readonly IUnitOfWork _unitOfWork;
@@ -102,16 +102,7 @@ public class ProfileService : IProfileService
 
         if (request.HealthDeclaration != null)
         {
-            List<bool?> normalizedAnswers = [.. request.HealthDeclaration];
-            if (!isFemale && normalizedAnswers.Count > _pregnancyQuestionIndex)
-            {
-                normalizedAnswers[_pregnancyQuestionIndex] = null;
-            }
-
-            profile.HealthAnswers = JsonSerializer.Serialize(normalizedAnswers);
-            profile.HasHealthFlag = normalizedAnswers.Any(a => a == true);
-            profile.HealthNote = NormalizeOptional(request.HealthNote);
-            profile.HealthDeclaredAt = now;
+            HealthDeclaration.Apply(profile, request.HealthDeclaration, request.HealthNote, now);
         }
         else
         {
@@ -139,9 +130,18 @@ public class ProfileService : IProfileService
         return MemberProfileDto.From(user);
     }
 
-    public async Task<CoachProfileDto> GetMyCoachProfileAsync(CancellationToken ct = default)
+    private void RequireManager()
     {
-        User? coach = await _profileRepository.GetCoachWithProfileAsync(_currentUser.UserId, ct);
+        if (_currentUser.RoleCode != RoleCodes.Manager)
+        {
+            throw new ForbiddenException("Chỉ Quản lý có quyền truy cập hồ sơ nội bộ của huấn luyện viên.");
+        }
+    }
+
+    public async Task<CoachProfileDto> GetCoachProfileAsync(int coachId, CancellationToken ct = default)
+    {
+        RequireManager();
+        User? coach = await _profileRepository.GetCoachWithProfileAsync(coachId, ct);
         if (coach == null)
         {
             throw new NotFoundException("Không tìm thấy hồ sơ huấn luyện viên.");
@@ -155,12 +155,8 @@ public class ProfileService : IProfileService
         UpdateCoachProfileRequest request,
         CancellationToken ct = default)
     {
+        RequireManager();
         await ValidationHelper.ValidateAndThrowAsync(_coachValidator, request, ct);
-
-        if (_currentUser.RoleCode != RoleCodes.Manager && _currentUser.UserId != coachId)
-        {
-            throw new ForbiddenException("Huấn luyện viên chỉ được chỉnh sửa hồ sơ công khai của chính mình.");
-        }
 
         User? coach = await _profileRepository.GetCoachWithProfileForUpdateAsync(coachId, ct);
         if (coach == null)

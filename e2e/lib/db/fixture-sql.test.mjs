@@ -66,7 +66,7 @@ before(() => {
   }
   assert.ok(good >= 2, 'PostgreSQL did not become ready')
   assert.equal(psql('postgres', 'CREATE DATABASE seeded;').status, 0)
-  for (const file of [join(ROOT, 'docs', 'db', 'v1.5-2026-12-09', 'schema.sql'), join(ROOT, 'docs', 'db', 'seed-dev.sql')]) {
+  for (const file of [join(ROOT, 'docs', 'db', 'v1.9-2026-12-17', 'schema.sql'), join(ROOT, 'docs', 'db', 'seed-dev.sql')]) {
     const r = psql('seeded', `\\set ON_ERROR_STOP on\n${readFileSync(file, 'utf8')}`)
     assert.equal(r.status, 0, r.stderr)
   }

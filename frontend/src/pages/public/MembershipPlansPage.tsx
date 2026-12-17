@@ -25,11 +25,11 @@ const PLAN_FAQ = [
   },
   {
     q: 'Mua thêm gói khi gói cũ còn hạn thì tính ngày thế nào?',
-    a: 'Gói mới tự động nối tiếp sau ngày hết hạn của gói hiện tại, tổng thời hạn cộng dồn tối đa 180 ngày.',
+    a: 'Gói mới tự động nối tiếp sau ngày hết hạn của gói hiện tại. Bạn có thể xem giới hạn cộng dồn trước khi thanh toán.',
   },
   {
     q: 'Gói có tự động trừ tiền gia hạn mỗi tháng không?',
-    a: 'Không. Bạn thanh toán một lần qua VietQR hoặc tại quầy, hệ thống chỉ gửi nhắc trước ngày hết hạn 7 ngày.',
+    a: 'Không. Bạn thanh toán một lần qua VietQR hoặc tại quầy. Hệ thống sẽ nhắc khi gói sắp hết hạn.',
   },
 ] as const
 
@@ -57,7 +57,6 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
         imageAlt="Khu vực tập tự do tại Kinetra Sports Center"
         imagePosition="center center"
         title="GÓI THÀNH VIÊN"
-        accentSubtitle="30 · 90 · 180 NGÀY"
       />
 
       {/* Plans Grid */}
@@ -85,7 +84,6 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
             isStaff={isStaff}
             staffNotice="Nhân sự chỉ xem bảng giá"
             ctaLabel={isMembershipPurchaseAvailable ? 'ĐĂNG KÝ GÓI' : 'CHỌN GÓI'}
-            notchBgClass="bg-bg-canvas"
             showPolicyNote
             className="mx-auto max-w-[1280px]"
             onSelectPlan={(plan) =>

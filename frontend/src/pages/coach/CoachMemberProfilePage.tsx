@@ -1,3 +1,5 @@
+import { normalizeSearch } from '@/utils/normalizeSearch'
+import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Pencil, Search, Trash2, UserRound, Users, X } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -172,6 +174,7 @@ export function CoachMemberProfilePage({
     setDeletingNoteId(null)
     setDeletingMeasureId(null)
     // Never show the previous member's data under the new member.
+    setMemberLoading(false)
     setProfile(null)
     setNotes([])
     setMeasurements([])
@@ -234,14 +237,11 @@ export function CoachMemberProfilePage({
 
   const roster = useMemo(() => selectedClass?.roster ?? [], [selectedClass])
 
-  const filteredRoster = useMemo(() => {
-    const q = rosterSearch.trim().toLowerCase()
-    if (!q) return roster
-    return roster.filter((m) => {
-      const code = (m.memberCode ?? `HV-${m.memberId}`).toLowerCase()
-      return m.memberName.toLowerCase().includes(q) || code.includes(q)
-    })
-  }, [roster, rosterSearch])
+  const recipient = roster.find(member => String(member.memberId) === selectedMemberId)
+  const matchesSearch = (member: (typeof roster)[number], query: string) =>
+    normalizeSearch(member.memberName).includes(query) ||
+    normalizeSearch(member.memberCode ?? `HV-${member.memberId}`).includes(query)
+  const filteredRoster = roster.filter(member => matchesSearch(member, normalizeSearch(rosterSearch)))
 
   const loadMemberData = useCallback(
     async (signal?: AbortSignal) => {
@@ -454,9 +454,9 @@ export function CoachMemberProfilePage({
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
       headerAction={
-        canSendMessage && selectedClass && selectedMemberId ? (
+        canSendMessage && selectedClass && recipient ? (
           <Button type="button" variant="primary" onClick={() => setIsMessageModalOpen(true)}>
-            Gửi tin / BTVN riêng
+            Gửi tin / BTVN riêng · {recipient.memberName}
           </Button>
         ) : undefined
       }
@@ -515,7 +515,8 @@ export function CoachMemberProfilePage({
                   value={selectedMemberId}
                   onChange={(e) => selectContext(selectedClassId, e.target.value)}
                 >
-                  {roster.map((m) => (
+                  <option value="">Chọn học viên</option>
+                  {filteredRoster.map((m) => (
                     <option key={m.memberId} value={String(m.memberId)}>
                       {m.memberName} ({m.memberCode ?? `HV-${m.memberId}`})
                     </option>
@@ -531,7 +532,14 @@ export function CoachMemberProfilePage({
                 <input
                   type="text"
                   value={rosterSearch}
-                  onChange={(e) => setRosterSearch(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setRosterSearch(next)
+                    if (!roster.some(m => String(m.memberId) === selectedMemberId && matchesSearch(m, normalizeSearch(next)))) {
+                      selectContext(selectedClassId, '')
+                      setIsMessageModalOpen(false)
+                    }
+                  }}
                   placeholder="Tìm học viên theo tên, mã HV..."
                   aria-label="Tìm học viên theo tên hoặc mã học viên"
                   disabled={classesLoading || roster.length === 0}
@@ -720,7 +728,7 @@ export function CoachMemberProfilePage({
                 className="flex flex-col gap-1.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
               >
                 <h2 className="font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
-                  {roster.find((m) => String(m.memberId) === selectedMemberId)?.memberName ?? 'Học viên'}
+                  {recipient?.memberName ?? 'Học viên'}
                 </h2>
                 <p className="font-sans text-[12.5px] text-text-muted">
                   Tài khoản của bạn chưa được cấp quyền xem thông tin hồ sơ, nhận xét hoặc chỉ số của học viên.
@@ -1093,79 +1101,83 @@ export function CoachMemberProfilePage({
               </p>
             ) : (
               <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left font-sans text-[13px]">
-                    <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
-                      <tr>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày đo</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Cân nặng</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">BMI</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Mỡ %</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Eo/Hông</th>
-                        <th className="whitespace-nowrap px-4 py-3 font-medium">Chỉ số khác</th>
-                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác (24h)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {measurements.map((m) => (
-                        <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
-                          <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums text-text-primary">
-                            {formatDateVn(m.measuredOn)}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
-                            {m.weightKg ? `${m.weightKg} kg` : '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-[#ff7a00]">
-                            {m.bmi ?? '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
-                            {m.bodyFatPct ? `${m.bodyFatPct}%` : '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
-                            {m.waistHipRatio ?? '—'}
-                          </td>
-                          <td className="min-w-[180px] px-4 py-3 text-[12px] text-text-secondary">
-                            {MEASUREMENT_FIELDS.filter(
-                              (f) =>
-                                !['weightKg', 'bodyFatPct'].includes(f.key) &&
-                                m[f.key] !== null &&
-                                m[f.key] !== undefined,
-                            )
-                              .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
-                              .join(' · ') || '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            {!canRecordHealth ? (
-                              <span className="text-[11px] text-text-muted">Chỉ xem</span>
-                            ) : m.canEdit ? (
-                              <TableActionGroup>
-                                <TableIconAction
-                                  label="Sửa"
-                                  aria-label="Sửa"
-                                  icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-                                  onClick={() => {
-                                    setEditingMeasureId(m.id)
-                                    setMeasureForm(measurementFormFrom(m))
-                                    setMeasureErrors({})
-                                  }}
-                                />
-                                <TableIconAction
-                                  label="Xóa"
-                                  aria-label="Xóa"
-                                  tone="danger"
-                                  icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                                  onClick={() => setDeletingMeasureId(m.id)}
-                                />
-                              </TableActionGroup>
-                            ) : (
-                              <span className="text-[11px] text-text-muted">Đã khóa (&gt;24h)</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedRows key={selectedMemberId} rows={measurements}>
+                  {(pageRows) => (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left font-sans text-[13px]">
+                        <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
+                          <tr>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày đo</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Cân nặng</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">BMI</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Mỡ %</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Eo/Hông</th>
+                            <th className="whitespace-nowrap px-4 py-3 font-medium">Chỉ số khác</th>
+                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác (24h)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {pageRows.map((m) => (
+                            <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
+                              <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums text-text-primary">
+                                {formatDateVn(m.measuredOn)}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                                {m.weightKg ? `${m.weightKg} kg` : '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-[#ff7a00]">
+                                {m.bmi ?? '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                                {m.bodyFatPct ? `${m.bodyFatPct}%` : '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">
+                                {m.waistHipRatio ?? '—'}
+                              </td>
+                              <td className="min-w-[180px] px-4 py-3 text-[12px] text-text-secondary">
+                                {MEASUREMENT_FIELDS.filter(
+                                  (f) =>
+                                    !['weightKg', 'bodyFatPct'].includes(f.key) &&
+                                    m[f.key] !== null &&
+                                    m[f.key] !== undefined,
+                                )
+                                  .map((f) => `${f.label}: ${m[f.key]} ${f.unit}`)
+                                  .join(' · ') || '—'}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-right">
+                                {!canRecordHealth ? (
+                                  <span className="text-[11px] text-text-muted">Chỉ xem</span>
+                                ) : m.canEdit ? (
+                                  <TableActionGroup>
+                                    <TableIconAction
+                                      label="Sửa"
+                                      aria-label="Sửa"
+                                      icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => {
+                                        setEditingMeasureId(m.id)
+                                        setMeasureForm(measurementFormFrom(m))
+                                        setMeasureErrors({})
+                                      }}
+                                    />
+                                    <TableIconAction
+                                      label="Xóa"
+                                      aria-label="Xóa"
+                                      tone="danger"
+                                      icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                                      onClick={() => setDeletingMeasureId(m.id)}
+                                    />
+                                  </TableActionGroup>
+                                ) : (
+                                  <span className="text-[11px] text-text-muted">Đã khóa (&gt;24h)</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedRows>
               </div>
             )}
           </motion.section>
@@ -1204,6 +1216,7 @@ export function CoachMemberProfilePage({
           <SendClassMessageModal
             classId={selectedClass.id}
             className={selectedClass.name}
+            classStatus={selectedClass.status}
             roster={selectedClass.roster}
             defaultMemberId={Number(selectedMemberId)}
             onClose={() => setIsMessageModalOpen(false)}

@@ -23,11 +23,16 @@ public class PublicPortalRepository : IPublicPortalRepository
             .ToListAsync(ct);
     }
 
-    public Task<int> CountOpenClassesAsync(CancellationToken ct = default)
+    private IQueryable<Class> OpenClasses() => _db.Classes
+        .AsNoTracking()
+        .Where(c => c.DeletedAt == null && c.Status == ClassStatuses.Open);
+
+    public async Task<IReadOnlyDictionary<int, int>> CountOpenClassesBySportAsync(CancellationToken ct)
     {
-        return _db.Classes
-            .AsNoTracking()
-            .CountAsync(c => c.DeletedAt == null && c.Status == ClassStatuses.Open, ct);
+        return await OpenClasses()
+            .GroupBy(c => c.Course.SportId)
+            .Select(g => new { SportId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.SportId, g => g.Count, ct);
     }
 
     public async Task<(IReadOnlyList<Class> Items, int TotalCount)> GetOpenClassesPagedAsync(
@@ -40,9 +45,7 @@ public class PublicPortalRepository : IPublicPortalRepository
         int pageSize,
         CancellationToken ct = default)
     {
-        IQueryable<Class> query = _db.Classes
-            .AsNoTracking()
-            .Where(c => c.DeletedAt == null && c.Status == ClassStatuses.Open);
+        IQueryable<Class> query = OpenClasses();
 
         if (sportId.HasValue)
         {

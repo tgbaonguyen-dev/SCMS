@@ -98,13 +98,20 @@ test.describe('G15 report data mapping', () => {
     const named = api.classes.filter((c) => c.sportName && c.coachName)
     expect(named.length, 'the seed must hold at least one class in the current month').toBeGreaterThan(0)
     await openReports(page, 'Lớp học')
-    await expect(page.getByTestId('report-class-row')).toHaveCount(api.classes.length)
-    for (const cls of named) {
-      const row = page.getByTestId('report-class-row').filter({ hasText: cls.name })
-      await expect(row.first()).toContainText(`${cls.sportName} · ${cls.coachName}`)
+    const rows = page.getByTestId('report-class-row')
+    for (let start = 0; start < api.classes.length; start += 5) {
+      if (start) {
+        await page.locator('section').filter({ has: rows }).last().getByRole('button', { name: 'Trang sau' }).click()
+      }
+      const expected = api.classes.slice(start, start + 5)
+      await expect(rows).toHaveCount(expected.length)
+      for (const [index, cls] of expected.entries()) {
+        await expect(rows.nth(index)).toContainText(cls.name)
+        const cells = rows.nth(index).getByRole('cell')
+        await expect(cells.nth(1)).toHaveText(cls.sportName ?? '—')
+        await expect(cells.nth(2)).toHaveText(cls.coachName ?? '—')
+      }
     }
-    // The old hard-coded placeholder pair must be gone wherever the backend has real values.
-    await expect(page.getByText('— · —')).toHaveCount(0)
   })
 
   test('INTERCEPTED attendance rows show real names and a placeholder only for a genuinely missing value', async ({ page, request }) => {
@@ -119,8 +126,10 @@ test.describe('G15 report data mapping', () => {
     await openReports(page, 'Điểm danh')
     const rows = page.getByTestId('report-attendance-row')
     await expect(rows).toHaveCount(2)
-    await expect(rows.nth(0)).toContainText('Bơi lội · Nguyễn Minh')
-    await expect(rows.nth(1)).toContainText('— · —')
+    await expect(rows.nth(0).getByRole('cell').nth(1)).toHaveText('Bơi lội')
+    await expect(rows.nth(0).getByRole('cell').nth(2)).toHaveText('Nguyễn Minh')
+    await expect(rows.nth(1).getByRole('cell').nth(1)).toHaveText('—')
+    await expect(rows.nth(1).getByRole('cell').nth(2)).toHaveText('—')
   })
 
   test('INTERCEPTED a members report with only aggregate numbers stays exportable and shows no invented fields', async ({ page, request }) => {
@@ -158,7 +167,8 @@ test.describe('G15 report data mapping', () => {
       ...emptyMembers,
       expiringMemberships: [{ membershipId: 31, memberId: 5, memberName: 'Trần Thị Hạn', endDate: TODAY }],
     }
-    await page.getByRole('button', { name: 'Tải lại' }).click()
+    await expect(page.getByRole('button', { name: 'Tải lại' })).toHaveCount(0)
+    await page.reload()
     const row = page.getByTestId('report-expiring-row')
     await expect(row).toHaveCount(1)
     await expect(row).toContainText('Trần Thị Hạn')
@@ -167,7 +177,7 @@ test.describe('G15 report data mapping', () => {
 
     // Nothing at all: empty message, export disabled.
     payload = emptyMembers
-    await page.getByRole('button', { name: 'Tải lại' }).click()
+    await page.reload()
     await expect(page.getByTestId('report-empty')).toBeVisible()
     await expect(page.getByTestId('report-export-xlsx')).toBeDisabled()
     await expect(page.getByTestId('report-export-pdf')).toBeDisabled()
@@ -185,13 +195,13 @@ test.describe('G15 server-side filters', () => {
     await expect.poll(() => urls.at(-1)?.searchParams.get('sportId')).toBe(String(sample.sportId))
     const bySport = await managerGet<ClassesReport>(
       request, `/api/reports/classes?fromDate=${MONTH_START}&toDate=${TODAY}&sportId=${sample.sportId}`)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(bySport.classes.length)
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, bySport.classes.length))
 
     await chooseOption(selectTrigger(page, 'Huấn luyện viên'), sample.coachName)
     await expect.poll(() => urls.at(-1)?.searchParams.get('coachId')).toBe(String(sample.coachId))
     const combined = await managerGet<ClassesReport>(
       request, `/api/reports/classes?fromDate=${MONTH_START}&toDate=${TODAY}&sportId=${sample.sportId}&coachId=${sample.coachId}`)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(combined.classes.length)
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, combined.classes.length))
 
     // Status: a value no class has yields the empty state, never a client-side filtered page.
     await chooseOption(selectTrigger(page, 'Trạng thái lớp'), 'Nháp')
@@ -201,7 +211,7 @@ test.describe('G15 server-side filters', () => {
     expect(last.searchParams.get('coachId')).toBe(String(sample.coachId))
     const drafts = await managerGet<ClassesReport>(
       request, `/api/reports/classes?fromDate=${MONTH_START}&toDate=${TODAY}&sportId=${sample.sportId}&coachId=${sample.coachId}&status=DRAFT`)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(drafts.classes.length)
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, drafts.classes.length))
   })
 
   test('changing the sport clears an incompatible course and never requests the stale combination', async ({ page, request }) => {
@@ -231,7 +241,7 @@ test.describe('G15 server-side filters', () => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const classRow = (name: string) => ({
       classId: 1, name, status: 'OPEN', capacity: 10, enrolledCount: 5, occupancyRate: 0.5, isLowEnrollment: false,
-      unrecordedSessions: 0, averageClassRating: null, averageCoachRating: null, sportName: 'Bơi lội', coachName: 'Nguyễn Minh',
+      standardSessions: 10, actualSessions: 11, completedSessions: 3, unrecordedSessions: 0, averageClassRating: null, averageCoachRating: null, sportName: 'Bơi lội', coachName: 'Nguyễn Minh',
     })
     await page.route('**/api/reports/classes**', async (route) => {
       const status = new URL(route.request().url()).searchParams.get('status')
@@ -345,7 +355,7 @@ test.describe('G15 Excel and PDF export parity', () => {
     const xlsxPath = join(dir, 'report.xlsx')
     writeFileSync(xlsxPath, await readStream(await xlsx.createReadStream()))
     const sheetText = execFileSync('unzip', ['-p', xlsxPath, 'xl/sharedStrings.xml'], { encoding: 'utf8' })
-    expect(sheetText).toContain(`sportId=${sample.sportId}`)
+    expect(sheetText).toContain(`Mã môn ${sample.sportId}`)
     expect(sheetText).toContain('Báo cáo lớp')
     expect(sheetText).toContain(sample.sportName)
 
@@ -358,7 +368,7 @@ test.describe('G15 Excel and PDF export parity', () => {
     expect(execFileSync('head', ['-c', '5', pdfPath], { encoding: 'utf8' })).toBe('%PDF-')
     const pdfText = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' })
     expect(pdfText).toContain('Báo cáo lớp')
-    expect(pdfText).toContain(`sportId=${sample.sportId}`)
+    expect(pdfText).toContain(`Mã môn ${sample.sportId}`)
 
     // Both requests carry exactly the selection on screen.
     expect(exports).toHaveLength(2)

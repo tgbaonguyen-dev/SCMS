@@ -102,8 +102,8 @@ export const REFUND_SOURCE_META: Record<string, EnumMeta> = {
 
 export const MEMBERSHIP_STATUS_META: Record<string, EnumMeta> = {
   PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
-  PENDING_START: { label: 'Chờ hiệu lực', tone: 'info' },
-  ACTIVE: { label: 'Đang hiệu lực', tone: 'success' },
+  PENDING_START: { label: 'Đã mua nối tiếp', tone: 'info' },
+  ACTIVE: { label: 'Đang sử dụng', tone: 'success' },
   EXPIRED: { label: 'Hết hạn', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
 }
@@ -119,7 +119,7 @@ export const ORDER_STATUS_META: Record<string, EnumMeta> = {
   PAID: { label: 'Đã thanh toán', tone: 'success' },
   EXPIRED: { label: 'Hết hạn', tone: 'neutral' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
-  NEEDS_REVIEW: { label: 'Cần xử lý', tone: 'orange' },
+  NEEDS_REVIEW: { label: 'Chờ đối soát', tone: 'orange' },
   RESOLVED: { label: 'Đã xử lý', tone: 'info' },
 }
 
@@ -208,8 +208,8 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
   const map: Record<string, string> = {
     ORDER_PAID: 'Thanh toán thành công',
     ORDER_EXPIRED: 'Đơn hết hạn',
-    ORDER_NEEDS_REVIEW: 'Cần xử lý',
-    NEEDS_REVIEW: 'Cần xử lý',
+    ORDER_NEEDS_REVIEW: ORDER_STATUS_META.NEEDS_REVIEW.label,
+    NEEDS_REVIEW: ORDER_STATUS_META.NEEDS_REVIEW.label,
     PAYMENT_SUCCESS: 'Thanh toán thành công',
     PAYMENT_ANOMALY: 'Cần đối soát',
     MEMBERSHIP_EXPIRING: 'Sắp hết hạn gói',
@@ -219,6 +219,7 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
     CLASS_REMINDER: 'Nhắc lịch học',
     CLASS_FINISHED: 'Hoàn thành lớp',
     SESSION_REMINDER: 'Nhắc buổi học',
+    SESSION_ADDED: 'Thêm buổi học',
     SESSION_CANCELLED: 'Buổi học bị hủy',
     SUBSTITUTE_COACH: 'Đổi HLV dạy thay',
     COACH_MESSAGE: 'Tin nhắn từ HLV',
@@ -236,4 +237,15 @@ export function formatNotificationEventTypeVn(raw?: string | null): string {
     GENERAL: 'Thông báo chung',
   }
   return map[code] ?? 'Thông báo'
+}
+
+export const EQUIPMENT_GROUPS: Record<string, string> = {
+  FITNESS_MACHINE: 'Máy tập',
+  WEIGHT: 'Tạ và thanh đòn',
+  SPORT_EQUIPMENT: 'Dụng cụ thể thao',
+  TRAINING_ACCESSORY: 'Dụng cụ bổ trợ',
+  AQUATIC_EQUIPMENT: 'Dụng cụ dưới nước',
+  ELECTRONIC: 'Thiết bị điện tử',
+  FACILITY: 'Thiết bị tiện ích',
+  OTHER: 'Khác',
 }

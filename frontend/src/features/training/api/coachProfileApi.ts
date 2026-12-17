@@ -1,3 +1,4 @@
+import type { CoachReviewSummaryDto } from './staffTrainingApi'
 import { httpRequest } from '@/lib/http/httpClient'
 
 export interface UpdateCoachProfileRequest {
@@ -15,11 +16,15 @@ export interface CoachProfile extends UpdateCoachProfileRequest {
   updatedAt: string
 }
 
-export function getMyCoachProfile(signal: AbortSignal) {
-  return httpRequest<CoachProfile>('/api/coaches/me/profile', { signal })
+export function getCoachProfile(userId: number, signal: AbortSignal) {
+  return httpRequest<CoachProfile>(`/api/coaches/${userId}/profile`, { signal })
 }
 
-export function updateMyCoachProfile(
+export function getCoachProfileRating(userId: number, signal: AbortSignal) {
+  return httpRequest<CoachReviewSummaryDto>(`/api/coaches/${userId}/reviews/summary`, { signal })
+}
+
+export function updateCoachProfile(
   userId: number,
   body: UpdateCoachProfileRequest,
   signal: AbortSignal,

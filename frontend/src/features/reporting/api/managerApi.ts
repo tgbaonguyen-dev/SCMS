@@ -3,6 +3,7 @@ import {
   httpRequest,
   type BlobDownloadResult,
 } from '@/lib/http/httpClient'
+import type { PagedResult } from '@/types/api.types'
 import { todayIsoVn } from '@/utils/date'
 import type {
   AttendanceReportDto,
@@ -36,15 +37,31 @@ function normalizeJsonRecord(value: unknown): Record<string, unknown> | null {
   return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
 }
 
-/* --- 10 Real Backend REST API Functions --- */
+interface DashboardMembership {
+  id: number
+  memberCode: string | null
+  memberName: string
+  planName: string
+  startDate: string
+  endDate: string
+  purchasedOn?: string
+  status?: string
+}
+
+export type MembershipView = 'active-memberships' | 'purchased-memberships'
+
+export function getDashboardMembershipsApi(view: MembershipView, page: number, signal: AbortSignal) {
+  return httpRequest<PagedResult<DashboardMembership>>(`/api/reports/${view}?page=${page}`, { signal })
+}
 
 export async function getManagerDashboardApi(signal?: AbortSignal): Promise<ManagerDashboardDto> {
   const d = await httpRequest<{
-    newMembersThisMonth: number
+    membershipsPurchasedThisMonth: number
     activeMemberships: number
     expiringMemberships: number
     checkInsToday: number
     activeClasses: number
+    classOccupancy: ManagerDashboardDto['classOccupancy']
     averageOccupancyRate: number
     revenueToday: number
     revenueThisMonth: number
@@ -52,11 +69,12 @@ export async function getManagerDashboardApi(signal?: AbortSignal): Promise<Mana
     attendanceRateLast30Days: number
   }>('/api/reports/dashboard', { signal })
   return {
-    newMembersThisMonth: d.newMembersThisMonth,
+    membershipsPurchasedThisMonth: d.membershipsPurchasedThisMonth,
     activeMemberships: d.activeMemberships,
     expiringMemberships7Days: d.expiringMemberships,
     todayCheckIns: d.checkInsToday,
     openOrRunningClasses: d.activeClasses,
+    classOccupancy: d.classOccupancy,
     avgClassFillRatePct: d.averageOccupancyRate * 100,
     todayRevenueVnd: d.revenueToday,
     monthRevenueVnd: d.revenueThisMonth,
@@ -67,7 +85,7 @@ export async function getManagerDashboardApi(signal?: AbortSignal): Promise<Mana
           {
             id: 'payments',
             type: 'PAYMENT_EXCEPTION',
-            title: 'Đơn cần xử lý',
+            title: 'Đơn chờ đối soát',
             count: d.ordersNeedingReview,
             severity: 'warning',
             targetRoute: '/manager/needs-action',
@@ -93,6 +111,7 @@ export async function getMembersReportApi(
       memberId: number
       memberName: string
       membershipId: number
+      hasRenewal: boolean
       endDate: string
     }>
   }>('/api/reports/members', { signal, query: { ...query } })
@@ -116,6 +135,7 @@ export async function getMembersReportApi(
       memberId: m.memberId,
       memberName: m.memberName,
       endDate: m.endDate,
+      hasRenewal: m.hasRenewal,
       daysLeft: Math.round((Date.parse(m.endDate) - Date.parse(today)) / 86400000),
     })),
   }
@@ -136,6 +156,9 @@ export async function getClassesReportApi(
       occupancyRate: number
       averageClassRating: number | null
       averageCoachRating: number | null
+      standardSessions: number
+      actualSessions: number
+      completedSessions: number
       unrecordedSessions: number
       sportName?: string | null
       coachName?: string | null
@@ -146,7 +169,6 @@ export async function getClassesReportApi(
     avgFillRatePct: d.averageOccupancyRate * 100,
     lowEnrollmentCount: d.classes.filter((c) => c.isLowEnrollment).length,
     missingResultSessionsCount: d.classes.reduce((n, c) => n + c.unrecordedSessions, 0),
-    missingResultSessions: [],
     classes: d.classes.map((c) => ({
       ...c,
       className: c.name,
@@ -168,7 +190,8 @@ export async function getRevenueReportApi(
     grossAmount: number
     refundedAmount: number
     netAmount: number
-    byOrderType: AmountGroup[]
+    netByOrderType?: AmountGroup[]
+    netByMethod?: AmountGroup[]
     byMethod: AmountGroup[]
     periods: Array<{ date: string; grossAmount: number; refundedAmount: number; netAmount: number }>
     cashByCollector: Array<{ date: string; userId: number; name: string; amount: number }>
@@ -181,8 +204,12 @@ export async function getRevenueReportApi(
     grossRevenueVnd: d.grossAmount,
     totalRefundedVnd: d.refundedAmount,
     netRevenueVnd: d.netAmount,
-    membershipRevenueVnd: amount(d.byOrderType, 'MEMBERSHIP'),
-    classRevenueVnd: amount(d.byOrderType, 'CLASS'),
+    netBySource: d.netByOrderType && d.netByMethod ? {
+      membership: amount(d.netByOrderType, 'MEMBERSHIP'),
+      classes: amount(d.netByOrderType, 'CLASS'),
+      cash: amount(d.netByMethod, 'CASH'),
+      vietQr: amount(d.netByMethod, 'VIETQR'),
+    } : null,
     cashRevenueVnd: amount(d.byMethod, 'CASH'),
     vietQrRevenueVnd: amount(d.byMethod, 'VIETQR'),
     series: d.periods.map((p) => ({

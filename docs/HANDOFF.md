@@ -2,7 +2,84 @@
 
 Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên (và mọi phiên làm việc mới). Đọc file này trước khi bắt đầu. Tài liệu dự án nằm trong `docs/` của repo `tgbaonguyen-dev/SCMS` (không push thẳng lên `dev` hoặc `main`, xem mục Git rules trong `AGENTS.md`). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
-Cập nhật: 14/12/2026. Phiên bản SRS: 0.8 (đã đồng bộ đầy đủ với mã nguồn thực tế 14/12/2026). Phiên bản DB: `v1.5-2026-12-09`.
+## Bàn giao nhánh `fix/scms-demo-fixes` · 17/12/2026
+
+- Kiểm tra DB demo cũ bằng [script chỉ đọc](../scripts/preview-demo-data.sql). R01 chặn tài khoản bị khóa ở cả API và giao diện. R05 cho Lễ tân đăng ký lớp hộ, không được hủy đăng ký lớp hoặc hủy đơn mua gói hộ. Học viên tự hủy và Quản lý hủy hộ theo điều kiện UC15, UC28. Quyền `enrollment.cancel` của Lễ tân chỉ dùng cho lựa chọn hoàn tiền khi trung tâm đã hủy lớp (UC33). Lịch cá nhân và biên nhận mở theo đúng lớp và đơn đã chọn. C07 gửi trong ứng dụng cho cả lớp hoặc một học viên.
+- Học viên và Lễ tân dùng chung kiểu bảng, bộ lọc và nút. R07 tìm theo mã đơn, mã biên nhận hoặc thông tin học viên trước khi phân trang. R08 phân biệt mã đơn và mã đăng ký lớp.
+- Đồng bộ API và giao diện cho chính sách lớp, lịch nháp, đánh giá lớp đã kết thúc, hạn gia hạn liên tục, check-in đồng thời, hoàn tiền và ảnh phiếu hỗ trợ.
+- G07 và G08 có nút quản lý loại phòng và đơn vị tính. Chỉ Manager dùng `/api/room-types` và `/api/equipment-units` (GET, POST, PUT và DELETE theo ID). Phòng và thiết bị vẫn gửi tên đã chọn.
+- DB mới dùng [schema v1.9](db/v1.9-2026-12-17/schema.sql). DB v1.8 chạy [migration 009](db/migrations/009_v1.8_to_v1.9_retire_proxy_attendance.sql) rồi khởi động lại API. DB cũ hơn chạy [các migration](db/migrations/README.md) theo thứ tự tới 009. Chỉ dùng seed trên DB demo mới.
+- UC42 chỉ cho HLV phụ trách hoặc dạy thay ghi điểm danh. Quản lý sửa sau hạn chốt có lý do. Lễ tân giữ check-in UC10. Ma trận có 33 quyền hiện hành, DB giữ thêm mã cũ `coach_profile.edit_own` đã ngừng sử dụng.
+- G18 lấy điểm trung bình từ API theo bộ lọc trên toàn bộ các trang. G13 phân biệt khóa sắp tới, đang diễn ra và đã kết thúc. M14/G19 chỉ hiện giờ tạo QR trong chi tiết khi có dữ liệu.
+- Khi demo đơn hết hạn, bật `PaymentJobs:Enabled` trên môi trường demo riêng và xác minh Hangfire chạy. Khi tắt, đơn chờ quá hạn có thể tiếp tục giữ chỗ.
+
+## Bàn giao nhánh `feat/manager-workflows` · 15/12/2026
+
+**Hồ sơ HLV (G03, UC18) · 16/12/2026** Chỉ Quản lý mở hồ sơ từ dòng HLV trong Quản lý nhân sự. API nội bộ dùng `GET/PUT /api/coaches/{id}/profile` và `GET /api/coaches/{id}/reviews/summary`. Ngừng trang C08 và quyền tự sửa cũ. Hồ sơ công khai UC19 và đánh giá lớp của HLV vẫn giữ nguyên.
+
+**Quản lý hội viên (G02)** hiển thị trạng thái gói và ngày hết hạn ở hai cột riêng. Khai báo PAR-Q+ chỉ hiển thị trong hồ sơ chi tiết.
+
+**Cập nhật dữ liệu** đã bỏ các nút Làm mới và Tải lại trên các cổng. Giữ thao tác Thử lại khi có lỗi đọc dữ liệu. Khi cấu hình có xung đột, chọn Hủy để bỏ bản nháp và nhận dữ liệu mới nhất.
+
+**Tổng quan Quản lý (G01)** đã bỏ thẻ Cần xử lý. Mục Sĩ số từng lớp chiếm trọn hàng và mở danh sách sĩ số từ `classOccupancy` của dashboard, phân trang 5 lớp và liên kết đến chi tiết lớp. Mục Sĩ số từng lớp lấy cùng dữ liệu hiện tại, không lọc theo 7/14/30 ngày. Xem tất cả mở cùng danh sách với thẻ sĩ số. Thẻ điểm danh mở báo cáo 30 ngày gần nhất, thẻ doanh thu và hai biểu đồ dùng cùng doanh thu thuần trong 7/14/30 ngày. Thẻ hiển thị thêm doanh thu hôm nay và mở báo cáo đúng kỳ. API doanh thu trả thêm netByOrderType và netByMethod, giữ nguyên các nhóm thu gộp cho báo cáo chi tiết.
+
+Thẻ gói đang hoạt động dùng số đơn gói đã ghi nhận thanh toán trong tháng, gồm cả gói chờ hiệu lực. Chọn thẻ để mở danh sách gói đang hiệu lực, 5 dòng mỗi trang qua `GET /api/reports/active-memberships?page=1`. Số màu cam mở danh sách gói mua trong tháng qua `GET /api/reports/purchased-memberships?page=1`. Cả hai danh sách chỉ dành cho Quản lý.
+
+**Đăng ký (A02)** có bước PAR-Q+ tùy chọn sau OTP. API `POST /api/auth/register/complete` nhận thêm `healthDeclaration` và `healthNote`, lưu cùng tài khoản và dùng chung quy tắc UC07. Cần chạy backend mới để lưu khai báo. Không cần migration.
+
+**Sức khỏe & Chỉ số (M13)** hiển thị chiều cao trên thẻ riêng cạnh cân nặng. Năm thẻ chỉ hiện tên và giá trị. Trong lịch sử, chọn ngày đo để mở hoặc thu gọn danh sách chỉ số theo chiều dọc.
+
+**Nhập ngày** dùng `DatePicker` chung cho các trường chỉ có ngày. Người dùng có thể gõ 8 chữ số hoặc chọn trên lịch. Cả hai cách đều kiểm tra giới hạn ngày và trả về `YYYY-MM-DD`. Ô tìm kiếm Biên nhận co giãn theo chiều rộng còn lại của thanh lọc.
+
+**Phân trang bảng dữ liệu** áp dụng tối đa 5 dòng mỗi trang trên tất cả các cổng, gồm các bảng dạng lưới như Lịch sử gói (M04). Hiện số trang ngay cả khi chỉ có một trang dữ liệu. Dùng `MANAGEMENT_PAGE_SIZE` cho API phân trang và `PaginatedRows` cho bảng nhận đủ dữ liệu.
+
+**Lịch học của tôi (M07)** có các thẻ Tuần, Tháng, Danh sách và Đơn chờ thanh toán. Đã bỏ khối “Lớp học đã đăng ký” dưới lịch. Để hủy đăng ký trước khai giảng, chọn một buổi học của lớp rồi chọn “Hủy đăng ký lớp” (UC28).
+
+**Trang chủ Học viên (M01)** hiển thị gói thành viên, buổi học sắp tới và lịch tuần. Đã bỏ “Việc cần làm” và “Đơn chờ thanh toán” trên M01.
+
+**Đọc phần này trước khi nhận việc.** BE, FE, DB và [SRS 0.9](requirements/SRS-SCMS-VI.md) cùng nằm trên nhánh này. Các mục theo ngày bên dưới mô tả từng đợt triển khai. Đối với Q01–Q36, dùng bảng dưới đây để xác định phần đã làm và mục cần kiểm tra lại. Xem [toàn bộ thay đổi so với mốc dev lúc tách nhánh](https://github.com/tgbaonguyen-dev/SCMS/compare/fbff364...9b9c4c3).
+
+### Chuẩn bị máy của thành viên tiếp nhận
+
+1. Lấy nhánh bằng `git fetch origin` và `git switch feat/manager-workflows`. Nếu đã có nhánh ở máy, cập nhật bằng `git pull --ff-only` sau khi xử lý các thay đổi riêng.
+2. **Chọn đúng cách dựng PostgreSQL 17.** DB mới dùng [schema v1.9](db/v1.9-2026-12-17/schema.sql), sau đó có thể nạp [dữ liệu demo](db/seed-dev.sql). Với DB v1.5 có dữ liệu, sao lưu trước rồi chạy [migration 006](db/migrations/006_v1.5_to_v1.6_manager_workflows.sql). Script bỏ cột giá gợi ý của khóa, giữ học phí đã lưu ở lớp. Nếu script báo nhóm thiết bị chưa nhận diện, đối chiếu từng thiết bị với [8 mã nhóm](../backend/src/SCMS.Domain/Enums/EquipmentCategory.cs), sửa ánh xạ và chạy lại. Xem [ghi chú nâng cấp](db/CHANGELOG.md).
+3. **Sau nâng cấp DB cũ**, vào Quản lý → Nhân sự, sửa từng HLV và gán các bộ môn giảng dạy. BE đọc bảng `coach_sports`, không suy ra môn từ mô tả chuyên môn. Thiếu bước này sẽ khiến HLV hợp lệ trong thực tế bị từ chối khi dạy thay.
+4. Khởi động BE và FE theo [README](../README.md). Kiểm tra API tại `http://localhost:5012/openapi/v1.json` và giao diện tại `http://localhost:5173`. Dùng cùng phiên bản của hai phía vì yêu cầu tạo lớp, lưu lịch chặn và dữ liệu nhân sự đã đổi.
+
+### Phạm vi đã triển khai theo Q01–Q36
+
+Nhánh cũng gồm [đợt rà SRS S05–S20](https://github.com/tgbaonguyen-dev/SCMS/commit/6ea3494). Đợt này làm rõ thanh toán đến muộn hoặc bị lặp, hạn mức hoàn tiền, lớp miễn phí, kích hoạt tài khoản tại quầy, cấu hình, yêu cầu hỗ trợ và áp dụng kế hoạch AI. Khi tra cứu, đối chiếu [quy tắc nghiệp vụ](requirements/src-vi/02f-quy-tac.md) với [đặc tả từng UC](requirements/src-vi/uc/) và [danh sách màn hình](requirements/screens.md).
+
+| Nhóm và quyết định | Hành vi cần giữ khi phát triển tiếp |
+|---|---|
+| **M1 · Thành viên và gói** · Q01, Q02, Q14 | Manager xem được PAR-Q+ và chỉ số đã có của tài khoản bị khóa hoặc chưa kích hoạt. Hai phần tải riêng, phân biệt chưa có dữ liệu với lỗi tải. Quyền đọc này không mở khóa tài khoản. Ba cổng hiển thị hạn cuối chuỗi gói đã trả liên tục. Ví dụ gói hết 31/12/2026, mua nối thêm 30 ngày thì hạn chung là 30/01/2027. Vẫn lưu từng lần mua và `PENDING_START` để không cấp quyền sớm. Bỏ bộ lọc “Chờ hiệu lực”. |
+| **M2 · Phòng và thiết bị** · Q03–Q06, Q16 | Chọn ảnh từ máy, xem trước, có hướng dẫn diện tích, vị trí, môn và sức chứa. Sức chứa tính theo số học viên tối đa mỗi buổi. Tìm theo tên, lọc nhóm và gán nhiều thiết bị cho phòng. Danh sách tổng hợp số đã lắp, số tốt, số hỏng và số phòng. Số tốt bằng số đã lắp trừ số hỏng. Nhóm dùng enum, không có bảng nhóm riêng. |
+| **M3 · Khóa học và lớp** · Q07, Q15, Q20 | Tách thông tin trên bảng, đưa mục tiêu đầu ra vào chi tiết, hỗ trợ trình bày đề cương theo tiêu đề và danh sách. Bỏ giá gợi ý. Khi tạo lớp phải nhập học phí nguyên theo VND, nhập rõ 0 cho lớp miễn phí. |
+| **M4 · Ràng buộc lịch** · Q08, Q09, Q22, Q29, Q31 | Đổi giờ hoặc phòng thông thường có thể bỏ trống lý do. Hủy hoặc thay đổi sát giờ cần lý do. Cờ khẩn cấp chỉ cho phép vượt ngưỡng báo trước `policy.modify_session_min_hours` (mặc định 12 giờ). Vẫn kiểm tra thời gian, giờ mở cửa, phòng, môn, sức chứa, HLV, lịch học viên đã đăng ký và chỗ thanh toán còn hạn. |
+| **M5 · Chặn phòng và ngày nghỉ** · Q10, Q11, Q17, Q17.1, Q18, Q19, Q21 | Không tạo lịch chặn hay ngày nghỉ trong quá khứ. Có thể bắt đầu chặn ngay theo giờ máy chủ. Khoảng 10:00–12:00 ảnh hưởng buổi bắt đầu 10:00 nhưng không ảnh hưởng buổi kết thúc 10:00 hay bắt đầu 12:00. Nếu buổi đã bắt đầu, chọn mốc sau khi buổi kết thúc rồi xem trước lại. Phải xử lý đủ buổi ảnh hưởng trước khi lưu. Ngày nghỉ có thêm lựa chọn dời chính buổi đó ra sau buổi cuối. Hủy riêng không tự sinh buổi bù. |
+| **M6 · Buổi học** · Q23–Q28, Q30, Q32–Q35 | Lớp đang mở đăng ký hoặc đang học được thêm buổi bổ sung và học bù, không thu thêm tiền. Giữ số thứ tự cũ và lịch sử buổi hủy. Một buổi gốc chỉ có một buổi bù chưa hủy. Có thể hủy riêng hoặc hủy kèm xếp bù trong một giao dịch. Nếu xếp bù thất bại thì buổi gốc vẫn còn. Nếu đã học các buổi trước, hệ thống cảnh báo khi hủy buổi tương lai cuối cùng. Nếu cả lớp chỉ còn đúng một buổi chưa hủy và chưa học buổi nào, phải đổi lịch hoặc dùng UC32 để hủy cả lớp. HLV dạy thay phải hoạt động, có môn được gán và không trùng lịch. |
+| **M7 · Lịch dùng chung** · Q12, Q13, Q36 | Chọn ngày, giờ và phòng trên lịch trực quan khi tạo hoặc điều chỉnh buổi. BE kiểm tra lại lúc lưu. Sau thay đổi, kiểm tra ngày đầu và cuối lớp, lịch của HLV và học viên, thông báo, nhắc lịch và nhật ký. Buổi bù và bổ sung dùng cùng luồng điểm danh, ghi kết quả như buổi thường. |
+
+### Hợp đồng BE và FE cần lưu ý
+
+| API hoặc màn hình | Dữ liệu và cách gọi |
+|---|---|
+| Nhân sự và danh mục | `POST /api/staff` và `PUT /api/staff/{id}` nhận `sportIds` cho HLV. Thiết bị gửi mã `category` thay vì tên nhóm tự nhập. Khóa bỏ `suggestedPrice`. Lớp dùng `price`. Ảnh phòng dùng lại `POST /api/uploads/images`. |
+| BR-10 · M04, M05, R04 và Manager | `GET /api/memberships/me` và `POST /api/memberships/preview` trả `maxRemainingDays`. Đọc cấu hình `membership.max_remaining_days` từ máy chủ, mặc định 180, cho chỉnh 30–730 ngày. Đây là trần tổng số ngày còn lại khi mua. Từng gói vẫn có thời hạn 1–180 ngày. Cộng bù theo UC16 có thể vượt trần. |
+| Chặn phòng và ngày nghỉ | Gọi `POST /api/room-closures/preview-conflicts` hoặc `POST /api/holiday-closures/preview-conflicts`. Khi tạo hoặc sửa, gửi `sessionActions` đủ từng `sessionId`, kèm `action` là `RESCHEDULE`, `CANCEL` hoặc `PUSH_TO_END` (chỉ ngày nghỉ). Đổi lịch gửi `newStartsAt`, `newEndsAt` và `newRoomId` nếu đổi phòng. Dùng `startNow` lúc xem trước và tạo chặn ngay. Xem [kiểu dữ liệu](../frontend/src/features/catalog/types/closure.types.ts). |
+| UC30 · Buổi học | `GET /api/sessions/shared-classes?classId=…` trả danh sách ID lớp có học viên chung. `POST /api/sessions` nhận `classId`, `roomId`, `coachId`, `startsAt`, `endsAt` và `sessionType` là `EXTRA` hoặc `MAKEUP`. Buổi thường do lớp sinh có loại `REGULAR`. Học bù cần `makeupForSessionId`. Muốn hủy kèm bù, gửi `cancelOriginal: true` và lý do trong cùng yêu cầu. Không gọi hủy trước. Xem [xử lý tạo buổi](../backend/src/SCMS.Business/Services/Scheduling/Sessions/SessionService.Create.cs). |
+| G15 · Báo cáo lớp | Cả màn hình và tệp xuất phân biệt `standardSessions` (chuẩn của khóa), `actualSessions` (thực tế, bỏ buổi hủy) và `completedSessions` (đã hoàn thành). |
+
+**Phân công và đối soát.** HLV chính và dạy thay phải có môn của khóa trong `coach_sports`. DB demo cũ cần gán Bóng chuyền cho HLV Minh nếu còn thiếu. Không gỡ môn còn phân công. Danh sách đối soát trả thêm `expectedAmount`. Đã bỏ `POST /api/billing/needs-action/{id}/resolve`. Chỉ ghi nhận hoàn tiền qua `POST /api/refunds` sau khi chuyển tiền ngoài hệ thống. Việc chuyển lớp khi trung tâm hủy lớp vẫn thuộc UC33.
+
+### Kiểm thử và việc cần làm tiếp
+
+Các bài kiểm tra chính nằm trong [Manager](../e2e/specs/manager-workflows.spec.ts), [thêm và hủy buổi](../e2e/specs/manager-session-write.spec.ts), [xếp lịch](../e2e/specs/class-scheduling.spec.ts) và [hoàn tiền](../e2e/specs/refund-workflows.spec.ts).
+
+- **Các lỗi đã sửa** gồm mất phương án xử lý buổi khi gửi form, mất phòng khi tạo lớp gặp lỗi mạng, tràn ngang tại quầy và sai kiểu hiển thị ở hồ sơ HLV. Đã thử cả trường hợp máy chủ tạo lớp thành công nhưng trình duyệt mất phản hồi. Thử lại mở lớp đã tạo, không gửi thêm yêu cầu tạo trùng.
+- **Đã kiểm tra** BE 399/399 với PostgreSQL 17, lint và build FE, kiểm tra hạ tầng E2E 164/164, SRS 170/170 mã tham chiếu. Đã chạy migration 006 hai lần trên bản sao v1.5 và đối chiếu cột, ràng buộc, chỉ mục với DB tạo mới.
+- **Playwright** dùng DB tạm, email Pickup, PayOS giả lập, tắt tác vụ nền và không gọi Gemini thật. Lượt toàn bộ gồm 357 ca (đã bật ghi cấu hình và quyền trên DB thử), 343 đạt, 2 lỗi do dữ liệu từ bài thử trước và 12 ca hoàn tiền bị bỏ qua. Đã hủy lớp thử sau khi kiểm tra xung đột và chỉ đối chiếu ảnh của đúng hai lớp mẫu. Chạy lại chung đạt 16/16, gồm đủ 13 ca hoàn tiền. Đối chiếu theo tên cho thấy cả 14 ca cần kiểm tra lại đều đạt. Tổng hợp hai lượt có kết quả đạt cho 357/357 ca, chưa có một lượt duy nhất đạt toàn bộ sau hai sửa đổi cuối. Xem [cách chạy E2E](../e2e/README.md).
+- **Trước khi demo**, xác nhận môn giảng dạy trên DB của nhóm. Dùng một học viên thử mua nối gói, đăng ký lớp, thu tiền và đối chiếu G15. Sau đó thử chặn phòng có lớp, dời buổi, kiểm tra lịch hai vai trò và thử hủy kèm bù. Khi cần kiểm tra tích hợp ngoài, chạy riêng dịch vụ thật với cấu hình của nhóm. Flow 6 nằm ngoài phạm vi.
 
 ---
 
@@ -14,7 +91,7 @@ Cập nhật: 14/12/2026. Phiên bản SRS: 0.8 (đã đồng bộ đầy đủ 
   | Thành viên | Mảng | Phụ trách |
   |---|---|---|
   | Nguyễn Trần Gia Bảo (SE183271) | Backend | Figma (sáng & tối, đã xong), database, nghiệp vụ chính: danh mục, phòng, khóa học, lớp, sinh lịch, đăng ký lớp, gói thành viên, hỗ trợ, đào tạo Flow 4, AI Flow 5 |
-  | Nguyễn Huỳnh Đạt | Backend | Đăng nhập JWT, Email OTP, quản lý thành viên/nhân sự, phân quyền 35 quyền (`UC13`), nhật ký, cấu hình; toàn bộ thanh toán (VietQR, webhook, tiền mặt, biên nhận PDF), báo cáo, Hangfire jobs |
+  | Nguyễn Huỳnh Đạt | Backend | Đăng nhập JWT, Email OTP, quản lý thành viên/nhân sự, phân quyền 33 quyền (`UC13`), nhật ký, cấu hình; toàn bộ thanh toán (VietQR, webhook, tiền mặt, biên nhận PDF), báo cáo, Hangfire jobs |
   | Trương Đặng Thảo My | Frontend | Website công khai (`P01`–`P06`), xác thực (`A01`–`A05`), cổng Học viên (`M01`–`M13`) |
   | Lê Quang Hải | Frontend | Quầy lễ tân (`R01`–`R11`), cổng Huấn luyện viên (`C01`–`C09`), cổng Quản lý (`G01`–`G18`) |
 
@@ -42,20 +119,20 @@ SMTP, Pickup và Resend dùng mẫu HTML Kinetra kèm bản chữ thuần cho OT
 |---|---|
 | Nghiệp vụ | **Đã chốt** toàn bộ, kể cả phân quyền |
 | SRS tiếng Việt v0.7 | **Xong**, theo chuẩn IEEE 830 của trường, 50 use case đặc tả đầy đủ, xuất được Word (`SRS-SCMS-VI.docx`) |
-| ERD | **Xong v1.3** (`docs/db/v1.3-2026-12-06/`, 42 bảng, bổ sung xóa mềm `training_plans.deleted_at` & `equipment.deleted_at` và `ai_recommendations.applied_plan_id/applied_at`; sao lưu `v1.0`, `v1.1`, `v1.2`, có `CHANGELOG.md`) |
+| ERD | v1.9 trong `docs/db/v1.9-2026-12-17/`, 46 bảng, 7 module |
 | Danh sách màn hình | **Xong**, 55 màn hình (`docs/requirements/screens.md`) |
 | Biểu đồ (use case, hoạt động, trạng thái) | **Chưa vẽ**. 14 chỗ trống trong SRS để nhóm bổ sung |
 | Trang bìa SRS, cột "Người viết" của UC | Để trống cho nhóm điền trước khi nộp |
 | Phụ lục E (179+ giả định thiết kế) | **Duyệt dần** khi code tới từng UC (theo `_NOTES-A.md` & Figma/FE hiện tại: UC04 đăng xuất không có bước xác nhận) |
 | SRS tiếng Anh | **Chưa làm** (khuôn sẵn sàng: `tools/build.py en`, `uc_render.py` có nhãn EN) |
-| `schema.sql` đầy đủ | **Xong v1.3** (`docs/db/v1.3-2026-12-06/schema.sql`, 42 bảng PostgreSQL 17, bổ sung `training_plans.deleted_at` + migration `002`, định danh & OTP bằng Email, `btree_gist`, partial unique, append-only trigger, seed data, đã test chạy sạch trên Docker) |
+| `schema.sql` đầy đủ | v1.9 trong `docs/db/v1.9-2026-12-17/`, 46 bảng, 7 module |
 | SCMS-55 – Thông báo và tác vụ định kỳ | Nhánh `feat/notifications-scheduled-jobs` đã bổ sung vòng đời lớp, buổi, gói và hạn lựa chọn, nhắc gói và buổi, cảnh báo thiếu sĩ số, chốt điểm danh, mời đánh giá và email tin lớp. Job hết hạn nhả chỗ trước khi gọi payOS. Job hủy QR thử lại mỗi phút khi gateway lỗi. Chạy migration 004 trên DB v1.4 trước khi phát hành. |
 | Tên tác nhân | **Đã thống nhất tiếng Việt** trong SRS (PR #18): Khách, Học viên, Lễ tân, Huấn luyện viên, Quản lý. Bảng tác nhân giữ tên gốc tiếng Anh trong ngoặc. Code giữ tên tiếng Anh (`MemberProfile`, `coach_id`) |
 | Repo và Git | **Xong**: nhánh `dev`/`main`, ruleset, lefthook, README tiếng Anh, mẫu PR, bảng định tuyến agent (mục 6b), cấu hình deploy gộp 1 container lên Railway (`Dockerfile`, `railway.toml`, `docs/DEPLOY-RAILWAY.md`) |
 | Thiết kế & API Contract | `docs/design/DESIGN.md`, `docs/design/API-SPEC.md` (164 REST endpoint cho 50 use case và 55 màn hình) và **`docs/design/FRONTEND-UI-STANDARD.md`** (bộ chuẩn giao diện, token dark-mode, thiết kế component/utility/enum dùng chung và khung mẫu trang cho nhóm FE & coding agent, gắn luật bắt buộc trong `frontend/AGENTS.md`). Ghi chú thảo luận cục bộ lưu ở `docs/decisions/<agent>/` (git-ignored) |
 | Figma | **Đã đồng bộ Email OTP** toàn bộ 8 trang (`01`–`08`, 118 node) trên file `FziBGmOrq3YtS5V4p2qse0` |
 | Jira (`SCMS`) | **Đã dựng & đồng bộ backlog** trên `camellya.atlassian.net` (8 Epics + Tasks gắn bảng REST API chi tiết, đã đồng bộ 100% Email auth; đã đóng `SCMS-68`, `SCMS-69`, `SCMS-70` sau `#70`/`#75`, mở `SCMS-71`–`SCMS-74` và **7 gói task FE mới `SCMS-75`–`SCMS-81`** (để trống Assignee cho nhóm tự nhận, phủ 100% lỗi rà soát UI/UX, style bảng/sidebar, múi giờ, date/time `dd/mm/yyyy` + 24h, tích hợp BE `v1.3` và Playwright E2E)) |
-| API phân quyền UC13 | **Đã hoàn tất (`#91` + `SCMS-82`):** đọc ma trận 35 quyền, lưu và khôi phục mặc định theo vai trò trên G04 (`#91`); dựng `[RequirePermission]` + `IAuthorizationPolicyProvider` + `PermissionChecker` có `IMemoryCache` và xóa cache ngay sau khi `RolePermissionService` lưu, đồng thời áp đủ phân quyền động cho toàn bộ 41 endpoint còn lại (gồm kiểm tra ngữ cảnh `injury.view`, `health.view`, `message.email`, `class.roster_all`, `ticket.handle`, `ticket.facility`, `membership.adjust`). |
+| API phân quyền UC13 | **Đã hoàn tất (`#91` + `SCMS-82`):** đọc ma trận 33 quyền, lưu và khôi phục mặc định theo vai trò trên G04 (`#91`); dựng `[RequirePermission]` + `IAuthorizationPolicyProvider` + `PermissionChecker` có `IMemoryCache` và xóa cache ngay sau khi `RolePermissionService` lưu, đồng thời áp đủ phân quyền động cho toàn bộ 41 endpoint còn lại (gồm kiểm tra ngữ cảnh `injury.view`, `health.view`, `message.email`, `class.roster_all`, `ticket.handle`, `ticket.facility`, `membership.adjust`). |
 | `SCMS-20` & `SCMS-21` Quản lý Nhân sự, Thành viên & Đổi Email (`UC08`, `UC10`–`UC12`) | **Đã hoàn tất (BE + FE + PostgreSQL tests + Playwright E2E):** bổ sung `/api/staff` (danh sách, tạo kèm mật khẩu tạm 1 lần & `coach_profiles`, sửa, khóa/mở khóa chặn tự khóa/Manager cuối/HLV còn buổi, đặt lại mật khẩu, thu hồi phiên + audit log), mở rộng `/api/members/{id}` (`GET`/`PUT`/khóa/mở khóa bắt buộc lý do, ẩn/chặn sửa chấn thương với Lễ tân `FR-4.8`), thêm `UC08` Đổi Email (`/api/users/me/change-email/*` tự đổi kiểm tra mật khẩu không tăng `failed_login_count` + `/api/members/{id}/change-email/*` đổi hộ quyền `member.change_email`), nối trọn FE `G02`/`G03`/`M03` và xác minh 358/358 BE tests + 22/22 E2E. |
 | Code .NET | **Đã merge lên `dev` (tới PR `#79`):** toàn bộ phần nghiệp vụ Backend của Bảo đã **hoàn tất trọn gói** (#38–#42, #51/#52/#54, #64/#65, #69, #70, #75 và **#79**: củng cố bảo mật/ổn định/concurrency/AI, chuyển mặc định sang **`gemini-3.5-flash-lite`** với `thinking_level: "minimal"`, DB `v1.3-2026-12-06` thêm xóa mềm `training_plans` & `equipment`, `ai_recommendations.applied_plan_id/applied_at`, bắn thông báo in-app `UC44`/`UC45`/lớp miễn phí, `summary.myReview`, chặn lớp `DRAFT`/`CANCELLED` ở nhận xét & tin nhắn — **301/301 tests pass, 0 skip** trên PostgreSQL 17), cùng PR #37 của Đạt (Email OTP `UC01`–`UC06`, JWT thu hồi phiên, MailKit SMTP + Hangfire retry mã hóa OTP, Swagger UI `/swagger`) và PR #44 (`[Authorize]`/`[Authorize(Roles = ...)]`). PR #71 đã triển khai thanh toán và báo cáo (`UC35`–`UC39`), xử lý đơn chênh lệch của `UC33`/`UC37` và kiểm thử biên nhận. Sau khi đồng bộ dev ở `0c2ffb1`, bộ test của nhánh đạt **324/324** trên PostgreSQL với schema v1.3. Frontend đạt lint, build và **2/2** E2E Chromium với API thật và các tài khoản demo đã đổi mật khẩu lần đầu. Cần xác minh webhook bằng giao dịch payOS thật. **Còn lại (thuộc mảng Đạt):** phân quyền động 35 quyền (`UC13` + `[RequirePermission]`), quản lý Member/Staff (`UC08`–`UC12`), Nhật ký/Cấu hình (`UC40`–`UC41`) và các job định kỳ Hangfire |
 | Frontend | **Đã merge lên `dev` (tới PR `#78`, `#81`, `#82`, `#83`, `#84`, `#85`, `#86`, `#87`, `#88`, `#102`):** `oxlint` 0 lỗi, `tsc -b && vite build` pass, đã xác minh Playwright E2E trên API thật. Đã hoàn tất nền tảng `SCMS-13`/`SCMS-14`, Auth (`A01`–`A05`), Website Công khai (`P01`–`P06`, `SCMS-76`), Cổng Học viên (`M01`–`M13`, `SCMS-77` — bật mua gói VietQR thật + `<QRCodeSVG>` + 15 chỉ số `UC50`), Cổng HLV (`C01`–`C02` `#102`, `C03`–`C09` & `R09` `SCMS-78` — khớp 100% BE `v1.3` + chỉ đọc Quản lý `FR-4.11`), Chuẩn hóa UI Copy/Enum/Ngày giờ/Tiền tệ (`SCMS-80`, `#84`), Phân quyền động 35 quyền & `403 → X02` (`SCMS-73`, `#86`), Upload ảnh thật/Mở lại khóa `G09`/Gộp adapter phòng/`React.lazy()` (`SCMS-72`, `#87`), chuẩn bị FE `G16`/`G17` (`SCMS-74`, `#88`) và sidebar thu gọn + mobile drawer (`SCMS-75` phần 1, `#78`). **Các việc FE còn lại (theo dõi trên Jira, tạm hoãn giao diện sáng):** `SCMS-74` (gỡ `localStorage` fallback & nghiệm thu live sau khi BE `SCMS-54` merge), `SCMS-75` (phần UI Kit/`DateField`/`TimeField`), `SCMS-79`, `SCMS-81`, `SCMS-48` (`G10`–`G12`, đã xong), `SCMS-40` (`G13`/`G14` đã mở khóa sau `#75`), `SCMS-33` (`R10` xử lý phiếu + hoàn thiện `C09`, và `R01`/`R02`/`R04`/`R05`), `SCMS-27` (`R03`) |
@@ -77,7 +154,6 @@ SMTP, Pickup và Resend dùng mẫu HTML Kinetra kèm bản chữ thuần cho OT
 | `SCMS-90` Sửa luồng Học viên và trang công khai (`M10`, `P02`, `P03`, lỗi/bản địa hóa) | **Đã merge `#125` lên `dev`:** khóa gửi lặp và không gửi lại khi làm mới lỗi ở `M10`, 404 thật cho `P03`, lọc và phân trang phía máy chủ cho `P02`, trạng thái lỗi tiếng Việt có "Thử lại" chỉ đọc cho 6 trang. (Race BE `cancelled-class-choice` đã được giải quyết ở PR `#127`.) |
 | Nâng cấp UI/UX toàn hệ thống & Thư viện hiện đại (`feat/ui-modern-libraries-polish`) | **Đã merge lên `dev`:** đồng bộ giao diện kính tối Graphite-Obsidian & chuẩn hóa tiêu đề/sidebar Pascal Case trên cả 4 cổng (Manager, Coach, Receptionist, Member); gỡ toàn bộ `SpotlightCard`; tích hợp biểu đồ `recharts` (`ManagerDashboardPage`, `ManagerReportsPage`), `@base-ui/react` (`ManagementDialog` compact/wide/drawer, `Select`, `DatePicker`, `Checkbox`, `Switch`), `cmdk` (`CommandPalette`), `sonner` toast; dựng bảng **Lịch tuần 3 Ca (`WeekCalendar`)** tối giản kèm popup chi tiết cho Manager/Coach/Member; bổ sung `CoachHomePage` & `ReceptionHomePage` kéo API thật, `TrainingPlanContentView` dùng chung, Master-Detail `CoachMemberProfilePage`, dropdown `NotificationBellDropdown` và sửa sidebar `/notifications`. |
 | Hoàn thiện các tiêu chí QA UI/UX & chức năng còn thiếu (`UI-01`–`UI-06`, nhánh `feat/qa-ui-gaps-polish`) | **Đang mở PR vào `dev` (chỉ FE, 0 thay đổi BE):** bổ sung xóa mềm thiết bị trên `G08` (`DELETE /api/equipment/{id}` kèm báo lỗi `409` khi thiết bị đang gắn phòng/phiếu), bổ sung nút & modal **Điều chỉnh biên nhận** trên `R07` (`POST /api/invoices/{id}/adjust`, `UC38`), thêm ô ghi chú tùy chọn + chuẩn nhãn `(₫)` trên modal thu tiền mặt `R06`/`R08`/`G09`, tách helper `sportBanner.ts` & bổ sung 4 ảnh Hyperfit riêng cho Cầu lông, Bóng bàn, 2 HLV và 4 bước hành trình trên `/`/`/classes`/`/coaches`, thay 2 chỗ `.toISOString().slice(0, 10)` còn sót bằng helper `@/utils/date`, và thống nhất từ ngữ `Gói thành viên`. Đã xác minh `oxlint`, `tsc -b && vite build`, `qa-ui-gaps.spec.ts` (3/3) và `smoke` + `ui-copy-i18n-cleanup` trên local. |
-| Đồng bộ chốt nghiệp vụ Cổng HLV (`C01`/`C06`/`C07`/`C08`) & Responsive/Token UI (`D01`, `D03`, `D15`, `D21`, nhánh `fix/training-coach-sync-responsive-ui`) | **Đang mở PR vào `dev` (chỉ FE + E2E):** bỏ toggle/banner "Lịch toàn trung tâm chưa khả dụng" trên `C01` (`D04`), chặn quyền ghi chỉ số cơ thể cho Quản lý trên `C06` (`D05`), ẩn tùy chọn "Gửi kèm email" trên `C07` (`D16`), giữ `C08` ở chế độ chỉ đọc 200 OK khi tắt `coach_profile.edit_own` (`P1-15`), dùng `meetsMinReviews` & `minReviewsRequired` từ BE trong `coachRating.ts` (`P0-02`), sửa enum `ONGOING`/`FINISHED`/`DRAFT`/`OPEN`/`CANCELLED` trên `CoachHomePage.tsx`, gỡ mã thô `C04`/`C06` trên `C03`/`C05`, đổi `#090a0f` sang `text-text-inverse` (`D03`), sửa nút "Hôm nay" của `DatePicker.tsx` theo `Asia/Ho_Chi_Minh` (`D15`), sửa drawer mobile `390px` trên `DashboardLayout.tsx` (`D21`) và chống tràn ngang `390px`/`768px` cho `R01`/`R02`/`R04` (`D01`). Đã xác minh `oxlint`, `tsc -b && vite build`, `e2e lint` và `e2e typecheck` (0 lỗi; bộ E2E chạy stack bị chặn do Docker Desktop chưa khởi động trên máy local). |
 
 ## 3b. SCMS-24: M02 Hồ sơ của tôi và M03 Đổi Email (04/12/2026)
 
@@ -136,7 +212,7 @@ Phần này ghi hiện trạng sau khi merge PR `#63` vào `dev` (`3ebf840`). PR
 
 | Tiêu chí Jira | Tình trạng |
 |---|---|
-| Cảnh báo khi mua vượt trần 180 ngày | Đạt ở bước xem trước; chưa có đường mua thật |
+| Cảnh báo khi mua vượt trần cấu hình | Đạt ở bước xem trước; chưa có đường mua thật |
 | Gửi và xem phản hồi phiếu theo thời gian thực | **Chưa đạt**: gửi và xem được, chỉ làm mới thủ công |
 | `M05` thanh toán QR sang `M06` | **Chưa đạt**, chờ `SCMS-49` |
 
@@ -154,10 +230,12 @@ Phần này ghi hiện trạng sau khi merge PR `#63` vào `dev` (`3ebf840`). PR
 
 - **P04** (`GET /api/public/membership-plans`): tải lại mỗi lần mở trang; có trạng thái đang tải, lỗi kèm "Thử lại", rỗng. Bỏ dòng "Tiết kiệm 11%/20%" viết cứng.
 - **M04** (`GET /api/memberships/me`): phân biệt `ACTIVE`, `PENDING_START`, `PENDING_PAYMENT`, `EXPIRED`, `CANCELLED`; gói chờ thanh toán không tính là đang hiệu lực hay nối tiếp; lịch sử gói thuộc đúng tài khoản; không bịa phương thức thanh toán hay lịch sử cộng bù.
-- **M05** (`POST /api/memberships/preview`): chỉ cho tiếp tục khi có kết quả xem trước của đúng gói đang chọn; trần 180 ngày theo máy chủ. Phần chặn gửi đúp và xử lý `409` thuộc luồng mua, đang tắt với API thật.
+- **M05** (`POST /api/memberships/preview`): chỉ cho tiếp tục khi có kết quả xem trước của đúng gói đang chọn; trần cấu hình theo máy chủ. Phần chặn gửi đúp và xử lý `409` thuộc luồng mua, đang tắt với API thật.
 - **M12** (`/api/support-tickets`): phân trang và lọc phía máy chủ, tải chi tiết theo từng phiếu; phiếu cơ sở vật chất lấy phòng từ `/api/rooms` và thiết bị từ `/api/rooms/{id}`. Theo `UC17` (05/12/2026): tiêu đề 1–150, nội dung và phản hồi 1–2.000 ký tự; lỗi báo tại từng trường; phiếu `DONE` chỉ đọc, nội dung chưa gửi vẫn xem và sao chép được; bản nháp được giữ khi lỗi; mọi lần làm mới (hai nút, "Thử lại", sau khi gửi) đọc lại cả danh sách lẫn phiếu đang mở mà không dựng lại thẻ; một trong hai bên báo đã xong là thẻ chuyển chỉ đọc; làm mới lỗi thì giữ dữ liệu cũ kèm thông báo; ô nhập không cắt nội dung dán quá dài mà báo lỗi tại trường và không gửi (đếm theo đơn vị UTF-16 như backend); lỗi không rõ kết quả thì nhắc kiểm tra trước khi gửi lại. Không có cập nhật theo thời gian thực.
 
-### Mua gói bằng API thật đang tắt
+### Trạng thái M05 tại mốc 05/12/2026
+
+> Cập nhật 15/12/2026. M05 đã mở lại mua gói qua API thật trong [MemberPortalProvider](../frontend/src/app/providers/MemberPortalProvider.tsx). Đoạn dưới ghi nhận giới hạn tại thời điểm SCMS-32.
 
 Vì QR và trạng thái đơn chờ `SCMS-49`, M05 với API thật **chỉ xem trước, không gọi `POST /api/memberships/purchase`** (tránh tạo đơn chờ không thanh toán được). Không biến môi trường nào ghi đè được, kể cả `VITE_USE_MOCK_PAYMENTS`. Luồng giả lập đầy đủ chỉ chạy với `VITE_USE_MOCK_API=true`. Màn khác muốn tạo đơn gói (R04, `SCMS-33`) nên dùng `isMembershipPurchaseAvailable` trong `membershipApi.ts`; khi `SCMS-49` xong thì mở lại tại đó.
 
@@ -183,7 +261,6 @@ Khi mua gói đang tắt, M04 ghi thanh toán VietQR là dự kiến và chỉ x
 
 - Rời M12 khi đang gửi thì mất bản nháp, quay lại có thể gửi lần nữa.
 - Gói `ACTIVE` quá hạn cộng gói `PENDING_START` đã tới ngày thì M04 báo chưa có gói hiệu lực (hệ quả của việc thiếu job vòng đời).
-- Trần 180 ngày viết cứng ở frontend, backend đọc từ cấu hình.
 - Ô phản hồi một dòng nên trình duyệt bỏ ký tự xuống dòng khi dán.
 
 ### Chưa được kiểm
@@ -255,7 +332,7 @@ Nhánh `fix/staff-reception-acceptance`, nền `4b07db0` (`dev`). **Chưa push, 
 
 - **G04:** trang cuộn ngang ở 390/768px do ô `sr-only` của công tắc quyền định vị theo trang thay vì theo vùng cuộn của bảng. Đã đặt `relative` cho nhãn công tắc.
 - **G03:** khi khóa HLV còn buổi, hộp thoại liệt kê các buổi chưa diễn ra (đọc từ `GET /api/sessions?coachId=`, dữ liệu thật) kèm liên kết sang lớp (đổi HLV, `UC31`) và lịch trung tâm (dạy thay từng buổi).
-- **R04:** mỗi gói có nút "Thu tiền mặt" / "Tạo mã VietQR"; bấm mở xem trước từ `POST /api/memberships/preview` (ngày bắt đầu, ngày hết hạn, cảnh báo trần 180 ngày, chặn xác nhận khi vượt). Với tiền mặt, `CashCollectionModal` (dùng chung với R06) tạo đơn và thu tiền trong một lần xác nhận, nên luồng là: chọn học viên, bấm "Thu tiền mặt", xác nhận (3 click). Không còn bước `/reception/orders` riêng cho đơn tiền mặt. Validation số tiền và xác nhận bắt buộc vẫn giữ.
+- **R04:** mỗi gói có nút "Thu tiền mặt" / "Tạo mã VietQR"; bấm mở xem trước từ `POST /api/memberships/preview` (ngày bắt đầu, ngày hết hạn, cảnh báo trần cấu hình, chặn xác nhận khi vượt). Với tiền mặt, `CashCollectionModal` (dùng chung với R06) tạo đơn và thu tiền trong một lần xác nhận, nên luồng là: chọn học viên, bấm "Thu tiền mặt", xác nhận (3 click). Không còn bước `/reception/orders` riêng cho đơn tiền mặt. Validation số tiền và xác nhận bắt buộc vẫn giữ.
 - **R02:** thêm "Đổi Email hộ" (`member.change_email`), "Sửa hồ sơ" (`member.edit`), "Khóa tài khoản" (`member.lock`) bằng `MemberProfileDialog` và `AccountActionDialog` của G02; thêm thẻ "Lớp đang học" (`activeClasses` của chi tiết học viên) và "Thống kê check-in" (tổng lượt và lần gần nhất từ `GET /api/check-ins`).
 - **Mã BR:** `stripRuleCodes` (`utils/uiCopy.ts`) bỏ mã như `(BR-10)` khỏi thông báo lỗi ở quầy.
 - **Test:** `identity-staff-member-email` khôi phục email `member.linh` trong `finally` (qua API Quản lý), không còn làm hỏng `transaction-history`. Thêm `staff-reception-acceptance.spec.ts`.
@@ -263,7 +340,6 @@ Nhánh `fix/staff-reception-acceptance`, nền `4b07db0` (`dev`). **Chưa push, 
 ### Bị chặn, cần BE hoặc PO
 
 - **BE (SCMS-25):** `409 COACH_HAS_UPCOMING_SESSIONS` vẫn chưa có `upcomingSessions[]` như API-SPEC. FE dùng tạm API lịch trung tâm; khi BE bổ sung thì chuyển sang đọc từ lỗi và bỏ lần gọi thêm.
-- **BE (SCMS-33):** thông báo vượt trần 180 ngày của `POST /api/memberships/purchase` còn mã `(BR-10)` và chưa theo câu chữ UC15. FE đã bỏ mã và chặn trước bằng bước xem trước, nhưng câu gốc cần BE sửa.
 - **PO (SCMS-33 / R10):** NEW → DONE trực tiếp vẫn được cả FE và BE chấp nhận, UC17 ghi "theo thứ tự". Chưa đổi gì chờ quyết định.
 - **Cách đếm click:** repo và SRS không định nghĩa "dưới 3 click". Đã đếm như báo cáo nghiệm thu (không tính gõ phím và Enter; R01 được tính đạt ở 3), nên bán gói tiền mặt là 3 click. Nếu PO hiểu "dưới 3" là tối đa 2 thì cần quyết định thêm.
 
@@ -358,7 +434,7 @@ Nhánh `fix/coach-training-workflow` (PR `#85` vào `dev`, đang chờ merge), n
 - E2E là một npm project độc lập tại gốc repository: `e2e/` (có `package.json`/`package-lock.json` riêng; cài bằng `cd e2e && npm ci`). `frontend/` chỉ giữ dependency của ứng dụng.
 - Runner: `e2e/runner.mjs`.
 - Playwright config: `e2e/playwright.config.ts`; Vite config dùng cho harness/runner: `e2e/vite.config.mjs`.
-- Database test: PostgreSQL 17, schema v1.5, disposable database.
+- Database test: PostgreSQL 17, schema v1.6, disposable database.
 - Các npm script chính thức:
   - `npm test` (trong `e2e/`)
   - `npm run test:all`
@@ -408,7 +484,7 @@ docs/
 │   ├── v1.0-2026-11-30/             ← bản sao lưu gốc (43 bảng, không chỉnh sửa)
 │   ├── v1.1-2026-12-02/             ← bản sao lưu trước khi bỏ SMS (42 bảng, không chỉnh sửa)
 │   ├── v1.2-2026-12-02/             ← bản sao lưu Email auth (42 bảng, không chỉnh sửa)
-│   └── v1.3-2026-12-06/             ← BẢN HIỆN HÀNH (42 bảng, 7 module, xóa mềm plan/equipment + AI applied)
+│   └── v1.9-2026-12-17/             ← BẢN HIỆN HÀNH (46 bảng, 7 module)
 │       ├── scms.dbml                ← ERD GỐC, sửa ở đây
 │       ├── schema.sql               ← SQL đầy đủ PostgreSQL 17 (nạp trực tiếp cho máy mới)
 │       ├── modules/0-overview.dbml, 1-identity … 7-support_system.dbml   (SINH TỰ ĐỘNG)
@@ -444,11 +520,11 @@ Chi tiết đầy đủ trong SRS. Tóm tắt:
 
 - **Một trung tâm.** Không có: nhiều chi nhánh, PT 1-1, Flow 6, ví, hóa đơn điện tử, **hàng chờ** (đã bỏ), lộ trình và trình độ từng người, tự lấy ngày lễ, xóa dữ liệu theo yêu cầu, quản lý tài sản đầy đủ, đặt lớp theo từng buổi, tập thử.
 - **Tài khoản:** Email là định danh duy nhất (không phân biệt hoa thường), OTP qua Email (bỏ SMS); SĐT là thông tin liên hệ tùy chọn. Có tác nhân Khách (chưa đăng nhập). Lễ tân đăng ký hộ bằng Email, khách tự kích hoạt. Đăng nhập sai 5 lần thì tạm khóa 15 phút. Quản lý tạo nhân sự, không ai tự khóa mình. Không khóa được Huấn luyện viên còn buổi chưa dạy.
-- **Phân quyền:** quyền chi tiết theo vai trò, **35 quyền**. Quản lý có toàn quyền và bị khóa. Quyền của Học viên cố định. Quản lý bật tắt quyền cho Huấn luyện viên và Lễ tân. Có quyền lõi luôn bật, quyền phụ thuộc, khôi phục mặc định.
-- **Gói thành viên:** theo thời hạn, mua nối tiếp, tổng thời hạn còn lại khi mua ≤ 180 ngày. Có cộng bù ngày (được vượt trần). Lượt vào chỉ ghi nhận, không chặn.
-- **Khóa học → Lớp → Buổi:** Quản lý soạn khóa (đề cương, số buổi chuẩn, sĩ số tối thiểu, giá gợi ý). Lớp mở từ khóa, sinh buổi đủ số buổi chuẩn, bỏ ngày nghỉ. Chống trùng phòng và trùng Huấn luyện viên ở cơ sở dữ liệu. Sĩ số không vượt sức chứa, phòng phải phù hợp môn. Có dạy thay, đổi Huấn luyện viên, cảnh báo thiếu sĩ số. **Quản lý tự chọn phòng** khi tạo lớp và khi đổi phòng; hệ thống chỉ lọc phòng hợp lệ và kiểm tra xung đột, không tự xếp hay gợi ý phòng.
+- **Phân quyền:** quyền chi tiết theo vai trò, **33 quyền**. Quản lý có toàn quyền và bị khóa. Quyền của Học viên cố định. Quản lý bật tắt quyền cho Huấn luyện viên và Lễ tân. Có quyền lõi luôn bật, quyền phụ thuộc, khôi phục mặc định.
+- **Gói thành viên:** theo thời hạn, mua nối tiếp, tổng thời hạn còn lại khi mua theo cấu hình (30–730 ngày, mặc định 180 ngày). Có cộng bù ngày (được vượt trần). Lượt vào chỉ ghi nhận, không chặn.
+- **Khóa học → Lớp → Buổi:** Quản lý soạn khóa (đề cương, số buổi chuẩn, sĩ số tối thiểu). Quản lý nhập học phí khi tạo lớp. Lớp mở từ khóa, sinh buổi đủ số buổi chuẩn, bỏ ngày nghỉ. Chống trùng phòng và trùng Huấn luyện viên ở cơ sở dữ liệu. Sĩ số không vượt sức chứa, phòng phải phù hợp môn. Có dạy thay, đổi Huấn luyện viên, cảnh báo thiếu sĩ số. **Quản lý tự chọn phòng** khi tạo lớp và khi đổi phòng; hệ thống chỉ lọc phòng hợp lệ và kiểm tra xung đột, không tự xếp hay gợi ý phòng.
 - **Đăng ký lớp:** theo cả khóa. Lớp đầy thì hiện "Đã đầy", không có hàng chờ. Cùng môn chỉ một lớp mỗi lúc, không trùng giờ. Học viên hủy được trước buổi đầu, không hoàn tiền.
-- **Thanh toán:** VietQR qua webhook và tiền mặt. Đơn hạn 15 phút, không làm mới. Khoản tiền bất thường (FR-3.6): tiền về trễ thì tự hoàn tất nếu còn chỗ; lớp hết chỗ, đơn đã hủy hoặc lệch tiền thì chuyển "Cần xử lý"; trả trùng thì đánh dấu. Nhân viên xử lý bằng chấp nhận, chuyển lớp hoặc hoàn tiền ngoài hệ thống. Gọi là **biên nhận thanh toán**, không phải hóa đơn.
+- **Thanh toán:** VietQR qua webhook và tiền mặt. Đơn hạn 15 phút, không làm mới. Khoản tiền bất thường (FR-3.6): tiền về trễ thì tự hoàn tất nếu còn chỗ; lớp hết chỗ, đơn đã hủy hoặc lệch tiền thì chuyển "Cần xử lý"; trả trùng thì đánh dấu. Nhân viên chỉ ghi nhận hoàn tiền ngoài hệ thống. Gọi là **biên nhận thanh toán**, không phải hóa đơn.
 - **Không hoàn tiền** khi lỗi do khách. Chỉ hoàn khi trung tâm hủy lớp hoặc khi đơn ở trạng thái Cần xử lý.
 - **Đào tạo:** điểm danh và kết quả chốt lúc 23:59 ngày học. Kế hoạch tập có phiên bản. Nhận xét tự do. Huấn luyện viên gửi thông báo, bài tập về nhà. Học viên đánh giá lớp và Huấn luyện viên sau khi kết thúc. Quản lý xem được mọi hoạt động đào tạo.
 - **Sức khỏe:** chỉ số cơ thể theo ngày (4 nhóm, 15 chỉ số, đều không bắt buộc) và khai báo sức khỏe 9 câu dựa trên PAR-Q+. Chỉ Học viên, Huấn luyện viên phụ trách, Quản lý xem; Lễ tân không xem. AI chỉ dùng chỉ số cơ thể, không dùng khai báo và sinh hiệu.
@@ -502,7 +578,9 @@ Nhánh `feat/scms-90-member-public-workflows`, cơ sở `7026304` (PR `#122`). *
   - **Các mục còn mở từ rà soát (không bị đóng âm thầm; chưa sửa, ngoài phạm vi lượt này).** Đánh giá: không mục nào là lỗi nghiêm trọng do SCMS-90 gây ra làm sai tiền hoặc trạng thái đăng ký; đây là đánh giá đọc mã/rà soát, chưa chạy lại từng mục. Có sẵn từ trước SCMS-90: P03 cắt còn 6 buổi (bộ chuyển đổi công khai), M07 hủy tự phục vụ bỏ qua `AWAITING_REFUND` (chồng với `#123`/SCMS-88), QR chỉ thử lại bằng GET, lỗi siêu dữ liệu lớp của tôi bị đổi thành `null`. Do SCMS-90 để lại và chỉ gây sai lệch hiển thị hoặc thiếu thử lại: M10 đọc lớp đích thất bại (chọn hoàn tiền vẫn dùng được, chuyển lớp bị vô hiệu), thông báo làm mới sau chuyển lớp miễn phí gộp lỗi 5 lần đọc, mốc quá hạn lấy lúc mở trang (máy chủ vẫn từ chối `4xx` có mã hợp đồng nên là từ chối đã xác nhận), giá trị lọc khóa của P02 chưa khám phá được, toast thành công dùng số tự tính và 15 phút cố định thay cho giá trị máy chủ. Nên xử lý trong lượt riêng trước khi mở PR.
 - **Xung đột dự kiến khi gộp với `#123`/`#124`:** `MemberPortalProvider.tsx`, `memberPortalContext.ts`, `MySchedulePage.tsx`, `MyClassDetailPage.tsx` (khối `SIGN_IN_CHANGED` giống nhau; `scheduleStatus` của `#123` tương ứng `portalReadStatus.schedule` ở đây). Chi tiết trong nhật ký quyết định cục bộ.
 
-## 7. Việc tiếp theo (gợi ý thứ tự)
+## 7. Kế hoạch các đợt trước
+
+Với nhánh Manager, xem phần bàn giao ở đầu tài liệu trước khi nhận việc. Các đầu việc theo PR dưới đây có thể đã hoàn thành ở các đợt sau.
 
 1. **DB-First `v1.2-2026-12-02` (Đã xong):** đã hoàn thiện `docs/db/v1.2-2026-12-02/schema.sql`, nạp sạch PostgreSQL 17, scaffold 41 entity chia 7 module + `AppDbContext.cs` + `GlobalExceptionMiddleware`.
 2. **Backend (.NET 10):** phần của Bảo (#38–#42, #51, #52, #54, #64, #65, #69, #70 và **#75** `4d0ec26`: `UC25`/`UC26` 2 bước, `UC22` mở lại khóa, `FR-4.11` Quản lý chỉ xem kế hoạch/nhận xét/tin nhắn HLV, `POST /api/uploads/images`, `audit_logs` danh mục/lớp/đăng ký hộ + `seed-dev.sql` mật khẩu demo `Kinetra@2026`), Auth Email OTP của Đạt (#37) và khóa JWT/Role trên toàn bộ Controller (#44) đã hoàn thiện (**276/276 tests pass** trên PostgreSQL 17). PR #71 đã sửa xử lý đơn chênh lệch, đang chờ duyệt. Phần BE còn lại thuộc mảng Đạt: Quản lý Member/Staff & phân quyền động 35 quyền (`UC08`–`UC13`), Nhật ký & Cấu hình (`UC40`–`UC41`), nối các chỗ `// TODO:` (`[RequirePermission]`, `IPaymentGateway`, `IEmailSender`) và các tác vụ định kỳ Hangfire. Viết code đơn giản cho người mới học C# (xem `backend/AGENTS.md`).
@@ -537,7 +615,7 @@ Các quyết định đã được Leader chốt và triển khai trên nhánh `
 - **D07 (`UC17`):** Cho phép chuyển phiếu hỗ trợ `NEW → DONE` trực tiếp khi đã có ≥ 1 phản hồi.
 - **D16 (`UC46`):** Gỡ tùy chọn gửi email ở tin nhắn/BTVN lớp học (`C07`), chỉ giữ thông báo trong ứng dụng.
 - **D13 (`NFR-23`):** Đồng bộ SRS sang `.NET 10` + PostgreSQL 17 + React 19.
-- **Hoàn tiền khi hủy lớp trước khai giảng (`BR-5`, `UC28`):** Thêm cấu hình `policy.member_cancel_refund_hours` (mặc định `24` giờ). Đăng ký đã thanh toán hủy trước mốc giờ này (tự hủy hoặc nhân sự hủy hộ) chuyển `AWAITING_REFUND` để hoàn 100% thủ công qua Cần xử lý; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` (0% hoàn). Bổ sung API **`GET /api/refunds`** (`fromDate`, `toDate`, `sourceType`, `page`, `pageSize`) để truy vết lịch sử hoàn tiền.
+- **Hoàn tiền khi hủy lớp trước khai giảng (`BR-5`, `UC28`):** Thêm cấu hình `policy.member_cancel_refund_hours` (mặc định `24` giờ). Đăng ký đã thanh toán hủy trước mốc giờ này (tự hủy hoặc Quản lý hủy hộ) chuyển `AWAITING_REFUND` để hoàn 100% thủ công qua Cần xử lý; hủy sát giờ hơn hoặc lớp 0đ chuyển `CANCELLED` (0% hoàn). Bổ sung API **`GET /api/refunds`** (`fromDate`, `toDate`, `sourceType`, `page`, `pageSize`) để truy vết lịch sử hoàn tiền.
 - **Sửa lỗi BE & hạ tầng test:** `CenterRecurringJobsHostedService` chạy async + retry tránh crash khi Postgres warmup; kiểm tra scheme `AvatarUrl` (`/uploads/` hoặc `https://`, ≤ 500 ký tự) trên `PUT /api/members/{id}`; bổ sung đầy đủ trường cho `R11` (`CashSummaryItemDto`), `G15` (`SportName`, `CoachName`, biên 366 ngày, `DeletedAt == null`), `G01` (`CountNeedsReviewAsync` gồm cả đơn trùng & chờ hoàn, `membership.expiry_reminder_days`); `PaymentService` đọc `payment.order_expiry_minutes`; `GET /api/coaches/me/profile` mở chỉ đọc cho HLV; sửa `ReportFileRenderer` không vẽ bar chart cột ID & tên file báo cáo theo giờ VN; sửa race `CREATE EXTENSION` (`D19`) bằng `pg_advisory_lock` trong `AuthPostgresFixture` (**378/378 tests PASS song song**).
 
 ## 9b. SCMS-88: Chính sách hoàn tiền và lịch sử hoàn tiền (14/12/2026)
