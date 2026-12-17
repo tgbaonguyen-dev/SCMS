@@ -121,7 +121,7 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
     await dialog.getByRole('button', { name: 'Lưu điều chỉnh' }).click()
     expect((await adjustPromise).status()).toBe(201)
 
-    await expect(page.getByText(/Đã phát hành biên nhận điều chỉnh/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText(/Đã tạo biên nhận điều chỉnh/i)).toBeVisible({ timeout: 10000 })
     await expect(page.getByText('Biên nhận điều chỉnh').first()).toBeVisible({ timeout: 10000 })
 
     expect(pageErrors).toEqual([])

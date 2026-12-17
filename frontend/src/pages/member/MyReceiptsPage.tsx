@@ -31,16 +31,16 @@ export interface MyReceiptsPageProps {
 }
 
 function getReceiptStatusMeta(status: ReceiptRecord['status']): {
-  tone: 'success' | 'warning' | 'danger'
+  tone: 'warning' | 'danger'
   label: string
-} {
+} | null {
   switch (status) {
     case RECEIPT_STATUS.Adjusted:
       return { tone: 'warning', label: 'Đã điều chỉnh' }
     case RECEIPT_STATUS.Voided:
       return { tone: 'danger', label: 'Đã hủy' }
     default:
-      return { tone: 'success', label: 'Đã phát hành' }
+      return null
   }
 }
 
@@ -60,10 +60,11 @@ function methodLabel(method: ReceiptRecord['paymentMethod']) {
 function buildPrintableA5Html(receipt: ReceiptRecord): string {
   const paymentLabel = methodLabel(receipt.paymentMethod)
   const statusMeta = getReceiptStatusMeta(receipt.status)
+  const statusSuffix = statusMeta ? ` · Trạng thái: ${escapeHtml(statusMeta.label)}` : ''
   const noteRow = receipt.note
     ? `<tr><th>Ghi chú</th><td>${escapeHtml(receipt.note)}</td></tr>`
     : ''
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử · Trạng thái: ${escapeHtml(statusMeta.label)}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>Biên nhận ${escapeHtml(receipt.receiptCode)}</title><style>@page{size:A5 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:20px}.sheet{max-width:520px;margin:0 auto;border:1.5px solid #222;padding:20px}h1{font-size:17px;text-align:center;margin:10px 0 4px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid #e5e5e5;text-align:left}</style></head><body><div class="sheet"><h1>BIÊN NHẬN THANH TOÁN NỘI BỘ (${escapeHtml(receipt.receiptCode)})</h1><p style="text-align:center;font-size:11px;color:#333">Biên nhận nội bộ, không phải hóa đơn điện tử${statusSuffix}</p><table><tr><th>Học viên</th><td>${escapeHtml(receipt.memberName)} (${escapeHtml(receipt.memberCode)})</td></tr><tr><th>Mã đơn</th><td>${escapeHtml(receipt.orderCode)}</td></tr><tr><th>Nội dung</th><td>${escapeHtml(receipt.itemDescription)}</td></tr><tr><th>Phương thức</th><td>${escapeHtml(paymentLabel)}</td></tr><tr><th>Số tiền</th><td><strong>${escapeHtml(formatVnd(receipt.amountVnd))}</strong></td></tr><tr><th>Ngày phát hành</th><td>${escapeHtml(formatDateVn(receipt.issuedAtIso))}</td></tr>${noteRow}</table></div><script>window.onload=function(){window.print();};</script></body></html>`
 }
 
 /**
@@ -359,12 +360,14 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                       <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-brand-orange">
                         #{receipt.receiptCode}
                       </span>
-                      <StatusDot
-                        tone={statusMeta.tone}
-                        label={statusMeta.label}
-                        className="whitespace-nowrap"
-                        textClassName="text-text-muted text-[11px]"
-                      />
+                      {statusMeta ? (
+                        <StatusDot
+                          tone={statusMeta.tone}
+                          label={statusMeta.label}
+                          className="whitespace-nowrap"
+                          textClassName="text-text-muted text-[11px]"
+                        />
+                      ) : null}
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -449,12 +452,17 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                       <span className="font-mono text-[13px] font-semibold text-brand-orange">
                         #{selectedReceipt.receiptCode}
                       </span>
-                      <StatusDot
-                        tone={getReceiptStatusMeta(selectedReceipt.status).tone}
-                        label={getReceiptStatusMeta(selectedReceipt.status).label}
-                        className="whitespace-nowrap"
-                        textClassName="text-[11px] text-text-secondary"
-                      />
+                      {(() => {
+                        const selectedStatusMeta = getReceiptStatusMeta(selectedReceipt.status)
+                        return selectedStatusMeta ? (
+                          <StatusDot
+                            tone={selectedStatusMeta.tone}
+                            label={selectedStatusMeta.label}
+                            className="whitespace-nowrap"
+                            textClassName="text-[11px] text-text-secondary"
+                          />
+                        ) : null
+                      })()}
                     </div>
 
                     {selectedReceipt.status !== RECEIPT_STATUS.Issued && (
