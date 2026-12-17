@@ -79,10 +79,15 @@ function TicketDetailContent({
   const done = isTicketDone(ticket.status)
   const normalizedStatus = ticket.status.trim().toUpperCase()
   const isNew = normalizedStatus === 'NEW' || normalizedStatus === 'OPEN'
+  const isInProgress = !done && !isNew
+  const hasReplies = (ticket.replies?.length ?? 0) > 0
+  const canMarkDone = isInProgress && hasReplies
   const busy = submittingReply || updatingStatus !== null
 
   const handleStatusChange = async (nextStatus: 'IN_PROGRESS' | 'DONE') => {
     if (!canHandle || done || busy) return
+    if (nextStatus === 'IN_PROGRESS' && !isNew) return
+    if (nextStatus === 'DONE' && !canMarkDone) return
     setActionError('')
     setUpdatingStatus(nextStatus)
     try {
@@ -106,7 +111,7 @@ function TicketDetailContent({
 
   const handleReplySubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!canHandle || done || busy) return
+    if (!canHandle || !isInProgress || busy) return
     const trimmed = replyText.trim()
     if (!trimmed) {
       setActionError('Vui lòng nhập nội dung phản hồi.')
@@ -144,13 +149,13 @@ function TicketDetailContent({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold uppercase text-brand-orange">
-          <span className="whitespace-nowrap font-mono">HT-{ticket.id}</span>
+          <span className="whitespace-nowrap tabular-nums">HT-{ticket.id}</span>
           <span aria-hidden="true">·</span>
           <span className="whitespace-nowrap">{categories.get(ticket.category) ?? ticket.category}</span>
         </p>
         <TicketStatus code={ticket.status} />
       </div>
-      <h2 className="break-words font-display text-2xl font-bold">{ticket.title}</h2>
+      <h2 className="break-words font-display text-[20px] font-bold tracking-[-0.01em]">{ticket.title}</h2>
       <dl className="grid gap-1 text-sm text-text-secondary">
         <div>
           <dt className="inline whitespace-nowrap">Người đứng tên </dt>
@@ -179,13 +184,13 @@ function TicketDetailContent({
         <InlineBanner variant="error" title="Không thể thực hiện thao tác" description={actionError} />
       )}
 
-      {/* One-way status transitions: NEW -> IN_PROGRESS -> DONE */}
+      {/* Strict 3-step sequential flow: NEW -> IN_PROGRESS -> reply (>= 1) -> DONE */}
       {canHandle && !done && (
         <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-4">
           {isNew && (
             <Button
               type="button"
-              variant="secondary"
+              variant="primary"
               className="whitespace-nowrap"
               disabled={busy}
               isLoading={updatingStatus === 'IN_PROGRESS'}
@@ -195,17 +200,27 @@ function TicketDetailContent({
               Tiếp nhận xử lý
             </Button>
           )}
-          <Button
-            type="button"
-            variant="primary"
-            className="whitespace-nowrap"
-            disabled={busy}
-            isLoading={updatingStatus === 'DONE'}
-            loadingText="Đang hoàn tất…"
-            onClick={() => void handleStatusChange('DONE')}
-          >
-            Đánh dấu đã xong
-          </Button>
+          {isInProgress && !hasReplies && (
+            <p
+              role="status"
+              className="w-full rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 text-xs text-text-muted"
+            >
+              Đã tiếp nhận xử lý — gửi ít nhất 1 phản hồi để mở nút Đánh dấu đã xong.
+            </p>
+          )}
+          {canMarkDone && (
+            <Button
+              type="button"
+              variant="primary"
+              className="whitespace-nowrap"
+              disabled={busy}
+              isLoading={updatingStatus === 'DONE'}
+              loadingText="Đang hoàn tất…"
+              onClick={() => void handleStatusChange('DONE')}
+            >
+              Đánh dấu đã xong
+            </Button>
+          )}
         </div>
       )}
 
@@ -220,7 +235,7 @@ function TicketDetailContent({
       )}
 
       <section className="space-y-3 border-t border-white/[0.07] pt-4" aria-label="Lịch sử phản hồi">
-        <h3 className="font-display text-lg font-bold">Lịch sử phản hồi</h3>
+        <h3 className="font-display text-[16px] font-bold tracking-[-0.01em]">Lịch sử phản hồi</h3>
         {!ticket.replies?.length && <p className="text-sm text-text-secondary">Chưa có phản hồi.</p>}
         <ul className="space-y-3">
           {ticket.replies?.map((reply) => (
@@ -239,7 +254,13 @@ function TicketDetailContent({
           ))}
         </ul>
 
-        {canHandle && !done && (
+        {canHandle && isNew && (
+          <p className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 text-xs text-text-muted">
+            Tiếp nhận xử lý phiếu để nhập và gửi phản hồi.
+          </p>
+        )}
+
+        {canHandle && isInProgress && (
           <form onSubmit={(e) => void handleReplySubmit(e)} className="space-y-2 pt-2">
             <label htmlFor={`reply-ticket-${ticket.id}`} className="block text-xs font-medium text-text-secondary">
               Phản hồi cho phiếu hỗ trợ ({replyText.length}/{TICKET_LIMITS.reply.toLocaleString('vi-VN')})
@@ -464,7 +485,7 @@ export function SupportQueuePage() {
                       >
                         <span className="flex flex-wrap items-center justify-between gap-2">
                           <span className="flex flex-wrap items-center gap-x-1 text-xs text-text-secondary">
-                            <span className={`whitespace-nowrap font-mono ${isSelected ? 'font-semibold text-brand-orange' : ''}`}>
+                            <span className={`whitespace-nowrap tabular-nums ${isSelected ? 'font-semibold text-brand-orange' : ''}`}>
                               HT-{ticket.id}
                             </span>
                             <span aria-hidden="true">·</span>
