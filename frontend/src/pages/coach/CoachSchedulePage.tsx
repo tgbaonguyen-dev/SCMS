@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementFilters } from '@/components/management/ManagementTable'
-import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
@@ -34,9 +33,6 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
   const [view, setView] = useState<View>('week')
   /** Any day of the week or month on screen. */
   const [anchor, setAnchor] = useState(() => todayIsoVn())
-  const [centerRequested, setCenterRequested] = useState(false)
-  const canViewCenter = hasPermission('schedule.view_all')
-  const showCenter = canViewCenter && centerRequested
   const today = todayIsoVn()
   const weekStart = startOfWeekIso(anchor)
   const grid = view === 'month' ? monthGridDays(anchor) : undefined
@@ -45,7 +41,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
   const month = anchor.slice(0, 7)
 
   const load = useCallback((signal: AbortSignal) => listMyCoachSchedule({ fromDate, toDate }, signal), [fromDate, toDate])
-  const { resource, retry } = useManagementQuery(showCenter ? undefined : load)
+  const { resource, retry } = useManagementQuery(load)
   const sessions = resource.status === 'ready' ? resource.data : undefined
   // The month grid also draws the days of the neighbouring months; totals cover the period named above.
   const inPeriod = view === 'week' ? sessions
@@ -67,62 +63,49 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
 
   return (
     <CoachPortalLayout activeNav="schedule" title="Lịch Dạy"
-      onNavigate={onNavigate} onLoggedOut={onLoggedOut}
-      headerAction={canViewCenter ? (
-        <Button data-testid="coach-center-schedule" variant="secondary" onClick={() => setCenterRequested(!showCenter)}>
-          {showCenter ? 'Về lịch của tôi' : 'Xem lịch toàn trung tâm'}
-        </Button>
-      ) : undefined}>
+      onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
       <div className="flex flex-col gap-4">
-        {showCenter ? (
-          // The server returns only the Coach's own sessions here, so a "center" calendar would be incomplete.
-          <InlineBanner variant="info" title="Lịch toàn trung tâm chưa khả dụng"
-            description="Hệ thống hiện chỉ cung cấp cho Huấn luyện viên các buổi do chính mình dạy, nên chưa hiển thị được lịch đầy đủ của trung tâm." />
-        ) : (
-          <>
-            <HolidayNotice from={fromDate} to={toDate} />
-            <section
-              aria-label="Điều hướng và chế độ xem lịch"
-              className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
-            >
-              <CalendarNavigator unit={view === 'week' ? 'Tuần' : 'Tháng'}
-                title={view === 'week'
-                  ? `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`
-                  : `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`}
-                onPrevious={() => step(-1)} onNext={() => step(1)}
-                onCurrent={() => setAnchor(today)} onJump={setAnchor} />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
-                <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
-                  options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
-              </div>
-            </section>
-            {resource.status === 'loading' && (
-              <div
-                role="status"
-                className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
-              >
-                <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
-                Đang tải lịch…
-              </div>
-            )}
-            {resource.status === 'error' && (
-              <InlineBanner variant="error" title="Không tải được lịch dạy" description={resource.message}
-                actionLabel="Thử lại" onAction={retry} />
-            )}
-            {inPeriod && !inPeriod.length && (
-              <p
-                role="status"
-                className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 text-center text-sm text-text-secondary backdrop-blur-md"
-              >
-                Bạn chưa có buổi dạy nào trong khoảng này.
-              </p>
-            )}
-            {sessions && inPeriod && entries.length > 0 && (
-              view === 'week'
-                ? <WeekCalendar label="Lịch dạy theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
-                : <MonthCalendar label="Lịch dạy theo tháng" monthIso={anchor} todayIso={today} entries={entries} listOnMobile />
-            )}
-          </>
+        <HolidayNotice from={fromDate} to={toDate} />
+        <section
+          aria-label="Điều hướng và chế độ xem lịch"
+          className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+        >
+          <CalendarNavigator unit={view === 'week' ? 'Tuần' : 'Tháng'}
+            title={view === 'week'
+              ? `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`
+              : `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`}
+            onPrevious={() => step(-1)} onNext={() => step(1)}
+            onCurrent={() => setAnchor(today)} onJump={setAnchor} />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+            <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
+              options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
+          </div>
+        </section>
+        {resource.status === 'loading' && (
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+          >
+            <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
+            Đang tải lịch…
+          </div>
+        )}
+        {resource.status === 'error' && (
+          <InlineBanner variant="error" title="Không tải được lịch dạy" description={resource.message}
+            actionLabel="Thử lại" onAction={retry} />
+        )}
+        {inPeriod && !inPeriod.length && (
+          <p
+            role="status"
+            className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 text-center text-sm text-text-secondary backdrop-blur-md"
+          >
+            Bạn chưa có buổi dạy nào trong khoảng này.
+          </p>
+        )}
+        {sessions && inPeriod && entries.length > 0 && (
+          view === 'week'
+            ? <WeekCalendar label="Lịch dạy theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
+            : <MonthCalendar label="Lịch dạy theo tháng" monthIso={anchor} todayIso={today} entries={entries} listOnMobile />
         )}
       </div>
     </CoachPortalLayout>

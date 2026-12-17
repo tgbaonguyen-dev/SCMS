@@ -123,22 +123,22 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
         if (!isSubmitting) onClose()
       }}
     >
-      <div className="flex flex-col gap-[18px]">
+      <div className="flex min-w-0 flex-col gap-[18px]">
         {/* Order Summary */}
-        <div className="flex flex-col gap-[8px] rounded-[6px] border border-border-default bg-bg-elevated p-[14px] font-sans text-[13px]">
-          <div className="flex justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-[8px] rounded-[6px] border border-border-default bg-bg-elevated p-[14px] font-sans text-[13px]">
+          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
             <span className="text-text-muted">Học viên</span>
-            <strong className="text-text-primary">
+            <strong className="break-words text-text-primary">
               {order.memberName} ({order.memberCode})
             </strong>
           </div>
-          <div className="flex justify-between gap-4">
+          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
             <span className="text-text-muted">Nội dung đơn</span>
-            <strong className="text-right text-text-primary">{order.itemName}</strong>
+            <strong className="break-words text-right text-text-primary">{order.itemName}</strong>
           </div>
-          <div className="flex items-baseline justify-between gap-4 border-t border-border-default pt-[8px]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border-default pt-[8px]">
             <span className="font-semibold text-text-secondary">Số tiền phải thu</span>
-            <span className="font-display text-[24px] font-bold text-brand-orange">
+            <span className="font-display text-[22px] font-bold text-brand-orange sm:text-[24px]">
               {formatVnd(order.amount)}
             </span>
           </div>
@@ -170,7 +170,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                     setErrorMsg(null)
                   }}
                   placeholder="VD: 1.500.000"
-                  className="h-[44px] rounded-[6px] border border-border-strong bg-bg-elevated px-[14px] font-mono text-[18px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"
+                  className="h-[44px] w-full min-w-0 rounded-[6px] border border-border-strong bg-bg-elevated px-[14px] font-mono text-[18px] font-bold text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
@@ -207,17 +207,17 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                 disabled={isSubmitting}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Ví dụ: Khách thanh toán đủ tại quầy sáng..."
-                className="h-[40px] rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+                className="h-[40px] w-full min-w-0 rounded-[6px] border border-border-default bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
               />
             </label>
 
             {/* Auto-calculated change box */}
-            <div className="flex items-center justify-between rounded-[6px] border border-border-default bg-bg-elevated px-[16px] py-[14px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-default bg-bg-elevated px-[16px] py-[14px]">
               <span className="font-sans text-[13px] font-semibold text-text-secondary">
                 {isInsufficient ? 'Còn thiếu' : 'Tiền thối lại cho khách'}
               </span>
               <span
-                className={`font-display text-[24px] font-bold ${
+                className={`font-display text-[20px] font-bold sm:text-[24px] ${
                   isInsufficient ? 'text-rose-400' : 'text-emerald-400'
                 }`}
               >
@@ -227,7 +227,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
               </span>
             </div>
 
-            <div className="flex items-center justify-end gap-[10px] pt-[4px]">
+            <div className="flex flex-wrap items-center justify-end gap-[10px] pt-[4px]">
               <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onClose}>
                 Hủy
               </Button>

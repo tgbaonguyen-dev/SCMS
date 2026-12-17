@@ -165,7 +165,7 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await expect(page.getByRole('button', { name: /\+ TẠO KẾ HOẠCH MỚI/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /CHỈNH SỬA/i })).toHaveCount(0)
 
-    // C06 read-only
+    // C06 read-only (notes + D05 body measurements)
     await page.goto('/coach/member-profile')
     await expect(page.getByRole('heading', { name: /Hồ sơ học viên/i })).toBeVisible({
       timeout: 10000,
@@ -174,6 +174,9 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await chooseOption(selectTrigger(page, 'Lớp học'), 'Bơi Ếch Cơ Bản K01')
     await expect(page.getByTestId('c06-readonly-notes')).toBeVisible()
     await expect(page.getByRole('button', { name: /Gửi tin \/ BTVN riêng/i })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Chỉ số cơ thể/i }).click()
+    await expect(page.getByTestId('c06-readonly-measurements')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Lưu lần đo|Cập nhật lần đo|^Sửa$|^Xóa$/i })).toHaveCount(0)
 
     // C03 / C07: Manager has no send-message CTA
     await page.goto('/coach/sessions')

@@ -207,22 +207,22 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
   }, [loadDashboard])
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       {/* Header Row */}
-      <div className="flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <h1 className="min-w-0 break-words font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             Xin chào, {staffName}
           </h1>
           {canRegister && (
             <Button
               type="button"
               variant="primary"
-              className="whitespace-nowrap"
+              className="max-w-full px-4 sm:px-6"
               onClick={() => onNavigate(`${ROUTES.RECEPTION.COUNTER}?register=1`)}
             >
-              <UserPlus aria-hidden="true" className="h-4 w-4" />
-              <span>Đăng Ký Học Viên Mới</span>
+              <UserPlus aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span className="truncate">Đăng Ký Học Viên Mới</span>
             </Button>
           )}
         </div>
@@ -257,7 +257,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             {isLoading ? (
               <Skeleton className="h-8 w-20" />
             ) : (
-              <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+              <p className="break-words font-display text-[24px] font-bold leading-none tabular-nums text-text-primary lg:text-[30px]">
                 {telemetry.pendingTicketsCount !== null ? (
                   <AnimatedNumber value={telemetry.pendingTicketsCount} />
                 ) : (
@@ -291,7 +291,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
               <Skeleton className="h-8 w-20" />
             ) : (
               <p
-                className={`font-display text-[30px] font-bold leading-none tabular-nums ${
+                className={`break-words font-display text-[24px] font-bold leading-none tabular-nums lg:text-[30px] ${
                   telemetry.needsActionCount && telemetry.needsActionCount > 0
                     ? 'text-brand-orange'
                     : 'text-text-primary'
@@ -329,7 +329,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             {isLoading ? (
               <Skeleton className="h-8 w-36" />
             ) : (
-              <p className="font-display text-[30px] font-bold leading-none tabular-nums text-emerald-400">
+              <p className="break-words font-display text-[24px] font-bold leading-none tabular-nums text-emerald-400 lg:text-[30px]">
                 {telemetry.todayCashVnd !== null ? (
                   <AnimatedVnd value={telemetry.todayCashVnd} />
                 ) : (

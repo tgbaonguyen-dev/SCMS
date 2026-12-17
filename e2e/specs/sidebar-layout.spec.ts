@@ -97,4 +97,56 @@ test.describe('DashboardLayout Sidebar & Mobile Drawer (PR #78)', () => {
     expect(pageErrors).toEqual([])
     await context.close()
   })
+
+  for (const viewport of [
+    { width: 390, height: 844, label: 'Mobile 390px' },
+    { width: 768, height: 1024, label: 'Tablet 768px' },
+  ]) {
+    test(`${viewport.label}: Reception R01, R02, and R04 fit viewport without horizontal overflow`, async ({
+      browser,
+      request,
+    }) => {
+      const backendUp = await isBackendReady(request)
+      test.skip(!backendUp, 'Backend API http://localhost:5012/health/ready is not running')
+
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        locale: 'vi-VN',
+        timezoneId: 'Asia/Ho_Chi_Minh',
+      })
+      const page = await context.newPage()
+      const pageErrors = trackPageErrors(page)
+      const fitsHorizontally = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        )
+
+      await loginViaUi(page, SEEDED_ACCOUNTS.receptionist)
+
+      // R01 — Reception Home
+      await page.goto('/reception')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect.poll(fitsHorizontally).toBe(true)
+
+      // R02 — Desk Registration (including minor emergency contact fields)
+      await page.goto('/reception/counter?register=1')
+      await expect(page.getByRole('heading', { name: /Tạo tài khoản học viên/i })).toBeVisible()
+      await expect.poll(fitsHorizontally).toBe(true)
+
+      // R01 Counter Lookup + R04 Counter Plan Sale
+      await page.goto('/reception/counter')
+      await page.getByLabel(/Tên, mã học viên/).fill(SEEDED_ACCOUNTS.member.email)
+      await page.getByRole('button', { name: 'Tra cứu' }).click()
+      const memberRow = page.getByRole('button', { name: /member\.an@kinetra\.local/i })
+      await expect(memberRow).toBeVisible()
+      await expect.poll(fitsHorizontally).toBe(true)
+
+      await memberRow.click()
+      await expect(page.getByRole('list', { name: 'Gói thành viên đang bán' })).toBeVisible()
+      await expect.poll(fitsHorizontally).toBe(true)
+
+      expect(pageErrors).toEqual([])
+      await context.close()
+    })
+  }
 })

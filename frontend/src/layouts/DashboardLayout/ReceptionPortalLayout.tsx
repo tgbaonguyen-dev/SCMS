@@ -25,17 +25,17 @@ export function ReceptionPortalLayout({
 }: ReceptionPortalLayoutProps) {
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+      <div className="mb-4 flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <h1 className="min-w-0 break-words font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             {title}
           </h1>
-          {headerAction && <div className="shrink-0">{headerAction}</div>}
+          {headerAction && <div className="min-w-0 max-w-full">{headerAction}</div>}
         </div>
         <PremiumDivider />
       </div>
 
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </>
   )
 }

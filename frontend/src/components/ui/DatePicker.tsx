@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type AriaAttributes, type MouseEvent } from 'react'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { maskVnDateInput, vnDisplayToIsoDate } from '@/utils/date'
+import { maskVnDateInput, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
 import { cn } from '@/utils/cn'
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
@@ -75,8 +75,7 @@ function formatDisplayVn(iso: string | undefined): string {
 }
 
 function getTodayIso(): string {
-  const now = new Date()
-  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate())
+  return todayIsoVn()
 }
 
 interface CalendarCell {

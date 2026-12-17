@@ -88,7 +88,8 @@ export function CoachMemberProfilePage({
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   /** FR-4.11: only the Coach writes (messages, progress notes, body measurements). Manager keeps read-only access. */
   const { hasPermission } = usePortalPermissionCheck()
-  const isCoachUser = session?.user.role === USER_ROLE.Coach
+  const isManagerUser = session?.user.role === USER_ROLE.Manager
+  const isCoachUser = session?.user.role === USER_ROLE.Coach && !isManagerUser
   const canViewInjury = hasPermission('injury.view')
   const canViewHealth = hasPermission('health.view')
   const canWriteProgressNote = isCoachUser && hasPermission('progress.note')

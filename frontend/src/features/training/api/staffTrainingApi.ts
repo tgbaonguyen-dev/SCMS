@@ -52,6 +52,7 @@ export interface SessionAttendanceItemDto {
   memberId: number
   memberName: string
   memberCode?: string | null
+  avatarUrl?: string | null
   status?: 'PRESENT' | 'LATE' | 'ABSENT' | string | null
   recordedAt?: string | null
 }
@@ -138,8 +139,9 @@ export interface SendCoachMessageRequestDto {
 }
 
 export interface CoachReviewSummaryDto {
-  meetsMinReviews?: boolean
   reviewCount: number
+  minReviewsRequired: number
+  meetsMinReviews: boolean
   avgClassRating?: number | null
   avgCoachRating?: number | null
   anonymousComments: string[]
