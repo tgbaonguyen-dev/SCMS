@@ -158,6 +158,21 @@ public class EnrollmentServiceTests
         Assert.False(EnrollmentService.CanCancelEnrollment(EnrollmentStatuses.AwaitingChoice, now.AddDays(5), now));
     }
 
+    [Theory]
+    [InlineData(EnrollmentStatuses.PendingPayment)]
+    [InlineData(EnrollmentStatuses.Enrolled)]
+    public async Task ReceptionistCannotCancelEnrollment(string status)
+    {
+        Enrollment enrollment = BuildEnrollment(status, memberId: 10);
+        var uow = new FakeUow();
+        var service = CreateService(new FakeEnrollmentRepo { Enrollment = enrollment }, uow, new FakeUser(3, RoleCodes.Receptionist));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.CancelAsync(1, new CancelEnrollmentRequest()));
+
+        Assert.Equal(status, enrollment.Status);
+        Assert.Equal(0, uow.SaveCalls);
+    }
+
     [Fact]
     public async Task CancelAsyncRejectsEnrolledAfterFirstActiveSessionStarted()
     {

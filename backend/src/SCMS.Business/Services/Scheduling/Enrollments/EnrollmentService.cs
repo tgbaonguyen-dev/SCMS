@@ -343,6 +343,11 @@ public class EnrollmentService : IEnrollmentService
         CancelEnrollmentRequest request,
         CancellationToken ct = default)
     {
+        if (_currentUser.RoleCode != RoleCodes.Member && _currentUser.RoleCode != RoleCodes.Manager)
+        {
+            throw new ForbiddenException("Chỉ học viên sở hữu đăng ký hoặc Quản lý được hủy đăng ký lớp.");
+        }
+
         Enrollment? enrollment = await _enrollmentRepository.GetByIdForUpdateAsync(id, ct);
         if (enrollment == null)
         {

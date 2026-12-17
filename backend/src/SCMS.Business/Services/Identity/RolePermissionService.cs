@@ -34,7 +34,10 @@ public class RolePermissionService
             var permission = group.First().Permission;
             var cells = group.ToDictionary(row => row.Role.Code,
                 row => new PermissionCell(row.IsEnabled, row.IsCore, row.IsDefault));
-            return new PermissionMatrixRow(permission.Id, permission.Code, permission.Name,
+            string name = permission.Code == "enrollment.cancel"
+                ? "Chọn hoàn tiền hộ khi trung tâm đã hủy lớp"
+                : permission.Name;
+            return new PermissionMatrixRow(permission.Id, permission.Code, name,
                 permission.GroupName, permission.ParentId, cells);
         }).ToList();
     }

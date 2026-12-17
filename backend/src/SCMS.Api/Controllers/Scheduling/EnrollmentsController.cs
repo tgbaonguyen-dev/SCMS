@@ -42,8 +42,7 @@ public class EnrollmentsController : ControllerBase
     }
 
     [HttpPost("{id:int}/cancel")]
-    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Receptionist + "," + RoleCodes.Manager)]
-    [RequirePermission("enrollment.cancel", AllowMember = true)]
+    [Authorize(Roles = RoleCodes.Member + "," + RoleCodes.Manager)]
     public async Task<ActionResult<EnrollmentResultDto>> Cancel(
         int id,
         [FromBody] CancelEnrollmentRequest? request,
