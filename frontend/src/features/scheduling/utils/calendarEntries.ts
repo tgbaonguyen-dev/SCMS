@@ -7,12 +7,7 @@ import { addDaysIso, todayIsoVn } from '@/utils/date'
 import { CLOSURE_TYPE_META, SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
 
 /** Figma 150:307 maintenance block. */
-export const BLOCKED_THEME: CalendarTheme = {
-  bg: 'bg-[rgba(33,22,24,0.96)]',
-  bar: 'bg-[#f05959]',
-  metaText: 'text-[#f59494]',
-  dotColor: '#f05959',
-}
+export const BLOCKED_THEME: CalendarTheme = { dotColor: '#f05959' }
 
 const dayStart = (dateIso: string) => Date.parse(`${dateIso}T00:00:00+07:00`)
 const minutesIn = (dateIso: string, instant: string) =>

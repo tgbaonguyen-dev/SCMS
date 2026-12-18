@@ -19,7 +19,7 @@ import { SessionDetailDialog } from '@/features/scheduling/components/SessionDet
 import { formatTimeRange, statusTone } from '@/features/scheduling/utils/classSchedule'
 import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import { SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
-import { sessionEntry } from '@/features/scheduling/utils/calendarEntries'
+import { BLOCKED_THEME, sessionEntry } from '@/features/scheduling/utils/calendarEntries'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import {
   addDaysIso,
@@ -151,7 +151,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
           opened.isSubstitute ? 'Dạy thay' : undefined].filter(Boolean).join(' · ')
         return (
           <SessionDetailDialog title={`${opened.className} · Buổi ${opened.seqNo}`} sportName={opened.sportName}
-            sportColor={opened.status === 'CANCELLED' ? '#f05959' : getSportTheme(opened.sportName).dotColor}
+            sportColor={opened.status === 'CANCELLED' ? BLOCKED_THEME.dotColor : getSportTheme(opened.sportName).dotColor}
             status={{ label: meta.label, tone: statusTone(meta) }}
             rows={[
               { label: 'Ngày & giờ', value: <span className="whitespace-nowrap tabular-nums">{formatDateVn(opened.startsAt)} · {formatTimeRange(opened.startsAt, opened.endsAt)}</span> },

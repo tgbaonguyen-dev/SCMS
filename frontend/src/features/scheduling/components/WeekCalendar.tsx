@@ -86,9 +86,9 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
         aria-hidden="true"
         className={cn(
           'absolute bottom-0 left-0 top-0 w-1 rounded-l-lg transition-opacity',
-          entry.theme.bar,
           entry.cancelled && 'opacity-50',
         )}
+        style={{ backgroundColor: entry.theme.dotColor }}
       />
       <span
         className={cn(

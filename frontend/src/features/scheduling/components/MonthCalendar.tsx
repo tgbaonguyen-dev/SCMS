@@ -86,7 +86,7 @@ function MonthChip({ entry }: { entry: CalendarEntry }) {
   const border = entry.selected ? 'border-brand-orange ring-1 ring-brand-orange'
     : entry.cancelled ? 'border-dashed border-status-danger/40' : 'border-white/[0.08]'
   const baseClass = `flex min-w-0 flex-col rounded-md border border-l-[3px] px-2 py-1 text-left text-xs leading-[1.45] ${tone} ${border}`
-  const barColor = { borderLeftColor: entry.cancelled ? '#f05959' : entry.theme.dotColor }
+  const barColor = { borderLeftColor: entry.theme.dotColor }
   const content = (
     <>
       <span className={`font-semibold tabular-nums ${entry.cancelled ? 'text-status-danger' : 'text-text-secondary'}`}>

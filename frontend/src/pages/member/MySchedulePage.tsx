@@ -506,7 +506,7 @@ export function MySchedulePage({
                         backgroundColor: day.isSelected
                           ? '#080808'
                           : s.status === 'Cancelled'
-                            ? '#ef4444'
+                            ? BLOCKED_THEME.dotColor
                             : getSportTheme(s.sportName).dotColor,
                       }}
                     />
@@ -605,7 +605,7 @@ export function MySchedulePage({
                                 aria-hidden="true"
                                 className="h-[38px] w-[4px] shrink-0 rounded-full"
                                 style={{
-                                  backgroundColor: isCancelled ? '#ef4444' : theme.dotColor,
+                                  backgroundColor: isCancelled ? BLOCKED_THEME.dotColor : theme.dotColor,
                                 }}
                               />
                               <div className="min-w-0">
@@ -725,7 +725,7 @@ export function MySchedulePage({
                         <div className="flex items-center gap-3">
                           <span
                             className="h-[34px] w-[4px] shrink-0 rounded-full"
-                            style={{ backgroundColor: isCancelled ? '#ef4444' : theme.dotColor }}
+                            style={{ backgroundColor: isCancelled ? BLOCKED_THEME.dotColor : theme.dotColor }}
                           />
                           <div>
                             <p
@@ -792,7 +792,7 @@ export function MySchedulePage({
         <SessionDetailDialog
           title={selectedSession.className}
           sportName={`${selectedSession.sportName} · Buổi ${selectedSession.sessionNumber}`}
-          sportColor={selectedSession.status === 'Cancelled' ? '#ef4444' : getSportTheme(selectedSession.sportName).dotColor}
+          sportColor={selectedSession.status === 'Cancelled' ? BLOCKED_THEME.dotColor : getSportTheme(selectedSession.sportName).dotColor}
           status={(() => {
             const meta = SESSION_STATUS_META[selectedSession.status.toUpperCase()]
             return meta ? { label: meta.label, tone: statusTone(meta) } : undefined
