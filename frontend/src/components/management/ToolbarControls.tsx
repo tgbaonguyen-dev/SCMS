@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowUpDown, Search, X } from 'lucide-react'
 import { Select } from '@/components/ui/Select'
+import { cn } from '@/utils/cn'
 import { managementControl } from './managementPresentation'
 
 /** Search box with a magnifier and a button that clears the text. Matching itself is done by the list. */
@@ -52,9 +53,9 @@ export function SortControl({ value, options, onChange, label = 'Sắp xếp' }:
 }
 
 /** One filter of a toolbar: a visible name above its control, so no filter has to be guessed from its value. */
-export function ToolbarField({ label, children }: { label: string; children: ReactNode }) {
+export function ToolbarField({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="flex min-w-[9.5rem] grow flex-col gap-1">
+    <div className={cn('flex min-w-[9.5rem] grow flex-col gap-1', className)}>
       <span className="text-xs font-medium text-text-muted">{label}</span>
       {children}
     </div>

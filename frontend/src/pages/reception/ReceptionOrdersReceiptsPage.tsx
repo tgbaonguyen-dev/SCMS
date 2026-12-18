@@ -378,9 +378,16 @@ export function ReceptionOrdersReceiptsPage({
           >
             {showingOrders ? (
               <>
-                <ToolbarField label="Ngày tạo">
-                  <DatePicker aria-label="Ngày tạo" className={managementControl} key={dateKey} value={orderDate} onInvalidChange={setInvalidDate}
-                    onChange={e => setOrderFilters({ ...orderFilters, orderDate: e.target.value, orderPage: 1 })} />
+                <ToolbarField label="Ngày tạo" className="grow-0 basis-[16rem] max-sm:basis-full">
+                  <div className="flex items-center gap-2">
+                    <DatePicker aria-label="Ngày tạo" className={managementControl} key={dateKey} value={orderDate} onInvalidChange={setInvalidDate}
+                      onChange={e => setOrderFilters({ ...orderFilters, orderDate: e.target.value, orderPage: 1 })} />
+                    <Button type="button" variant="secondary" className="shrink-0" onClick={() => {
+                      setInvalidDate(false)
+                      setDateKey(key => key + 1)
+                      setOrderFilters({ ...orderFilters, orderDate: todayIso(), orderPage: 1 })
+                    }}>Hôm nay</Button>
+                  </div>
                 </ToolbarField>
                 <ToolbarField label="Trạng thái">
                   <Select value={orderStatus} aria-label="Trạng thái" className={managementControl}
@@ -394,11 +401,6 @@ export function ReceptionOrdersReceiptsPage({
                     <option value="RESOLVED">Đã xử lý</option>
                   </Select>
                 </ToolbarField>
-                <Button type="button" variant="secondary" onClick={() => {
-                  setInvalidDate(false)
-                  setDateKey(key => key + 1)
-                  setOrderFilters({ ...orderFilters, orderDate: todayIso(), orderPage: 1 })
-                }}>Hôm nay</Button>
               </>
             ) : (
               <>
