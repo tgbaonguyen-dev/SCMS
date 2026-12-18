@@ -24,6 +24,7 @@ export const SHARED_SPECS = {
   'room-detail-dialog.spec.ts',
   'manager-membership-plans.spec.ts',
   'table-cell-density.spec.ts',
+    'closure-plan-slot-lock.spec.ts',
     'audit-log-action-filters.spec.ts',
     'audit-settings-prep.spec.ts',
     'dynamic-rbac-ui.spec.ts',

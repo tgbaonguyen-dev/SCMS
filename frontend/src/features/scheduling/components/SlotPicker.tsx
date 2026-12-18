@@ -31,6 +31,18 @@ interface Props {
   hint?: string
   onChange: (slot: Slot) => void
   blocked?: { start: number; end: number; roomId?: number }
+  /** Slots already chosen for other sessions of the same plan. They are not saved yet, so the server does not know them. */
+  reserved?: readonly ReservedSlot[]
+}
+
+export interface ReservedSlot {
+  startsAt: number
+  endsAt: number
+  roomId: number
+  coachId: number
+  classId: number
+  /** Names the session that holds the slot, e.g. "Yoga K01 · Buổi 3". */
+  label: string
 }
 
 const SHORT_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
@@ -58,6 +70,7 @@ export function SlotPicker({
   hint,
   onChange,
   blocked,
+  reserved,
 }: Props) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -163,6 +176,13 @@ export function SlotPicker({
     if (conflict) return { kind: 'conflict', label: `Trùng HV · ${conflict.className}` }
     if (coachId > 0 && busy.some((s) => s.coachId === coachId)) return { kind: 'conflict', label: 'HLV bận' }
     if (busy.some((s) => s.roomId === roomId)) return { kind: 'conflict', label: 'Có lớp' }
+    const taken = reserved?.filter((r) => r.startsAt < end && r.endsAt > start) ?? []
+    const sameClass = taken.find((r) => classId !== undefined && r.classId === classId)
+    if (sameClass) return { kind: 'conflict', label: `Trùng lớp · ${sameClass.label}` }
+    const sameCoach = coachId > 0 ? taken.find((r) => r.coachId === coachId) : undefined
+    if (sameCoach) return { kind: 'conflict', label: `HLV bận · ${sameCoach.label}` }
+    const sameRoom = taken.find((r) => r.roomId === roomId)
+    if (sameRoom) return { kind: 'conflict', label: `Đã xếp · ${sameRoom.label}` }
     return { kind: 'available' }
   }
 

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { cn } from '@/utils/cn'
 import { planErrors } from '../schemas/closurePlan'
 import { shiftedEndTime } from '@/features/scheduling/schemas/classValidation'
-import { SlotPicker } from '@/features/scheduling/components/SlotPicker'
+import { SlotPicker, type ReservedSlot } from '@/features/scheduling/components/SlotPicker'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { formatDateTimeVn, normalizeTimeInput, todayIsoVn } from '@/utils/date'
 import { splitIsoToVnDateTime, vnDateTimeToIso } from '../api/closureApi'
@@ -99,6 +99,13 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
               if (newStart && newEnd) move({ ...slot, roomId: 0, start: newStart, end: newEnd })
               else change({ newRoomId: 0 })
             }
+            // Slots the other sessions of this plan have already taken: locked here so two sessions never share one.
+            const reserved: ReservedSlot[] = items.flatMap(({ session: other, row: otherRow }) =>
+              other.sessionId === s.sessionId || otherRow.action !== 'RESCHEDULE' || !otherRow.newRoomId ? [] : [{
+                startsAt: Date.parse(otherRow.newStartsAt), endsAt: Date.parse(otherRow.newEndsAt),
+                roomId: otherRow.newRoomId, coachId: other.coachId, classId: other.classId,
+                label: `${other.className} · Buổi ${other.seqNo}`,
+              }])
             const reasonRequired = row.isEmergency || row.action === 'CANCEL'
             const reasonField = (
               <label className="block text-sm">
@@ -145,14 +152,14 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
                 </div>
                 <SlotPicker classId={s.classId} rooms={rooms.filter(r => r.status === 'ACTIVE' && r.capacity >= s.capacity && r.sports.some(sport => sport.id === s.sportId))}
                   value={{ ...slot, start: startTime ?? '', end: endTime ?? '' }} coachId={s.coachId}
-                  excludeId={s.sessionId} blocked={blocked} onChange={(next) => {
+                  excludeId={s.sessionId} blocked={blocked} reserved={reserved} onChange={(next) => {
                     setDrafts((previous) => ({ ...previous, [s.sessionId]: { start: next.start, end: next.end } }))
                     move(next)
                   }} />
                 {slot.roomId > 0 && <Note tone="success">Phòng đã chọn: <strong>{rooms.find(r => r.id === slot.roomId)?.name}</strong></Note>}
               </>}
               {row.action && reasonRequired && reasonField}
-              {row.action && error && <p role="status" className="text-xs text-status-warning">{error}</p>}
+              {row.action && error && <Note tone="warning" role="status">{error}</Note>}
               {row.action === 'PUSH_TO_END' && s.suggestedStart && (
                 <p className="text-xs text-text-secondary">
                   Dự kiến xếp lại vào {formatDateTimeVn(s.suggestedStart)}. Lịch sẽ được kiểm tra khi lưu.
