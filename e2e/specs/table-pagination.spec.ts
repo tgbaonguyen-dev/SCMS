@@ -214,12 +214,13 @@ test('room closure start and end stay in separate single-line columns in Vietnam
   await expect(page.getByRole('heading', { name: 'Khóa Phòng' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Khóa Phòng', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /Tạo lịch khóa phòng/i })).toBeVisible()
+  // Below 2xl the closure type column is hidden, so start and end are the second and third visible cells.
   const cells = (name: RegExp) => page.getByRole('row', { name }).getByRole('cell')
-  await expect(cells(/Yoga 01/).nth(2)).toHaveText('26/12/2026 13:00', { useInnerText: true })
-  await expect(cells(/Yoga 01/).nth(3)).toHaveText('26/12/2026 17:00', { useInnerText: true })
-  await expect(cells(/Yoga 01/).nth(2)).toHaveCSS('white-space', 'nowrap')
-  await expect(cells(/Yoga 02/).nth(2)).toHaveText('26/12/2026 23:00', { useInnerText: true })
-  await expect(cells(/Yoga 02/).nth(3)).toHaveText('27/12/2026 01:00', { useInnerText: true })
+  await expect(cells(/Yoga 01/).nth(1)).toHaveText('26/12/2026 13:00', { useInnerText: true })
+  await expect(cells(/Yoga 01/).nth(2)).toHaveText('26/12/2026 17:00', { useInnerText: true })
+  await expect(cells(/Yoga 01/).nth(1)).toHaveCSS('white-space', 'nowrap')
+  await expect(cells(/Yoga 02/).nth(1)).toHaveText('26/12/2026 23:00', { useInnerText: true })
+  await expect(cells(/Yoga 02/).nth(2)).toHaveText('27/12/2026 01:00', { useInnerText: true })
 })
 
 test('manager equipment uses units from the catalog', async ({ page }) => {
@@ -388,6 +389,11 @@ test('manager member directory separates expiry and omits PAR-Q+ status', async 
   await page.route('**/api/members?*', route => route.fulfill({ json: { items, totalCount: 2, page: 1, pageSize: 5 } }))
   await page.goto('/manager/members')
   const table = page.getByRole('region', { name: 'Danh sách thành viên' })
+  // The member code column gives way below 2xl (1536px) so the table fits without scrolling.
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Họ và tên', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Trạng thái', 'Thao tác',
+  ])
+  await page.setViewportSize({ width: 1600, height: 900 })
   await expect(table.getByRole('columnheader')).toHaveText([
     'Họ và tên', 'Mã HV', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Trạng thái', 'Thao tác',
   ])

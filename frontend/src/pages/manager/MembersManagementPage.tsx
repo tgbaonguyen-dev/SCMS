@@ -49,7 +49,8 @@ const membershipFilters = [
 ]
 
 const initialFilters: Omit<MemberFilters, 'search' | 'page'> = { membershipStatus: '', status: '' }
-const columns = ['Họ và tên', 'Mã HV', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Trạng thái', 'Thao tác']
+// The member code is searchable and shows in the profile, so it gives way first on narrower screens.
+const columns = ['Họ và tên', { label: 'Mã HV', className: 'hidden 2xl:table-cell' }, 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Trạng thái', 'Thao tác']
 
 async function loadDirectory(filters: MemberFilters, signal: AbortSignal) {
   const data = await listManagedMembers(filters, signal)
@@ -183,9 +184,9 @@ export function MembersManagementPage({
         {data?.items.length ? data.items.map((member) => (
           <tr key={member.id} data-testid={`member-${member.id}`} className={managementRow}>
             <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{member.fullName}</td>
-            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.memberCode}</td>
+            <td className={`${managementCell} hidden whitespace-nowrap tabular-nums 2xl:table-cell`}>{member.memberCode}</td>
             <td className={`${managementCell} whitespace-nowrap`}>{member.email}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} min-w-32`}>{member.membership || '—'}</td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membershipExpiry ?? '—'}</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={member.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>

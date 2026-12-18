@@ -97,6 +97,23 @@ test('a list table sorts by clicking its column headers, and a phone keeps the d
   expect(pageErrors).toEqual([])
 })
 
+// On a 1280px laptop every manager list fits its table without a horizontal scrollbar: the sticky actions column
+// would otherwise cover the status column.
+test('manager list tables fit a 1280px screen without scrolling sideways', async ({ page, request }) => {
+  test.skip(!(await isBackendReady(request)), 'Backend API http://localhost:5012/health/ready is not running')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+  for (const list of managerLists) {
+    await page.goto(list.path)
+    await expect(page.getByRole('searchbox', { name: list.search })).toBeVisible({ timeout: 10000 })
+    const region = page.locator('[role=region]:has(> table)').first()
+    await expect(region.locator('tbody tr').first(), list.path).toBeVisible()
+    await expect(region.getByRole('status')).toHaveCount(0)
+    const overflow = await region.evaluate((element) => element.scrollWidth - element.clientWidth)
+    expect(overflow, list.path).toBeLessThanOrEqual(0)
+  }
+})
+
 // The three schedules (Manager, Coach, Member) share the navigator, the view switch and one search box.
 test('schedules of every role share the same search and list toolbar', async ({ page, request }) => {
   test.skip(!(await isBackendReady(request)), 'Backend API http://localhost:5012/health/ready is not running')

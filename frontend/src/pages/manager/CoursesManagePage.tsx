@@ -32,7 +32,9 @@ import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { Select } from '@/components/ui/Select'
 
-const columns = ['Khóa học', 'Môn', 'Cấp độ', 'Số buổi', 'Sĩ số tối thiểu', { label: 'Số lớp', align: 'right' }, 'Trạng thái', { label: 'Thao tác', align: 'right' }] as const
+// The table must fit without scrolling from 1280px; the least used column, the minimum class size, shows from 2xl
+// and stays in the edit form. Counts sit left-aligned under their headers, like every other column.
+const columns = ['Khóa học', 'Môn', 'Cấp độ', 'Số buổi', { label: 'Sĩ số tối thiểu', className: 'hidden 2xl:table-cell' }, 'Số lớp', 'Trạng thái', { label: 'Thao tác', align: 'right' }] as const
 const levelTone = { BASIC: 'info', INTERMEDIATE: 'orange', ADVANCED: 'danger' } as const
 const levelLabel = (course: CourseDto) => course.level ? COURSE_LEVELS[course.level] ?? course.level : 'Chưa phân cấp'
 
@@ -264,14 +266,14 @@ export function CoursesManagePage() {
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((course) => (
           <tr key={course.id} className={managementRow}>
-            <td className={`${managementCell} break-words font-semibold text-text-primary xl:whitespace-nowrap`}>{course.name}</td>
+            <td className={`${managementCell} min-w-40 break-words font-semibold text-text-primary`}>{course.name}</td>
             <td className={`${managementCell} whitespace-nowrap`}>{course.sportName}</td>
             <td className={`${managementCell} whitespace-nowrap`}>
               <StatusBadge tone={course.level ? levelTone[course.level] ?? 'muted' : 'muted'}>{levelLabel(course)}</StatusBadge>
             </td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{course.standardSessions}</td>
-            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{course.minStudents ?? '—'}</td>
-            <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>{course.classCount}</td>
+            <td className={`${managementCell} hidden whitespace-nowrap tabular-nums 2xl:table-cell`}>{course.minStudents ?? '—'}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums text-text-primary`}>{course.classCount}</td>
             <td className={managementCell}>
               <StatusDot tone={course.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-nowrap text-text-secondary"
                 label={course.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng mở'} />

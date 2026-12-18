@@ -111,12 +111,13 @@ const CLOSURE_LOCAL = {
 
 const columns = [
   'Phòng',
-  'Loại khóa',
-  { label: 'Bắt đầu', className: 'w-44' },
-  { label: 'Kết thúc', className: 'w-44' },
-  { label: 'Buổi bị ảnh hưởng', className: 'w-52' },
-  { label: 'Trạng thái', className: 'w-40' },
-  { label: 'Thao tác', align: 'right', className: 'w-36' },
+  // The type is also a filter and shows in the detail dialog, so it gives way first on narrower screens.
+  { label: 'Loại khóa', className: 'hidden 2xl:table-cell' },
+  'Bắt đầu',
+  'Kết thúc',
+  'Buổi bị ảnh hưởng',
+  'Trạng thái',
+  { label: 'Thao tác', align: 'right' },
 ] as const
 
 function RoomClosureFormDialog({
@@ -601,7 +602,7 @@ export function RoomClosuresPage() {
             return (
               <tr key={closure.id} className={managementRow}>
                 <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{closure.roomName}</td>
-                <td className={`${managementCell} whitespace-nowrap`}>
+                <td className={`${managementCell} hidden whitespace-nowrap 2xl:table-cell`}>
                   <StatusBadge tone={typeMeta.tone === 'neutral' ? 'muted' : typeMeta.tone}>{typeMeta.label}</StatusBadge>
                 </td>
                 <td className={`${managementCell} whitespace-nowrap tabular-nums text-text-primary`}>
