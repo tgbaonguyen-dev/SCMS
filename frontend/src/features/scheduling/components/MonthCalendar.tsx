@@ -82,14 +82,14 @@ export function MonthCalendar({ monthIso, todayIso, entries, label, listOnMobile
 }
 
 function MonthChip({ entry }: { entry: CalendarEntry }) {
-  const tone = entry.cancelled ? 'bg-status-danger/10' : entry.theme.bg
+  const tone = entry.cancelled ? 'bg-status-danger/10' : 'bg-bg-surface'
   const border = entry.selected ? 'border-brand-orange ring-1 ring-brand-orange'
     : entry.cancelled ? 'border-dashed border-status-danger/40' : 'border-white/[0.08]'
   const baseClass = `flex min-w-0 flex-col rounded-md border border-l-[3px] px-2 py-1 text-left text-xs leading-[1.45] ${tone} ${border}`
   const barColor = { borderLeftColor: entry.cancelled ? '#f05959' : entry.theme.dotColor }
   const content = (
     <>
-      <span className={`font-semibold tabular-nums ${entry.cancelled ? 'text-status-danger' : entry.theme.metaText}`}>
+      <span className={`font-semibold tabular-nums ${entry.cancelled ? 'text-status-danger' : 'text-text-secondary'}`}>
         {clock(entry.startMinutes)}
       </span>
       <span className={`line-clamp-2 break-words ${entry.cancelled ? 'text-text-secondary line-through' : 'text-text-primary'}`}>

@@ -103,7 +103,7 @@ Dùng `PaginatedRows` cho lịch theo lớp, danh sách học viên của lớp,
 
 ## Lịch tuần và lịch tháng
 
-Mọi trang có lịch dùng `WeekCalendar` và `MonthCalendar`. Ô lịch chỉ hiện giờ, tên lớp và nhãn trạng thái bằng chữ, không chỉ dùng màu. Phòng, huấn luyện viên và ghi chú nằm trong hộp thoại chi tiết mở khi bấm ô, dùng `SessionDetailDialog` cùng các nút hành động theo vai trò. Khối chỉ đọc như lịch khóa phòng không có hộp thoại nên giữ dòng phòng và lý do. Thanh trên cùng của lịch gồm ô tìm kiếm, rồi `CalendarViewSwitch` bên trái và `CalendarNavigator` bên phải.
+Mọi trang có lịch dùng `WeekCalendar` và `MonthCalendar`. Ô lịch chỉ hiện giờ, tên lớp và nhãn trạng thái bằng chữ, không chỉ dùng màu. Nền ô luôn trung tính: màu môn chỉ nằm ở thanh cạnh trái, màu trạng thái chỉ nằm ở nhãn trạng thái. Phòng, huấn luyện viên và ghi chú nằm trong hộp thoại chi tiết mở khi bấm ô, dùng `SessionDetailDialog` cùng các nút hành động theo vai trò. Khối chỉ đọc như lịch khóa phòng không có hộp thoại nên giữ dòng phòng và lý do. Thanh trên cùng của lịch gồm ô tìm kiếm, rồi `CalendarViewSwitch` bên trái và `CalendarNavigator` bên phải.
 
 ## Hộp thoại và bàn phím
 

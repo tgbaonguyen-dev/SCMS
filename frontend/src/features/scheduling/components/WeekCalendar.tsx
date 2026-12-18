@@ -93,7 +93,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
       <span
         className={cn(
           'font-sans text-xs font-semibold tabular-nums leading-normal',
-          entry.selected ? 'text-brand-orange' : entry.theme.metaText,
+          entry.selected ? 'text-brand-orange' : 'text-text-secondary',
         )}
       >
         {timeRange}
@@ -131,7 +131,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
   const cardClass = cn(
     'group relative flex w-full flex-col overflow-hidden rounded-lg border py-2 pl-3.5 pr-2.5 text-left shadow-sm transition-[border-color,background-color,box-shadow] duration-150',
     entry.cancelled ? 'border-dashed border-status-danger/40 bg-status-danger/[0.06] opacity-70' : 'border-white/[0.08]',
-    !entry.cancelled && entry.theme.bg,
+    !entry.cancelled && 'bg-bg-surface',
     entry.selected && 'border-brand-orange ring-1 ring-brand-orange',
   )
 
