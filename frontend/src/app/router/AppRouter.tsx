@@ -158,6 +158,9 @@ const MyMembershipsPage = lazy(() =>
 const MyReceiptsPage = lazy(() =>
   import('@/pages/member/MyReceiptsPage').then((m) => ({ default: m.MyReceiptsPage })),
 )
+const MyPendingOrdersPage = lazy(() =>
+  import('@/pages/member/MyPendingOrdersPage').then((m) => ({ default: m.MyPendingOrdersPage })),
+)
 const MySchedulePage = lazy(() =>
   import('@/pages/member/MySchedulePage').then((m) => ({ default: m.MySchedulePage })),
 )
@@ -331,6 +334,7 @@ export function AppRouter() {
       [ROUTES.MEMBER.MY_CLASSES]: 'Kinetra — Lớp của tôi & Tiến độ | SCMS',
       [ROUTES.MEMBER.HEALTH]: 'Kinetra — Sức khỏe & Chỉ số cơ thể | SCMS',
       [ROUTES.MEMBER.CANCELLED_CHOICE]: 'Kinetra — Chọn phương án lớp bị hủy | SCMS',
+      [ROUTES.MEMBER.PENDING_ORDERS]: 'Kinetra — Đơn chờ thanh toán | SCMS',
       [ROUTES.MEMBER.RECEIPTS]: 'Kinetra — Biên nhận của tôi | SCMS',
       [ROUTES.MEMBER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.SHARED.NOTIFICATIONS]: 'Kinetra — Thông báo của tôi | SCMS',
@@ -611,14 +615,17 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
+      // Older links opened the pending orders as a tab of the schedule.
+      if (routeState.tab === 'pending') {
+        return <MyPendingOrdersPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      }
       return (
         <MySchedulePage
           initialClassId={routeState.classId}
           initialTab={
             routeState.tab === 'day' ||
             routeState.tab === 'month' ||
-            routeState.tab === 'list' ||
-            routeState.tab === 'pending'
+            routeState.tab === 'list'
               ? routeState.tab
               : 'week'
           }
@@ -626,6 +633,12 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+
+    case ROUTES.MEMBER.PENDING_ORDERS:
+      if (!isAuthenticated) {
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
+      }
+      return <MyPendingOrdersPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.RECEIPTS:
       if (!isAuthenticated) {

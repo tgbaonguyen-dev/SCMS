@@ -20,6 +20,7 @@ export type MemberNavId =
   | 'classes'
   | 'memberships'
   | 'health'
+  | 'pending-orders'
   | 'receipts'
   | 'transactions'
   | 'notifications'
@@ -192,6 +193,12 @@ export function MemberPortalLayout({
           label: 'Gói Của Tôi',
           active: activeNav === 'memberships',
           onClick: () => onNavigate(ROUTES.MEMBER.MEMBERSHIPS),
+        },
+        {
+          id: 'pending-orders',
+          label: 'Đơn Chờ Thanh Toán',
+          active: activeNav === 'pending-orders',
+          onClick: () => onNavigate(ROUTES.MEMBER.PENDING_ORDERS),
         },
         {
           id: 'receipts',

@@ -86,9 +86,12 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await expect(page.getByText(/Lớp học đã đăng ký|Chính sách hoàn tiền khi hủy đăng ký/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toBeVisible()
 
-    await page.getByRole('button', { name: /^Đơn chờ thanh toán/ }).click()
-    await expect(page.getByRole('heading', { name: /^Đơn chờ thanh toán/ })).toBeVisible()
+    // Pending orders are not a calendar view: they have their own page, linked from the payments menu.
+    await expect(page.getByRole('button', { name: /^Đơn chờ thanh toán/ })).toHaveCount(0)
+    await page.goto('/member/pending-orders')
+    await expect(page.getByRole('heading', { name: /^Đơn chờ thanh toán/i })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toHaveCount(0)
+    await page.goBack()
 
     // Switch to Month tab -> 7-column calendar grid & month switcher
     await page.getByRole('button', { name: /^Tháng$/ }).click()
@@ -137,12 +140,14 @@ test.describe('Member Portal Polish (M01-M13)', () => {
       cancelled = route.request().url().endsWith('/990002/cancel')
       return route.fulfill({ json: { status: 'CANCELLED' } })
     })
-    await page.goto('/member/schedule?tab=pending')
+    await page.goto('/member/schedule')
+    await page.getByRole('button', { name: 'Xem đơn chờ thanh toán' }).click()
+    await expect(page).toHaveURL(/\/member\/pending-orders$/)
     await expect(page.getByText('Lớp thử nghiệm')).toBeVisible()
     const detail = page.waitForRequest('**/api/orders/990001')
     await page.getByTestId('pending-pay-990001').click()
     await detail
-    await page.goto('/member/schedule?tab=pending')
+    await page.goto('/member/pending-orders')
     await page.getByTestId('pending-cancel-990001').click()
     await expect(page.getByText('Bạn không có đơn nào đang chờ thanh toán.')).toBeVisible()
     expect(cancelled).toBe(true)

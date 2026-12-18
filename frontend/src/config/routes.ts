@@ -24,6 +24,7 @@ export const ROUTES = {
     MEMBERSHIPS: '/member/memberships',
     MEMBERSHIP_CHECKOUT: '/member/memberships/checkout',
     PAYMENT_QR: '/member/payments/qr',
+    PENDING_ORDERS: '/member/pending-orders',
     CANCELLED_CHOICE: '/member/enrollments/resolve',
     RECEIPTS: '/member/receipts',
     TRANSACTIONS: '/member/transactions',
