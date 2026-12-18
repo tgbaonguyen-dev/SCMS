@@ -19,6 +19,9 @@ import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
+import { SessionDetailDialog } from '@/features/scheduling/components/SessionDetailDialog'
+import { statusTone } from '@/features/scheduling/utils/classSchedule'
+import { SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
 import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
 import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import {
@@ -69,6 +72,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
   const weekEnd = useMemo(() => addDaysIso(weekStart, 6), [weekStart])
 
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
+  const [opened, setOpened] = useState<{ classId: number; sessionId: number }>()
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -176,12 +180,12 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           theme: cancelled ? BLOCKED_THEME : getSportTheme(cls.sportName ?? ''),
           cancelled,
           label: `${cls.name} Buổi #${ses.seqNo} · ${timeRange} · ${roomLabel}${note ? ` · ${note}` : ''}`,
-          onSelect: () => onNavigate(ROUTES.COACH.SESSIONS, { classId: String(cls.id) }),
+          onSelect: () => setOpened({ classId: cls.id, sessionId: ses.id }),
         })
       }
     }
     return entries
-  }, [classes, weekStart, weekEnd, viewerCoachId, onNavigate])
+  }, [classes, weekStart, weekEnd, viewerCoachId])
 
   const isCurrentWeek = weekStart === currentWeekStart
 
@@ -368,6 +372,29 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           </section>
         </motion.div>
       )}
+      {(() => {
+        const cls = opened && classes.find((item) => item.id === opened.classId)
+        const ses = cls?.sessions.find((item) => item.id === opened?.sessionId)
+        if (!cls || !ses) return null
+        const cancelled = (ses.status ?? '').toUpperCase() === 'CANCELLED'
+        const meta = getEnumMeta(SESSION_STATUS_META, ses.status ?? '')
+        return (
+          <SessionDetailDialog title={`${cls.name} · Buổi ${ses.seqNo}`} sportName={cls.sportName ?? 'Lớp học'}
+            sportColor={cancelled ? BLOCKED_THEME.dotColor : getSportTheme(cls.sportName ?? '').dotColor}
+            status={{ label: meta.label, tone: statusTone(meta) }}
+            rows={[
+              { label: 'Ngày & giờ', value: <span className="whitespace-nowrap tabular-nums">{formatDateVn(ses.startsAt)} · {formatTimeVn(ses.startsAt)}–{formatTimeVn(ses.endsAt)}</span> },
+              { label: 'Phòng tập', value: ses.roomName || 'Chưa xếp phòng' },
+            ]}
+            onClose={() => setOpened(undefined)}
+            actions={(
+              <>
+                <Button variant="secondary" onClick={() => onNavigate(`${ROUTES.COACH.CLASSES}/${cls.id}`)}>Xem lớp</Button>
+                <Button onClick={() => onNavigate(ROUTES.COACH.SESSIONS, { classId: String(cls.id) })}>Mở buổi học</Button>
+              </>
+            )} />
+        )
+      })()}
     </div>
   )
 }

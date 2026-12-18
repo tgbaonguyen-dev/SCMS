@@ -15,6 +15,10 @@ import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavi
 import { MonthCalendar } from '@/features/scheduling/components/MonthCalendar'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
 import type { CalendarSession } from '@/features/scheduling/types/classManagement.types'
+import { SessionDetailDialog } from '@/features/scheduling/components/SessionDetailDialog'
+import { formatTimeRange, statusTone } from '@/features/scheduling/utils/classSchedule'
+import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
+import { SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
 import { sessionEntry } from '@/features/scheduling/utils/calendarEntries'
 import { CoachPortalLayout } from '@/layouts/DashboardLayout/CoachPortalLayout'
 import {
@@ -56,14 +60,11 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
   const inPeriod = view !== 'month' ? sessions
     : sessions?.filter((session) => todayIsoVn(new Date(session.startsAt)).startsWith(month))
 
-  /** Straight to the session workspace; without attendance rights, to the class instead. */
-  function openSession(session: CalendarSession) {
-    // While permissions are still being read the workspace route checks them itself.
-    const canRecord = permissions === undefined || hasPermission('attendance.own')
-    onNavigate(canRecord
-      ? `${ROUTES.COACH.SESSIONS}?classId=${session.classId}&sessionId=${session.id}`
-      : `${ROUTES.COACH.CLASSES}/${session.classId}`)
-  }
+  const [openedSessionId, setOpenedSessionId] = useState<number>()
+  const openSession = (session: CalendarSession) => setOpenedSessionId(session.id)
+  const opened = openedSessionId === undefined ? undefined : sessions?.find((session) => session.id === openedSessionId)
+  // While permissions are still being read the workspace route checks them itself.
+  const canRecord = permissions === undefined || hasPermission('attendance.own')
 
   const searchable = (session: CalendarSession) =>
     matchesSearch(query, `${session.className} ${session.sportName} ${session.roomName} ${session.coachName}`)
@@ -144,6 +145,33 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
           </>
         )}
       </div>
+      {opened && (() => {
+        const meta = getEnumMeta(SESSION_STATUS_META, opened.status)
+        const note = [opened.sessionType === 'MAKEUP' ? 'Học bù' : opened.sessionType === 'EXTRA' ? 'Bổ sung' : undefined,
+          opened.isSubstitute ? 'Dạy thay' : undefined].filter(Boolean).join(' · ')
+        return (
+          <SessionDetailDialog title={`${opened.className} · Buổi ${opened.seqNo}`} sportName={opened.sportName}
+            sportColor={opened.status === 'CANCELLED' ? '#f05959' : getSportTheme(opened.sportName).dotColor}
+            status={{ label: meta.label, tone: statusTone(meta) }}
+            rows={[
+              { label: 'Ngày & giờ', value: <span className="whitespace-nowrap tabular-nums">{formatDateVn(opened.startsAt)} · {formatTimeRange(opened.startsAt, opened.endsAt)}</span> },
+              { label: 'Phòng tập', value: opened.roomName },
+              ...(note ? [{ label: 'Ghi chú', value: note }] : []),
+              ...(opened.cancelReason ? [{ label: 'Lý do hủy', value: opened.cancelReason }] : []),
+            ]}
+            onClose={() => setOpenedSessionId(undefined)}
+            actions={(
+              <>
+                <Button variant="secondary" onClick={() => onNavigate(`${ROUTES.COACH.CLASSES}/${opened.classId}`)}>Xem lớp</Button>
+                {canRecord && (
+                  <Button onClick={() => onNavigate(`${ROUTES.COACH.SESSIONS}?classId=${opened.classId}&sessionId=${opened.id}`)}>
+                    Mở buổi học
+                  </Button>
+                )}
+              </>
+            )} />
+        )
+      })()}
     </CoachPortalLayout>
   )
 }

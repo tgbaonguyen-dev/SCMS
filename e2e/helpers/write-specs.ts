@@ -26,6 +26,7 @@ export const SHARED_SPECS = {
   'table-cell-density.spec.ts',
     'closure-plan-slot-lock.spec.ts',
     'notification-links.spec.ts',
+    'calendar-session-detail.spec.ts',
     'holiday-overlap-guard.spec.ts',
     'audit-log-action-filters.spec.ts',
     'audit-settings-prep.spec.ts',

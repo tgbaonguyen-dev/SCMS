@@ -117,9 +117,10 @@ test.describe('C01 Coach schedule', () => {
     await expect(page.getByRole('button', { name: new RegExp(SUB_LATER_CLASS) })).toBeVisible()
   })
 
-  test('selecting a session opens that class and session in the session workspace', async ({ page }) => {
+  test('selecting a session opens its detail, which leads to that class and session in the session workspace', async ({ page }) => {
     await openSchedule(page)
     await page.getByRole('button', { name: new RegExp(`${SUB_TODAY_CLASS}.*Dạy thay`) }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Mở buổi học' }).click()
     await expect(page).toHaveURL(`/coach/sessions?classId=${ids.subTodayClass}&sessionId=${ids.subTodaySession}`)
     // /coach/sessions?classId=…&sessionId=… opens on the quick picker with both Selects already set.
     await expectSelectedText(selectTrigger(page, 'Lớp học'), SUB_TODAY_CLASS)
@@ -128,6 +129,7 @@ test.describe('C01 Coach schedule', () => {
     await page.goto('/coach/schedule')
     await jumpTo(page, '10/03/2032')
     await page.getByRole('button', { name: new RegExp(`00:30.*${OWN_CLASS}`) }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Mở buổi học' }).click()
     await expectSelectedText(selectTrigger(page, 'Lớp học'), OWN_CLASS)
     await expectSelectedText(selectTrigger(page, 'Buổi học'), sessionOption(1))
   })

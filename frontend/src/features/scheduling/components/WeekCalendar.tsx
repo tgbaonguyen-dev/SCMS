@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react'
-import { StatusDot, type StatusDotTone } from '@/components/domain/StatusDot'
+import { type StatusDotTone } from '@/components/domain/StatusDot'
 import type { CalendarTheme } from '@/features/scheduling/utils/sportTheme'
 import { cn } from '@/utils/cn'
 import { addDaysIso, formatDateVn, formatWeekdayVn } from '@/utils/date'
@@ -73,10 +73,22 @@ function cleanRoomMeta(meta: string): string {
   return meta.replace(/^\d{2}:\d{2}(?:\s*[–-]\s*\d{2}:\d{2})?\s*·\s*/, '').trim()
 }
 
+const STATUS_DOT: Record<StatusDotTone, string> = {
+  success: 'bg-status-success',
+  orange: 'bg-brand-orange',
+  warning: 'bg-status-warning',
+  danger: 'bg-status-danger',
+  info: 'bg-status-info',
+  muted: 'bg-text-muted',
+}
+
 function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact?: boolean }) {
   const timeRange = formatMinutesRange(entry.startMinutes, entry.endMinutes)
   const roomMeta = cleanRoomMeta(entry.meta)
 
+  // A card that opens a detail dialog shows only when and what; the rest is read in the dialog.
+  // A read-only block (a room closure) has no dialog, so it keeps its room and reason.
+  const showDetail = !entry.onSelect
   const inner = (
     <>
       <span
@@ -87,13 +99,19 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
           entry.cancelled && 'opacity-50',
         )}
       />
-      <span
-        className={cn(
-          'font-sans text-xs font-semibold tabular-nums leading-normal',
-          entry.selected ? 'text-brand-orange' : entry.theme.metaText,
+      <span className="flex items-center justify-between gap-2">
+        <span
+          className={cn(
+            'font-sans text-xs font-semibold tabular-nums leading-normal',
+            entry.selected ? 'text-brand-orange' : entry.theme.metaText,
+          )}
+        >
+          {timeRange}
+        </span>
+        {entry.status && !showDetail && (
+          <span aria-hidden="true" title={entry.status.label} data-status-dot={entry.status.tone}
+            className={cn('size-2 shrink-0 rounded-full', STATUS_DOT[entry.status.tone])} />
         )}
-      >
-        {timeRange}
       </span>
       <span
         className={cn(
@@ -104,23 +122,15 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
       >
         {entry.title}
       </span>
-      {roomMeta && (
+      {showDetail && roomMeta && (
         <span title={roomMeta} className="mt-1 line-clamp-2 break-words font-sans text-xs text-text-secondary">
           {roomMeta}
         </span>
       )}
-      {entry.note && (
+      {showDetail && entry.note && (
         <span title={entry.note} className="line-clamp-2 break-words font-sans text-xs text-text-muted">
           {entry.note}
         </span>
-      )}
-      {entry.status && (
-        <StatusDot
-          tone={entry.status.tone}
-          label={entry.status.label}
-          textClassName="min-w-0 break-words text-xs"
-          className="mt-1.5 max-w-full whitespace-normal text-xs"
-        />
       )}
     </>
   )
@@ -138,6 +148,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
         type="button"
         data-testid={entry.key}
         aria-label={entry.label}
+        title={entry.label}
         aria-pressed={entry.selected}
         onClick={entry.onSelect}
         className={cn(

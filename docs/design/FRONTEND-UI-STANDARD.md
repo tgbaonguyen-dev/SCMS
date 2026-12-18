@@ -101,6 +101,10 @@ Mặc định lấy 10 dòng cho danh sách mới. Cho chọn 10, 20 và 50 khi 
 
 Dùng `PaginatedRows` cho lịch theo lớp, danh sách học viên của lớp, bảng báo cáo và dữ liệu trả về cùng lúc. Nếu có bộ lọc phía client, lọc toàn bộ tập trước khi đưa vào `rows` và truyền tiêu chí vào `resetKey`. Dữ liệu chỉnh sửa lưu theo ID ở thành phần sở hữu và giữ nguyên khi đổi trang. `fixedPageSize` giữ cỡ trang cũ khi chuyển các màn Lễ tân, Học viên và công khai sang kiểu bảng mới.
 
+## Lịch tuần và lịch tháng
+
+Mọi trang có lịch dùng `WeekCalendar` và `MonthCalendar`. Ô lịch chỉ hiện giờ và tên lớp, kèm chấm trạng thái ở lịch tuần. Phòng, huấn luyện viên, trạng thái và ghi chú nằm trong hộp thoại chi tiết mở khi bấm ô, dùng `SessionDetailDialog` cùng các nút hành động theo vai trò. Khối chỉ đọc như lịch khóa phòng không có hộp thoại nên giữ dòng phòng và lý do. Thanh trên cùng của lịch gồm ô tìm kiếm, rồi `CalendarViewSwitch` bên trái và `CalendarNavigator` bên phải.
+
 ## Hộp thoại và bàn phím
 
 | Trường hợp | Cỡ |

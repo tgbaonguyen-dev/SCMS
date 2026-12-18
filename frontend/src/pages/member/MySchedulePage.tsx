@@ -13,7 +13,7 @@ import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
-import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { SessionDetailDialog } from '@/features/scheduling/components/SessionDetailDialog'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
@@ -217,6 +217,8 @@ export function MySchedulePage({
           status: status ? { label: status.label, tone: statusTone(status) } : undefined,
           theme: isCancelled ? BLOCKED_THEME : getSportTheme(session.sportName),
           cancelled: isCancelled,
+          selected: selectedSessionId === session.id,
+          onSelect: () => setSelectedSessionId(session.id),
           label: [
             `${session.startTime}–${session.endTime}`,
             session.className,
@@ -228,7 +230,7 @@ export function MySchedulePage({
             .join(' · '),
         }
       }),
-    [weekSessions],
+    [weekSessions, selectedSessionId],
   )
 
   const allSortedSessions = useMemo(
@@ -759,6 +761,8 @@ export function MySchedulePage({
               meta: session.roomName,
               theme: getSportTheme(session.sportName),
               cancelled: session.status === 'Cancelled',
+              selected: selectedSessionId === session.id,
+              onSelect: () => setSelectedSessionId(session.id),
               label: `${session.startTime}–${session.endTime} · ${session.className}${
                 session.status === 'Cancelled' ? ' (Đã hủy)' : ''
               }`,
@@ -878,63 +882,22 @@ export function MySchedulePage({
       )}
 
       {selectedSession ? (
-        <ManagementDialog
-          compact
+        <SessionDetailDialog
           title={selectedSession.className}
+          sportName={`${selectedSession.sportName} · Buổi ${selectedSession.sessionNumber}`}
+          sportColor={selectedSession.status === 'Cancelled' ? '#ef4444' : getSportTheme(selectedSession.sportName).dotColor}
+          status={(() => {
+            const meta = SESSION_STATUS_META[selectedSession.status.toUpperCase()]
+            return meta ? { label: meta.label, tone: statusTone(meta) } : undefined
+          })()}
+          rows={[
+            { label: 'Ngày & giờ', value: <span className="whitespace-nowrap tabular-nums">{formatDateVn(selectedSession.dateIso)} · {selectedSession.startTime}–{selectedSession.endTime}</span> },
+            { label: 'Phòng tập', value: selectedSession.roomName },
+            { label: 'Huấn luyện viên', value: `${selectedSession.coachName}${selectedSession.isSubstituteCoach ? ' (Dạy thay)' : ''}` },
+          ]}
           onClose={() => setSelectedSessionId(null)}
-        >
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-sans text-[12px] font-medium text-text-secondary">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full"
-                  style={{
-                    backgroundColor:
-                      selectedSession.status === 'Cancelled'
-                        ? '#ef4444'
-                        : getSportTheme(selectedSession.sportName).dotColor,
-                  }}
-                />
-                {selectedSession.sportName} · Buổi {selectedSession.sessionNumber}
-              </span>
-              <SessionStatus status={selectedSession.status} />
-            </div>
-
-            <dl className="grid grid-cols-2 gap-3.5 rounded-[8px] border border-white/[0.07] bg-white/[0.02] p-3.5 font-sans text-[13px]">
-              <div>
-                <dt className="text-xs text-text-muted">Ngày &amp; giờ</dt>
-                <dd className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-text-primary">
-                  {formatDateVn(selectedSession.dateIso)} · {selectedSession.startTime}–
-                  {selectedSession.endTime}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-text-muted">Phòng tập</dt>
-                <dd className="mt-0.5 font-medium text-text-primary">
-                  {selectedSession.roomName}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-text-muted">Huấn luyện viên</dt>
-                <dd className="mt-0.5 font-medium text-text-primary">
-                  {selectedSession.coachName}
-                  {selectedSession.isSubstituteCoach ? ' (Dạy thay)' : ''}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-text-muted">Trạng thái điểm danh</dt>
-                <dd className="mt-0.5 font-medium text-text-primary">
-                  {selectedSession.status === 'Cancelled'
-                    ? 'Buổi đã hủy'
-                    : selectedSession.status === 'Completed'
-                      ? 'Đã hoàn thành'
-                      : 'Chưa diễn ra'}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          actions={(
+            <>
               {cancellableEnrollment && (
                 <Button
                   type="button"
@@ -959,9 +922,9 @@ export function MySchedulePage({
               >
                 Lớp của tôi
               </Button>
-            </div>
-          </div>
-        </ManagementDialog>
+            </>
+          )}
+        />
       ) : null}
 
       <ConfirmDestructiveModal
