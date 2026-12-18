@@ -13,9 +13,19 @@ const SESSION_SORTS: readonly RowSort<CalendarSession>[] = [
   dateSort<CalendarSession>('time-asc', 'Giờ học: sớm → muộn', (session) => session.startsAt, 'asc'),
   dateSort<CalendarSession>('time-desc', 'Giờ học: muộn → sớm', (session) => session.startsAt, 'desc'),
   textSort<CalendarSession>('class-asc', 'Tên lớp A → Z', (session) => session.className),
+  textSort<CalendarSession>('class-desc', 'Tên lớp Z → A', (session) => session.className, 'desc'),
   textSort<CalendarSession>('room-asc', 'Phòng A → Z', (session) => session.roomName),
+  textSort<CalendarSession>('room-desc', 'Phòng Z → A', (session) => session.roomName, 'desc'),
   textSort<CalendarSession>('coach-asc', 'Huấn luyện viên A → Z', (session) => session.coachName),
+  textSort<CalendarSession>('coach-desc', 'Huấn luyện viên Z → A', (session) => session.coachName, 'desc'),
 ]
+const SESSION_COLUMN_SORTS = {
+  Ngày: { asc: 'time-asc', desc: 'time-desc' },
+  Giờ: { asc: 'time-asc', desc: 'time-desc' },
+  Lớp: { asc: 'class-asc', desc: 'class-desc' },
+  Phòng: { asc: 'room-asc', desc: 'room-desc' },
+  'Huấn luyện viên': { asc: 'coach-asc', desc: 'coach-desc' },
+}
 
 /** The sessions of the period on screen as a searchable, sortable table, shared by the Manager and Coach calendars. */
 export function SessionListView({ sessions, onSelect, resetKey }: {
@@ -24,11 +34,11 @@ export function SessionListView({ sessions, onSelect, resetKey }: {
   resetKey?: string | number
 }) {
   return (
-    <PaginatedRows rows={sessions} resetKey={resetKey} sorts={SESSION_SORTS}
+    <PaginatedRows rows={sessions} resetKey={resetKey} sorts={SESSION_SORTS} sortInHeaders
       searchText={(session) => `${session.className} ${session.sportName} ${session.roomName} ${session.coachName} ${formatDateVn(session.startsAt)}`}
       searchLabel="Tìm buổi học" searchPlaceholder="Tên lớp, môn, phòng hoặc huấn luyện viên">
       {(pageRows) => (
-        <ManagementTable label="Danh sách buổi học"
+        <ManagementTable label="Danh sách buổi học" columnSorts={SESSION_COLUMN_SORTS}
           headers={['Ngày', 'Giờ', 'Lớp', 'Môn', 'Phòng', 'Huấn luyện viên', 'Trạng thái', { label: 'Thao tác', align: 'right' }]}>
           {pageRows.length ? pageRows.map((session) => {
             const meta = getEnumMeta(SESSION_STATUS_META, session.status)

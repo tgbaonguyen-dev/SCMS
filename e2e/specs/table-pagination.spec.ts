@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseOption, listOptionNames, selectTrigger } from '../helpers/base-ui-select.ts'
+import { chooseOption, selectTrigger } from '../helpers/base-ui-select.ts'
 import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 import { findOnTablePage } from '../helpers/table-page.ts'
 import { clearDate, datePickerTrigger, pickDate } from '../helpers/date-picker.ts'
+import { sortBy, sortHeader } from '../helpers/table-sort.ts'
 
 async function mockManager(page: Page, extraPermissions: string[] = []) {
   const account = SEEDED_ACCOUNTS.manager
@@ -83,7 +84,7 @@ test('manager reconciliation page uses consistent title, count and empty message
   await expect(page.getByRole('dialog', { name: 'Chi tiết khoản hoàn tiền' }).getByText('FT123')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click()
   await expect(history.getByRole('combobox', { name: 'Nguồn hoàn tiền' })).toBeVisible()
-  await expect(history.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()
+  await expect(sortHeader(history, 'Ngày chuyển tiền')).toBeVisible()
 })
 
 test('reception registration opens from the menu and header while lookup remains available', async ({ page }) => {
@@ -888,7 +889,7 @@ test('Manager catalog searches and sorts every record, filters on the server and
   await table.getByRole('button', { name: 'Xóa bộ lọc' }).click()
   await expect(rows).toHaveCount(10)
 
-  await chooseOption(selectTrigger(page, 'Sắp xếp'), 'Tên Z → A')
+  await sortBy(page, 'Môn học', 'desc')
   await expect(rows.first()).toContainText('Môn mẫu 26')
   await page.getByRole('button', { name: 'Trang sau' }).click()
   await expect(rows.first()).toContainText('Môn mẫu 16')
@@ -1026,7 +1027,7 @@ test('holiday dialog keeps actions visible and retains drafts across 46 conflict
   await expect(dialog).toBeHidden()
 })
 
-test('membership plans have their own status buttons, separate from the sort select', async ({ page }) => {
+test('membership plans have their own status buttons, separate from sorting', async ({ page }) => {
   await mockManager(page)
   const plan = (id: number, name: string, isActive: boolean) => ({
     id, name, price: 500000 * id, durationDays: 30 * id, description: null, isActive, soldCount: 0,
@@ -1048,8 +1049,8 @@ test('membership plans have their own status buttons, separate from the sort sel
   await expect(rows.nth(0)).toContainText('Đang bán')
   await status.getByRole('button', { name: 'Tất cả', exact: true }).click()
   await expect(rows).toHaveCount(4)
-  // Status is not mixed into the sort dropdown.
-  expect(await listOptionNames(selectTrigger(page, 'Sắp xếp'))).not.toContainEqual(expect.stringContaining('Trạng thái'))
+  // Status is a filter, not a sort: its column header is not clickable.
+  await expect(sortHeader(page, 'Trạng thái')).toHaveCount(0)
 })
 
 test('courses filter by level and sort by level, without refetching', async ({ page }) => {
@@ -1079,7 +1080,7 @@ test('courses filter by level and sort by level, without refetching', async ({ p
   await expect(rows.first()).toContainText('Khóa Chưa phân cấp')
   await chooseOption(selectTrigger(page, 'Cấp độ khóa học'), 'Tất cả cấp độ')
   await expect(rows).toHaveCount(4)
-  await chooseOption(selectTrigger(page, 'Sắp xếp'), 'Cấp độ: Cơ bản → Nâng cao')
+  await sortBy(page, 'Cấp độ', 'asc')
   await expect(rows.nth(0)).toContainText('Khóa Cơ bản')
   await expect(rows.nth(2)).toContainText('Khóa Nâng cao')
   expect(requests).toBe(fetched)

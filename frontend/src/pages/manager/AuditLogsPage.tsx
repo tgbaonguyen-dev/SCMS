@@ -349,7 +349,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
           isFiltered={isFiltered} resultCount={isLoading || errorMsg ? undefined : totalCount}
           sort={{ value: sort, label: 'Sắp xếp theo thời điểm', options: [
             { key: 'desc', label: 'Mới nhất trước' }, { key: 'asc', label: 'Cũ nhất trước' },
-          ], onChange: (key) => { setSort(key === 'asc' ? 'asc' : 'desc'); setPage(1) } }}
+          ], onChange: (key) => { setSort(key === 'asc' ? 'asc' : 'desc'); setPage(1) }, inHeaders: true }}
         >
           {[
             { label: 'Từ thời điểm', date: fromDate, time: fromTime, setDate: setFromDate, setTime: setFromTime },
@@ -398,6 +398,8 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
         </ListToolbar>
 
         <ManagementTable label="Nhật ký thao tác" headers={headers} busy={isLoading}
+          columnSorts={{ 'Thời gian': { asc: 'asc', desc: 'desc', first: 'desc' } }}
+          sort={{ value: sort, defaultKey: 'desc', onChange: (key) => { setSort(key === 'asc' ? 'asc' : 'desc'); setPage(1) } }}
           footer={!isLoading && !errorMsg && <ManagementPagination page={page} pageSize={pageSize}
             totalCount={totalCount} onPage={setPage} onPageSize={(size) => {
               setPageSize(size)

@@ -794,10 +794,15 @@ export function SessionTrainingWorkspacePage({
                   searchText={(row) => `${row.memberName} ${row.memberCode}`} searchLabel="Tìm học viên điểm danh"
                   sorts={[
                     { key: 'name', label: 'Học viên A → Z', compare: (a, b) => a.memberName.localeCompare(b.memberName, 'vi') },
-                    { key: 'code', label: 'Mã học viên', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
-                  ]}>
+                    { key: 'name-desc', label: 'Học viên Z → A', compare: (a, b) => b.memberName.localeCompare(a.memberName, 'vi') },
+                    { key: 'code', label: 'Mã HV tăng dần', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
+                    { key: 'code-desc', label: 'Mã HV giảm dần', compare: (a, b) => b.memberCode.localeCompare(a.memberCode) },
+                  ]} sortInHeaders>
                   {(pageRows) => (
-                    <ManagementTable label="Điểm danh học viên" scrollClassName="max-h-[max(9rem,calc(88dvh-24rem))]" headers={['Học viên', 'Mã HV', 'Trạng thái điểm danh', { label: 'Thao tác', align: 'right' }]}>
+                    <ManagementTable label="Điểm danh học viên" columnSorts={{
+                      'Học viên': { asc: 'name', desc: 'name-desc' },
+                      'Mã HV': { asc: 'code', desc: 'code-desc' },
+                    }} scrollClassName="max-h-[max(9rem,calc(88dvh-24rem))]" headers={['Học viên', 'Mã HV', 'Trạng thái điểm danh', { label: 'Thao tác', align: 'right' }]}>
                     {pageRows.map((row) => (
                       <tr key={row.memberId} className={managementRow}>
                         <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">{row.memberName}</td>

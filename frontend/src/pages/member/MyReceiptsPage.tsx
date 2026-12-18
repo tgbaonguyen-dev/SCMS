@@ -334,7 +334,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
         clearTestId="receipt-reset"
         isFiltered={localFilter || Boolean(fromDate || toDate)} resultCount={resultCount}
         sort={{ value: sortKey, options: RECEIPT_SORT_OPTIONS, label: 'Sắp xếp biên nhận',
-          onChange: (key) => { setSortKey(key as ReceiptSortKey); setPage(1) } }}
+          onChange: (key) => { setSortKey(key as ReceiptSortKey); setPage(1) }, inHeaders: true }}
         tabs={(
           <div className={filterTabs} role="group" aria-label="Phương thức thanh toán">
             {([
@@ -381,6 +381,12 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
           ) : (
             <ManagementTable
               label="Biên nhận của tôi"
+              sort={{ value: sortKey, defaultKey: 'date_desc', onChange: (key) => { setSortKey(key as ReceiptSortKey); setPage(1) } }}
+              columnSorts={{
+                'Mã biên nhận': { asc: 'code_asc', desc: 'code_desc' },
+                'Ngày lập': { asc: 'date_asc', desc: 'date_desc', first: 'desc' },
+                'Số tiền': { asc: 'amount_asc', desc: 'amount_desc', first: 'desc' },
+              }}
               tableClassName="pin-code member-receipts"
               numericHeaders={['Số tiền']}
               headers={[

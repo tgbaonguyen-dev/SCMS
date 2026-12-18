@@ -177,15 +177,27 @@ const COURSE_LOCAL = {
   searchText: (course: CourseDto) => `${course.name} ${course.sportName} ${levelLabel(course)}`,
   sorts: [
     textSort<CourseDto>('name-asc', 'Tên khóa A → Z', (course) => course.name),
+    textSort<CourseDto>('name-desc', 'Tên khóa Z → A', (course) => course.name, 'desc'),
     textSort<CourseDto>('sport-asc', 'Môn A → Z', (course) => course.sportName),
+    textSort<CourseDto>('sport-desc', 'Môn Z → A', (course) => course.sportName, 'desc'),
     numberSort<CourseDto>('level-asc', 'Cấp độ: Cơ bản → Nâng cao', (course) => LEVEL_RANK[course.level ?? ''] ?? null),
     numberSort<CourseDto>('level-desc', 'Cấp độ: Nâng cao → Cơ bản', (course) => LEVEL_RANK[course.level ?? ''] ?? null, 'desc'),
     numberSort<CourseDto>('classes-desc', 'Nhiều lớp nhất', (course) => course.classCount, 'desc'),
+    numberSort<CourseDto>('classes-asc', 'Ít lớp nhất', (course) => course.classCount),
     numberSort<CourseDto>('sessions-desc', 'Nhiều buổi nhất', (course) => course.standardSessions, 'desc'),
     numberSort<CourseDto>('sessions-asc', 'Ít buổi nhất', (course) => course.standardSessions),
     numberSort<CourseDto>('min-students-asc', 'Sĩ số tối thiểu thấp → cao', (course) => course.minStudents),
+    numberSort<CourseDto>('min-students-desc', 'Sĩ số tối thiểu cao → thấp', (course) => course.minStudents, 'desc'),
     dateSort<CourseDto>('newest', 'Mới tạo gần đây', (course) => course.createdAt),
   ],
+  columnSorts: {
+    'Khóa học': { asc: 'name-asc', desc: 'name-desc' },
+    Môn: { asc: 'sport-asc', desc: 'sport-desc' },
+    'Cấp độ': { asc: 'level-asc', desc: 'level-desc' },
+    'Số buổi': { asc: 'sessions-asc', desc: 'sessions-desc', first: 'desc' as const },
+    'Sĩ số tối thiểu': { asc: 'min-students-asc', desc: 'min-students-desc' },
+    'Số lớp': { asc: 'classes-asc', desc: 'classes-desc', first: 'desc' as const },
+  },
 }
 
 export function CoursesManagePage() {
@@ -248,7 +260,7 @@ export function CoursesManagePage() {
           actionLabel="Thử lại" onAction={sports.retry} />
       )}
       <CatalogWriteError message={write.error} />
-      <ManagementTable label="Danh mục khóa học" stickyActions headers={columns} busy={list.resource.status === 'loading'}
+      <ManagementTable label="Danh mục khóa học" stickyActions headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={list.resource.status === 'loading'}
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((course) => (
           <tr key={course.id} className={managementRow}>

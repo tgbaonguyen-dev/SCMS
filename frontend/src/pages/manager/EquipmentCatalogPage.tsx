@@ -151,13 +151,24 @@ function buildEquipmentLocal(rooms: RoomListItemDto[] | undefined) {
     searchText: (item: EquipmentDto) => `${item.name} ${item.unit}`,
     sorts: [
     numberSort<EquipmentDto>('installed-desc', 'Đã lắp nhiều nhất', total, 'desc'),
+    numberSort<EquipmentDto>('installed-asc', 'Đã lắp ít nhất', total),
     numberSort<EquipmentDto>('broken-desc', 'Hư hỏng nhiều nhất', broken, 'desc'),
+    numberSort<EquipmentDto>('broken-asc', 'Hư hỏng ít nhất', broken),
     textSort<EquipmentDto>('unit-asc', 'Đơn vị A → Z', (item) => item.unit),
+    textSort<EquipmentDto>('unit-desc', 'Đơn vị Z → A', (item) => item.unit, 'desc'),
     textSort<EquipmentDto>('name-asc', 'Tên A → Z', (item) => item.name),
     textSort<EquipmentDto>('name-desc', 'Tên Z → A', (item) => item.name, 'desc'),
     textSort<EquipmentDto>('group-asc', 'Nhóm A → Z', (item) => item.category),
+    textSort<EquipmentDto>('group-desc', 'Nhóm Z → A', (item) => item.category, 'desc'),
     dateSort<EquipmentDto>('newest', 'Mới tạo gần đây', (item) => item.createdAt),
     ],
+    columnSorts: {
+      'Thiết bị': { asc: 'name-asc', desc: 'name-desc' },
+      Nhóm: { asc: 'group-asc', desc: 'group-desc' },
+      'Đơn vị': { asc: 'unit-asc', desc: 'unit-desc' },
+      'Đã lắp': { asc: 'installed-asc', desc: 'installed-desc', first: 'desc' as const },
+      'Hư hỏng': { asc: 'broken-asc', desc: 'broken-desc', first: 'desc' as const },
+    },
   }
 }
 
@@ -220,7 +231,7 @@ export function EquipmentCatalogPage() {
           description={rooms.resource.message} actionLabel="Thử lại" onAction={rooms.retry} />
       )}
       <CatalogWriteError message={write.error} />
-      <ManagementTable label="Danh mục thiết bị" stickyActions headers={columns} busy={list.resource.status === 'loading'}
+      <ManagementTable label="Danh mục thiết bị" stickyActions headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={list.resource.status === 'loading'}
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((equipment) => {
           const lines = allocation(equipment.id)

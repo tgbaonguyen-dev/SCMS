@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { isBackendReady, loginViaUi, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { sortHeader } from '../helpers/table-sort.ts'
 
 // Table cells hold one line of content. Secondary details live in their own column or in the detail dialog.
 const pages = {
@@ -67,7 +68,7 @@ test('reconciliation and refund tables keep long text in dialogs, and table thum
   await page.goto('/manager/transactions')
   const history = page.getByRole('region', { name: 'Lịch sử hoàn tiền' })
   await expect(history.getByRole('searchbox', { name: 'Tìm khoản hoàn tiền' })).toBeVisible()
-  await expect(history.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()
+  await expect(sortHeader(history, 'Ngày chuyển tiền')).toBeVisible()
   expect(pageErrors).toEqual([])
 })
 

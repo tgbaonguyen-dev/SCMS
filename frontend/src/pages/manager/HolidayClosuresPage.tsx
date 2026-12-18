@@ -55,8 +55,15 @@ const HOLIDAY_SORTS = [
   dateSort<HolidayClosureDto>('start-asc', 'Từ ngày: gần nhất', (holiday) => holiday.startDate, 'asc'),
   dateSort<HolidayClosureDto>('start-desc', 'Từ ngày: xa nhất', (holiday) => holiday.startDate, 'desc'),
   textSort<HolidayClosureDto>('name-asc', 'Tên A → Z', (holiday) => holiday.name),
+  textSort<HolidayClosureDto>('name-desc', 'Tên Z → A', (holiday) => holiday.name, 'desc'),
   numberSort<HolidayClosureDto>('affected-desc', 'Nhiều buổi bị ảnh hưởng nhất', (holiday) => holiday.pendingAffectedSessionCount, 'desc'),
+  numberSort<HolidayClosureDto>('affected-asc', 'Ít buổi bị ảnh hưởng nhất', (holiday) => holiday.pendingAffectedSessionCount),
 ] as const
+const HOLIDAY_COLUMN_SORTS = {
+  'Tên ngày nghỉ lễ': { asc: 'name-asc', desc: 'name-desc' },
+  'Từ ngày': { asc: 'start-asc', desc: 'start-desc' },
+  'Buổi bị ảnh hưởng': { asc: 'affected-asc', desc: 'affected-desc', first: 'desc' as const },
+}
 
 /** Whole days a holiday covers, both end dates included. */
 function holidayDays(holiday: HolidayClosureDto) {
@@ -364,7 +371,7 @@ export function HolidayClosuresPage() {
           onSearchText={(value) => { setSearchText(value); setSearch(value.trim()) }}
           onSubmit={(event) => event.preventDefault()}
           onClear={() => { setSearchText(''); setSearch(''); setSelectedYear(undefined); setSortKey(HOLIDAY_SORTS[0].key) }}
-          sort={{ value: sortKey, options: HOLIDAY_SORTS, onChange: setSortKey }}
+          sort={{ value: sortKey, options: HOLIDAY_SORTS, onChange: setSortKey, inHeaders: true }}
           isFiltered={Boolean(search || selectedYear) || sortKey !== HOLIDAY_SORTS[0].key}
           resultCount={holidays?.length}
           instant
@@ -395,6 +402,8 @@ export function HolidayClosuresPage() {
           <ManagementTable
             label="Danh sách ngày nghỉ lễ"
             headers={columns}
+            columnSorts={HOLIDAY_COLUMN_SORTS}
+            sort={{ value: sortKey, defaultKey: HOLIDAY_SORTS[0].key, onChange: setSortKey }}
             footer={footer}
             busy={holidaysQuery.resource.status === 'loading'}
           >

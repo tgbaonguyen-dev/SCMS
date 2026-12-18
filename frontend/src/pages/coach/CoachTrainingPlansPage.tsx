@@ -73,9 +73,18 @@ const PLAN_SORTS: RowSort<CoachTrainingPlan>[] = [
   { key: 'default', label: 'Cập nhật mới nhất', compare: () => 0 },
   { key: 'oldest', label: 'Cập nhật cũ nhất', compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt) },
   { key: 'title', label: 'Tên kế hoạch A → Z', compare: (a, b) => a.title.localeCompare(b.title, 'vi') },
+  { key: 'title-desc', label: 'Tên kế hoạch Z → A', compare: (a, b) => b.title.localeCompare(a.title, 'vi') },
   { key: 'class', label: 'Lớp A → Z', compare: (a, b) => a.className.localeCompare(b.className, 'vi') },
+  { key: 'class-desc', label: 'Lớp Z → A', compare: (a, b) => b.className.localeCompare(a.className, 'vi') },
   { key: 'effective', label: 'Hiệu lực: mới nhất trước', compare: (a, b) => b.effectiveDate.localeCompare(a.effectiveDate) },
+  { key: 'effective-asc', label: 'Hiệu lực: cũ nhất trước', compare: (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) },
 ]
+const PLAN_COLUMN_SORTS = {
+  'Kế hoạch': { asc: 'title', desc: 'title-desc' },
+  Lớp: { asc: 'class', desc: 'class-desc' },
+  'Bắt đầu hiệu lực': { asc: 'effective-asc', desc: 'effective', first: 'desc' as const },
+  'Cập nhật': { asc: 'oldest', desc: 'default', first: 'desc' as const },
+}
 
 const TITLE_MAX_LENGTH = 150
 const CONTENT_MAX_LENGTH = 10000
@@ -1144,7 +1153,7 @@ export function CoachTrainingPlansPage({
         </div>
       )}
 
-      <PaginatedRows rows={visiblePlans} resetKey={`${selectedClassId}|${scopeTab}|${memberFilterId}`} sorts={PLAN_SORTS}
+      <PaginatedRows rows={visiblePlans} resetKey={`${selectedClassId}|${scopeTab}|${memberFilterId}`} sorts={PLAN_SORTS} sortInHeaders
         searchLabel="Tìm kế hoạch" searchPlaceholder="Tìm theo tên kế hoạch, lớp, học viên…"
         toolbarFrame
         extraFiltered={Boolean(selectedClassId || scopeTab !== 'ALL' || memberFilterId)}
@@ -1192,7 +1201,7 @@ export function CoachTrainingPlansPage({
         )}
         searchText={(plan) => `${plan.title} ${plan.className} ${plan.memberName ?? ''}`}>
         {(visible, pagination) => (
-          <ManagementTable label="Danh sách kế hoạch tập luyện" headers={PLAN_COLUMNS}
+          <ManagementTable label="Danh sách kế hoạch tập luyện" headers={PLAN_COLUMNS} columnSorts={PLAN_COLUMN_SORTS}
             busy={plansLoading} footer={pagination}>
             {visible.length ? visible.map(renderPlanRow) : (
               <ManagementTableState columns={PLAN_COLUMNS.length}

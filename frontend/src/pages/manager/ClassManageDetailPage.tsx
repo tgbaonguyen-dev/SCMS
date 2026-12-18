@@ -208,10 +208,15 @@ function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenPro
       searchText={(item) => `${item.memberName} ${item.memberCode} ${item.trainingGoal ?? ''}`} searchLabel="Tìm học viên"
       sorts={[
         { key: 'name', label: 'Học viên A → Z', compare: (a, b) => a.memberName.localeCompare(b.memberName, 'vi') },
-        { key: 'code', label: 'Mã học viên', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
-      ]}>
+        { key: 'name-desc', label: 'Học viên Z → A', compare: (a, b) => b.memberName.localeCompare(a.memberName, 'vi') },
+        { key: 'code', label: 'Mã HV tăng dần', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
+        { key: 'code-desc', label: 'Mã HV giảm dần', compare: (a, b) => b.memberCode.localeCompare(a.memberCode) },
+      ]} sortInHeaders>
       {(pageRows) => (
-        <ManagementTable label="Học viên đã thanh toán" headers={headers}>
+        <ManagementTable label="Học viên đã thanh toán" headers={headers} columnSorts={{
+          'Học viên': { asc: 'name', desc: 'name-desc' },
+          'Mã HV': { asc: 'code', desc: 'code-desc' },
+        }}>
           {record.roster.length ? pageRows.map((item) => (
             <tr key={item.enrollmentId} className={managementRow}>
               <td className={`${managementCell} font-semibold text-text-primary`}>{item.memberName}</td>

@@ -83,10 +83,19 @@ const MEMBER_LOCAL = {
     textSort<MemberDirectoryEntry>('code-asc', 'Mã HV tăng dần', (member) => member.memberCode),
     textSort<MemberDirectoryEntry>('code-desc', 'Mã HV giảm dần', (member) => member.memberCode, 'desc'),
     textSort<MemberDirectoryEntry>('email-asc', 'Email A → Z', (member) => member.email),
+    textSort<MemberDirectoryEntry>('email-desc', 'Email Z → A', (member) => member.email, 'desc'),
     textSort<MemberDirectoryEntry>('membership-asc', 'Gói thành viên A → Z', (member) => member.membership ?? ''),
+    textSort<MemberDirectoryEntry>('membership-desc', 'Gói thành viên Z → A', (member) => member.membership ?? '', 'desc'),
     { key: 'expiry-soonest', label: 'Hết hạn sớm nhất', compare: numberSort<MemberDirectoryEntry>('', '', expiryTime).compare },
     { key: 'expiry-latest', label: 'Hết hạn muộn nhất', compare: numberSort<MemberDirectoryEntry>('', '', expiryTime, 'desc').compare },
   ],
+  columnSorts: {
+    'Họ và tên': { asc: 'name-asc', desc: 'name-desc' },
+    'Mã HV': { asc: 'code-asc', desc: 'code-desc' },
+    Email: { asc: 'email-asc', desc: 'email-desc' },
+    'Gói thành viên': { asc: 'membership-asc', desc: 'membership-desc' },
+    'Ngày hết hạn': { asc: 'expiry-soonest', desc: 'expiry-latest' },
+  },
 }
 
 export function MembersManagementPage({
@@ -167,7 +176,7 @@ export function MembersManagementPage({
         )}
       <ManagementTable
         label="Danh sách thành viên" stickyActions
-        headers={columns}
+        headers={columns} columnSorts={directory.columnSorts} sort={directory.tableSort}
         busy={directory.resource.status === 'loading'}
         footer={<ManagementPagination page={filters.page} pageSize={filters.pageSize} totalCount={data?.totalCount} onPage={directory.setPage} onPageSize={directory.setPageSize} />}
       >

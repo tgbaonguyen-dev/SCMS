@@ -45,12 +45,21 @@ const PLAN_LOCAL = {
   searchText: (plan: ManagedMembershipPlan) => plan.name,
   sorts: [
     textSort<ManagedMembershipPlan>('name-asc', 'Tên A → Z', (plan) => plan.name),
+    textSort<ManagedMembershipPlan>('name-desc', 'Tên Z → A', (plan) => plan.name, 'desc'),
     numberSort<ManagedMembershipPlan>('price-asc', 'Giá thấp → cao', (plan) => plan.price),
     numberSort<ManagedMembershipPlan>('price-desc', 'Giá cao → thấp', (plan) => plan.price, 'desc'),
     numberSort<ManagedMembershipPlan>('duration-asc', 'Thời hạn ngắn → dài', (plan) => plan.durationDays),
+    numberSort<ManagedMembershipPlan>('duration-desc', 'Thời hạn dài → ngắn', (plan) => plan.durationDays, 'desc'),
     numberSort<ManagedMembershipPlan>('sold-desc', 'Bán chạy nhất', (plan) => plan.soldCount, 'desc'),
+    numberSort<ManagedMembershipPlan>('sold-asc', 'Bán ít nhất', (plan) => plan.soldCount),
     dateSort<ManagedMembershipPlan>('newest', 'Mới tạo gần đây', (plan) => plan.createdAt),
   ],
+  columnSorts: {
+    'Gói thành viên': { asc: 'name-asc', desc: 'name-desc' },
+    'Thời hạn': { asc: 'duration-asc', desc: 'duration-desc' },
+    Giá: { asc: 'price-asc', desc: 'price-desc' },
+    'Đã bán': { asc: 'sold-asc', desc: 'sold-desc', first: 'desc' as const },
+  },
 }
 
 export function MembershipPlansManagePage() {
@@ -94,7 +103,7 @@ export function MembershipPlansManagePage() {
           </p>
         )}
         {view === 'table' && data.items.length > 0 && (
-          <ManagementTable label="Danh sách gói thành viên" stickyActions headers={columns} busy={resource.status === 'loading'}
+          <ManagementTable label="Danh sách gói thành viên" stickyActions headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={resource.status === 'loading'}
             footer={<ManagementPagination page={query.page} pageSize={query.pageSize} totalCount={data.totalCount}
               onPage={list.setPage} onPageSize={list.setPageSize} />}>
             {data.items.map((plan) => (

@@ -8,6 +8,8 @@ export interface ToolbarSort {
   onChange: (key: string) => void
   /** Accessible name of the select when "Sắp xếp" is too generic for the page. */
   label?: string
+  /** The table headers sort the list, so the select is only shown on phones, where columns are hidden. */
+  inHeaders?: boolean
 }
 
 /**
@@ -75,7 +77,8 @@ export function ListToolbar({
             {!instant && <Button type="submit" variant="secondary" disabled={submitDisabled} data-testid={submitTestId}>{submitLabel}</Button>}
           </div>
         )}
-        {showSort && <SortControl value={sort.value} options={sort.options} onChange={sort.onChange} label={sort.label} />}
+        {showSort && <SortControl value={sort.value} options={sort.options} onChange={sort.onChange} label={sort.label}
+          className={sort.inHeaders ? 'sm:hidden' : undefined} />}
         {!children && meta}
       </div>}
       {tabs && <div className={hasTopRow || !children ? 'border-t border-white/[0.06] pt-3' : ''}>{tabs}</div>}

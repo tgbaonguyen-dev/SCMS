@@ -119,14 +119,23 @@ const ROOM_LOCAL = {
   searchText: (room: RoomListItemDto) => `${room.name} ${room.roomType} ${room.location ?? ''}`,
   sorts: [
     textSort<RoomListItemDto>('name-asc', 'Tên A → Z', (room) => room.name),
+    textSort<RoomListItemDto>('name-desc', 'Tên Z → A', (room) => room.name, 'desc'),
     numberSort<RoomListItemDto>('capacity-desc', 'Sức chứa lớn → nhỏ', (room) => room.capacity, 'desc'),
     numberSort<RoomListItemDto>('capacity-asc', 'Sức chứa nhỏ → lớn', (room) => room.capacity),
     textSort<RoomListItemDto>('type-asc', 'Loại phòng A → Z', (room) => room.roomType),
     numberSort<RoomListItemDto>('area-desc', 'Diện tích lớn → nhỏ', (room) => room.areaM2 ?? null, 'desc'),
     numberSort<RoomListItemDto>('equipment-desc', 'Nhiều thiết bị nhất', (room) => room.equipments.reduce((sum, line) => sum + line.totalQty, 0), 'desc'),
+    numberSort<RoomListItemDto>('equipment-asc', 'Ít thiết bị nhất', (room) => room.equipments.reduce((sum, line) => sum + line.totalQty, 0)),
     numberSort<RoomListItemDto>('broken-desc', 'Nhiều thiết bị hỏng nhất', brokenTotal, 'desc'),
+    numberSort<RoomListItemDto>('broken-asc', 'Ít thiết bị hỏng nhất', brokenTotal),
     dateSort<RoomListItemDto>('newest', 'Mới tạo gần đây', (room) => room.createdAt),
   ],
+  columnSorts: {
+    Phòng: { asc: 'name-asc', desc: 'name-desc' },
+    'Sức chứa': { asc: 'capacity-asc', desc: 'capacity-desc', first: 'desc' as const },
+    'Thiết bị': { asc: 'equipment-asc', desc: 'equipment-desc', first: 'desc' as const },
+    'Đang hỏng': { asc: 'broken-asc', desc: 'broken-desc', first: 'desc' as const },
+  },
 }
 
 export function RoomsManagePage() {
@@ -178,7 +187,7 @@ export function RoomsManagePage() {
           <Button data-testid="create-room" onClick={() => form.open({})}>Thêm phòng mới</Button>
         </div>} />
       <CatalogFilterBar label="Tìm phòng" placeholder="Tìm theo tên, loại hoặc vị trí…" searchText={list.searchText}
-          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} isFiltered={list.isFiltered} resultCount={list.data?.totalCount} sort={list.toolbarSort} instant>
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} isFiltered={list.isFiltered} resultCount={list.data?.totalCount} sort={list.toolbarSort && { ...list.toolbarSort, inHeaders: view === 'table' }} instant>
           <ToolbarField label="Môn">
 <Select aria-label="Lọc theo môn" className={managementControl} value={list.query.sportId ?? ''}
             onChange={(event) => list.setFilter({ sportId: event.target.value ? Number(event.target.value) : undefined })}>
@@ -216,7 +225,7 @@ export function RoomsManagePage() {
         </p>
       )}
       {list.data && list.data.items.length > 0 && view === 'table' && (
-        <ManagementTable label="Danh sách phòng dạng bảng" headers={['Phòng', 'Sức chứa', 'Thiết bị', 'Đang hỏng', 'Trạng thái', { label: 'Thao tác', align: 'right' }]}>
+        <ManagementTable label="Danh sách phòng dạng bảng" columnSorts={list.columnSorts} sort={list.tableSort} headers={['Phòng', 'Sức chứa', 'Thiết bị', 'Đang hỏng', 'Trạng thái', { label: 'Thao tác', align: 'right' }]}>
           {list.data.items.map((room) => {
             const total = room.equipments.reduce((sum, item) => sum + item.totalQty, 0)
             const broken = room.equipments.reduce((sum, item) => sum + item.brokenQty, 0)

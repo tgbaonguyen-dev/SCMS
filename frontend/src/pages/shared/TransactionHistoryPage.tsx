@@ -261,7 +261,7 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
           onSubmit={applyFilters} onClear={clearFilters} submitLabel="Lọc giao dịch"
           isFiltered={isFiltered} resultCount={result?.totalCount} error={rangeInvalid ? 'Ngày bắt đầu không được lớn hơn ngày kết thúc.' : null}
           submitDisabled={rangeInvalid}
-          sort={{ value: sortKey, options: TRANSACTION_SORT_OPTIONS, onChange: (key) => handleSortChange(key as TransactionSortKey) }}
+          sort={{ value: sortKey, options: TRANSACTION_SORT_OPTIONS, onChange: (key) => handleSortChange(key as TransactionSortKey), inHeaders: true }}
         >
           <ToolbarField label="Phương thức">
             <Select aria-label="Phương thức" className={managementControl} value={draft.method ?? ''}
@@ -285,7 +285,14 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
           </ToolbarField>
         </ListToolbar>
       </div>
-      <ManagementTable label="Danh sách giao dịch" headers={headers} tableClassName="pin-code" numericHeaders={['Số tiền']} busy={resource.status === 'loading'}
+      <ManagementTable label="Danh sách giao dịch" headers={headers}
+        sort={{ value: sortKey, defaultKey: 'date_desc', onChange: (key) => handleSortChange(key as TransactionSortKey) }}
+        columnSorts={{
+          'Mã đơn': { asc: 'orderCode_asc', desc: 'orderCode_desc' },
+          'Số tiền': { asc: 'amount_asc', desc: 'amount_desc', first: 'desc' },
+          'Thanh toán': { asc: 'date_asc', desc: 'date_desc', first: 'desc' },
+          'Ngày thanh toán': { asc: 'date_asc', desc: 'date_desc', first: 'desc' },
+        }} tableClassName="pin-code" numericHeaders={['Số tiền']} busy={resource.status === 'loading'}
         footer={<div data-testid="transaction-pages"><ManagementPagination page={page} totalCount={result?.totalCount} onPage={setPage} /></div>}>
         {result?.items.length ? result.items.map((item) => {
           const status = getEnumMeta(TRANSACTION_STATUS_META, item.status)

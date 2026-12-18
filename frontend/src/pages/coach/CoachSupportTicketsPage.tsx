@@ -195,7 +195,13 @@ const SORTS: RowSort<SupportTicket>[] = [
   { key: 'oldest', label: 'Cũ nhất trước', compare: byDate },
   { key: 'status', label: 'Trạng thái: chưa xong trước', compare: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || byDate(b, a) },
   { key: 'title', label: 'Tiêu đề A → Z', compare: (a, b) => a.title.localeCompare(b.title, 'vi') },
+  { key: 'title-desc', label: 'Tiêu đề Z → A', compare: (a, b) => b.title.localeCompare(a.title, 'vi') },
 ]
+const COLUMN_SORTS = {
+  'Tiêu đề': { asc: 'title', desc: 'title-desc' },
+  'Trạng thái': { asc: 'status' },
+  'Gửi lúc': { asc: 'oldest', desc: 'newest', first: 'desc' as const },
+}
 
 /** Coach · Phiếu đã gửi: the tickets this coach filed, with their replies. */
 export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
@@ -222,7 +228,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
   return (
     <CoachPortalLayout activeNav="support" title="Phiếu Đã Gửi" onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
       <div className="flex flex-col gap-4">
-        <PaginatedRows rows={rows} resetKey={status} sorts={SORTS}
+        <PaginatedRows rows={rows} resetKey={status} sorts={SORTS} sortInHeaders
           toolbarFrame extraFiltered={isFiltered} onClear={clear}
           toolbarExtra={(
             <StatusFilter label="Lọc theo trạng thái phiếu" value={status} onChange={(next) => setStatus(next)}
@@ -231,7 +237,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
           searchLabel="Tìm phiếu" searchPlaceholder="Tìm theo tiêu đề, mã phiếu, phòng, thiết bị…"
           searchText={(ticket) => `${ticket.title} ${ticket.ticketCode} ${ticket.roomName ?? ''} ${ticket.equipmentName ?? ''}`}>
           {(visible, pagination) => (
-            <ManagementTable label="Danh sách phiếu đã gửi" headers={columns} busy={resource.status === 'loading'} footer={pagination}>
+            <ManagementTable label="Danh sách phiếu đã gửi" headers={columns} columnSorts={COLUMN_SORTS} busy={resource.status === 'loading'} footer={pagination}>
               {visible.length ? visible.map((ticket) => (
                 <tr key={ticket.id} className={managementRow}>
                   <td className={`${managementCell} whitespace-nowrap tabular-nums`}>#{ticket.ticketCode}</td>

@@ -69,7 +69,7 @@ export function ClassesManagePage({ onNavigate }: { onNavigate: (path: string) =
         <InlineBanner variant="warning" title="Chưa tải được bộ lọc" description={filterError}
           actionLabel="Thử lại" onAction={() => { sports.retry(); coaches.retry() }} />
       )}
-      <ManagementTable label="Danh sách lớp học" stickyActions headers={columns} busy={list.resource.status === 'loading'}
+      <ManagementTable label="Danh sách lớp học" stickyActions headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={list.resource.status === 'loading'}
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((item) => {
           const status = getEnumMeta(CLASS_STATUS_META, item.status)

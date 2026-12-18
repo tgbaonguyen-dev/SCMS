@@ -54,8 +54,11 @@ type NeedsActionSortKey =
   | 'receivedAmount_desc'
   | 'receivedAmount_asc'
   | 'expectedAmount_desc'
+  | 'expectedAmount_asc'
   | 'orderCode_asc'
+  | 'orderCode_desc'
   | 'memberName_asc'
+  | 'memberName_desc'
 
 const NEEDS_ACTION_SORT_OPTIONS: readonly { key: NeedsActionSortKey; label: string }[] = [
   { key: 'createdAt_desc', label: 'Phát sinh: Mới nhất' },
@@ -63,8 +66,11 @@ const NEEDS_ACTION_SORT_OPTIONS: readonly { key: NeedsActionSortKey; label: stri
   { key: 'receivedAmount_desc', label: 'Đã nhận: Cao → Thấp' },
   { key: 'receivedAmount_asc', label: 'Đã nhận: Thấp → Cao' },
   { key: 'expectedAmount_desc', label: 'Phải thu: Cao → Thấp' },
+  { key: 'expectedAmount_asc', label: 'Phải thu: Thấp → Cao' },
   { key: 'orderCode_asc', label: 'Mã đơn: A → Z' },
+  { key: 'orderCode_desc', label: 'Mã đơn: Z → A' },
   { key: 'memberName_asc', label: 'Học viên: A → Z' },
+  { key: 'memberName_desc', label: 'Học viên: Z → A' },
 ]
 
 function resolveSortParams(key: NeedsActionSortKey): {
@@ -80,10 +86,16 @@ function resolveSortParams(key: NeedsActionSortKey): {
       return { sortBy: 'receivedAmount', sortDir: 'asc' }
     case 'expectedAmount_desc':
       return { sortBy: 'expectedAmount', sortDir: 'desc' }
+    case 'expectedAmount_asc':
+      return { sortBy: 'expectedAmount', sortDir: 'asc' }
     case 'orderCode_asc':
       return { sortBy: 'orderCode', sortDir: 'asc' }
+    case 'orderCode_desc':
+      return { sortBy: 'orderCode', sortDir: 'desc' }
     case 'memberName_asc':
       return { sortBy: 'memberName', sortDir: 'asc' }
+    case 'memberName_desc':
+      return { sortBy: 'memberName', sortDir: 'desc' }
     case 'createdAt_desc':
     default:
       return {}
@@ -340,7 +352,7 @@ export function ReceptionNeedsActionPage({
             </span>
           </div>
             }
-            sort={{ value: sortKey, options: NEEDS_ACTION_SORT_OPTIONS, onChange: (key) => { setSortKey(key as NeedsActionSortKey); setPage(1) } }}
+            sort={{ value: sortKey, options: NEEDS_ACTION_SORT_OPTIONS, onChange: (key) => { setSortKey(key as NeedsActionSortKey); setPage(1) }, inHeaders: true }}
             label="Tìm mục đối soát"
             placeholder="Mã đơn, học viên, email, SĐT, lý do"
             maxLength={100}
@@ -373,6 +385,14 @@ export function ReceptionNeedsActionPage({
           <ManagementTable
             label="Hàng đợi đối soát"
             headers={queueHeaders}
+            sort={{ value: sortKey, defaultKey: 'createdAt_desc', onChange: (key) => { setSortKey(key as NeedsActionSortKey); setPage(1) } }}
+            columnSorts={{
+              [codeLabel]: { asc: 'orderCode_asc', desc: 'orderCode_desc' },
+              Ngày: { asc: 'createdAt_asc', desc: 'createdAt_desc', first: 'desc' },
+              'Học viên': { asc: 'memberName_asc', desc: 'memberName_desc' },
+              'Phải thu': { asc: 'expectedAmount_asc', desc: 'expectedAmount_desc', first: 'desc' },
+              'Đã nhận': { asc: 'receivedAmount_asc', desc: 'receivedAmount_desc', first: 'desc' },
+            }}
             tableClassName="pin-code" numericHeaders={['Phải thu', 'Đã nhận', 'Chênh lệch']}
             busy={isLoading}
             footer={

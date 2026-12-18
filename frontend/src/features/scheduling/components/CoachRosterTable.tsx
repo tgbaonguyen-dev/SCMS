@@ -20,7 +20,12 @@ const ROSTER_SORTS = [
   textSort<ClassRosterItem>('name-asc', 'Tên A → Z', (item) => item.memberName),
   textSort<ClassRosterItem>('name-desc', 'Tên Z → A', (item) => item.memberName, 'desc'),
   textSort<ClassRosterItem>('code-asc', 'Mã HV tăng dần', (item) => item.memberCode),
+  textSort<ClassRosterItem>('code-desc', 'Mã HV giảm dần', (item) => item.memberCode, 'desc'),
 ] as const
+const ROSTER_COLUMN_SORTS = {
+  'Mã HV': { asc: 'code-asc', desc: 'code-desc' },
+  'Học viên': { asc: 'name-asc', desc: 'name-desc' },
+}
 
 export function CoachRosterTable({ roster, permissionsKnown, canViewInjury, canViewHealth, onOpenProfile }: {
   roster: ClassRosterItem[]
@@ -45,9 +50,9 @@ export function CoachRosterTable({ roster, permissionsKnown, canViewInjury, canV
   return (
     <div className="flex flex-col gap-2">
       <PaginatedRows rows={roster} searchText={(item) => `${item.memberName} ${item.memberCode ?? ''}`}
-        searchLabel="Tìm học viên trong lớp" searchPlaceholder="Tên hoặc mã học viên" sorts={ROSTER_SORTS}>
+        searchLabel="Tìm học viên trong lớp" searchPlaceholder="Tên hoặc mã học viên" sorts={ROSTER_SORTS} sortInHeaders>
         {(pageRows) => (
-          <ManagementTable label="Học viên đã thanh toán" headers={headers}>
+          <ManagementTable label="Học viên đã thanh toán" headers={headers} columnSorts={ROSTER_COLUMN_SORTS}>
             {pageRows.length ? pageRows.map((item) => {
               const flagged = canViewHealth && item.hasHealthFlag === true
               return (

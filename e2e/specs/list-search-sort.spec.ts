@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { isBackendReady, loginViaUi, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { sortBy, sortHeader, sortHeaderCell, visibleSortControl } from '../helpers/table-sort.ts'
 
-// Every searchable manager and coach list has the same toolbar: search with an icon, filters, a sort select
-// and "Xóa bộ lọc". Sorting covers every record, so the first row changes without paging.
+// Every searchable manager and coach list has the same toolbar: search with an icon, filters and "Xóa bộ lọc".
+// A table sorts by clicking its column headers; a card list (and a phone) keeps the sort dropdown.
 const managerLists: { path: string; search: string; statusGroup?: string; statusSelect?: boolean }[] = [
   { path: '/manager/sports', statusGroup: 'Trạng thái môn học', search: 'Tìm môn học' },
   { path: '/manager/plans', statusGroup: 'Trạng thái gói', search: 'Tìm gói thành viên' },
@@ -23,7 +24,7 @@ test('manager lists share one search and sort toolbar', async ({ page, request }
   for (const list of managerLists) {
     await page.goto(list.path)
     await expect(page.getByRole('searchbox', { name: list.search })).toBeVisible({ timeout: 10000 })
-    await expect(page.getByRole('combobox', { name: 'Sắp xếp' }), list.path).toBeVisible()
+    await expect(visibleSortControl(page), list.path).toBeVisible()
     // Every filter has a visible name. A short status list is a set of buttons, a long one opens as a dropdown.
     if (list.statusGroup) {
       await expect(page.getByText('Trạng thái', { exact: true }).or(page.getByText('Tài khoản', { exact: true })).first(), list.path).toBeVisible()
@@ -54,7 +55,46 @@ test('coach class list searches while typing and can be sorted', async ({ page, 
   await loginViaUi(page, SEEDED_ACCOUNTS.coach)
   await page.goto('/coach/classes')
   await expect(page.getByRole('searchbox', { name: 'Tìm lớp', exact: true })).toBeVisible({ timeout: 10000 })
+  await expect(page.getByRole('combobox', { name: 'Sắp xếp' })).toBeHidden()
+  await sortBy(page, 'Lớp học', 'desc')
+  await expect(sortHeaderCell(page, 'Lớp học')).toHaveAttribute('aria-sort', 'descending')
+})
+
+// Sorting is done on the table itself: the first click sorts a column, the second reverses it, the third returns
+// to the list's default order. The sort dropdown is only kept on a phone, where the header row is cramped.
+test('a list table sorts by clicking its column headers, and a phone keeps the dropdown', async ({ page, request }) => {
+  test.skip(!(await isBackendReady(request)), 'Backend API http://localhost:5012/health/ready is not running')
+  const pageErrors = trackPageErrors(page)
+  await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+  await page.goto('/manager/staff')
+  const email = sortHeaderCell(page, 'Email')
+  await expect(sortHeader(page, 'Email')).toBeVisible({ timeout: 10000 })
+  await expect(page.getByRole('combobox', { name: 'Sắp xếp' })).toBeHidden()
+  // Status and actions are not sortable columns.
+  await expect(sortHeader(page, 'Trạng thái')).toHaveCount(0)
+  await expect(sortHeader(page, 'Thao tác')).toHaveCount(0)
+
+  const rows = page.locator('tbody tr')
+  await expect(email).toHaveAttribute('aria-sort', 'none')
+  await sortHeader(page, 'Email').click()
+  await expect(email).toHaveAttribute('aria-sort', 'ascending')
+  const ascendingFirst = await rows.first().innerText()
+  await sortHeader(page, 'Email').click()
+  await expect(email).toHaveAttribute('aria-sort', 'descending')
+  if (await rows.count() > 1) await expect(rows.first()).not.toHaveText(ascendingFirst)
+  await sortHeader(page, 'Email').click()
+  await expect(email).toHaveAttribute('aria-sort', 'none')
+
+  // Sorting by a column is a filter state that "Xóa bộ lọc" clears.
+  await sortHeader(page, 'Email').click()
+  const clear = page.getByRole('button', { name: 'Xóa bộ lọc' }).first()
+  await expect(clear).toBeEnabled()
+  await clear.click()
+  await expect(email).toHaveAttribute('aria-sort', 'none')
+
+  await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()
+  expect(pageErrors).toEqual([])
 })
 
 // The three schedules (Manager, Coach, Member) share the navigator, the view switch and one search box.
@@ -76,7 +116,7 @@ test('schedules of every role share the same search and list toolbar', async ({ 
     await expect(page.getByRole('searchbox', { name: 'Tìm buổi học trên lịch' }), role.path).toBeVisible()
     await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
     await expect(page.getByRole('searchbox', { name: 'Tìm buổi học', exact: true }), role.path).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Sắp xếp' }), role.path).toBeVisible()
+    await expect(visibleSortControl(page), role.path).toBeVisible()
   }
   expect(pageErrors).toEqual([])
 })

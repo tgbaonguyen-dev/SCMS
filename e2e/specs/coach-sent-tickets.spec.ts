@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { isBackendReady, loginViaUi, SEEDED_ACCOUNTS, trackPageErrors } from '../helpers/auth.ts'
+import { sortHeader } from '../helpers/table-sort.ts'
 
 test.describe('Coach sent support tickets', () => {
   test('coach opens the sent tickets page from the sidebar', async ({ page, request }) => {
@@ -18,7 +19,7 @@ test.describe('Coach sent support tickets', () => {
     expect(searchBox!.y).toBeLessThan(statusBox!.y)
     // A Coach can only file facility-damage tickets, so there is no ticket-type filter.
     await expect(page.getByRole('combobox', { name: 'Lọc theo loại phiếu' })).toHaveCount(0)
-    await expect(page.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()
+    await expect(sortHeader(page, 'Gửi lúc')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Phiếu Đã Gửi' }).or(page.getByRole('button', { name: 'Phiếu Đã Gửi' })).first()).toBeVisible()
     const detail = page.getByRole('button', { name: /^Xem phiếu / })
     await expect(detail.first().or(page.getByText('Bạn chưa gửi phiếu nào.'))).toBeVisible()

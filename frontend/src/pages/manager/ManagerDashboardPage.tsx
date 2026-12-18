@@ -189,11 +189,15 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
             sorts={[
               { key: 'default', label: 'Thứ tự mặc định', compare: () => 0 },
               { key: 'name', label: 'Lớp A → Z', compare: (a, b) => a.name.localeCompare(b.name, 'vi') },
+              { key: 'name-desc', label: 'Lớp Z → A', compare: (a, b) => b.name.localeCompare(a.name, 'vi') },
               { key: 'fill-desc', label: 'Lấp đầy: cao → thấp', compare: (a, b) => b.enrolledCount / b.capacity - a.enrolledCount / a.capacity },
               { key: 'fill-asc', label: 'Lấp đầy: thấp → cao', compare: (a, b) => a.enrolledCount / a.capacity - b.enrolledCount / b.capacity },
-            ]}>
+            ]} sortInHeaders>
             {visible => (
-              <ManagementTable label="Sĩ số các lớp đang mở" headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa · Lấp đầy']}>
+              <ManagementTable label="Sĩ số các lớp đang mở" columnSorts={{
+                'Lớp học': { asc: 'name', desc: 'name-desc' },
+                'Sĩ số / Sức chứa · Lấp đầy': { asc: 'fill-asc', desc: 'fill-desc', first: 'desc' },
+              }} headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa · Lấp đầy']}>
                 {visible.map(item => (
                   <tr key={item.id} className={managementRow}>
                     <td className={managementCell}>

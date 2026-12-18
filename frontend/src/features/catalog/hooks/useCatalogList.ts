@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { DEFAULT_PAGE_SIZE, lastPage, type ManagementResource } from '@/features/management/managementQuery'
 import type { RowSort } from '@/components/management/PaginatedRows'
+import type { ColumnSort, TableSortState } from '@/components/management/tableSort'
 import type { PagedResult } from '@/types/api.types'
 import { normalizeSearch } from '@/utils/normalizeSearch'
 
@@ -16,6 +17,8 @@ const MAX_PAGES = 50
 export interface LocalListOptions<T> {
   searchText: (row: T) => string
   sorts: readonly RowSort<T>[]
+  /** Table header label -> its sort keys. Those headers sort the list; the select then only shows on phones. */
+  columnSorts?: Readonly<Record<string, ColumnSort>>
   /** Filters the server cannot apply: they never refetch, `matches` applies them to the loaded rows. */
   clientKeys?: readonly string[]
   matches?: (row: T, filters: Record<string, string>) => boolean
@@ -111,7 +114,10 @@ export function useCatalogList<T, F extends object>(
     },
     sortKey,
     /** Props for the list toolbar's sort select (local mode only). */
-    toolbarSort: local ? { value: sortKey, options: local.sorts, onChange: setSort } : undefined,
+    toolbarSort: local ? { value: sortKey, options: local.sorts, onChange: setSort, inHeaders: Boolean(local.columnSorts) } : undefined,
+    /** Pass with `columnSorts` to ManagementTable so its headers sort the list (local mode only). */
+    tableSort: local ? { value: sortKey, defaultKey: local.sorts[0]?.key ?? '', onChange: setSort } satisfies TableSortState : undefined,
+    columnSorts: local?.columnSorts,
     isFiltered: JSON.stringify({ ...query, page: 1, pageSize: DEFAULT_PAGE_SIZE }) !== JSON.stringify(initial)
       || (Boolean(local) && sortKey !== (local?.sorts[0]?.key ?? '')),
     setFilter(filter: Partial<F>) {

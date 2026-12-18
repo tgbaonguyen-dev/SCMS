@@ -36,7 +36,7 @@ export function CoachClassesPage({ coachId, onNavigate, onLoggedOut }: {
 <StatusFilter label="Lọc theo trạng thái lớp" value={list.query.status} onChange={(status) => list.setFilter({ status })}
             options={Object.entries(CLASS_STATUS_META).map(([value, meta]) => ({ value, label: meta.label }))} />
           </CatalogFilterBar>
-        <ManagementTable label="Danh sách lớp của tôi" stickyActions headers={columns} busy={list.resource.status === 'loading'}
+        <ManagementTable label="Danh sách lớp của tôi" stickyActions headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={list.resource.status === 'loading'}
           footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
           {list.data?.items.length ? list.data.items.map((item) => {
             const status = getEnumMeta(CLASS_STATUS_META, item.status)

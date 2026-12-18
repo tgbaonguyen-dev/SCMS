@@ -94,9 +94,19 @@ const CLOSURE_LOCAL = {
     dateSort<RoomClosureDto>('end-oldest', 'Kết thúc: sớm nhất', (closure) => closure.endsAt, 'asc'),
     dateSort<RoomClosureDto>('end-newest', 'Kết thúc: muộn nhất', (closure) => closure.endsAt, 'desc'),
     textSort<RoomClosureDto>('type-asc', 'Loại khóa A → Z', (closure) => getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType).label),
+    textSort<RoomClosureDto>('type-desc', 'Loại khóa Z → A', (closure) => getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType).label, 'desc'),
     textSort<RoomClosureDto>('room-asc', 'Phòng A → Z', (closure) => closure.roomName),
+    textSort<RoomClosureDto>('room-desc', 'Phòng Z → A', (closure) => closure.roomName, 'desc'),
     numberSort<RoomClosureDto>('affected-desc', 'Nhiều buổi bị ảnh hưởng nhất', (closure) => closure.pendingAffectedSessionCount, 'desc'),
+    numberSort<RoomClosureDto>('affected-asc', 'Ít buổi bị ảnh hưởng nhất', (closure) => closure.pendingAffectedSessionCount),
   ],
+  columnSorts: {
+    Phòng: { asc: 'room-asc', desc: 'room-desc' },
+    'Loại khóa': { asc: 'type-asc', desc: 'type-desc' },
+    'Bắt đầu': { asc: 'start-oldest', desc: 'start-newest', first: 'desc' as const },
+    'Kết thúc': { asc: 'end-oldest', desc: 'end-newest' },
+    'Buổi bị ảnh hưởng': { asc: 'affected-asc', desc: 'affected-desc', first: 'desc' as const },
+  },
 }
 
 const columns = [
@@ -577,7 +587,7 @@ export function RoomClosuresPage() {
 
       <ManagementTable
         label="Danh sách lịch khóa phòng" stickyActions
-        headers={columns}
+        headers={columns} columnSorts={list.columnSorts} sort={list.tableSort}
         busy={list.resource.status === 'loading'}
         footer={
           <ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={data?.totalCount}

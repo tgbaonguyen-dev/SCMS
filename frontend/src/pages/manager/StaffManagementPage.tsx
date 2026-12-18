@@ -51,9 +51,16 @@ const STAFF_LOCAL = {
     textSort<StaffDirectoryEntry>('name-asc', 'Tên A → Z', (staff) => staff.fullName),
     textSort<StaffDirectoryEntry>('name-desc', 'Tên Z → A', (staff) => staff.fullName, 'desc'),
     textSort<StaffDirectoryEntry>('email-asc', 'Email A → Z', (staff) => staff.email),
+    textSort<StaffDirectoryEntry>('email-desc', 'Email Z → A', (staff) => staff.email, 'desc'),
     textSort<StaffDirectoryEntry>('role-asc', 'Vai trò A → Z', (staff) => STAFF_ROLES[staff.roleCode] ?? staff.roleCode),
+    textSort<StaffDirectoryEntry>('role-desc', 'Vai trò Z → A', (staff) => STAFF_ROLES[staff.roleCode] ?? staff.roleCode, 'desc'),
     dateSort<StaffDirectoryEntry>('newest', 'Mới thêm gần đây', (staff) => staff.createdAt),
   ],
+  columnSorts: {
+    'Họ và tên': { asc: 'name-asc', desc: 'name-desc' },
+    Email: { asc: 'email-asc', desc: 'email-desc' },
+    'Vai trò': { asc: 'role-asc', desc: 'role-desc' },
+  },
 }
 
 export function StaffManagementPage({
@@ -116,7 +123,7 @@ export function StaffManagementPage({
         <StatusFilter label="Trạng thái nhân sự" value={filters.status} onChange={(status) => setFilter({ status })}
           options={accountStatuses.filter(({ value }) => value !== 'PENDING_ACTIVATION')} />
       </ListToolbar>
-      <ManagementTable label="Danh sách nhân sự" stickyActions headers={columns} busy={resource.status === 'loading'}
+      <ManagementTable label="Danh sách nhân sự" stickyActions headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={resource.status === 'loading'}
         footer={<ManagementPagination page={filters.page} pageSize={filters.pageSize} totalCount={data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {data?.items.length ? data.items.map((staff) => (
           <tr key={staff.id} className={managementRow}>

@@ -34,8 +34,16 @@ const SORTS: readonly RowSort<RefundHistoryItemDto>[] = [
   { key: 'newest', label: 'Ngày chuyển: mới nhất', compare: (a, b) => b.transferDate.localeCompare(a.transferDate) || b.id - a.id },
   { key: 'oldest', label: 'Ngày chuyển: cũ nhất', compare: (a, b) => a.transferDate.localeCompare(b.transferDate) || a.id - b.id },
   { key: 'amount-desc', label: 'Số tiền: cao → thấp', compare: (a, b) => b.amount - a.amount },
+  { key: 'amount-asc', label: 'Số tiền: thấp → cao', compare: (a, b) => a.amount - b.amount },
   { key: 'member', label: 'Học viên A → Z', compare: (a, b) => (a.memberName ?? '').localeCompare(b.memberName ?? '', 'vi') },
+  { key: 'member-desc', label: 'Học viên Z → A', compare: (a, b) => (b.memberName ?? '').localeCompare(a.memberName ?? '', 'vi') },
 ]
+
+const COLUMN_SORTS = {
+  'Học viên': { asc: 'member', desc: 'member-desc' },
+  'Số tiền hoàn': { asc: 'amount-asc', desc: 'amount-desc', first: 'desc' as const },
+  'Ngày chuyển tiền': { asc: 'oldest', desc: 'newest', first: 'desc' as const },
+}
 
 const REFUND_FETCH_PAGE_SIZE = 100
 
@@ -163,6 +171,7 @@ export function RefundHistoryPanel({
             rows={items}
             resetKey={`${filters.fromDate}|${filters.toDate}|${filters.sourceType}|${refreshKey}`}
             sorts={SORTS}
+            sortInHeaders
             searchLabel="Tìm khoản hoàn tiền"
             searchPlaceholder="Tìm theo học viên, mã nguồn, mã tham chiếu, ghi chú…"
             searchText={(item) => [
@@ -174,6 +183,7 @@ export function RefundHistoryPanel({
               <ManagementTable
                 label="Danh sách khoản hoàn tiền"
                 headers={HEADERS}
+                columnSorts={COLUMN_SORTS}
                 busy={resource.status === 'loading'}
                 footer={pagination}
               >

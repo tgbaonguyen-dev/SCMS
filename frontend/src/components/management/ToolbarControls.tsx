@@ -32,15 +32,16 @@ export function SearchField({ label, placeholder, value, onChange, testId, maxLe
 }
 
 /** The sort select with a visible "Sắp xếp" label, so it reads as its own control. */
-export function SortControl({ value, options, onChange, label = 'Sắp xếp' }: {
+export function SortControl({ value, options, onChange, label = 'Sắp xếp', className }: {
   /** Accessible name; defaults to the visible "Sắp xếp". */
   label?: string
+  className?: string
   value: string
   options: readonly { key: string; label: string }[]
   onChange: (key: string) => void
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 max-sm:basis-full">
+    <div className={cn('flex min-w-0 items-center gap-2 max-sm:basis-full', className)}>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-text-muted">
         <ArrowUpDown className="size-3.5" aria-hidden="true" />
         Sắp xếp

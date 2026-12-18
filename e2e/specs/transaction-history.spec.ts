@@ -1,6 +1,7 @@
 import { chooseOption } from '../helpers/base-ui-select.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
+import { sortBy } from '../helpers/table-sort.ts'
 
 const history = /\/api\/transactions\?/
 const next = (page: Page) => page.getByTestId('transaction-pages').getByTestId('pagination-next')
@@ -176,7 +177,7 @@ test('member sorts and filters transaction history via real API', async ({ page 
       res.url().includes('sortBy=amount') &&
       res.url().includes('sortDir=desc'),
   )
-  await chooseOption(page.getByRole('combobox', { name: /^Sắp xếp/ }), 'Số tiền: Cao → Thấp')
+  await sortBy(page, 'Số tiền', 'desc')
   const descResponse = await sortedDescRes
   expect(descResponse.status()).toBe(200)
   const descJson = (await descResponse.json()) as { items: Array<{ amount: number }> }
@@ -191,7 +192,7 @@ test('member sorts and filters transaction history via real API', async ({ page 
       res.url().includes('sortBy=date') &&
       res.url().includes('sortDir=asc'),
   )
-  await chooseOption(page.getByRole('combobox', { name: /^Sắp xếp/ }), 'Thanh toán: Cũ nhất')
+  await sortBy(page, 'Ngày thanh toán', 'asc')
   expect((await sortedAscRes).status()).toBe(200)
 
   const resetReq = page.waitForRequest((req) => req.url().includes('/api/transactions'))
@@ -207,7 +208,7 @@ test('member sorts receipts by amount across all pages', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Sao chép mã biên nhận' })).toBeVisible()
 
   const allPagesLoaded = page.waitForResponse((res) => res.url().includes('/api/invoices') && res.status() === 200)
-  await chooseOption(page.getByRole('combobox', { name: 'Sắp xếp biên nhận' }), 'Số tiền: Thấp → Cao')
+  await sortBy(page, 'Số tiền', 'asc')
   await allPagesLoaded
   const rowAmounts = page.getByTestId('receipt-amount')
   await expect(rowAmounts.first()).toBeVisible()

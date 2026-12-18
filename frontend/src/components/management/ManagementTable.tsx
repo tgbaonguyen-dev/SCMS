@@ -1,6 +1,7 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Inbox } from 'lucide-react'
 import { managementRow } from './managementPresentation'
+import { columnDirection, nextColumnSort, useTableSortContext, type ColumnSort, type TableSortState } from './tableSort'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { TableBodySkeleton } from '@/components/ui/Skeleton'
@@ -70,7 +71,12 @@ export function TableActionGroup({
 
 export function ManagementTable({
   label, headers, children, footer, busy, stickyActions = false, numericHeaders, tableClassName, scrollClassName,
+  columnSorts, sort: sortProp,
 }: {
+  /** Header label -> how that column sorts. Those headers become buttons that sort the list. */
+  columnSorts?: Readonly<Record<string, ColumnSort>>
+  /** The sort state of the list. Lists rendered by PaginatedRows get it from there and can leave it out. */
+  sort?: TableSortState
   /** A max-height class (e.g. `max-h-[48dvh]`): the rows scroll inside the table while the header and the footer stay in view. */
   scrollClassName?: string
   label: string
@@ -82,6 +88,8 @@ export function ManagementTable({
   busy?: boolean
   stickyActions?: boolean
 }) {
+  const contextSort = useTableSortContext()
+  const sort = sortProp ?? contextSort
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-border-default bg-bg-table">
       <div className={cn('overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange', scrollClassName && ['overflow-y-auto overscroll-contain', scrollClassName].join(' '))} role="region" aria-label={label} tabIndex={0}>
@@ -101,17 +109,23 @@ export function ManagementTable({
                 const text = typeof header === 'string' ? header : header.label
                 const rightAligned = typeof header === 'object' ? header.align === 'right'
                   : (index === headers.length - 1 && /thao tác/i.test(text)) || Boolean(numericHeaders?.includes(text))
+                const column = sort ? columnSorts?.[text] : undefined
+                const direction = column && sort ? columnDirection(column, sort.value) : null
                 return (
                   <th
                     key={text}
                     scope="col"
+                    aria-sort={column ? (direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none') : undefined}
                     className={cn(
                       'border-b border-border-divider px-3 py-3 font-semibold sm:px-4',
                       rightAligned && 'text-right',
                       typeof header === 'object' && header.className,
                     )}
                   >
-                    {text}
+                    {column && sort ? (
+                      <SortHeaderButton text={text} direction={direction} rightAligned={rightAligned}
+                        onClick={() => sort.onChange(nextColumnSort(column, sort))} />
+                    ) : text}
                   </th>
                 )
               })}
@@ -122,6 +136,28 @@ export function ManagementTable({
       </div>
       {footer}
     </div>
+  )
+}
+
+function SortHeaderButton({ text, direction, rightAligned, onClick }: {
+  text: string
+  direction: 'asc' | 'desc' | null
+  rightAligned: boolean
+  onClick: () => void
+}) {
+  const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ChevronsUpDown
+  return (
+    <button type="button" onClick={onClick}
+      title={direction ? 'Bấm để đổi chiều sắp xếp' : `Sắp xếp theo ${text.toLowerCase()}`}
+      className={cn(
+        'group/sort -mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 font-semibold transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-orange',
+        rightAligned && 'flex-row-reverse',
+        direction ? 'text-text-primary' : 'text-text-secondary',
+      )}>
+      <span>{text}</span>
+      <Icon aria-hidden="true" className={cn('size-3.5 shrink-0',
+        direction ? 'text-brand-orange' : 'text-text-muted opacity-40 group-hover/sort:opacity-100')} />
+    </button>
   )
 }
 

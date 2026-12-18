@@ -19,10 +19,15 @@ export function ClassSessionsTable({ sessions, action }: {
       searchText={(session) => `${session.seqNo} ${session.roomName} ${session.coachName}`} searchLabel="Tìm buổi học"
       sorts={[
         { key: 'seq', label: 'Buổi: tăng dần', compare: (a, b) => a.seqNo - b.seqNo || a.startsAt.localeCompare(b.startsAt) },
+        { key: 'seq-desc', label: 'Buổi: giảm dần', compare: (a, b) => b.seqNo - a.seqNo || b.startsAt.localeCompare(a.startsAt) },
+        { key: 'time-asc', label: 'Thời gian: cũ → mới', compare: (a, b) => a.startsAt.localeCompare(b.startsAt) },
         { key: 'time-desc', label: 'Thời gian: mới → cũ', compare: (a, b) => b.startsAt.localeCompare(a.startsAt) },
-      ]}>
+      ]} sortInHeaders>
       {(pageRows) => (
-        <ManagementTable label="Buổi học của lớp" headers={headers}>
+        <ManagementTable label="Buổi học của lớp" headers={headers} columnSorts={{
+          Buổi: { asc: 'seq', desc: 'seq-desc' },
+          Ngày: { asc: 'time-asc', desc: 'time-desc' },
+        }}>
           {sessions.length ? pageRows.map((session) => {
             const status = getEnumMeta(SESSION_STATUS_META, session.status)
             return (

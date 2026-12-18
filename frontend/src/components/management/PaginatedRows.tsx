@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { cn } from '@/utils/cn'
 import { SearchField, SortControl } from './ToolbarControls'
 import { DEFAULT_PAGE_SIZE, lastPage } from '@/features/management/managementQuery'
+import { TableSortContext } from './tableSort'
 import { normalizeSearch } from '@/utils/normalizeSearch'
 
 export interface RowSort<T> {
@@ -23,6 +24,7 @@ export function PaginatedRows<T>({
   searchLabel = 'Tìm trong bảng',
   searchPlaceholder = 'Tìm kiếm (không cần gõ dấu)…',
   sorts,
+  sortInHeaders = false,
   toolbarExtra,
   toolbarFrame = false,
   extraFiltered = false,
@@ -41,6 +43,8 @@ export function PaginatedRows<T>({
   searchPlaceholder?: string
   /** The first sort is the default. A select appears when there are two or more. */
   sorts?: readonly RowSort<T>[]
+  /** The table headers sort the list (ManagementTable columnSorts), so the select is only shown on phones. */
+  sortInHeaders?: boolean
   /** Extra filters (use ToolbarField) on their own line under the search box and the sort select. */
   toolbarExtra?: ReactNode
   /** Draws the toolbar as the card of ListToolbar. Leave it off when the list already sits inside a card. */
@@ -78,6 +82,9 @@ export function PaginatedRows<T>({
     }} />
   )
 
+  const sortState = useMemo(() => (sorts && sorts.length > 1
+    ? { value: sortKey, defaultKey: sorts[0].key, onChange: setSortKey }
+    : null), [sortKey, sorts])
   const inlineFooter = children.length > 1
   const showSort = Boolean(sorts && sorts.length > 1)
   const hasTools = Boolean(searchText) || showSort
@@ -99,7 +106,8 @@ export function PaginatedRows<T>({
           className={cn('mb-3 flex min-w-0 flex-col gap-3', toolbarFrame && 'rounded-xl border border-border-default bg-bg-card p-3.5 backdrop-blur-md')}>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             {searchText && <SearchField label={searchLabel} placeholder={searchPlaceholder} value={query} onChange={setQuery} />}
-            {showSort && <SortControl value={sortKey} options={sorts!} onChange={setSortKey} />}
+            {showSort && <SortControl value={sortKey} options={sorts!} onChange={setSortKey}
+              className={sortInHeaders ? 'sm:hidden' : undefined} />}
             {!toolbarExtra && meta}
           </div>
           {toolbarExtra && (
@@ -110,7 +118,9 @@ export function PaginatedRows<T>({
           )}
         </form>
       )}
-      {children(rows.slice(offset, offset + pageSize), pagination)}
+      <TableSortContext.Provider value={sortState}>
+        {children(rows.slice(offset, offset + pageSize), pagination)}
+      </TableSortContext.Provider>
       {!inlineFooter && pagination}
     </>
   )

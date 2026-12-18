@@ -182,8 +182,16 @@ const SPORT_LOCAL = {
     textSort<SportDto>('name-asc', 'Tên A → Z', (sport) => sport.name),
     textSort<SportDto>('name-desc', 'Tên Z → A', (sport) => sport.name, 'desc'),
     numberSort<SportDto>('courses-desc', 'Nhiều khóa học nhất', (sport) => sport.courseCount, 'desc'),
+    numberSort<SportDto>('courses-asc', 'Ít khóa học nhất', (sport) => sport.courseCount),
+    dateSort<SportDto>('updated-desc', 'Cập nhật mới nhất', (sport) => sport.updatedAt, 'desc'),
+    dateSort<SportDto>('updated-asc', 'Cập nhật cũ nhất', (sport) => sport.updatedAt, 'asc'),
     dateSort<SportDto>('newest', 'Mới tạo gần đây', (sport) => sport.createdAt),
   ],
+  columnSorts: {
+    'Môn học': { asc: 'name-asc', desc: 'name-desc' },
+    'Khóa học': { asc: 'courses-asc', desc: 'courses-desc', first: 'desc' as const },
+    'Cập nhật': { asc: 'updated-asc', desc: 'updated-desc', first: 'desc' as const },
+  },
 }
 
 export function SportsManagePage() {
@@ -273,7 +281,7 @@ export function SportsManagePage() {
           <Button onClick={() => form.open({})}>Thêm môn học</Button>
         </div>} />
       <CatalogFilterBar label="Tìm môn học" placeholder="Tìm theo tên môn…" searchText={list.searchText}
-          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} isFiltered={list.isFiltered} resultCount={list.data?.totalCount} sort={list.toolbarSort} instant>
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} isFiltered={list.isFiltered} resultCount={list.data?.totalCount} sort={list.toolbarSort && { ...list.toolbarSort, inHeaders: view === 'table' }} instant>
 <StatusFilter label="Trạng thái môn học" value={list.query.status} onChange={(status) => list.setFilter({ status })}
             options={[{ value: 'ACTIVE', label: 'Đang sử dụng' }, { value: 'INACTIVE', label: 'Ngừng sử dụng' }]} />
         </CatalogFilterBar>
@@ -304,7 +312,7 @@ export function SportsManagePage() {
           </div>
         </>
       ) : (
-      <ManagementTable label="Danh sách môn học" headers={columns} busy={list.resource.status === 'loading'}
+      <ManagementTable label="Danh sách môn học" headers={columns} columnSorts={list.columnSorts} sort={list.tableSort} busy={list.resource.status === 'loading'}
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((sport) => (
           <tr key={sport.id} className={managementRow}>

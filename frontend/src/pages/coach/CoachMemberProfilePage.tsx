@@ -1130,9 +1130,9 @@ export function CoachMemberProfilePage({
                   sorts={[
                     { key: 'new', label: 'Ngày đo: mới → cũ', compare: (a, b) => b.measuredOn.localeCompare(a.measuredOn) },
                     { key: 'old', label: 'Ngày đo: cũ → mới', compare: (a, b) => a.measuredOn.localeCompare(b.measuredOn) },
-                  ]}>
+                  ]} sortInHeaders>
                   {(pageRows) => (
-                    <ManagementTable label="Lịch sử đo chỉ số cơ thể" headers={['Ngày đo', 'Cân nặng', 'BMI', 'Mỡ %', 'Eo/Hông', { label: 'Thao tác', align: 'right' }]}>
+                    <ManagementTable label="Lịch sử đo chỉ số cơ thể" columnSorts={{ 'Ngày đo': { asc: 'old', desc: 'new', first: 'desc' } }} headers={['Ngày đo', 'Cân nặng', 'BMI', 'Mỡ %', 'Eo/Hông', { label: 'Thao tác', align: 'right' }]}>
                     {pageRows.map((m) => (
                       <tr key={m.id} className={managementRow}>
                         <td className="whitespace-nowrap px-4 py-3 font-sans tabular-nums text-text-primary">
