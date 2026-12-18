@@ -2,7 +2,7 @@ import { managementRow } from '@/components/management/managementPresentation'
 import { ManagementTable, TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Clock, MapPin, UserRound } from 'lucide-react'
+import { Award, BookOpenCheck, ClipboardCheck, Clock, MapPin, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -76,6 +76,17 @@ export interface SessionTrainingWorkspacePageProps {
 
 type PickerViewMode = 'calendar' | 'quick'
 type AttendanceStatusValue = 'PRESENT' | 'LATE' | 'ABSENT'
+
+type WorkspacePanel = 'attendance' | 'results' | 'messages'
+
+interface ActionCard {
+  panel: WorkspacePanel
+  icon: ReactNode
+  title: string
+  summary: string
+  note?: string
+  action: string
+}
 
 function toVnDateIso(isoInstant?: string | null): string | null {
   if (!isoInstant) return null
@@ -192,6 +203,7 @@ export function SessionTrainingWorkspacePage({
   const todayIso = useMemo(() => todayIsoVn(), [])
   const [pickerView, setPickerView] = useState<PickerViewMode>('quick')
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
+  const [activePanel, setActivePanel] = useState<WorkspacePanel | null>(null)
   const [weekStart, setWeekStart] = useState<string>(() => startOfWeekIso(todayIsoVn()))
   const [calendarClassFilter, setCalendarClassFilter] = useState<string>(initialClassId ?? '')
   const weekEnd = useMemo(() => addDaysIso(weekStart, 6), [weekStart])
@@ -257,6 +269,7 @@ export function SessionTrainingWorkspacePage({
     attendanceRowsRef.current = []
     resultRowsRef.current = []
     setSelectedSessionId(nextSessionId)
+    setActivePanel(null)
     setLoadedSessionId('')
     setLoadFailedSessionId('')
     setAttendanceRows([])
@@ -713,17 +726,17 @@ export function SessionTrainingWorkspacePage({
       ? `${selectedClass.name} · Buổi #${selectedSessionInfo.seqNo}`
       : 'Chi tiết buổi học'
 
-  const stepPanelsNode: ReactNode = (
+  const panels: Record<WorkspacePanel, ReactNode> = {
+    attendance: (
     <>
-
-      {/* STEP 1: ATTENDANCE (C03) */}
+      {/* ATTENDANCE (C03) */}
       {(
         <motion.section
           key="attendance"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
+          className="flex flex-col gap-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
@@ -914,14 +927,18 @@ export function SessionTrainingWorkspacePage({
         </motion.section>
       )}
 
-      {/* STEP 2: SESSION RESULTS (C03 — Completion 1-5 + Dynamic Metrics) */}
+    </>
+    ),
+    results: (
+    <>
+      {/* SESSION RESULTS (C03 — Completion 1-5 + Dynamic Metrics) */}
       {(
         <motion.section
           key="results"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
+          className="flex flex-col gap-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
@@ -1238,14 +1255,18 @@ export function SessionTrainingWorkspacePage({
         </motion.section>
       )}
 
-      {/* STEP 3: MESSAGES & HOMEWORK (C07) */}
+    </>
+    ),
+    messages: (
+    <>
+      {/* MESSAGES & HOMEWORK (C07) */}
       {(
         <motion.section
           key="messages"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
+          className="flex flex-col gap-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
@@ -1316,6 +1337,59 @@ export function SessionTrainingWorkspacePage({
         </motion.section>
       )}
     </>
+    ),
+  }
+
+  const homeworkCount = messages.filter((msg) => msg.isHomework).length
+  const resultsDone = resultRows.filter((r) => r.completionLevel !== null).length
+  const sessionLoading = isLoading || (selectedSessionId !== '' && !datasetReady && !loadFailed)
+  const actionCards: ActionCard[] = [
+    {
+      panel: 'attendance',
+      icon: <ClipboardCheck className="size-5" aria-hidden="true" />,
+      title: 'Điểm danh',
+      summary: sessionLoading ? 'Đang tải…' : loadFailed ? 'Không tải được dữ liệu buổi học' : `${markedRows.length}/${attendanceRows.length} học viên đã điểm danh`,
+      note: lockMessage ?? undefined,
+      action: markedRows.length > 0 && markedRows.length === attendanceRows.length ? 'Xem điểm danh' : 'Điểm danh',
+    },
+    {
+      panel: 'results',
+      icon: <Award className="size-5" aria-hidden="true" />,
+      title: 'Ghi kết quả',
+      summary: sessionLoading ? 'Đang tải…' : loadFailed ? 'Không tải được dữ liệu buổi học' : `${resultsDone}/${resultRows.length} học viên đã có kết quả`,
+      note: dirtyAttendance ? 'Điểm danh chưa lưu. Hãy lưu điểm danh trước.' : undefined,
+      action: 'Ghi kết quả',
+    },
+    {
+      panel: 'messages',
+      icon: <BookOpenCheck className="size-5" aria-hidden="true" />,
+      title: 'Tin nhắn & bài tập về nhà',
+      summary: messages.length === 0 ? 'Chưa có tin nhắn nào cho lớp này' : `${messages.length} tin nhắn, ${homeworkCount} bài tập về nhà`,
+      note: canSendMessage ? undefined : 'Chỉ xem',
+      action: canSendMessage ? 'Xem & gửi' : 'Xem tin nhắn',
+    },
+  ]
+  const actionCardsNode = (
+    <ul aria-label="Việc cần làm trong buổi học" className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {actionCards.map((card) => (
+        <li key={card.panel} className="flex flex-col gap-3 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md">
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10 text-brand-orange">
+              {card.icon}
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2 className="font-sans text-[15px] font-semibold text-text-primary">{card.title}</h2>
+              <p className="font-sans text-[13px] text-text-secondary">{card.summary}</p>
+              {card.note && <p className="font-sans text-[12px] text-status-warning">{card.note}</p>}
+            </div>
+          </div>
+          <Button type="button" variant={card.panel === 'attendance' ? 'primary' : 'secondary'} className="mt-auto"
+            disabled={!selectedSessionInfo} onClick={() => setActivePanel(card.panel)}>
+            {card.action}
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 
   const workspaceContent: ReactNode = (
@@ -1542,13 +1616,22 @@ export function SessionTrainingWorkspacePage({
         </motion.section>
       )}
 
-      {showInlineWorkspace && stepPanelsNode}
+      {showInlineWorkspace && selectedSessionInfo && actionCardsNode}
+
+      {showInlineWorkspace && activePanel && (
+        <ManagementDialog title={sessionDialogTitle} size="wide" onClose={() => setActivePanel(null)}>
+          <div className="flex flex-col gap-4">
+            {errorMsg && <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />}
+            {panels[activePanel]}
+          </div>
+        </ManagementDialog>
+      )}
 
       {!showInlineWorkspace && sessionModalOpen && (
         <ManagementDialog
           title={sessionDialogTitle}
           size="wide"
-          onClose={() => setSessionModalOpen(false)}
+          onClose={() => { setSessionModalOpen(false); setActivePanel(null) }}
         >
           <div className="flex flex-col gap-4">
             {selectedSessionInfo && (
@@ -1571,7 +1654,16 @@ export function SessionTrainingWorkspacePage({
             {errorMsg && (
               <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />
             )}
-            {stepPanelsNode}
+            {activePanel ? (
+              <>
+                <div>
+                  <Button type="button" variant="secondary" onClick={() => setActivePanel(null)}>
+                    ← Quay lại buổi học
+                  </Button>
+                </div>
+                {panels[activePanel]}
+              </>
+            ) : actionCardsNode}
           </div>
         </ManagementDialog>
       )}
