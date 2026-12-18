@@ -1,4 +1,4 @@
-import { chooseOption, expectSelectedText, listOptionNames } from '../helpers/base-ui-select.ts'
+import { chooseOption, expectSelectedText, listOptionNames, selectTrigger } from '../helpers/base-ui-select.ts'
 import { pickDate } from '../helpers/date-picker.ts'
 /**
  * Class creation, class management, center schedule and desk enrollment.
@@ -639,7 +639,10 @@ test.describe('independent scheduling on an owned stack', () => {
     await expect(block).toBeVisible()
     const grid = page.getByRole('group', { name: 'Lịch tuần theo giờ' }).filter({ visible: true })
     await expect(grid.getByTestId('shift-afternoon-' + day).getByRole('note')).toContainText('Bảo trì lọc nước')
-    await page.getByRole('button', { name: 'Theo HLV' }).click()
+    // A coach filter hides room closures, which belong to rooms.
+    const coachFilter = selectTrigger(page, 'Lọc theo Huấn luyện viên')
+    const coaches = (await listOptionNames(coachFilter)).filter(name => !name.startsWith('Tất cả'))
+    await chooseOption(coachFilter, coaches[0])
     await expect(grid).toBeVisible()
     await expect(block).toHaveCount(0)
   })
