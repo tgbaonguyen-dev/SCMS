@@ -1,6 +1,6 @@
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useState } from 'react'
-import { Lock, RotateCcw, Search } from 'lucide-react'
+import { Lock, RotateCcw } from 'lucide-react'
 import { normalizeSearch } from '@/utils/normalizeSearch'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -10,7 +10,8 @@ import {
   ManagementTable,
   ManagementTableState,
 } from '@/components/management/ManagementTable'
-import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { ListToolbar } from '@/components/management/ListToolbar'
+import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { Switch } from '@/components/ui/Switch'
 import {
@@ -211,61 +212,60 @@ export function RbacPermissionsPage({
         />
       )}
 
-      {/* Module segmented tab bar */}
-      <div
-        role="tablist"
-        aria-label="Phân nhóm quyền theo phân hệ"
-        className="flex flex-wrap items-center gap-1 rounded-[8px] border border-border-default bg-bg-card p-1.5 backdrop-blur-md"
-      >
-        {groupNames.map((groupName) => {
-          const isActive = groupName === activeGroup
-          const count = groups.get(groupName)?.length ?? 0
-          const dirty = groupChangeCount(groupName)
-          return (
-            <button
-              key={groupName}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setSelectedGroup(groupName)}
-              className={cn(
-                'inline-flex cursor-pointer items-center gap-2 rounded-[6px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150',
-                isActive
-                  ? 'bg-brand-orange font-semibold text-[#09090b]'
-                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary',
-              )}
-            >
-              <span>{groupName}</span>
-              {count > 0 && (
-                <span
+      <ListToolbar
+        label="Tìm quyền thao tác" placeholder="Tìm quyền (không cần gõ dấu)…" searchText={permQuery} onSearchText={setPermQuery}
+        instant onSubmit={() => undefined} onClear={() => setPermQuery('')}
+        isFiltered={permQuery.trim() !== ''} resultCount={resource.status === 'ready' ? visibleRows.length : undefined}
+        tabs={
+          <div
+            role="tablist"
+            aria-label="Phân nhóm quyền theo phân hệ"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {groupNames.map((groupName) => {
+              const isActive = groupName === activeGroup
+              const count = groups.get(groupName)?.length ?? 0
+              const dirty = groupChangeCount(groupName)
+              return (
+                <button
+                  key={groupName}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSelectedGroup(groupName)}
                   className={cn(
-                    'text-xs tabular-nums',
-                    isActive ? 'text-[#09090b]/70' : 'text-text-muted',
+                    'inline-flex cursor-pointer items-center gap-2 rounded-[6px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150',
+                    isActive
+                      ? 'bg-brand-orange font-semibold text-[#09090b]'
+                      : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary',
                   )}
                 >
-                  {count}
-                </span>
-              )}
-              {dirty > 0 && (
-                <span
-                  aria-label={`${dirty} thay đổi chưa lưu`}
-                  className={cn(
-                    'size-1.5 rounded-full',
-                    isActive ? 'bg-[#09090b]' : 'bg-brand-orange',
+                  <span>{groupName}</span>
+                  {count > 0 && (
+                    <span
+                      className={cn(
+                        'text-xs tabular-nums',
+                        isActive ? 'text-[#09090b]/70' : 'text-text-muted',
+                      )}
+                    >
+                      {count}
+                    </span>
                   )}
-                />
-              )}
-            </button>
-          )
-        })}
-      </div>
-
-      <label className="relative flex min-w-0 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-        <input type="search" aria-label="Tìm quyền thao tác" placeholder="Tìm quyền (không cần gõ dấu)…" maxLength={150}
-          className={`${managementControl} w-full pl-9`} value={permQuery}
-          onChange={(event) => setPermQuery(event.target.value)} />
-      </label>
+                  {dirty > 0 && (
+                    <span
+                      aria-label={`${dirty} thay đổi chưa lưu`}
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        isActive ? 'bg-[#09090b]' : 'bg-brand-orange',
+                      )}
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        }
+      />
       <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
         {visibleRows.length ? (
           visibleRows.map((row) => {
