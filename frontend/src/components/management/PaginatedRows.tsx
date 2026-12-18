@@ -17,6 +17,7 @@ export function PaginatedRows<T>({
   rows: sourceRows,
   resetKey,
   fixedPageSize,
+  paginate = true,
   onPageChange,
   searchText,
   searchLabel = 'Tìm trong bảng',
@@ -31,6 +32,8 @@ export function PaginatedRows<T>({
   rows: readonly T[]
   resetKey?: string | number
   fixedPageSize?: number
+  /** False shows every row on one page with no pagination; use it when the table scrolls inside a dialog. */
+  paginate?: boolean
   onPageChange?: () => void
   /** Text a row is searched by. Matching ignores case and Vietnamese diacritics. Enables the search box. */
   searchText?: (row: T) => string
@@ -52,7 +55,7 @@ export function PaginatedRows<T>({
   const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
   const [sortKey, setSortKey] = useState(sorts?.[0]?.key ?? '')
-  const pageSize = fixedPageSize ?? DEFAULT_PAGE_SIZE
+  const pageSize = paginate ? (fixedPageSize ?? DEFAULT_PAGE_SIZE) : Number.MAX_SAFE_INTEGER
   const viewKey = `${resetKey ?? ''}|${query}|${sortKey}`
   const [previousKey, setPreviousKey] = useState(viewKey)
   const changed = previousKey !== viewKey
@@ -68,7 +71,7 @@ export function PaginatedRows<T>({
   if (changed) setPreviousKey(viewKey)
   if (current !== page) setPage(current)
   const offset = (current - 1) * pageSize
-  const pagination = rows.length > 0 && (
+  const pagination = paginate && rows.length > 0 && (
     <ManagementPagination page={current} pageSize={pageSize} totalCount={rows.length} onPage={(nextPage) => {
       setPage(nextPage)
       onPageChange?.()
