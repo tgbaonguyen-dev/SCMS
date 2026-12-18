@@ -123,7 +123,7 @@ export function ManagementTable({
                     )}
                   >
                     {column && sort ? (
-                      <SortHeaderButton text={text} direction={direction} rightAligned={rightAligned}
+                      <SortHeaderButton text={text} direction={direction}
                         onClick={() => sort.onChange(nextColumnSort(column, sort))} />
                     ) : text}
                   </th>
@@ -139,10 +139,9 @@ export function ManagementTable({
   )
 }
 
-function SortHeaderButton({ text, direction, rightAligned, onClick }: {
+function SortHeaderButton({ text, direction, onClick }: {
   text: string
   direction: 'asc' | 'desc' | null
-  rightAligned: boolean
   onClick: () => void
 }) {
   const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ChevronsUpDown
@@ -150,8 +149,7 @@ function SortHeaderButton({ text, direction, rightAligned, onClick }: {
     <button type="button" onClick={onClick}
       title={direction ? 'Bấm để đổi chiều sắp xếp' : `Sắp xếp theo ${text.toLowerCase()}`}
       className={cn(
-        'group/sort -mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 font-semibold transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-orange',
-        rightAligned && 'flex-row-reverse',
+        'group/sort -mx-1 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 font-semibold transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-orange',
         direction ? 'text-text-primary' : 'text-text-secondary',
       )}>
       <span>{text}</span>
