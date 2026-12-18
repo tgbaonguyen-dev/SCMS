@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { ManagementFilters, ManagementHeading } from '@/components/management/ManagementTable'
+import { ManagementHeading } from '@/components/management/ManagementTable'
+import { CalendarViewSwitch } from '@/features/scheduling/components/CalendarViewSwitch'
 import { Select } from '@/components/ui/Select'
 import { TableCardSkeleton } from '@/components/ui/Skeleton'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
@@ -101,15 +102,20 @@ export function CenterSchedulePage() {
         aria-label="Điều hướng và bộ lọc lịch"
         className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md"
       >
-        <CalendarNavigator unit="Tuần" title={`${formatDateVn(weekStart)} – ${formatDateVn(weekEnd)}`}
-          onPrevious={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}
-          onNext={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}
-          onCurrent={() => show(() => setWeekStart(startOfWeekIso(today)))}
-          onJump={(date) => show(() => setWeekStart(startOfWeekIso(date)))} />
-        <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-3">
-          <ManagementFilters<Layout> label="Dạng hiển thị" value={layout} onChange={setLayout}
+        {layout === 'calendar' && (
+          <CalendarSearchBox value={query} onChange={setQuery} matched={visibleSessions?.length} total={sessions?.length} />
+        )}
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${layout === 'calendar' ? 'border-t border-white/[0.06] pt-3' : ''}`}>
+          <CalendarViewSwitch<Layout> label="Dạng hiển thị" value={layout} onChange={setLayout}
             options={[{ value: 'calendar', label: 'Lịch tuần' }, { value: 'list', label: 'Danh sách' }]} />
-          <ManagementFilters<View> label="Chế độ xem lịch" value={view}
+          <CalendarNavigator unit="Tuần" title={`${formatDateVn(weekStart)} – ${formatDateVn(weekEnd)}`}
+            onPrevious={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}
+            onNext={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}
+            onCurrent={() => show(() => setWeekStart(startOfWeekIso(today)))}
+            onJump={(date) => show(() => setWeekStart(startOfWeekIso(date)))} />
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-3">
+          <CalendarViewSwitch<View> label="Chế độ xem lịch" value={view}
             onChange={(next) => show(() => { setView(next); setResourceId('') })}
             options={[{ value: 'room', label: 'Theo phòng' }, { value: 'coach', label: 'Theo HLV' }]} />
           <Select
@@ -123,9 +129,6 @@ export function CenterSchedulePage() {
               : coachList?.map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
           </Select>
         </div>
-        {layout === 'calendar' && (
-          <CalendarSearchBox value={query} onChange={setQuery} matched={visibleSessions?.length} total={sessions?.length} />
-        )}
       </section>
       {filterError && (
         <InlineBanner variant="warning" title="Chưa tải được bộ lọc" description={filterError}

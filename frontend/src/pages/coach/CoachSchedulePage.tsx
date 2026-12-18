@@ -2,7 +2,7 @@ import { HolidayNotice } from '@/features/scheduling/components/HolidayNotice'
 import { useCallback, useState } from 'react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { ManagementFilters } from '@/components/management/ManagementTable'
+import { CalendarViewSwitch } from '@/features/scheduling/components/CalendarViewSwitch'
 import { Button } from '@/components/ui/Button'
 import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
@@ -93,19 +93,19 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
               aria-label="Điều hướng và chế độ xem lịch"
               className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md"
             >
-              <CalendarNavigator unit={view === 'month' ? 'Tháng' : 'Tuần'}
-                title={view === 'month'
-                  ? `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`
-                  : `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`}
-                onPrevious={() => step(-1)} onNext={() => step(1)}
-                onCurrent={() => setAnchor(today)} onJump={setAnchor} />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
-                <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
-                  options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }, { value: 'list', label: 'Danh sách' }]} />
-              </div>
               {view !== 'list' && (
                 <CalendarSearchBox value={query} onChange={setQuery} matched={matching?.length} total={inPeriod?.length} />
               )}
+              <div className={`flex flex-wrap items-center justify-between gap-3 ${view !== 'list' ? 'border-t border-white/[0.06] pt-3' : ''}`}>
+                <CalendarViewSwitch<View> label="Chế độ xem lịch" value={view} onChange={setView}
+                  options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }, { value: 'list', label: 'Danh sách' }]} />
+                <CalendarNavigator unit={view === 'month' ? 'Tháng' : 'Tuần'}
+                  title={view === 'month'
+                    ? `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`
+                    : `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`}
+                  onPrevious={() => step(-1)} onNext={() => step(1)}
+                  onCurrent={() => setAnchor(today)} onJump={setAnchor} />
+              </div>
             </section>
             {resource.status === 'loading' && (
               <div

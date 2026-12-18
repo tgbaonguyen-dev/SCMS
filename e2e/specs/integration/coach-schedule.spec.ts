@@ -33,7 +33,6 @@ async function openSchedule(page: Page) {
 
 async function jumpTo(page: Page, date: string) {
   await page.getByLabel('Đi tới ngày').fill(date)
-  await page.getByRole('button', { name: 'Đi tới', exact: true }).click()
 }
 
 const period = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })

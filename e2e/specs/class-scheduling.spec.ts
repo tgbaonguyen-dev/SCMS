@@ -106,7 +106,6 @@ async function fillClassForm(page: Page, input: { name: string; size: string; st
 /** Opens the week that contains the session and returns the card of that class. */
 async function showWeek(page: Page, session: Session, className: string) {
   await page.getByLabel('Đi tới ngày').fill(displayDate(vnDate(session.startsAt)))
-  await page.getByRole('button', { name: 'Đi tới' }).click()
   const card = page.getByTestId('session-' + session.id).filter({ visible: true })
   await expect(card).toHaveAccessibleName(new RegExp(className))
   await expect(card).toBeVisible()
@@ -197,7 +196,6 @@ test.describe('class scheduling: reads and intercepted responses', () => {
 
     const open = async (session: typeof first) => {
       await page.getByLabel('Đi tới ngày').fill(displayDate(vnDate(session.startsAt)))
-      await page.getByRole('button', { name: 'Đi tới' }).click()
       const card = page.getByTestId('session-' + session.id).filter({ visible: true })
       await card.focus()
       await page.keyboard.press('Enter')
@@ -637,7 +635,6 @@ test.describe('independent scheduling on an owned stack', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/schedule')
     await page.getByLabel('Đi tới ngày').fill(displayDate(day))
-    await page.getByRole('button', { name: 'Đi tới' }).click()
     const block = page.getByRole('note', { name: new RegExp(`Khóa phòng .*13:00–15:00 · Bảo trì lọc nước ${RUN}`) })
     await expect(block).toBeVisible()
     const grid = page.getByRole('group', { name: 'Lịch tuần theo giờ' }).filter({ visible: true })
@@ -663,7 +660,6 @@ test.describe('independent scheduling on an owned stack', () => {
     const openWeek = async () => {
       await page.goto('/manager/schedule')
       await page.getByLabel('Đi tới ngày').fill(displayDate(day))
-      await page.getByRole('button', { name: 'Đi tới' }).click()
     }
     await loginCached(page, SEEDED_ACCOUNTS.manager)
 

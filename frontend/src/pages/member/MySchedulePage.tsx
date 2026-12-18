@@ -1,4 +1,4 @@
-import { ManagementFilters } from '@/components/management/ManagementTable'
+import { CalendarViewSwitch } from '@/features/scheduling/components/CalendarViewSwitch'
 import { Select } from '@/components/ui/Select'
 import { CalendarSearchBox } from '@/features/scheduling/components/CalendarSearchBox'
 import { matchesSearch } from '@/features/scheduling/utils/matchesSearch'
@@ -461,31 +461,12 @@ export function MySchedulePage({
         aria-label="Điều hướng và chế độ xem lịch"
         className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md"
       >
-        {viewMode === 'day' && (
-          <CalendarNavigator unit="Ngày" currentLabel="Hôm nay"
-            title={`${formatWeekdayVn(selectedDateIso)}, ${formatDateVn(selectedDateIso)}`}
-            onPrevious={() => setSelectedDateIso((prev) => addDaysIso(prev, -1))}
-            onNext={() => setSelectedDateIso((prev) => addDaysIso(prev, 1))}
-            onCurrent={() => setSelectedDateIso(todayVnIso)} onJump={setSelectedDateIso} />
+        {(viewMode === 'day' || viewMode === 'week' || viewMode === 'month') && (
+          <CalendarSearchBox value={calendarQuery} onChange={setCalendarQuery}
+            matched={searchedSessions.length} total={sessions.length} />
         )}
-        {viewMode === 'week' && (
-          <CalendarNavigator unit="Tuần"
-            title={`${formatDateVn(weekStartIso)} – ${formatDateVn(weekEndIso)}`}
-            onPrevious={() => setSelectedDateIso((prev) => addDaysIso(prev, -7))}
-            onNext={() => setSelectedDateIso((prev) => addDaysIso(prev, 7))}
-            onCurrent={() => setSelectedDateIso(todayVnIso)} onJump={setSelectedDateIso} />
-        )}
-        {viewMode === 'month' && (
-          <CalendarNavigator unit="Tháng" title={`Tháng ${monthIso.slice(5, 7)}/${monthIso.slice(0, 4)}`}
-            onPrevious={() => setSelectedDateIso((prev) => addMonthsIso(prev, -1))}
-            onNext={() => setSelectedDateIso((prev) => addMonthsIso(prev, 1))}
-            onCurrent={() => setSelectedDateIso(todayVnIso)} onJump={setSelectedDateIso} />
-        )}
-        {viewMode === 'pending' && (
-          <h2 className="text-sm font-semibold text-text-secondary">Đơn chờ thanh toán</h2>
-        )}
-        <div className={`flex flex-wrap items-center justify-between gap-3 ${viewMode === 'pending' ? '' : 'border-t border-white/[0.06] pt-3'}`}>
-          <ManagementFilters<MemberScheduleViewMode> label="Chế độ xem lịch" value={viewMode} onChange={setViewMode}
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${viewMode === 'day' || viewMode === 'week' || viewMode === 'month' ? 'border-t border-white/[0.06] pt-3' : ''}`}>
+          <CalendarViewSwitch<MemberScheduleViewMode> label="Chế độ xem lịch" value={viewMode} onChange={setViewMode}
             options={[
               { value: 'day', label: 'Ngày' },
               { value: 'week', label: 'Tuần' },
@@ -493,16 +474,35 @@ export function MySchedulePage({
               { value: 'list', label: 'Danh sách' },
               { value: 'pending', label: `Đơn chờ thanh toán${pendingOrders.length > 0 ? ` (${pendingOrders.length})` : ''}` },
             ]} />
+          {viewMode === 'day' && (
+            <CalendarNavigator unit="Ngày" currentLabel="Hôm nay"
+              title={`${formatWeekdayVn(selectedDateIso)}, ${formatDateVn(selectedDateIso)}`}
+              onPrevious={() => setSelectedDateIso((prev) => addDaysIso(prev, -1))}
+              onNext={() => setSelectedDateIso((prev) => addDaysIso(prev, 1))}
+              onCurrent={() => setSelectedDateIso(todayVnIso)} onJump={setSelectedDateIso} />
+          )}
+          {viewMode === 'week' && (
+            <CalendarNavigator unit="Tuần"
+              title={`${formatDateVn(weekStartIso)} – ${formatDateVn(weekEndIso)}`}
+              onPrevious={() => setSelectedDateIso((prev) => addDaysIso(prev, -7))}
+              onNext={() => setSelectedDateIso((prev) => addDaysIso(prev, 7))}
+              onCurrent={() => setSelectedDateIso(todayVnIso)} onJump={setSelectedDateIso} />
+          )}
+          {viewMode === 'month' && (
+            <CalendarNavigator unit="Tháng" title={`Tháng ${monthIso.slice(5, 7)}/${monthIso.slice(0, 4)}`}
+              onPrevious={() => setSelectedDateIso((prev) => addMonthsIso(prev, -1))}
+              onNext={() => setSelectedDateIso((prev) => addMonthsIso(prev, 1))}
+              onCurrent={() => setSelectedDateIso(todayVnIso)} onJump={setSelectedDateIso} />
+          )}
+          {viewMode === 'pending' && (
+            <h2 className="text-sm font-semibold text-text-secondary">Đơn chờ thanh toán</h2>
+          )}
           {viewMode === 'list' && (
             <p className="whitespace-nowrap text-sm font-semibold tabular-nums text-text-secondary">
               Toàn bộ lịch học ({allSortedSessions.length} buổi)
             </p>
           )}
         </div>
-        {(viewMode === 'day' || viewMode === 'week' || viewMode === 'month') && (
-          <CalendarSearchBox value={calendarQuery} onChange={setCalendarQuery}
-            matched={searchedSessions.length} total={sessions.length} />
-        )}
       </section>
 
       {/* Main Tab Area */}
