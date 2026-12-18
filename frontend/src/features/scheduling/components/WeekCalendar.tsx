@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react'
 import { StatusDot, type StatusDotTone } from '@/components/domain/StatusDot'
 import type { CalendarTheme } from '@/features/scheduling/utils/sportTheme'
 import { cn } from '@/utils/cn'
@@ -29,6 +30,7 @@ interface ShiftDefinition {
   id: 'morning' | 'afternoon' | 'evening'
   name: string
   range: string
+  icon: LucideIcon
   matches: (startMinutes: number) => boolean
 }
 
@@ -36,18 +38,21 @@ const SHIFTS: readonly ShiftDefinition[] = [
   {
     id: 'morning',
     name: 'Sáng',
+    icon: Sunrise,
     range: 'Trước 12:00',
     matches: (m) => m < 12 * 60,
   },
   {
     id: 'afternoon',
     name: 'Chiều',
+    icon: Sun,
     range: '12:00–17:30',
     matches: (m) => m >= 12 * 60 && m < 17 * 60 + 30,
   },
   {
     id: 'evening',
     name: 'Tối',
+    icon: Moon,
     range: 'Từ 17:30',
     matches: (m) => m >= 17 * 60 + 30,
   },
@@ -77,37 +82,35 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
       <span
         aria-hidden="true"
         className={cn(
-          'absolute bottom-2 left-1.5 top-2 w-[3px] rounded-full transition-opacity',
+          'absolute bottom-0 left-0 top-0 w-1 rounded-l-lg transition-opacity',
           entry.theme.bar,
           entry.cancelled && 'opacity-50',
         )}
       />
-      <div className="flex items-center justify-between gap-1.5 pl-2.5">
-        <span
-          className={cn(
-            'font-sans text-xs font-medium tabular-nums leading-normal',
-            entry.selected ? 'text-brand-orange' : 'text-text-secondary',
-          )}
-        >
-          {timeRange}
-        </span>
-      </div>
       <span
         className={cn(
-          'mt-1 block pl-2.5 font-sans font-semibold leading-snug text-text-primary',
-          compact ? 'line-clamp-2 text-[12px]' : 'text-[13px]',
+          'font-sans text-xs font-semibold tabular-nums leading-normal',
+          entry.selected ? 'text-brand-orange' : entry.theme.metaText,
+        )}
+      >
+        {timeRange}
+      </span>
+      <span
+        className={cn(
+          'mt-1 block font-sans font-semibold leading-snug text-text-primary',
+          compact ? 'line-clamp-2 text-[13px]' : 'text-[14px]',
           entry.cancelled && 'line-through text-text-secondary',
         )}
       >
         {entry.title}
       </span>
       {roomMeta && (
-        <span className="mt-0.5 block break-words pl-2.5 font-sans text-xs text-text-muted">
+        <span title={roomMeta} className="mt-1 line-clamp-2 break-words font-sans text-xs text-text-secondary">
           {roomMeta}
         </span>
       )}
       {entry.note && (
-        <span className="mt-0.5 block break-words pl-2.5 font-sans text-xs text-text-muted/80">
+        <span title={entry.note} className="line-clamp-2 break-words font-sans text-xs text-text-muted">
           {entry.note}
         </span>
       )}
@@ -116,16 +119,17 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
           tone={entry.status.tone}
           label={entry.status.label}
           textClassName="min-w-0 break-words text-xs"
-          className="mt-1 max-w-full whitespace-normal pl-2.5 text-xs"
+          className="mt-1.5 max-w-full whitespace-normal text-xs"
         />
       )}
     </>
   )
 
   const cardClass = cn(
-    'group relative flex w-full flex-col rounded-md border border-border-default bg-bg-card px-2.5 py-2 text-left transition-colors duration-150',
-    entry.cancelled && 'opacity-55',
-    entry.selected && 'border-brand-orange bg-[#1c1a18]',
+    'group relative flex w-full flex-col overflow-hidden rounded-lg border py-2 pl-3.5 pr-2.5 text-left shadow-sm transition-[border-color,background-color,box-shadow] duration-150',
+    entry.cancelled ? 'border-dashed border-status-danger/40 bg-status-danger/[0.06] opacity-70' : 'border-white/[0.08]',
+    !entry.cancelled && entry.theme.bg,
+    entry.selected && 'border-brand-orange ring-1 ring-brand-orange',
   )
 
   if (entry.onSelect) {
@@ -138,7 +142,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
         onClick={entry.onSelect}
         className={cn(
           cardClass,
-          'cursor-pointer hover:border-white/[0.2] hover:bg-[#1b1e2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange',
+          'cursor-pointer hover:border-white/[0.28] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange',
         )}
       >
         {inner}
@@ -208,7 +212,7 @@ export function WeekCalendar({
         className="hidden overflow-hidden rounded-xl border border-border-default bg-bg-card shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40 lg:block"
       >
         {/* Day Column Headers */}
-        <div className="grid grid-cols-[88px_repeat(7,minmax(0,1fr))] border-b border-white/[0.08] bg-bg-table-head">
+        <div className="grid grid-cols-[96px_repeat(7,minmax(0,1fr))] border-b border-white/[0.08] bg-bg-table-head">
           <div aria-hidden="true" className="border-r border-white/[0.06]" />
 
           {days.map((day) => (
@@ -216,7 +220,7 @@ export function WeekCalendar({
               key={day.iso}
               className={cn(
                 'flex flex-col items-center justify-center gap-1 border-r border-white/[0.06] px-2 py-3 last:border-r-0',
-                day.isToday && 'bg-brand-orange/[0.06]',
+                day.isToday && 'bg-brand-orange/[0.08] shadow-[inset_0_2px_0_0_var(--color-brand-orange)]',
               )}
             >
               <span
@@ -249,14 +253,15 @@ export function WeekCalendar({
           {shiftRows.map(({ shift, byDay }) => (
             <div
               key={shift.id}
-              className="grid min-h-[112px] grid-cols-[88px_repeat(7,minmax(0,1fr))]"
+              className="grid min-h-[120px] grid-cols-[96px_repeat(7,minmax(0,1fr))]"
             >
-              {/* Clean typographic shift label */}
-              <div className="flex flex-col justify-start border-r border-white/[0.06] bg-[#111218]/60 px-3 py-3">
-                <span className="font-sans text-[12px] font-medium text-text-secondary">
+              {/* Shift label */}
+              <div className="flex flex-col justify-start gap-0.5 border-r border-white/[0.06] bg-[#111218]/60 px-3 py-3">
+                <span className="inline-flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text-primary">
+                  <shift.icon className="size-3.5 text-text-muted" aria-hidden="true" />
                   {shift.name}
                 </span>
-                <span className="mt-0.5 font-sans text-xs tabular-nums text-text-muted/65">
+                <span className="font-sans text-xs tabular-nums text-text-muted">
                   {shift.range}
                 </span>
               </div>
@@ -269,8 +274,8 @@ export function WeekCalendar({
                     key={`${shift.id}-${day.iso}`}
                     data-testid={`shift-${shift.id}-${day.iso}`}
                     className={cn(
-                      'flex flex-col gap-2 border-r border-white/[0.05] p-2 last:border-r-0',
-                      day.isToday && 'bg-brand-orange/[0.025]',
+                      'flex flex-col gap-2 border-r border-white/[0.05] p-2 transition-colors last:border-r-0',
+                      day.isToday && 'bg-brand-orange/[0.04]',
                     )}
                   >
                     {cellEntries.map((entry) => (
