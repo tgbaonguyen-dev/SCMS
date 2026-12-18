@@ -383,9 +383,9 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
               {ENTITY_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </Select>
           </ToolbarField>
-          <ToolbarField label="Mã đối tượng">
+          <ToolbarField label="Mã đối tượng" className="grow-[3] basis-[16rem]">
             <input type="text" aria-label="Mã đối tượng" placeholder="VD: DH00000845…" value={entityId}
-              onChange={(e) => { setEntityId(e.target.value); setPage(1) }} className={`${managementControl} w-44`} />
+              onChange={(e) => { setEntityId(e.target.value); setPage(1) }} className={`${managementControl} w-full`} />
           </ToolbarField>
           <ToolbarField label="Nhóm thao tác">
             <Select aria-label="Nhóm thao tác" value={actionGroup} className={managementControl}
