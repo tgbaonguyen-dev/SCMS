@@ -69,8 +69,10 @@ export function TableActionGroup({
 }
 
 export function ManagementTable({
-  label, headers, children, footer, busy, stickyActions = false, numericHeaders, tableClassName,
+  label, headers, children, footer, busy, stickyActions = false, numericHeaders, tableClassName, scrollClassName,
 }: {
+  /** A max-height class (e.g. `max-h-[48dvh]`): the rows scroll inside the table while the header and the footer stay in view. */
+  scrollClassName?: string
   label: string
   numericHeaders?: readonly string[]
   tableClassName?: string
@@ -82,10 +84,11 @@ export function ManagementTable({
 }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-border-default bg-bg-table">
-      <div className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange" role="region" aria-label={label} tabIndex={0}>
+      <div className={cn('overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange', scrollClassName && ['overflow-y-auto overscroll-contain', scrollClassName].join(' '))} role="region" aria-label={label} tabIndex={0}>
         <table aria-busy={busy} className={cn(
           'w-full border-separate border-spacing-0 text-left text-sm leading-normal',
           tableClassName,
+          scrollClassName && '[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-bg-table-head',
           stickyActions && [
             '[&_tr>:last-child:not([colspan])]:sticky [&_tr>:last-child:not([colspan])]:right-0',
             '[&_thead_th:last-child]:bg-bg-table-head [&_tbody_td:last-child:not([colspan])]:bg-bg-table',

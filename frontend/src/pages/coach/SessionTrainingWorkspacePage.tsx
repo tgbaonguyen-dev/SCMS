@@ -789,7 +789,7 @@ export function SessionTrainingWorkspacePage({
                   </Button>
                 )}
               </div>
-              <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
+              <div>
                 <PaginatedRows key={selectedSessionId} rows={attendanceRows}
                   searchText={(row) => `${row.memberName} ${row.memberCode}`} searchLabel="Tìm học viên điểm danh"
                   sorts={[
@@ -797,7 +797,7 @@ export function SessionTrainingWorkspacePage({
                     { key: 'code', label: 'Mã học viên', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
                   ]}>
                   {(pageRows) => (
-                    <ManagementTable label="Điểm danh học viên" headers={['Học viên', 'Mã HV', 'Trạng thái điểm danh', { label: 'Thao tác', align: 'right' }]}>
+                    <ManagementTable label="Điểm danh học viên" scrollClassName="max-h-[44dvh]" headers={['Học viên', 'Mã HV', 'Trạng thái điểm danh', { label: 'Thao tác', align: 'right' }]}>
                     {pageRows.map((row) => (
                       <tr key={row.memberId} className={managementRow}>
                         <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">{row.memberName}</td>
