@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 
-export type CoachNavId = 'reports' | 'schedule' | 'classes' | 'sessions' | 'plans' | 'member-profile' | 'ai' | 'support' | 'password'
+export type CoachNavId = 'reports' | 'schedule' | 'classes' | 'sessions' | 'plans' | 'member-profile' | 'support' | 'password'
 
 export interface CoachPortalLayoutProps {
   activeNav: CoachNavId

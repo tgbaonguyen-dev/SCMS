@@ -16,7 +16,6 @@
 export const SHARED_SPECS = {
   readOnly: [
     'coach-sent-tickets.spec.ts',
-    'coach-ai-flow-steps.spec.ts',
     'coach-plan-detail.spec.ts',
   'manager-classes-table.spec.ts',
   'coach-session-single-page.spec.ts',
@@ -62,7 +61,6 @@ export const SHARED_SPECS = {
     'reception-r10-r01.spec.ts',
     'refund-workflows.spec.ts',
     'reporting-rbac.spec.ts',
-    'settings-bool-switch.spec.ts',
     'settings-missing-refund-key.spec.ts',
     'staff-reception-acceptance.spec.ts',
     'upload-reopen-lazy.spec.ts',

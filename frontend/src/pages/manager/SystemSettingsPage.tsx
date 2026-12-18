@@ -126,6 +126,8 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     const map = new Map<string, SystemSettingItemDto[]>()
     for (const item of settings) {
       if (item.key === 'center.opening_hours') continue
+      // The AI recommendation feature is not offered, so its limits are not shown for editing.
+      if (item.key.startsWith('ai.')) continue
       // The refund-deadline row is seeded with the raw group code POLICY; show it with the other policy hours.
       const groupName = item.groupName === 'POLICY' ? 'Giờ quy định' : item.groupName
       const existing = map.get(groupName) ?? []

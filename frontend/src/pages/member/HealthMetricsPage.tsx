@@ -1154,11 +1154,11 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   ))}
                 </div>
 
-                {/* Group 4: Vitals (never sent to AI — FR-5.7) */}
+                {/* Group 4: Vitals */}
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                   <div className="flex flex-col gap-1">
                     <label htmlFor="bm-hr" className="font-sans text-[12px] font-medium text-text-secondary">
-                      Nhịp tim nghỉ (bpm · không gửi AI)
+                      Nhịp tim nghỉ (bpm)
                     </label>
                     <input
                       id="bm-hr"

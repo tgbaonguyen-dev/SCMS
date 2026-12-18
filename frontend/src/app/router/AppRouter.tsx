@@ -33,11 +33,6 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 )
-const CoachAiRecommendationPage = lazy(() =>
-  import('@/pages/coach/CoachAiRecommendationPage').then((m) => ({
-    default: m.CoachAiRecommendationPage,
-  })),
-)
 const CoachClassDetailPage = lazy(() =>
   import('@/pages/coach/CoachClassDetailPage').then((m) => ({ default: m.CoachClassDetailPage })),
 )
@@ -347,7 +342,6 @@ export function AppRouter() {
       [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên | SCMS',
-      [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI | SCMS',
       [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
       [ROUTES.RECEPTION.COUNTER]: routeState.register === '1' ? 'Kinetra — Đăng ký học viên mới | SCMS' : 'Kinetra — Tìm học viên | SCMS',
@@ -733,7 +727,6 @@ export function AppRouter() {
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
     case ROUTES.COACH.MEMBER_PROFILE:
-    case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
       const staffRoute = internalRoutes.find((route) => route.path === routePath)
       if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
@@ -800,7 +793,6 @@ export function AppRouter() {
         content = (
           <CoachTrainingPlansPage
             initialClassId={routeState.classId}
-            highlightPlanId={routeState.highlightPlanId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -810,14 +802,6 @@ export function AppRouter() {
           <CoachMemberProfilePage
             initialClassId={routeState.classId}
             initialMemberId={routeState.memberId}
-            onNavigate={navigate}
-            onLoggedOut={handleLoggedOut}
-          />
-        )
-      } else if (pathname === ROUTES.COACH.AI_RECOMMENDATIONS) {
-        content = (
-          <CoachAiRecommendationPage
-            initialClassId={routeState.classId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />

@@ -1,7 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { setSystemSetting } from '../../helpers/integration/db.ts'
 import { resetSessions } from '../../helpers/integration/session-state.ts'
-import { createRecommendation } from '../../helpers/integration/ai.ts'
 import {
   E2E_API_BASE_URL,
   getApiToken,
@@ -11,8 +10,7 @@ import {
 } from '../../helpers/auth.ts'
 import { FX, sessionId } from '../../helpers/integration/fixtures.ts'
 import { chooseOption, selectTrigger } from '../../helpers/base-ui-select.ts'
-import { datePickerTrigger, expectDateValue } from '../../helpers/date-picker.ts'
-import { aiTargetPlanSelect, NEW_PLAN_OPTION, pickClass, pickSession } from '../../helpers/integration/coach-ui.ts'
+import { pickClass, pickSession } from '../../helpers/integration/coach-ui.ts'
 
 /**
  * FR-4.11 (PR #85 review): the Manager is read-only on the Coach screens C05, C06 and the C07 entry points of C03, while
@@ -44,56 +42,6 @@ const attendanceRow = (page: Page, name: string) => page.getByRole('row').filter
 async function coachToken(request: APIRequestContext) {
   return getApiToken(request, SEEDED_ACCOUNTS.coach.email)
 }
-
-test.describe('C05 — AI recommendations', () => {
-  test('Manager reads history and details but cannot request or apply AI (no control, no request)', async ({ page, request }) => {
-    const tk = await coachToken(request)
-    await createRecommendation(request, tk)
-    const pageErrors = trackPageErrors(page)
-    const writes = recordWrites(page)
-    await loginCached(page, SEEDED_ACCOUNTS.manager)
-    await page.goto('/coach/ai-recommendations')
-
-    // The request form is replaced by a read-only notice.
-    await expect(page.getByTestId('ai-readonly-request')).toBeVisible()
-    await expect(page.getByRole('button', { name: /GỬI YÊU CẦU GỢI Ý AI/ })).toHaveCount(0)
-    await expect(page.getByLabel(/Lớp phụ trách/)).toHaveCount(0)
-
-    // Authorized read-only access is kept: history and the details of a recommendation.
-    await page.getByRole('button', { name: /^LỊCH SỬ GỢI Ý/ }).click()
-    await expect(page.getByTestId('ai-history-item').first()).toBeVisible()
-    await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).first().click()
-    await expect(page.getByText(/Duyệt, sửa hoặc xóa bài tập/i)).toBeVisible()
-    // The reason of each exercise is now labelled "Ghi chú:" (same field, `reason`); the read-only access to it is what is checked.
-    await expect(page.getByText(/Ghi chú:/).first()).toBeVisible()
-
-    // No mutation control of the details view is offered.
-    await expect(page.getByRole('button', { name: /ĐƯA VÀO KẾ HOẠCH TẬP/ })).toHaveCount(0)
-    await expect(page.getByLabel(/Kế hoạch đích/)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: '+ THÊM BÀI TẬP' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'BỎ TOÀN BỘ GỢI Ý' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'SỬA', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'XÓA', exact: true })).toHaveCount(0)
-    expect(writes, `the Manager sent write requests: ${JSON.stringify(writes)}`).toEqual([])
-    expect(pageErrors).toEqual([])
-  })
-
-  test('Coach keeps the request form and the apply controls', async ({ page, request }) => {
-    const tk = await coachToken(request)
-    await createRecommendation(request, tk)
-    await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.goto('/coach/ai-recommendations')
-    await expect(page.getByRole('button', { name: /GỬI YÊU CẦU GỢI Ý AI/ })).toBeVisible()
-    await expect(page.getByTestId('ai-readonly-request')).toHaveCount(0)
-    await page.getByRole('button', { name: /^LỊCH SỬ GỢI Ý/ }).click()
-    await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).first().click()
-    await expect(page.getByLabel(/Kế hoạch đích/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /ĐƯA VÀO KẾ HOẠCH TẬP/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: '+ THÊM BÀI TẬP' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'SỬA', exact: true }).first()).toBeVisible()
-    // (The working apply/request flows of the Coach are covered by coach-ai-recommendations / coach-ai-concurrency.)
-  })
-})
 
 test.describe('C06 — member profile', () => {
   test('Manager reads notes and measurements but cannot send a message, write a note or a measurement', async ({ page, request }) => {
@@ -269,38 +217,6 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await expect(page.locator('body')).not.toContainText('2099-11-05')
     await page.getByRole('button', { name: /GỬI THÔNG BÁO/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-  })
-})
-
-test.describe('C05 — AI date defaults follow the Vietnam business date', () => {
-  // 18:30 UTC on 06/12 is already 01:30 on 07/12 in Vietnam; Honolulu is still on 06/12 (08:30).
-  test.use({ timezoneId: 'Pacific/Honolulu' })
-
-  test('the default effective date of a new plan is the Vietnam date, not the browser or UTC date', async ({ page, request }) => {
-    const tk = await coachToken(request)
-    await createRecommendation(request, tk)
-    const clsRes = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}`, { headers: { Authorization: `Bearer ${tk}` } })
-    const cls = (await clsRes.json()) as { startDate?: string | null; endDate?: string | null }
-    const clamp = (d: string) => {
-      const lo = cls.startDate?.slice(0, 10)
-      const hi = cls.endDate?.slice(0, 10)
-      if (lo && d < lo) return lo
-      if (hi && d > hi) return hi
-      return d
-    }
-    const vnToday = '2026-12-07'
-    const utcToday = '2026-12-06'
-    expect(clamp(vnToday), 'precondition: the class range must separate the two dates for the test to be meaningful').not.toBe(clamp(utcToday))
-
-    await page.clock.setFixedTime(new Date('2026-12-06T18:30:00Z'))
-    await loginCached(page, SEEDED_ACCOUNTS.coach)
-    await page.goto('/coach/ai-recommendations')
-    await page.getByRole('button', { name: /^LỊCH SỬ GỢI Ý/ }).click()
-    await page.getByRole('button', { name: 'MỞ XEM & DUYỆT' }).first().click()
-    await expect(page.getByLabel(/Kế hoạch đích/)).toBeVisible()
-    // An existing plan keeps its own dates; the defaults below apply to a brand-new plan only.
-    await chooseOption(aiTargetPlanSelect(page), NEW_PLAN_OPTION)
-    await expectDateValue(datePickerTrigger(page, /Hiệu lực từ ngày/), clamp(vnToday))
   })
 })
 

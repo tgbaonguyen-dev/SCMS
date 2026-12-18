@@ -66,7 +66,6 @@ test.describe('UI Copy, i18n & Formatting Cleanup', () => {
       '/coach/sessions?classId=11&sessionId=98',
       '/coach/plans',
       '/coach/member-profile',
-      '/coach/ai-recommendations',
     ]) {
       await page.goto(path)
       await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 10000 })

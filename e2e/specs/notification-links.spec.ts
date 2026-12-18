@@ -30,12 +30,12 @@ test('a coach ticket reply opens the coach ticket page instead of staying on the
 
 test('a notification without a link falls back to the page for its event type', async ({ page }) => {
   await mockNotifications(page, [
-    { id: 2, eventType: 'AI_RECOMMENDATION_DONE', title: 'Gợi ý AI sẵn sàng', link: null },
+    { id: 2, eventType: 'TRAINING_PLAN_UPDATED', title: 'Kế hoạch tập đã cập nhật', link: null },
   ])
   await loginCached(page, SEEDED_ACCOUNTS.coach)
   await page.goto('/notifications')
-  await open(page, 'Gợi ý AI sẵn sàng').click()
-  await expect(page).toHaveURL(/\/coach\/ai-recommendations$/)
+  await open(page, 'Kế hoạch tập đã cập nhật').click()
+  await expect(page).toHaveURL(/\/coach\/plans$/)
 })
 
 test('a link into another role portal is replaced by the recipient page', async ({ page }) => {

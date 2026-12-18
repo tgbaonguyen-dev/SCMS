@@ -45,8 +45,6 @@ const ACTION_OPTIONS = [
   { value: 'SESSION_CANCELLED', label: 'Hủy buổi học' },
   { value: 'SESSION_PUSHED_TO_END', label: 'Dời buổi học xuống cuối lịch' },
   { value: 'SESSION_SUBSTITUTE_COACH', label: 'Gán huấn luyện viên dạy thay' },
-  { value: 'AI_RECOMMENDATION_CREATED', label: 'Tạo gợi ý bài tập bằng AI' },
-  { value: 'AI_RECOMMENDATION_APPLIED', label: 'Áp dụng gợi ý bài tập bằng AI' },
   // Written by the backend since PR #122: CLASS_LOW_ENROLLMENT_DISMISSED (manager dismisses the low-enrollment warning) and
   // CANCELLED_CLASS_CHOICE_ON_BEHALF (staff choose the cancelled-class option for a member). The filter is an exact match.
   { value: 'CLASS_LOW_ENROLLMENT_DISMISSED', label: 'Bỏ qua cảnh báo lớp thiếu sĩ số' },
@@ -123,7 +121,6 @@ const ENTITY_OPTIONS = [
   { value: 'SPORT', label: 'Môn học' },
   { value: 'COURSE', label: 'Khóa học' },
   { value: 'EQUIPMENT', label: 'Thiết bị' },
-  { value: 'AI_RECOMMENDATION', label: 'Gợi ý bài tập bằng AI' },
 ]
 
 const ACTION_LABEL_MAP: Record<string, string> = Object.fromEntries(

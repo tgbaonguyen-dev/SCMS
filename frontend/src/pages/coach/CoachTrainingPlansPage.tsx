@@ -7,7 +7,6 @@ import {
   ListOrdered,
   Pencil,
   Plus,
-  Sparkles,
   Trash2,
 } from 'lucide-react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -21,18 +20,17 @@ import { PaginatedRows, type RowSort } from '@/components/management/PaginatedRo
 import { filterTab } from '@/components/ui/PortalFilters'
 import { Button } from '@/components/ui/Button'
 import { ListRowsSkeleton } from '@/components/ui/Skeleton'
-import { ROUTES } from '@/config/routes'
 import {
   getClassTrainingPlansStrictApi,
   getTrainingPlanVersionsApi,
   listCoachClassesApi,
-} from '@/features/ai/api/aiRecommendationApi'
+} from '@/features/training/api/coachPlanApi'
 import {
-  AI_RECOMMENDATION_SCOPE,
+  TRAINING_PLAN_SCOPE,
   type CoachClassOption,
   type CoachTrainingPlan,
   type CoachTrainingPlanVersion,
-} from '@/features/ai/types/aiRecommendation.types'
+} from '@/features/training/types/coachPlan.types'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import {
   createTrainingPlanApi,
@@ -51,7 +49,6 @@ import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface CoachTrainingPlansPageProps {
   initialClassId?: string
-  highlightPlanId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -71,7 +68,7 @@ function clampDateToClass(
 type PlanScopeTab = 'ALL' | 'CLASS' | 'MEMBER'
 
 const PLAN_COLUMNS = ['Kế hoạch', 'Lớp', 'Phạm vi', 'Bắt đầu hiệu lực', 'Kết thúc hiệu lực', 'Phiên bản', 'Cập nhật', { label: 'Thao tác', align: 'right' as const }]
-// The default keeps the loaded order: the AI-updated plan first, then the latest update.
+// The default keeps the loaded order: the latest update first.
 const PLAN_SORTS: RowSort<CoachTrainingPlan>[] = [
   { key: 'default', label: 'Cập nhật mới nhất', compare: () => 0 },
   { key: 'oldest', label: 'Cập nhật cũ nhất', compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt) },
@@ -491,11 +488,10 @@ function TrainingPlanContentEditor({
 /**
  * Screen: C04 · Kế hoạch tập luyện của HLV | UC44
  * Full authoring (create class/member plan, edit -> new version snapshot),
- * version history viewer (expandable full content), and AI recommendation integration (C05).
+ * and a version history viewer (expandable full content).
  */
 export function CoachTrainingPlansPage({
   initialClassId,
-  highlightPlanId,
   onNavigate,
   onLoggedOut,
 }: CoachTrainingPlansPageProps) {
@@ -520,9 +516,7 @@ export function CoachTrainingPlansPage({
   const [deletingPlan, setDeletingPlan] = useState<CoachTrainingPlan | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [expandedHistoryPlanId, setExpandedHistoryPlanId] = useState<string | null>(
-    highlightPlanId ?? null,
-  )
+  const [expandedHistoryPlanId, setExpandedHistoryPlanId] = useState<string | null>(null)
   const [viewingVersionNo, setViewingVersionNo] = useState<number | null>(null)
   const [versionsByPlanId, setVersionsByPlanId] = useState<
     Record<string, CoachTrainingPlanVersion[]>
@@ -672,17 +666,12 @@ export function CoachTrainingPlansPage({
   }, [expandedHistoryPlanId, versionsByPlanId])
 
   const sortedPlans = useMemo(() => {
-    return [...plans].sort((a, b) => {
-      if (a.id === highlightPlanId) return -1
-      if (b.id === highlightPlanId) return 1
-      return b.updatedAt.localeCompare(a.updatedAt)
-    })
-  }, [highlightPlanId, plans])
+    return [...plans].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }, [plans])
 
   const { hasPermission } = usePortalPermissionCheck()
   const isCoachUser = session?.user.role === USER_ROLE.Coach
   const canManagePlans = isCoachUser && hasPermission('plan.manage')
-  const canUseAi = isCoachUser && hasPermission('ai.recommend')
 
   /** Mutations are Coach-only (manager is read-only) and blocked on finished/cancelled classes. */
   const canMutatePlan = useCallback(
@@ -696,11 +685,11 @@ export function CoachTrainingPlansPage({
   )
 
   const classPlans = useMemo(
-    () => sortedPlans.filter((p) => p.scope === AI_RECOMMENDATION_SCOPE.Class),
+    () => sortedPlans.filter((p) => p.scope === TRAINING_PLAN_SCOPE.Class),
     [sortedPlans],
   )
   const memberPlansAll = useMemo(
-    () => sortedPlans.filter((p) => p.scope === AI_RECOMMENDATION_SCOPE.Member),
+    () => sortedPlans.filter((p) => p.scope === TRAINING_PLAN_SCOPE.Member),
     [sortedPlans],
   )
   const memberFilterOptions = useMemo(() => {
@@ -720,7 +709,7 @@ export function CoachTrainingPlansPage({
   // The API returns every plan of a class unpaged, so search, sort and paging run on this list.
   const visiblePlans = useMemo(
     () => sortedPlans.filter((plan) =>
-      plan.scope === AI_RECOMMENDATION_SCOPE.Class
+      plan.scope === TRAINING_PLAN_SCOPE.Class
         ? scopeTab !== 'MEMBER'
         : scopeTab !== 'CLASS' && (!memberFilterId || plan.memberId === memberFilterId)),
     [memberFilterId, scopeTab, sortedPlans],
@@ -965,19 +954,17 @@ export function CoachTrainingPlansPage({
   }
 
   const renderPlanRow = (plan: CoachTrainingPlan) => {
-    const isHighlighted = plan.id === highlightPlanId
     const mutable = canMutatePlan(plan)
     return (
-      <tr key={plan.id} className={managementRow} aria-current={isHighlighted ? 'true' : undefined}>
+      <tr key={plan.id} className={managementRow}>
         <td className={managementCell}>
           <div className="flex max-w-[340px] flex-wrap items-center gap-x-3 gap-y-1">
             <span className="break-words font-semibold text-text-primary">{plan.title}</span>
-            {isHighlighted && <StatusDot tone="success" textClassName="text-text-secondary" label="Cập nhật từ gợi ý AI" />}
           </div>
         </td>
         <td className={`${managementCell} max-w-56 break-words`}>{plan.className}</td>
         <td className={managementCell}>
-          {plan.scope === AI_RECOMMENDATION_SCOPE.Class ? 'Cả lớp' : `Học viên: ${plan.memberName ?? plan.memberId}`}
+          {plan.scope === TRAINING_PLAN_SCOPE.Class ? 'Cả lớp' : `Học viên: ${plan.memberName ?? plan.memberId}`}
         </td>
         <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(plan.effectiveDate)}</td>
         <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
@@ -994,11 +981,6 @@ export function CoachTrainingPlansPage({
               <TableIconAction label={`Chỉnh sửa kế hoạch ${plan.title} (v${plan.versionNo + 1})`}
                 icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
                 onClick={() => openEditModal(plan)} />
-            )}
-            {canUseAi && (
-              <TableIconAction label={`Gợi ý AI thêm cho ${plan.className}`}
-                icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS, { classId: plan.classId })} />
             )}
             {mutable && (
               <TableIconAction label={`Xóa kế hoạch ${plan.title}`} tone="danger"
@@ -1039,7 +1021,7 @@ export function CoachTrainingPlansPage({
       : plan
     const viewedVersion = versions.find((ver) => ver.versionNo === shown.versionNo)
     const summary = summarizePlanContent(shown.content)
-    const scopeLabel = plan.scope === AI_RECOMMENDATION_SCOPE.Class ? 'Cả lớp' : (plan.memberName ?? plan.memberId)
+    const scopeLabel = plan.scope === TRAINING_PLAN_SCOPE.Class ? 'Cả lớp' : (plan.memberName ?? plan.memberId)
     return (
       <ManagementDialog size="wide" title={shown.title} onClose={closeDetail}
         footer={(
@@ -1142,19 +1124,6 @@ export function CoachTrainingPlansPage({
               + TẠO KẾ HOẠCH MỚI
             </Button>
           )}
-          {canUseAi && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS, {
-                  classId: selectedClassId || coachClasses[0]?.id || '',
-                })
-              }
-            >
-              GỢI Ý BÀI TẬP AI
-            </Button>
-          )}
         </div>
       }
     >
@@ -1246,7 +1215,7 @@ export function CoachTrainingPlansPage({
         description={
           deletingPlan
             ? `Kế hoạch "${deletingPlan.title}" sẽ bị gỡ khỏi lớp ${deletingPlan.className}${
-                deletingPlan.scope === AI_RECOMMENDATION_SCOPE.Member
+                deletingPlan.scope === TRAINING_PLAN_SCOPE.Member
                   ? ` và khỏi học viên ${deletingPlan.memberName ?? ''}`
                   : ' và học viên không còn thấy kế hoạch này'
               }. Hành động này không thể hoàn tác từ giao diện.`

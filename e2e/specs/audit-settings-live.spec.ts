@@ -14,7 +14,7 @@ test('manager screens load their live settings and audit routes', async ({ page 
   const settings = page.waitForResponse((r) => r.url().endsWith('/api/system-settings'))
   await page.goto('/manager/settings')
   expect((await settings).status()).toBe(200)
-  await expect(page.getByRole('heading', { name: 'Nhóm: AI', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nhóm: AI', exact: true })).toHaveCount(0)
   const audit = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/audit-logs')
   await page.goto('/manager/audit-logs')
   expect((await audit).status()).toBe(200)
@@ -30,12 +30,12 @@ if (process.env.SCMS_AUDIT_WRITE_E2E === '1') {
     await page.goto('/manager/settings')
     const response = await read
     expect(response.status()).toBe(200)
-    const key = 'ai.daily_limit_per_coach'
+    const key = 'class.session_reminder_hours'
     const original = ((await response.json()) as Setting[]).find((s) => s.key === key)!
-    const next = original.value === '21' ? '22' : '21'
-    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Nhóm: AI', exact: true }) }).last()
+    const next = original.value === '23' ? '24' : '23'
+    const section = page.locator('section').filter({ hasText: 'Nhắc buổi học sắp tới trước (giờ)' }).last()
     await section.getByRole('button', { name: 'Sửa nhóm' }).click()
-    await section.getByRole('spinbutton', { name: 'Giới hạn gợi ý AI/ngày', exact: true }).fill(next)
+    await section.getByRole('spinbutton', { name: 'Nhắc buổi học sắp tới trước (giờ)', exact: true }).fill(next)
     await section.getByRole('button', { name: 'Lưu', exact: true }).click()
     const saving = page.waitForResponse((r) => r.url() === response.url() && r.request().method() === 'PUT')
     await page.getByRole('button', { name: 'Xác nhận lưu' }).click()
@@ -45,7 +45,6 @@ if (process.env.SCMS_AUDIT_WRITE_E2E === '1') {
     try {
       expect(current.value).toBe(next)
       await page.reload()
-      await expect(section.getByText(next + ' lượt/ngày', { exact: true })).toBeVisible()
       await page.goto('/manager/audit-logs')
       await page.getByLabel('Mã đối tượng').fill(key)
       await chooseOption(page.getByLabel('Nhóm thao tác'), 'Phân quyền và cấu hình')
