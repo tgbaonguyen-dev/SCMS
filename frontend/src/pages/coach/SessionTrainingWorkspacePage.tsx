@@ -2,7 +2,7 @@ import { managementRow } from '@/components/management/managementPresentation'
 import { ManagementTable, TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, ListFilter, MapPin, UserRound } from 'lucide-react'
+import { Clock, MapPin, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -14,6 +14,10 @@ import { ROUTES } from '@/config/routes'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
 import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
+import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
+import { CalendarViewSwitch } from '@/features/scheduling/components/CalendarViewSwitch'
+import { statusTone } from '@/features/scheduling/utils/classSchedule'
+import { SESSION_STATUS_META } from '@/utils/enumLabels'
 import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import {
   getClassMessagesApi,
@@ -459,13 +463,10 @@ export function SessionTrainingWorkspacePage({
         const parsedEnd = toVnMinutes(dateIso, ses.endsAt)
         const endMinutes = parsedEnd !== null && parsedEnd > startMinutes ? parsedEnd : startMinutes + 60
         const statusUpper = (ses.status ?? '').toUpperCase()
+        const statusMeta = SESSION_STATUS_META[statusUpper]
         const cancelled = statusUpper === 'CANCELLED'
         const isOtherCoach = viewerCoachId !== undefined && ses.coachId !== viewerCoachId
-        const note = cancelled
-          ? 'Đã hủy'
-          : isOtherCoach
-            ? `${ses.coachName || 'HLV khác'} phụ trách`
-            : undefined
+        const note = isOtherCoach ? `${ses.coachName || 'HLV khác'} phụ trách` : undefined
         const timeRange = `${formatTimeVn(ses.startsAt)}–${formatTimeVn(ses.endsAt)}`
         const roomLabel = ses.roomName || 'Chưa xếp phòng'
         items.push({
@@ -476,9 +477,10 @@ export function SessionTrainingWorkspacePage({
             dateIso,
             startMinutes,
             endMinutes,
-            title: `${cls.name} · Buổi #${ses.seqNo}`,
-            meta: `${timeRange} · ${roomLabel}`,
+            title: cls.name,
+            meta: roomLabel,
             note,
+            status: statusMeta ? { label: statusMeta.label, tone: statusTone(statusMeta) } : undefined,
             theme: cancelled ? BLOCKED_THEME : getSportTheme(cls.sportName ?? ''),
             cancelled,
             selected: String(ses.id) === selectedSessionId,
@@ -1324,73 +1326,20 @@ export function SessionTrainingWorkspacePage({
         className="flex flex-col gap-3 rounded-[8px] border border-border-default bg-bg-card p-4 backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="group"
-            aria-label="Chế độ chọn buổi học"
-            className="inline-flex items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#090a0f] p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={pickerView === 'calendar'}
-              onClick={() => setPickerView('calendar')}
-              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-                pickerView === 'calendar'
-                  ? 'bg-brand-orange text-text-inverse'
-                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
-              }`}
-            >
-              <CalendarDays className="size-3.5" aria-hidden="true" />
-              Lịch tuần
-            </button>
-            <button
-              type="button"
-              aria-pressed={pickerView === 'quick'}
-              onClick={() => {
-                setPickerView('quick')
-                setSessionModalOpen(false)
-              }}
-              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
-                pickerView === 'quick'
-                  ? 'bg-brand-orange text-text-inverse'
-                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
-              }`}
-            >
-              <ListFilter className="size-3.5" aria-hidden="true" />
-              Chọn nhanh
-            </button>
-          </div>
+          <CalendarViewSwitch<'calendar' | 'quick'> label="Chế độ chọn buổi học" value={pickerView}
+            onChange={(next) => {
+              setPickerView(next)
+              if (next === 'quick') setSessionModalOpen(false)
+            }}
+            options={[{ value: 'calendar', label: 'Lịch tuần' }, { value: 'quick', label: 'Chọn nhanh' }]} />
 
           {pickerView === 'calendar' ? (
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center rounded-[6px] border border-white/[0.09] bg-[#090a0f] p-0.5">
-                <button
-                  type="button"
-                  aria-label="Tuần trước"
-                  onClick={() => setWeekStart((prev) => addDaysIso(prev, -7))}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWeekStart(startOfWeekIso(todayIso))}
-                  className="inline-flex h-8 cursor-pointer items-center rounded-[4px] px-3 font-sans text-[12px] font-semibold text-text-primary transition-colors hover:bg-white/[0.07]"
-                >
-                  Hôm nay
-                </button>
-                <button
-                  type="button"
-                  aria-label="Tuần sau"
-                  onClick={() => setWeekStart((prev) => addDaysIso(prev, 7))}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <span className="whitespace-nowrap font-sans text-[14px] font-bold tabular-nums text-text-primary">
-                {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
-              </span>
+              <CalendarNavigator unit="Tuần" title={`${formatDateVn(weekStart)} – ${formatDateVn(weekEnd)}`}
+                onPrevious={() => setWeekStart((prev) => addDaysIso(prev, -7))}
+                onNext={() => setWeekStart((prev) => addDaysIso(prev, 7))}
+                onCurrent={() => setWeekStart(startOfWeekIso(todayIso))}
+                onJump={(date) => setWeekStart(startOfWeekIso(date))} />
 
               {classes.length > 1 && (
                 <Select

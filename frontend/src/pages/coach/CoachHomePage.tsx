@@ -3,8 +3,6 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   RefreshCw,
   Sparkles,
@@ -19,6 +17,7 @@ import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE } from '@/features/auth/types/auth.types'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
+import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
 import { SessionDetailDialog } from '@/features/scheduling/components/SessionDetailDialog'
 import { statusTone } from '@/features/scheduling/utils/classSchedule'
 import { SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
@@ -30,7 +29,6 @@ import {
 } from '@/features/training/api/staffTrainingApi'
 import { useAuth } from '@/hooks/useAuth'
 import { useRouteAccess } from '@/hooks/useRouteAccess'
-import { cn } from '@/utils/cn'
 import {
   addDaysIso,
   formatDateVn,
@@ -165,7 +163,8 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           parsedEnd !== null && parsedEnd > startMinutes ? parsedEnd : startMinutes + 60
         const cancelled = (ses.status ?? '').toUpperCase() === 'CANCELLED'
         if (viewerCoachId !== undefined && ses.coachId !== viewerCoachId) continue
-        const note = cancelled ? 'Đã hủy' : undefined
+        const note = undefined
+        const statusMeta = getEnumMeta(SESSION_STATUS_META, ses.status ?? '')
         const timeRange = `${formatTimeVn(ses.startsAt)}–${formatTimeVn(ses.endsAt)}`
         const roomLabel = ses.roomName || 'Chưa xếp phòng'
 
@@ -174,9 +173,10 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           dateIso,
           startMinutes,
           endMinutes,
-          title: `${cls.name} · Buổi #${ses.seqNo}`,
-          meta: `${timeRange} · ${roomLabel}`,
+          title: cls.name,
+          meta: roomLabel,
           note,
+          status: { label: statusMeta.label, tone: statusTone(statusMeta) },
           theme: cancelled ? BLOCKED_THEME : getSportTheme(cls.sportName ?? ''),
           cancelled,
           label: `${cls.name} Buổi #${ses.seqNo} · ${timeRange} · ${roomLabel}${note ? ` · ${note}` : ''}`,
@@ -186,8 +186,6 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
     }
     return entries
   }, [classes, weekStart, weekEnd, viewerCoachId])
-
-  const isCurrentWeek = weekStart === currentWeekStart
 
   return (
     <div className="flex flex-col gap-6">
@@ -325,42 +323,13 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                 >
                   Lịch dạy tuần này
                 </h2>
-                <span className="font-sans text-[12px] tabular-nums text-text-muted">
-                  {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
-                </span>
               </div>
 
-              <div className="inline-flex items-center gap-1 rounded-[6px] border border-border-default bg-bg-card p-1">
-                <button
-                  type="button"
-                  aria-label="Tuần trước"
-                  onClick={() => setWeekStart((prev) => addDaysIso(prev, -7))}
-                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary"
-                >
-                  <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={isCurrentWeek}
-                  onClick={() => setWeekStart(currentWeekStart)}
-                  className={cn(
-                    'rounded-[4px] px-2.5 py-1 font-sans text-[12px] font-medium transition-colors',
-                    isCurrentWeek
-                      ? 'cursor-default text-text-muted'
-                      : 'cursor-pointer text-text-secondary hover:bg-white/[0.06] hover:text-text-primary',
-                  )}
-                >
-                  Tuần này
-                </button>
-                <button
-                  type="button"
-                  aria-label="Tuần sau"
-                  onClick={() => setWeekStart((prev) => addDaysIso(prev, 7))}
-                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary"
-                >
-                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                </button>
-              </div>
+              <CalendarNavigator unit="Tuần" title={`${formatDateVn(weekStart)} – ${formatDateVn(weekEnd)}`}
+                onPrevious={() => setWeekStart((prev) => addDaysIso(prev, -7))}
+                onNext={() => setWeekStart((prev) => addDaysIso(prev, 7))}
+                onCurrent={() => setWeekStart(currentWeekStart)}
+                onJump={(date) => setWeekStart(startOfWeekIso(date))} />
             </div>
 
             <WeekCalendar
