@@ -807,27 +807,42 @@ export function CoachMemberProfilePage({
                         title="9 câu sàng lọc sức khỏe PAR-Q+"
                         onClose={() => setParqOpen(false)}
                       >
-                        <div data-testid="parq-details">
-                      <ol className="flex flex-col gap-3">
-                        {PAR_Q_QUESTIONS.map((item, index) => {
-                          const answer = profile.healthDeclaration?.[index]
-                          const label =
-                            answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời / không áp dụng'
-                          return (
-                            <li
-                              key={item.key}
-                              className="flex flex-wrap items-start justify-between gap-2 font-sans text-[13px] leading-[1.5] text-text-secondary"
-                            >
-                              <span>
-                                {index + 1}. {item.question}
-                              </span>
-                              <strong className={answer === true ? 'text-status-warning' : 'text-text-primary'}>
-                                {label}
-                              </strong>
-                            </li>
-                          )
-                        })}
-                      </ol>
+                        <div data-testid="parq-details" className="flex flex-col gap-4">
+                          <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
+                            {(profile.healthDeclaration?.filter(Boolean).length ?? 0) > 0
+                              ? `Học viên trả lời "Có" ${profile.healthDeclaration?.filter(Boolean).length ?? 0} trên ${PAR_Q_QUESTIONS.length} câu. Nên xem kỹ trước khi xây dựng giáo án.`
+                              : `Học viên trả lời "Không" cho cả ${PAR_Q_QUESTIONS.length} câu sàng lọc.`}
+                          </p>
+                          <ol className="flex flex-col overflow-hidden rounded-lg border border-border-default">
+                            {PAR_Q_QUESTIONS.map((item, index) => {
+                              const answer = profile.healthDeclaration?.[index]
+                              const label = answer === true ? 'Có' : answer === false ? 'Không' : 'Chưa trả lời'
+                              return (
+                                <li
+                                  key={item.key}
+                                  className={`grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border-default px-4 py-3 last:border-b-0 ${
+                                    answer === true ? 'bg-amber-500/[0.06]' : ''
+                                  }`}
+                                >
+                                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] font-sans text-[12px] font-semibold tabular-nums text-text-secondary">
+                                    {index + 1}
+                                  </span>
+                                  <span className="font-sans text-[14px] leading-[1.5] text-text-primary">{item.question}</span>
+                                  <span
+                                    className={`min-w-[64px] rounded-md border px-2.5 sm:min-w-[84px] py-1 text-center font-sans text-[12px] font-semibold ${
+                                      answer === true
+                                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                        : answer === false
+                                          ? 'border-border-default bg-white/[0.04] text-text-secondary'
+                                          : 'border-dashed border-border-default text-text-muted'
+                                    }`}
+                                  >
+                                    {label}
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ol>
                         </div>
                       </ManagementDialog>
                     )}
