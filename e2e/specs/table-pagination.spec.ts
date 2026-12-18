@@ -30,6 +30,30 @@ test('order review status shows the reconciliation label and retains the API cod
   await request
 })
 
+test('reconciliation table shows the date column and filters by it', async ({ page }) => {
+  await mockManager(page, ['refund.record'])
+  const item = (id: number, createdAt: string) => ({
+    id, type: 'UNDERPAID', sourceType: 'ORDER', sourceId: id, referenceCode: `DH${id}`, memberId: id,
+    memberName: `Hoc vien ${id}`, memberCode: `M${id}`, targetName: 'Goi tap', expectedAmount: 500000,
+    receivedAmount: 450000, reason: 'Thieu tien', createdAt,
+  })
+  const all = [item(1, '2026-12-10T03:00:00Z'), item(2, '2026-12-15T03:00:00Z'), item(3, '2026-12-17T03:00:00Z')]
+  await page.route('**/api/billing/needs-action?*', route => route.fulfill({ json: { items: all, totalCount: all.length } }))
+  await page.goto('/manager/needs-action')
+  await expect(page.getByRole('columnheader', { name: 'Ngày' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '10/12/2026' })).toBeVisible()
+  await expect(page.locator('tbody tr')).toHaveCount(3)
+  await page.getByLabel('Từ ngày').fill('15/12/2026')
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await page.getByLabel('Đến ngày').fill('15/12/2026')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(page.getByText('15/12/2026')).toBeVisible()
+  await page.getByLabel('Đến ngày').fill('14/12/2026')
+  await expect(page.getByText('Từ ngày phải trước hoặc bằng Đến ngày.')).toBeVisible()
+  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(3)
+})
+
 test('manager reconciliation page uses consistent title, count and empty message', async ({ page }) => {
   await mockManager(page, ['refund.record'])
   await page.route('**/api/billing/needs-action?*', route => route.fulfill({ json: { items: [], totalCount: 0 } }))

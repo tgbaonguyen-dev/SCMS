@@ -6,7 +6,8 @@ import {
   TableActionGroup,
   TableIconAction,
 } from '@/components/management/ManagementTable'
-import { managementCell, managementRow } from '@/components/management/managementPresentation'
+import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { ToolbarField } from '@/components/management/ToolbarControls'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Banknote, Eye } from 'lucide-react'
@@ -32,7 +33,7 @@ import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { todayIsoVn } from '@/utils/date'
+import { formatDateVn, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
 
 export interface ReceptionNeedsActionPageProps {
   isReception: boolean
@@ -138,7 +139,7 @@ export function ReceptionNeedsActionPage({
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const codeLabel = items.some(item => item.referenceCode.startsWith('Đăng ký #')) ? 'Mã đơn / đăng ký' : 'Mã đơn'
   const queueHeaders = [
-    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại']), 'Học viên',
+    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại']), 'Ngày', 'Học viên',
     'Phải thu', 'Đã nhận', 'Chênh lệch', { label: 'Thao tác', align: 'right' as const },
   ]
   const [page, setPage] = useState(1)
@@ -147,6 +148,11 @@ export function ReceptionNeedsActionPage({
   const [draftKeyword, setDraftKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [sortKey, setSortKey] = useState<NeedsActionSortKey>('createdAt_desc')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [invalidFrom, setInvalidFrom] = useState(false)
+  const [invalidTo, setInvalidTo] = useState(false)
+  const [dateKey, setDateKey] = useState(0)
   const [totalCount, setTotalCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -168,20 +174,30 @@ export function ReceptionNeedsActionPage({
       setErrorMsg(null)
       try {
         const { sortBy, sortDir } = resolveSortParams(sortKey)
-        const res = await getNeedsActionQueueApi(
-          {
-            type: typeFilter || undefined,
-            keyword: appliedKeyword || undefined,
-            sortBy,
-            sortDir,
-            page,
-            pageSize: MANAGEMENT_PAGE_SIZE,
-          },
-          signal,
-        )
-        if (!signal?.aborted) {
-          setItems(res.items ?? [])
-          setTotalCount(res.totalCount ?? 0)
+        const query = { type: typeFilter || undefined, keyword: appliedKeyword || undefined, sortBy, sortDir }
+        if (!fromDate && !toDate) {
+          const res = await getNeedsActionQueueApi({ ...query, page, pageSize: MANAGEMENT_PAGE_SIZE }, signal)
+          if (!signal?.aborted) {
+            setItems(res.items ?? [])
+            setTotalCount(res.totalCount ?? 0)
+          }
+        } else {
+          // The server cannot filter by date, so with a date range the whole queue is read (100 a page, the server limit)
+          // and filtered here by the Vietnam calendar day the item arose.
+          const all: NeedsActionItemDto[] = []
+          for (let next = 1; ; next += 1) {
+            const res = await getNeedsActionQueueApi({ ...query, page: next, pageSize: 100 }, signal)
+            all.push(...(res.items ?? []))
+            if (!res.items?.length || all.length >= (res.totalCount ?? 0)) break
+          }
+          const inRange = all.filter((item) => {
+            const day = vnDisplayToIsoDate(formatDateVn(item.createdAt))
+            return Boolean(day) && (!fromDate || day! >= fromDate) && (!toDate || day! <= toDate)
+          })
+          if (!signal?.aborted) {
+            setItems(inRange.slice((page - 1) * MANAGEMENT_PAGE_SIZE, page * MANAGEMENT_PAGE_SIZE))
+            setTotalCount(inRange.length)
+          }
         }
       } catch (err) {
         if (!signal?.aborted) {
@@ -191,7 +207,7 @@ export function ReceptionNeedsActionPage({
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [typeFilter, appliedKeyword, sortKey, page],
+    [typeFilter, appliedKeyword, sortKey, page, fromDate, toDate],
   )
 
   const handleSearchSubmit = (event: FormEvent) => {
@@ -200,17 +216,24 @@ export function ReceptionNeedsActionPage({
     setAppliedKeyword(draftKeyword.trim())
   }
 
-  const hasActiveFilters = Boolean(typeFilter || draftKeyword || appliedKeyword || sortKey !== 'createdAt_desc')
+  const invalidRange = invalidFrom || invalidTo || Boolean(fromDate && toDate && fromDate > toDate)
+  const hasActiveFilters = Boolean(typeFilter || draftKeyword || appliedKeyword || sortKey !== 'createdAt_desc' || fromDate || toDate || invalidRange)
 
   const handleResetFilters = () => {
     setTypeFilter('')
     setDraftKeyword('')
     setAppliedKeyword('')
     setSortKey('createdAt_desc')
+    setFromDate('')
+    setToDate('')
+    setInvalidFrom(false)
+    setInvalidTo(false)
+    setDateKey((key) => key + 1)
     setPage(1)
   }
 
   useEffect(() => {
+    if (invalidRange) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void loadQueue(controller.signal)
@@ -219,13 +242,13 @@ export function ReceptionNeedsActionPage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadQueue, queueRevision])
+  }, [loadQueue, queueRevision, invalidRange])
 
   const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
     setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
     setTotalCount((c) => Math.max(0, c - 1))
     if (items.length === 1 && page > 1) setPage(page - 1)
-    else if (totalCount > page * MANAGEMENT_PAGE_SIZE) setQueueRevision(value => value + 1)
+    else if (fromDate || toDate || totalCount > page * MANAGEMENT_PAGE_SIZE) setQueueRevision(value => value + 1)
   }
 
   const handleConfirmRefund = async () => {
@@ -326,7 +349,17 @@ export function ReceptionNeedsActionPage({
             onSubmit={handleSearchSubmit}
             hasFilters={hasActiveFilters}
             onReset={handleResetFilters}
-          />
+            error={invalidRange ? (fromDate && toDate && fromDate > toDate ? 'Từ ngày phải trước hoặc bằng Đến ngày.' : 'Nhập ngày đúng định dạng dd/mm/yyyy.') : undefined}
+          >
+            <ToolbarField label="Từ ngày" className="grow-0 basis-[16rem] max-sm:basis-full">
+              <DatePicker aria-label="Từ ngày" className={managementControl} key={`from-${dateKey}`} value={fromDate} onInvalidChange={setInvalidFrom}
+                onChange={(e) => { setFromDate(e.target.value); setPage(1) }} />
+            </ToolbarField>
+            <ToolbarField label="Đến ngày" className="grow-0 basis-[16rem] max-sm:basis-full">
+              <DatePicker aria-label="Đến ngày" className={managementControl} key={`to-${dateKey}`} value={toDate} onInvalidChange={setInvalidTo}
+                onChange={(e) => { setToDate(e.target.value); setPage(1) }} />
+            </ToolbarField>
+          </BillingFilters>
         </motion.div>
 
         {errorMsg && !refundTarget && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
@@ -376,6 +409,7 @@ export function ReceptionNeedsActionPage({
                       ) : item.referenceCode}
                     </th>
                     {!isReception && <td className={`${managementCell} whitespace-nowrap`}>{getTypeLabel(item.type)}</td>}
+                    <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(item.createdAt)}</td>
                     <td className={`${managementCell} whitespace-nowrap text-text-primary`}>{item.memberName}</td>
                     <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {item.expectedAmount != null ? formatVnd(item.expectedAmount) : '—'}
