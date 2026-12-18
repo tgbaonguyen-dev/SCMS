@@ -1,87 +1,36 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, Clock, Gauge, Repeat } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import {
-  chipKind,
   DEFAULT_VISIBLE_STEPS,
   parsePlanContentForDisplay,
-  stepMinutes,
-  type ChipKind,
   type ParsedDisplayStep,
 } from './planContentParser'
 
-const CHIP_ICON = {
-  time: <Clock className="h-3 w-3" aria-hidden="true" />,
-  volume: <Repeat className="h-3 w-3" aria-hidden="true" />,
-  intensity: <Gauge className="h-3 w-3" aria-hidden="true" />,
-  other: null,
-} as const
-
-const CHIP_TONE: Record<ChipKind, string> = {
-  time: 'border-status-info/30 bg-status-info/10 text-status-info',
-  volume: 'border-brand-orange/30 bg-brand-orange/10 text-brand-orange',
-  intensity: 'border-status-warning/30 bg-status-warning/10 text-status-warning',
-  other: 'border-border-default bg-bg-elevated text-text-secondary',
-}
-
-/** The exercises of a plan as a vertical timeline: numbered stops, coloured dosage chips, running minutes. */
+/** The exercises of a plan as a plain numbered list: name and dosage on one line, details in muted text below. */
 function PlanTimeline({ steps, preamble }: { steps: ParsedDisplayStep[], preamble: string[] }) {
-  const minutes = steps.map(stepMinutes)
-  const timed = minutes.every((value) => value > 0)
-  // Minute at which each step starts: the running total of the steps before it.
-  const starts = minutes.map((_, idx) => minutes.slice(0, idx).reduce((sum, value) => sum + value, 0))
   return (
     <div className="flex flex-col gap-3">
-      {preamble.length > 0 && (
-        <p className="rounded-lg border border-border-default bg-bg-card px-3.5 py-2.5 text-[13px] leading-relaxed text-text-secondary">
-          {preamble.join(' ')}
-        </p>
-      )}
-      <ol className="flex flex-col">
-        {steps.map((step, idx) => {
-          const start = starts[idx]
-          const end = start + minutes[idx]
-          const last = idx === steps.length - 1
-          return (
-            <li key={`${step.index}-${idx}`} className="relative pb-3 pl-12 last:pb-0">
-              {!last && <span aria-hidden="true" className="absolute left-4 top-9 bottom-0 w-px bg-border-default" />}
-              <span aria-hidden="true"
-                className="absolute left-0 top-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-brand-orange/40 bg-brand-orange/10 text-xs font-bold tabular-nums text-brand-orange">
-                {String(step.index || idx + 1).padStart(2, '0')}
-              </span>
-              <div className="flex flex-col gap-1.5 rounded-xl border border-border-default bg-bg-card px-4 py-3">
-                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                  <p className="min-w-0 text-sm font-semibold text-text-primary">
-                    {step.title}
-                    {step.subtitle && <span className="ml-2 text-xs font-normal text-text-muted">{step.subtitle}</span>}
-                  </p>
-                  {timed && (
-                    <span className="shrink-0 text-xs tabular-nums text-text-muted">Phút {Math.round(start)}–{Math.round(end)}</span>
-                  )}
-                </div>
-                {step.dosageChips.length > 0 && (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {step.dosageChips.map((chip, chipIdx) => {
-                      const kind = chipKind(chip)
-                      return (
-                        <li key={`${chip}-${chipIdx}`}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium tabular-nums ${CHIP_TONE[kind]}`}>
-                          {CHIP_ICON[kind]}{chip}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-                {step.description && <p className="text-[13px] leading-relaxed text-text-secondary">{step.description}</p>}
-                {step.note && (
-                  <p className="rounded-md bg-bg-elevated px-2.5 py-1.5 text-xs leading-relaxed text-text-secondary">
-                    <span className="font-semibold text-text-primary">Lưu ý:</span> {step.note}
-                  </p>
-                )}
-                {step.citation && <p className="text-[11px] leading-snug text-text-muted/70">{step.citation}</p>}
-              </div>
-            </li>
-          )
-        })}
+      {preamble.length > 0 && <p className="text-sm leading-relaxed text-text-secondary">{preamble.join(' ')}</p>}
+      <ol className="divide-y divide-border-divider rounded-lg border border-border-default bg-bg-card">
+        {steps.map((step, idx) => (
+          <li key={`${step.index}-${idx}`} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 px-4 py-3 sm:grid-cols-[1.75rem_minmax(0,1fr)_auto]">
+            <span aria-hidden="true" className="pt-px text-sm tabular-nums text-text-muted">{step.index || idx + 1}.</span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-text-primary">
+                {step.title}
+                {step.subtitle && <span className="ml-2 text-xs font-normal text-text-muted">{step.subtitle}</span>}
+              </p>
+              {step.description && <p className="mt-1 text-sm leading-relaxed text-text-secondary">{step.description}</p>}
+              {step.note && <p className="mt-1 text-sm leading-relaxed text-text-secondary"><span className="font-medium text-text-primary">Lưu ý:</span> {step.note}</p>}
+              {step.citation && <p className="mt-1 text-xs leading-snug text-text-muted">{step.citation}</p>}
+            </div>
+            {step.dosageChips.length > 0 && (
+              <p className="col-start-2 mt-1 text-sm font-medium tabular-nums text-text-primary sm:col-start-3 sm:mt-0 sm:text-right">
+                {step.dosageChips.join(' · ')}
+              </p>
+            )}
+          </li>
+        ))}
       </ol>
     </div>
   )

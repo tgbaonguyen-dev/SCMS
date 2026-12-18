@@ -2,17 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   ArrowDown,
   ArrowUp,
-  CalendarRange,
   Eye,
   FileText,
-  History,
   ListOrdered,
   Pencil,
   Plus,
   Sparkles,
-  Target,
   Trash2,
-  Users,
 } from 'lucide-react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -1093,27 +1089,19 @@ export function CoachTrainingPlansPage({
           </div>
           {versionsError && <p role="alert" className="text-sm text-status-danger">{versionsError}</p>}
 
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-border-default bg-bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { label: 'Lớp', icon: <Users className="h-3.5 w-3.5" aria-hidden="true" />, value: plan.className },
-              { label: 'Áp dụng cho', icon: <Target className="h-3.5 w-3.5" aria-hidden="true" />, value: scopeLabel },
-              {
-                label: 'Hiệu lực', icon: <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />,
-                value: (
-                  <span className="flex flex-col gap-1">
-                    <span>{formatEffectiveRange(shown.effectiveDate, shown.effectiveTo)}</span>
-                    {!viewedOld && <EffectiveState from={shown.effectiveDate} to={shown.effectiveTo} />}
-                  </span>
-                ),
-              },
-              { label: viewedOld ? 'Lưu lúc' : 'Cập nhật lần cuối', icon: <History className="h-3.5 w-3.5" aria-hidden="true" />, value: formatDateTimeVn(shown.updatedAt) },
-            ].map((item) => (
-              <div key={item.label} className="min-w-0">
-                <dt className="flex items-center gap-1.5 text-xs font-medium text-text-muted">{item.icon}{item.label}</dt>
-                <dd className="mt-1 break-words text-sm font-semibold tabular-nums text-text-primary">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm text-text-primary">
+              <span className="font-semibold">{plan.className}</span>
+              <span className="text-text-muted"> · {scopeLabel}</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
+              <span className="tabular-nums">{formatEffectiveRange(shown.effectiveDate, shown.effectiveTo)}</span>
+              {!viewedOld && <EffectiveState from={shown.effectiveDate} to={shown.effectiveTo} />}
+              <span className="text-xs text-text-muted tabular-nums">
+                {viewedOld ? 'Lưu lúc' : 'Cập nhật'} {formatDateTimeVn(shown.updatedAt)}
+              </span>
+            </div>
+          </div>
 
           {viewedVersion?.changeNote && !viewedVersion.changeNote.includes(formatEffectiveRange(viewedVersion.effectiveDate, viewedVersion.effectiveTo)) && (
             <p className="rounded-lg border border-border-default bg-bg-elevated px-3.5 py-2.5 text-sm text-text-secondary">
@@ -1123,8 +1111,8 @@ export function CoachTrainingPlansPage({
 
           <section className="flex flex-col gap-3" aria-label="Nội dung kế hoạch">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-text-primary">Nội dung buổi tập</h3>
-              <p className="text-xs text-text-muted">
+              <h3 className="text-base font-semibold text-text-primary">Nội dung buổi tập</h3>
+              <p className="text-sm text-text-muted">
                 {summary.exerciseCount} bài tập{summary.fullyTimed && summary.totalMinutes ? ` · tổng ${summary.totalMinutes} phút` : ''}
               </p>
             </div>
