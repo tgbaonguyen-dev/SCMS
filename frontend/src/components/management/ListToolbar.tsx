@@ -12,8 +12,8 @@ export interface ToolbarSort {
 
 /**
  * Search, filters and sort of one list, in one panel (one form, so Enter applies everything):
- *   0. optional `tabs` (a view switch such as Orders / Receipts) above the controls;
- *   1. search (with a clear button; Escape clears it) and the sort select;
+ *   1. search (with a clear button; Escape clears it) and the sort select, always the top line;
+ *   1b. optional `tabs` (a view switch such as Orders / Receipts) right under it;
  *   2. the filters, each under its own visible name (see ToolbarField);
  *   3. an inline `error` for an invalid combination, e.g. a date range that ends before it starts.
  * The filters grow to fill their line, and the result count with "Xóa bộ lọc" (disabled while nothing is
@@ -68,7 +68,6 @@ export function ListToolbar({
       role="search"
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-default bg-bg-card p-3.5 backdrop-blur-md"
     >
-      {tabs}
       {(hasTopRow || !children) && <div className="flex min-w-0 flex-wrap items-center gap-3">
         {!noSearch && (
           <div className="flex min-w-0 grow basis-[280px] gap-2">
@@ -79,8 +78,9 @@ export function ListToolbar({
         {showSort && <SortControl value={sort.value} options={sort.options} onChange={sort.onChange} label={sort.label} />}
         {!children && meta}
       </div>}
+      {tabs && <div className={hasTopRow || !children ? 'border-t border-white/[0.06] pt-3' : ''}>{tabs}</div>}
       {children && (
-        <div className={`flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3 ${hasTopRow ? 'border-t border-white/[0.06] pt-3' : ''}`}>
+        <div className={`flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3 ${hasTopRow || tabs ? 'border-t border-white/[0.06] pt-3' : ''}`}>
           {children}
           {meta}
         </div>
