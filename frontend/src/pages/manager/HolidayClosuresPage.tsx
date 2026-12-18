@@ -118,6 +118,16 @@ function HolidayClosureFormDialog({
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const { pending, error, run } = useCatalogMutation()
+  // Every declared holiday, whatever year the list behind the dialog shows. The server rejects an overlap on save only,
+  // after the whole plan was filled in, so the range is checked here as soon as it is chosen.
+  const loadDeclared = useCallback((signal: AbortSignal) => listHolidayClosures(undefined, signal), [])
+  const declared = useManagementQuery(loadDeclared, { auxiliary: true })
+  const overlapping = declared.resource.status === 'ready' && startDate && endDate && endDate >= startDate
+    ? declared.resource.data.find((other) => other.id !== holiday?.id && other.startDate <= endDate && other.endDate >= startDate)
+    : undefined
+  const overlapMessage = overlapping
+    ? `Khoảng ngày trùng với ngày nghỉ đã có: ${overlapping.name} (${formatDateVn(overlapping.startDate)} – ${formatDateVn(overlapping.endDate)}).`
+    : ''
 
   const close = () => {
     if (!pending && !previewing) onClose()
@@ -130,6 +140,10 @@ function HolidayClosureFormDialog({
     }
     if (endDate < startDate) {
       setValidationError('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.')
+      return false
+    }
+    if (overlapMessage) {
+      setValidationError(overlapMessage)
       return false
     }
     setValidationError('')
@@ -199,7 +213,7 @@ function HolidayClosureFormDialog({
           <CatalogWriteError message={error || validationError} />
           <CatalogFormActions form={formId}
             pending={pending}
-            blocked={previewing || !name.trim() || !startDate || !endDate || !planComplete(previewSessions, actions, 'holiday')}
+            blocked={previewing || Boolean(overlapMessage) || !name.trim() || !startDate || !endDate || !planComplete(previewSessions, actions, 'holiday')}
             submitLabel={holiday ? 'Lưu thay đổi' : 'Lưu ngày nghỉ lễ'}
             onCancel={close}
           />
@@ -251,10 +265,17 @@ function HolidayClosureFormDialog({
           </CatalogField>
         </div>
 
+        {overlapMessage && (
+          <p role="alert" data-testid="holiday-overlap"
+            className="rounded-lg border border-status-danger/40 bg-status-danger/10 px-3 py-2 text-sm text-text-primary">
+            {overlapMessage}
+          </p>
+        )}
+
         {previewSessions === null ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
             <p className="text-sm text-text-secondary">Kiểm tra lịch học trước khi lưu.</p>
-            <Button type="button" variant="secondary" disabled={pending}
+            <Button type="button" variant="secondary" disabled={pending || Boolean(overlapMessage)}
               isLoading={previewing} loadingText="Đang kiểm tra…"
               data-testid="preview-closure" onClick={() => void handlePreview()}>
               Xem trước buổi trùng
