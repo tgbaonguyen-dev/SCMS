@@ -1,4 +1,4 @@
-import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -754,7 +754,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         {/* Left Sidebar: Compact Uniform Class Switcher */}
         <aside
           aria-label="Danh sách lớp đã đăng ký"
-          className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md xl:sticky xl:top-6"
+          className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md xl:sticky xl:top-6"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-sans text-[17px] font-bold tracking-[-0.01em] text-text-primary">
@@ -766,7 +766,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           </div>
 
           {showStatusFilter ? (
-            <div role="group" aria-label="Lọc lớp theo trạng thái" className={filterTabs}>
+            <div role="group" aria-label="Lọc lớp theo trạng thái" className="grid grid-cols-2 gap-1.5">
               {(
                 [
                   { id: 'IN_PROGRESS', label: 'Đang học' },
@@ -784,7 +784,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectStatusFilter(opt.id)}
-                      className={filterTab}
+                      className={`${filterTab} w-full px-2 text-center`}
                     >
                       {opt.label}
                     </button>
@@ -861,13 +861,13 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         </aside>
 
         {/* Right Workspace: Selected Class Hero + 5 Training Tabs */}
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-bg-card backdrop-blur-md">
           {/* Selected Class Hero Summary */}
           <motion.section
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+            className="flex flex-col gap-4 border-b border-border-divider p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -958,9 +958,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+            className="flex flex-col gap-5 p-5 sm:p-6"
           >
-            <div className={`${filterTabs} border-b border-white/[0.07] pb-3.5`}>
+            <div role="group" aria-label="Nội dung lớp học" className="-mx-1 flex items-end gap-1 overflow-x-auto border-b border-border-divider px-1 [scrollbar-width:none]">
               {(
                 [
                   { id: 'attendance', label: 'Điểm danh' },
@@ -983,7 +983,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedTab({ classId: currentClass.id, id: tab.id })}
-                    className={filterTab}
+                    className="-mb-px cursor-pointer whitespace-nowrap border-b-2 border-transparent px-3.5 py-3 text-[13px] font-semibold text-text-secondary transition-colors hover:text-text-primary aria-pressed:border-brand-orange aria-pressed:text-brand-orange focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange"
                   >
                     {tab.label}
                   </button>
