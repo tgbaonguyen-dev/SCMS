@@ -308,7 +308,7 @@ export function SportsManagePage() {
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((sport) => (
           <tr key={sport.id} className={managementRow}>
-            <td className={`${managementCell} min-w-56`}>
+            <td className={`${managementCell} min-w-24 lg:min-w-48`}>
               <div className="flex items-center gap-3">
                 <ZoomableImage src={sport.imageUrl ?? undefined} title={sport.name} className="h-12 w-[4.5rem] rounded-md" />
                 <div className="min-w-0">
