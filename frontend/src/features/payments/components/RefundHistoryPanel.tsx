@@ -114,7 +114,7 @@ export function RefundHistoryPanel({
   return (
     <section
       aria-labelledby="refund-history-title"
-      className={`flex flex-col gap-4 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md ${className ?? ''}`}
+      className={`flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md ${className ?? ''}`}
     >
       <header className="flex flex-col gap-1">
         <h2 id="refund-history-title" className="font-sans text-[17px] font-bold tracking-[-0.01em] text-text-primary">
@@ -124,7 +124,7 @@ export function RefundHistoryPanel({
       </header>
 
       {!canView ? (
-        <p role="status" className="rounded-[8px] border border-white/[0.08] bg-[#0b0d12] px-4 py-6 text-center font-sans text-[13px] text-text-secondary">
+        <p role="status" className="rounded-xl border border-border-default bg-bg-surface px-4 py-6 text-center font-sans text-[13px] text-text-secondary">
           Bạn chưa được cấp quyền xem lịch sử hoàn tiền. Liên hệ Quản lý nếu cần xem mục này.
         </p>
       ) : (
