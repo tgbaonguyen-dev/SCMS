@@ -761,6 +761,10 @@ export function MySchedulePage({
               meta: session.roomName,
               theme: getSportTheme(session.sportName),
               cancelled: session.status === 'Cancelled',
+              status: (() => {
+                const meta = SESSION_STATUS_META[session.status.toUpperCase()]
+                return meta ? { label: meta.label, tone: statusTone(meta) } : undefined
+              })(),
               selected: selectedSessionId === session.id,
               onSelect: () => setSelectedSessionId(session.id),
               label: `${session.startTime}–${session.endTime} · ${session.className}${

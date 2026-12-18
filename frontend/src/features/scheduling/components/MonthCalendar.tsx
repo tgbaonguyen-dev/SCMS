@@ -1,3 +1,4 @@
+import { StatusDot } from '@/components/domain/StatusDot'
 import type { CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
 import { clock } from '@/features/scheduling/utils/calendarEntries'
 import { WEEKDAYS } from '@/features/scheduling/utils/classSchedule'
@@ -94,6 +95,7 @@ function MonthChip({ entry }: { entry: CalendarEntry }) {
       <span className={`line-clamp-2 break-words ${entry.cancelled ? 'text-text-secondary line-through' : 'text-text-primary'}`}>
         {entry.title}
       </span>
+      {entry.status && <StatusDot tone={entry.status.tone} label={entry.status.label} className="text-xs" />}
     </>
   )
 
