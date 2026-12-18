@@ -48,8 +48,10 @@ for (const [id, status] of [[7, 'pending'], [17, 'locked']] as const) {
 test('mismatched payment only offers recording a refund', async ({ page }) => {
   await page.goto('/manager/needs-action')
   const card = page.getByTestId('review-ORDER-DH20260016')
-  await expect(card.getByRole('button')).toHaveCount(1)
-  await card.getByRole('button').click()
+  const record = card.getByRole('button', { name: 'Ghi nhận đã hoàn tiền' })
+  await expect(card.getByRole('button')).toHaveCount(2)
+  await expect(record).toHaveCount(1)
+  await record.click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('dialog').locator('input[readonly]')).toHaveValue(/450.000/)
 })

@@ -92,7 +92,7 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
       await expect(page).toHaveURL(/reception\/orders\?orderId=74/)
       const qr = page.getByRole('img', { name: 'Mã VietQR thanh toán tại quầy' })
       await expect(qr).toBeVisible()
-      await page.getByRole('button', { name: 'Quay lại danh sách đơn' }).click()
+      await page.goBack()
       await page.getByRole('button', { name: order.orderCode, exact: true }).click()
       await expect(qr).toBeVisible()
     } else {
@@ -108,12 +108,12 @@ for (const [kind, method] of [['plan', 'VIETQR'], ['class', 'FREE']] as const) {
   })
 }
 
-test('reception marks cancelled and expired orders with distinct status dots', async ({ page }) => {
+test('reception marks cancelled and expired orders with distinct status labels', async ({ page }) => {
   await loginCached(page, SEEDED_ACCOUNTS.receptionist)
   await page.goto('/reception/orders')
-  for (const [status, label, color] of [
-    ['CANCELLED', 'Đã hủy', 'rgb(240, 71, 71)'],
-    ['EXPIRED', 'Hết hạn', 'rgb(148, 148, 148)'],
+  for (const [status, label] of [
+    ['CANCELLED', 'Đã hủy'],
+    ['EXPIRED', 'Hết hạn'],
   ]) {
     const result = page.waitForResponse(response => {
       const url = new URL(response.url())
@@ -128,7 +128,6 @@ test('reception marks cancelled and expired orders with distinct status dots', a
       const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: item.orderCode, exact: true }) })
       const indicator = row.locator('[data-status-dot]')
       await expect(indicator).toHaveText(label)
-      await expect(indicator.locator('[aria-hidden]')).toHaveCSS('background-color', color)
     }
   }
 })

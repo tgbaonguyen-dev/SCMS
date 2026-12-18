@@ -22,7 +22,7 @@ async function openSportCatalog(page: Page): Promise<void> {
   const sport = page.getByRole('button', { name: CATALOG_SPORT, exact: true })
   await expect(sport).toHaveAccessibleDescription('12 lớp đang mở')
   await sport.click()
-  await expect(page.getByText(`Trang 1 / `)).toBeVisible()
+  await expect(page.getByText(/^1 \/ \d+$/)).toBeVisible()
 }
 
 const courseSelect = (page: Page) => selectTrigger(page, 'Lọc theo khóa học')
@@ -110,11 +110,11 @@ test.describe('P02 catalog — server-side filtering and pagination', () => {
 
     // 12 classes of the sport, page size 9: the needle class (latest start) is not on page 1.
     await expect(page.getByText('LỚP HỌC THEO KHÓA (12)')).toBeVisible()
-    await expect(page.getByText('Trang 1 / 2')).toBeVisible()
+    await expect(page.getByText('1 / 2', { exact: true })).toBeVisible()
     await expect(page.getByText(NEEDLE_CLASS, { exact: true })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Trang sau' }).click()
-    await expect(page.getByText('Trang 2 / 2')).toBeVisible()
+    await expect(page.getByText('2 / 2', { exact: true })).toBeVisible()
     await expect(page.getByText(NEEDLE_CLASS, { exact: true })).toBeVisible()
     expect(queries.some((q) => q.includes('page=2'))).toBe(true)
 
@@ -122,7 +122,7 @@ test.describe('P02 catalog — server-side filtering and pagination', () => {
     const basic = courseIdByName(CATALOG_BASIC_COURSE)
     await chooseOption(courseSelect(page), CATALOG_BASIC_COURSE)
     await expect(page.getByText('LỚP HỌC THEO KHÓA (11)')).toBeVisible()
-    await expect(page.getByText('Trang 1 / 2')).toBeVisible()
+    await expect(page.getByText('1 / 2', { exact: true })).toBeVisible()
     await expect(page.getByText(NEEDLE_CLASS, { exact: true })).toHaveCount(0)
     expect(queries.at(-1)).toContain(`courseId=${basic}`)
     expect(queries.at(-1)).toContain('page=1')

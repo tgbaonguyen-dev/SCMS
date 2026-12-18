@@ -152,7 +152,6 @@ test.describe('C03 attendance & results — real API', () => {
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 2/2')
 
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await expect(page.getByText(AN.name, { exact: true })).toBeVisible()
     // The absent member has no result card at all.
     await expect(page.getByText(LINH.name, { exact: true })).toHaveCount(0)
@@ -187,10 +186,12 @@ test.describe('C03 attendance & results — real API', () => {
     await openWorkspace(page, sessionId(1))
     await page.getByRole('button', { name: 'Tất cả có mặt' }).click()
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
-    await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
+    const initialSuccess = page.getByRole('status').filter({ hasText: 'Đã lưu điểm danh buổi học' })
+    await expect(initialSuccess).toBeVisible()
+    await initialSuccess.getByRole('button', { name: 'Đóng thông báo' }).click()
+    await expect(initialSuccess).toHaveCount(0)
     await expect(page.getByTestId('attendance-progress')).toContainText('Đã đánh dấu 2/2')
 
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await page.getByRole('button', { name: `Mức hoàn thành 3 cho ${LINH.name}` }).click()
     await page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` }).click()
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
@@ -203,9 +204,8 @@ test.describe('C03 attendance & results — real API', () => {
       if (req.method() === 'PUT' && req.url().includes(`/api/sessions/${sessionId(1)}/results`)) putBodies.push(req.postData() ?? '')
     })
     // Unsaved attendance blocks the results workspace and cannot alter stored scores.
-    await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
     await attendanceRow(page, LINH.name).getByRole('button', { name: 'Vắng' }).click()
-    await expect(page.getByTestId('attendance-results-tab')).toBeDisabled()
+    await expect(page.getByTestId('session-results-after-attendance')).toBeVisible()
     expect(putBodies).toHaveLength(0)
 
     // PR #122: a member who already has a session result cannot be changed to ABSENT. The coach tries to save Linh's absence
@@ -251,7 +251,6 @@ test.describe('C03 attendance & results — real API', () => {
       .poll(async () => (await getAttendance(request, token, sessionId(1))).items.find((i) => i.memberId === LINH.id)?.status)
       .toBe('LATE')
     expect(await getResults(request, token, sessionId(1))).toEqual(resultsBefore)
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` }).click()
     await page.getByRole('button', { name: 'LƯU KẾT QUẢ BUỔI HỌC' }).click()
     await expect
@@ -364,7 +363,6 @@ test.describe('C03 attendance & results — real API', () => {
     await attendanceRow(page, LINH.name).getByRole('button', { name: 'Có mặt' }).click()
     await page.getByRole('button', { name: 'LƯU ĐIỂM DANH' }).click()
     await expect(page.getByText('Đã lưu điểm danh buổi học').last()).toBeVisible()
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await expect(noteBoxes()).toHaveCount(2)
 
     await noteBoxes().nth(1).fill(NOTE) // Linh: note but no score
@@ -422,13 +420,11 @@ test.describe('C03 attendance & results — real API', () => {
     const DRAFT = 'NHAP-DANG-DO-CUA-BUOI-3'
 
     await openWorkspace(page, sessionId(3))
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     const an = () => page.getByPlaceholder('Nhận xét nhanh về buổi tập của học viên...').nth(0)
     await an().fill(DRAFT)
     await expect(an()).toHaveValue(DRAFT)
 
     await pickSession(page, sessionId(1))
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     // Session 1 shows what the server stores for it, not the other session's draft.
     await expect(page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'true')
     await expect(an()).toHaveValue('')

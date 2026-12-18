@@ -168,8 +168,8 @@ test.describe('C06 coach member profile — real API', () => {
   test('PAR-Q+ details list all nine questions', async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.coach)
     await openProfile(page)
+    await page.getByTestId('parq-open').click()
     const details = page.getByTestId('parq-details')
-    await details.locator('summary').click()
     await expect(details.locator('li')).toHaveCount(9)
   })
 

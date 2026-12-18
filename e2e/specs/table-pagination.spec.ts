@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseOption } from '../helpers/base-ui-select.ts'
+import { chooseOption, listOptionNames, selectTrigger } from '../helpers/base-ui-select.ts'
 import { loginCached, loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 import { findOnTablePage } from '../helpers/table-page.ts'
 import { clearDate, datePickerTrigger, pickDate } from '../helpers/date-picker.ts'
@@ -53,8 +53,13 @@ test('manager reconciliation page uses consistent title, count and empty message
   await expect(page.getByRole('heading', { name: label })).toBeVisible()
   await expect(page.getByRole('button', { name: label })).toBeVisible()
   await expect(page).toHaveTitle(/Lịch sử giao dịch & hoàn tiền/)
-  await expect(history.getByText('FT123')).toBeVisible()
-  await expect(history.getByRole('combobox')).toBeVisible()
+  await expect(history.getByRole('searchbox', { name: 'Tìm khoản hoàn tiền' })).toBeVisible()
+  await expect(history.getByRole('cell', { name: 'Chi', exact: true })).toBeVisible()
+  await history.getByRole('button', { name: 'Chi tiết khoản hoàn FT123' }).click()
+  await expect(page.getByRole('dialog', { name: 'Chi tiết khoản hoàn tiền' }).getByText('FT123')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click()
+  await expect(history.getByRole('combobox', { name: 'Nguồn hoàn tiền' })).toBeVisible()
+  await expect(history.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()
 })
 
 test('reception registration opens from the menu and header while lookup remains available', async ({ page }) => {
@@ -135,8 +140,10 @@ test('manager review columns match their headings', async ({ page }) => {
   await page.goto('/manager/reviews')
   await expect(page.getByText('Điểm TB lớp', { exact: true })).toBeVisible()
   await expect(page.getByText('Điểm TB HLV', { exact: true })).toBeVisible()
-  await expect(page.getByRole('columnheader')).toHaveText(['Lớp / HLV', 'Học viên', 'Sao lớp / HLV', 'Thời gian', 'Nhận xét'])
-  await expect(page.getByRole('cell')).toHaveText([/Yoga D01\s*HLV Hân/, 'Chi', '5★ / 4★', '13/12/2026 10:00', 'Dễ hiểu'])
+  await expect(page.getByRole('columnheader')).toHaveText(['Lớp học', 'Huấn luyện viên', 'Học viên', 'Sao lớp', 'Sao HLV', 'Thời gian', 'Nhận xét'])
+  await expect(page.getByRole('cell')).toHaveText(['Yoga D01', 'Hân', 'Chi', '5★', '4★', '13/12/2026 10:00', ''])
+  await page.getByRole('button', { name: 'Xem nhận xét của Chi' }).click()
+  await expect(page.getByRole('dialog').getByText('Dễ hiểu', { exact: true })).toBeVisible()
 })
 
 test('class and attendance reports separate sport and coach columns', async ({ page }) => {
@@ -160,15 +167,15 @@ test('class and attendance reports separate sport and coach columns', async ({ p
     await expect(cells.nth(1)).toHaveText(shared.sportName)
     await expect(cells.nth(2)).toHaveText(shared.coachName)
     if (tab === 'classes') {
-      await expect(headers.nth(9)).toHaveText('Điểm lớp')
-      await expect(headers.nth(10)).toHaveText('Điểm HLV')
-      await expect(cells.nth(9)).toHaveText('—')
-      await expect(cells.nth(10)).toHaveText('4.5★')
+      await expect(headers.nth(8)).toHaveText('Điểm lớp')
+      await expect(headers.nth(9)).toHaveText('Điểm HLV')
+      await expect(cells.nth(8)).toHaveText('—')
+      await expect(cells.nth(9)).toHaveText('4.5★')
     }
   }
 })
 
-test('room closure range stays on one line and only repeats the date across midnight in Vietnam', async ({ page }) => {
+test('room closure start and end stay in separate single-line columns in Vietnam time', async ({ page }) => {
   await mockManager(page)
   await page.route('**/api/rooms?*', route => route.fulfill({ json: { items: [], totalCount: 0 } }))
   await page.route('**/api/room-closures?*', route => route.fulfill({ json: {
@@ -182,11 +189,12 @@ test('room closure range stays on one line and only repeats the date across midn
   await expect(page.getByRole('heading', { name: 'Khóa Phòng' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Khóa Phòng', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /Tạo lịch khóa phòng/i })).toBeVisible()
-  const range = page.getByRole('row', { name: /Yoga 01/ }).getByRole('cell').nth(1)
-  await expect(range).toHaveText('26/12/2026 13:00 - 17:00', { useInnerText: true })
-  await expect(range).toHaveCSS('white-space', 'nowrap')
-  const overnight = page.getByRole('row', { name: /Yoga 02/ }).getByRole('cell').nth(1)
-  await expect(overnight).toHaveText('26/12/2026 23:00 - 27/12/2026 01:00', { useInnerText: true })
+  const cells = (name: RegExp) => page.getByRole('row', { name }).getByRole('cell')
+  await expect(cells(/Yoga 01/).nth(2)).toHaveText('26/12/2026 13:00', { useInnerText: true })
+  await expect(cells(/Yoga 01/).nth(3)).toHaveText('26/12/2026 17:00', { useInnerText: true })
+  await expect(cells(/Yoga 01/).nth(2)).toHaveCSS('white-space', 'nowrap')
+  await expect(cells(/Yoga 02/).nth(2)).toHaveText('26/12/2026 23:00', { useInnerText: true })
+  await expect(cells(/Yoga 02/).nth(3)).toHaveText('27/12/2026 01:00', { useInnerText: true })
 })
 
 test('manager equipment uses units from the catalog', async ({ page }) => {
@@ -222,7 +230,7 @@ test('manager equipment uses units from the catalog', async ({ page }) => {
   await expect(unit).toHaveText('bó')
 })
 
-test('manager equipment shows each room name as plain text', async ({ page }) => {
+test('manager equipment lists group and unit as columns and room allocations in the detail dialog', async ({ page }) => {
   await mockManager(page)
   const items = [
     { id: 1, name: 'Thảm tập', category: 'TRAINING_ACCESSORY', unit: 'tấm' },
@@ -235,14 +243,20 @@ test('manager equipment shows each room name as plain text', async ({ page }) =>
   await page.route('**/api/rooms?*', route => route.fulfill({ json: { items: rooms, totalCount: rooms.length } }))
   await page.goto('/manager/equipment')
   const table = page.getByRole('region', { name: 'Danh mục thiết bị' })
-  await expect(table.getByRole('columnheader', { name: 'Tên phòng' })).toBeVisible()
+  for (const header of ['Nhóm', 'Đơn vị', 'Đã lắp', 'Hư hỏng']) {
+    await expect(table.getByRole('columnheader', { name: header })).toBeVisible()
+  }
   const row = table.getByRole('row', { name: /Thảm tập/ })
-  await expect(row.getByText('Yoga 01')).toBeVisible()
-  await expect(row.getByText('Studio 02')).toBeVisible()
-  const roomCell = row.getByRole('cell').filter({ hasText: 'Yoga 01' })
-  await expect(roomCell.locator('details, summary, button')).toHaveCount(0)
-  await expect(roomCell).not.toContainText('đã lắp')
-  await expect(table.getByRole('row', { name: /Bóng tập/ }).getByText('Chưa lắp')).toBeVisible()
+  await expect(row.getByRole('cell', { name: 'tấm', exact: true })).toBeVisible()
+  await expect(row.getByText('Yoga 01', { exact: false })).toBeHidden()
+  await row.getByRole('button', { name: 'Chi tiết thiết bị Thảm tập' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Thảm tập' })
+  await expect(dialog.getByText('Yoga 01')).toBeVisible()
+  await expect(dialog.getByText('4/5 hoạt động')).toBeVisible()
+  await expect(dialog.getByText('5/6 hoạt động')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await table.getByRole('row', { name: /Bóng tập/ }).getByRole('button', { name: 'Chi tiết thiết bị Bóng tập' }).click()
+  await expect(page.getByRole('dialog', { name: 'Bóng tập' }).getByText('Thiết bị chưa được lắp ở phòng nào.')).toBeVisible()
 })
 
 test('manager room types come from the catalog', async ({ page }) => {
@@ -270,6 +284,13 @@ test('manager room types come from the catalog', async ({ page }) => {
   await dialog.getByText('Tạo phòng', { exact: true }).click()
   await expect(dialog.getByText('Phòng Pilates', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Đóng hộp thoại' }).click()
+  await page.getByRole('button', { name: 'Lưới' }).click()
+  const roomCard = page.getByRole('list', { name: 'Danh sách phòng' }).getByRole('listitem').filter({ hasText: 'Studio 01' })
+  // Sports, capacity and equipment counts live in the detail dialog, not on the card.
+  await expect(roomCard.getByText('Yoga', { exact: true })).toHaveCount(0)
+  await expect(roomCard).not.toContainText('Sức chứa')
+  await expect(roomCard).not.toContainText('thiết bị')
+  await expect(roomCard.getByRole('button', { name: 'Chi tiết phòng Studio 01' })).toBeVisible()
   const edit = page.getByRole('button', { name: 'Sửa phòng Studio 01' })
   await edit.click()
   await expect(type).toHaveText('Phòng Pilates')
@@ -326,9 +347,9 @@ test('manager staff directory omits specialty and assignment columns', async ({ 
   await page.goto('/manager/staff')
   const table = page.getByRole('region', { name: 'Danh sách nhân sự' })
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Họ và tên', 'Email', 'Vai trò', 'Trạng thái', 'Thao tác',
+    'Họ và tên', 'Email', 'Số điện thoại', 'Vai trò', 'Trạng thái', 'Thao tác',
   ])
-  await expect(table.getByRole('row', { name: /Nguyễn Minh An/ }).getByRole('cell')).toHaveCount(5)
+  await expect(table.getByRole('row', { name: /Nguyễn Minh An/ }).getByRole('cell')).toHaveCount(6)
 })
 
 test('manager member directory separates expiry and omits PAR-Q+ status', async ({ page }) => {
@@ -343,7 +364,7 @@ test('manager member directory separates expiry and omits PAR-Q+ status', async 
   await page.goto('/manager/members')
   const table = page.getByRole('region', { name: 'Danh sách thành viên' })
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Họ và tên', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Lớp đang học', 'Trạng thái', 'Thao tác',
+    'Họ và tên', 'Mã HV', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Trạng thái', 'Thao tác',
   ])
   await expect(page.getByTestId('member-1').getByRole('cell', { name: 'Đang sử dụng', exact: true })).toBeVisible()
   await expect(page.getByTestId('member-1').getByRole('cell', { name: '06/03/2027', exact: true })).toBeVisible()
@@ -379,7 +400,11 @@ test('dashboard keeps net revenue consistent across ranges and refund-only days'
       const section = page.locator('section').filter({ has: page.getByRole('heading', { name: heading }) }).last()
       await expect(section.getByText(total, { exact: true }).first()).toBeVisible()
     }
-    if (days === 30) await expect(page.getByText('6.920.000 ₫ (49%)')).toBeVisible()
+    if (days === 30) await expect(page.getByText('6.920.000 ₫', { exact: true })).toBeVisible()
+    if (days === 7) {
+      const sources = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Nguồn doanh thu thuần' }) }).last()
+      await expect(sources.getByText('-3.250.000 ₫', { exact: true })).toHaveCount(3)
+    }
   }
   await page.getByRole('button', { name: /Doanh thu thuần/ }).click()
   await expect(page).toHaveURL(/range=7d/)
@@ -391,32 +416,35 @@ test('dashboard keeps net revenue consistent across ranges and refund-only days'
 
 test('manager opens occupancy, attendance and revenue cards', async ({ page }) => {
   await mockManager(page)
-  const classOccupancy = Array.from({ length: 6 }, (_, i) => ({
+  const classOccupancy = Array.from({ length: 12 }, (_, i) => ({
     id: i + 1, name: `Lớp mẫu ${i + 1}`, status: i ? 'OPEN' : 'ONGOING', enrolledCount: i === 4 ? 0 : i + 1, capacity: 10,
   }))
   await page.route('**/api/reports/dashboard', route => route.fulfill({ json: {
-    classOccupancy, activeClasses: 6, averageOccupancyRate: 0.35, activeMemberships: 0,
+    classOccupancy, activeClasses: 12, averageOccupancyRate: 0.35, activeMemberships: 0,
     revenueThisMonth: 500000, attendanceRateLast30Days: 1, ordersNeedingReview: 0,
   } }))
   await page.goto('/manager')
   const preview = page.getByRole('region', { name: 'Sĩ số từng lớp' })
-  await expect(preview.getByRole('button', { name: /Lớp mẫu/ })).toHaveCount(6)
+  await expect(preview.getByRole('button', { name: /Lớp mẫu/ })).toHaveCount(5)
+  expect(await preview.locator('ul').evaluate((node) => node.scrollHeight)).toBe(
+    await preview.locator('ul').evaluate((node) => node.clientHeight),
+  )
   await expect(page.getByRole('button', { name: /làm mới|tải lại/i })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Cần xử lý', exact: true })).toHaveCount(0)
   await expect(preview.getByRole('button', { name: /Lớp mẫu 5/ })).toContainText('0 / 10')
   await page.getByRole('button', { name: '7 ngày', exact: true }).click()
-  await expect(preview.getByRole('button', { name: /Lớp mẫu 6/ })).toContainText('6 / 10')
+  await expect(preview.getByRole('button', { name: /Lớp mẫu 5/ })).toContainText('0 / 10')
   await preview.getByRole('button', { name: 'Xem tất cả' }).click()
   await expect(page.getByRole('heading', { name: 'Sĩ số các lớp đang mở' })).toBeVisible()
   const occupancyUrl = page.url()
   await page.getByRole('button', { name: 'Về tổng quan' }).click()
   await page.getByRole('button', { name: /Sĩ số các lớp/ }).click()
   await expect(page).toHaveURL(occupancyUrl)
-  await expect(page.getByRole('button', { name: /Lớp mẫu/ })).toHaveCount(5)
-  await expect(page.getByRole('row', { name: /Lớp mẫu 1/ })).toContainText('1 / 10')
+  await expect(page.getByRole('button', { name: /Lớp mẫu/ })).toHaveCount(10)
+  await expect(page.getByRole('row', { name: /Lớp mẫu 1 / })).toContainText('1 / 10')
   await expect(page.getByText('Đang diễn ra', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Trang sau' }).click()
-  await expect(page.getByRole('cell', { name: '6 / 10 · 60%' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '12 / 10 · 120%' })).toBeVisible()
   await page.getByRole('button', { name: 'Về tổng quan' }).click()
   await page.getByRole('button', { name: /Điểm danh \(30 ngày\)/ }).click()
   await expect(page.getByRole('tab', { name: 'Điểm danh' })).toHaveAttribute('aria-selected', 'true')
@@ -480,7 +508,7 @@ test('manager opens paginated active memberships from the dashboard', async ({ p
 })
 
 for (const count of [5, 7]) {
-  test(`membership history paginates only when needed with ${count} records`, async ({ page }) => {
+  test(`membership history always shows the page controls with ${count} records`, async ({ page }) => {
     await loginCached(page, SEEDED_ACCOUNTS.member)
     const history = Array.from({ length: count }, (_, i) => ({
       id: i + 1, planId: 1, planName: `Gói thử ${i + 1}`, durationDays: 30,
@@ -496,8 +524,10 @@ for (const count of [5, 7]) {
     const prev = section.getByRole('button', { name: 'Trang trước' })
     await expect(rows).toHaveCount(5)
     if (count === 5) {
-      await expect(next).toHaveCount(0)
-      await expect(prev).toHaveCount(0)
+      await expect(section.getByText('Hiển thị 1–5 / 5')).toBeVisible()
+      await expect(section.getByLabel('Đến trang')).toHaveValue('1')
+      await expect(prev).toBeDisabled()
+      await expect(next).toBeDisabled()
     } else {
       await expect(section.getByText(`Hiển thị 1–5 / ${count}`)).toBeVisible()
       await expect(prev).toBeDisabled()
@@ -588,12 +618,13 @@ test('member receipt search includes records beyond the first page', async ({ pa
   await page.getByPlaceholder(/Tìm mã biên nhận/).fill('BN-TEST-7')
   await expect(page.getByText('#BN-TEST-7', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('#BN-TEST-1', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Trang sau' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
+  await expect(page.getByLabel('Đến trang')).toHaveValue('1')
   await page.getByPlaceholder(/Tìm mã biên nhận/).fill('DH-TEST-6')
   await expect(page.getByText('#BN-TEST-6', { exact: true }).first()).toBeVisible()
 })
 
-test('opening hours keep unsaved changes on the correct day across pages', async ({ page }) => {
+test('opening hours keep all seven days visible and reject invalid drafts before confirmation', async ({ page }) => {
   await mockManager(page)
   const hours = Array.from({ length: 7 }, (_, i) => ({ day: i + 1, open: '06:00', close: '21:00', closed: false }))
   await page.route('**/api/system-settings', route => route.fulfill({ json: [
@@ -602,20 +633,22 @@ test('opening hours keep unsaved changes on the correct day across pages', async
   await page.goto('/manager/settings')
   await page.getByRole('button', { name: 'Chỉnh sửa giờ mở cửa' }).click()
   const rows = page.locator('tbody tr')
-  const opening = page.getByLabel(/^Giờ mở /).first()
-  await expect(rows).toHaveCount(5)
-  const firstDay = await opening.inputValue()
-  await page.getByRole('button', { name: 'Trang sau' }).click()
-  await expect(rows).toHaveCount(2)
-  const changed = firstDay === '07:15' ? '07:30' : '07:15'
-  await opening.fill(changed)
-  await page.getByRole('button', { name: 'Trang trước' }).click()
-  await expect(opening).toHaveValue(firstDay)
-  await page.getByRole('button', { name: 'Trang sau' }).click()
-  await expect(opening).toHaveValue(changed)
+  const first = page.getByRole('textbox', { name: /^Giờ mở / }).first()
+  const last = page.getByRole('textbox', { name: /^Giờ mở / }).last()
+  const save = page.getByRole('button', { name: 'Lưu giờ mở cửa' })
+  await expect(rows).toHaveCount(7)
+  await expect(first).toHaveValue('06:00')
+  await last.fill('24:00')
+  await save.click()
+  await expect(page.getByText(/Giờ mở \/ đóng phải đúng định dạng/)).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(last).toHaveValue('24:00')
+  await last.fill('7:5')
+  await save.click()
+  await expect(page.getByRole('dialog')).toContainText('07:05')
 })
 
-test('a twelve-session class shows sessions 1–5, 6–10 and 11–12', async ({ page }) => {
+test('a twelve-session class shows ten and then two sessions', async ({ page }) => {
   await mockManager(page)
   const sessions = Array.from({ length: 12 }, (_, i) => ({
     id: i + 1, seqNo: i + 1, sessionType: 'REGULAR', status: 'SCHEDULED',
@@ -632,9 +665,9 @@ test('a twelve-session class shows sessions 1–5, 6–10 and 11–12', async ({
   await page.goto('/manager/classes/1')
   const rows = page.locator('tbody tr')
   const next = page.getByRole('button', { name: 'Trang sau' })
-  for (const first of [1, 6, 11]) {
+  for (const first of [1, 11]) {
     if (first !== 1) await next.click()
-    await expect(rows).toHaveCount(first === 11 ? 2 : 5)
+    await expect(rows).toHaveCount(first === 11 ? 2 : 10)
     await expect(rows.first()).toHaveAttribute('data-testid', `class-session-${first}`)
   }
   await expect(next).toBeDisabled()
@@ -781,4 +814,297 @@ test('support queue gates accept, reply, and done actions by ticket step', async
   await expect(page.getByRole('button', { name: 'Tiếp nhận xử lý' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Gửi phản hồi' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0)
+})
+
+test('Manager catalog searches and sorts every record, filters on the server and pages locally', async ({ page }, testInfo) => {
+  await mockManager(page)
+  const sports = Array.from({ length: 26 }, (_, i) => ({
+    id: i + 1, name: `Môn mẫu ${String(i + 1).padStart(2, '0')}`, courseCount: 0,
+    status: i > 20 ? 'INACTIVE' : 'ACTIVE',
+    description: 'Mô tả đầy đủ của môn học. Nội dung này có thể đọc trong hộp thoại chi tiết.',
+  }))
+  let available = sports
+  await page.route('**/api/sports?*', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const current = Number(query.get('page'))
+    const pageSize = Number(query.get('pageSize'))
+    const matching = available.filter((sport) =>
+      sport.name.includes(query.get('search') ?? '') && (!query.get('status') || sport.status === query.get('status')),
+    )
+    return route.fulfill({ json: {
+      items: matching.slice((current - 1) * pageSize, current * pageSize), page: current, pageSize, totalCount: matching.length,
+    } })
+  })
+
+  const table = page.getByRole('region', { name: 'Danh sách môn học' })
+  const rows = table.locator('tbody tr')
+  await page.goto('/manager/sports')
+  await expect(rows).toHaveCount(10)
+  await page.getByRole('button', { name: 'Trang sau' }).click()
+  await expect(rows.first()).toContainText('Môn mẫu 11')
+  await expect(page.getByLabel('Số dòng mỗi trang')).toHaveCount(0)
+  const jump = page.getByRole('textbox', { name: 'Đến trang' })
+  await jump.fill('3')
+  await jump.press('Enter')
+  await expect(rows).toHaveCount(6)
+  await expect(rows.first()).toContainText('Môn mẫu 21')
+  await jump.fill('99')
+  await jump.press('Enter')
+  await expect(jump).toHaveValue('3')
+  await jump.fill('1')
+  await jump.press('Enter')
+  await expect(rows).toHaveCount(10)
+  await expect(rows.first()).toContainText('Môn mẫu 01')
+
+  await page.getByRole('searchbox', { name: 'Tìm môn học' }).fill('mau 24')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Môn mẫu 24')
+  await page.getByRole('group', { name: 'Trạng thái môn học' }).getByRole('button', { name: 'Đang sử dụng' }).click()
+  await expect(table.getByText('Không có môn học phù hợp với bộ lọc.')).toBeVisible()
+  await table.getByRole('button', { name: 'Xóa bộ lọc' }).click()
+  await expect(rows).toHaveCount(10)
+
+  await chooseOption(selectTrigger(page, 'Sắp xếp'), 'Tên Z → A')
+  await expect(rows.first()).toContainText('Môn mẫu 26')
+  await page.getByRole('button', { name: 'Trang sau' }).click()
+  await expect(rows.first()).toContainText('Môn mẫu 16')
+  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click()
+  await expect(rows.first()).toContainText('Môn mẫu 01')
+
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(rows).toHaveCount(10)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await expect.poll(() => table.evaluate((region) => region.scrollWidth - region.clientWidth)).toBe(0)
+    await page.getByRole('button', { name: 'Chi tiết môn Môn mẫu 01' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Môn mẫu 01' })
+    await expect(dialog.getByText(sports[0].description)).toBeVisible()
+    if (width === 390 || width === 1440) await page.screenshot({ path: testInfo.outputPath(`manager-sports-${width}.png`) })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+})
+
+test('Coach class search keeps the server coach scope, searches locally and works at four widths', async ({ page }, testInfo) => {
+  const account = SEEDED_ACCOUNTS.coach
+  const user = { id: 3, fullName: 'Huấn luyện viên mẫu', email: account.email, roleCode: 'COACH', permissions: ['attendance.own'] }
+  await page.route((url) => url.pathname.startsWith('/api/'), (route) => route.abort())
+  await page.route('**/api/auth/login', (route) => route.fulfill({ json: {
+    user, accessToken: 'test-session', expiresAt: new Date(Date.now() + 3600000).toISOString(),
+  } }))
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: user }))
+  await page.route('**/api/classes?*', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const items = [{
+      id: 12, name: 'Bơi ếch cơ bản', sportName: 'Bơi', courseName: 'Bơi cơ bản', roomName: 'Hồ bơi A',
+      coachId: 3, daysOfWeek: [1, 3], startTime: '07:00', endTime: '08:00', startDate: '2026-12-17',
+      endDate: '2027-01-17', status: 'OPEN',
+    }, {
+      id: 13, name: 'Yoga sáng', sportName: 'Yoga', courseName: 'Yoga cơ bản', roomName: 'Phòng Yoga',
+      coachId: 3, daysOfWeek: [2], startTime: '06:00', endTime: '07:00', startDate: '2026-12-18',
+      endDate: '2027-01-18', status: 'OPEN',
+    }]
+    expect(query.get('search') ?? '').toBe('')
+    return route.fulfill({ json: { items, totalCount: items.length, page: 1, pageSize: 100 } })
+  })
+  await loginViaUi(page, account)
+  const scoped = page.waitForRequest((request) => {
+    const query = new URL(request.url()).searchParams
+    return request.url().includes('/api/classes') && query.get('coachId') === '3' && query.get('pageSize') === '100'
+  })
+  await page.goto('/coach/classes')
+  await scoped
+  // Search ignores case and diacritics and runs while typing, over every class of the coach.
+  await page.getByRole('searchbox', { name: 'Tìm lớp', exact: true }).fill('boi')
+  const table = page.getByRole('region', { name: 'Danh sách lớp của tôi' })
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(table.getByRole('button', { name: 'Chi tiết lớp Bơi ếch cơ bản' })).toBeVisible()
+    await expect(table.getByText('Hồ bơi A')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    // Start and end have their own columns, so narrow screens scroll inside the table, never the page.
+    if (width >= 1280) await expect.poll(() => table.evaluate((region) => region.scrollWidth - region.clientWidth)).toBe(0)
+    else await expect(table.getByRole('button', { name: 'Chi tiết lớp Bơi ếch cơ bản' })).toBeInViewport()
+    if (width === 390 || width === 1440) await page.screenshot({ path: testInfo.outputPath(`coach-classes-${width}.png`) })
+  }
+})
+
+test('holiday dialog keeps actions visible and retains drafts across 46 conflicts', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockManager(page)
+  await page.route('**/api/rooms?*', (route) => route.fulfill({ json: { items: [], totalCount: 0 } }))
+  await page.route('**/api/holiday-closures', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: [] })
+      return
+    }
+    const { name, startDate, endDate } = route.request().postDataJSON()
+    await route.fulfill({ status: 201, json: { id: 1, name, startDate, endDate, pendingAffectedSessionCount: 0 } })
+  })
+  await page.route('**/api/holiday-closures/preview-conflicts', (route) => {
+    const { startDate } = route.request().postDataJSON()
+    const affectedSessions = Array.from({ length: 46 }, (_, index) => ({
+      sessionId: index + 1, classId: index + 1, className: `Lớp trùng ${index + 1}`,
+      seqNo: 1, startsAt: `${startDate}T07:30:00+07:00`, endsAt: `${startDate}T09:00:00+07:00`,
+      roomId: 1, roomName: 'Hồ bơi Trong nhà B1', coachId: 3, coachName: 'Trần Quang Minh',
+      sportId: 1, capacity: 20, scheduledCount: 12, enrolledCount: 4,
+    }))
+    return route.fulfill({ json: { affectedSessions } })
+  })
+
+  await page.goto('/manager/holidays')
+  await page.getByTestId('new-closure').click()
+  const dialog = page.getByRole('dialog', { name: 'Thêm ngày nghỉ lễ' })
+  const save = dialog.getByRole('button', { name: 'Lưu ngày nghỉ lễ' })
+  await dialog.getByTestId('holiday-name').fill('Nghỉ lễ kiểm thử')
+  await expect(save).toBeDisabled()
+  await dialog.getByTestId('preview-closure').click()
+  await expect(dialog.getByRole('heading', { name: '46 buổi trùng lịch' })).toBeVisible()
+  await expect(dialog.getByRole('status').filter({ hasText: 'Còn 46 buổi cần xử lý' })).toBeVisible()
+  await expect(dialog.getByRole('combobox')).toHaveCount(10)
+  await expect(dialog.getByText('Trần Quang Minh', { exact: false }).first()).toBeVisible()
+  await expect(dialog.getByText('Chi tiết buổi', { exact: true })).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  const footerFits = async () => {
+    const rect = await save.boundingBox()
+    return rect !== null && rect.y >= 0 && rect.y + rect.height <= page.viewportSize()!.height
+  }
+  await expect.poll(footerFits).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('holiday-dialog-390.png'), animations: 'disabled' })
+
+  await dialog.getByTestId('push-all').click()
+  await expect(save).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Trang sau' }).click()
+  await expect(dialog.getByRole('heading', { name: '46 buổi trùng lịch' })).toBeFocused()
+  await chooseOption(dialog.getByTestId('closure-action-11'), 'Hủy buổi, không tự động bù')
+  const row = dialog.getByRole('group', { name: 'Lớp trùng 11 · Buổi 1' })
+  await expect(save).toBeDisabled()
+  await row.getByLabel('Lý do (bắt buộc)').fill('Phòng đóng trong dịp lễ')
+  await expect(row.getByText('Trần Quang Minh', { exact: false })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Trang trước' }).click()
+  await dialog.getByRole('button', { name: 'Trang sau' }).click()
+  await expect(row.getByLabel('Lý do (bắt buộc)')).toHaveValue('Phòng đóng trong dịp lễ')
+  await expect(save).toBeEnabled()
+  await expect.poll(footerFits).toBe(true)
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect.poll(footerFits).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('holiday-dialog-1440.png'), animations: 'disabled' })
+
+  const saved = page.waitForRequest((request) =>
+    new URL(request.url()).pathname === '/api/holiday-closures' && request.method() === 'POST',
+  )
+  await save.click()
+  const { sessionActions } = (await saved).postDataJSON()
+  expect(sessionActions).toHaveLength(46)
+  expect(sessionActions.filter(({ action }: { action: string }) => action === 'PUSH_TO_END')).toHaveLength(45)
+  expect(sessionActions[10]).toMatchObject({ sessionId: 11, action: 'CANCEL', reason: 'Phòng đóng trong dịp lễ' })
+  await expect(dialog).toBeHidden()
+})
+
+test('membership plans have their own status buttons, separate from the sort select', async ({ page }) => {
+  await mockManager(page)
+  const plan = (id: number, name: string, isActive: boolean) => ({
+    id, name, price: 500000 * id, durationDays: 30 * id, description: null, isActive, soldCount: 0,
+    createdAt: `2026-12-0${id}T00:00:00Z`, updatedAt: `2026-12-0${id}T00:00:00Z`,
+  })
+  const items = [plan(1, 'Gói An', false), plan(2, 'Gói Bình', true), plan(3, 'Gói Cường', false), plan(4, 'Gói Dũng', true)]
+  await page.route('**/api/membership-plans?*', (route) => route.fulfill({ json: { items, page: 1, pageSize: 100, totalCount: items.length } }))
+  await page.goto('/manager/plans')
+  await page.getByRole('button', { name: 'Bảng', exact: true }).click()
+  const rows = page.getByRole('region', { name: 'Danh sách gói thành viên' }).locator('tbody tr')
+  await expect(rows).toHaveCount(4)
+  // A separate group of status buttons narrows the list without refetching.
+  const status = page.getByRole('group', { name: 'Trạng thái gói' })
+  await status.getByRole('button', { name: 'Ngừng bán' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Ngừng bán')
+  await status.getByRole('button', { name: 'Đang bán' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Đang bán')
+  await status.getByRole('button', { name: 'Tất cả', exact: true }).click()
+  await expect(rows).toHaveCount(4)
+  // Status is not mixed into the sort dropdown.
+  expect(await listOptionNames(selectTrigger(page, 'Sắp xếp'))).not.toContainEqual(expect.stringContaining('Trạng thái'))
+})
+
+test('courses filter by level and sort by level, without refetching', async ({ page }) => {
+  await mockManager(page)
+  const course = (id: number, name: string, level: string | null, standardSessions: number) => ({
+    id, sportId: 1, sportName: 'Cầu lông', name, level, standardSessions, minStudents: 2, learningOutcomes: 'Kết quả', syllabus: 'Giáo trình',
+    status: 'ACTIVE', classCount: 0, createdAt: `2026-12-0${id}T00:00:00Z`, updatedAt: `2026-12-0${id}T00:00:00Z`,
+  })
+  const items = [
+    course(1, 'Khóa Nâng cao', 'ADVANCED', 12), course(2, 'Khóa Cơ bản', 'BASIC', 8),
+    course(3, 'Khóa Trung cấp', 'INTERMEDIATE', 10), course(4, 'Khóa Chưa phân cấp', null, 6),
+  ]
+  let requests = 0
+  await page.route('**/api/courses?*', (route) => {
+    requests += 1
+    return route.fulfill({ json: { items, page: 1, pageSize: 100, totalCount: items.length } })
+  })
+  await page.goto('/manager/courses')
+  const rows = page.getByRole('region', { name: 'Danh mục khóa học' }).locator('tbody tr')
+  await expect(rows).toHaveCount(4)
+  const fetched = requests
+  await chooseOption(selectTrigger(page, 'Cấp độ khóa học'), 'Nâng cao')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Khóa Nâng cao')
+  await chooseOption(selectTrigger(page, 'Cấp độ khóa học'), 'Chưa phân cấp')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Khóa Chưa phân cấp')
+  await chooseOption(selectTrigger(page, 'Cấp độ khóa học'), 'Tất cả cấp độ')
+  await expect(rows).toHaveCount(4)
+  await chooseOption(selectTrigger(page, 'Sắp xếp'), 'Cấp độ: Cơ bản → Nâng cao')
+  await expect(rows.nth(0)).toContainText('Khóa Cơ bản')
+  await expect(rows.nth(2)).toContainText('Khóa Nâng cao')
+  expect(requests).toBe(fetched)
+})
+
+test('room closure reason lives in the detail dialog, not in the table', async ({ page }) => {
+  await mockManager(page)
+  const closure = (id: number, status: string, reason: string | null) => ({
+    id, roomId: 1, roomName: 'Sân Đa năng C1', closureType: 'EVENT', startsAt: '2027-01-10T01:00:00Z', endsAt: '2027-01-10T05:00:00Z',
+    reason, status, createdBy: 1, createdAt: '2026-12-01T00:00:00Z', pendingAffectedSessionCount: 0,
+  })
+  const items = [closure(1, 'ACTIVE', 'Tổ chức giải giao hữu bóng rổ nội bộ'), closure(2, 'CANCELLED', null)]
+  await page.route('**/api/rooms?*', route => route.fulfill({ json: { items: [], page: 1, pageSize: 100, totalCount: 0 } }))
+  await page.route('**/api/room-closures?*', route => route.fulfill({ json: { items, page: 1, pageSize: 100, totalCount: items.length } }))
+  await page.route('**/api/room-closures/1/affected-sessions', route => route.fulfill({ json: { affectedSessions: [] } }))
+  await page.goto('/manager/room-closures')
+  const table = page.getByRole('region', { name: 'Danh sách lịch khóa phòng' })
+  await expect(table.locator('tbody tr')).toHaveCount(2)
+  await expect(table.getByRole('columnheader', { name: 'Lý do' })).toHaveCount(0)
+  await expect(table).not.toContainText('Tổ chức giải giao hữu')
+
+  await page.getByRole('button', { name: 'Chi tiết lịch khóa Sân Đa năng C1' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Tổ chức giải giao hữu bóng rổ nội bộ')).toBeVisible()
+  await expect(dialog.getByText('Thời lượng')).toBeVisible()
+  await expect(dialog.getByText('Không còn buổi học nào cần xử lý')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Đóng' }).last().click()
+
+  // A cancelled closure still opens its details, without the session queue.
+  await page.getByRole('button', { name: 'Chi tiết lịch khóa Sân Đa năng C1' }).nth(1).click()
+  await expect(dialog.getByText('Không ghi lý do.')).toBeVisible()
+  await expect(dialog.getByText('Buổi học bị ảnh hưởng')).toHaveCount(0)
+})
+
+test('holiday detail dialog summarises the holiday and its affected sessions', async ({ page }) => {
+  await mockManager(page)
+  await page.route('**/api/rooms?*', (route) => route.fulfill({ json: { items: [], page: 1, pageSize: 100, totalCount: 0 } }))
+  // Always in the future so the "Sắp tới" state does not expire.
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  await page.route('**/api/holiday-closures', (route) => route.fulfill({ json: [{
+    id: 1, name: 'Nghỉ lễ 30/4 - 1/5/2027', startDate: day(30), endDate: day(31), createdBy: 1,
+    createdAt: '2026-12-01T00:00:00Z', pendingAffectedSessionCount: 0,
+  }] }))
+  await page.route('**/api/holiday-closures/1/affected-sessions', (route) => route.fulfill({ json: { affectedSessions: [] } }))
+  await page.goto('/manager/holidays')
+  await page.getByRole('button', { name: 'Chi tiết ngày lễ Nghỉ lễ 30/4 - 1/5/2027' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Số ngày nghỉ')).toBeVisible()
+  await expect(dialog.getByText('2 ngày')).toBeVisible()
+  await expect(dialog.getByText('Sắp tới')).toBeVisible()
+  await expect(dialog.getByText('Không còn buổi học nào cần xử lý')).toBeVisible()
 })

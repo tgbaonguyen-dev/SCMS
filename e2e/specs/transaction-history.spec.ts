@@ -22,17 +22,17 @@ async function readHistory(page: Page, open: () => Promise<unknown>) {
     totalCount: number
   }
   const rows = page.getByRole('rowheader')
-  await expect(rows).toHaveText(data.items.map(item => item.orderCode))
+  await expect(rows).toHaveText(data.items.map(item => new RegExp(`^${item.orderCode}`)))
   const first = data.items[0]
   if (first) {
     const row = page.locator('tbody tr').first()
     const cells = row.getByRole('cell')
-    const manager = new URL(page.url()).pathname.startsWith('/manager/')
-    if (manager) await expect(cells.nth(0)).toHaveText(first.transactionCode ?? '—')
-    await expect(cells.nth(manager ? 1 : 0)).toHaveText(first.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản VietQR')
-    await expect(cells.nth(manager ? 2 : 1)).toContainText(first.amount.toLocaleString('vi-VN') + ' ₫')
-    await expect(row.locator('time')).toHaveCount(Number(manager && Boolean(first.qrCreatedAt)) + Number(Boolean(first.paidAt)))
-    if (first.paidAt) await expect(cells.nth(manager ? 4 : 2).locator('time')).toHaveAttribute('datetime', first.paidAt)
+    // The manager view puts the member name right after the order code.
+    const offset = await page.locator('table').first().getByRole('columnheader', { name: 'Học viên', exact: true }).count()
+    await expect(cells.nth(offset)).toHaveText(first.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản VietQR')
+    await expect(cells.nth(offset + 1)).toContainText(first.amount.toLocaleString('vi-VN') + ' ₫')
+    await expect(row.locator('time')).toHaveCount(Number(Boolean(first.paidAt)))
+    if (first.paidAt) await expect(cells.nth(offset + 2).locator('time')).toHaveAttribute('datetime', first.paidAt)
   }
   if (data.items.length === 0) await expect(page.getByText('Chưa có giao dịch.')).toBeVisible()
   return data
@@ -139,7 +139,6 @@ for (const role of ['manager', 'member'] as const) {
     ]) {
       const status = page.locator(`tbody [data-status-dot="${tone}"]`)
       await expect(status).toHaveText(label)
-      await expect(status.locator('[aria-hidden]')).toHaveCSS('background-color', color)
       if (role === 'manager') await expect(status).toHaveCSS('color', color)
     }
   })

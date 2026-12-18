@@ -5,6 +5,7 @@ import {
   SEEDED_ACCOUNTS,
   trackPageErrors,
 } from '../helpers/auth.ts'
+import { chooseOption } from '../helpers/base-ui-select.ts'
 
 test.describe('Member Portal Polish (M01-M13)', () => {
   test('M01 shows membership and schedule without tasks or pending orders', async ({
@@ -101,10 +102,10 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await expect(page.getByRole('button', { name: 'Tuần trước' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Tháng trước' })).toHaveCount(0)
     await expect(page.getByText(/Lớp học đã đăng ký/)).toHaveCount(0)
-    const classFilter = page.getByTestId('member-class-filter')
-    const finished = classFilter.locator('option[value="1"]')
-    await expect(finished).toHaveCount(1)
-    await classFilter.selectOption('1')
+    // Same search + sort toolbar as the manager and coach lists.
+    await expect(page.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()
+    await expect(page.getByTestId('member-class-filter')).toBeVisible()
+    await page.getByRole('searchbox', { name: 'Tìm buổi học' }).fill('cau long co ban')
     const session = page.getByTestId('member-session-list').getByRole('button', { name: /Cầu Lông Cơ Bản K/ }).first()
     await session.click()
     await expect(page.getByRole('dialog')).toContainText('Cầu Lông Cơ Bản')
@@ -159,7 +160,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     })
     await page.goto('/member/schedule')
     await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
-    await page.getByTestId('member-class-filter').selectOption('8')
+    await chooseOption(page.getByTestId('member-class-filter'), /Cầu Lông Nâng Cao/)
     await page.getByTestId('member-session-list').getByRole('button', { name: /Cầu Lông Nâng Cao/ }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Hủy đăng ký lớp' }).click()
@@ -453,33 +454,32 @@ test.describe('Member Portal Polish (M01-M13)', () => {
 
     await page.goto('/member/schedule')
     await expect(page.getByRole('heading', { name: /Lịch Học Của Tôi/i })).toBeVisible()
-    // Date picker is visible immediately in Week view, as well as Month and Day views (hidden in List tab)
-    await expect(page.getByTestId('member-day-picker')).toBeVisible()
+    // The shared calendar navigator (with "go to date") is visible in Week, Month and Day views, hidden in the List tab.
+    await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
     await page.getByRole('button', { name: 'Tháng', exact: true }).click()
-    await expect(page.getByTestId('member-day-picker')).toBeVisible()
+    await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
     await page.getByRole('button', { name: 'Danh sách', exact: true }).click()
-    await expect(page.getByTestId('member-day-picker')).toHaveCount(0)
+    await expect(page.getByLabel('Đi tới ngày')).toHaveCount(0)
 
     // Switch to Day view
     const dayViewBtn = page.getByRole('button', { name: 'Ngày', exact: true })
     await expect(dayViewBtn).toBeVisible()
     await dayViewBtn.click()
-    await expect(page.getByTestId('member-day-picker')).toBeVisible()
+    await expect(page.getByLabel('Đi tới ngày')).toBeVisible()
 
     const daySection = page.getByTestId('member-day-schedule')
     await expect(daySection).toBeVisible()
-    await expect(page.getByText('Hôm nay', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Hôm nay', exact: true })).toBeVisible()
     await expect(daySection.getByText('Yoga Phục Hồi — K01')).toBeVisible()
     await expect(daySection.getByText('Ca sáng')).toBeVisible()
     await expect(daySection.getByText('Ca chiều')).toBeVisible()
     await expect(daySection.getByText('Ca tối')).toBeVisible()
 
-    // Navigate to next day and verify tomorrow's evening session & "Về hôm nay" button
+    // Navigate to next day and verify tomorrow's evening session
     await page.getByRole('button', { name: 'Ngày sau', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Về hôm nay', exact: true })).toBeVisible()
     await expect(daySection.getByText('Boxing Nền Tảng — K02')).toBeVisible()
     await expect(daySection.getByText('18:30 – 19:30')).toBeVisible()
-    await expect(daySection.getByText('Sắp diễn ra')).toBeVisible()
+    await expect(daySection.getByText('Đã lên lịch')).toBeVisible()
 
     // Open session detail modal from Day view
     await page.getByTestId('member-day-session-8802').click()
@@ -489,7 +489,7 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await modal.getByRole('button', { name: /Đóng/i }).click()
 
     // Return to today
-    await page.getByRole('button', { name: 'Về hôm nay', exact: true }).click()
+    await page.getByRole('button', { name: 'Hôm nay', exact: true }).click()
     await expect(daySection.getByText('Yoga Phục Hồi — K01')).toBeVisible()
 
     expect(pageErrors).toEqual([])

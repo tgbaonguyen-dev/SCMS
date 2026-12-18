@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { loginViaUi, SEEDED_ACCOUNTS } from '../helpers/auth.ts'
 import { installWriteGuard } from '../helpers/write-guard.ts'
+import { chooseOption } from '../helpers/base-ui-select.ts'
 
 interface Setting {
   key: string
@@ -47,7 +48,7 @@ if (process.env.SCMS_AUDIT_WRITE_E2E === '1') {
       await expect(section.getByText(next + ' lượt/ngày', { exact: true })).toBeVisible()
       await page.goto('/manager/audit-logs')
       await page.getByLabel('Mã đối tượng').fill(key)
-      await page.getByLabel('Nhóm thao tác').selectOption('SETTINGS')
+      await chooseOption(page.getByLabel('Nhóm thao tác'), 'Phân quyền và cấu hình')
       const row = page.locator('tbody tr').filter({ hasText: key }).first()
       await row.getByRole('button', { name: 'Xem chi tiết' }).click()
       const dialog = page.getByRole('dialog')

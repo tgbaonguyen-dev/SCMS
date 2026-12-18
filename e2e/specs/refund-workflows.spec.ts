@@ -91,8 +91,8 @@ async function findClassSession(page: Page, className: string) {
   const list = page.getByTestId('member-session-list')
   const next = list.getByTestId('pagination-next')
   const target = classSessions(page, className).first()
-  await expect(next).toBeVisible()
-  while (!(await target.isVisible()) && await next.isEnabled()) {
+  await expect(list.getByTestId(/^member-session-/).first()).toBeVisible()
+  while (!(await target.isVisible()) && await next.isVisible() && await next.isEnabled()) {
     const current = list.locator('[aria-current="page"]')
     const before = await current.innerText()
     await next.click()

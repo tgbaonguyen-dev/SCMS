@@ -99,11 +99,13 @@ test.describe('G15 report data mapping', () => {
     expect(named.length, 'the seed must hold at least one class in the current month').toBeGreaterThan(0)
     await openReports(page, 'Lớp học')
     const rows = page.getByTestId('report-class-row')
-    for (let start = 0; start < api.classes.length; start += 5) {
+    // The table lists classes A → Z by default, whatever order the API answers in.
+    const classes = [...api.classes].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+    for (let start = 0; start < classes.length; start += 10) {
       if (start) {
         await page.locator('section').filter({ has: rows }).last().getByRole('button', { name: 'Trang sau' }).click()
       }
-      const expected = api.classes.slice(start, start + 5)
+      const expected = classes.slice(start, start + 10)
       await expect(rows).toHaveCount(expected.length)
       for (const [index, cls] of expected.entries()) {
         await expect(rows.nth(index)).toContainText(cls.name)
@@ -195,13 +197,13 @@ test.describe('G15 server-side filters', () => {
     await expect.poll(() => urls.at(-1)?.searchParams.get('sportId')).toBe(String(sample.sportId))
     const bySport = await managerGet<ClassesReport>(
       request, `/api/reports/classes?fromDate=${MONTH_START}&toDate=${TODAY}&sportId=${sample.sportId}`)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, bySport.classes.length))
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(10, bySport.classes.length))
 
     await chooseOption(selectTrigger(page, 'Huấn luyện viên'), sample.coachName)
     await expect.poll(() => urls.at(-1)?.searchParams.get('coachId')).toBe(String(sample.coachId))
     const combined = await managerGet<ClassesReport>(
       request, `/api/reports/classes?fromDate=${MONTH_START}&toDate=${TODAY}&sportId=${sample.sportId}&coachId=${sample.coachId}`)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, combined.classes.length))
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(10, combined.classes.length))
 
     // Status: a value no class has yields the empty state, never a client-side filtered page.
     await chooseOption(selectTrigger(page, 'Trạng thái lớp'), 'Nháp')
@@ -211,7 +213,7 @@ test.describe('G15 server-side filters', () => {
     expect(last.searchParams.get('coachId')).toBe(String(sample.coachId))
     const drafts = await managerGet<ClassesReport>(
       request, `/api/reports/classes?fromDate=${MONTH_START}&toDate=${TODAY}&sportId=${sample.sportId}&coachId=${sample.coachId}&status=DRAFT`)
-    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(5, drafts.classes.length))
+    await expect(page.getByTestId('report-class-row')).toHaveCount(Math.min(10, drafts.classes.length))
   })
 
   test('changing the sport clears an incompatible course and never requests the stale combination', async ({ page, request }) => {

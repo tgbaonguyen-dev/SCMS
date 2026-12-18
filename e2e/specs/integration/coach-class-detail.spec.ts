@@ -5,6 +5,7 @@ import { FX } from '../../helpers/integration/fixtures.ts'
 import { expectSelectedText, selectTrigger } from '../../helpers/base-ui-select.ts'
 import { expectErrorPage } from '../../helpers/error-page.ts'
 import { navEntry } from '../../helpers/portal-nav.ts'
+import { findOnTablePage } from '../../helpers/table-page.ts'
 import { classFilterSelect, sessionOption } from '../../helpers/integration/coach-ui.ts'
 import {
   FLAGGED_MEMBER,
@@ -33,6 +34,11 @@ async function openClass(page: Page, classId: number, name: string) {
 
 const roster = (page: Page) => page.getByRole('region', { name: 'Học viên đã thanh toán' })
 const row = (page: Page, member: string) => roster(page).getByRole('row').filter({ hasText: member })
+/** Goals, injury notes and the health detail live in the member dialog, not in the table. */
+async function openMember(page: Page, member: string) {
+  await row(page, member).getByRole('button', { name: `Xem chi tiết học viên ${member}` }).click()
+  return page.getByRole('dialog', { name: member })
+}
 
 test.describe('C02 My classes', () => {
   test('lists own and substitute classes only and opens a class', async ({ page }) => {
@@ -44,12 +50,17 @@ test.describe('C02 My classes', () => {
     await searchField.fill('Bơi Ếch Cơ Bản K01')
     await searchField.press('Enter')
     const table = page.getByRole('region', { name: 'Danh sách lớp của tôi' })
-    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).toBeVisible()
-    await expect(table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })).not.toContainText('Dạy thay')
-    await expect(table.getByText('Yoga Căn Bản K01')).toHaveCount(0)
+    const assigned = table.getByRole('row').filter({ hasText: 'Bơi Ếch Cơ Bản K01' })
+    await findOnTablePage(page, assigned)
+    await expect(assigned).not.toContainText('Dạy thay')
 
-    await page.getByLabel('Tìm lớp').fill('E2E84')
-    await page.getByLabel('Tìm lớp').press('Enter')
+    const search = page.getByRole('searchbox', { name: 'Tìm lớp', exact: true })
+    await search.fill('Yoga Căn Bản K01')
+    await search.press('Enter')
+    await expect(table.getByText('Không có lớp phù hợp với bộ lọc.')).toBeVisible()
+
+    await search.fill('E2E84')
+    await search.press('Enter')
     await expect(table.getByRole('row')).toHaveCount(4)
     await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).toBeVisible()
     await expect(table.getByRole('row').filter({ hasText: OWN_CLASS })).not.toContainText('Dạy thay')
@@ -64,12 +75,19 @@ test.describe('C02 My classes', () => {
   test('the owner reads goals, injury notes and warnings without ever being told someone is healthy', async ({ page }) => {
     await openClass(page, ids.ownClass, OWN_CLASS)
     await expect(page.getByText(/2 học viên đã thanh toán · Đã hoàn thành 0\/3 buổi/)).toBeVisible()
-    await expect(row(page, FLAGGED_MEMBER)).toContainText(GOAL)
-    await expect(row(page, FLAGGED_MEMBER)).toContainText(INJURY)
-    await expect(row(page, FLAGGED_MEMBER)).toContainText('Có cảnh báo PAR-Q+')
-    await expect(row(page, PLAIN_MEMBER)).toContainText('Chưa ghi mục tiêu')
-    await expect(row(page, PLAIN_MEMBER)).toContainText('Chưa có ghi chú')
-    await expect(row(page, PLAIN_MEMBER)).toContainText('Không có cờ cảnh báo')
+    await expect(row(page, FLAGGED_MEMBER).getByRole('img', { name: /Cảnh báo khai báo sức khỏe/ })).toBeVisible()
+    await expect(row(page, FLAGGED_MEMBER)).not.toContainText(GOAL)
+    await expect(row(page, PLAIN_MEMBER).getByRole('img', { name: /Cảnh báo khai báo sức khỏe/ })).toHaveCount(0)
+    const flagged = await openMember(page, FLAGGED_MEMBER)
+    await expect(flagged).toContainText(GOAL)
+    await expect(flagged).toContainText(INJURY)
+    await expect(flagged).toContainText('Có cảnh báo PAR-Q+')
+    await page.keyboard.press('Escape')
+    const plain = await openMember(page, PLAIN_MEMBER)
+    await expect(plain).toContainText('Chưa ghi mục tiêu')
+    await expect(plain).toContainText('Chưa có ghi chú')
+    await expect(plain).toContainText('Không có cờ cảnh báo')
+    await page.keyboard.press('Escape')
     await expect(page.getByText(PENDING_MEMBER)).toHaveCount(0)
     await expect(page.getByText('Không có cờ cảnh báo không có nghĩa là học viên đủ sức khỏe')).toBeVisible()
     await expect(page.locator('main')).not.toContainText(/bình thường|khỏe mạnh/i)
@@ -94,7 +112,10 @@ test.describe('C02 My classes', () => {
       await expect(roster(page).getByRole('columnheader', { name: 'Khai báo sức khỏe' })).toHaveCount(0)
       await expect(page.getByText(INJURY)).toHaveCount(0)
       await expect(page.getByRole('img', { name: /Cảnh báo khai báo sức khỏe/ })).toHaveCount(0)
-      await expect(row(page, FLAGGED_MEMBER)).toContainText(GOAL)
+      const dialog = await openMember(page, FLAGGED_MEMBER)
+      await expect(dialog).toContainText(GOAL)
+      await expect(dialog.getByText('Ghi chú chấn thương')).toHaveCount(0)
+      await expect(dialog.getByText('Khai báo sức khỏe')).toHaveCount(0)
     })
   })
 
@@ -105,17 +126,22 @@ test.describe('C02 My classes', () => {
     })
     await openClass(page, ids.subLaterClass, SUB_LATER_CLASS)
     await expect(page.getByText('Bạn đang dạy thay lớp này')).toBeVisible()
-    await expect(row(page, FLAGGED_MEMBER)).toContainText('Chưa được xem')
-    await expect(page.getByText(INJURY)).toHaveCount(0)
-    await expect(page.getByText(GOAL)).toHaveCount(0)
     await expect(page.getByRole('img', { name: /Cảnh báo khai báo sức khỏe/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Hồ sơ tập luyện/ })).toHaveCount(0)
+    const withheld = await openMember(page, FLAGGED_MEMBER)
+    await expect(withheld).toContainText('Chưa được xem')
+    await expect(withheld).not.toContainText(INJURY)
+    await expect(withheld).not.toContainText(GOAL)
+    await expect(withheld.getByRole('button', { name: /Hồ sơ tập luyện/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Gửi thông báo / bài tập' })).toHaveCount(0)
 
     await page.goto(`/coach/classes/${ids.subTodayClass}`)
     await expect(page.getByRole('heading', { level: 1, name: SUB_TODAY_CLASS })).toBeVisible()
-    await expect(row(page, FLAGGED_MEMBER)).toContainText(GOAL)
-    await expect(row(page, FLAGGED_MEMBER)).toContainText(INJURY)
+    const released = await openMember(page, FLAGGED_MEMBER)
+    await expect(released).toContainText(GOAL)
+    await expect(released).toContainText(INJURY)
+    await page.keyboard.press('Escape')
     await expect(page.getByText('Bạn đang dạy thay lớp này')).toHaveCount(0)
     await expect(page.getByRole('button', { name: `Hồ sơ tập luyện của ${FLAGGED_MEMBER}` })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Gửi thông báo / bài tập' })).toHaveCount(0)
@@ -194,7 +220,7 @@ test.describe('C02 My classes', () => {
     })
     await page.getByRole('button', { name: `Chi tiết lớp ${OWN_CLASS}` }).click()
     await expect.poll(() => slowStarted).toBe(true)
-    await page.getByRole('button', { name: 'Quay lại lớp của tôi' }).click()
+    await page.goBack()
     await page.getByRole('button', { name: `Chi tiết lớp ${SUB_LATER_CLASS}` }).click()
     await expect(page.getByText('Bạn đang dạy thay lớp này')).toBeVisible()
     await page.waitForTimeout(2_000)

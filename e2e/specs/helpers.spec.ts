@@ -161,3 +161,93 @@ for (const timezoneId of ['Asia/Ho_Chi_Minh', 'Pacific/Auckland', 'America/Los_A
     })
   })
 }
+
+test('24-hour time preserves drafts, accepts keyboard and paste, and blocks invalid submission', async ({ page, context }) => {
+  await openHarness(page)
+  const time = page.getByRole('textbox', { name: 'Giờ bắt đầu' })
+  const save = page.getByRole('button', { name: 'Lưu giờ' })
+  const output = page.getByTestId('saved-time')
+  await expect(time).toHaveAttribute('type', 'text')
+  await expect(time).toHaveAttribute('required', '')
+  await expect(page.getByRole('textbox', { name: 'Giờ chỉ đọc' })).toHaveAttribute('readonly', '')
+  await expect(page.getByRole('textbox', { name: 'Giờ đã khóa' })).toBeDisabled()
+
+  await time.pressSequentially('7')
+  await expect(time).toHaveValue('7')
+  await time.press('Tab')
+  await expect(time).toHaveValue('07:00')
+  await save.click()
+  await expect(output).toHaveText('07:00')
+
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.evaluate(() => navigator.clipboard.writeText('7:5'))
+  await time.selectText()
+  await time.press('Control+V')
+  await expect(time).toHaveValue('7:5')
+  await time.press('Tab')
+  await expect(time).toHaveValue('07:05')
+  await save.click()
+  await expect(output).toHaveText('07:05')
+
+  for (const invalid of ['24:00', '12:60', '7 PM', '']) {
+    await time.fill(invalid)
+    await save.click()
+    await expect(time).toHaveValue(invalid)
+    expect(await time.evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(false)
+    await expect(output).toHaveText('07:05')
+  }
+})
+
+test('calendar highlights the Vietnam date even before midnight in the browser', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, timezoneId: 'America/Los_Angeles' })
+  try {
+    const page = await context.newPage()
+    await page.clock.setFixedTime(new Date('2026-12-16T18:30:00Z'))
+    await openHarness(page)
+    const date = datePickerTrigger(page, 'Từ ngày')
+    await date.press('Alt+ArrowDown')
+    await page.getByRole('button', { name: 'Hôm nay', exact: true }).click()
+    await expect(date).toHaveValue('17/12/2026')
+  } finally {
+    await context.close()
+  }
+})
+
+test('centered dialog traps focus, layers popups and confirmation, and returns focus on Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHarness(page)
+  const opener = page.getByRole('button', { name: 'Mở biểu mẫu' })
+  await opener.click()
+  const dialog = page.getByRole('dialog', { name: 'Biểu mẫu lịch' })
+  await expect(dialog.getByRole('heading')).toBeFocused()
+  await expect.poll(() => page.evaluate(() => [document.body, document.documentElement].some(
+    (element) => getComputedStyle(element).overflowY === 'hidden',
+  ))).toBe(true)
+  expect(await dialog.evaluate((node) => node.getBoundingClientRect().width)).toBeLessThan(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: 'Đóng hộp thoại' })).toBeFocused()
+
+  const room = selectTrigger(dialog, 'Phòng')
+  await chooseOption(room, 'Phòng B')
+  await expect(room).toContainText('Phòng B')
+  await pickDate(dialog.getByRole('textbox', { name: 'Ngày', exact: true }), '2026-12-15')
+  await expect(dialog.getByRole('textbox', { name: 'Ngày', exact: true })).toHaveValue('15/12/2026')
+
+  await dialog.getByRole('button', { name: 'Hiện thông báo' }).click()
+  const toast = page.getByText('Đã lưu bản nháp')
+  await expect(toast).toBeVisible()
+  expect(await toast.evaluate((node) => {
+    const rect = node.getBoundingClientRect()
+    return node.contains(document.elementFromPoint(rect.x + 2, rect.y + 2))
+  })).toBe(true)
+
+  await dialog.getByRole('button', { name: 'Xóa lịch' }).click()
+  await expect(page.getByRole('dialog', { name: 'Xóa lịch?' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Xóa lịch?' })).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})

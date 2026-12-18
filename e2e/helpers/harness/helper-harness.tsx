@@ -7,6 +7,13 @@ import { createRoot } from 'react-dom/client'
 import '@/index.css'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { Select } from '@/components/ui/Select'
+import { TimeField } from '@/components/ui/TimeField'
+import { Button } from '@/components/ui/Button'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
+import { ToastProvider } from '@/app/providers/ToastProvider'
+import { useToast } from '@/hooks/useToast'
+import { normalizeTimeInput } from '@/utils/date'
 
 export function Harness() {
   const [sport, setSport] = useState('badminton')
@@ -14,6 +21,11 @@ export function Harness() {
   const [from, setFrom] = useState('')
   const [far, setFar] = useState('2031-06-14')
   const [bounded, setBounded] = useState('')
+  const [time, setTime] = useState('')
+  const [savedTime, setSavedTime] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const { showToast } = useToast()
   return (
     <main style={{ padding: 24, display: 'grid', gap: 16, maxWidth: 420 }}>
       <label>
@@ -51,8 +63,37 @@ export function Harness() {
       <output data-testid="from">{from}</output>
       <output data-testid="far">{far}</output>
       <output data-testid="bounded">{bounded}</output>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        setSavedTime(normalizeTimeInput(time) ?? '')
+      }}>
+        <TimeField label="Giờ bắt đầu" required value={time} onValueChange={setTime} />
+        <TimeField label="Giờ chỉ đọc" readOnly value="08:00" onValueChange={() => {}} />
+        <TimeField label="Giờ đã khóa" disabled value="09:00" onValueChange={() => {}} />
+        <Button type="submit">Lưu giờ</Button>
+        <output data-testid="saved-time">{savedTime}</output>
+      </form>
+      <Button onClick={() => setDialogOpen(true)}>Mở biểu mẫu</Button>
+      {dialogOpen && (
+        <ManagementDialog title="Biểu mẫu lịch" size="standard" onClose={() => setDialogOpen(false)}>
+          <Select aria-label="Phòng" value={slot} onValueChange={setSlot}>
+            <option value="s1">Phòng A</option>
+            <option value="s2">Phòng B</option>
+          </Select>
+          <DatePicker aria-label="Ngày" value={from} onValueChange={setFrom} />
+          <Button onClick={() => showToast({ title: 'Đã lưu bản nháp' })}>Hiện thông báo</Button>
+          <Button onClick={() => setConfirmOpen(true)}>Xóa lịch</Button>
+          <ConfirmDestructiveModal open={confirmOpen} title="Xóa lịch?" description="Lịch sẽ bị xóa."
+            confirmLabel="Xác nhận xóa lịch" onCancel={() => setConfirmOpen(false)}
+            onConfirm={() => {
+              setFrom('')
+              setConfirmOpen(false)
+            }} />
+        </ManagementDialog>
+      )}
+      <div aria-hidden="true" className="h-[100dvh]" />
     </main>
   )
 }
 
-createRoot(document.getElementById('root')!).render(<Harness />)
+createRoot(document.getElementById('root')!).render(<ToastProvider><Harness /></ToastProvider>)

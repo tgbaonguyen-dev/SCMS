@@ -15,6 +15,15 @@
  */
 export const SHARED_SPECS = {
   readOnly: [
+    'coach-sent-tickets.spec.ts',
+    'coach-plan-detail.spec.ts',
+  'manager-classes-table.spec.ts',
+  'coach-session-single-page.spec.ts',
+  'coach-message-modal-layout.spec.ts',
+  'list-search-sort.spec.ts',
+  'room-detail-dialog.spec.ts',
+  'manager-membership-plans.spec.ts',
+  'table-cell-density.spec.ts',
     'audit-log-action-filters.spec.ts',
     'audit-settings-prep.spec.ts',
     'dynamic-rbac-ui.spec.ts',

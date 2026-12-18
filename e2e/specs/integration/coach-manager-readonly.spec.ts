@@ -139,7 +139,11 @@ test.describe('C06 — member profile', () => {
       await expect(page.getByRole('cell', { name: '70.5 kg' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Sửa', exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Xóa', exact: true })).toHaveCount(0)
-      await expect(page.getByText('Chỉ xem').first()).toBeVisible()
+      // The row still offers a read-only detail dialog with every recorded metric.
+      await page.getByRole('button', { name: /^Chi tiết lần đo/ }).first().click()
+      const detail = page.getByRole('dialog', { name: 'Chi tiết lần đo chỉ số' })
+      await expect(detail).toContainText('70.5 kg')
+      await detail.getByRole('button', { name: 'Đóng', exact: true }).click()
 
       expect(writes, `the Manager sent write requests: ${JSON.stringify(writes)}`).toEqual([])
       expect(pageErrors).toEqual([])
@@ -199,9 +203,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await expect(page.getByTestId('session-lock-reason')).toBeVisible()
     // No C07 entry point anywhere: header, results step, messages step.
     await expect(page.getByRole('button', { name: /GỬI BTVN/ })).toHaveCount(0)
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await expect(page.getByRole('button', { name: /Gửi BTVN \/ Thông báo/ })).toHaveCount(0)
-    await page.getByRole('tab', { name: /^3\. Tin/ }).click()
     await expect(page.getByRole('button', { name: /GỬI THÔNG BÁO/ })).toHaveCount(0)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     // Read-only list of messages, with the due date in Vietnamese format.
@@ -230,7 +232,6 @@ test.describe('C03 → C07 and the shared session workspace', () => {
       const items = ((await res.json()) as { items: Array<{ memberId: number; status: string | null }> }).items
       expect(Object.fromEntries(items.map((i) => [i.memberId, i.status]))).toEqual({ [AN.id]: 'PRESENT', [LINH.id]: 'PRESENT' })
       // ...and still no C07 for the Manager on the results step.
-      await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
       await expect(page.getByRole('button', { name: /Gửi BTVN \/ Thông báo/ })).toHaveCount(0)
     } finally {
       setSystemSetting('training.attendance_cutoff_time', '23:59')
@@ -262,9 +263,7 @@ test.describe('C03 → C07 and the shared session workspace', () => {
     await pickSession(page, sessionId(1))
     await expect(page.getByTestId('attendance-progress')).toBeVisible()
     await expect(page.getByRole('button', { name: /^\+ GỬI BTVN/ })).toBeVisible()
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await expect(page.getByRole('button', { name: /Gửi BTVN \/ Thông báo/ })).toBeVisible()
-    await page.getByRole('tab', { name: /^3\. Tin/ }).click()
     await expect(page.getByRole('button', { name: /GỬI THÔNG BÁO/ })).toBeVisible()
     await expect(page.getByText(/Hạn hoàn thành: 05\/11\/2099/)).toBeVisible()
     await expect(page.locator('body')).not.toContainText('2099-11-05')
