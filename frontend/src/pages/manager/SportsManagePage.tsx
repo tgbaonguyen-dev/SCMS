@@ -36,6 +36,7 @@ import {
   uploadImageApi,
 } from '@/lib/uploads/imageUpload'
 import { formatDateVn } from '@/utils/date'
+import { HoverText } from '@/components/management/HoverText'
 
 const columns = ['Môn học', { label: 'Mô tả', className: 'hidden lg:table-cell' }, { label: 'Khóa học', align: 'right', className: 'hidden w-32 whitespace-nowrap sm:table-cell' }, { label: 'Cập nhật', className: 'hidden w-32 whitespace-nowrap xl:table-cell' }, { label: 'Trạng thái', className: 'w-44' }, { label: 'Thao tác', align: 'right', className: 'w-40' }] as const
 
@@ -319,9 +320,7 @@ export function SportsManagePage() {
               </div>
             </td>
             <td className={`${managementCell} hidden max-w-xs lg:table-cell`}>
-              <p title={sport.description || undefined} className={`line-clamp-2 break-words text-sm ${sport.description ? 'text-text-secondary' : 'text-text-muted'}`}>
-                {sport.description || 'Chưa có mô tả'}
-              </p>
+              <HoverText text={sport.description ?? ''} emptyLabel="Chưa có mô tả" />
             </td>
             <td className={`${managementCell} hidden whitespace-nowrap text-right tabular-nums sm:table-cell`}>{sport.courseCount}</td>
             <td className={`${managementCell} hidden whitespace-nowrap tabular-nums xl:table-cell`}>{formatDateVn(sport.updatedAt)}</td>
